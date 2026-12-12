@@ -672,6 +672,54 @@ func TestListInstance_TimestampFilter_ReachesTheQuery(t *testing.T) {
 	}
 }
 
+// TestListGroupAndProject_EveryParam_ReachesTheQuery verifies that the group
+// and the project lists send every param their input offers on GET
+// /groups/:id/audit_events and GET /projects/:id/audit_events: both dates and
+// the offset page with its size.
+func TestListGroupAndProject_EveryParam_ReachesTheQuery(t *testing.T) {
+	want := map[string]string{
+		"created_after": "2026-01-01T00:00:00Z", "created_before": "2026-12-31T00:00:00Z",
+		"page": "2", "per_page": "10",
+	}
+	cases := []struct {
+		name string
+		path string
+		call func(*gitlabclient.Client) error
+	}{
+		{name: "group", path: "/api/v4/groups/5/audit_events", call: func(client *gitlabclient.Client) error {
+			_, err := ListGroup(context.Background(), client, ListGroupInput{
+				GroupID: "5", CreatedAfter: "2026-01-01", CreatedBefore: "2026-12-31",
+				PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 10},
+			})
+			return err
+		}},
+		{name: "project", path: "/api/v4/projects/42/audit_events", call: func(client *gitlabclient.Client) error {
+			_, err := ListProject(context.Background(), client, ListProjectInput{
+				ProjectID: "42", CreatedAfter: "2026-01-01", CreatedBefore: "2026-12-31",
+				PaginationInput: toolutil.PaginationInput{Page: 2, PerPage: 10},
+			})
+			return err
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != tc.path {
+					t.Errorf("path = %s, want %s", r.URL.Path, tc.path)
+				}
+				for param, value := range want {
+					testutil.AssertQueryParam(t, r, param, value)
+				}
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
+					testutil.PaginationHeaders{Page: "2", PerPage: "10", Total: "10", TotalPages: "1"})
+			}))
+			if err := tc.call(client); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
+	}
+}
+
 // TestListGroup_WithDateFilter verifies the ListGroup_WithDateFilter handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the returned output matches the expected fields.

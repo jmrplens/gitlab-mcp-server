@@ -204,6 +204,28 @@ func TestListOrganizationPolicies_SendsEveryNamespaceID(t *testing.T) {
 	}
 }
 
+// TestListOrganizationPolicies_SendsThePage asserts that the organization
+// listing sends the page and its size when the caller names them, as the
+// group listing does, and reads the next page from X-Next-Page.
+func TestListOrganizationPolicies_SendsThePage(t *testing.T) {
+	var got url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query()
+		testutil.RespondJSONWithPagination(w, http.StatusOK, "["+organizationPolicyAnswer+"]",
+			testutil.PaginationHeaders{Page: "3", PerPage: "25", NextPage: "4", PrevPage: "2"})
+	}))
+	out, err := ListOrganizationPolicies(t.Context(), client, OrganizationPolicyListInput{
+		OrganizationID: 1, PaginationInput: toolutil.PaginationInput{Page: 3, PerPage: 25},
+	})
+	if err != nil {
+		t.Fatalf("ListOrganizationPolicies() error: %v", err)
+	}
+	assertExactQuery(t, got, url.Values{"page": {"3"}, "per_page": {"25"}})
+	if !out.Pagination.HasMore || out.Pagination.NextPage != 4 {
+		t.Errorf("Pagination = %+v, want a next page 4", out.Pagination)
+	}
+}
+
 // TestGetPolicy_DecodesEveryAttribute asserts that a group policy and an
 // organization policy are read from their own routes and that every attribute
 // of the entity reaches the output: times in RFC 3339, rule values of both
@@ -324,6 +346,97 @@ func TestCreatePolicy_SendsTheDocumentedBody(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCreatePolicy_EveryField_ReachesTheBody asserts that a create sends every
+// field PolicyCreateFields offers under the name GitLab declares on POST
+// .../security/policy_store, in a group and in an organization. GitLab refuses
+// policy_scope beside a non-empty scope_rego, so each scope form is sent by a
+// call of its own.
+func TestCreatePolicy_EveryField_ReachesTheBody(t *testing.T) {
+	base := PolicyCreateFields{
+		Name: "Block", TriggerType: "project.after_create", Description: "keeps settings",
+		Mode: "enforce", LifecycleState: "disabled",
+		Rules:   []RuleInput{{Type: "custom", Value: "package governance"}},
+		Actions: []ActionInput{{Type: "require_approval", Value: map[string]any{"approvals": 2}}},
+	}
+	wantBase := map[string]string{
+		"name": `"Block"`, "trigger_type": `"project.after_create"`, "description": `"keeps settings"`,
+		"mode": `"enforce"`, "lifecycle_state": `"disabled"`,
+		"rules":   `[{"type":"custom","value":"package governance"}]`,
+		"actions": `[{"type":"require_approval","value":{"approvals":2}}]`,
+	}
+	scopes := []struct {
+		name   string
+		set    func(*PolicyCreateFields)
+		member string
+		value  string
+	}{
+		{name: "policy_scope", set: func(f *PolicyCreateFields) { f.PolicyScope = map[string]any{"match_mode": "any"} }, member: "policy_scope", value: `{"match_mode":"any"}`},
+		{name: "scope_rego", set: func(f *PolicyCreateFields) { f.ScopeRego = "package gitlab.scope" }, member: "scope_rego", value: `"package gitlab.scope"`},
+	}
+	for _, scope := range scopes {
+		fields := base
+		scope.set(&fields)
+		want := map[string]string{scope.member: scope.value}
+		for key, value := range wantBase {
+			want[key] = value
+		}
+		t.Run("group/"+scope.name, func(t *testing.T) {
+			client, got := recordingClient(t, http.StatusCreated, groupPolicyAnswer)
+			if _, err := CreateGroupPolicy(t.Context(), client, GroupPolicyCreateInput{GroupID: "team/sub", PolicyCreateFields: fields}); err != nil {
+				t.Fatalf("CreateGroupPolicy() error: %v", err)
+			}
+			assertSent(t, got, http.MethodPost, groupStoreRoute)
+			assertBody(t, got.body, want)
+		})
+		t.Run("organization/"+scope.name, func(t *testing.T) {
+			client, got := recordingClient(t, http.StatusCreated, organizationPolicyAnswer)
+			if _, err := CreateOrganizationPolicy(t.Context(), client, OrganizationPolicyCreateInput{OrganizationID: 1, PolicyCreateFields: fields}); err != nil {
+				t.Fatalf("CreateOrganizationPolicy() error: %v", err)
+			}
+			assertSent(t, got, http.MethodPost, organizationStoreRoot)
+			assertBody(t, got.body, want)
+		})
+	}
+}
+
+// TestUpdatePolicy_EveryField_ReachesTheBody asserts that an update sends
+// every field PolicyUpdateFields offers under the name GitLab declares on
+// PATCH .../security/policy_store/:policy_id, in a group and in an
+// organization: an empty scope_rego beside policy_scope is the documented way
+// to retire an authored program, so all nine travel in one call.
+func TestUpdatePolicy_EveryField_ReachesTheBody(t *testing.T) {
+	name, description, trigger := "Renamed", "now audited", "project.after_transfer"
+	mode, state, rego := "audit", "active", ""
+	rules := []RuleInput{{Type: "calendar", Value: map[string]any{"days": []any{"friday"}}}}
+	actions := []ActionInput{{Type: "block"}}
+	scope := map[string]any{"match_mode": "all"}
+	fields := PolicyUpdateFields{
+		Name: &name, Description: &description, TriggerType: &trigger, Rules: &rules, Actions: &actions,
+		Mode: &mode, LifecycleState: &state, PolicyScope: &scope, ScopeRego: &rego,
+	}
+	want := map[string]string{
+		"name": `"Renamed"`, "description": `"now audited"`, "trigger_type": `"project.after_transfer"`,
+		"rules": `[{"type":"calendar","value":{"days":["friday"]}}]`, "actions": `[{"type":"block"}]`,
+		"mode": `"audit"`, "lifecycle_state": `"active"`, "policy_scope": `{"match_mode":"all"}`, "scope_rego": `""`,
+	}
+	t.Run("group", func(t *testing.T) {
+		client, got := recordingClient(t, http.StatusOK, groupPolicyAnswer)
+		if _, err := UpdateGroupPolicy(t.Context(), client, GroupPolicyUpdateInput{GroupID: "team/sub", PolicyID: 7, PolicyUpdateFields: fields}); err != nil {
+			t.Fatalf("UpdateGroupPolicy() error: %v", err)
+		}
+		assertSent(t, got, http.MethodPatch, groupPolicyRoute)
+		assertBody(t, got.body, want)
+	})
+	t.Run("organization", func(t *testing.T) {
+		client, got := recordingClient(t, http.StatusOK, organizationPolicyAnswer)
+		if _, err := UpdateOrganizationPolicy(t.Context(), client, OrganizationPolicyUpdateInput{OrganizationID: 1, PolicyID: 7, PolicyUpdateFields: fields}); err != nil {
+			t.Fatalf("UpdateOrganizationPolicy() error: %v", err)
+		}
+		assertSent(t, got, http.MethodPatch, organizationPolicy)
+		assertBody(t, got.body, want)
+	})
 }
 
 // TestUpdatePolicy_SendsOnlyWhatTheCallerNamed asserts that an update
