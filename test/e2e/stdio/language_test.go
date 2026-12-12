@@ -200,8 +200,8 @@ func TestLanguage_ALanguageWithoutACatalog_RefusesToStart(t *testing.T) {
 			if logs := s.stderrText(); strings.Contains(logs, stdioStartedLine) {
 				t.Errorf("the refused run started the server:\n%s", logs)
 			}
-			if b, err := s.stdout.ReadByte(); err == nil {
-				t.Errorf("the refused run wrote %q on stdout, which only JSON-RPC may use", b)
+			if written := s.stdoutUntilClosed(t, stdoutCloseWithin); written != "" {
+				t.Errorf("the refused run wrote %q on stdout, which only JSON-RPC may use", written)
 			}
 		})
 	}

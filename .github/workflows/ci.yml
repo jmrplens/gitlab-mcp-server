@@ -762,7 +762,11 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go mod download
+      # GOTRACEBACK=all as in the cross-platform job's step for this module,
+      # which says why.
       - name: stdio transport end-to-end
+        env:
+          GOTRACEBACK: all
         run: go test -tags stdioe2e -count=1 -timeout 900s ./test/e2e/stdio/
 
   # The linter used to be `go install …@latest`: fifty seconds compiling it
@@ -1646,8 +1650,15 @@ jobs:
       - name: HTTP transport end-to-end
         if: matrix.os != 'ubuntu-latest'
         run: go test -tags httpe2e -count=1 -timeout 900s ./test/e2e/http/
+      # GOTRACEBACK=all because a panic in this module once printed only the
+      # goroutine that panicked, a reader the harness had started, and not the
+      # test goroutine that started it, so the log could not say which test it
+      # was (issue 2022). The child servers are unaffected: the harness builds
+      # their environment from scratch.
       - name: stdio transport end-to-end
         if: matrix.os != 'ubuntu-latest'
+        env:
+          GOTRACEBACK: all
         run: go test -tags stdioe2e -count=1 -timeout 900s ./test/e2e/stdio/
 
   # One node for the matrix above, for the same reason the Docker images job

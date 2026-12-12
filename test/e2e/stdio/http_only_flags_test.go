@@ -286,8 +286,8 @@ func awaitRefusal(t *testing.T, s *session, line string) map[string]any {
 	if logs := s.stderrText(); strings.Contains(logs, stdioStartedLine) {
 		t.Errorf("the refused run started serving:\n%s", logs)
 	}
-	if b, err := s.stdout.ReadByte(); err == nil {
-		t.Errorf("the refused run wrote %q on stdout, which only JSON-RPC may use", b)
+	if written := s.stdoutUntilClosed(t, stdoutCloseWithin); written != "" {
+		t.Errorf("the refused run wrote %q on stdout, which only JSON-RPC may use", written)
 	}
 	return refused
 }
