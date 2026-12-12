@@ -3,9 +3,16 @@
 
 package params
 
-// projectImportRoutes are the imports of a project export archive that take
-// override_params: from an uploaded file, from a URL and from an S3 bucket.
-var projectImportRoutes = []string{"POST /projects/import", "POST /projects/remote-import", "POST /projects/remote-import-s3"}
+// The imports of a project export archive that take override_params: from an
+// uploaded file, from a URL and from an S3 bucket.
+const (
+	routeProjectFileImport     = "POST /projects/import"
+	routeProjectRemoteImport   = "POST /projects/remote-import"
+	routeProjectRemoteImportS3 = "POST /projects/remote-import-s3"
+)
+
+// projectImportRoutes are the three imports of a project export archive.
+var projectImportRoutes = []string{routeProjectFileImport, routeProjectRemoteImport, routeProjectRemoteImportS3}
 
 // importsDeclarations answers the findings of lot L03 of issue 1599, the
 // imports and exports: of a project's archive, of a group or project migrated
@@ -40,7 +47,7 @@ func importsDeclarations() []paramDeclaration {
 	// models there. The inventory records the S3 import's override_params once
 	// it is regenerated from the test that sends them, and the S3 import then
 	// leaves these declarations nothing to answer, as the URL import does.
-	modeledKeyRoutes := []string{"POST /projects/import", "POST /projects/remote-import-s3"}
+	modeledKeyRoutes := []string{routeProjectFileImport, routeProjectRemoteImportS3}
 	var declared []paramDeclaration
 	declare := func(routes []string, reason string, keys ...string) {
 		for _, key := range keys {
@@ -68,7 +75,7 @@ func importsDeclarations() []paramDeclaration {
 	)
 	declare(modeledKeyRoutes, reasonImportNotAssignable, "jobs_enabled", "topics")
 	for _, param := range []string{"namespace_id", "namespace_path"} {
-		declared = append(declared, paramDeclaration{Route: "POST /projects/import", Param: param, Category: categoryUpstream, Reason: reasonFileImportNamespace})
+		declared = append(declared, paramDeclaration{Route: routeProjectFileImport, Param: param, Category: categoryUpstream, Reason: reasonFileImportNamespace})
 	}
 	return append(declared,
 		paramDeclaration{
