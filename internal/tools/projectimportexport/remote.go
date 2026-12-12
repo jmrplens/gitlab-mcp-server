@@ -64,23 +64,46 @@ func (t RemoteImportTarget) target() string {
 }
 
 // remoteTargetBody is the part of a remote import's body that places the
-// project, as GitLab reads it.
+// project, as GitLab reads it. lib/api/project_import.rb declares the same
+// params on both remote imports as on the import of an uploaded file (path,
+// name, namespace_params, overwrite and override_params, which takes
+// optional_project_params), so the body is client-go's ImportFileOptions,
+// encoded as JSON, with the two namespace_params it does not model beside it.
 type remoteTargetBody struct {
-	Path           string                   `json:"path"`
-	Name           string                   `json:"name,omitempty"`
-	NamespaceID    *int64                   `json:"namespace_id,omitempty"`
-	NamespacePath  string                   `json:"namespace_path,omitempty"`
-	Namespace      string                   `json:"namespace,omitempty"`
-	Overwrite      *bool                    `json:"overwrite,omitempty"`
-	OverrideParams *gl.CreateProjectOptions `json:"override_params,omitempty"`
+	gl.ImportFileOptions
+	NamespaceID   *int64 `json:"namespace_id,omitempty"`
+	NamespacePath string `json:"namespace_path,omitempty"`
+}
+
+// urlImportBody is the body of an import from a URL.
+type urlImportBody struct {
+	URL string `json:"url"`
+	remoteTargetBody
+}
+
+// s3ImportBody is the body of an import from an AWS S3 bucket.
+type s3ImportBody struct {
+	Region          string `json:"region"`
+	BucketName      string `json:"bucket_name"`
+	FileKey         string `json:"file_key"`
+	AccessKeyID     string `json:"access_key_id"`
+	SecretAccessKey string `json:"secret_access_key"`
+	remoteTargetBody
 }
 
 // body maps the target onto its share of the request body.
 func (t RemoteImportTarget) body() remoteTargetBody {
-	return remoteTargetBody{
-		Path: t.Path, Name: t.Name, NamespaceID: t.NamespaceID, NamespacePath: t.NamespacePath, Namespace: t.Namespace,
-		Overwrite: t.Overwrite, OverrideParams: buildOverrideParams(t.OverrideParams),
+	target := remoteTargetBody{
+		Path: new(t.Path), Overwrite: t.Overwrite, OverrideParams: buildOverrideParams(t.OverrideParams),
+		NamespaceID: t.NamespaceID, NamespacePath: t.NamespacePath,
 	}
+	if t.Name != "" {
+		target.Name = new(t.Name)
+	}
+	if t.Namespace != "" {
+		target.Namespace = new(t.Namespace)
+	}
+	return target
 }
 
 // confirmTarget refuses a target without a path and confirms an overwrite.
@@ -113,10 +136,7 @@ func ImportFromURL(ctx context.Context, client *gitlabclient.Client, input Impor
 	if err := confirmTarget(ctx, op, input.RemoteImportTarget); err != nil {
 		return ImportStatusOutput{}, err
 	}
-	body := struct {
-		URL string `json:"url"`
-		remoteTargetBody
-	}{URL: input.URL, remoteTargetBody: input.body()}
+	body := urlImportBody{URL: input.URL, remoteTargetBody: input.body()}
 	status := new(gl.ImportStatus)
 	if err := sendJSON(ctx, client, http.MethodPost, remoteImportPath, body, status); err != nil {
 		return ImportStatusOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusBadRequest, hintRemoteImport)
@@ -155,14 +175,7 @@ func ImportFromS3(ctx context.Context, client *gitlabclient.Client, input Import
 	if err := confirmTarget(ctx, op, input.RemoteImportTarget); err != nil {
 		return ImportStatusOutput{}, err
 	}
-	body := struct {
-		Region          string `json:"region"`
-		BucketName      string `json:"bucket_name"`
-		FileKey         string `json:"file_key"`
-		AccessKeyID     string `json:"access_key_id"`
-		SecretAccessKey string `json:"secret_access_key"`
-		remoteTargetBody
-	}{
+	body := s3ImportBody{
 		Region: input.Region, BucketName: input.BucketName, FileKey: input.FileKey,
 		AccessKeyID: input.AccessKeyID, SecretAccessKey: input.SecretAccessKey, remoteTargetBody: input.body(),
 	}
