@@ -308,9 +308,12 @@ func tailReaderCases() []capturedReaderCase {
 		},
 		{
 			name: "merge request version",
-			read: func(c *gitlabclient.ResponseCapture) (any, error) { return CapturedMergeRequestDiff(c) },
-			body: `{"id":1,"patch_id_sha":"abc123"}`,
-			want: func(v any) bool { e, _ := v.(MergeRequestDiffExtra); return e.PatchIDSHA == "abc123" },
+			read: func(c *gitlabclient.ResponseCapture) (any, error) { return CapturedMergeRequestDiff(c, 1) },
+			body: `{"id":1,"patch_id_sha":"abc123","diffs":[{"generated_file":true}]}`,
+			want: func(v any) bool {
+				e, _ := v.(MergeRequestDiffExtra)
+				return e.PatchIDSHA == "abc123" && len(e.Diffs) == 1 && e.Diffs[0].GeneratedFile
+			},
 		},
 		{
 			name: "feature",

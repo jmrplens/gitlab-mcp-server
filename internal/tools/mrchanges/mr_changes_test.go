@@ -11,11 +11,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -1288,4 +1291,226 @@ func newMRChangesActionSpecs(t *testing.T) []toolutil.ActionSpec {
 	}))
 
 	return ActionSpecs(client)
+}
+
+// ---------------------------------------------------------------------------
+// Generated files (issue 1713)
+// ---------------------------------------------------------------------------.
+
+// generatedChangesAnswer is a page of the diffs route holding a code file and
+// a lock file GitLab marks generated, in the order GitLab sends them.
+const generatedChangesAnswer = `[
+  {"old_path":"main.go","new_path":"main.go","diff":"@@ -1 +1 @@\n-old\n+new","new_file":false,"renamed_file":false,"deleted_file":false,"generated_file":false,"a_mode":"100644","b_mode":"100644"},
+  {"old_path":"package-lock.json","new_path":"package-lock.json","diff":"@@ -1,2 +1,3 @@\n-\"a\": 1\n+\"a\": 2\n+\"b\": 3\n \"c\": 4","new_file":false,"renamed_file":false,"deleted_file":false,"generated_file":true,"a_mode":"100644","b_mode":"100644"}
+]`
+
+// TestMRChangesGet_GeneratedFile_PatchListedOutOfTheTextUnlessAsked drives
+// mr_review.changes_get with and without include_generated over a page whose
+// lock file GitLab marks generated. Without the input the Markdown marks the
+// file generated, lists it with its line counts and leaves its patch out, while
+// the structured changes keep its diff whole; with it the patch is fenced like
+// any other. The input reaches no request either way.
+func TestMRChangesGet_GeneratedFile_PatchListedOutOfTheTextUnlessAsked(t *testing.T) {
+	for _, include := range []bool{false, true} {
+		t.Run(fmt.Sprintf("include_generated=%v", include), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Has("include_generated") {
+					t.Errorf("include_generated reached GitLab: %s", r.URL.RawQuery)
+				}
+				testutil.RespondJSON(w, http.StatusOK, generatedChangesAnswer)
+			}))
+			out, err := Get(context.Background(), client, GetInput{ProjectID: "42", MRIID: 3, IncludeGenerated: include})
+			if err != nil {
+				t.Fatalf("Get() unexpected error: %v", err)
+			}
+			assertGeneratedStructured(t, out, include)
+			assertGeneratedMarkdown(t, FormatOutputMarkdown(out), include)
+		})
+	}
+}
+
+// generatedLockPatch is the lock file's patch in generatedChangesAnswer: it
+// adds two lines and removes one.
+const generatedLockPatch = "@@ -1,2 +1,3 @@\n-\"a\": 1\n+\"a\": 2\n+\"b\": 3\n \"c\": 4"
+
+// assertGeneratedStructured checks that the structured changes keep the lock
+// file generated with its whole diff, and carry no trace of the caller's
+// include_generated, which only the Markdown reads.
+func assertGeneratedStructured(t *testing.T, out Output, include bool) {
+	t.Helper()
+	if len(out.Changes) != 2 || !out.Changes[1].GeneratedFile || out.Changes[1].Diff != generatedLockPatch {
+		t.Fatalf("structured changes = %+v, want the lock file generated with its whole diff", out.Changes)
+	}
+	if out.IncludeGenerated != include {
+		t.Errorf("IncludeGenerated = %v, want %v", out.IncludeGenerated, include)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("json.Marshal() unexpected error: %v", err)
+	}
+	if strings.Contains(string(raw), "include_generated") || strings.Contains(string(raw), "IncludeGenerated") {
+		t.Errorf("structured output carries the caller's input: %s", raw)
+	}
+}
+
+// assertGeneratedMarkdown checks the Markdown of generatedChangesAnswer: the
+// lock file marked generated and the code file's patch fenced either way, and
+// then either the lock file's patch fenced (include) or the generated table
+// with its line counts and the note in its place.
+func assertGeneratedMarkdown(t *testing.T, md string, include bool) {
+	t.Helper()
+	if !strings.Contains(md, "| package-lock.json | modified (generated) |\n") {
+		t.Errorf("file table does not mark the lock file generated:\n%s", md)
+	}
+	if !strings.Contains(md, "### main.go\n\n```diff\n@@ -1 +1 @@\n-old\n+new\n```\n") {
+		t.Errorf("the code file's patch is not fenced:\n%s", md)
+	}
+	fenced := strings.Contains(md, "### package-lock.json\n\n```diff\n"+generatedLockPatch+"\n```\n")
+	if fenced != include {
+		t.Errorf("lock file patch fenced = %v, want %v:\n%s", fenced, include, md)
+	}
+	listed := strings.Contains(md, "### Generated Files (patches not shown)\n\n"+
+		"| File | Added | Removed |\n| --- | --- | --- |\n"+
+		"| package-lock.json | 2 | 1 |\n\n"+
+		"GitLab marks these files generated, so their patches are left out here. Pass include_generated=true to show them.\n")
+	if listed == include {
+		t.Errorf("generated table and note present = %v, want %v:\n%s", listed, !include, md)
+	}
+}
+
+// TestFormatOutputMarkdown_GeneratedPatch_SpendsNoBudget pins that a generated
+// patch left out of the text takes none of the diff budget: one as large as
+// the whole budget, sent first, still leaves room for the code file after it,
+// and the budget note counts nothing it did not leave out.
+func TestFormatOutputMarkdown_GeneratedPatch_SpendsNoBudget(t *testing.T) {
+	full := strings.Repeat("+x\n", diffBudgetBytes/3)
+	got := FormatOutputMarkdown(Output{
+		MRIID: 8,
+		Changes: []FileDiffOutput{
+			{NewPath: "pnpm-lock.yaml", OldPath: "pnpm-lock.yaml", Diff: full, GeneratedFile: true},
+			{NewPath: "next.go", OldPath: "next.go", Diff: "+one more line"},
+		},
+	})
+	if !strings.Contains(got, "### next.go\n\n```diff\n+one more line\n```\n") {
+		t.Errorf("the code file's patch was not shown:\n%s", got)
+	}
+	if strings.Contains(got, "patches are not shown here") {
+		t.Errorf("the budget note counted the generated patch:\n%s", got)
+	}
+	if !strings.Contains(got, "| pnpm-lock.yaml | "+strconv.Itoa(diffBudgetBytes/3)+" | 0 |\n") {
+		t.Errorf("the generated file is not listed with its line counts:\n%s", got)
+	}
+}
+
+// TestFormatOutputMarkdown_BudgetNote_CountsOnlyThePatchesItWeighed pins the
+// budget note's denominator: a generated patch left out is listed in its own
+// table and never weighed against the budget, so with one generated file and
+// two code files, one of which does not fit, the note says one of two patches
+// is not shown rather than one of three.
+func TestFormatOutputMarkdown_BudgetNote_CountsOnlyThePatchesItWeighed(t *testing.T) {
+	got := FormatOutputMarkdown(Output{
+		MRIID: 10,
+		Changes: []FileDiffOutput{
+			{NewPath: "pnpm-lock.yaml", OldPath: "pnpm-lock.yaml", Diff: "+lock\n", GeneratedFile: true},
+			{NewPath: "small.go", OldPath: "small.go", Diff: "+fits\n"},
+			{NewPath: "huge.go", OldPath: "huge.go", Diff: strings.Repeat("+", diffBudgetBytes)},
+		},
+	})
+	if !strings.Contains(got, "1 of 2 patches are not shown here") {
+		t.Errorf("the budget note does not count only the patches it weighed:\n%s", got)
+	}
+}
+
+// TestFormatOutputMarkdown_GeneratedFileWithoutPatch_OnlyMarkedInTheTable
+// pins that a generated file GitLab sent no patch for, collapsed or too large,
+// is marked in the file table and listed nowhere else: there is no patch to
+// leave out, so no note says one was.
+func TestFormatOutputMarkdown_GeneratedFileWithoutPatch_OnlyMarkedInTheTable(t *testing.T) {
+	got := FormatOutputMarkdown(Output{
+		MRIID: 9,
+		Changes: []FileDiffOutput{
+			{NewPath: "dist/app.min.js", OldPath: "/dev/null", NewFile: true, GeneratedFile: true, Collapsed: true},
+		},
+		TruncatedFiles: []string{"dist/app.min.js"},
+	})
+	if !strings.Contains(got, "| dist/app.min.js | added (generated) |\n") {
+		t.Errorf("file table does not mark the file generated:\n%s", got)
+	}
+	if strings.Contains(got, "Generated Files") || strings.Contains(got, "include_generated") {
+		t.Errorf("a file with no patch was listed as one left out:\n%s", got)
+	}
+}
+
+// TestChangeStatus_Generated_FollowsEveryChangeKind covers the "(generated)"
+// suffix after each change kind, a rename's old path included.
+func TestChangeStatus_Generated_FollowsEveryChangeKind(t *testing.T) {
+	cases := []struct {
+		name string
+		in   FileDiffOutput
+		want string
+	}{
+		{"modified", FileDiffOutput{GeneratedFile: true}, "modified (generated)"},
+		{"added", FileDiffOutput{NewFile: true, GeneratedFile: true}, "added (generated)"},
+		{"deleted", FileDiffOutput{DeletedFile: true, GeneratedFile: true}, "deleted (generated)"},
+		{"renamed", FileDiffOutput{RenamedFile: true, OldPath: "old.lock", GeneratedFile: true}, "renamed from old.lock (generated)"},
+		{"not generated", FileDiffOutput{}, "modified"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := changeStatus(tc.in); got != tc.want {
+				t.Errorf("changeStatus() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestGetDiffVersion_GeneratedFile_ReadFromTheCaptureAndMarkedInTheTable drives
+// mr_review.diff_version_get over a version whose diffs carry generated_file,
+// collapsed and too_large, which client-go's Diff does not model. Each flag
+// lands on its own file in order, and the file table marks the generated one.
+func TestGetDiffVersion_GeneratedFile_ReadFromTheCaptureAndMarkedInTheTable(t *testing.T) {
+	const answer = `{"id":4,"head_commit_sha":"abc","diffs":[
+	  {"diff":"@@ -1 +1 @@\n-a\n+b","new_path":"main.go","old_path":"main.go","generated_file":false,"collapsed":false,"too_large":false},
+	  {"diff":"","new_path":"yarn.lock","old_path":"yarn.lock","generated_file":true,"collapsed":true,"too_large":false},
+	  {"diff":"","new_path":"big.bin","old_path":"big.bin","generated_file":false,"collapsed":false,"too_large":true}
+	]}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, answer)
+	}))
+	out, err := GetDiffVersion(context.Background(), client, DiffVersionGetInput{ProjectID: "42", MRIID: 1, VersionID: 4})
+	if err != nil {
+		t.Fatalf("GetDiffVersion() unexpected error: %v", err)
+	}
+	want := []struct{ generated, collapsed, tooLarge bool }{{false, false, false}, {true, true, false}, {false, false, true}}
+	if len(out.Diffs) != len(want) {
+		t.Fatalf("len(Diffs) = %d, want %d", len(out.Diffs), len(want))
+	}
+	for i, w := range want {
+		t.Run(out.Diffs[i].NewPath, func(t *testing.T) {
+			d := out.Diffs[i]
+			if d.GeneratedFile != w.generated || d.Collapsed != w.collapsed || d.TooLarge != w.tooLarge {
+				t.Errorf("flags = generated %v collapsed %v too_large %v, want %+v", d.GeneratedFile, d.Collapsed, d.TooLarge, w)
+			}
+		})
+	}
+	md := FormatDiffVersionGetMarkdown(out)
+	if !strings.Contains(md, "| yarn.lock | modified (generated) |\n") || !strings.Contains(md, "| main.go | modified |\n") {
+		t.Errorf("file table does not mark only the generated file:\n%s", md)
+	}
+}
+
+// TestDiffVersionToOutput_FlagsThatCannotBePaired_LandOnNoFile pins that
+// flags are never shifted onto another file: an extra holding a different
+// number of diffs than the version is not paired at all, so the generated
+// flag it carries first lands on neither diff. The single-version reader
+// refuses such an answer before it gets here, which
+// TestCapturedDiffs_AnAnswerTheFlagsCannotBePairedWith_IsAnError holds.
+func TestDiffVersionToOutput_FlagsThatCannotBePaired_LandOnNoFile(t *testing.T) {
+	v := &gl.MergeRequestDiffVersion{ID: 1, Diffs: []*gl.Diff{{NewPath: "main.go"}, {NewPath: "yarn.lock"}}}
+	out := diffVersionToOutput(v, toolutil.MergeRequestDiffExtra{Diffs: []toolutil.DiffExtra{{GeneratedFile: true, Collapsed: true, TooLarge: true}}})
+	for i, d := range out.Diffs {
+		if d.GeneratedFile || d.Collapsed || d.TooLarge {
+			t.Errorf("Diffs[%d] = %+v, want every flag false", i, d)
+		}
+	}
 }

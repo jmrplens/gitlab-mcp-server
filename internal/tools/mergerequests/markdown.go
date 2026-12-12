@@ -633,7 +633,10 @@ func dependencyTable(heading, column string, deps []DependencyOutput, page toolu
 
 // FormatLegacyChangesMarkdown renders a merge request with its changes: the
 // merge request's own card, then the changed files as a table, then each
-// diff in a fence sized to its content.
+// diff in a fence sized to its content. The patch of a file GitLab marks
+// generated is left out unless the caller asked for it, and the file is
+// listed with the lines it adds and removes instead, as mr_review.changes_get
+// does (issue 1713).
 func FormatLegacyChangesMarkdown(out LegacyChangesOutput) string {
 	var b strings.Builder
 	b.WriteString(FormatMarkdown(out.MergeRequest))
@@ -645,7 +648,11 @@ func FormatLegacyChangesMarkdown(out LegacyChangesOutput) string {
 		for _, d := range out.Changes {
 			t.Row(toolutil.EscapeMdTableCell(d.NewPath), legacyChangeStatus(d))
 		}
+		writeLegacyGeneratedTable(c, out.Changes, out.IncludeGenerated)
 		for _, d := range out.Changes {
+			if d.GeneratedFile && !out.IncludeGenerated {
+				continue
+			}
 			c.Fence(d.NewPath, "diff", d.Diff)
 		}
 	}
@@ -656,18 +663,49 @@ func FormatLegacyChangesMarkdown(out LegacyChangesOutput) string {
 	return b.String()
 }
 
-// legacyChangeStatus names what happened to a file.
+// legacyChangeStatus names what happened to a file, with "(generated)" after
+// it when GitLab marks the file generated.
 func legacyChangeStatus(d LegacyChangeOutput) string {
+	var status string
 	switch {
 	case d.NewFile:
-		return "added"
+		status = "added"
 	case d.DeletedFile:
-		return "deleted"
+		status = "deleted"
 	case d.RenamedFile:
-		return "renamed from " + toolutil.EscapeMdTableCell(d.OldPath)
+		status = "renamed from " + toolutil.EscapeMdTableCell(d.OldPath)
 	default:
-		return "modified"
+		status = "modified"
 	}
+	if d.GeneratedFile {
+		status += " (generated)"
+	}
+	return status
+}
+
+// writeLegacyGeneratedTable lists the generated files whose patch is left
+// out, each with the lines it adds and removes, and says how to see the
+// patches. A generated file that arrived with no patch is not listed: there
+// is nothing to leave out, and the file table already marks it.
+func writeLegacyGeneratedTable(c *toolutil.Card, changes []LegacyChangeOutput, include bool) {
+	if include {
+		return
+	}
+	var withheld []LegacyChangeOutput
+	for _, d := range changes {
+		if d.GeneratedFile && d.Diff != "" {
+			withheld = append(withheld, d)
+		}
+	}
+	if len(withheld) == 0 {
+		return
+	}
+	t := c.Table("Generated Files (patches not shown)", "Path", "Added", "Removed")
+	for _, d := range withheld {
+		added, removed := toolutil.DiffLineCounts(d.Diff)
+		t.Row(toolutil.EscapeMdTableCell(d.NewPath), strconv.Itoa(added), strconv.Itoa(removed))
+	}
+	c.Note("GitLab marks these files generated, so their patches are left out here. Pass include_generated=true to show them.")
 }
 
 // FormatMergeRefMarkdown renders the merge ref's HEAD as the card of one

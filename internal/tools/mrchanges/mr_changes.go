@@ -26,10 +26,14 @@ const hintVerifyMR = "verify project_id and merge_request_iid with merge_request
 // latest diff's files with paginated_diffs(params[:page], params[:per_page])
 // (lib/api/merge_requests.rb:716-722 at v19.5.0-ee), which reads no order and
 // pages by offset alone.
+//
+// IncludeGenerated is sent nowhere: it decides only whether the Markdown
+// fences the patches of the files GitLab marks generated (issue 1713).
 type GetInput struct {
-	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request internal ID,required"`
-	Unidiff   bool                 `json:"unidiff,omitempty" jsonschema:"Return diffs in unified diff format (default: false)"`
+	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	MRIID            int64                `json:"merge_request_iid"     jsonschema:"Merge request internal ID,required"`
+	Unidiff          bool                 `json:"unidiff,omitempty" jsonschema:"Return diffs in unified diff format (default: false)"`
+	IncludeGenerated bool                 `json:"include_generated,omitempty" jsonschema:"Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, they are listed with their line counts instead). The structured diff of every file is returned either way"`
 	toolutil.PaginationInput
 }
 
@@ -59,6 +63,10 @@ type Output struct {
 	TruncatedFiles []string `json:"truncated_files,omitempty"`
 	// Pagination describes the returned page and how to request its successor.
 	Pagination toolutil.PaginationOutput `json:"pagination"`
+	// IncludeGenerated carries the caller's include_generated to the Markdown,
+	// which leaves the patches of generated files out without it. It is no
+	// part of what GitLab answered, so the structured output does not carry it.
+	IncludeGenerated bool `json:"-"`
 }
 
 // DiffToOutput converts a GitLab API [gl.MergeRequestDiff] to the MCP tool
@@ -110,10 +118,11 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		}
 	}
 	return Output{
-		MRIID:          input.MRIID,
-		Changes:        out,
-		TruncatedFiles: truncated,
-		Pagination:     toolutil.PaginationFromResponse(resp),
+		MRIID:            input.MRIID,
+		Changes:          out,
+		TruncatedFiles:   truncated,
+		Pagination:       toolutil.PaginationFromResponse(resp),
+		IncludeGenerated: input.IncludeGenerated,
 	}, nil
 }
 
@@ -248,7 +257,13 @@ type DiffVersionsListOutput struct {
 
 // diffVersionToOutput converts the GitLab API response to the tool output
 // format, filling from the decoded version and from what the capture read
-// beside it. The list route sends no commits, and the single-version route does.
+// beside it. The list route sends no commits or diffs, and the single-version
+// route does. A file diff's generated, collapsed and too-large flags come from
+// the capture, paired by position, since client-go's Diff models none of
+// them. The callers pair them: the single-version reader refuses an answer
+// whose diffs it cannot pair, and the list route sends none on either side.
+// An extra holding another number of diffs is never paired, so no flag lands
+// on the wrong file.
 func diffVersionToOutput(v *gl.MergeRequestDiffVersion, extra toolutil.MergeRequestDiffExtra) DiffVersionOutput {
 	out := DiffVersionOutput{
 		ID:             v.ID,
@@ -264,16 +279,24 @@ func diffVersionToOutput(v *gl.MergeRequestDiffVersion, extra toolutil.MergeRequ
 	if v.CreatedAt != nil {
 		out.CreatedAt = v.CreatedAt.Format(time.RFC3339)
 	}
-	for _, d := range v.Diffs {
+	paired := len(extra.Diffs) == len(v.Diffs)
+	for i, d := range v.Diffs {
+		var flags toolutil.DiffExtra
+		if paired {
+			flags = extra.Diffs[i]
+		}
 		out.Diffs = append(out.Diffs, FileDiffOutput{
-			OldPath:     d.OldPath,
-			NewPath:     d.NewPath,
-			Diff:        d.Diff,
-			NewFile:     d.NewFile,
-			RenamedFile: d.RenamedFile,
-			DeletedFile: d.DeletedFile,
-			AMode:       d.AMode,
-			BMode:       d.BMode,
+			OldPath:       d.OldPath,
+			NewPath:       d.NewPath,
+			Diff:          d.Diff,
+			NewFile:       d.NewFile,
+			RenamedFile:   d.RenamedFile,
+			DeletedFile:   d.DeletedFile,
+			AMode:         d.AMode,
+			BMode:         d.BMode,
+			GeneratedFile: flags.GeneratedFile,
+			Collapsed:     flags.Collapsed,
+			TooLarge:      flags.TooLarge,
 		})
 	}
 	return out
@@ -338,7 +361,7 @@ func GetDiffVersion(ctx context.Context, client *gitlabclient.Client, input Diff
 	if err != nil {
 		return DiffVersionOutput{}, toolutil.WrapErrWithStatusHint("mrDiffVersionGet", err, http.StatusNotFound, "verify version_id with mr_review.diff_versions_list")
 	}
-	extra, err := toolutil.CapturedMergeRequestDiff(captured)
+	extra, err := toolutil.CapturedMergeRequestDiff(captured, len(version.Diffs))
 	if err != nil {
 		return DiffVersionOutput{}, toolutil.WrapErr("mrDiffVersionGet", err)
 	}

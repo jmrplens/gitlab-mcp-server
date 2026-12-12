@@ -63,6 +63,26 @@ func (d DiffOutput) Status() string {
 	return status + " (" + strings.Join(notes, ", ") + ")"
 }
 
+// DiffLineCounts counts the lines a patch adds and removes. The "--- a/" and
+// "+++ b/" headers a unified diff opens with are not counted, and they are
+// recognized only before the first hunk, so a removed line whose own text
+// starts with "--" (a SQL or Lua comment) is still a removal.
+func DiffLineCounts(patch string) (added, removed int) {
+	inHunk := false
+	for line := range strings.SplitSeq(patch, "\n") {
+		switch {
+		case strings.HasPrefix(line, "@@"):
+			inHunk = true
+		case !inHunk && (strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---")):
+		case strings.HasPrefix(line, "+"):
+			added++
+		case strings.HasPrefix(line, "-"):
+			removed++
+		}
+	}
+	return added, removed
+}
+
 // DiffExtra is what Entities::Diff sends on a file diff that client-go's Diff
 // does not model: whether GitLab collapsed the diff or left it out as too
 // large, which is why a diff can arrive empty, and whether the file is
