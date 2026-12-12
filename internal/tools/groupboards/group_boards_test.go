@@ -1671,8 +1671,8 @@ func TestFormatListBoardListsMarkdown_ScopeOfEachColumnKind(t *testing.T) {
 // Keyset/order_by/sort and nil-shape coverage
 // ---------------------------------------------------------------------------.
 
-// TestListGroupBoards_OrderBySort verifies that order_by and sort are
-// forwarded as GitLab query parameters.
+// TestListGroupBoards_OrderBySort verifies that order_by, sort, page and
+// per_page are forwarded as GitLab query parameters.
 // It asserts the underlying request carries the expected query string.
 func TestListGroupBoards_OrderBySort(t *testing.T) {
 	mux := http.NewServeMux()
@@ -1684,12 +1684,12 @@ func TestListGroupBoards_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := ListGroupBoards(context.Background(), client, ListGroupBoardsInput{
-		GroupID: toolutil.StringOrInt("42"), OrderBy: "created_at", Sort: "desc",
+		GroupID: toolutil.StringOrInt("42"), OrderBy: "created_at", Sort: "desc", Page: 2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc"} {
+	for _, want := range []string{"order_by=created_at", "sort=desc", "page=2", "per_page=5"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)
@@ -1698,8 +1698,8 @@ func TestListGroupBoards_OrderBySort(t *testing.T) {
 	}
 }
 
-// TestListGroupBoardLists_OrderBySort verifies that order_by and sort are
-// forwarded for the board-list list endpoint.
+// TestListGroupBoardLists_OrderBySort verifies that order_by, sort, page and
+// per_page are forwarded for the board-list list endpoint.
 // It asserts the underlying request carries the expected query string.
 func TestListGroupBoardLists_OrderBySort(t *testing.T) {
 	mux := http.NewServeMux()
@@ -1711,12 +1711,12 @@ func TestListGroupBoardLists_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := ListGroupBoardLists(context.Background(), client, ListGroupBoardListsInput{
-		GroupID: toolutil.StringOrInt("42"), BoardID: 1, OrderBy: "position", Sort: "asc",
+		GroupID: toolutil.StringOrInt("42"), BoardID: 1, OrderBy: "position", Sort: "asc", Page: 3, PerPage: 10,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=position", "sort=asc"} {
+	for _, want := range []string{"order_by=position", "sort=asc", "page=3", "per_page=10"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)

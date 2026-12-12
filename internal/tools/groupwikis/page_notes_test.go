@@ -61,6 +61,12 @@ func TestNotes_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			}
 			return err
 		}, want: noteRequest{method: http.MethodGet, path: "/api/v4/groups/acme%2Fsub/wiki_pages/12/notes", query: "activity_filter=only_comments&sort=asc"}},
+		{name: "list with every field", status: http.StatusOK, response: "[" + noteBody + "]", call: func(ctx context.Context, c *gitlab.Client) error {
+			input := NoteListInput{GroupID: "7", WikiPageMetaID: 12, ActivityFilter: "all_notes", OrderBy: "updated_at", Sort: "desc"}
+			input.Page, input.PerPage = 2, 50
+			_, err := ListNotes(ctx, c, input)
+			return err
+		}, want: noteRequest{method: http.MethodGet, path: "/api/v4/groups/7/wiki_pages/12/notes", query: "activity_filter=all_notes&order_by=updated_at&page=2&per_page=50&sort=desc"}},
 		{name: "get", status: http.StatusOK, response: noteBody, call: func(ctx context.Context, c *gitlab.Client) error {
 			out, err := GetNote(ctx, c, NoteGetInput{GroupID: "7", WikiPageMetaID: 12, NoteID: 100})
 			if err == nil && out.Body != "Looks good" {
@@ -72,6 +78,11 @@ func TestNotes_Routes_SendTheVerbPathAndBody(t *testing.T) {
 			_, err := CreateNote(ctx, c, NoteCreateInput{GroupID: "7", WikiPageMetaID: 12, Body: "Looks good"})
 			return err
 		}, want: noteRequest{method: http.MethodPost, path: "/api/v4/groups/7/wiki_pages/12/notes", body: `{"body":"Looks good"}`}},
+		{name: "create internal and backdated", status: http.StatusCreated, response: noteBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			internal := true
+			_, err := CreateNote(ctx, c, NoteCreateInput{GroupID: "7", WikiPageMetaID: 12, Body: "Looks good", Internal: &internal, CreatedAt: "2026-12-01T10:00:00Z"})
+			return err
+		}, want: noteRequest{method: http.MethodPost, path: "/api/v4/groups/7/wiki_pages/12/notes", body: `{"body":"Looks good","internal":true,"created_at":"2026-12-01T10:00:00Z"}`}},
 		{name: "update", status: http.StatusOK, response: noteBody, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := UpdateNote(ctx, c, NoteUpdateInput{GroupID: "7", WikiPageMetaID: 12, NoteID: 100, Body: "Edited"})
 			return err

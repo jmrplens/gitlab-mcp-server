@@ -1453,8 +1453,8 @@ func TestListProject_Ordering(t *testing.T) {
 	}
 }
 
-// TestListAll_Ordering verifies ListAll forwards order_by and sort to the
-// GitLab API.
+// TestListAll_Ordering verifies ListAll forwards order_by, sort, page and
+// per_page to the GitLab API.
 func TestListAll_Ordering(t *testing.T) {
 	var query string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1469,11 +1469,13 @@ func TestListAll_Ordering(t *testing.T) {
 	_, err := ListAll(context.Background(), client, ListAllInput{
 		OrderBy: "title",
 		Sort:    "asc",
+		Page:    2,
+		PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=title", "sort=asc"} {
+	for _, want := range []string{"order_by=title", "sort=asc", "page=2", "per_page=5"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(query, want) {
 				t.Errorf("query %q missing %q", query, want)
