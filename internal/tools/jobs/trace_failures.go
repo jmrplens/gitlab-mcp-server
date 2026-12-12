@@ -32,7 +32,8 @@ const failureWindowContextLines = 20
 // start of the run and at its end and counts those between as left out. A
 // window of such a run ends where the next begins, so consecutive windows
 // share no line. It is derived from [failureWindowContextLines], so a
-// window shows at most this span plus one lines and twice that many more.
+// window shows at most this span plus one lines and
+// 2*[failureWindowContextLines] more, 82 in all.
 const maxFailureWindowMatchSpan = 2*failureWindowContextLines + 1
 
 // maxFailurePatternChars bounds the length, in characters, of the
@@ -211,9 +212,9 @@ type failureScan struct {
 // ends at end in the text, to the open window when their windows touch or
 // overlap and the window's matches stay within [maxFailureWindowMatchSpan],
 // and otherwise closes that window and opens one at the line. A window
-// closed because its run of matches went on past that span ends where the
-// next begins: on the line before the new match's leading context, or right
-// after its own last match when the two are nearer than that.
+// closed because its run of matches went on past that span ends on the line
+// before the next begins: the line before the new match's leading context,
+// or its own last match when the two are nearer than that.
 func (s *failureScan) match(line, start, end int) {
 	lo := max(line-failureWindowContextLines, 0)
 	if s.open != nil && line <= s.open.last+2*failureWindowContextLines+1 {
