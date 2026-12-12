@@ -120,6 +120,14 @@ func requestDecisions() []Decision {
 			enforce("internal/tools/jobs", "traceWindowBytes"),
 			// The lines of a log one trace read counts back from its end.
 			enforce("internal/tools/jobs", "maxTraceTailLines"),
+			// A trace read with around_failures searches the same end of the
+			// log and answers at most maxTraceBytes of text in all: a bounded
+			// number of windows of a bounded number of lines either side of a
+			// match, and a caller's pattern of a bounded length, compiled as
+			// RE2 and so matched in time linear in the log (issue 1714).
+			enforce("internal/tools/jobs", "maxFailureWindows"),
+			enforce("internal/tools/jobs", "failureWindowContextLines"),
+			enforce("internal/tools/jobs", "maxFailurePatternChars"),
 			enforce("internal/tools/jobs", "maxArtifactBytes"),
 			// A pipeline's test report: GitLab sends every case of every
 			// suite, passing ones with their system-out, so the cases one

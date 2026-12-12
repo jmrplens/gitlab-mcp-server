@@ -120,6 +120,35 @@ func guidanceScope() toolutil.ParameterGuidance {
 	}
 }
 
+// guidanceAroundFailures is the parameter guidance for the around_failures
+// switch of the trace read, which answers the lines around the failures it
+// finds instead of the end of the log.
+func guidanceAroundFailures() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "failure_search_toggle",
+		ValueSource:    "true to answer the lines around each line of the log that matches a failure pattern, in failure_search, rather than the end of the log: at most 10 windows of 20 lines either side of a match, searched over the last 1000 KB of the log.",
+		ExampleBinding: "params.around_failures:true",
+		CommonConfusions: []string{
+			"It cannot be combined with tail_lines, which picks the end of the log instead.",
+			"trace is empty in its answer: the lines are in failure_search.windows, numbered from the first line searched.",
+		},
+	}
+}
+
+// guidanceFailurePattern is the parameter guidance for the pattern a trace
+// read with around_failures matches each line against.
+func guidanceFailurePattern() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "failure_line_pattern",
+		ValueSource:    "A Go regular expression (RE2 syntax, at most 256 characters) each line is matched against in place of the default patterns, which match Go, npm and Python failures, FAILED and the runner's ERROR: Job failed.",
+		ExampleBinding: `params.failure_pattern:"AssertionError|exit status [1-9]"`,
+		CommonConfusions: []string{
+			"It is read only with around_failures:true.",
+			"It is case-sensitive: prefix (?i) to ignore case.",
+		},
+	}
+}
+
 // ActionSpecs returns canonical specs for CI/CD job actions exposed as
 // MCP tools. The list, get, trace, mutation, artifact, and wait routes
 // are projected into the dynamic, meta, individual, and audit surfaces
@@ -252,8 +281,8 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "List CI bridge (trigger) jobs for one pipeline with status filters and page-number pagination. Returns: bridge summaries with status and downstream pipeline references. See also: gitlab_job_list, gitlab_pipeline_get, gitlab_job_get."
 	case "gitlab_job_trace":
-		options.Usage = "Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines."
-		options.Aliases = []string{"get job log", "job trace", "show job output"}
+		options.Usage = "Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own."
+		options.Aliases = []string{"get job log", "job trace", "show job output", "find failure in job log", "job log errors"}
 		options.RelatedActions = []string{actionJobGet, actionJobListProject, actionJobRetry, actionJobCancel}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
@@ -262,11 +291,13 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 				ValueSource:    "How many lines from the end of the log to return, 1 to 10000. Leave it out for the whole log, cut to its last 100 KB.",
 				ExampleBinding: "params.tail_lines:200",
 			},
+			"around_failures": guidanceAroundFailures(), "failure_pattern": guidanceFailurePattern(),
 		}
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("tail_lines", map[string]any{"minimum": 1, "maximum": maxTraceTailLines}),
+			toolutil.SchemaPropertyOverride("failure_pattern", map[string]any{"maxLength": maxFailurePatternChars}),
 		}
-		options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB. Returns: the log text, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
+		options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
 	case "gitlab_job_retry":
 		options.Usage = "Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure. Running or successful jobs cannot be retried."
 		options.Aliases = []string{"retry job", "rerun job", "re-run failed job"}
