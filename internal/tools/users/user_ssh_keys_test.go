@@ -37,18 +37,18 @@ func TestListSSHKeysForUser_Success(t *testing.T) {
 	}
 }
 
-// TestListSSHKeysForUser_PageAndOrder_ReachTheQuery verifies that the page,
-// its size and the ordering a caller gives are asked of GitLab, and that a
-// call that gives none sends no query: the fixture answers the same list
-// either way, so the query is the only place the answer can be read.
-func TestListSSHKeysForUser_PageAndOrder_ReachTheQuery(t *testing.T) {
+// TestListSSHKeysForUser_Page_ReachesTheQuery verifies that the page and its
+// size a caller gives are asked of GitLab, and that a call that gives neither
+// sends no query: the fixture answers the same list either way, so the query
+// is the only place the answer can be read. GET /users/:user_id/keys declares
+// no order_by or sort, so no case pins sending them.
+func TestListSSHKeysForUser_Page_ReachesTheQuery(t *testing.T) {
 	tests := []struct {
 		name  string
 		input ListSSHKeysForUserInput
 		want  url.Values
 	}{
 		{"page and per_page", ListSSHKeysForUserInput{Page: 2, PerPage: 30}, url.Values{"page": {"2"}, "per_page": {"30"}}},
-		{"order_by and sort", ListSSHKeysForUserInput{OrderBy: "id", Sort: "desc"}, url.Values{"order_by": {"id"}, "sort": {"desc"}}},
 		{"nothing", ListSSHKeysForUserInput{}, url.Values{}},
 	}
 	for _, tt := range tests {
