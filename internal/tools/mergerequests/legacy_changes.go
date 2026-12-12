@@ -30,7 +30,7 @@ type LegacyChangesInput struct {
 	MRIID            int64                `json:"merge_request_iid"           jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
 	AccessRawDiffs   *bool                `json:"access_raw_diffs,omitempty"  jsonschema:"Read the diffs from Gitaly rather than the database, which lifts the database's size limits at a higher cost. Use it when overflow came back true"`
 	Unidiff          *bool                `json:"unidiff,omitempty"           jsonschema:"Present the diffs in the unified diff format (default false)"`
-	IncludeGenerated bool                 `json:"include_generated,omitempty" jsonschema:"Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, they are listed with their line counts instead). The structured diff of every file is returned either way"`
+	IncludeGenerated bool                 `json:"include_generated,omitempty" jsonschema:"Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, those GitLab sent a patch for are listed with their line counts instead). The structured diff carries each file's patch as GitLab returned it either way, empty for a file it collapsed"`
 }
 
 // LegacyChangeOutput is one file of the changes, as API::Entities::Diff
