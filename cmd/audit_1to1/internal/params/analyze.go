@@ -323,7 +323,13 @@ func recordedByRoute(rows []requestinventory.Row, index *apilive.RouteIndex) map
 		if !strings.EqualFold(row.Kind, requestinventory.KindREST) {
 			continue
 		}
-		route, found := index.Match(strings.ToUpper(row.Method), row.Path)
+		method := strings.ToUpper(row.Method)
+		route, found := index.Match(method, row.Path)
+		suffixed := false
+		if !found {
+			route, found = matchFormatSuffix(index, method, row.Path)
+			suffixed = found
+		}
 		if !found {
 			continue
 		}
@@ -334,8 +340,32 @@ func recordedByRoute(rows []requestinventory.Row, index *apilive.RouteIndex) map
 		for _, param := range slices.Concat(row.Query, row.Body) {
 			recorded[name][sdkoptions.Canonical(param)] = true
 		}
+		if suffixed {
+			recorded[name][formatParam] = true
+		}
 	}
 	return recorded
+}
+
+// formatParam is the param Grape fills from the suffix of a request's last
+// segment.
+const formatParam = "format"
+
+// matchFormatSuffix matches a recorded path no route of the record spells
+// once its last segment drops the suffix from its first dot on: Grape mounts
+// every route with an optional (.:format) the record leaves out
+// (apilive.Route.Path) and reads that suffix as params[:format], so
+// GET .../repository/archive.zip is the archive route sent its format. A
+// placeholder segment is left alone, since the record spells the extension a
+// placeholder takes as part of the route.
+func matchFormatSuffix(index *apilive.RouteIndex, method, path string) (*apilive.Route, bool) {
+	slash := strings.LastIndexByte(path, '/')
+	last := path[slash+1:]
+	dot := strings.IndexByte(last, '.')
+	if dot <= 0 || dot == len(last)-1 || strings.HasPrefix(last, ":") || strings.HasPrefix(last, "*") {
+		return nil, false
+	}
+	return index.Match(method, path[:slash+1]+last[:dot])
 }
 
 // sortedKeys returns a map's keys, sorted.

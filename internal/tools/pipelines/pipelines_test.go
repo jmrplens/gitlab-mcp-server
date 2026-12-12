@@ -2413,3 +2413,40 @@ func TestGet_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 		{Name: "get", Users: 1, Call: func() (any, error) { return Get(t.Context(), client, GetInput{ProjectID: "42", PipelineID: 1}) }},
 	})
 }
+
+// TestPipelineList_EveryOfferedFilter_ReachesTheQuery sends every filter and
+// the page pipeline.list offers in one call (the ordering keys are held by the
+// tests of the list's order) and asserts that each reaches the query of
+// GET /projects/:id/pipelines under the key GitLab declares, so the request
+// record carries every param the input offers.
+func TestPipelineList_EveryOfferedFilter_ReachesTheQuery(t *testing.T) {
+	want := map[string]string{
+		"scope": "finished", "status": statusSuccess, "source": "push", "ref": "main",
+		"sha": "abc123", "name": "Build", "username": "testuser", "yaml_errors": "true",
+		"created_after": "2026-01-01T00:00:00Z", "created_before": "2026-12-31T23:59:59Z",
+		"updated_after": "2026-06-01T00:00:00Z", "updated_before": "2026-12-31T00:00:00Z",
+		"page": "2", "per_page": "50",
+	}
+	client, recorder := testutil.RecordQueries(t, `[]`)
+
+	_, err := List(context.Background(), client, ListInput{
+		ProjectID: "42", Scope: "finished", Status: statusSuccess, Source: "push", Ref: "main",
+		SHA: "abc123", Name: "Build", Username: "testuser", YamlErrors: true,
+		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-12-31T23:59:59Z",
+		UpdatedAfter: "2026-06-01T00:00:00Z", UpdatedBefore: "2026-12-31T00:00:00Z",
+		Page: 2, PerPage: 50,
+	})
+	if err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if got := recorder.Path(); got != pathProjectPipelines {
+		t.Fatalf("path = %q, want %q", got, pathProjectPipelines)
+	}
+	for key, value := range want {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != value {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, value)
+			}
+		})
+	}
+}

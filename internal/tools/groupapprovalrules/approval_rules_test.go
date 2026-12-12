@@ -65,6 +65,22 @@ func TestApprovalRules_Routes_SendTheRequestAndPublishTheRule(t *testing.T) {
 		{name: "update", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
 			return Update(ctx, c, UpdateInput{GroupID: "acme", ApprovalRuleID: 3, Name: &name})
 		}, want: ruleRequest{method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3", body: `{"name":"renamed"}`}},
+		{name: "create with every field", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			return Create(ctx, c, CreateInput{GroupID: "acme", Name: "security", ApprovalsRequired: 2, RuleType: "regular", UserIDs: []int64{7}, GroupIDs: []int64{9}})
+		}, want: ruleRequest{
+			method: http.MethodPost, path: "/api/v4/groups/acme/approval_rules",
+			body: `{"name":"security","approvals_required":2,"rule_type":"regular","user_ids":[7],"group_ids":[9]}`,
+		}},
+		{name: "update with every field", response: ruleBody, call: func(ctx context.Context, c *gitlab.Client) (Output, error) {
+			required, ruleType, users, groups := int64(2), "regular", []int64{7}, []int64{9}
+			return Update(ctx, c, UpdateInput{
+				GroupID: "acme", ApprovalRuleID: 3, Name: &name, ApprovalsRequired: &required,
+				RuleType: &ruleType, UserIDs: &users, GroupIDs: &groups,
+			})
+		}, want: ruleRequest{
+			method: http.MethodPut, path: "/api/v4/groups/acme/approval_rules/3",
+			body: `{"name":"renamed","approvals_required":2,"rule_type":"regular","user_ids":[7],"group_ids":[9]}`,
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

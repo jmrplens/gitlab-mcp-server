@@ -1338,3 +1338,21 @@ func assertNoZeroScopes(t *testing.T, where string, scopes []ScopeOutput) {
 		}
 	}
 }
+
+// TestListFeatureFlags_PageAndPerPage_ReachTheQuery sends the page and the page size
+// feature_flags.feature_flag_list offers and asserts that both reach the query under the keys GitLab
+// declares, so the request record carries every pagination param the input
+// offers.
+func TestListFeatureFlags_PageAndPerPage_ReachTheQuery(t *testing.T) {
+	client, recorder := testutil.RecordQueries(t, `[]`)
+	if _, err := ListFeatureFlags(t.Context(), client, ListInput{ProjectID: "42", Page: 3, PerPage: 25}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for key, want := range map[string]string{"page": "3", "per_page": "25"} {
+		t.Run(key, func(t *testing.T) {
+			if got, sent := recorder.Param(key); !sent || got != want {
+				t.Errorf("query %s = %q (sent %t), want %q", key, got, sent, want)
+			}
+		})
+	}
+}
