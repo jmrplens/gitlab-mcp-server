@@ -509,7 +509,7 @@
     {
       "name": "review_mr",
       "title": "Review MR",
-      "description": "Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation.",
+      "description": "Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts.",
       "arguments": [
         {
           "name": "project_id",

@@ -7616,7 +7616,7 @@ Action guidance:
 - token_scope_patch: Enable or disable the inbound CI/CD job token scope for a project. Enabling restricts which projects' job tokens may access this project to the inbound allowlist.
 - token_scope_remove_group: Remove a group from this project's CI/CD job token allowlist, revoking inbound job token access for the group's projects. Destructive. Confirm project_id and target_group_id first.
 - token_scope_remove_project: Remove a project from another project's CI/CD job token inbound allowlist, revoking its inbound job token access. Destructive. Confirm project_id and target_project_id first.
-- trace: Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines.
+- trace: Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own.
 - wait: Poll a CI job by project_id and job_id until it reaches a terminal state or times out. Use this to block on a job before reading its result, with progress notifications on each poll.
 Parameter guidance:
 - artifacts.file_type: artifact_type. Source: Omit for the archive of the job's artifacts:paths. Name a report type only when the job declares it under artifacts:reports in .gitlab-ci.yml. Avoid: A report type the job did not produce answers 404, the same as a job whose artifacts expired.
@@ -7667,6 +7667,8 @@ Parameter guidance:
 - token_scope_remove_group.project_id: scope_project. Source: Numeric project ID. This action does not take a URL-encoded path, so read the ID with project.get first.
 - token_scope_remove_project.project_id: scope_owner_project. Source: Owning project whose CI job token allowlist is being changed. Avoid: Do not use the project being removed as project_id.
 - token_scope_remove_project.target_project_id: target_project. Source: Project being removed from or added to the allowlist. Avoid: Do not put the allowlist owner project here.
+- trace.around_failures: failure_search_toggle. Source: true to answer the lines around each line of the log that matches a failure pattern, in failure_search, rather than the end of the log: at most 10 windows of 20 lines either side of a match, searched over the last 1000 KB of the log. Avoid: It cannot be combined with tail_lines, which picks the end of the log instead., trace is empty in its answer: the lines are in failure_search.windows, numbered from the first line searched.
+- trace.failure_pattern: failure_line_pattern. Source: A Go regular expression (RE2 syntax, at most 256 characters) each line is matched against in place of the default patterns, which match Go, npm and Python failures, FAILED and the runner's ERROR: Job failed. Avoid: It is read only with around_failures:true., It is case-sensitive: prefix (?i) to ignore case.
 - trace.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - trace.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - trace.tail_lines: line_count. Source: How many lines from the end of the log to return, 1 to 10000. Leave it out for the whole log, cut to its last 100 KB.
@@ -7910,7 +7912,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>trace</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"job_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"omitted_bytes":{"type":"integer"},"trace":{"type":"string"},"truncated":{"type":"boolean"}},"required":["job_id","trace","truncated"],"type":"object"}
+{"additionalProperties":false,"properties":{"failure_search":{"additionalProperties":false,"properties":{"lines_searched":{"type":"integer"},"matches":{"type":"integer"},"matches_omitted":{"type":"integer"},"pattern":{"type":"string"},"windows":{"items":{"additionalProperties":false,"properties":{"cut":{"type":"boolean"},"end_line":{"type":"integer"},"match_line":{"type":"integer"},"start_line":{"type":"integer"},"text":{"type":"string"}},"required":["start_line","end_line","match_line","text"],"type":"object"},"type":["null","array"]},"windows_omitted":{"type":"integer"}},"required":["pattern","lines_searched","matches","windows"],"type":["null","object"]},"job_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"omitted_bytes":{"type":"integer"},"trace":{"type":"string"},"truncated":{"type":"boolean"}},"required":["job_id","trace","truncated"],"type":"object"}
 ```
 
 </details>
@@ -7958,7 +7960,7 @@ Action guidance:
 - event_mr_state_list: List the state-change audit events for one merge request (close, reopen, and merge transitions and who made them).
 - get: Fetch a single merge request by its project-scoped IID, optionally including diverged-commit count, rebase-in-progress state, or HTML-rendered title/description.
 - issues_closed: List issues that will be closed when this merge request is merged (issues referenced via 'Closes #N' in the MR description or commits).
-- legacy_changes: Read a merge request together with every file it changes in one answer, through the changes route GitLab deprecated in 15.7. Prefer mr_review.changes_get, which pages the diffs, and use this when one answer with the merge request and all its diffs is needed. overflow true means the database's diff limits cut the list short, which access_raw_diffs lifts.
+- legacy_changes: Read a merge request together with every file it changes in one answer, through the changes route GitLab deprecated in 15.7. Prefer mr_review.changes_get, which pages the diffs, and use this when one answer with the merge request and all its diffs is needed. overflow true means the database's diff limits cut the list short, which access_raw_diffs lifts. The text answer lists the files GitLab marks generated that arrived with a patch, with their line counts, and leaves those patches out. Pass include_generated: true to show them.
 - list: List merge requests in one project with rich filtering (state, labels, author/assignee/reviewer, approvals, environment, dates) and offset pagination.
 - list_global: List merge requests across projects. When scope is omitted GitLab answers scope=created_by_me, only the merge requests the caller created. Pass scope=all for every merge request the caller can see, or assigned_to_me or reviews_for_me for the ones assigned to the caller or where it is a reviewer, and narrow with author, reviewer, approval, or label filters.
 - list_group: List merge requests across a group and its subgroups/projects with state, author, reviewer, approval, and label filters plus offset pagination.
@@ -8726,7 +8728,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 Use {"action":"changes_get","params":{...}}. The only top-level keys are action and params.
 Action params schema: gitlab://tools/gitlab_mr_review.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so mr_review.changes_get is {"action":"changes_get"} on this one.
 Action guidance:
-- changes_get: Get the current file diffs (changes) for a merge request by project_id and merge_request_iid. Use this first when the prompt asks to inspect, view, or analyze MR changes without running an LLM analyzer. Returns one page of structured per-file diffs with old/new paths and line metadata for inline review. While has_more is true, pass next_page as page for offset pagination. Use per_page: 100 to reduce round trips.
+- changes_get: Get the current file diffs (changes) for a merge request by project_id and merge_request_iid. Use this first when the prompt asks to inspect, view, or analyze MR changes without running an LLM analyzer. Returns one page of structured per-file diffs with old/new paths and line metadata for inline review. The text answer lists the files GitLab marks generated (lock files such as package-lock.json, or paths .gitattributes marks gitlab-generated) with their line counts and leaves their patches out. Pass include_generated: true to show those patches too. They share the text answer's 60,000-byte patch budget, and a patch that does not fit is left out and counted, to be read with mr_review.raw_diffs. A file GitLab collapsed arrives with no patch and is named in truncated_files. While has_more is true, pass next_page as page for offset pagination. Use per_page: 100 to reduce round trips.
 - diff_version_get: Get a single merge request diff version with its commits and file diffs. Use the version_id from diff_versions_list. Set unidiff to return diffs in unified-diff format.
 - diff_versions_list: List the diff versions (historical snapshots) of a merge request. Use when the prompt asks for the MR's diff revisions or version history. Returns version IDs and SHAs but not the diffs themselves. Pass a version_id to diff_version_get to retrieve the actual diff.
 - discussion_create: Open a new discussion thread on a merge request. Provide a position to attach an inline comment to a line of the diff, a point of an image or a whole file, or omit it for a general MR discussion. Supports anchoring to a commit_id and backdating via created_at for admins/owners.
@@ -8754,6 +8756,7 @@ Action guidance:
 - suggestion_apply: Apply one code suggestion of a merge request diff note, which commits the suggested lines to the merge request's source branch. The suggestion is named by its own ID, from the suggestions field of the note (mr_review.discussion_note_get or mr_review.discussion_get), and the caller needs permission to push to the source branch. GitLab refuses a suggestion already applied, outdated by a later push, or on a merge request that is not open. Use mr_review.suggestion_batch_apply to commit several in one commit.
 - suggestion_batch_apply: Apply several code suggestions of one merge request in a single commit to its source branch. Each suggestion is named by its own ID, from the suggestions field of the diff notes (mr_review.discussion_get or mr_review.discussion_note_get), once each, and two suggestions on overlapping lines of a file cannot go in one commit. GitLab refuses the whole batch when any suggestion is not appliable or not found.
 Parameter guidance:
+- changes_get.include_generated. Source: Set true when the patch of a file GitLab marks generated is itself under review, such as a lock file a dependency bump changed. Avoid: It changes only the text answer: the structured changes carry every file's diff either way.
 - changes_get.merge_request_iid: merge_request_iid. Source: Merge request number visible in the project, from the MR URL or prior list output. Avoid: Use the project-scoped IID, not the MR's global database ID.
 - changes_get.page. Source: For offset pagination, next_page from the previous response. Omit for the first page.
 - changes_get.per_page. Source: Number of files per page, up to 100.
@@ -12600,7 +12603,7 @@ Action guidance:
 - commit_discussion_list: List all discussion threads tied to a commit SHA, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for a commit's review conversation, or before replying to a thread. Supports order_by, sort, and offset pagination.
 - commit_discussion_note_get: Read one note of a commit discussion thread by commit_sha, discussion_id and note_id. Use this after repository.commit_discussion_note_list or repository.commit_discussion_get when the note is already known, for instance before editing it with repository.commit_discussion_update_note.
 - commit_discussion_note_list: List the notes of one discussion thread on a commit, identified by commit_sha and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. repository.commit_discussion_get answers the thread with its notes.
-- commit_discussion_update_note: Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. Supports overriding created_at for admins/owners.
+- commit_discussion_update_note: Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. The note keeps the date it was created with.
 - commit_get: Get detailed commit information by sha. Use this when a specific commit is referenced and full metadata, message, stats, trailers, or last pipeline are needed. Set stats=true to force inclusion of line stats.
 - commit_list: List commits for a project/ref with date, path, and author filters plus offset or keyset pagination. Use this to inspect history before selecting a commit for diff, comments, statuses, or revert/cherry-pick workflows.
 - commit_merge_requests: List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit.
@@ -18427,7 +18430,7 @@ Action guidance:
 - issue_link_delete: Remove the link between an issue and a vulnerability, given issue_link_id (the vulnerability_link_id vulnerability.issue_link_list answers). Destructive: the link is gone and has to be created again, while the issue itself stays. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - issue_link_list: List the issues related to one vulnerability, each with the ID and kind (related or created) of the link that relates it, all in one answer. GitLab leaves out an issue the caller cannot read. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - list: List a project's detected vulnerabilities. Filter by severity, state, scanner, report_type, has_issues, or has_resolution, and page through results when the prompt asks for a security overview or open findings in a known project.
-- note_create: Comment on a vulnerability. Set internal=true for a note only project members see. created_at backdates it and needs administrator or owner rights. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
+- note_create: Comment on a vulnerability. GitLab keeps no internal notes on a vulnerability, so every note is visible to whoever can read the vulnerability. created_at backdates it and needs administrator or owner rights. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - note_delete: Permanently delete a vulnerability note. Destructive and irreversible: only its author or a Maintainer may, and a system note cannot be deleted. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - note_get: Read one note of a vulnerability by note_id. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - note_list: List the comments and system notes on a vulnerability, a page at a time. activity_filter narrows to only_comments or only_activity, order_by takes created_at or updated_at and sort asc or desc. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
@@ -20824,6 +20827,7 @@ Update a CI/CD variable, selecting an environment-scoped instance via the filter
 - `filter` (object): Filter selecting the variable by environment scope. Mirrors the GitLab variable filter object
 - `key` (string) (required): Variable key name
 - `masked` (boolean): Mask variable value in job logs
+- `new_environment_scope` (string): Move the variable to this environment scope (e.g. production or *). Sent as GitLab's environment_scope. Select the variable to move with environment_scope or filter
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `protected` (boolean): Only expose in protected branches/tags
 - `raw` (boolean): Treat variable value as raw string
@@ -25508,10 +25512,8 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 
 **Parameters:**
 
-- `allow_personal_snippets` (boolean): Allow members to create personal snippets
-- `auto_ban_user_on_excessive_projects_download` (boolean): Automatically ban users who exceed the unique project download limit (Ultimate)
 - `auto_devops_enabled` (boolean): Enable Auto DevOps for projects in this group
-- `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, and the unique project download alert list is refused (set it with group.update)
+- `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge
 - `crm_enabled` (boolean): Enable Customer Relations Management (CRM) for the group
 - `default_branch` (string): Default branch name
 - `default_branch_protection` (integer): Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults
@@ -25524,7 +25526,6 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `experiment_features_enabled` (boolean): Enable experimental features
 - `extra_shared_runners_minutes_limit` (integer): Extra shared runner compute-minutes (administrators only)
 - `lfs_enabled` (boolean): Enable Git LFS
-- `math_rendering_limits_enabled` (boolean): Enable math rendering limits
 - `membership_lock` (boolean): Prevent members from being added to projects in this group
 - `mentions_disabled` (boolean): Disable @-mention notifications
 - `name` (string) (required): Group name
@@ -25538,12 +25539,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only)
 - `subgroup_creation_level` (string): Who can create subgroups (owner, maintainer)
 - `two_factor_grace_period` (integer): Grace period in hours before two-factor authentication is enforced
-- `unique_project_download_limit` (integer): Max number of unique projects a user can download before being banned (Ultimate)
-- `unique_project_download_limit_alertlist` (array of integers): User IDs notified when the unique project download limit is exceeded (Ultimate)
-- `unique_project_download_limit_allowlist` (array of strings): Usernames excluded from the unique project download limit (Ultimate)
-- `unique_project_download_limit_interval_in_seconds` (integer): Time window in seconds for the unique project download limit (Ultimate)
 - `visibility` (string): Visibility level (private, internal, public)
-- `web_based_commit_signing_enabled` (boolean): Enable web-based commit signing for projects in this group
 - `wiki_access_level` (string): Wiki access level (disabled, private, enabled)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -27524,6 +27520,7 @@ Update a group CI/CD variable, selecting an environment-scoped instance via the 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `key` (string) (required): Variable key name
 - `masked` (boolean): Mask variable value in job logs
+- `new_environment_scope` (string): Move the variable to this environment scope (e.g. production or *). Sent as GitLab's environment_scope, and a scope other than * needs Premium or Ultimate. Select the variable to move with environment_scope or filter
 - `protected` (boolean): Only expose in protected branches/tags
 - `raw` (boolean): Treat variable value as raw string
 - `value` (string): Updated variable value. Pass an empty string to empty it. Omit the field to leave it untouched
@@ -29780,10 +29777,12 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_trace
 
-Get CI job trace output, the end of it when it is over 100 KB. Returns: the log text, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.
+Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes left out of its beginning. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.
 
 **Parameters:**
 
+- `around_failures` (boolean): Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines
+- `failure_pattern` (string): With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed
 - `job_id` (integer) (required): Job ID to get trace log for
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tail_lines` (integer): Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned
@@ -31342,6 +31341,8 @@ List milestones in one project with state/title/search filters, ancestor inclusi
 
 **Parameters:**
 
+- `containing_date` (string): Return milestones containing this date (YYYY-MM-DD)
+- `end_date` (string): Return milestones with a due date on or before this date (YYYY-MM-DD)
 - `iids` (array of integers): Filter by milestone IIDs
 - `include_ancestors` (boolean): Include milestones from parent groups
 - `include_parent_milestones` (boolean): Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups
@@ -31350,9 +31351,13 @@ List milestones in one project with state/title/search filters, ancestor inclusi
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search milestones by title or description
+- `search_title` (string): Search milestones by title only
 - `sort` (string): Sort direction (asc, desc)
+- `start_date` (string): Return milestones with a start date on or after this date (YYYY-MM-DD)
 - `state` (string): Filter by state (active, closed)
 - `title` (string): Filter by exact milestone title
+- `updated_after` (string): Return milestones updated after date (YYYY-MM-DD)
+- `updated_before` (string): Return milestones updated before date (YYYY-MM-DD)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -31623,10 +31628,11 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_mr_changes_get
 
-Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), file modes, pagination metadata, and truncated_files when GitLab collapses large diffs. See also: gitlab_mr_diff_versions_list, gitlab_mr_raw_diffs, gitlab_mr_get.
+Get the current file diffs (changes) for a merge request. Returns: per-file diffs with old_path, new_path, diff content, file status (added/deleted/renamed), generated_file, file modes, pagination metadata, and truncated_files when GitLab collapses large diffs. See also: gitlab_mr_diff_versions_list, gitlab_mr_raw_diffs, gitlab_mr_get.
 
 **Parameters:**
 
+- `include_generated` (boolean): Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too, within the 60,000-byte budget every patch there shares (default: false, those GitLab sent a patch for are listed with their line counts instead). The structured diff carries each file's patch as GitLab returned it either way, empty for a file GitLab collapsed
 - `merge_request_iid` (integer) (required): Merge request internal ID
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -31905,7 +31911,6 @@ Update the body or resolved state of a note in a merge request discussion thread
 
 - `body` (string): New body text (Markdown). Leave empty to keep current body.
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
-- `created_at` (string): Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights
 - `discussion_id` (string) (required): ID of the discussion containing the note
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `note_id` (integer) (required): ID of the note to update
@@ -32168,6 +32173,7 @@ Get a merge request with all of its changed files through the deprecated changes
 **Parameters:**
 
 - `access_raw_diffs` (boolean): Read the diffs from Gitaly rather than the database, which lifts the database's size limits at a higher cost. Use it when overflow came back true
+- `include_generated` (boolean): Show the patches of files GitLab marks generated, such as package-lock.json, in the text answer too (default: false, those GitLab sent a patch for are listed with their line counts instead). The structured diff carries each file's patch as GitLab returned it either way, empty for a file it collapsed
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `unidiff` (boolean): Present the diffs in the unified diff format (default false)
@@ -39510,7 +39516,6 @@ Update the body of a note in a commit discussion thread. Returns: the updated no
 
 - `body` (string) (required): Updated note body
 - `commit_sha` (string) (required): Commit SHA
-- `created_at` (string): Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights
 - `discussion_id` (string) (required): Discussion ID
 - `note_id` (integer) (required): Note ID to update
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -39616,7 +39621,6 @@ Update the body of a note in an issue discussion thread. Returns: the updated no
 
 - `body` (string) (required): Updated note body
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
-- `created_at` (string): Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights
 - `discussion_id` (string) (required): Discussion ID
 - `issue_iid` (integer) (required): Issue internal ID
 - `note_id` (integer) (required): Note ID to update
@@ -39752,7 +39756,6 @@ Update the body of a note in a snippet discussion thread. Returns: the updated n
 **Parameters:**
 
 - `body` (string) (required): Updated note body
-- `created_at` (string): Override the note creation time (ISO 8601, e.g. 2025-01-01T00:00:00Z). Requires admin or owner rights
 - `discussion_id` (string) (required): Discussion ID
 - `note_id` (integer) (required): Note ID to update
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -40979,7 +40982,7 @@ Create an export of a project's vulnerabilities. Returns: the export with ID, fo
 **Parameters:**
 
 - `export_format` (string): Format of the report: csv (GitLab's default) or pdf
-- `filters` (object): Filters the vulnerabilities the export holds
+- `filters` (object): Filters the vulnerabilities the export holds. GitLab applies them to a csv export alone and drops them from a pdf one
 - `project_id` (string or integer) (required): ID or URL-encoded path of the project
 - `report_data` (object): Report components a PDF embeds, keyed by component (project_vulnerabilities_history, group_vulnerabilities_over_time, project_security_status, total_risk_score, open_vulnerabilities_over_time, vulnerabilities_by_age, vulnerabilities_by_severity_count, dashboard_type, full_path). GitLab discards an unsupported key
 - `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)
@@ -41030,7 +41033,6 @@ Add a note to a vulnerability. Returns: the created note with ID, author, body a
 - `body` (string) (required): Content of the note (Markdown supported), up to 1,000,000 characters
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with a quick action GitLab runs when it saves the text, such as /unassign or /remove_parent. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `created_at` (string): Backdate the note to this RFC 3339 timestamp (e.g. 2026-01-15T10:00:00Z), on or after 1970-01-01. Requires administrator or project/group owner rights
-- `internal` (boolean): Mark the note internal, visible only to project members with at least the Reporter role (GitLab's default: false)
 - `project_id` (string or integer) (required): ID or URL-encoded path of the project the vulnerability belongs to
 - `vulnerability_id` (string or integer) (required): Numeric ID of the vulnerability, or its global ID (gid://gitlab/Vulnerability/42) as vulnerability.list and vulnerability.get answer it
 
@@ -41861,7 +41863,7 @@ Check readiness of a release branch from up to 100 open MRs targeting it: draft/
 
 ### review_mr
 
-Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation.
+Generate a structured code review for a merge request, reading up to 100 changed files. Files are categorized by risk (high-risk, business logic, tests, documentation) with per-file metrics, branch context, and a review plan. The diff of each file read is included without truncation, except for files GitLab marks generated, which are listed with their line counts.
 
 **Arguments:**
 
