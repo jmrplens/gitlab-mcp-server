@@ -93,7 +93,15 @@ Returns: job names, stages, failure messages, and runner info.
 job.trace → project_id: "my-group/backend", job_id: 98765
 ```
 
-Returns: full job log output. Useful for diagnosing test failures without opening the GitLab UI.
+Returns: the end of the job log, at most its last 100 KB, without the runner's color codes, section markers and timestamps. Useful for diagnosing test failures without opening the GitLab UI.
+
+When the failure is not near the end, as with a test run whose first failing assertion is followed by a long summary or an `after_script`, ask for the lines around it instead:
+
+```text
+job.trace → project_id: "my-group/backend", job_id: 98765, around_failures: true
+```
+
+Returns: at most 10 windows of 20 lines either side of each line that matches a failure pattern, the first five and the last five when there are more, searched over the last 1000 KB of the log. The default patterns match a Go test failure or panic, an npm error, a Python traceback, `FAILED` and the runner's `ERROR: Job failed`; `failure_pattern` replaces them with a Go regular expression of your own, such as `"AssertionError|exit status [1-9]"`.
 
 ### Start from a resource or a prompt
 

@@ -507,8 +507,9 @@ func requireRunnerLogShapes(e *harness.Env, project fixture.Project, pipeline fi
 // section markers or timestamp headers, with the progress line the runner
 // wrote in pieces whole again; tail_lines returns exactly the last lines of
 // that end, and reaches the failure once it asks for as many lines as the
-// failure is from the end. The same job run without timestamps reads as the
-// same lines, empty lines aside. Before any of that, the two logs as GitLab
+// failure is from the end, and around_failures answers the window around the
+// failure and the one around the runner's verdict. The same job run without
+// timestamps reads as the same lines, empty lines aside. Before any of that, the two logs as GitLab
 // stores them are held
 // to what the runner writes with the flag on and off, so the scenario cannot
 // pass on a runner that wrote neither header nor pieces. The read used to keep
@@ -577,7 +578,25 @@ func TestJob_Trace_LongLogKeepsItsFailure(t *testing.T) {
 		if got := traceLines(reaching.Trace); len(got) != fromFailure || !strings.Contains(got[0], jobLongLogFatal) {
 			e.T.Errorf("tail_lines %d answered %q, want %d lines starting at the failure", fromFailure, got, fromFailure)
 		}
+
+		assertTraceAroundFailures(e, s, byJob)
 	})
+}
+
+// assertTraceAroundFailures reads the long log's job with around_failures,
+// which answers the lines around each line matching a pattern instead of the
+// end: the caller's pattern finds the line the job printed its failure on,
+// beside the line the runner echoed the command on, both in one window, and
+// the default ones the runner's verdict.
+func assertTraceAroundFailures(e *harness.Env, s *harness.Session, byJob map[string]any) {
+	own := harness.Do[jobs.TraceOutput](s, actionJobTrace, withParams(byJob, map[string]any{"around_failures": true, "failure_pattern": jobLongLogFatal}))
+	if search := own.FailureSearch; search == nil || own.Trace != "" || search.Matches == 0 || len(search.Windows) != 1 || !strings.Contains(search.Windows[0].Text, jobLongLogFatal) {
+		e.T.Errorf("around_failures with the failure's own pattern answered trace %d bytes and %+v, want no trace and one window around the failure", len(own.Trace), search)
+	}
+	verdict := harness.Do[jobs.TraceOutput](s, actionJobTrace, withParams(byJob, map[string]any{"around_failures": true}))
+	if search := verdict.FailureSearch; search == nil || len(search.Windows) == 0 || !strings.Contains(search.Windows[len(search.Windows)-1].Text, "ERROR: Job failed") {
+		e.T.Errorf("around_failures with the default patterns answered %+v, want a last window around the runner's verdict", search)
+	}
 }
 
 // traceLines splits a job log into its lines, the newline that ends the last

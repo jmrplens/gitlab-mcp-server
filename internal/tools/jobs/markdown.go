@@ -151,6 +151,9 @@ func jobNameCell(j Output) string {
 // FormatTraceMarkdown renders a job's log as the card of that job: the note
 // says what was cut, then the log in a fence sized to its own content.
 func FormatTraceMarkdown(t TraceOutput) string {
+	if t.FailureSearch != nil {
+		return formatTraceFailuresMarkdown(t, *t.FailureSearch)
+	}
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Job #%d Trace", t.JobID))
 	hints := []string{
@@ -166,6 +169,39 @@ func FormatTraceMarkdown(t TraceOutput) string {
 	}
 	c.Fence("", "", t.Trace)
 	c.End(hints...)
+	return b.String()
+}
+
+// formatTraceFailuresMarkdown renders a read with around_failures: what was
+// searched and how many lines matched, each window under the line numbers it
+// spans, and notes for what the search did not reach or left out.
+func formatTraceFailuresMarkdown(t TraceOutput, s TraceFailureSearch) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Job #%d Trace: Lines Around Failures", t.JobID))
+	c.Code("Pattern", s.Pattern)
+	c.Int("Lines searched", int64(s.LinesSearched))
+	c.Int("Matching lines", int64(s.Matches))
+	for _, w := range s.Windows {
+		title := fmt.Sprintf("Lines %d to %d, first match at line %d", w.StartLine, w.EndLine, w.MatchLine)
+		if w.Cut {
+			title += ", cut to fit"
+		}
+		c.Fence(title, "", w.Text)
+	}
+	if t.OmittedBytes > 0 {
+		c.Note(fmt.Sprintf("%s The search covered the last %d KB of the log: its first %d bytes were not searched, and line 1 is the first line searched.", toolutil.EmojiWarning, traceWindowBytes>>10, t.OmittedBytes))
+	}
+	if s.WindowsOmitted > 0 {
+		c.Note(fmt.Sprintf("%s %d windows holding %d matching lines between the first %d windows and the last %d are left out. A narrower failure_pattern reaches them.", toolutil.EmojiWarning, s.WindowsOmitted, s.MatchesOmitted, maxFailureWindows-maxFailureWindows/2, maxFailureWindows/2))
+	}
+	if s.Matches == 0 {
+		c.Note("No line of the log matched the pattern.")
+	}
+	c.End(
+		toolutil.HintAction(actionJobTrace, "read the end of the log, without around_failures"),
+		toolutil.HintAction(actionJobGet, "see this job's details and its failure_reason"),
+		toolutil.HintAction(actionJobRetry, "re-run it"),
+	)
 	return b.String()
 }
 
