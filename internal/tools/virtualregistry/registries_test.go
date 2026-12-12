@@ -122,6 +122,12 @@ func TestRegistries_EveryAction_SendsItsRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "npm update", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/packages/npm/registries/3", body: changed,
+			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
+				return nil, UpdateNpmRegistry(ctx, c, update)
+			},
+		},
+		{
 			name: "npm update name only", answer: `200`, method: http.MethodPatch, path: "/api/v4/virtual_registries/packages/npm/registries/3", body: map[string]any{"name": "renamed"},
 			call: func(ctx context.Context, c *gitlabclient.Client) (any, error) {
 				return nil, UpdateNpmRegistry(ctx, c, RegistryUpdateInput{RegistryID: 3, Name: &name})

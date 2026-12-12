@@ -168,19 +168,34 @@ func classOf(sdkModels, offered, unread bool) string {
 }
 
 // pathParams names every param a route's path places, in any spelling of
-// its optional groups.
+// its optional groups: a placeholder or a splat that is the whole segment,
+// one a literal extension follows (`:module_version.mod`), and one inside a
+// literal segment (the NuGet V2 `Packages\(Id='*package_name',...\)`). A
+// name is what Grape's pattern reads after the marker, letters, digits and
+// underscores.
 func pathParams(path string) map[string]bool {
 	names := map[string]bool{}
 	for _, variant := range apilive.ExpandOptional(apilive.NormalizePath(path)) {
-		for segment := range strings.SplitSeq(variant, "/") {
-			for _, prefix := range []string{":", "*"} {
-				if name, isParam := strings.CutPrefix(segment, prefix); isParam && name != "" {
-					names[name] = true
-				}
+		for i := 0; i < len(variant); i++ {
+			if variant[i] != ':' && variant[i] != '*' {
+				continue
 			}
+			end := i + 1
+			for end < len(variant) && isNameByte(variant[end]) {
+				end++
+			}
+			if end > i+1 {
+				names[variant[i+1:end]] = true
+			}
+			i = end - 1
 		}
 	}
 	return names
+}
+
+// isNameByte reports whether b may sit in the name of a path param.
+func isNameByte(b byte) bool {
+	return b == '_' || ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z') || ('0' <= b && b <= '9')
 }
 
 // workhorseAttribute reports whether name is an attribute Workhorse fills
