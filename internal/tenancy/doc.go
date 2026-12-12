@@ -73,5 +73,8 @@
 // issue. An answer is a change of code, as issue 951's RTC-007 answered F-03,
 // or a decision that the departure is the position, recorded in the Decided
 // of the rows it concerns, as issue 959 answered F-19 on RTC-001 and F-33 on
-// IDN-013.
+// IDN-013. A row can also leave the register with the code it governed:
+// IDN-013, the response profile chosen from clientInfo, went with the Codex
+// priority rounding issue 1404 retired, and F-33 stays answered by issue 959,
+// whose decision RTC-001 still records.
 package tenancy

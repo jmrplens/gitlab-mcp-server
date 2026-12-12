@@ -21,7 +21,7 @@ import (
 // row.
 var specRequirementIDs = []string{
 	"IDN-001", "IDN-002", "IDN-003", "IDN-004", "IDN-005", "IDN-006", "IDN-007",
-	"IDN-008", "IDN-009", "IDN-010", "IDN-011", "IDN-012", "IDN-013", "IDN-014",
+	"IDN-008", "IDN-009", "IDN-010", "IDN-011", "IDN-012", "IDN-014",
 	"ADM-001", "ADM-002", "ADM-003", "ADM-004", "ADM-005", "ADM-006", "ADM-007",
 	"ADM-008", "ADM-009", "ADM-010", "ADM-011", "ADM-012", "ADM-013", "ADM-014",
 	"ADM-015",
@@ -118,7 +118,9 @@ func TestDecisions_AreGroupedByQuestion(t *testing.T) {
 // telemetry (the caller's tracestate, an HTTP method the conventions do not
 // name and an exported log attribute), the fifteenth (issue 1717). RQB-016,
 // the rereads one failed transfer's reason lookup sends
-// (transferReasonRereads), is the sixteenth.
+// (transferReasonRereads), is the sixteenth. IDN-013, the response profile
+// chosen from clientInfo, left with the Codex priority rounding issue 1404
+// retired, one ruled row fewer.
 func TestDecisions_DispositionCounts(t *testing.T) {
 	counts := map[Disposition]int{}
 	for _, d := range Decisions() {
@@ -130,7 +132,7 @@ func TestDecisions_DispositionCounts(t *testing.T) {
 		want        int
 	}{
 		{"valued", Valued, 34},
-		{"ruled", Ruled, 39},
+		{"ruled", Ruled, 38},
 		{"promoted", Promoted, 2},
 		{"mechanism", Mechanism, 6},
 		{"request-bound", RequestBound, 16},
@@ -678,56 +680,39 @@ func TestDecisions_SessionRefusal_IsOneAnswerByIssue1102(t *testing.T) {
 }
 
 // TestDecisions_TwoMCPClauses_AreDecidedByIssue959 pins what issue 959
-// decided about the two clauses of MCP the server meets in part: the tool-call
-// bucket stays off by default on stdio, and the response profile chosen from
-// clientInfo stays as a deliberate deviation. Both are recorded as decisions
-// on the rows they concern, which therefore no longer carry F-19 and F-33;
-// the findings themselves stay in the register's list, filed as issue 959's,
-// because a decision answers a finding rather than removing it from the
-// specification. The two defaults the stdio position rests on are pinned with
-// every other value, in TestValues_HoldTheirPins.
+// decided about the two clauses of MCP the server met in part: the tool-call
+// bucket stays off by default on stdio, recorded on RTC-001, which therefore
+// no longer carries F-19. The second clause, the note that clientInfo SHOULD
+// NOT change behavior, was departed from by IDN-013, the response profile
+// that rounded priorities for Codex; issue 1404 retired that profile and the
+// row with it, so the clause is met in full and no row stands for it. F-33,
+// which recorded the departure, stays in the register's list filed as issue
+// 959's, since a finding is part of the specification and its answer is
+// still the decision RTC-001 records. The two defaults the stdio position
+// rests on are pinned with every other value, in TestValues_HoldTheirPins.
 func TestDecisions_TwoMCPClauses_AreDecidedByIssue959(t *testing.T) {
-	for _, tc := range []struct {
-		id      string
-		finding string
-	}{
-		{"RTC-001", "F-19"},
-		{"IDN-013", "F-33"},
-	} {
-		t.Run(tc.id, func(t *testing.T) {
-			d, ok := Lookup(tc.id)
-			if !ok {
-				t.Fatalf("%s names no row", tc.id)
-			}
-			if !slices.Contains(d.Decided, "issue 959") || d.Carries(tc.finding) {
-				t.Errorf("%s: decided %v, carries %s %v; want issue 959's decision recorded and %s no longer carried",
-					tc.id, d.Decided, tc.finding, d.Carries(tc.finding), tc.finding)
-			}
-			if FindingIssue(tc.finding) != 959 {
-				t.Errorf("%s is filed as issue %d, want it kept as issue 959's", tc.finding, FindingIssue(tc.finding))
+	d, ok := Lookup("RTC-001")
+	if !ok {
+		t.Fatal("RTC-001 names no row")
+	}
+	if !slices.Contains(d.Decided, "issue 959") || d.Carries("F-19") {
+		t.Errorf("RTC-001: decided %v, carries F-19 %v; want issue 959's decision recorded and F-19 no longer carried",
+			d.Decided, d.Carries("F-19"))
+	}
+	for _, finding := range []string{"F-19", "F-33"} {
+		t.Run(finding, func(t *testing.T) {
+			if FindingIssue(finding) != 959 {
+				t.Errorf("%s is filed as issue %d, want it kept as issue 959's", finding, FindingIssue(finding))
 			}
 		})
 	}
-}
-
-// TestDecisions_CodexUserAgentFallback_IsDecidedByIssue1043 pins what issue
-// 1043 decided on IDN-013: a request whose session knows no client, which is
-// every request at 2025-11-25 or earlier over stateless HTTP, falls back to
-// the User-Agent. The decision is recorded beside issue 959's, since it widens
-// the deviation that issue accepted rather than replacing it; the key stays
-// the session, because over stateless HTTP the session is the POST whose
-// header is read; and the function that reads the header is a declared site,
-// so the audit holds the row to it.
-func TestDecisions_CodexUserAgentFallback_IsDecidedByIssue1043(t *testing.T) {
-	d, ok := Lookup("IDN-013")
-	if !ok {
-		t.Fatal("IDN-013 names no row")
+	if _, back := Lookup("IDN-013"); back {
+		t.Error("IDN-013 is a row again: nothing chooses a response from clientInfo since issue 1404 retired the Codex profile")
 	}
-	if !slices.Equal(d.Decided, []string{"issue 959", "issue 1043"}) || d.Key != KeySession {
-		t.Errorf("IDN-013: decided %v, key %v; want issue 959 then issue 1043 recorded and the session kept as the key", d.Decided, d.Key)
-	}
-	if !slices.Contains(d.Sites, enforce(pkgClientCompat, "profileFromUserAgent")) {
-		t.Errorf("IDN-013 declares %v, want the User-Agent reader among its sites", d.Sites)
+	for _, row := range Decisions() {
+		if row.Carries("F-33") {
+			t.Errorf("%s carries F-33, the departure from MCP's clientInfo note that issue 1404 removed with IDN-013", row.ID)
+		}
 	}
 }
 
@@ -1865,7 +1850,6 @@ func rowPins() map[string]rowPin {
 			},
 		}},
 		"IDN-012": {Authorize, Rule, ClassC, Ruled, KeyCredential, KeyProcess, KeyNone, KeyNone, nil},
-		"IDN-013": {Authorize, Rule, ClassQ, Ruled, KeySession, KeyProcess, KeyNone, KeyNone, nil},
 		"HLD-005": {Authorize, Rule, ClassQ, Ruled, KeyRequest, KeyRequest, KeyNone, KeyNone, []refusalPin{
 			{
 				methods: pinSubMeths, channel: RPC, code: -32602, prefix: "subscriptions: resource is not subscribable",

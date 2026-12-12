@@ -82,12 +82,11 @@ func TestEnvBackedFlags_APassedFlagBeatsTheEnvironment(t *testing.T) {
 //
 // Writing the flag's value unconditionally means writing the empty string when
 // nobody passed it, which clears a variable the operator did set. Nothing would
-// error; the server would just start at the wrong log level, with no
-// compatibility mode, and with the upload limit back to its default.
+// error; the server would just start at the wrong log level, out of autopilot
+// mode, and with the upload limit back to its default.
 func TestEnvBackedFlags_AnUnpassedFlagLeavesTheEnvironmentAlone(t *testing.T) {
 	withFreshFlagSet(t)
 	t.Setenv("GITLAB_MCP_LOG_LEVEL", "debug")
-	t.Setenv("GITLAB_MCP_CLIENT_COMPAT", "off")
 	t.Setenv("GITLAB_MCP_UPLOAD_MAX_FILE_SIZE", "1048576")
 	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
 
@@ -99,7 +98,6 @@ func TestEnvBackedFlags_AnUnpassedFlagLeavesTheEnvironmentAlone(t *testing.T) {
 
 	for name, want := range map[string]string{
 		"GITLAB_MCP_LOG_LEVEL":            "debug",
-		"GITLAB_MCP_CLIENT_COMPAT":        "off",
 		"GITLAB_MCP_UPLOAD_MAX_FILE_SIZE": "1048576",
 		"GITLAB_MCP_YOLO_MODE":            "true",
 	} {
@@ -126,7 +124,6 @@ func TestEnvBackedFlags_AnUnpassedFlagLeavesTheEnvironmentAlone(t *testing.T) {
 func TestEnvBackedFlags_EverySettingIsReachableFromTheCommandLine(t *testing.T) {
 	want := map[string]string{
 		"log-level":                 "GITLAB_MCP_LOG_LEVEL",
-		"client-compat":             "GITLAB_MCP_CLIENT_COMPAT",
 		"upload-max-file-size":      "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE",
 		"yolo-mode":                 "GITLAB_MCP_YOLO_MODE",
 		"description-substitutions": "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS",

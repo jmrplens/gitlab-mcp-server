@@ -692,7 +692,7 @@ client_id = "YOUR_GITLAB_APPLICATION_ID"
 
 Qué más conviene saber de Codex:
 
-- El servidor reconoce una sesión de Codex por el nombre de cliente que declara y redondea a `0` o `1` la `priority` fraccionaria de las anotaciones de contenido, algo que exigen las compilaciones de Codex incluidas en ChatGPT.app. Todo lo demás se entrega sin cambios, y `GITLAB_MCP_CLIENT_COMPAT=off` desactiva la reescritura ([Perfiles de compatibilidad por cliente](/gitlab-mcp-server/es/compatibility/#perfiles-de-compatibilidad-por-cliente)). Por HTTP, un Codex que habla el protocolo 2025-11-25 o anterior con el transporte sin estado por defecto no declara ningún nombre de cliente en las llamadas que siguen al `initialize`, porque cada una es una sesión propia, así que el servidor reconoce esas llamadas por el User-Agent `codex-mcp-client/` que Codex envía en cada petición.
+- Usa Codex 0.163.0 o posterior, que lee la `priority` fraccionaria de las anotaciones de contenido; la ChatGPT.app publicada el 2026-12-11 incluye Codex 0.177.1. Un Codex anterior hace fallar cada llamada a herramienta que tiene éxito con `Unexpected response type`, así que actualízalo ([OpenAI Codex y las prioridades fraccionarias](/gitlab-mcp-server/es/compatibility/#openai-codex-y-las-prioridades-fraccionarias)).
 - Cuando un resultado lleva `structuredContent`, Codex entrega a su modelo solo ese JSON y descarta los bloques de contenido Markdown ([openai/codex#10334](https://github.com/openai/codex/issues/10334)).
 - Mantén `GITLAB_MCP_META_PARAM_SCHEMA` en su valor por defecto `opaque`: Codex recorta los esquemas de herramientas de más de unos 5 KB.
 - En su modo de protocolo por defecto, Codex solo lee la primera página de `tools/list`. El servidor lista hasta 2000 herramientas por página, más que su catálogo más grande, así que cada superficie de herramientas llega en una sola página.
@@ -880,5 +880,5 @@ Escribe la cabecera sin espacio tras los dos puntos y deja el espacio dentro de 
 - [Aplicación OAuth](/gitlab-mcp-server/es/operations/oauth-app/): crear la aplicación de GitLab, sus URI de redirección y sus scopes.
 - [Modo servidor HTTP](/gitlab-mcp-server/es/operations/http-server/): arrancar el servidor para clientes HTTP, los dos modos de autenticación y la cabecera `GITLAB-URL`.
 - [Configuración](/gitlab-mcp-server/es/configuration/): cada variable de entorno y flag, y el orden en que se leen.
-- [Compatibilidad](/gitlab-mcp-server/es/compatibility/): el perfil de compatibilidad por cliente y los límites de número de herramientas.
+- [Compatibilidad](/gitlab-mcp-server/es/compatibility/): lo que lee cada cliente y sus límites de número de herramientas.
 - [RFC 9728: OAuth 2.0 Protected Resource Metadata](https://datatracker.ietf.org/doc/html/rfc9728), la especificación detrás de `--auth-mode=oauth`, y la [especificación de autorización de MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
