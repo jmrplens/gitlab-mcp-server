@@ -52,13 +52,15 @@ func wholeRecord() Document {
 	return doc
 }
 
-// TestExpectedCalls_AreTheElevenInTheOrderTheGeneratorMakesThem pins the call
-// set a whole record holds. The status call is first because the record is
-// stamped with the version it reports, and every other entry is one answer an
-// output type is judged by: each response format a handler's source renders,
-// the query's gql table among them. The status and the indexing status have
-// one call each, since GraphQL renders no llm text.
-func TestExpectedCalls_AreTheElevenInTheOrderTheGeneratorMakesThem(t *testing.T) {
+// TestExpectedCalls_AreTheTwentySixInTheOrderTheGeneratorMakesThem pins the
+// call set a whole record holds, every read-only Orbit action at least once.
+// The status call is first because the record is stamped with the version it
+// reports, and every other entry is one answer an output type is judged by:
+// each response format a handler's source renders, the query's and the named
+// query's gql tables among them. The GraphQL reads have one call each, since
+// GraphQL renders no llm text, and so do the skill reads, which take no
+// response format.
+func TestExpectedCalls_AreTheTwentySixInTheOrderTheGeneratorMakesThem(t *testing.T) {
 	var got []string
 	for _, id := range ExpectedCalls() {
 		got = append(got, id.String())
@@ -70,6 +72,13 @@ func TestExpectedCalls_AreTheElevenInTheOrderTheGeneratorMakesThem(t *testing.T)
 		"orbit.dsl (raw)", "orbit.dsl (llm)",
 		"orbit.query (raw)", "orbit.query (llm)", "orbit.query (gql)",
 		"orbit.graph_status (full_path)",
+		"orbit.query_templates (default)",
+		"orbit.response_format (raw)", "orbit.response_format (llm)",
+		"orbit.command_list (raw)", "orbit.command_list (llm)",
+		"orbit.skill_list (default)", "orbit.skill_get (name)", "orbit.skill_file (path)",
+		"orbit.named_query (raw)", "orbit.named_query (llm)", "orbit.named_query (gql)",
+		"orbit.context (raw)", "orbit.context (llm)",
+		"orbit.grep (raw)", "orbit.grep (llm)",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("ExpectedCalls() = %q, want %q", got, want)

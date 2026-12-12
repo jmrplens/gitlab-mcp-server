@@ -6,9 +6,302 @@
     "orbit_version": "1.11.0",
     "query_grammar": "sha256:2a1542f7b541a78b293977cd3130f18ab4f3449ea6eb45476ae4968fe97ffc2f",
     "namespace": "gitlab-community/community-projects/jmrp",
-    "retrieved_at": "2026-12-09"
+    "retrieved_at": "2026-12-12"
   },
   "calls": [
+    {
+      "action": "orbit.command_list",
+      "variant": "llm",
+      "output": "internal/tools/orbit.CommandListOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/mcp",
+        "body": [
+          "id",
+          "jsonrpc",
+          "method",
+          "params"
+        ],
+        "operation": "tools/call list_commands",
+        "arguments": [
+          "format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "result.content[].text",
+        "root_content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.command_list",
+      "variant": "raw",
+      "output": "internal/tools/orbit.CommandListOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/mcp",
+        "body": [
+          "id",
+          "jsonrpc",
+          "method",
+          "params"
+        ],
+        "operation": "tools/call list_commands",
+        "arguments": [
+          "format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "result.content[].text",
+        "root_content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "[].description",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "[].parameters",
+            "kinds": [
+              "object"
+            ],
+            "verbatim": true
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.context",
+      "variant": "llm",
+      "output": "internal/tools/orbit.EntityContextOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/context",
+        "body": [
+          "expand",
+          "response_format",
+          "tokens"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.context",
+      "variant": "raw",
+      "output": "internal/tools/orbit.EntityContextOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/context",
+        "body": [
+          "expand",
+          "response_format",
+          "tokens"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "entities",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "entities[].expansion",
+            "kinds": [
+              "null"
+            ]
+          },
+          {
+            "path": "entities[].found",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "entities[].id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].resolved_token",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "entities[].summary.assignees",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[].summary.description",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.discussions",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[].summary.iid",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "entities[].summary.labels",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[].summary.labels[]",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.linked_merge_requests",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[].summary.milestone",
+            "kinds": [
+              "null"
+            ]
+          },
+          {
+            "path": "entities[].summary.namespace_path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.project_path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.state",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.title",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.truncated",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "entities[].summary.web_url",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].summary.work_item_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].token",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "entities[].type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "version",
+            "kinds": [
+              "string"
+            ]
+          }
+        ]
+      }
+    },
     {
       "action": "orbit.dsl",
       "variant": "llm",
@@ -284,6 +577,455 @@
       }
     },
     {
+      "action": "orbit.grep",
+      "variant": "llm",
+      "output": "internal/tools/orbit.GrepOutput",
+      "request": {
+        "method": "GET",
+        "path": "/orbit/grep",
+        "query": [
+          "full_path",
+          "response_format",
+          "search"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.grep",
+      "variant": "raw",
+      "output": "internal/tools/orbit.GrepOutput",
+      "request": {
+        "method": "GET",
+        "path": "/orbit/grep",
+        "query": [
+          "full_path",
+          "response_format",
+          "search"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "request",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "request.limit",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "request.per_scope",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "request.search",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result_count",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "results[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "results[].id",
+            "kinds": [
+              "null",
+              "number"
+            ]
+          },
+          {
+            "path": "results[].matches",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "results[].matches[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "results[].matches[].end_line",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results[].matches[].start_line",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results[].matches[].text",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].reference",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "results[].reference.branch",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].reference.commit_sha",
+            "kinds": [
+              "null"
+            ]
+          },
+          {
+            "path": "results[].reference.id",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results[].reference.iid",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results[].reference.path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].reference.project_id",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "results[].reference.project_path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].scope",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].state",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].text",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "results[].token",
+            "kinds": [
+              "null",
+              "string"
+            ]
+          },
+          {
+            "path": "results[].type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "scopes",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "scopes[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "scopes[].backend",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "scopes[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "scopes[].pagination",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "scopes[].pagination.has_more",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "scopes[].result_count",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "scopes[].status",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "target",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "target.full_path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "target.id",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "target.token",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "target.type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "truncated",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "version",
+            "kinds": [
+              "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.named_query",
+      "variant": "gql",
+      "output": "internal/tools/orbit.QueryOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/query/recent_merges",
+        "body": [
+          "parameters",
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.named_query",
+      "variant": "llm",
+      "output": "internal/tools/orbit.QueryOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/query/recent_merges",
+        "body": [
+          "parameters",
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.named_query",
+      "variant": "raw",
+      "output": "internal/tools/orbit.QueryOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/query/recent_merges",
+        "body": [
+          "parameters",
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "query_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.edges",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "result.edges[]",
+            "kinds": [
+              "object"
+            ],
+            "verbatim": true
+          },
+          {
+            "path": "result.format_version",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "result.nodes[]",
+            "kinds": [
+              "object"
+            ],
+            "verbatim": true
+          },
+          {
+            "path": "result.pagination",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.pagination.has_more",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "result.pagination.truncated",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "result.query_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "row_count",
+            "kinds": [
+              "number"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "action": "orbit.query",
       "variant": "gql",
       "output": "internal/tools/orbit.QueryOutput",
@@ -420,6 +1162,138 @@
             "path": "row_count",
             "kinds": [
               "number"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.query_templates",
+      "variant": "default",
+      "output": "internal/tools/orbit.QueryTemplatesOutput",
+      "request": {
+        "method": "POST",
+        "path": "/api/graphql",
+        "body": [
+          "query"
+        ],
+        "operation": "query OrbitQueryTemplates"
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "data.orbit.queryTemplates",
+        "root_content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "[].description",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "[].query",
+            "kinds": [
+              "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.response_format",
+      "variant": "llm",
+      "output": "internal/tools/orbit.QueryResponseFormatOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/mcp",
+        "body": [
+          "id",
+          "jsonrpc",
+          "method",
+          "params"
+        ],
+        "operation": "tools/call invoke_command",
+        "arguments": [
+          "command_name",
+          "parameters"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "result.content[].text",
+        "root_content_type": "text/plain",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.response_format",
+      "variant": "raw",
+      "output": "internal/tools/orbit.QueryResponseFormatOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/mcp",
+        "body": [
+          "id",
+          "jsonrpc",
+          "method",
+          "params"
+        ],
+        "operation": "tools/call invoke_command",
+        "arguments": [
+          "command_name",
+          "parameters"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "root": "result.content[].text",
+        "root_content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "schema",
+            "kinds": [
+              "object"
+            ],
+            "verbatim": true
+          },
+          {
+            "path": "version",
+            "kinds": [
+              "string"
             ]
           }
         ]
@@ -820,6 +1694,165 @@
           },
           {
             "path": "nodes[].primary_key",
+            "kinds": [
+              "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.skill_file",
+      "variant": "path",
+      "output": "internal/tools/orbit.SkillFileOutput",
+      "request": {
+        "method": "GET",
+        "path": "/orbit/skills/orbit/SKILL.md"
+      },
+      "response": {
+        "status": 200,
+        "content_type": "text/markdown",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "text"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.skill_get",
+      "variant": "name",
+      "output": "internal/tools/orbit.SkillGetOutput",
+      "request": {
+        "method": "GET",
+        "path": "/orbit/skills/orbit"
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "compatibility",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "files",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "files[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "files[].content",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "files[].path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "files[].sha256",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "server_version",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "version",
+            "kinds": [
+              "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.skill_list",
+      "variant": "default",
+      "output": "internal/tools/orbit.SkillListOutput",
+      "request": {
+        "method": "GET",
+        "path": "/orbit/skills"
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "server_version",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "skills",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "skills[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "skills[].compatibility",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "skills[].description",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "skills[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "skills[].version",
             "kinds": [
               "string"
             ]
