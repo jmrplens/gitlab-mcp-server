@@ -20,7 +20,7 @@ func TestStoppableServer_BeforeStop_AnswersThroughItsHandler(t *testing.T) {
 	server := NewStoppableServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
 	}))
-	status, err := get(t, &http.Client{Timeout: requestWait}, server.URL)
+	status, err := get(t, newClient(t, requestWait), server.URL)
 	if err != nil || status != http.StatusTeapot {
 		t.Errorf("GET = %d, %v; want the handler's %d", status, err, http.StatusTeapot)
 	}
@@ -38,7 +38,7 @@ func TestStoppableServer_AfterStop_HangsUpOnEveryRequestAndKeepsItsPort(t *testi
 		reached.Add(1)
 		w.WriteHeader(http.StatusOK)
 	}))
-	kept := &http.Client{Timeout: requestWait}
+	kept := newClient(t, requestWait)
 	if status, err := get(t, kept, server.URL); err != nil || status != http.StatusOK {
 		t.Fatalf("GET before Stop = %d, %v; want 200", status, err)
 	}
@@ -48,7 +48,7 @@ func TestStoppableServer_AfterStop_HangsUpOnEveryRequestAndKeepsItsPort(t *testi
 
 	status, err := get(t, kept, server.URL)
 	assertHungUp(t, "a request on the client that was answered before Stop", status, err)
-	status, err = get(t, &http.Client{Timeout: requestWait}, server.URL)
+	status, err = get(t, newClient(t, requestWait), server.URL)
 	assertHungUp(t, "a request from a new client", status, err)
 	if got := reached.Load(); got != 1 {
 		t.Errorf("the handler was reached %d times, want only the request before Stop", got)
@@ -70,7 +70,7 @@ func TestStoppableServer_Stop_EndsAResponseInProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build the request: %v", err)
 	}
-	resp, err := (&http.Client{Timeout: requestWait}).Do(req)
+	resp, err := newClient(t, requestWait).Do(req)
 	if err != nil {
 		t.Fatalf("GET = %v, want the stream opened", err)
 	}
