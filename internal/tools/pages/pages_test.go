@@ -265,7 +265,7 @@ func TestListDomains_Success(t *testing.T) {
 }
 
 // TestListDomains_Ordering verifies ListDomains forwards the order_by/sort
-// query parameters to the GitLab API.
+// query parameters and the page and per_page of its input to the GitLab API.
 func TestListDomains_Ordering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
@@ -274,6 +274,9 @@ func TestListDomains_Ordering(t *testing.T) {
 		}
 		if q.Get("sort") != "asc" {
 			t.Errorf("sort = %q, want asc", q.Get("sort"))
+		}
+		if q.Get("page") != "2" {
+			t.Errorf("page = %q, want 2", q.Get("page"))
 		}
 		if q.Get("per_page") != "50" {
 			t.Errorf("per_page = %q, want 50", q.Get("per_page"))
@@ -285,6 +288,7 @@ func TestListDomains_Ordering(t *testing.T) {
 		ProjectID: "42",
 		OrderBy:   "domain",
 		Sort:      "asc",
+		Page:      2,
 		PerPage:   50,
 	})
 	if err != nil {

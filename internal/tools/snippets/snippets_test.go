@@ -914,6 +914,52 @@ func TestListAll_RepositoryStorageAndOrdering(t *testing.T) {
 	}
 }
 
+// TestSnippetLists_Pagination_ReachesTheQuery holds the four snippet lists,
+// the current user's, the instance's, the public one and a project's, to the
+// page and per_page their input offers, which each sends as GitLab names it.
+func TestSnippetLists_Pagination_ReachesTheQuery(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 3, PerPage: 50}
+	tests := []struct {
+		name string
+		path string
+		call func(context.Context, *gitlabclient.Client) error
+	}{
+		{name: "current user's", path: "/api/v4/snippets", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{PaginationInput: page})
+			return err
+		}},
+		{name: "instance's", path: "/api/v4/snippets/all", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListAll(ctx, c, ListAllInput{PaginationInput: page})
+			return err
+		}},
+		{name: "public", path: "/api/v4/snippets/public", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := Explore(ctx, c, ExploreInput{PaginationInput: page})
+			return err
+		}},
+		{name: "project's", path: "/api/v4/projects/42/snippets", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ProjectList(ctx, c, ProjectListInput{ProjectID: "42", PaginationInput: page})
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got url.Values
+			mux := http.NewServeMux()
+			mux.HandleFunc(tt.path, func(w http.ResponseWriter, r *http.Request) {
+				got = r.URL.Query()
+				testutil.RespondJSONWithPagination(w, http.StatusOK, snippetListJSON,
+					testutil.PaginationHeaders{TotalPages: "3", Total: "101", Page: "3", PerPage: "50"})
+			})
+			if err := tt.call(t.Context(), testutil.NewTestClient(t, mux)); err != nil {
+				t.Fatalf("list returned error: %v", err)
+			}
+			if got.Get("page") != "3" || got.Get("per_page") != "50" {
+				t.Errorf("query = %v, want page=3 and per_page=50", got)
+			}
+		})
+	}
+}
+
 // TestApplyOrderSort_NilOpts verifies applyOrderSort is a safe no-op when the
 // options pointer is nil.
 func TestApplyOrderSort_NilOpts(t *testing.T) {

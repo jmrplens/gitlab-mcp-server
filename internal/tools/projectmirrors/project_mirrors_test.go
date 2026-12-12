@@ -1438,19 +1438,24 @@ func TestEdit_OptionalAttributes_ReachGitLabOnlyWhenSupplied(t *testing.T) {
 		{
 			name: "every optional attribute supplied",
 			in: EditInput{
-				ProjectID:         testProjectID,
-				MirrorID:          42,
-				MirrorBranchRegex: new("^hotfix/"),
-				AuthMethod:        "password",
-				HostKeys:          []string{"ssh-rsa AAAAB3Nz"},
+				ProjectID:             testProjectID,
+				MirrorID:              42,
+				MirrorBranchRegex:     new("^hotfix/"),
+				AuthMethod:            "password",
+				HostKeys:              []string{"ssh-rsa AAAAB3Nz"},
+				KeepDivergentRefs:     new(true),
+				OnlyProtectedBranches: new(false),
 			},
-			want:    map[string]any{"mirror_branch_regex": "^hotfix/", "auth_method": "password"},
+			want: map[string]any{
+				"mirror_branch_regex": "^hotfix/", "auth_method": "password",
+				"keep_divergent_refs": true, "only_protected_branches": false,
+			},
 			wantKey: "host_keys",
 		},
 		{
 			name:   "no optional attribute supplied",
 			in:     EditInput{ProjectID: testProjectID, MirrorID: 42},
-			absent: []string{"mirror_branch_regex", "auth_method", "host_keys"},
+			absent: []string{"mirror_branch_regex", "auth_method", "host_keys", "keep_divergent_refs", "only_protected_branches"},
 		},
 	}
 
