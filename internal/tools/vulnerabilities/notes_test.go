@@ -49,9 +49,11 @@ func TestListNotes_Success_SendsTheQueryAndPublishesThePage(t *testing.T) {
 	got := query.Load().(map[string][]string)
 	want := map[string]string{"activity_filter": "only_comments", "order_by": "updated_at", "sort": "asc", "page": "2", "per_page": "1"}
 	for param, value := range want {
-		if values := got[param]; len(values) != 1 || values[0] != value {
-			t.Errorf("query %s = %v, want %q", param, values, value)
-		}
+		t.Run(param, func(t *testing.T) {
+			if values := got[param]; len(values) != 1 || values[0] != value {
+				t.Errorf("query %s = %v, want %q", param, values, value)
+			}
+		})
 	}
 	if len(out.Notes) != 1 || out.Notes[0].ID != 100 || !out.Notes[0].Internal || out.Pagination.NextPage != 3 {
 		t.Errorf("ListNotes() = %+v, want note 100 and a next page", out)
