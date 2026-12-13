@@ -349,9 +349,11 @@ func CanonicalLocalDirPath(path string) (string, error) {
 // which is how an "output path" becomes a way to overwrite an SSH key.
 //
 // It is unexported because a path it returns is only safe to write through
-// the rename [WriteDownloadOutputFile] makes: opening it, as a download once
-// did, truncates the destination before a byte has arrived and, on Windows,
-// follows a link planted there after the check. It is called twice, the
+// the directory [WriteDownloadOutputFile] holds and the rename it makes there:
+// opening it, as a download once did, truncates the destination before a
+// byte has arrived and, on Windows, follows a link planted there after the
+// check, and reaching its directory by path again follows a directory above
+// it swapped for a link after the check. It is called twice, the
 // second time after creating the parent directories, which resolves a parent
 // that now exists and so turns the check from a promise about the path into
 // a check on the directory being written to. [WriteDownloadOutputFile] makes
@@ -372,27 +374,39 @@ func CanonicalLocalDirPath(path string) (string, error) {
 // bool plus a regeneration pass if the calculus ever changes, but the residual
 // risk it removes is smaller than the surface it adds.
 func canonicalDownloadOutputPath(path string) (string, error) {
+	canonicalPath, _, err := resolveDownloadOutputPath(path)
+	return canonicalPath, err
+}
+
+// resolveDownloadOutputPath runs the checks [canonicalDownloadOutputPath]
+// documents and returns the canonical destination with the allowed download
+// directories it was held to, so [WriteDownloadOutputFile] holds the file it
+// creates to the same roots. The roots are read, and named by a descriptor
+// ([holdRoots]), before the destination resolves.
+func resolveDownloadOutputPath(path string) (canonicalPath string, held []heldRoot, err error) {
 	if path == "" {
-		return "", errors.New("output path is required")
+		return "", nil, errors.New("output path is required")
 	}
-	if err := requireLocalFilesystemAccess("output_path", ""); err != nil {
-		return "", err
+	if refused := requireLocalFilesystemAccess("output_path", ""); refused != nil {
+		return "", nil, refused
 	}
 	absolutePath, err := absPath(filepath.Clean(path))
 	if err != nil {
-		return "", fmt.Errorf("resolve output path: %w", err)
+		return "", nil, fmt.Errorf("resolve output path: %w", err)
 	}
-	canonicalPath, err := canonicalizeThroughExistingAncestor(absolutePath)
+	roots := allowedLocalDirs(downloadDirAllowlistSetting)
+	held = holdRoots(roots)
+	canonicalPath, err = canonicalizeThroughExistingAncestor(absolutePath)
 	if err != nil {
-		return "", fmt.Errorf("resolve output path %s: %w", absolutePath, err)
+		return "", nil, fmt.Errorf("resolve output path %s: %w", absolutePath, err)
 	}
 	if info, statErr := os.Lstat(canonicalPath); statErr == nil && !info.Mode().IsRegular() {
-		return "", fmt.Errorf("output path %s already exists and is not a regular file", canonicalPath)
+		return "", nil, fmt.Errorf("output path %s already exists and is not a regular file", canonicalPath)
 	}
-	if !pathWithinAllowedDirs(canonicalPath, allowedLocalDirs(downloadDirAllowlistSetting)) {
-		return "", outsideAllowedDirsError("output path", canonicalPath, DownloadDirAllowlistEnv)
+	if !pathWithinAllowedDirs(canonicalPath, roots) {
+		return "", nil, outsideAllowedDirsError("output path", canonicalPath, DownloadDirAllowlistEnv)
 	}
-	return canonicalPath, nil
+	return canonicalPath, held, nil
 }
 
 // canonicalizeThroughExistingAncestor resolves the longest existing prefix of

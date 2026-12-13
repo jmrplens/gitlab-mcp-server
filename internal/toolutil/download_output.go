@@ -30,10 +30,16 @@ const (
 // another local principal, and this is the one point a test can stage it.
 var mkdirAll = os.MkdirAll
 
-// syncDownloadDirectory is [syncDirectory], replaceable in tests: no
-// directory a test can make refuses to be synced, and a download has to be
-// seen reporting success when one does.
-var syncDownloadDirectory = syncDirectory
+// holdDownloadDir is [openDownloadDir], replaceable in tests. Between the
+// destination's second resolution and this open is the window a directory
+// above the destination can be swapped in, and this is the point a test can
+// stage the swap at.
+var holdDownloadDir = openDownloadDir
+
+// syncDownloadDirectory syncs the directory a download was renamed into,
+// replaceable in tests: no directory a test can make refuses to be synced,
+// and a download has to be seen reporting success when one does.
+var syncDownloadDirectory = (*downloadDir).sync
 
 // WriteDownloadOutputFile writes a download to the destination a caller
 // named, and only once write has produced all of it. It returns the number of
@@ -64,12 +70,25 @@ var syncDownloadDirectory = syncDirectory
 // that link names, but a local principal who can write in an allowed root
 // could plant one after the check. A rename replaces the directory entry at
 // the destination and does not follow it, so a symlink planted there is
-// replaced rather than written through, on every platform. On Unix the
-// replacement is one rename(2) and atomic. On Windows it is MoveFileEx with
-// MOVEFILE_REPLACE_EXISTING, which Go does not promise to be atomic and which
-// fails while another process holds the destination open without sharing its
-// deletion, a running program for one, or when the destination is marked
-// read-only; it then keeps its previous content and the error says so.
+// replaced rather than written through, on every platform.
+//
+// The same principal could instead swap a directory above the destination
+// for a symlink, or on Windows a junction, after the check, and every step
+// that reached the destination's directory by its path again would follow
+// it out of the allowed roots. So the directory is opened once and held
+// ([openDownloadDir]), the temporary file is created in it and renamed over
+// the destination relative to that one descriptor, and nothing after the open
+// names the directory by its path. The open itself can still follow such a
+// swap, so the temporary file's descriptor is named once it is created, as an
+// upload's is ([openedOutsideRoots]), and the download is refused, its file
+// removed through the held directory, when that name lies outside the
+// allowed directories as they were named before the destination resolved.
+// On Unix the replacement is one renameat(2) and atomic. On Windows it renames
+// the file by its handle relative to the held directory's handle, with POSIX
+// semantics where the file system offers them, and fails while another
+// process holds the destination open without sharing its deletion, a running
+// program for one, or when the destination is marked read-only; it then keeps
+// its previous content and the error says so.
 //
 // A replaced destination is a new file, and a hard link to the old file keeps
 // the old content. On Unix the new file is readable and writable by the owner
@@ -100,9 +119,10 @@ func WriteDownloadOutputFile(path string, write func(io.Writer) error) (_ int64,
 }
 
 // createPartialDownload confines the caller's destination, makes its
-// directory and opens the temporary file a download is written to.
+// directory, holds it, and opens the temporary file a download is written to
+// in it, once that file is known to lie inside the allowed directories.
 func createPartialDownload(path string) (*partialDownload, error) {
-	destination, err := canonicalDownloadOutputPath(path)
+	destination, roots, err := resolveDownloadOutputPath(path)
 	if err != nil {
 		return nil, err
 	}
@@ -115,32 +135,62 @@ func createPartialDownload(path string) (*partialDownload, error) {
 		return nil, err
 	}
 
+	// Named after the file output_path resolves to, whose directory is the
+	// one the permission is needed on. It differs from output_path wherever
+	// the path was relative or unclean, or any existing component of it, the
+	// leaf or a directory above it, is a link; the refusals
+	// canonicalDownloadOutputPath makes once it has resolved the path name it
+	// the same way. The random name is left to the wrapped error, because the
+	// caller never saw it.
+	held, err := holdDownloadDir(filepath.Dir(destination))
+	if err != nil {
+		return nil, fmt.Errorf("create a temporary file beside output path %s: %w", destination, err)
+	}
 	// The name is random, so nobody can plant anything at it ahead of time,
 	// and it is created exclusively, so anything planted there anyway is
 	// refused rather than opened.
-	name := filepath.Join(filepath.Dir(destination), partialDownloadPrefix+rand.Text()+partialDownloadSuffix)
-	file, err := createNewLeafNoFollow(name)
+	name := partialDownloadPrefix + rand.Text() + partialDownloadSuffix
+	file, err := held.create(name)
 	if err != nil {
-		// Named after the file output_path resolves to, whose directory is
-		// the one the permission is needed on. It differs from output_path
-		// wherever the path was relative or unclean, or any existing
-		// component of it, the leaf or a directory above it, is a link; the
-		// refusals canonicalDownloadOutputPath makes once it has resolved
-		// the path name it the same way. The random name is left to the
-		// wrapped error, because the caller never saw it.
+		_ = held.close() // nothing was made in it
 		return nil, fmt.Errorf("create a temporary file beside output path %s: %w", destination, err)
 	}
-	return &partialDownload{file: file, destination: destination}, nil
+	out := &partialDownload{dir: held, file: file, name: name, destination: destination}
+	if err = out.confine(roots); err != nil {
+		return nil, out.discard(err)
+	}
+	return out, nil
 }
 
-// partialDownload is a download on its way to its destination: the open
-// temporary file, the destination it will be renamed over, and the bytes
-// written so far.
+// partialDownload is a download on its way to its destination: the held
+// directory it is written in, the open temporary file and its name there, the
+// destination it will be renamed over, and the bytes written so far.
 type partialDownload struct {
+	dir         *downloadDir
 	file        *os.File
+	name        string
 	destination string
 	size        int64
 	committed   bool
+}
+
+// confine refuses the temporary file when the name its descriptor gives lies
+// outside every directory of roots, the allowed download directories as they
+// were named before the destination resolved, which only a directory above
+// the destination swapped since its second resolution brings about. Its
+// directory is the one the rename happens in, so a file that passes here is
+// put in place inside the roots whatever is swapped after. A platform that
+// cannot name a descriptor passes it, held by the checks on its path alone.
+func (d *partialDownload) confine(roots []heldRoot) error {
+	opened, outside, err := openedOutsideRoots(d.file, d.file.Name(), roots)
+	if err != nil {
+		return fmt.Errorf("resolve the temporary file created beside output path %s: %w", d.destination, err)
+	}
+	if outside {
+		return fmt.Errorf("output path %s changed after it was checked: the temporary file created for it, %s, is outside allowed directories",
+			d.destination, opened)
+	}
+	return nil
 }
 
 // Write appends p to the temporary file, counting what was written so the
@@ -157,6 +207,10 @@ func (d *partialDownload) Write(p []byte) (int, error) {
 // bytes durable before any name points at them, and Windows refuses to
 // rename a file that is still open.
 //
+// The rename happens in the held directory, under the destination's own last
+// name, so it puts the file where it was created whatever the directory's
+// path leads to by then.
+//
 // On Unix the directory is synced after the rename, because syncing the file
 // makes its bytes durable and says nothing about the name now pointing at
 // them: until the directory reaches the disk, a crash can undo the rename and
@@ -169,25 +223,27 @@ func (d *partialDownload) commit() (int64, error) {
 	if err := errors.Join(d.file.Sync(), d.file.Close()); err != nil {
 		return 0, fmt.Errorf("write output file %s: %w", d.destination, err)
 	}
-	if err := os.Rename(d.file.Name(), d.destination); err != nil {
+	if err := d.dir.rename(d.name, filepath.Base(d.destination)); err != nil {
 		return 0, fmt.Errorf("move the download into place at %s: %w", d.destination, err)
 	}
 	d.committed = true
-	dir := filepath.Dir(d.destination)
-	if err := syncDownloadDirectory(dir); err != nil {
+	defer func() { _ = d.dir.close() }() // a directory held for reading has nothing to flush on close
+	if err := syncDownloadDirectory(d.dir); err != nil {
 		slog.Debug("download is in place but its directory could not be synced, so a crash soon after may bring back the file it replaced",
-			"directory", dir, "error", err)
+			"directory", d.dir.name, "error", err)
 	}
 	return d.size, nil
 }
 
-// discard removes the temporary file and returns cause, joined with the
-// removal's own error when that failed. A failed removal is the one outcome
-// that leaves something behind, so it is the one a caller has to hear about;
-// a file already gone is not one.
+// discard removes the temporary file from the held directory, releases the
+// directory, and returns cause, joined with the removal's own error when that
+// failed. A failed removal is the one outcome that leaves something behind,
+// so it is the one a caller has to hear about; a file already gone is not
+// one.
 func (d *partialDownload) discard(cause error) error {
-	_ = d.file.Close() // already closed when commit got as far as the rename, and nothing written here is kept either way
-	if err := os.Remove(d.file.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	_ = d.file.Close()                   // already closed when commit got as far as the rename, and nothing written here is kept either way
+	defer func() { _ = d.dir.close() }() // a directory held for reading has nothing to flush on close
+	if err := d.dir.remove(d.name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return errors.Join(cause, fmt.Errorf("remove the partial download: %w", err))
 	}
 	return cause

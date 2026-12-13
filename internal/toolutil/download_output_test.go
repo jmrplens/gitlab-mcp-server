@@ -103,7 +103,7 @@ func useMkdirAll(t *testing.T, fn func(string, fs.FileMode) error) {
 // useSyncDownloadDirectory replaces the directory sync that follows a
 // download's rename for the duration of the test, since no directory a test
 // can make refuses to be synced.
-func useSyncDownloadDirectory(t *testing.T, fn func(string) error) {
+func useSyncDownloadDirectory(t *testing.T, fn func(*downloadDir) error) {
 	t.Helper()
 	original := syncDownloadDirectory
 	syncDownloadDirectory = fn
@@ -639,14 +639,14 @@ func TestWriteDownloadOutputFile_Committed_SyncsTheDirectoryAfterTheRename(t *te
 	}
 	var synced []string
 	var heldAtSync string
-	useSyncDownloadDirectory(t, func(d string) error {
-		synced = append(synced, d)
+	useSyncDownloadDirectory(t, func(d *downloadDir) error {
+		synced = append(synced, d.name)
 		got, readErr := os.ReadFile(destination)
 		if readErr != nil {
 			t.Errorf("os.ReadFile(%q) at the directory sync error = %v", destination, readErr)
 		}
 		heldAtSync = string(got)
-		return syncDirectory(d)
+		return d.sync()
 	})
 
 	if _, err = WriteDownloadOutputFile(destination, writeChunks([]string{"new"})); err != nil {
@@ -674,7 +674,7 @@ func TestWriteDownloadOutputFile_DirectorySyncFails_TheDownloadStillSucceeds(t *
 	dir := t.TempDir()
 	destination := filepath.Join(dir, "artifact.bin")
 	errDirectorySync := errors.New("this filesystem cannot sync a directory")
-	useSyncDownloadDirectory(t, func(string) error { return errDirectorySync })
+	useSyncDownloadDirectory(t, func(*downloadDir) error { return errDirectorySync })
 
 	size, err := WriteDownloadOutputFile(destination, writeChunks([]string{"new"}))
 	if err != nil || size != int64(len("new")) {
@@ -687,4 +687,248 @@ func TestWriteDownloadOutputFile_DirectorySyncFails_TheDownloadStillSucceeds(t *
 	if got := logs.String(); !strings.Contains(got, directoryNotSyncedLog) || !strings.Contains(got, errDirectorySync.Error()) {
 		t.Errorf("log = %s, want it to carry %q and the refusal %q", got, directoryNotSyncedLog, errDirectorySync)
 	}
+}
+
+// swapLevel names a directory on a download's destination path, counted from
+// the destination's own directory upwards, that a test swaps for a link.
+type swapLevel struct {
+	name  string
+	depth int
+}
+
+// swapLevels are the directories a local user able to write in the allowed
+// root can swap: the destination's own directory, the one above it, and the
+// allowed root itself, which the roots read before the destination resolved
+// still name where it was.
+var swapLevels = []swapLevel{
+	{name: "its directory", depth: 0},
+	{name: "a directory above it", depth: 1},
+	{name: "the allowed root", depth: 2},
+}
+
+// swapFixture is the tree a swap test downloads into: the only allowed root,
+// a destination two directories below it, and a tree of the same shape beside
+// the root, outside every allowed directory, that a swap points into.
+type swapFixture struct {
+	allowed, elsewhere, destination string
+}
+
+// newSwapFixture builds the tree of a swap test under a canonical temporary
+// directory, so the paths it compares are the ones the checks resolve to,
+// and makes "allowed" the only allowed download root.
+func newSwapFixture(t *testing.T) swapFixture {
+	t.Helper()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("EvalSymlinks() error = %v", err)
+	}
+	f := swapFixture{allowed: filepath.Join(base, "allowed"), elsewhere: filepath.Join(base, "elsewhere")}
+	for _, root := range []string{f.allowed, f.elsewhere} {
+		if err = os.MkdirAll(filepath.Join(root, "dir", "inner"), 0o700); err != nil {
+			t.Fatalf("MkdirAll() error = %v", err)
+		}
+	}
+	f.destination = filepath.Join(f.allowed, "dir", "inner", "landed.bin")
+	pointTempDirAt(t, f.allowed)
+	t.Setenv(DownloadDirAllowlistEnv, "")
+	return f
+}
+
+// swap moves the directory depth levels above the destination's own aside
+// and puts a link to its counterpart outside the roots in its place, and
+// returns where the original went, or the error the platform answered.
+func (f swapFixture) swap(t *testing.T, depth int) (string, error) {
+	t.Helper()
+	dir, target := filepath.Dir(f.destination), filepath.Join(f.elsewhere, "dir", "inner")
+	for range depth {
+		dir, target = filepath.Dir(dir), filepath.Dir(target)
+	}
+	moved := dir + "-moved"
+	if err := os.Rename(dir, moved); err != nil {
+		return "", err
+	}
+	return moved, linkDirectory(t, target, dir)
+}
+
+// assertNothingOutside fails the test when anything at all is left in the
+// tree beside the roots: neither the download nor a temporary file of it.
+func (f swapFixture) assertNothingOutside(t *testing.T) {
+	t.Helper()
+	inner := filepath.Join(f.elsewhere, "dir", "inner")
+	entries, err := os.ReadDir(inner)
+	if err != nil {
+		t.Fatalf("os.ReadDir(%q) error = %v", inner, err)
+	}
+	for _, entry := range entries {
+		t.Errorf("os.ReadDir(%q) holds %q, want nothing written outside the allowed roots", inner, entry.Name())
+	}
+}
+
+// TestWriteDownloadOutputFile_ADirectorySwappedBeforeTheOpen_IsRefused
+// verifies that a directory on the destination's path swapped for a link out
+// of the allowed roots after the destination was checked, and before its
+// directory is opened, gets nothing written outside the roots and never
+// reaches write. That swap is what a local user able to write in a root has
+// between the check and the open, and before the directory was held every
+// later step followed it. Its own directory swapped is refused by the open on
+// Unix, which follows no link at its last name, and by the name the temporary
+// file's handle gives on Windows; a directory above it, or the root itself,
+// only by that name, so those cases need a platform that can name a
+// descriptor.
+func TestWriteDownloadOutputFile_ADirectorySwappedBeforeTheOpen_IsRefused(t *testing.T) {
+	for _, level := range swapLevels {
+		t.Run(level.name, func(t *testing.T) {
+			if level.depth > 0 && !descriptorPathNamesFiles() {
+				t.Skipf("%s cannot name the file a descriptor holds", runtime.GOOS)
+			}
+			f := newSwapFixture(t)
+			replaceForTest(t, &holdDownloadDir, func(dir string) (*downloadDir, error) {
+				if _, err := f.swap(t, level.depth); err != nil {
+					t.Fatalf("swap %s for a link out of the roots: %v", level.name, err)
+				}
+				return openDownloadDir(dir)
+			})
+
+			_, err := WriteDownloadOutputFile(f.destination, func(io.Writer) error {
+				t.Errorf("write was called for a destination whose directory was swapped out of the roots")
+				return nil
+			})
+			refused := err != nil &&
+				(strings.Contains(err.Error(), "changed after it was checked") || strings.Contains(err.Error(), "create a temporary file beside output path"))
+			if !refused {
+				t.Errorf("WriteDownloadOutputFile(%q) error = %v, want it refused", f.destination, err)
+			}
+			if level.depth > 0 && (err == nil || !strings.Contains(err.Error(), "is outside allowed directories")) {
+				t.Errorf("WriteDownloadOutputFile(%q) error = %v, want the temporary file named outside the roots", f.destination, err)
+			}
+			f.assertNothingOutside(t)
+		})
+	}
+}
+
+// TestWriteDownloadOutputFile_ADirectorySwappedDuringTheWrite_LandsWhereItWasCreated
+// verifies that once the temporary file is created and held to the roots, a
+// directory on the destination's path swapped for a link out of them while
+// the body is arriving decides nothing: the rename happens in the directory
+// the file was created in, which the swap moved aside, and nothing is written
+// where the link leads. Windows refuses to move a directory above a file that
+// is open, so there the swap itself fails and the case is skipped.
+func TestWriteDownloadOutputFile_ADirectorySwappedDuringTheWrite_LandsWhereItWasCreated(t *testing.T) {
+	for _, level := range swapLevels {
+		t.Run(level.name, func(t *testing.T) {
+			f := newSwapFixture(t)
+			var moved string
+			var swapErr error
+			_, err := WriteDownloadOutputFile(f.destination, func(w io.Writer) error {
+				if moved, swapErr = f.swap(t, level.depth); swapErr != nil {
+					return swapErr
+				}
+				_, writeErr := io.WriteString(w, "the download")
+				return writeErr
+			})
+			if swapErr != nil && runtime.GOOS == "windows" {
+				t.Skipf("Windows refused the swap of a directory above an open file: %v", swapErr)
+			}
+			if err != nil {
+				t.Fatalf("WriteDownloadOutputFile(%q) error = %v, want the download put in place", f.destination, err)
+			}
+			tail, relErr := filepath.Rel(strings.TrimSuffix(moved, "-moved"), f.destination)
+			if relErr != nil {
+				t.Fatalf("Rel() error = %v", relErr)
+			}
+			assertFileHolds(t, filepath.Join(moved, tail), "the download")
+			f.assertNothingOutside(t)
+		})
+	}
+}
+
+// TestWriteDownloadOutputFile_TheTemporaryFileNamedOutside_IsRefusedAndRemoved
+// verifies the check on the name the temporary file's descriptor gives: a
+// name outside the allowed directories, which only a directory swapped above
+// the destination brings about, refuses the download and removes the file
+// through the held directory; a descriptor that cannot be read is refused as
+// such; and a platform that cannot name a descriptor keeps the checks on the
+// path alone. The seam stands in for the name, so every platform takes each
+// branch; [TestWriteDownloadOutputFile_ADirectorySwappedBeforeTheOpen_IsRefused]
+// makes the swap itself.
+func TestWriteDownloadOutputFile_TheTemporaryFileNamedOutside_IsRefusedAndRemoved(t *testing.T) {
+	outside := filepath.VolumeName(t.TempDir()) + filepath.Join(string(filepath.Separator), "nowhere-allowed", "landed.bin")
+	tests := []struct {
+		name    string
+		opened  func(*os.File) (string, bool, error)
+		wantErr string
+	}{
+		{
+			name:    "the descriptor names a file outside the roots",
+			opened:  func(*os.File) (string, bool, error) { return outside, true, nil },
+			wantErr: "changed after it was checked: the temporary file created for it, " + outside + ", is outside allowed directories",
+		},
+		{
+			name:    "the descriptor cannot be read",
+			opened:  func(*os.File) (string, bool, error) { return "", false, errRaced },
+			wantErr: "resolve the temporary file created beside output path",
+		},
+		{
+			name:   "the platform cannot name the file",
+			opened: func(*os.File) (string, bool, error) { return "", false, nil },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			destination := filepath.Join(dir, "landed.bin")
+			replaceForTest(t, &openedPath, tt.opened)
+			// openedPath answers here for the temporary file alone, so the
+			// roots are held through a readRoot that names none of them. A
+			// descriptor that cannot be read leaves the file to the volume
+			// its root was held on, which here is another.
+			replaceForTest(t, &readRoot, unnamedRootOnVolume(1))
+			replaceForTest(t, &onRootVolume, func(*os.File, uint32) (bool, error) { return false, nil })
+
+			wrote := false
+			_, err := WriteDownloadOutputFile(destination, func(w io.Writer) error {
+				wrote = true
+				_, writeErr := io.WriteString(w, "the download")
+				return writeErr
+			})
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("WriteDownloadOutputFile(%q) error = %v, want the download", destination, err)
+				}
+				assertFileHolds(t, destination, "the download")
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("WriteDownloadOutputFile(%q) error = %v, want one carrying %q", destination, err, tt.wantErr)
+			}
+			if wrote {
+				t.Errorf("write was called for a temporary file refused")
+			}
+			if _, statErr := os.Lstat(destination); !errors.Is(statErr, fs.ErrNotExist) {
+				t.Errorf("os.Lstat(%q) error = %v, want nothing put in place", destination, statErr)
+			}
+			assertNoPartialDownloads(t, dir)
+		})
+	}
+}
+
+// TestWriteDownloadOutputFile_TheHeldDirectoryRefusesTheCreate_WritesNothing
+// verifies that a held directory in which the temporary file cannot be
+// created ends the download before write, under the destination's name.
+func TestWriteDownloadOutputFile_TheHeldDirectoryRefusesTheCreate_WritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "landed.bin")
+	replaceForTest(t, &holdDownloadDir, func(dir string) (*downloadDir, error) { return unusableDownloadDir(t, dir), nil })
+
+	_, err := WriteDownloadOutputFile(destination, func(io.Writer) error {
+		t.Errorf("write was called although no temporary file could be created")
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "create a temporary file beside output path ") {
+		t.Errorf("WriteDownloadOutputFile(%q) error = %v, want the create refused", destination, err)
+	}
+	if _, statErr := os.Lstat(destination); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("os.Lstat(%q) error = %v, want nothing written", destination, statErr)
+	}
+	assertNoPartialDownloads(t, dir)
 }

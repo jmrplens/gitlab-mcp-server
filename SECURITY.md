@@ -325,6 +325,20 @@ which writes rather than reads.
   there. A download that fails or is cancelled removes its temporary file
   and leaves `output_path` as it was, so nothing that looks like a download
   is left for the next reader to trust.
+- **A download is held to the roots after its file is created, not only
+  before.** The directory the file goes into is opened once, and the
+  temporary file is created in it and renamed over the destination relative
+  to that open handle (`openat` and `renameat` on Linux and macOS, a rename
+  of the file's handle against the directory's handle on Windows), so no
+  step after the open reaches the directory by its path again. The open
+  itself follows a directory above the destination swapped for a symlink, or
+  on Windows a junction, after the check, so the temporary file is named from
+  its handle once it is created, as an upload is after its open, and the
+  download is refused, its temporary file removed, when that name lies
+  outside the roots as they were named before the destination resolved. On
+  Linux and macOS the open also refuses a link swapped in for the directory
+  itself. Where a handle cannot be named, the limits stated for uploads above
+  apply.
 - **The operator widens the roots, the caller never does.**
   `GITLAB_MCP_ALLOWED_UPLOAD_DIRS` for reads, `GITLAB_MCP_ALLOWED_DOWNLOAD_DIRS`
   for writes, and `GITLAB_MCP_ALLOWED_IMPORT_DIRS` for import archives.

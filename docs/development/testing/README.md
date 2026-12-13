@@ -89,8 +89,8 @@ file together, ignoring `//go:build` lines and `_windows.go` names alike (its
 default branch at 7a09995 does the same), so a function declared once per
 platform is a redeclaration panic before anything is measured. Three packages
 are in that shape: `cmd/server` (`peerStdinIsNull`, `bindUnixSocket` and
-`isConnRefused`), `internal/toolutil` (`syncDirectory`, `openLeafNoFollow` and
-`createNewLeafNoFollow`) and `test/e2e/internal/harness` (`serverBuildArgs`,
+`isConnRefused`), `internal/toolutil` (`openLeafNoFollow`, and `downloadDir`
+with `openDownloadDir`) and `test/e2e/internal/harness` (`serverBuildArgs`,
 split on the race detector). Until issue 1017 the first two were covered by
 mutation testing only.
 
