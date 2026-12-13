@@ -5,7 +5,7 @@
 # GitLab MCP Server
 
 <!-- The badges at the top answer what a reader checks first: the release,
-     whether main builds, how much of it the tests reach, and the two OpenSSF
+     whether main builds, how much of it the tests reach, and the three OpenSSF
      assessments. The packages and the directory listings are under Packages
      and listings, near the end. Inside a div because a <p align="center">
      closes before the Markdown paragraph it wraps, so GitHub never centered
@@ -17,6 +17,7 @@
 [![Coverage](https://img.shields.io/sonar/coverage/jmrplens_gitlab-mcp-server?server=https%3A%2F%2Fsonarcloud.io&style=flat&logo=sonarcloud&logoColor=white&label=coverage)](https://sonarcloud.io/component_measures?id=jmrplens_gitlab-mcp-server&metric=coverage)
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=jmrplens_gitlab-mcp-server&metric=alert_status)](https://sonarcloud.io/summary/overall?id=jmrplens_gitlab-mcp-server)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jmrplens/gitlab-mcp-server/badge)](https://scorecard.dev/viewer/?uri=github.com/jmrplens/gitlab-mcp-server)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15879/badge)](https://www.bestpractices.dev/projects/15879)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/15879/baseline)](https://www.bestpractices.dev/projects/15879)
 
 </div>
