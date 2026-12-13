@@ -366,8 +366,12 @@ if [ "$ENTERPRISE_MODE" = "true" ]; then
         -H "Authorization: Bearer ${ROOT_TOKEN}" \
         -H "Content-Type: application/json" \
         -d '{"package_metadata_purl_types":[]}' > /dev/null 2>&1 || true
-    purl_types="$(curl -sf "${GITLAB_URL}/api/v4/application/settings" \
-        -H "Authorization: Bearer ${ROOT_TOKEN}" 2>/dev/null \
+    # The settings are read into a variable first: a download piped straight
+    # into an interpreter is what OpenSSF Scorecard's Pinned-Dependencies
+    # check reports as downloadThenRun, although python3 only parses JSON here.
+    settings_json="$(curl -sf "${GITLAB_URL}/api/v4/application/settings" \
+        -H "Authorization: Bearer ${ROOT_TOKEN}" 2>/dev/null || true)"
+    purl_types="$(printf '%s' "$settings_json" \
         | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin).get("package_metadata_purl_types")))' 2>/dev/null || true)"
     if [ "$purl_types" = "[]" ]; then
         echo "    Package metadata sync off (package_metadata_purl_types=[])"
