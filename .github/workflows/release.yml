@@ -123,7 +123,7 @@ env:
   # Pinned exactly, not by range: goreleaser-action and sbom-action download
   # these binaries at run time into a job that holds the signing identity, so
   # SHA-pinning the action alone leaves the code that actually runs unpinned.
-  GORELEASER_VERSION: "v2.20.5"
+  GORELEASER_VERSION: "v2.20.6"
   SYFT_VERSION: "v1.57.2"
   # Fetched by hand in the docker job, never through an action (see Install
   # Trivy there). A test of cmd/audit_image_vulns holds it to the weekly scan
@@ -1919,13 +1919,13 @@ jobs:
         run: bash scripts/fetch-release-assets.sh "${RELEASE_TAG#v}" dist
 
       # An exact SDK version rather than 10.0.x: dnx's behaviour is an SDK
-      # property (10.0.404 installs without asking when stdin is not a
+      # property (10.0.405 installs without asking when stdin is not a
       # terminal and accepts --yes without needing it, which the docs rely
       # on), and the digest `make validate-nuget` pins is the container image
       # of this same SDK. Bump the two together.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: "10.0.404"
+          dotnet-version: "10.0.405"
 
       - name: Take cmd/release_packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -2200,8 +2200,8 @@ jobs:
           # Pin to a specific version of the mcp-publisher tool for supply-chain integrity.
           # Bump when a new mcp-publisher release is verified. Server version published comes from
           # the git tag (handled in the previous step by `release_packages stamp`).
-          MCP_PUBLISHER_VERSION: "v1.8.23"
-          MCP_PUBLISHER_SHA256: "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c"
+          MCP_PUBLISHER_VERSION: "v1.8.33"
+          MCP_PUBLISHER_SHA256: "826bc9bcb14468966d32860c3009b1f47457ada2a07315d33e7a48efebb423d2"
         run: |
           set -euo pipefail
           TARBALL="mcp-publisher_linux_amd64.tar.gz"
@@ -2241,7 +2241,7 @@ jobs:
             # only errors the registry itself labels transient, plus a
             # not-yet-visible npm, PyPI or NuGet version, which is
             # indistinguishable from registry-side propagation lag. Strings
-            # are quoted from the v1.8.23 validators
+            # are quoted from the v1.8.33 validators
             # (internal/validators/registries/{npm,pypi,nuget,oci}.go); a
             # genuine "not found (status: 404)" is deliberately absent, so a
             # truly unpublished package fails fast. "wait for validation to

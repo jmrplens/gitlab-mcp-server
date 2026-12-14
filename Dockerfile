@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # --- Build stage ---
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache git ca-certificates
@@ -70,14 +70,14 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 	-targets "${TARGETOS}/${TARGETARCH}" /out/gitlab-mcp-server
 
 # --- Runtime stage ---
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:d9cf96350ec9866cddd85dd2e5aabdde338cd3171de5cac73f2d3f02f3eb21e6
 
 # hadolint ignore=DL3018
 # The licences' directory is made here, 0755, because a COPY --chmod that has
 # to create its destination's parent gives the directory the file's mode, and
 # a directory without its execute bit cannot be entered by appuser.
 #
-# alpine 3.25.0 carries zlib 1.4-r0, OpenSSL 3.5.10-r0 and busybox 1.38.0-r9,
+# alpine 3.25.1 carries zlib 1.4-r0, OpenSSL 3.5.10-r0 and busybox 1.38.0-r9,
 # the fixes the apk upgrade of 3.24.4 took from the repository, so no base
 # package is upgraded here.
 RUN apk add --no-cache ca-certificates tzdata && \
