@@ -14,6 +14,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/docgen"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/mcpsurface"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 const (
@@ -29,7 +30,8 @@ const (
 // reachable from a test.
 var osExit = os.Exit
 
-// main writes the tables, or with -check reports the stale pages.
+// main writes the tables and the variable lists, or with -check reports the
+// stale pages and files.
 func main() {
 	osExit(runMain(os.Args[1:], os.Stdout, os.Stderr, mcpsurface.ProjectRoot))
 }
@@ -41,7 +43,7 @@ func main() {
 func runMain(args []string, stdout, stderr io.Writer, root func() (string, error)) int {
 	fs := flag.NewFlagSet(toolName, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	check := fs.Bool("check", false, "report the pages whose settings tables differ from what the settings table generates, without writing them")
+	check := fs.Bool("check", false, "report the pages whose settings tables, and the generated Go files whose variable lists, differ from what the settings table generates, without writing them")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -53,17 +55,31 @@ func runMain(args []string, stdout, stderr io.Writer, root func() (string, error
 		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
 		return 1
 	}
-	if err = run(dir, sitePages(), *check, stdout); err != nil {
+	if err = run(dir, sitePages(), goFiles(), *check, stdout); err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
 		return 1
 	}
 	return 0
 }
 
-// run generates the tables of every page under root and writes the page, or
-// under check compares it with the committed one. Every page is looked at
-// before the run fails, so one run names every stale page.
-func run(root string, pages []page, check bool, stdout io.Writer) error {
+// goFile is one Go source file this command writes whole: where it lives
+// under the repository root, and what it holds now.
+type goFile struct {
+	path    string
+	content []byte
+}
+
+// goFiles are the Go files the settings table generates: the variable lists
+// internal/config reads through.
+func goFiles() []goFile {
+	return []goFile{{path: envNamesPath, content: renderEnvNames(config.Settings())}}
+}
+
+// run generates the tables of every page under root and writes the page, and
+// writes every Go file whole, or under check compares each with the committed
+// one. Everything is looked at before the run fails, so one run names every
+// stale page and file.
+func run(root string, pages []page, files []goFile, check bool, stdout io.Writer) error {
 	var problems []string
 	tables := 0
 	for _, p := range pages {
@@ -81,6 +97,12 @@ func run(root string, pages []page, check bool, stdout io.Writer) error {
 			problems = append(problems, writeErr.Error())
 		}
 	}
+	for _, f := range files {
+		path := filepath.Join(root, filepath.FromSlash(f.path))
+		if writeErr := docgen.WriteOrCheck(path, f.content, check, regenerateHint); writeErr != nil {
+			problems = append(problems, writeErr.Error())
+		}
+	}
 	if len(problems) > 0 {
 		return errors.New(strings.Join(problems, "\n"))
 	}
@@ -88,6 +110,6 @@ func run(root string, pages []page, check bool, stdout io.Writer) error {
 	if check {
 		verb = "checked"
 	}
-	fmt.Fprintf(stdout, "%s: %s %d tables on %d pages\n", toolName, verb, tables, len(pages))
+	fmt.Fprintf(stdout, "%s: %s %d tables on %d pages and %d Go files\n", toolName, verb, tables, len(pages), len(files))
 	return nil
 }

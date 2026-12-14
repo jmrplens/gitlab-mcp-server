@@ -33,10 +33,13 @@ func settingsWithVariable(keep func(Setting) bool) []string {
 
 // TestSettingsTable_IsTheVariableListsGetenvReads holds the two lists [Getenv]
 // and [HTTPOnlyEnvUses] read through to the settings table, in both
-// directions. The lists stay literal because the tenancy gate reads
-// prefixedNames out of the source, so this is what keeps a variable the
-// reference documents from being one the server reads bare, and a variable
-// the server reads from being missing from the reference.
+// directions. make gen-settings-reference generates the lists from the table
+// (env_names_gen.go), and make check-settings-reference compares the
+// committed file, but that gate is deferred on a stacked layer; this test is
+// not, so a row changed without regenerating fails here, in the layer that
+// changed it. It is what keeps a variable the reference documents from being
+// one the server reads bare, and a variable the server reads from being
+// missing from the reference.
 func TestSettingsTable_IsTheVariableListsGetenvReads(t *testing.T) {
 	prefixed := settingsWithVariable(func(row Setting) bool {
 		return strings.HasPrefix(row.Variable, EnvPrefix) && row.Variable != EnvFileVar

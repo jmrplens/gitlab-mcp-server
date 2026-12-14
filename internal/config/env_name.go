@@ -19,6 +19,15 @@ import (
 // given and behaves in a way nobody configured.
 const EnvPrefix = "GITLAB_MCP_"
 
+// The two variable lists this file reads through, [prefixedNames] and
+// [httpOnlyNames], are generated into env_names_gen.go from the settings table
+// by make gen-settings-reference (issue 2043), and make
+// check-settings-reference fails on a stale file. A setting joins a list by
+// its row: the variable it names and the transport that reads it. What each
+// list decides, and why, is written here, beside the code that reads it.
+//
+// # prefixedNames
+//
 // prefixedNames are the variables this project defines, named without their
 // prefix. Each is read as EnvPrefix + the name and under no other spelling.
 //
@@ -56,56 +65,13 @@ const EnvPrefix = "GITLAB_MCP_"
 // and refuse to start on every such machine. Listed, it is read as
 // GITLAB_MCP_LANGUAGE alone; it had no other spelling, so it is not on
 // [hadOldSpelling] and the bare name is never reported either.
-var prefixedNames = []string{
-	"ACTION_TIMEOUT",
-	"ALLOWED_DOWNLOAD_DIRS",
-	"ALLOWED_IMPORT_DIRS",
-	"ALLOWED_UPLOAD_DIRS",
-	"ALLOW_PLAINTEXT_HTTP",
-	"ALLOW_PRIVATE_INSTANCES",
-	"AUTH_DISTINCT_TOKEN_LIMIT",
-	"AUTH_DISTINCT_TOKEN_WINDOW",
-	"AUTH_FAILURE_LIMIT",
-	"AUTH_FAILURE_WINDOW",
-	"AUTH_MODE",
-	"CAPABILITY_SURFACE",
-	"DESCRIPTION_SUBSTITUTIONS",
-	"DISCOVERY_RATE_LIMIT_BURST",
-	"DISCOVERY_RATE_LIMIT_RPS",
-	"DRAIN_DELAY",
-	"EMBEDDED_RESOURCES",
-	"EXCLUDE_TOOLS",
-	"IGNORE_SCOPES",
-	"LANGUAGE",
-	"LOG_LEVEL",
-	"MAX_HTTP_CLIENTS",
-	"MAX_LISTEN_STREAMS",
-	"META_PARAM_SCHEMA",
-	"OAUTH_CACHE_TTL",
-	"OAUTH_CLIENT_UID",
-	"POOL_IDLE_TIMEOUT",
-	"PPROF_ADDR",
-	"PUBLIC_URL",
-	"RATE_LIMIT_BURST",
-	"RATE_LIMIT_RPS",
-	"READ_ONLY",
-	"SAFE_MODE",
-	"SESSION_REVALIDATE_INTERVAL",
-	"SESSION_TIMEOUT",
-	"SKIP_TLS_VERIFY",
-	"STDIO_MAX_LINE_BYTES",
-	"TELEMETRY",
-	"TELEMETRY_IDENTITY",
-	"TELEMETRY_IDENTITY_KEY",
-	"TELEMETRY_IDENTITY_ROTATION",
-	"TELEMETRY_TOOL_NAME",
-	"TIER",
-	"TOOL_SURFACE",
-	"TRUSTED_ORIGINS",
-	"UPLOAD_MAX_FILE_SIZE",
-	"YOLO_MODE",
-}
-
+//
+// The tenancy gate (G14 of cmd/audit_tenancy) reads this list out of the
+// source by its package and name, wherever the file is, so the generated
+// literal is what it folds.
+//
+// # httpOnlyNames
+//
 // httpOnlyNames are the settings only HTTP mode has, named without their
 // prefix and in name order: the listener's drain and its plain HTTP opt-in,
 // the pool and its idle timeout, the stateful session's timeout, the
@@ -124,25 +90,9 @@ var prefixedNames = []string{
 // The revalidation interval is not one of them: stdio re-reads a fine-grained
 // token at it. TestHTTPOnlyNames_AreTheSettingsOnlyTheOverlayReads holds the
 // list to the two readers, so a name is here exactly when
-// [LoadHTTPEnvOverlay] reads it and [Load] does not.
-var httpOnlyNames = []string{
-	"ALLOW_PLAINTEXT_HTTP",
-	"AUTH_DISTINCT_TOKEN_LIMIT",
-	"AUTH_DISTINCT_TOKEN_WINDOW",
-	"AUTH_FAILURE_LIMIT",
-	"AUTH_FAILURE_WINDOW",
-	"AUTH_MODE",
-	"DISCOVERY_RATE_LIMIT_BURST",
-	"DISCOVERY_RATE_LIMIT_RPS",
-	"DRAIN_DELAY",
-	"MAX_HTTP_CLIENTS",
-	"OAUTH_CACHE_TTL",
-	"OAUTH_CLIENT_UID",
-	"POOL_IDLE_TIMEOUT",
-	"PUBLIC_URL",
-	"SESSION_TIMEOUT",
-	"TRUSTED_ORIGINS",
-}
+// [LoadHTTPEnvOverlay] reads it and [Load] does not; the settings table puts
+// it there by the row's transport, and that test is what fails when the row
+// and the readers disagree.
 
 // HTTPOnlyEnvUses returns the settings only HTTP mode has that this
 // environment sets, each under the name an operator exports it by, in name
