@@ -666,6 +666,11 @@ export default defineConfig({
 							translations: { es: "Configuración de clientes" },
 						},
 						{
+							slug: "install/custom-client",
+							label: "Custom MCP client",
+							translations: { es: "Cliente MCP propio" },
+						},
+						{
 							slug: "install/binary",
 							label: "Native binary",
 							translations: { es: "Binario nativo" },

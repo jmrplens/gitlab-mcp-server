@@ -160,6 +160,7 @@ const SECTIONS = [
 		slugs: [
 			"install/overview",
 			"install/clients",
+			"install/custom-client",
 			"install/binary",
 			"install/homebrew",
 			"install/winget",
