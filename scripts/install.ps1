@@ -38,6 +38,7 @@
                             refused when REQUIRE_SIGNATURE is also 1)
         FETCH_ATTEMPTS      tries per download before giving up (default: 3)
         FETCH_RETRY_DELAY   seconds between those tries (default: 2)
+        NO_MODIFY_PATH      set to 1 to leave the user PATH as it is
         RELEASE_BASE_URL    override the release download base (used by the tests)
         RELEASE_LATEST_URL  override the /releases/latest URL (used by the tests)
 #>
@@ -338,13 +339,21 @@ try {
     Write-Info "installed $dest"
 
     # --- ensure on PATH (user scope) ---------------------------------------
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $pathList = if ($userPath) { $userPath -split ';' } else { @() }
-    if ($pathList -notcontains $InstallDir) {
-        $newPath = if ($userPath) { "$userPath;$InstallDir" } else { $InstallDir }
-        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        $env:Path = "$env:Path;$InstallDir"
-        Write-Info "added $InstallDir to your user PATH (restart your terminal to pick it up)"
+    # NO_MODIFY_PATH=1 leaves the user PATH as it is, for an install into a
+    # directory something else puts on PATH, and for the tests, which must
+    # not write the PATH of the machine that runs them.
+    if ($env:NO_MODIFY_PATH -eq '1') {
+        Write-Info "NO_MODIFY_PATH=1: $InstallDir was not added to your user PATH"
+    }
+    else {
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $pathList = if ($userPath) { $userPath -split ';' } else { @() }
+        if ($pathList -notcontains $InstallDir) {
+            $newPath = if ($userPath) { "$userPath;$InstallDir" } else { $InstallDir }
+            [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+            $env:Path = "$env:Path;$InstallDir"
+            Write-Info "added $InstallDir to your user PATH (restart your terminal to pick it up)"
+        }
     }
 }
 finally {

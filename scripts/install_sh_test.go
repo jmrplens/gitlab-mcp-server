@@ -1,10 +1,10 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
+//go:build linux || darwin
 
 // install_sh_test.go tests scripts/install.sh against a local fixture
-// release.
+// release, on Linux and on macOS, the two systems it installs on.
 //
 // The installer downloads a binary and a checksums.txt from the same GitHub
 // release and compares hashes. That is fail-closed and correct against
@@ -21,17 +21,15 @@
 package scripts
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
+	"maps"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -45,94 +43,13 @@ var installBaseTools = []string{
 	"sed", "tail", "sleep",
 }
 
-// installLatestTag is the tag /releases/latest redirects to.
-const installLatestTag = "v1.2.3"
-
-// installBundlePath is the one asset whose absence an attacker needs, so the
-// one whose "missing" and "unreachable" cases must not be confused.
-const installBundlePath = "/checksums.txt.sigstore.json"
-
-// installUnset is a value run gives for a variable it leaves out entirely,
-// which is how a case reaches the script's own default for it.
-const installUnset = "\x00unset"
-
-// fixtureRelease is a directory of release assets served over HTTP on
-// localhost. It also answers /releases/latest with the redirect GitHub
-// sends, so the installer's tag resolution can be driven without reaching
-// the network.
-//
-// A fault answers a path with a status instead of the file for its next
-// times requests, or for every request when times is negative. That is how
-// "the server did not answer" is made to differ from "this asset is not
-// published", which is the whole distinction the installer has to draw.
-type fixtureRelease struct {
-	server   *httptest.Server
-	mu       sync.Mutex
-	faults   map[string]installFault
-	requests map[string]int
-}
-
-// installFault is a scripted failure of one path.
-type installFault struct {
-	status, times int
-}
-
-// newFixtureRelease serves dir until the test ends.
-func newFixtureRelease(t *testing.T, dir string) *fixtureRelease {
-	t.Helper()
-	release := &fixtureRelease{faults: map[string]installFault{}, requests: map[string]int{}}
-	files := http.FileServer(http.Dir(dir))
-	release.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == "/releases/latest":
-			w.Header().Set("Location", "/releases/tag/"+installLatestTag)
-			w.WriteHeader(http.StatusFound)
-			return
-		case strings.HasPrefix(r.URL.Path, "/releases/tag/"):
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-		if status, ok := release.fault(r.URL.Path); ok {
-			w.Header().Set("Content-Length", "0")
-			w.WriteHeader(status)
-			return
-		}
-		files.ServeHTTP(w, r)
-	}))
-	t.Cleanup(release.server.Close)
-	return release
-}
-
-// fault counts a request for path and returns the status a fault answers it
-// with, if one applies.
-func (f *fixtureRelease) fault(path string) (int, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.requests[path]++
-	entry, ok := f.faults[path]
-	if !ok || entry.times == 0 {
-		return 0, false
-	}
-	if entry.times > 0 {
-		entry.times--
-		f.faults[path] = entry
-	}
-	return entry.status, true
-}
-
-// fail answers path with status for the next times requests, or for every
-// request when times is negative.
-func (f *fixtureRelease) fail(path string, status, times int) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.faults[path] = installFault{status: status, times: times}
-}
-
-// count returns how many requests the fixture has seen for path.
-func (f *fixtureRelease) count(path string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.requests[path]
+// installPayloads are the bytes the fixture release publishes for each
+// operating system install.sh maps uname -s to, each opening with its
+// system's executable magic. Both are published, so a case installs the
+// one of the system it runs on and can tell it from the other.
+var installPayloads = map[string]string{
+	"linux":  "\x7fELF" + strings.Repeat("fixture linux binary", 32),
+	"darwin": "\xcf\xfa\xed\xfe" + strings.Repeat("fixture darwin binary", 32),
 }
 
 // installTree is one scratch machine: the release, the curated PATH and the
@@ -143,24 +60,28 @@ type installTree struct {
 	release                                  *fixtureRelease
 }
 
-// newInstallTree writes the release binary and links the base tools.
+// installAsset is the release asset install.sh names for goos on this
+// machine's architecture.
+func installAsset(goos string) string {
+	return "gitlab-mcp-server-" + goos + "-" + releaseArch(runtime.GOARCH)
+}
+
+// newInstallTree writes the release binaries and links the base tools.
 func newInstallTree(t *testing.T) *installTree {
 	t.Helper()
 	requireTool(t, "sh")
 	work := t.TempDir()
-	arch := "arm64"
-	if runtime.GOARCH == "amd64" {
-		arch = "amd64"
-	}
 	tree := &installTree{
 		work:       work,
 		releaseDir: filepath.Join(work, "release"),
 		bin:        filepath.Join(work, "bin"),
 		installDir: filepath.Join(work, "target"),
-		asset:      "gitlab-mcp-server-linux-" + arch,
-		payload:    "\x7fELF" + strings.Repeat("fixture binary", 32),
+		asset:      installAsset(runtime.GOOS),
+		payload:    installPayloads[runtime.GOOS],
 	}
-	writeFile(t, filepath.Join(tree.releaseDir, tree.asset), tree.payload, 0o644)
+	for _, goos := range slices.Sorted(maps.Keys(installPayloads)) {
+		writeFile(t, filepath.Join(tree.releaseDir, installAsset(goos)), installPayloads[goos], 0o644)
+	}
 	if err := os.MkdirAll(tree.bin, 0o750); err != nil {
 		t.Fatalf("creating %s: %v", tree.bin, err)
 	}
@@ -180,8 +101,7 @@ func newInstallTree(t *testing.T) *installTree {
 func (i *installTree) writeChecksums(t *testing.T, digest string) {
 	t.Helper()
 	if digest == "" {
-		sum := sha256.Sum256([]byte(i.payload))
-		digest = hex.EncodeToString(sum[:])
+		digest = sha256Hex(i.payload)
 	}
 	writeFile(t, filepath.Join(i.releaseDir, "checksums.txt"), digest+"  "+i.asset+"\n", 0o644)
 }
@@ -691,5 +611,30 @@ func TestInstall_WithoutDestDir_InstallsInInstallDirAndNamesThePath(t *testing.T
 			assertNotSaid(t, res, "staged under DESTDIR")
 			tree.assertInstalledAt(t, tree.installed())
 		})
+	}
+}
+
+// TestInstall_Platform_InstallsTheAssetOfTheSystemItRunsOn verifies the
+// mapping of uname -s to the asset name. The release publishes the binary of
+// both systems install.sh installs on, so a mapping that named the other one
+// would still find an asset and, with a checksum listed for it, install the
+// wrong system's binary: the case lists both and holds the install to the
+// bytes of this one, which no request for the other may fetch.
+func TestInstall_Platform_InstallsTheAssetOfTheSystemItRunsOn(t *testing.T) {
+	tree := newInstallTree(t)
+	var lines []string
+	for _, goos := range slices.Sorted(maps.Keys(installPayloads)) {
+		lines = append(lines, sha256Hex(installPayloads[goos])+"  "+installAsset(goos))
+	}
+	writeFile(t, filepath.Join(tree.releaseDir, "checksums.txt"), strings.Join(lines, "\n")+"\n", 0o644)
+	assertEnds(t, tree.run(t, nil), 0, "downloading "+tree.asset)
+	tree.assertInstalledAt(t, tree.installed())
+	for goos := range installPayloads {
+		if goos == runtime.GOOS {
+			continue
+		}
+		if got := tree.release.count("/" + installAsset(goos)); got != 0 {
+			t.Errorf("the %s asset was asked for %d times on %s", goos, got, runtime.GOOS)
+		}
 	}
 }

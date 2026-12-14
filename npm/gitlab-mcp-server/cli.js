@@ -133,10 +133,17 @@ for (const signal of FORWARDED) {
   process.on(signal, () => child.kill(signal));
 }
 
-child = spawn(binary, process.argv.slice(2), {
-  stdio: "inherit",
-  env,
-});
+try {
+  child = spawn(binary, process.argv.slice(2), {
+    stdio: "inherit",
+    env,
+  });
+} catch (err) {
+  // Most failures to start arrive as the "error" event handled below, but node
+  // throws the ones it does not expect here, and on Windows a file that is no
+  // program (a truncated download, a quarantined one) is one of them.
+  fail(`failed to start the binary: ${err.message}`);
+}
 
 // npm sets npm_lifecycle_event for whatever it runs, npx included ("npx"),
 // and runs it through a shell whose death is the only sign the launcher gets

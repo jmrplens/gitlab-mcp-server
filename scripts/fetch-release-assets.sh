@@ -95,6 +95,19 @@ if [ "$(printf '%s\n%s\n' "$LAST_WITHOUT_PROVENANCE" "$VERSION" | sort -V | tail
   PROVENANCE_REQUIRED=1
 fi
 
+# sha256 runs the SHA-256 tool of the machine with the arguments given:
+# sha256sum where coreutils is installed, as on the ubuntu runners, and
+# shasum -a 256, which macOS carries instead and which reads and checks the
+# same lines, --ignore-missing included.
+if command -v sha256sum > /dev/null 2>&1; then
+  sha256() { sha256sum "$@"; }
+elif command -v shasum > /dev/null 2>&1; then
+  sha256() { shasum -a 256 "$@"; }
+else
+  echo "ERROR: neither sha256sum nor shasum is on PATH, so nothing here can be verified" >&2
+  exit 1
+fi
+
 mkdir -p "$DEST"
 
 if [ -n "$ARCHIVE" ]; then
@@ -108,7 +121,9 @@ if [ -n "$ARCHIVE" ]; then
 else
   echo "Downloading ${TAG} assets from ${REPO} into ${DEST}"
   args=(--repo "$REPO" --dir "$DEST" --clobber)
-  for pattern in "${PATTERNS[@]}"; do
+  # The guarded expansion: --checksums-only leaves the list empty, and bash
+  # before 4.4, macOS's 3.2 included, calls an empty array unbound under set -u.
+  for pattern in ${PATTERNS[@]+"${PATTERNS[@]}"}; do
     args+=(--pattern "$pattern")
   done
   # checksums.txt and its bundle are never optional: they are what makes the
@@ -156,7 +171,7 @@ fi
 echo "Verifying assets against checksums.txt"
 (
   cd "$DEST"
-  sha256sum --check --ignore-missing checksums.txt > sha256-check.log 2>&1 || true
+  sha256 --check --ignore-missing checksums.txt > sha256-check.log 2>&1 || true
   cat sha256-check.log
 )
 if grep -q ": FAILED" "$DEST/sha256-check.log"; then
@@ -205,7 +220,7 @@ for bundle in "$DEST"/*.mcpb; do
   [ -f "$bundle" ] || continue
   name=$(basename "$bundle")
   if [ -f "$DEST/$PROVENANCE" ] && [ -n "$ARCHIVE" ]; then
-    entry="$(sha256sum "$bundle" | cut -d' ' -f1)  ${name}"
+    entry="$(sha256 "$bundle" | cut -d' ' -f1)  ${name}"
     # grep reads to the end, without -q, so jq never writes into a closed pipe.
     if ! provenance_names "$DEST/$PROVENANCE" | grep -xF "$entry" > /dev/null; then
       echo "ERROR: ${name} is not a subject of the rehearsal's ${PROVENANCE} at its SHA-256" >&2

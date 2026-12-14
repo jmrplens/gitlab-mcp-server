@@ -1,7 +1,7 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
+//go:build unix
 
 // publish_pypi_sh_test.go tests scripts/publish-pypi.sh against a stand-in
 // python3, curl, dirname and venv.
@@ -331,7 +331,13 @@ func newPypiTree(t *testing.T) *pypiTree {
 	t.Helper()
 	requireTool(t, "bash")
 	python3 := requireTool(t, "python3")
-	work := t.TempDir()
+	// The script makes the paths it is given absolute with cd and pwd, and
+	// macOS's bash answers with /private/var for a directory below /var, so
+	// the tree is named by its resolved path and one spelling holds for both.
+	work, resolveErr := filepath.EvalSymlinks(t.TempDir())
+	if resolveErr != nil {
+		t.Fatalf("resolving the work directory: %v", resolveErr)
+	}
 	copyFile(t, rootPath(t, "scripts", "publish-pypi.sh"), filepath.Join(work, "scripts", "publish-pypi.sh"), 0o755)
 	if err := os.MkdirAll(filepath.Join(work, "dist"), 0o750); err != nil {
 		t.Fatalf("creating dist: %v", err)
@@ -1132,7 +1138,7 @@ func TestPublishPypi_PlatformTags_AreTheSixReleasePackagesBuilds(t *testing.T) {
 
 // TestPublishPypi_Script_PassesShellcheck runs shellcheck on the script.
 func TestPublishPypi_Script_PassesShellcheck(t *testing.T) {
-	shellcheck := requireTool(t, "shellcheck")
+	shellcheck := requireShellcheck(t)
 	res := run(t, invocation{argv: []string{shellcheck, rootPath(t, "scripts", "publish-pypi.sh")}, env: os.Environ()})
 	if res.code != 0 {
 		t.Errorf("shellcheck: %s", res.output())

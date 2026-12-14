@@ -1,7 +1,7 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
+//go:build unix
 
 // publish_npm_sh_test.go tests scripts/publish-npm.sh against a stand-in
 // npm.

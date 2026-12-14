@@ -96,7 +96,9 @@ if [ "$ASSEMBLE" -eq 1 ]; then
   TOOL="$(cd "$(dirname "$RELEASE_PACKAGES")" && pwd)/$(basename "$RELEASE_PACKAGES")"
   BINARIES_ABS="$(cd "$BINARIES_DIR" && pwd)"
   echo "Assembling npm distribution for v$VERSION"
-  (cd "$ROOT" && "$TOOL" npm --binaries "$BINARIES_ABS" --version "$VERSION" --out "$OUT")
+  # || exit, since set -e in bash before 4.0 does not stop at a subshell that
+  # fails, and packages that were never assembled would be published.
+  (cd "$ROOT" && "$TOOL" npm --binaries "$BINARIES_ABS" --version "$VERSION" --out "$OUT") || exit
 else
   echo "Publishing the npm distribution already assembled in $OUT"
   assert_assembled
@@ -128,7 +130,9 @@ publish() {
     npm pack --dry-run "$dir"
     return 0
   fi
-  echo "Publishing $name@$VERSION…"
+  # The braces end the name: macOS's bash 3.2 reads the first byte of a
+  # character outside ASCII as part of a name written right before it.
+  echo "Publishing $name@${VERSION}…"
   # No --provenance flag on purpose. In CI this publishes through npm's OIDC
   # trusted publisher, which generates and attaches provenance automatically;
   # the local bootstrap publish (token auth, no OIDC) simply has none. Auth is

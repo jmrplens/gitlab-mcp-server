@@ -1,39 +1,47 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
-
 // npm_launcher_test.go tests npm/gitlab-mcp-server/cli.js, the launcher the
-// npm package runs. It is not named after cli.js as the other suites are
-// named after their script: Go would read the js of npm_cli_js_test.go as
-// GOOS=js and build the file on no platform this package is built for.
+// npm package runs, on Linux, macOS and Windows, which are the systems its
+// platform packages ship for. It is not named after cli.js as the other
+// suites are named after their script: Go would read the js of
+// npm_cli_js_test.go as GOOS=js and build the file on no platform this
+// package is built for.
 //
 // The launcher resolves the platform package's binary and runs it with stdio
 // inherited, so a client talking MCP to the launcher is talking to the
 // server. What it owes the client beyond that is narrow and exact: argv
-// reaches the server unchanged, the server's exit code or terminating signal
-// comes back as the launcher's own, a signal sent to the launcher reaches the
-// server, and under npm, whose shell swallows the signal a supervisor sends
-// npx, the launcher notices its parent going and stops the server itself. Up
-// to 3.1.0 it did none of the signal half: it waited in spawnSync, where no
-// handler can run, so a SIGTERM ended the launcher and left the server
-// running.
+// reaches the server unchanged, the binary it runs is the one named for the
+// system, the server's exit code or terminating signal comes back as the
+// launcher's own, a signal sent to the launcher reaches the server, and under
+// npm, whose shell swallows the signal a supervisor sends npx, the launcher
+// notices its parent going and stops the server itself. Up to 3.1.0 it did
+// none of the signal half: it waited in spawnSync, where no handler can run,
+// so a SIGTERM ended the launcher and left the server running.
 //
 // Each case lays out the launcher in a node_modules tree beside a platform
-// package whose binary is a stand-in shell script. The stand-in records its
-// own PID and its parent's, the arguments it was given and every signal it
-// traps, so the cases read what the server saw rather than what the launcher
-// printed. What the launcher holds here is POSIX behavior: on Windows it
-// forwards nothing and watches nothing.
+// package whose binary is a stand-in. The stand-in records its own PID and
+// its parent's, the arguments it was given and every signal it traps, so the
+// cases read what the server saw rather than what the launcher printed. On a
+// POSIX system it is a shell script; on Windows, where nothing runs one, it
+// is this package's test binary copied in under the binary's name.
+//
+// The signal half is POSIX behavior and runs on Linux and macOS. On Windows
+// the launcher forwards nothing and watches nothing, since Ctrl+C reaches
+// every process of the console and a process keeps its parent's id after the
+// parent exits: the cases that send a signal skip there, saying so, and one
+// case holds that a parent gone under npm leaves the server to the console.
 
 package scripts
 
 import (
-	"errors"
+	"fmt"
 	"maps"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,18 +50,22 @@ import (
 	"time"
 )
 
-// npmStub stands in for the server binary. It writes its PID and its
-// parent's, then one line per argument and one per signal it traps, to the
-// files the case names, and behaves as STUB_MODE says: exit with a code, die
-// by a signal, or wait until a signal arrives.
+// npmStub stands in for the server binary on a POSIX system. It writes its
+// PID and its parent's, then one line per argument and one per signal it
+// traps, to the files the case names, and behaves as STUB_MODE says: exit
+// with a code, die by a signal, or wait until a signal arrives. The traps
+// and the arguments come before the PIDs, which are what a case waits for
+// before it sends a signal: written first, they let a signal that a loaded
+// machine delivered before the trap end the stand-in by its default action,
+// and the case read that as a launcher that forwarded nothing.
 const npmStub = `#!/bin/sh
-printf '%s %s\n' "$$" "$PPID" > "$STUB_PIDS.tmp" && mv "$STUB_PIDS.tmp" "$STUB_PIDS"
-for a in "$@"; do
-  printf 'arg=[%s]\n' "$a" >> "$STUB_LOG"
-done
 trap 'echo TERM >> "$STUB_LOG"; exit 0' TERM
 trap 'echo INT >> "$STUB_LOG"; exit 0' INT
 trap 'echo HUP >> "$STUB_LOG"; exit 0' HUP
+for a in "$@"; do
+  printf 'arg=[%s]\n' "$a" >> "$STUB_LOG"
+done
+printf '%s %s\n' "$$" "$PPID" > "$STUB_PIDS.tmp" && mv "$STUB_PIDS.tmp" "$STUB_PIDS"
 case "$STUB_MODE" in
   exit)
     printf 'out from the server\n'
@@ -69,6 +81,9 @@ case "$STUB_MODE" in
 esac
 `
 
+// npmNoSignals is why a case that sends a signal skips on Windows.
+const npmNoSignals = "the launcher forwards no signal and watches no parent on win32, where there are no POSIX signals; TestNpmCLI_ParentGoneOnWindows_LeavesTheServerToTheConsole holds that"
+
 // How long a case waits for something the launcher should do at once, and
 // for the parent watch, which checks once a second.
 const (
@@ -76,68 +91,65 @@ const (
 	npmWatchPeriod = time.Second
 )
 
-// alive reports whether pid is a process that runs: false for one that is
-// gone or waits only to be reaped.
-func alive(pid int) bool {
-	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
-		return false
-	}
-	_, selfErr := os.Stat("/proc/self/stat")
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	return aliveByStat(string(data), err, selfErr == nil)
+func init() {
+	standins["npm-server"] = npmServer
+	standins["npm-parent"] = npmParent
 }
 
-// aliveByStat is alive's answer for a process the signal probe found, given
-// what reading its stat file returned and whether this host's /proc keeps
-// one at all. The process can be reaped between the probe and the read,
-// which removes its /proc entry or answers the read with ESRCH or nothing at
-// all; that is a process that is gone. A host whose /proc keeps no
-// Linux-style stat file cannot say whether the process is a zombie, so the
-// probe's answer stands there.
-func aliveByStat(text string, err error, procHasStat bool) bool {
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return !procHasStat
-	case err != nil:
-		return false
+// npmServer is npmStub for Windows, where no shell runs it: it records what
+// npmStub records and exits or waits as STUB_MODE says. A signal is not one
+// of the modes, since Windows delivers none.
+func npmServer(_ string, args []string) int {
+	log, err := os.OpenFile(os.Getenv("STUB_LOG"), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600) //nolint:gosec // G703: STUB_LOG is a file in the scratch directory the test that started this stand-in created
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stand-in: opening the log: %v\n", err)
+		return 2
 	}
-	end := strings.LastIndex(text, ")")
-	if end < 0 || end+2 >= len(text) {
-		return false
+	for _, arg := range args {
+		fmt.Fprintf(log, "arg=[%s]\n", arg)
 	}
-	return text[end+2] != 'Z'
+	_ = log.Close()
+	pids := os.Getenv("STUB_PIDS")
+	if err = os.WriteFile(pids+".tmp", fmt.Appendf(nil, "%d %d\n", os.Getpid(), os.Getppid()), 0o600); err == nil { //nolint:gosec // G703: STUB_PIDS is a file in the scratch directory the test that started this stand-in created
+		_ = os.Rename(pids+".tmp", pids) //nolint:gosec // G703: the same scratch file, renamed into place
+	}
+	switch os.Getenv("STUB_MODE") {
+	case "exit":
+		fmt.Print("out from the server\n")
+		code, convErr := strconv.Atoi(os.Getenv("STUB_CODE"))
+		if convErr != nil {
+			return 2
+		}
+		return code
+	case "wait":
+		time.Sleep(time.Duration(math.MaxInt64))
+	}
+	fmt.Fprintf(os.Stderr, "stand-in: unexpected STUB_MODE %q\n", os.Getenv("STUB_MODE"))
+	return 2
 }
 
-// TestAliveByStat_EachPointAProcessCanBeReaped_IsAnswered holds alive's
-// reading of the stat file to its answer at each point a process can be
-// reaped.
-func TestAliveByStat_EachPointAProcessCanBeReaped_IsAnswered(t *testing.T) {
-	for _, tc := range []struct {
-		name        string
-		text        string
-		err         error
-		procHasStat bool
-		want        bool
-	}{
-		{name: "a process reaped after the open is gone", err: syscall.ESRCH, procHasStat: true},
-		{name: "a stat file read empty is a process that is gone", procHasStat: true},
-		{name: "a zombie is gone", text: "4242 (sh) Z 1 4242", procHasStat: true},
-		{name: "a running process is alive", text: "4242 (sh) S 1 4242", procHasStat: true, want: true},
-		{name: "a command name holding a parenthesis is read past", text: "4242 (a) b) Z 1 4242", procHasStat: true},
-		{name: "a process whose entry is gone is gone", err: os.ErrNotExist, procHasStat: true},
-		{name: "a host without stat files keeps the probe's answer", err: os.ErrNotExist, want: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := aliveByStat(tc.text, tc.err, tc.procHasStat); got != tc.want {
-				t.Errorf("aliveByStat = %v, want %v", got, tc.want)
-			}
-		})
+// npmParent runs the command it is given and waits for it, which is all a
+// parent does that npm starts the launcher under on Windows.
+func npmParent(_ string, args []string) int {
+	cmd := exec.Command(args[0], args[1:]...) //nolint:gosec,noctx // G204: the launcher the case asked its parent to run; the case kills the parent while it waits
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return 1
 	}
+	return 0
 }
 
 // npmTree is one node_modules tree with the launcher and a platform package.
 type npmTree struct {
 	work, cli, platformDir, binary, log, pids string
+}
+
+// npmBinaryName is the name the launcher runs the binary by on goos.
+func npmBinaryName(goos string) string {
+	if goos == "windows" {
+		return "gitlab-mcp-server.exe"
+	}
+	return "gitlab-mcp-server"
 }
 
 // newNpmTree lays out the tree.
@@ -157,9 +169,13 @@ func newNpmTree(t *testing.T) *npmTree {
 		log:         filepath.Join(work, "log"),
 		pids:        filepath.Join(work, "pids"),
 	}
-	tree.binary = filepath.Join(tree.platformDir, "gitlab-mcp-server")
+	tree.binary = filepath.Join(tree.platformDir, npmBinaryName(runtime.GOOS))
 	copyFile(t, rootPath(t, "npm", "gitlab-mcp-server", "cli.js"), tree.cli, 0o644)
-	writeFile(t, tree.binary, npmStub, 0o755)
+	if runtime.GOOS == "windows" {
+		copyStandin(t, tree.binary, "npm-server", "")
+	} else {
+		writeFile(t, tree.binary, npmStub, 0o755)
+	}
 	writeFile(t, tree.log, "", 0o644)
 	return tree
 }
@@ -172,7 +188,7 @@ func (n *npmTree) env(mode string, npm bool, extra map[string]string) []string {
 		set["npm_lifecycle_event"] = "npx"
 	}
 	maps.Copy(set, extra)
-	return environ(set, func(name string) bool { return strings.HasPrefix(name, "npm_") })
+	return environ(set, func(name string) bool { return strings.HasPrefix(strings.ToLower(name), "npm_") })
 }
 
 // logged returns the lines the stand-in logged.
@@ -198,8 +214,8 @@ func (n *npmTree) stubPIDs(t *testing.T) (server, parent int) {
 		t.Fatalf("the stand-in wrote %q", fields)
 	}
 	t.Cleanup(func() {
-		_ = syscall.Kill(server, syscall.SIGKILL)
-		_ = syscall.Kill(parent, syscall.SIGKILL)
+		killPID(server)
+		killPID(parent)
 	})
 	return server, parent
 }
@@ -210,14 +226,14 @@ type background struct {
 	done chan error
 }
 
-// startBackground starts argv in a session of its own, so a signal sent to
-// the test's process group does not reach it, and kills it when the test
-// ends if it is still running.
+// startBackground starts argv out of the test's process group, so a signal
+// sent to that group does not reach it, and kills it when the test ends if
+// it is still running.
 func startBackground(t *testing.T, argv, env []string) *background {
 	t.Helper()
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec,noctx // G204: running the program under test is what the test is for; the cleanup below kills it, and a context would kill it before the case had read how it ended
 	cmd.Env = env
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("starting %s: %v", argv[0], err)
 	}
@@ -251,6 +267,15 @@ func (n *npmTree) runCLI(t *testing.T, env []string, args ...string) result {
 	return run(t, invocation{argv: append([]string{node, n.cli}, args...), env: env, timeout: 2 * npmSoon})
 }
 
+// requirePOSIXSignals skips a case that sends a signal where none is
+// delivered.
+func requirePOSIXSignals(t *testing.T) {
+	t.Helper()
+	if !posixSignals {
+		t.Skip(npmNoSignals)
+	}
+}
+
 // TestNpmCLI_ArgumentsAndStdout_PassThroughAndTheExitCodeIsMirrored verifies
 // the plain run of a server that exits.
 func TestNpmCLI_ArgumentsAndStdout_PassThroughAndTheExitCodeIsMirrored(t *testing.T) {
@@ -267,12 +292,35 @@ func TestNpmCLI_ArgumentsAndStdout_PassThroughAndTheExitCodeIsMirrored(t *testin
 	}
 }
 
+// TestNpmCLI_Binary_IsTheOneNamedForTheSystem verifies the name the launcher
+// runs the binary by: gitlab-mcp-server.exe on Windows and
+// gitlab-mcp-server everywhere else. The platform package here holds a
+// binary under the other name too, one that exits 99, so a launcher that
+// picked the wrong name runs it, or fails to start it, instead of the
+// server.
+func TestNpmCLI_Binary_IsTheOneNamedForTheSystem(t *testing.T) {
+	tree := newNpmTree(t)
+	other := "windows"
+	if runtime.GOOS == "windows" {
+		other = "linux"
+	}
+	writeFile(t, filepath.Join(tree.platformDir, npmBinaryName(other)), "#!/bin/sh\nexit 99\n", 0o755)
+	res := tree.runCLI(t, tree.env("exit", false, map[string]string{"STUB_CODE": "0"}))
+	if res.code != 0 {
+		t.Errorf("exit %d, want the server's 0, so the launcher ran something other than %s: %s", res.code, filepath.Base(tree.binary), res.output())
+	}
+	if res.stdout != "out from the server\n" {
+		t.Errorf("stdout %q", res.stdout)
+	}
+}
+
 // TestNpmCLI_ServerKilledBySignal_KillsTheLauncherWithIt verifies that the
 // launcher dies by the signal that ended the server. SIGTERM is one the
 // launcher listens for, so the case fails if the launcher re-raises it
 // without first removing its own handler: it would catch the signal and exit
 // 143 instead of dying by it.
 func TestNpmCLI_ServerKilledBySignal_KillsTheLauncherWithIt(t *testing.T) {
+	requirePOSIXSignals(t)
 	for _, tc := range []struct {
 		name   string
 		signal syscall.Signal
@@ -293,6 +341,7 @@ func TestNpmCLI_ServerKilledBySignal_KillsTheLauncherWithIt(t *testing.T) {
 // TestNpmCLI_SignalToTheLauncher_ReachesTheServer verifies that each signal
 // the launcher is sent reaches the server and ends it.
 func TestNpmCLI_SignalToTheLauncher_ReachesTheServer(t *testing.T) {
+	requirePOSIXSignals(t)
 	node := requireTool(t, "node")
 	for _, tc := range []struct {
 		name   string
@@ -339,6 +388,7 @@ func (n *npmTree) shellAroundTheLauncher(t *testing.T, npm bool) (shell *backgro
 // TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer verifies the parent
 // watch under npm.
 func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
+	requirePOSIXSignals(t)
 	tree := newNpmTree(t)
 	shell, server, launcher := tree.shellAroundTheLauncher(t, true)
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
@@ -362,6 +412,7 @@ func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
 // not the launcher's to stop: the same server started directly would keep
 // running too.
 func TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning(t *testing.T) {
+	requirePOSIXSignals(t)
 	tree := newNpmTree(t)
 	shell, server, launcher := tree.shellAroundTheLauncher(t, false)
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
@@ -377,11 +428,41 @@ func TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning(t *testing.T) {
 	if logged := tree.logged(t); slices.Contains(logged, "TERM") {
 		t.Errorf("the server was sent TERM: %q", logged)
 	}
-	if err := syscall.Kill(launcher, syscall.SIGTERM); err != nil {
+	if err := signalPID(launcher, syscall.SIGTERM); err != nil {
 		t.Fatalf("signaling the launcher: %v", err)
 	}
 	if !waitFor(npmSoon, func() bool { return !alive(server) }) {
 		t.Error("a SIGTERM to the launcher did not reach the server")
+	}
+}
+
+// TestNpmCLI_ParentGoneOnWindows_LeavesTheServerToTheConsole verifies that
+// on Windows the launcher does what it always did there, under npm too: the
+// parent npm runs it under ending stops neither the launcher nor the server.
+// Windows has no signal the launcher could pass on, Ctrl+C reaches the server
+// through the console itself, and child.kill would end the server outright
+// before its shutdown ran. A launcher that watched its parent here would end
+// the server within a period of the watch.
+func TestNpmCLI_ParentGoneOnWindows_LeavesTheServerToTheConsole(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("the POSIX launcher forwards signals and watches its parent, which TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer holds")
+	}
+	node := requireTool(t, "node")
+	tree := newNpmTree(t)
+	parentExe := filepath.Join(tree.work, "parent", "npm-parent.exe")
+	copyStandin(t, parentExe, "npm-parent", "")
+	parent := startBackground(t, []string{parentExe, node, tree.cli}, tree.env("wait", true, nil))
+	server, launcher := tree.stubPIDs(t)
+	if err := parent.cmd.Process.Kill(); err != nil {
+		t.Fatalf("ending the parent: %v", err)
+	}
+	parent.wait(t, npmSoon)
+	time.Sleep(npmWatchPeriod * 5 / 2)
+	if !alive(server) {
+		t.Error("the server was stopped when the parent npm ran the launcher under ended")
+	}
+	if !alive(launcher) {
+		t.Error("the launcher ended with the parent npm ran it under")
 	}
 }
 
@@ -395,6 +476,12 @@ func TestNpmCLI_BinaryOrPackageMissing_IsReported(t *testing.T) {
 	}{
 		{name: "a binary it cannot start", said: "gitlab-mcp-server: failed to start the binary:", remove: func(t *testing.T, tree *npmTree) {
 			t.Helper()
+			if runtime.GOOS == "windows" {
+				// Windows runs a file by its name and its format, not by a
+				// mode bit, so the binary is made a file that is no program.
+				writeFile(t, tree.binary, "not a program\n", 0o644)
+				return
+			}
 			if err := os.Chmod(tree.binary, 0o600); err != nil {
 				t.Fatalf("clearing the execute bit: %v", err)
 			}
