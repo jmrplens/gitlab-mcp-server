@@ -812,11 +812,17 @@ func TestActionSpecValidate_RejectsReadOnlyDestructive(t *testing.T) {
 // TestActionSpecValidate_RejectsBothInstanceClasses verifies that a spec
 // declaring itself both GitLab.com-only and self-managed-only, which no
 // catalog would ever serve, is refused, and that NewActionSpec and the
-// options a spec is rebuilt from carry SelfManagedOnly alone.
+// options a spec is rebuilt from carry SelfManagedOnly alone. A spec of
+// one class only, GitLab.com's, still validates.
 func TestActionSpecValidate_RejectsBothInstanceClasses(t *testing.T) {
 	both := NewActionSpec("exclude", ActionRoute{}, ActionSpecOptions{GitLabDotComOnly: true, SelfManagedOnly: true})
 	if err := both.Validate(); err == nil || !strings.Contains(err.Error(), "cannot be GitLab.com-only and self-managed-only") {
 		t.Fatalf("Validate() error = %v, want the two instance classes refused", err)
+	}
+
+	dotCom := NewActionSpec("exclude", ActionRoute{}, ActionSpecOptions{GitLabDotComOnly: true})
+	if err := dotCom.Validate(); err != nil {
+		t.Errorf("Validate() of a GitLab.com-only spec = %v, want nil", err)
 	}
 
 	selfManaged := NewActionSpec("exclude", ActionRoute{}, ActionSpecOptions{SelfManagedOnly: true})
