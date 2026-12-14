@@ -1491,11 +1491,13 @@ jobs:
   cross_platform:
     name: "🖥️ Cross-platform (${{ matrix.os }})"
     runs-on: ${{ matrix.os }}
-    # A hung test must not sit for the six-hour default on a runner billing ten
-    # times the Linux rate (macOS) or twice it (Windows). The Linux unit suite
-    # takes about twenty minutes, so this allows being substantially slower
-    # without allowing a hang.
-    timeout-minutes: 60
+    # A hung test must not sit for the six-hour default. The leg runs the unit
+    # suite (-timeout=30m), gobco over two packages (-timeout=30m) and the two
+    # transport modules (900s each) one after another, and the macOS leg takes
+    # 50 to 58 minutes, so 60 cut it on a slow runner more than once (issue
+    # 2080). 90 holds the four step bounds and the setup around them; the step
+    # timeouts, not this one, are what tell a hang from a slow runner.
+    timeout-minutes: 90
     strategy:
       # Every platform reports. Stopping at the first failure would hide a
       # second, different one, and telling them apart is the entire point.
