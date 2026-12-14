@@ -34,7 +34,9 @@ func docsServer(t *testing.T, pages map[string]string) *apidocs.Fetcher {
 			if page, _ := strconv.Atoi(r.URL.Query().Get("page")); page > 1 {
 				entries = nil
 			}
-			_ = json.NewEncoder(w).Encode(entries)
+			if err := json.NewEncoder(w).Encode(entries); err != nil {
+				t.Errorf("writing the tree page: %v", err)
+			}
 			return
 		}
 		area := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/docs/"), ".md")

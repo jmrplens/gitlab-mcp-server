@@ -5,7 +5,6 @@
 package prompts
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -41,7 +40,7 @@ func TestBranchMRSummary_ListsMRsByBranch(t *testing.T) {
 				Author: &gl.BasicUser{Username: "charlie"}, CreatedAt: &created,
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -135,7 +134,7 @@ func TestProjectActivityReport_EventBreakdown(t *testing.T) {
 			{ActionName: "opened", CreatedAt: now},
 			{ActionName: "commented on", CreatedAt: now},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/projects/{project}/merge_requests", func(w http.ResponseWriter, r *http.Request) {
@@ -189,7 +188,7 @@ func TestMRDiscussionHealth_UnresolvedThreads(t *testing.T) {
 			{IID: 10, Title: "Feature A", Author: &gl.BasicUser{Username: "alice"}, CreatedAt: &created},
 			{IID: 20, Title: "Feature B", Author: &gl.BasicUser{Username: "bob"}, CreatedAt: &created},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -203,7 +202,7 @@ func TestMRDiscussionHealth_UnresolvedThreads(t *testing.T) {
 				{Resolvable: true, Resolved: false},
 			}},
 		}
-		data, _ := json.Marshal(discussions)
+		data := marshalJSON(t, discussions)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -215,7 +214,7 @@ func TestMRDiscussionHealth_UnresolvedThreads(t *testing.T) {
 				{Resolvable: false},
 			}},
 		}
-		data, _ := json.Marshal(discussions)
+		data := marshalJSON(t, discussions)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -303,7 +302,7 @@ func TestUnassignedItems_FindsUnownedItems(t *testing.T) {
 				CreatedAt: &created,
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		answerLikeGitLabsAssigneeFilter(w, r, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/projects/{project}/issues", func(w http.ResponseWriter, r *http.Request) {
@@ -311,7 +310,7 @@ func TestUnassignedItems_FindsUnownedItems(t *testing.T) {
 			{IID: 5, Title: "Bug without owner", State: "opened", CreatedAt: &created, WebURL: "http://example.com/issues/5"},
 			{IID: 6, Title: "Task without owner", State: "opened", CreatedAt: &created, WebURL: "http://example.com/issues/6"},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		answerLikeGitLabsAssigneeFilter(w, r, string(data))
 	})
 
@@ -383,14 +382,14 @@ func TestStaleItemsReport_FindsStaleItems(t *testing.T) {
 				Author: &gl.BasicUser{Username: "alice"}, CreatedAt: &staleDate,
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/projects/{project}/issues", func(w http.ResponseWriter, r *http.Request) {
 		issues := []*gl.Issue{
 			{IID: 10, Title: "Forgotten issue", State: "opened", CreatedAt: &staleDate, WebURL: "http://example.com/issues/10"},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -534,7 +533,7 @@ func TestProjectActivityReport_WritesTheSectionsItsDescriptionPromises(t *testin
 			{ActionName: "closed", CreatedAt: stamp, Author: gl.BasicUser{Username: "carol"}},
 			{ActionName: "closed", CreatedAt: stamp},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc(pathMRs, func(w http.ResponseWriter, _ *http.Request) {

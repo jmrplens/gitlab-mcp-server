@@ -702,7 +702,10 @@ func TestBuild_SharesOneCatalogAcrossClients(t *testing.T) {
 			if runErr != nil {
 				t.Fatalf("server.status error = %v", runErr)
 			}
-			encoded, _ := json.Marshal(result)
+			encoded, encodeErr := json.Marshal(result)
+			if encodeErr != nil {
+				t.Fatalf("encoding the server.status result: %v", encodeErr)
+			}
 			var output struct {
 				GitLabURL string `json:"gitlab_url"`
 			}

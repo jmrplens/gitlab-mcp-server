@@ -877,7 +877,7 @@ func TestGetOrCreate_DetectsScopesPerToken(t *testing.T) {
 			scopes = []string{"read_api"}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeJSON(t, w, map[string]any{
 			"id":     1,
 			"scopes": scopes,
 			"active": true,
@@ -940,7 +940,7 @@ func TestGetOrCreate_ReadAPITokenIsNarrowedToWhatReadAPIReaches(t *testing.T) {
 			scopes = []string{"read_api"}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "scopes": scopes, "active": true})
+		writeJSON(t, w, map[string]any{"id": 1, "scopes": scopes, "active": true})
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -1086,7 +1086,7 @@ func licenseMux(planForToken func(token string) (status int, plan string)) *http
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"version": "17.0.0"})
+		answerJSON(w, map[string]any{"version": "17.0.0"})
 	})
 	mux.HandleFunc("GET /api/v4/license", func(w http.ResponseWriter, r *http.Request) {
 		status, plan := planForToken(r.Header.Get("PRIVATE-TOKEN"))
@@ -1095,7 +1095,7 @@ func licenseMux(planForToken func(token string) (status int, plan string)) *http
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"plan": plan})
+		answerJSON(w, map[string]any{"plan": plan})
 	})
 	return mux
 }
@@ -3489,7 +3489,7 @@ func userProbeServer(t *testing.T, validToken string, status int) *httptest.Serv
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "username": "testuser"})
+		writeJSON(t, w, map[string]any{"id": 42, "username": "testuser"})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -5346,7 +5346,7 @@ func perTokenUserGitLab(t *testing.T) string {
 		// formatted: the token is the test's own literal, but writing a request
 		// value into a response body unescaped is the shape a scanner objects
 		// to wherever it appears.
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": len(token), "username": "user-" + token})
+		writeJSON(t, w, map[string]any{"id": len(token), "username": "user-" + token})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -6554,7 +6554,7 @@ func TestInsertEntry_TheCreatedEntryLine_SaysWhetherScopesWereDetected(t *testin
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/personal_access_tokens/self", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "scopes": []string{"api"}, "active": true})
+		writeJSON(t, w, map[string]any{"id": 1, "scopes": []string{"api"}, "active": true})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -6635,7 +6635,26 @@ func licenseAnswer(status int, plan string) func(w http.ResponseWriter) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"plan": plan})
+		answerJSON(w, map[string]any{"plan": plan})
+	}
+}
+
+// answerJSON encodes v as a mock GitLab's answer, for the helpers that have
+// no test to report to. A value that does not encode is answered with a 500,
+// which the request that receives it reports.
+func answerJSON(w http.ResponseWriter, v any) {
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// writeJSON encodes v as a mock GitLab's answer. It runs on the handler's
+// goroutine, so a failed write is reported with t.Errorf rather than ending
+// the test there.
+func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
+	t.Helper()
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Errorf("writing the mock's JSON answer: %v", err)
 	}
 }
 
@@ -7515,7 +7534,7 @@ func newBelowMinimumGitLab(t *testing.T) *belowMinimumGitLab {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "scopes": *scopes, "active": true})
+		writeJSON(t, w, map[string]any{"id": 1, "scopes": *scopes, "active": true})
 	})
 	mux.HandleFunc("GET /api/v4/license", func(w http.ResponseWriter, _ *http.Request) {
 		g.licenseCalls.Add(1)

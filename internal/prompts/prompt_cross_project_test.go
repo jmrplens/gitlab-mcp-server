@@ -61,7 +61,7 @@ func TestMyOpenMRsGroups_ByProject(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/beta!3"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -134,7 +134,7 @@ func TestMy_PendingReviewsGroupsByProject(t *testing.T) {
 				References: &gl.IssueReferences{Full: "team/backend!20"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -203,7 +203,7 @@ func TestMyIssuesGroups_ByProject(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/beta#2"},
 			},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -244,7 +244,7 @@ func TestMyIssues_OverdueDetection(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/alpha#1"},
 			},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -300,7 +300,7 @@ func TestMyActivity_SummaryEventBreakdown(t *testing.T) {
 			{ActionName: actionPushedTo, CreatedAt: &now},
 			{ActionName: "commented on", CreatedAt: &now},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc(routeGetMergeRequests, func(w http.ResponseWriter, r *http.Request) {

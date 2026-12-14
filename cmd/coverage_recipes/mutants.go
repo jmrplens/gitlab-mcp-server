@@ -70,12 +70,15 @@ type mutation struct {
 // mutants is the mutants subcommand: gremlins over one package, its verdicts
 // made to mean what they say. It returns the status of the run.
 func (s *session) mutants(ctx context.Context, args []string) int {
-	if len(args) == 0 || len(args) > 4 || args[0] == "" {
+	// gosec 2.30 reports G602 on the indexes of args below although the first
+	// operand of the guard refuses an empty list before any of them is read
+	// (https://github.com/securego/gosec/issues/1877).
+	if len(args) == 0 || len(args) > 4 || args[0] == "" { //nolint:gosec // see above
 		fmt.Fprintf(s.stderr, "%s: mutants takes a package, and a budget, a floor and a ceiling in seconds after it\n", toolName)
 		return 2
 	}
-	m := &mutation{session: s, name: args[0], environ: s.environ}
-	status, err := m.run(ctx, args[1:])
+	m := &mutation{session: s, name: args[0], environ: s.environ} //nolint:gosec // see above
+	status, err := m.run(ctx, args[1:])                           //nolint:gosec // see above
 	if interrupted, hit := recipe.Status(ctx); hit {
 		return interrupted
 	}

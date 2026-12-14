@@ -263,7 +263,10 @@ func waitForProjectVulnerabilities(e *harness.Env, projectPath string) ([]report
 			// the wait, since no later poll can change that answer.
 			return harness.WaitThrough("the report query failed", queryErr)
 		case len(answer.Errors) > 0:
-			refusals, _ := json.Marshal(answer.Errors)
+			refusals, err := json.Marshal(answer.Errors)
+			if err != nil {
+				return false, "", fmt.Errorf("GitLab refused the fixture's own report query: %v", answer.Errors)
+			}
 			return false, "", fmt.Errorf("GitLab refused the fixture's own report query: %s", refusals)
 		case answer.Data.Project == nil:
 			return false, "the project is not visible to the report query yet", nil

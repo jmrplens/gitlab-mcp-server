@@ -136,6 +136,16 @@ func closeMCPSession(t *testing.T, serverURL, sessionID string) {
 	resp.Body.Close()
 }
 
+// writeJSON encodes v as a mock GitLab's answer. It runs on the handler's
+// goroutine, so a failed write is reported with t.Errorf rather than ending
+// the test there.
+func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
+	t.Helper()
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Errorf("writing the mock's JSON answer: %v", err)
+	}
+}
+
 // newMockGitLabClient creates a [gitlabclient.Client] backed by an httptest
 // GitLab server that responds to /api/v4/version. It gives server-construction
 // tests a valid client without requiring real GitLab credentials.
@@ -144,7 +154,7 @@ func newMockGitLabClient(t *testing.T) *gitlabclient.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/version" {
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 			return
 		}
 		http.NotFound(w, r)
@@ -212,7 +222,7 @@ func sharedCreateServerClient(t *testing.T) *gitlabclient.Client {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/version" {
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 			return
 		}
 		http.NotFound(w, r)
@@ -321,7 +331,7 @@ func newTestMCPServer(t *testing.T) *mcp.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/api/v4/version" {
 				w.Header().Set(hdrContentType, mimeJSON)
-				_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+				writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 				return
 			}
 			http.NotFound(w, r)
@@ -1035,7 +1045,7 @@ func newMockGitLabServer(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/version" {
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 			return
 		}
 		http.NotFound(w, r)
@@ -7454,7 +7464,7 @@ func newMockGitLabServerWithUser(t *testing.T) *httptest.Server {
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 		case "/api/v4/user":
 			token := r.Header.Get("PRIVATE-TOKEN")
 			if token == "" {
@@ -7464,7 +7474,7 @@ func newMockGitLabServerWithUser(t *testing.T) *httptest.Server {
 			}
 			if token == testToken {
 				w.Header().Set(hdrContentType, mimeJSON)
-				_ = json.NewEncoder(w).Encode(map[string]any{
+				writeJSON(t, w, map[string]any{
 					"id":       42,
 					"username": "testuser",
 					"name":     "Test User",
@@ -8021,7 +8031,7 @@ func newMockGitLabServerWithUsers(t *testing.T, ids map[string]int) *httptest.Se
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 		case "/api/v4/user":
 			token := r.Header.Get("PRIVATE-TOKEN")
 			if token == "" {
@@ -8033,7 +8043,7 @@ func newMockGitLabServerWithUsers(t *testing.T, ids map[string]int) *httptest.Se
 				return
 			}
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			writeJSON(t, w, map[string]any{
 				"id":       id,
 				"username": fmt.Sprintf("user%d", id),
 				"name":     fmt.Sprintf("User %d", id),

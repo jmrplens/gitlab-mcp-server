@@ -5,7 +5,6 @@
 package prompts
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -46,7 +45,7 @@ func TestMergeVelocity_CalculatesMetrics(t *testing.T) {
 				Author: &gl.BasicUser{Username: "bob"}, CreatedAt: &created, MergedAt: &merged2,
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -122,7 +121,7 @@ func TestReleaseReadiness_ShowsBlockers(t *testing.T) {
 				Author: &gl.BasicUser{Username: "bob"}, CreatedAt: &created, HasConflicts: true,
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -130,7 +129,7 @@ func TestReleaseReadiness_ShowsBlockers(t *testing.T) {
 		discussions := []*gl.Discussion{
 			{ID: "d1", Notes: []*gl.Note{{Resolvable: true, Resolved: false}}},
 		}
-		data, _ := json.Marshal(discussions)
+		data := marshalJSON(t, discussions)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/projects/{project}/merge_requests/2/discussions", func(w http.ResponseWriter, r *http.Request) {
@@ -209,7 +208,7 @@ func TestReleaseCadence_CalculatesIntervals(t *testing.T) {
 			{TagName: "v1.1.0", Name: "Release 1.1.0", ReleasedAt: &r2Date},
 			{TagName: "v1.2.0", Name: "Release 1.2.0", ReleasedAt: &r3Date},
 		}
-		data, _ := json.Marshal(releases)
+		data := marshalJSON(t, releases)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -287,7 +286,7 @@ func TestWeeklyTeam_RecapCombinesData(t *testing.T) {
 					References: &gl.IssueReferences{Full: "group/alpha!1"},
 				},
 			}
-			data, _ := json.Marshal(mrs)
+			data := marshalJSON(t, mrs)
 			respondJSON(w, http.StatusOK, string(data))
 		} else {
 			mrs := []*gl.BasicMergeRequest{
@@ -297,7 +296,7 @@ func TestWeeklyTeam_RecapCombinesData(t *testing.T) {
 					References: &gl.IssueReferences{Full: "group/alpha!2"},
 				},
 			}
-			data, _ := json.Marshal(mrs)
+			data := marshalJSON(t, mrs)
 			respondJSON(w, http.StatusOK, string(data))
 		}
 	})
@@ -517,7 +516,7 @@ func TestMergeVelocity_TheMergeRate_IsMergesPerWeekOverThePeriodAsked(t *testing
 			{IID: 1, Title: "A", SourceBranch: "a", TargetBranch: "main", Author: &gl.BasicUser{Username: "alice"}, CreatedAt: &created, MergedAt: &merged},
 			{IID: 2, Title: "B", SourceBranch: "b", TargetBranch: "main", Author: &gl.BasicUser{Username: "bob"}, CreatedAt: &created, MergedAt: &merged},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -543,7 +542,7 @@ func TestMergeVelocity_NoMergeRequestCarriesBothTimestamps_HasNoTimeToMergeRows(
 		mrs := []*gl.BasicMergeRequest{
 			{IID: 1, Title: "A", SourceBranch: "a", TargetBranch: "main", Author: &gl.BasicUser{Username: "alice"}, CreatedAt: &created},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -774,7 +773,7 @@ func TestReleaseCadence_AnUpcomingRelease_IsListedApartFromThePeriod(t *testing.
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/projects/{project}/releases", func(w http.ResponseWriter, _ *http.Request) {
-		data, _ := json.Marshal([]*gl.Release{
+		data := marshalJSON(t, []*gl.Release{
 			{Name: "Version 3", TagName: "v3.0.0", ReleasedAt: &planned, UpcomingRelease: true},
 			{TagName: "v1.1.0", ReleasedAt: &second},
 			{TagName: "v1.0.0", ReleasedAt: &first},
@@ -813,7 +812,7 @@ func TestReleaseCadence_OnlyAnUpcomingRelease_SaysNoneWasMadeAndListsIt(t *testi
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/projects/{project}/releases", func(w http.ResponseWriter, _ *http.Request) {
-		data, _ := json.Marshal([]*gl.Release{{TagName: "v1.0.0", ReleasedAt: &planned, UpcomingRelease: true}})
+		data := marshalJSON(t, []*gl.Release{{TagName: "v1.0.0", ReleasedAt: &planned, UpcomingRelease: true}})
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -850,7 +849,7 @@ func TestReleaseCadence_NothingStillToCome_WritesNoUpcomingSection(t *testing.T)
 			pinClock(t, now)
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /api/v4/projects/{project}/releases", func(w http.ResponseWriter, _ *http.Request) {
-				data, _ := json.Marshal(tt.releases)
+				data := marshalJSON(t, tt.releases)
 				respondJSON(w, http.StatusOK, string(data))
 			})
 
@@ -904,7 +903,7 @@ func TestReleaseCadence_ASingleRelease_HasNoIntervalRows(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/projects/{project}/releases", func(w http.ResponseWriter, _ *http.Request) {
 		releases := []*gl.Release{{TagName: "v1.0.0", ReleasedAt: &released}}
-		data, _ := json.Marshal(releases)
+		data := marshalJSON(t, releases)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 

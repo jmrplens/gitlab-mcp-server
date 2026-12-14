@@ -235,8 +235,14 @@ func TestDistribution_Writes_SendTheBody(t *testing.T) {
 			if err := json.Unmarshal([]byte(sent.body), &body); err != nil {
 				t.Fatalf("body %q does not decode: %v", sent.body, err)
 			}
-			wantJSON, _ := json.Marshal(tt.wantBody)
-			gotJSON, _ := json.Marshal(body)
+			wantJSON, err := json.Marshal(tt.wantBody)
+			if err != nil {
+				t.Fatalf("encoding the wanted body: %v", err)
+			}
+			gotJSON, err := json.Marshal(body)
+			if err != nil {
+				t.Fatalf("encoding the sent body: %v", err)
+			}
 			if string(gotJSON) != string(wantJSON) {
 				t.Errorf("body = %s, want %s", gotJSON, wantJSON)
 			}

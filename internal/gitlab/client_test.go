@@ -40,6 +40,16 @@ const (
 	fmtNewClientErr = "NewClient() unexpected error: %v"
 )
 
+// writeJSON encodes v as a mock GitLab's answer. It runs on the handler's
+// goroutine, so a failed write is reported with t.Errorf rather than ending
+// the test there.
+func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
+	t.Helper()
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Errorf("writing the mock's JSON answer: %v", err)
+	}
+}
+
 // newTestConfig creates a [config.Config] with the given base URL and token
 // for use in tests. TLS verification is disabled by default.
 func newTestConfig(baseURL, token string) *config.Config {
@@ -231,7 +241,7 @@ func TestPing_ContextDeadline_BoundsTheRequest(t *testing.T) {
 func TestPing_EmptyVersion(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		writeJSON(t, w, map[string]string{
 			"version":  "",
 			"revision": "abc123",
 		})
@@ -413,7 +423,7 @@ func stubVersionServer(t *testing.T, statusCode int) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(statusCode)
 		if statusCode == http.StatusOK {
-			_ = json.NewEncoder(w).Encode(map[string]string{
+			writeJSON(t, w, map[string]string{
 				"version":  "16.0.0",
 				"revision": "abc123",
 			})
@@ -1083,7 +1093,7 @@ func TestInitialize_DetectsEnterpriseFromVersion(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeJSON(t, w, map[string]any{
 			"version":    "17.0.0",
 			"revision":   "abc123",
 			"enterprise": true,
@@ -1134,7 +1144,7 @@ func TestEnsureInitialized_PinnedTier_SurvivesTheEditionProbe(t *testing.T) {
 					return
 				}
 				w.Header().Set("Content-Type", "application/json")
-				_ = json.NewEncoder(w).Encode(map[string]any{"version": "19.4.1", "enterprise": tc.enterprise})
+				writeJSON(t, w, map[string]any{"version": "19.4.1", "enterprise": tc.enterprise})
 			}))
 			defer srv.Close()
 
@@ -1195,7 +1205,7 @@ func TestDetectEnterprise_OverridesFallback(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		writeJSON(t, w, map[string]any{
 			"version":    "17.0.0",
 			"enterprise": false,
 		})
@@ -1244,7 +1254,7 @@ func TestDetectEnterprise_MissingFieldUsesFallback(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"version": "16.11.0"})
+		writeJSON(t, w, map[string]any{"version": "16.11.0"})
 	}))
 	defer srv.Close()
 
@@ -1294,14 +1304,14 @@ func licenseServer(t *testing.T, status int, plan string) *httptest.Server {
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "17.0.0"})
+			writeJSON(t, w, map[string]any{"version": "17.0.0"})
 		case "/api/v4/license":
 			if status != http.StatusOK {
 				w.WriteHeader(status)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"plan": plan})
+			writeJSON(t, w, map[string]any{"plan": plan})
 		default:
 			http.NotFound(w, r)
 		}
@@ -1370,7 +1380,7 @@ func unresolvedTierClient(t *testing.T, enterprise bool) *Client {
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "19.4.1", "enterprise": enterprise})
+			writeJSON(t, w, map[string]any{"version": "19.4.1", "enterprise": enterprise})
 		case "/api/v4/license", "/api/v4/namespaces":
 			w.WriteHeader(http.StatusForbidden)
 		default:
@@ -1549,14 +1559,14 @@ func TestCurrentUsername_Success(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/v4/user":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			writeJSON(t, w, map[string]any{
 				"id":       1,
 				"username": "testuser",
 				"name":     "Test User",
 			})
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]string{
+			writeJSON(t, w, map[string]string{
 				"version":  "16.0.0",
 				"revision": "abc123",
 			})
@@ -1611,7 +1621,7 @@ func TestCurrentUsername_APIError(t *testing.T) {
 		// Still respond OK to version for client creation
 		if r.URL.Path == "/api/v4/version" {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "abc"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "abc"})
 			return
 		}
 		http.NotFound(w, r)
@@ -1634,7 +1644,7 @@ func TestCurrentUsername_APIError(t *testing.T) {
 func TestPingDirect_EmptyVersion(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		writeJSON(t, w, map[string]string{
 			"version":  "",
 			"revision": "abc123",
 		})
@@ -2056,7 +2066,7 @@ func TestDetectTier_NullLicenseDocument(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/api/v4/version" {
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "17.0.0"})
+			writeJSON(t, w, map[string]any{"version": "17.0.0"})
 			return
 		}
 		_, _ = w.Write([]byte("null"))
@@ -2563,21 +2573,21 @@ func tierCascadeServer(t *testing.T, licenseStatus int, licensePlan string, name
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "19.3.1-ee", "enterprise": enterprise})
+			writeJSON(t, w, map[string]any{"version": "19.3.1-ee", "enterprise": enterprise})
 		case "/api/v4/license":
 			if licenseStatus != http.StatusOK {
 				w.WriteHeader(licenseStatus)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"plan": licensePlan})
+			writeJSON(t, w, map[string]any{"plan": licensePlan})
 		case "/api/v4/namespaces":
 			if namespaces == nil {
 				w.WriteHeader(http.StatusForbidden)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(namespaces)
+			writeJSON(t, w, namespaces)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2694,7 +2704,7 @@ func pagedNamespaceServer(t *testing.T, pages [][]map[string]any, asked *int32) 
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "19.3.1-ee", "enterprise": true})
+			writeJSON(t, w, map[string]any{"version": "19.3.1-ee", "enterprise": true})
 		case "/api/v4/license":
 			w.WriteHeader(http.StatusForbidden)
 		case "/api/v4/namespaces":
@@ -2718,7 +2728,7 @@ func pagedNamespaceServer(t *testing.T, pages [][]map[string]any, asked *int32) 
 				w.Header().Set("X-Next-Page", strconv.Itoa(page+1))
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(pages[page-1])
+			writeJSON(t, w, pages[page-1])
 		default:
 			http.NotFound(w, r)
 		}
@@ -2788,7 +2798,7 @@ func TestDetectTier_NamespacePlan_KeepsWhatAnEarlierPageAnswered(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/v4/version":
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"version": "19.3.1-ee", "enterprise": true})
+			writeJSON(t, w, map[string]any{"version": "19.3.1-ee", "enterprise": true})
 		case "/api/v4/license":
 			w.WriteHeader(http.StatusForbidden)
 		case "/api/v4/namespaces":
@@ -2798,7 +2808,7 @@ func TestDetectTier_NamespacePlan_KeepsWhatAnEarlierPageAnswered(t *testing.T) {
 			}
 			w.Header().Set("X-Next-Page", "2")
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode([]map[string]any{
+			writeJSON(t, w, []map[string]any{
 				{"full_path": "paid", "kind": "group", "plan": "premium"},
 			})
 		default:

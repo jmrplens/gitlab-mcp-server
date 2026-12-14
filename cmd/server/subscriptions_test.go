@@ -14,7 +14,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -60,14 +59,14 @@ func newPipelineBackend(t *testing.T, initial string) (*pipelineBackend, *httpte
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/api/v4/version":
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 		case strings.HasSuffix(r.URL.Path, "/pipelines/99"):
 			b.hits.Add(1)
 			if b.missing.Load() {
 				http.NotFound(w, r)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			writeJSON(t, w, map[string]any{
 				"id": 99, "iid": 7, "status": b.status.Load().(string),
 				"ref": "main", "sha": "abc123",
 				"web_url": "https://gitlab.example.com/p/-/pipelines/99",

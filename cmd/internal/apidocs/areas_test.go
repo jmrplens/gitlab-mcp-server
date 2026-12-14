@@ -44,7 +44,9 @@ func newTreeServer(t *testing.T, pages []treePage) (*httptest.Server, *int32) {
 			body = pages[page-1]
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(body)
+		if err := json.NewEncoder(w).Encode(body); err != nil {
+			t.Errorf("writing the tree page: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 	return srv, &hits

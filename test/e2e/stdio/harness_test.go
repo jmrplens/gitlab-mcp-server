@@ -757,7 +757,12 @@ func startFakeGitLab(t *testing.T) *fakeGitLab {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		scopes, _ := json.Marshal(fake.scopes)
+		scopes, err := json.Marshal(fake.scopes)
+		if err != nil {
+			t.Errorf("encoding the fake token's scopes: %v", err)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		writeJSON(w, `{"id":1,"name":"stdio-e2e","active":true,"scopes":`+string(scopes)+`}`)
 	})
 	mux.HandleFunc("/api/v4/projects/42", func(w http.ResponseWriter, _ *http.Request) {

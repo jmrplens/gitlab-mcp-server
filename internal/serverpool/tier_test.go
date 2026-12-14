@@ -5,7 +5,6 @@ package serverpool
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -212,7 +211,7 @@ func newTierGitLab(t *testing.T, license func(w http.ResponseWriter), namespaceP
 		plan := g.namespacePlan
 		g.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 1, "full_path": "builder", "kind": "user", "plan": plan}})
+		writeJSON(t, w, []map[string]any{{"id": 1, "full_path": "builder", "kind": "user", "plan": plan}})
 	})
 	mux.HandleFunc("GET /api/v4/personal_access_tokens/self", func(w http.ResponseWriter, _ *http.Request) {
 		scopes := g.selfScopes.Load()
@@ -221,7 +220,7 @@ func newTierGitLab(t *testing.T, license func(w http.ResponseWriter), namespaceP
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "scopes": *scopes, "active": true})
+		writeJSON(t, w, map[string]any{"id": 1, "scopes": *scopes, "active": true})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
