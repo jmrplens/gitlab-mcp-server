@@ -255,23 +255,27 @@ type MergeRequestOutput struct {
 	// by a method and an unexported function, so it is nested too; DeleteOutput
 	// is named by that same shared shape and returned by an exported function,
 	// which makes it a response of the package's own; and an alias of the
-	// hints type resolves to nothing and is not published.
+	// hints type resolves to nothing and is not published. Every alias names
+	// the shared shape it is declared as, wherever the type is read, and
+	// ActorOutput names the shared shape it embeds, so that the shape is
+	// judged at the sites the package's types are held at.
 	want := []publishedType{
-		{Package: "internal/tools/sample", Name: "ActorOutput", Fields: []string{"id", "kind", "name", "username"}},
-		{Package: "internal/tools/sample", Name: "DeleteOutput", Fields: []string{"status"}},
+		{Package: "internal/tools/sample", Name: "ActorOutput", Fields: []string{"id", "kind", "name", "username"}, Embeds: []string{"toolutil.BasicUserOutput"}},
+		{Package: "internal/tools/sample", Name: "DeleteOutput", Fields: []string{"status"}, Shapes: []string{"toolutil.DeleteOutput"}},
 		{Package: "internal/tools/sample", Name: "DiscussionOutput", Fields: []string{"notes"}, Nested: map[string]nestedType{
 			"notes": {Name: "toolutil.NoteOutput", Fields: []string{"body"}},
 		}, Wraps: []string{"toolutil.NoteOutput"}},
 		{
 			Package: "internal/tools/sample", Name: "MemberRoleOutput", Fields: []string{"id", "owner"}, Inner: true,
 			Nested: map[string]nestedType{"owner": {Name: "toolutil.BasicUserOutput", Fields: []string{"id", "name", "username"}}},
+			Shapes: []string{"toolutil.MemberRoleOutput"},
 		},
-		{Package: "internal/tools/sample", Name: "NoteOutput", Fields: []string{"body"}, Inner: true},
+		{Package: "internal/tools/sample", Name: "NoteOutput", Fields: []string{"body"}, Inner: true, Shapes: []string{"toolutil.NoteOutput"}},
 		{Package: "internal/tools/sample", Name: "Output", Fields: []string{"author", "id", "other", "role"}, Nested: map[string]nestedType{
 			"author": {Name: "toolutil.BasicUserOutput", Fields: []string{"id", "name", "username"}},
-			"role":   {Name: "MemberRoleOutput", Fields: []string{"id", "owner"}},
+			"role":   {Name: "MemberRoleOutput", Fields: []string{"id", "owner"}, Shapes: []string{"toolutil.MemberRoleOutput"}},
 		}},
-		{Package: "internal/tools/sample", Name: "TimeStatsOutput", Fields: []string{"time_estimate"}, Inner: true},
+		{Package: "internal/tools/sample", Name: "TimeStatsOutput", Fields: []string{"time_estimate"}, Inner: true, Shapes: []string{"toolutil.TimeStatsOutput"}},
 	}
 	if !reflect.DeepEqual(types, want) {
 		t.Errorf("publishedTypes() = %+v, want %+v", types, want)
@@ -365,10 +369,12 @@ type GradeOutput struct {
 
 	// ListOutput publishes nothing of its own and embeds one type, so it is
 	// packaging around that type, as a one-key envelope would be; GradeOutput
-	// publishes a field beside its embed and is a response of its own.
+	// publishes a field beside its embed and is a response of its own. The
+	// embedded row is named among ListOutput's embeds, so that it is judged
+	// wherever ListOutput is.
 	want := []publishedType{
 		{Package: "internal/tools/sample", Name: "GradeOutput", Fields: []string{"Grade"}},
-		{Package: "internal/tools/sample", Name: "ListOutput", Fields: []string{"extra", "id"}, Wraps: []string{"RowOutput"}},
+		{Package: "internal/tools/sample", Name: "ListOutput", Fields: []string{"extra", "id"}, Wraps: []string{"RowOutput"}, Embeds: []string{"RowOutput"}},
 		{Package: "internal/tools/sample", Name: "RowOutput", Fields: []string{"extra", "id"}, Payload: true},
 	}
 	if !reflect.DeepEqual(types, want) {
@@ -507,11 +513,12 @@ type Row struct {
 
 	want := []publishedType{
 		{Package: "internal/tools/labels", Name: "ListOutput", Fields: []string{"labels"}, Nested: map[string]nestedType{
-			"labels": {Name: "Output", Fields: []string{"id", "name", "row"}},
+			"labels": {Name: "Output", Fields: []string{"id", "name", "row"}, Shapes: []string{"labeldata.Output"}},
 		}, Wraps: []string{"Output"}},
 		{
 			Package: "internal/tools/labels", Name: "Output", Fields: []string{"id", "name", "row"}, Inner: true, Payload: true,
 			Nested: map[string]nestedType{"row": {Name: "labeldata.Row", Fields: []string{"color"}}},
+			Shapes: []string{"labeldata.Output"},
 		},
 		{Package: "internal/tools/labels", Name: "RowOutput", Fields: []string{"other"}},
 		{Package: "internal/tools/labels", Name: "labeldata.Row", Fields: []string{"color"}, Inner: true, Borrowed: true},
@@ -914,17 +921,18 @@ type RightOutput struct {
 	// it and the second, which nothing names, is not compared. Kind is not a
 	// struct and is passed over, and so is a type declared inside a function;
 	// Status is not a struct either, and embedding it is a field encoding/json
-	// writes under the type's name.
+	// writes under the type's name. Each struct names the structs it embeds,
+	// and the two that embed each other name only the other.
 	want := []publishedType{
-		{Package: "internal/tools/sample", Name: "DetailsOutput", Fields: []string{"connected", "group", "hollow", "id", "owner"}, Nested: map[string]nestedType{"group": {Name: "GroupOutput", Fields: []string{"path"}}}},
+		{Package: "internal/tools/sample", Name: "DetailsOutput", Fields: []string{"connected", "group", "hollow", "id", "owner"}, Nested: map[string]nestedType{"group": {Name: "GroupOutput", Fields: []string{"path"}}}, Embeds: []string{"Output"}},
 		{Package: "internal/tools/sample", Name: "GroupOutput", Fields: []string{"path"}, Inner: true},
-		{Package: "internal/tools/sample", Name: "LeftOutput", Fields: []string{"a", "b"}},
+		{Package: "internal/tools/sample", Name: "LeftOutput", Fields: []string{"a", "b"}, Embeds: []string{"RightOutput"}},
 		{
 			Package: "internal/tools/sample", Name: "ListItem", Fields: []string{"id", "uploaded_by"}, Inner: true,
 			Nested: map[string]nestedType{"uploaded_by": {Name: "UploadedByOutput", Fields: []string{"name"}}},
 		},
 		{Package: "internal/tools/sample", Name: "Output", Fields: []string{"group", "hollow", "id", "owner"}, Nested: map[string]nestedType{"group": {Name: "GroupOutput", Fields: []string{"path"}}, "owner": {Name: "UserOutput", Fields: []string{"name"}}}},
-		{Package: "internal/tools/sample", Name: "RightOutput", Fields: []string{"a", "b"}},
+		{Package: "internal/tools/sample", Name: "RightOutput", Fields: []string{"a", "b"}, Embeds: []string{"LeftOutput"}},
 		{Package: "internal/tools/sample", Name: "StatusOutput", Fields: []string{"Status", "note"}},
 		{Package: "internal/tools/sample", Name: "UploadedByOutput", Fields: []string{"name"}, Inner: true},
 		{Package: "internal/tools/sample", Name: "UserOutput", Fields: []string{"name"}, Inner: true},
@@ -1065,7 +1073,7 @@ type ForeignOutput struct {
 
 	want := []publishedType{
 		{Package: "internal/tools/planlimits", Name: "ForeignOutput", Fields: []string{"thing"}},
-		{Package: "internal/tools/planlimits", Name: "GetOutput", Fields: []string{"conan_max_file_size"}, Wraps: []string{"PlanLimitItem"}},
+		{Package: "internal/tools/planlimits", Name: "GetOutput", Fields: []string{"conan_max_file_size"}, Wraps: []string{"PlanLimitItem"}, Embeds: []string{"PlanLimitItem"}},
 		{Package: "internal/tools/planlimits", Name: "PlanLimitItem", Fields: []string{"conan_max_file_size"}, Inner: true, Payload: true},
 		{Package: "internal/tools/planlimits", Name: "StatusOutput", Fields: []string{"status"}},
 	}

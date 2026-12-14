@@ -851,3 +851,62 @@ func TestShapeCheck_ARecordKeyThatNamesNoMethod_IsSkipped(t *testing.T) {
 		t.Errorf("unpublished = %+v, want the field only the unaddressable entry declares", check.Unpublished)
 	}
 }
+
+// TestOperationIndex_ValuedLiteral_MatchesOnlyALiteralTheRecordDeclares
+// verifies the one loose match the type grain accepts (issue 2021). client-go
+// spells GetGroupDatadogIntegration's slug as the literal datadog, where GitLab
+// mounts one route for every integration under :slug and lists datadog among
+// the values the slug takes, so the record says itself that the literal
+// reaches that route. A literal the placeholder does not list, and a
+// placeholder that lists no values, are still loose, since either would be a
+// guess.
+func TestOperationIndex_ValuedLiteral_MatchesOnlyALiteralTheRecordDeclares(t *testing.T) {
+	const integration = "API::Entities::Integration"
+	index := newOperationIndex(apilive.Document{
+		SchemaVersion: apilive.SchemaVersion,
+		Entities:      map[string]apilive.Entity{integration: {Fields: []apilive.Field{{Name: "id"}, {Name: "properties"}}}},
+		Routes: []apilive.Route{
+			{
+				Method: "GET", Path: apilive.EndpointPrefix + "/groups/:id/integrations/:slug", Entity: integration,
+				Params: map[string]apilive.Param{"slug": {Type: "String", Values: []string{"datadog", "jira"}}},
+			},
+			{Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/widgets/:name", Entity: integration},
+			{
+				Method: "GET", Path: apilive.EndpointPrefix + "/projects/:id/(-/)gadgets/:kind", Entity: integration,
+				Params: map[string]apilive.Param{"kind": {Type: "String", Values: []string{"blue"}}},
+			},
+		},
+	})
+	cases := []struct {
+		name, path string
+		want       bool
+	}{
+		{name: "a literal the placeholder lists", path: "/groups/:/integrations/datadog", want: true},
+		{name: "a literal the placeholder lists, under an optional group", path: "/projects/:/-/gadgets/blue", want: true},
+		{name: "a literal the placeholder does not list", path: "/groups/:/integrations/slack"},
+		{name: "a placeholder that lists no values", path: "/projects/:/widgets/blue"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, quality, literal := index.lookup("GET", testCase.path)
+			if quality != matchLoose || literal == "" {
+				t.Fatalf("lookup(%q) = %v with literal %q, want a loose match", testCase.path, quality, literal)
+			}
+
+			found, ok := index.valuedLiteral("GET", testCase.path, literal)
+
+			if ok != testCase.want {
+				t.Fatalf("valuedLiteral(%q, %q) = %t, want %t", testCase.path, literal, ok, testCase.want)
+			}
+			if ok && found.Entity != integration {
+				t.Errorf("valuedLiteral answered with %q, want the route's own entity %q", found.Entity, integration)
+			}
+		})
+	}
+	if _, ok := index.valuedLiteral("GET", "/groups/:/integrations/datadog", ""); ok {
+		t.Error("valuedLiteral matched with no literal, which a loose match always names")
+	}
+	if _, ok := index.valuedLiteral("POST", "/groups/:/integrations/datadog", "datadog"); ok {
+		t.Error("valuedLiteral matched a method the record mounts no route for")
+	}
+}

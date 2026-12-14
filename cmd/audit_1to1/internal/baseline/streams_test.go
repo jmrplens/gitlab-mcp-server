@@ -195,6 +195,41 @@ func TestBuild_AStreamWithNoFinding_IsAnEmptyListAndNotNone(t *testing.T) {
 	}
 }
 
+// TestBuild_AnUnjudgedMissingOutputField_IsAnErrorNamingIt marks a missing
+// output field the record could not judge, which the structs scope reports
+// for want of evidence, and holds Build to refusing the report with the
+// field's key and what to do about it, since a baseline holding the field
+// would accept a finding nothing shows to be real (issue 2021). A missing
+// input field carries no verdict, and the mark on one is not read.
+func TestBuild_AnUnjudgedMissingOutputField_IsAnErrorNamingIt(t *testing.T) {
+	fixtures := fixtureReports()
+	packages := fixtures["structs"]["packages"].([]any)
+	output := packages[0].(map[string]any)["gaps"].([]any)[0].(map[string]any)
+	output["missing_fields"].([]any)[1].(map[string]any)["unjudged"] = true
+	input := packages[1].(map[string]any)["gaps"].([]any)[0].(map[string]any)
+	input["missing_fields"].([]any)[0].(map[string]any)["unjudged"] = true
+
+	_, err := Build(encodeReports(t, fixtures))
+	if err == nil {
+		t.Fatal("Build accepted a structs report with an unjudged missing output field")
+	}
+	for _, part := range []string{"the structs report", "leaves 1 missing output fields unjudged", "beta | Output | v3.Beta | id", "issue 2021"} {
+		t.Run(part, func(t *testing.T) {
+			if !strings.Contains(err.Error(), part) {
+				t.Errorf("Build error %q does not say %q", err, part)
+			}
+		})
+	}
+	if strings.Contains(err.Error(), "sort") {
+		t.Errorf("Build error %q names the input field, whose mark is not read", err)
+	}
+
+	output["missing_fields"].([]any)[1].(map[string]any)["unjudged"] = false
+	if _, err = Build(encodeReports(t, fixtures)); err != nil {
+		t.Errorf("Build refused a report whose only unjudged mark is on an input field: %v", err)
+	}
+}
+
 // TestBuild_AListShorterOrLongerThanItsCounter_IsAnError moves each counter a
 // stream is held to off what its list holds, one at a time, and holds Build
 // to refusing with the scope, the stream and both figures: the list a
