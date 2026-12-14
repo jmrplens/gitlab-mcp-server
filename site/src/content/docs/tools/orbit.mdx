@@ -1,10 +1,10 @@
 ---
 title: Orbit
-description: MCP tools for GitLab's experimental Knowledge Graph, Orbit. GitLab.com at Premium or Ultimate gets fifteen reads and three writes. A self-managed or Dedicated instance gets the three administrator writes GitLab offers there.
+description: MCP tools for GitLab's Knowledge Graph, Orbit. GitLab.com at Premium or Ultimate gets fifteen reads and three writes. A self-managed or Dedicated instance gets the three administrator writes GitLab offers there.
 datePublished: "2026-05-06"
 faq:
   - q: "What is Orbit in GitLab MCP Server?"
-    a: "Orbit exposes GitLab's experimental Knowledge Graph API through twenty-one actions in two classes, and the instance the server connects to decides which class it is served. A GitLab.com connection is served eighteen, fifteen of them read-only: `status`, `schema`, `tools`, `dsl`, `query`, `graph_status`, `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`. They let an AI assistant check the service's health, inspect the graph schema, list the tools and commands Orbit's MCP endpoint serves, read the query language and the shape of a query's answer, run read-only queries and GitLab's named queries against the Knowledge Graph, check the indexing state, search a group or project, resolve one reference to its summary and read the skills GitLab.com deploys. Since Orbit's general availability on 29 October 2026, GitLab.com serves a group's index and queries only for a top-level group with the `orbit_promo` add-on or a running Orbit trial. The other three of the eighteen write: `update`, `start_trial` and `update_settings`. They turn Orbit on for a group, start a group's trial, and set the token user's agent settings. A self-managed or Dedicated connection is served none of those eighteen and three other writes instead, which GitLab offers only to its administrators: `instance_start_trial`, `exclude_group` and `unexclude_group`. Orbit needs a Premium or Ultimate tier on both: its actions are the `orbit.*` catalog entries on the default dynamic surface, the `gitlab_orbit` meta-tool with `GITLAB_MCP_TOOL_SURFACE=meta`, or `gitlab_orbit_*` tools with `GITLAB_MCP_TOOL_SURFACE=individual`."
+    a: "Orbit exposes GitLab's Knowledge Graph API through twenty-one actions in two classes, and the instance the server connects to decides which class it is served. A GitLab.com connection is served eighteen, fifteen of them read-only: `status`, `schema`, `tools`, `dsl`, `query`, `graph_status`, `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`. They let an AI assistant check the service's health, inspect the graph schema, list the tools and commands Orbit's MCP endpoint serves, read the query language and the shape of a query's answer, run read-only queries and GitLab's named queries against the Knowledge Graph, check the indexing state, search a group or project, resolve one reference to its summary and read the skills GitLab.com deploys. Since Orbit's general availability on 29 October 2026, GitLab.com serves a group's index and queries only for a top-level group with the `orbit_promo` add-on or a running Orbit trial. The other three of the eighteen write: `update`, `start_trial` and `update_settings`. They turn Orbit on for a group, start a group's trial, and set the token user's agent settings. A self-managed or Dedicated connection is served none of those eighteen and three other writes instead, which GitLab offers only to its administrators: `instance_start_trial`, `exclude_group` and `unexclude_group`. Orbit needs a Premium or Ultimate tier on both: its actions are the `orbit.*` catalog entries on the default dynamic surface, the `gitlab_orbit` meta-tool with `GITLAB_MCP_TOOL_SURFACE=meta`, or `gitlab_orbit_*` tools with `GITLAB_MCP_TOOL_SURFACE=individual`."
   - q: "What query language does Orbit use?"
     a: "GQL, a read-only language based on openCypher 9, which GitLab.com compiles every query in since 2026-10-15. The `query` action takes one statement as text: `MATCH` a pattern, optionally filtered by `WHERE`, then `RETURN` properties, whole nodes or aggregates, optionally followed by `ORDER BY`, `SKIP` and `LIMIT`. Every node carries a label, and at least one is bounded by its id or a literal property. A relationship type follows a colon, `-[:IN_PROJECT]->`, the undirected `--` reaches every neighbor of one node, and `MATCH path = ANY SHORTEST (a)-[:IN_PROJECT*1..3]->(b) RETURN path` finds a path over the relationship types it names. GitLab infers the query type from the statement and answers one it cannot compile with a message naming the fault, which the server passes on."
   - q: "What happens to a query written as a JSON object?"
@@ -14,14 +14,14 @@ faq:
   - q: "What license and configuration does Orbit require?"
     a: "Orbit requires a Premium or Ultimate tier, on a GitLab.com connection or, for the three administrator writes, on a self-managed one. Enable it with `GITLAB_MCP_TIER=premium` or `GITLAB_MCP_TIER=ultimate` in stdio mode, or `--tier=premium` / `--tier=ultimate` in HTTP mode; when neither is set the tier is detected from the plans of the namespaces the token administers, then from the groups the token is a member of, falling back to `free` (GitLab.com answers the instance plan with `null`, so the license is not asked there), so a member of a group on a paid plan sees the Orbit actions without pinning the tier. A fine-grained token is the exception: GitLab answers the group step to no fine-grained token, so one that administers no paid namespace resolves to `free` and needs the tier pinned. The `GITLAB_ENTERPRISE` environment variable was removed in 3.0.0 and is ignored; HTTP mode reads `GITLAB_MCP_TIER` from its environment when `--tier` is not passed. When these conditions are met, GitLab.com's eighteen Orbit actions are reachable as the `orbit.*` catalog entries (`orbit.status`, `orbit.query`, `orbit.grep` and the others) on the default dynamic surface, as the `gitlab_orbit` meta-tool with `GITLAB_MCP_TOOL_SURFACE=meta`, or as eighteen `gitlab_orbit_*` tools with `GITLAB_MCP_TOOL_SURFACE=individual`. A self-managed connection reaches its three the same ways."
   - q: "Is Orbit read-only?"
-    a: "No. Fifteen of its actions read. The catalog reads only inspect health, ontology, manifests, commands, the query language, response format, skills and indexing state. `query` and `named_query` run read-only GQL statements against the index. `grep` searches and `context` resolves a reference, sent as a GET or a POST that GitLab reads as a read. `context` with `expand` runs one billable graph query, as `query` does. Six actions write, three on GitLab.com and three on a self-managed instance. `update`, `start_trial`, `instance_start_trial` and `exclude_group` ask for confirmation first, and `GITLAB_MCP_READ_ONLY` removes all six."
+    a: "No. Fifteen of its actions read. The catalog reads only inspect health, ontology, manifests, commands, the query language, response format, skills and indexing state. `query` and `named_query` run read-only GQL statements against the index. `grep` searches and `context` resolves a reference, sent as a GET or a POST that GitLab reads as a read. `context` with `expand` runs one billable graph query, as `query` does. Six actions write, three on GitLab.com and three on a self-managed instance. `update`, `start_trial`, `instance_start_trial` and `exclude_group` ask for confirmation first, `update_settings` and `unexclude_group` do not, `GITLAB_MCP_READ_ONLY` removes all six and `GITLAB_MCP_SAFE_MODE` answers each with a preview."
   - q: "How do I learn the exact parameters for an Orbit action?"
     a: 'On the default dynamic surface, `gitlab_find_action` with a query such as "orbit query" returns the exact `params` schema inline; the same schema is readable as the `gitlab://tools/orbit.query` resource (`gitlab://tools/gitlab_orbit.query` with `GITLAB_MCP_TOOL_SURFACE=meta`). These resources stay available with `GITLAB_MCP_CAPABILITY_SURFACE=full` or `minimal` and in any `GITLAB_MCP_META_PARAM_SCHEMA` mode. Before constructing a query, run the `dsl` action for the query language GitLab.com compiles it in and the `schema` action for the entities and relationship types it can name.'
 ---
 
 import FAQ from "../../../components/FAQ.astro";
 
-Orbit exposes GitLab's experimental Knowledge Graph API through twenty-one actions in two classes, and the instance the server connects to decides which class it is served. Either needs a resolved tier of Premium or Ultimate (`GITLAB_MCP_TIER=premium` or `GITLAB_MCP_TIER=ultimate`, `--tier=premium` or `--tier=ultimate` in HTTP mode, or the tier detected from the namespace plans, then the groups the token is a member of). The `GITLAB_ENTERPRISE` environment variable was removed in 3.0.0 and is ignored.
+Orbit exposes GitLab's Knowledge Graph API through twenty-one actions in two classes, and the instance the server connects to decides which class it is served. Either needs a resolved tier of Premium or Ultimate (`GITLAB_MCP_TIER=premium` or `GITLAB_MCP_TIER=ultimate`, `--tier=premium` or `--tier=ultimate` in HTTP mode, or the tier detected from the namespace plans, then the groups the token is a member of). The `GITLAB_ENTERPRISE` environment variable was removed in 3.0.0 and is ignored.
 
 - **A connection to `https://gitlab.com`** is served eighteen actions. **Fifteen read**: `status`, `schema`, `tools`, `dsl`, `query` and `graph_status`, the catalog reads `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get` and `skill_file`, and `named_query`, `context` and `grep`. **Three write**: `update`, `start_trial` and `update_settings`.
 - **A connection to a self-managed or Dedicated instance** is served none of those eighteen and **three administrator writes** instead, the ones GitLab offers there and refuses on GitLab.com: `instance_start_trial`, `exclude_group` and `unexclude_group` ([Administrator writes on a self-managed instance](#administrator-writes-on-a-self-managed-instance)).
@@ -47,9 +47,9 @@ This server offers a self-managed instance none of the reads, even on a Premium 
 
 GitLab.com itself decides what it answers. Since Orbit's general availability on 29 October 2026, the plan no longer counts there: GitLab.com serves a group's index and queries only for a top-level group with the `orbit_promo` add-on or a running Orbit trial, and answers anything else with `403` or with nothing where the index would be. The server reports either as an error saying Orbit is not served to the token there, never as an empty result. The one exception says why: `graph_status` of a top-level group, asked with a token that has the Owner role there, returns the group's Orbit `access` and `trial`, which GitLab answers beside the missing index, and says that the index is missing because of the access, not because the graph is empty.
 
-### Where each action reads from
+### Where each action reads from and writes to
 
-GitLab.com removed five of the six REST routes Orbit used on 27 and 28 October 2026. Each action now reads the source GitLab offers in their place, a documented API where there is one, and the Orbit MCP endpoint only for what nothing else serves:
+GitLab.com removed five of the six REST routes Orbit used on 27 and 28 October 2026. Each action now reads the source GitLab offers in their place, a documented API where there is one, and the Orbit MCP endpoint only for what nothing else serves. Each write is one GraphQL mutation:
 
 | Action                                  | Source on GitLab.com                                                                                            |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -66,6 +66,9 @@ GitLab.com removed five of the six REST routes Orbit used on 27 and 28 October 2
 | `named_query`                           | `POST /api/v4/orbit/query/:name`                                                                                |
 | `context`                               | `POST /api/v4/orbit/context`                                                                                    |
 | `grep`                                  | `GET /api/v4/orbit/grep`                                                                                        |
+| `update`                                | GraphQL `Mutation.orbitUpdate`                                                                                  |
+| `start_trial`                           | GraphQL `Mutation.orbitStartTrial`                                                                              |
+| `update_settings`                       | GraphQL `Mutation.userPreferencesUpdate` (`orbitSettings`)                                                      |
 
 ## Administrator writes on a self-managed instance
 
@@ -77,7 +80,7 @@ GitLab offers three Orbit writes to the administrators of a self-managed or Dedi
 | `exclude_group`        | `orbit.exclude_group`        | `gitlab_orbit_exclude_group`        | Excludes a top-level group from the instance's Orbit indexing                    |
 | `unexclude_group`      | `orbit.unexclude_group`      | `gitlab_orbit_unexclude_group`      | Lifts the exclusion, so automatic indexing, where it is on, takes the group back |
 
-GitLab decides in its global policy (`ee/app/policies/ee/global_policy.rb`) whether to serve them, and the server sends each one as asked. GitLab serves the two exclusions when all of these hold:
+GitLab decides in its global policy (`ee/app/policies/ee/global_policy.rb`) whether to serve them, and the server sends each one as asked, as one GraphQL mutation: `orbitInstanceStartTrial`, `orbitExcludedGroupCreate` and `orbitExcludedGroupDestroy`. GitLab serves the two exclusions when all of these hold:
 
 - The token's user is an administrator of the instance. On an instance with Admin Mode turned on, a classic token also needs the `admin_mode` scope.
 - The instance's Orbit service is configured: `enabled` in the `orbit` section of `gitlab.yml`, which is `gitlab_rails['orbit_enabled'] = true` in `/etc/gitlab/gitlab.rb` on a Linux package installation.
@@ -124,11 +127,27 @@ A fine-grained token needs the instance permissions GitLab offers only to admini
 | `context`         | `orbit.context`         | `gitlab_orbit_context`         | Resolve one reference to its summary and, with `expand`, its neighborhood |
 | `grep`            | `orbit.grep`            | `gitlab_orbit_grep`            | Search what one group or project holds                                    |
 
-The action name is what the `gitlab_orbit` meta-tool takes in `action`; the canonical ID is what `gitlab_execute_action` takes on the default dynamic surface.
+GitLab.com's three writes:
+
+| Action            | Canonical ID            | Individual tool                | Purpose                                    | Confirmation |
+| ----------------- | ----------------------- | ------------------------------ | ------------------------------------------ | ------------ |
+| `update`          | `orbit.update`          | `gitlab_orbit_update`          | Turn Orbit on or off for a top-level group | Asked        |
+| `start_trial`     | `orbit.start_trial`     | `gitlab_orbit_start_trial`     | Start a top-level group's Orbit trial      | Asked        |
+| `update_settings` | `orbit.update_settings` | `gitlab_orbit_update_settings` | Set the token user's Orbit agent settings  | Not asked    |
+
+The three administrator writes of a self-managed instance are listed under [Administrator writes on a self-managed instance](#administrator-writes-on-a-self-managed-instance). The action name is what the `gitlab_orbit` meta-tool takes in `action`; the canonical ID is what `gitlab_execute_action` takes on the default dynamic surface.
+
+### Which writes ask for confirmation
+
+Four of the six writes are classified destructive and go through the [destructive-action confirmation](/gitlab-mcp-server/operations/security/#destructive-actions) every surface applies: `update` and `start_trial` on GitLab.com, because turning Orbit on indexes a whole group and draws on its Orbit credits and a group's trial is metered in them, and `instance_start_trial` and `exclude_group` on a self-managed instance, because the instance's trial is billed to it in Orbit credits and an exclusion turns Orbit off for the whole group. A call passes it with `confirm: true`, sent only after the user approves, which on the default dynamic surface sits beside `action` and `params`. On the meta and individual surfaces a client that supports elicitation can ask the user instead; the dynamic surface never prompts. `GITLAB_MCP_YOLO_MODE` skips the confirmation on every surface.
+
+`update_settings` and `unexclude_group` run without the confirmation. `update_settings` changes only the token user's own Orbit preferences, and `unexclude_group` only deletes an exclusion, since indexing on a self-managed instance draws no Orbit credits.
+
+[Read-only mode](/gitlab-mcp-server/operations/security/#read-only-mode) (`GITLAB_MCP_READ_ONLY=true`) removes all six writes from every surface, and [safe mode](/gitlab-mcp-server/operations/security/#safe-mode) (`GITLAB_MCP_SAFE_MODE=true`) answers each with a preview of the call instead of running it. Each write is a GraphQL mutation, so a classic token with `read_api` and not `api` is served none of them.
 
 ## What is the typical flow?
 
-The typical Orbit flow learns the query language and the graph first and queries second, because the language and the ontology GitLab.com serves change during the beta. Confirm the service is up with `status`, read the query language with `dsl` and the graph with `schema`, then send a GQL statement to `query`.
+The typical Orbit flow learns the query language and the graph first and queries second, because the language and the ontology GitLab.com serves still change from one GitLab release to the next. Confirm the service is up with `status`, read the query language with `dsl` and the graph with `schema`, then send a GQL statement to `query`.
 
 1. Run the `status` action (`gitlab_execute_action` with `action: "orbit.status"` on the default surface; `gitlab_orbit` with `action: "status"` when `GITLAB_MCP_TOOL_SURFACE=meta`) to confirm the service is available.
 2. Run `dsl` for the query language: the grammar of the command a query runs as and the JSON Schema of its input (`raw`), or the same as compact text (`llm`).
@@ -151,7 +170,7 @@ GitLab infers what kind of query it is from the statement and says so beside the
 
 - **Bound at least one node.** Every node carries a label where it first appears, and at least one is bounded by its id or a literal property, inline as `{id: 278964}` or `{full_path: 'gitlab-org/gitlab'}`, or in a `WHERE` comparison. `LIMIT` bounds nothing: `MATCH (p:Project) RETURN p LIMIT 5` is refused with "add filters or node_ids to at least one node".
 - **A relationship type follows a colon.** `-[:IN_PROJECT]->` names the type, and `-[IN_PROJECT]->` declares a variable called `IN_PROJECT` and is refused. Several types are joined by `|`, as in `-[:IN_PROJECT|CONTAINS*1..3]->`. A repeat is bounded, `*1..3` at most, and in a traversal `-[*1..3]->` follows any type; a shortest path names its types instead (below).
-- **`WHERE` takes `AND` and `NOT`, on one node's properties.** `OR`, `XOR`, `RETURN DISTINCT`, `count(*)`, `OPTIONAL MATCH`, `WITH` and `UNION` are refused, and a list is negated as `NOT p.visibility_level IN [...]`; `count(DISTINCT x)` counts distinct values. The comparisons are `=`, `<>` or `!=`, `<`, `<=`, `>`, `>=`, `IN`, `STARTS WITH`, `ENDS WITH`, `CONTAINS`, `IS NULL` and `IS NOT NULL`. Values are literals written into the statement, since the language takes no parameters.
+- **`WHERE` takes `AND`, `OR` and `NOT`, on one node's properties.** A predicate inside `OR` or `NOT` bounds no node, so another bound has to hold beside it. `XOR`, `RETURN DISTINCT`, `count(*)`, `OPTIONAL MATCH`, `WITH` and `UNION` are refused, and a list is negated as `NOT p.visibility_level IN [...]`; `count(DISTINCT x)` counts distinct values. The comparisons are `=`, `<>` or `!=`, `<`, `<=`, `>`, `>=`, `IN`, `STARTS WITH`, `ENDS WITH`, `CONTAINS`, `IS NULL` and `IS NOT NULL`. Values are literals written into the statement, since the language takes no parameters.
 - **The arrow decides the direction.** Between labeled nodes the arrow is `->` or `<-`, and each relationship is followed only in its defined direction: a merge request is `IN_PROJECT` its project. The undirected `--` is for the neighbors of one node, whose far end has a variable and nothing else: `MATCH (p:Project {id: 278964})--(n) RETURN n`.
 - **A path has both ends bounded and names its relationship types.** `MATCH path = ANY SHORTEST (a)-[:TYPE*1..3]->(b) RETURN path`, with `a` and `b` each bounded and one type or several joined by `|`, such as `-[:IN_PROJECT|CONTAINS*1..3]->`; a wildcard such as `-[*1..3]->` is refused for a shortest path.
 - **An aggregate is aliased to be sorted by.** `count`, `sum`, `avg`, `min` and `max` aggregate, and every other item of `RETURN` is a group key: `RETURN p, count(mr) AS mr_count ORDER BY mr_count DESC`. One sort key, with no tie-breaker.
@@ -418,9 +437,21 @@ A person's classic token is checked the same way where the object's top-level gr
 
 Searches what one group or project holds, named by exactly one of `namespace_id`, `project_id` and `full_path`: work items, merge requests, code, commits, notes, milestones, users, projects, groups and, when asked in `scopes`, branches. `search` is 2 to 256 bytes once trimmed, `limit` 1 to 50 (GitLab's default 20) and `per_scope` 1 to 10 (default 5, or `limit` when that is lower) and never above `limit`; the server refuses a call past any of them before it sends it. Every hit but a file carries its token, which `context` takes for a work item, merge request, commit or branch, and a note also carries the token of what it is on; most carry the id `query` filters on, a commit's being its SHA, and a file carries its matching passages. A scope GitLab did not search is listed with the reason. A group or project GitLab does not find, one the token's user cannot read and one whose top-level group has Orbit off are all answered as not found, by the parameter that named it; so is one that exists when Orbit is off for the token's user, which is why the answer also lists what Orbit needs. GitLab marks the route experimental and runs the searches `/search` runs, so it needs the `read_orbit` and `use_global_search` permissions. `namespace_id` is a group's id: a user namespace, and a project in one, are answered as not found. The `branches` scope is a project's alone and needs the token's user to be able to read its code, and a fine-grained token `read_branch` on the project too; otherwise GitLab lists it as unavailable, `not_available_for_target`.
 
+### `update`: Turn Orbit on or off for a group
+
+Takes the `group_path` of a top-level group and `enabled`, both required, and turns Orbit on (`true`) or off (`false`) for the group. Turning it on begins indexing the whole group and draws on the group's Orbit credits, so the action asks for confirmation first, whether `enabled` is true or false. The answer is the group GitLab returned (`full_path`, `name` and `web_url`) and the state Orbit was set to. `graph_status` of the group reports its Orbit access, trial and indexing, and its `turn_on_denial_reason` says why the token's user cannot turn Orbit on. A fine-grained token needs the group's Orbit setting permission, as the [permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit) lists.
+
+### `start_trial`: Start a group's Orbit trial
+
+Takes the `group_path` of a top-level group and starts its Orbit trial. The trial is metered in Orbit credits, so the action asks for confirmation first. The answer is the group GitLab returned. `graph_status` of the group reports beforehand whether it is eligible, in its `trial` and its `offer`, and afterwards the trial's state and credits. GitLab serves a group's trial on GitLab.com alone; a self-managed instance's trial is its own, `instance_start_trial`.
+
+### `update_settings`: Set the token user's Orbit agent settings
+
+Sets the Orbit agent settings of the token's own user: `enabled` (Orbit itself), `orbit_agent_enabled`, `orbit_agentic_chat_enabled`, `orbit_other_foundational_agents_enabled` and `orbit_custom_agents_enabled`, each a boolean and each optional. Only the settings given are changed, and a call that gives none is refused before anything is sent. The answer is the settings after the change. The action does not ask for confirmation: it changes nothing beyond the user's own preferences, another call can set any of them back, and sending the same settings again leaves the same result. A fine-grained token needs the user preference permissions the [permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit) lists.
+
 ### What changed in 3.9.0
 
-Nine actions joined the six: `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`. The three search aliases of the Orbit group (the word search after the `orbit`, `kg` or `knowledge_graph` prefix) now resolve to `grep`, which is the search; they named `query` before, which runs a graph query and searches nothing. A caller that ran a GQL statement through one of them calls `orbit.query` by its own ID. The Orbit live record holds no answer to the new actions yet: GitLab.com stopped serving Orbit to the fixture namespace on 29 October 2026, so they are built from the answers captured that morning.
+Nine reads and six writes joined the six actions. The reads are `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`. The writes are `update`, `start_trial`, `instance_start_trial`, `exclude_group`, `unexclude_group` and `update_settings`; 3.9.0 registers all six on a GitLab.com connection, and asks for confirmation before every one but `update_settings`. Since then the three administrator writes are served on a self-managed or Dedicated instance instead, where GitLab offers them, and `unexclude_group` no longer asks for confirmation. The three search aliases of the Orbit group (the word search after the `orbit`, `kg` or `knowledge_graph` prefix) now resolve to `grep`, which is the search; they named `query` before, which runs a graph query and searches nothing. A caller that ran a GQL statement through one of them calls `orbit.query` by its own ID. The nine reads were built from the answers GitLab.com gave on 29 October 2026, and the Orbit live record now holds an answer to each of them; the writes stay out of the live suite.
 
 ### What changed in 3.4.0
 
@@ -436,22 +467,28 @@ The six action IDs, tool names and parameters are the ones of earlier releases. 
 
 On every surface, action parameter schemas are available through MCP resources, so you can learn the exact `params` shape of each Orbit action without expanding every schema in `tools/list`; on the dynamic surface `gitlab_find_action` returns the same schema inline. These resources remain available with `GITLAB_MCP_CAPABILITY_SURFACE=full` or `minimal`, regardless of `GITLAB_MCP_META_PARAM_SCHEMA` mode. The table lists the default-surface IDs; with `GITLAB_MCP_TOOL_SURFACE=meta` the entry is `gitlab://tools/gitlab_orbit.<action>`.
 
-| Resource                               | Purpose                                      |
-| -------------------------------------- | -------------------------------------------- |
-| `gitlab://tools/orbit.status`          | Parameters for service health checks         |
-| `gitlab://tools/orbit.schema`          | Parameters for ontology inspection           |
-| `gitlab://tools/orbit.tools`           | Parameters for tool manifest discovery       |
-| `gitlab://tools/orbit.dsl`             | Parameters for the query language            |
-| `gitlab://tools/orbit.query`           | Parameters for Knowledge Graph queries       |
-| `gitlab://tools/orbit.graph_status`    | Parameters for indexing status checks        |
-| `gitlab://tools/orbit.query_templates` | Parameters for the query templates (none)    |
-| `gitlab://tools/orbit.response_format` | Parameters for the shape of a query's answer |
-| `gitlab://tools/orbit.command_list`    | Parameters for the commands Orbit runs       |
-| `gitlab://tools/orbit.skill_list`      | Parameters for listing the skills (none)     |
-| `gitlab://tools/orbit.skill_get`       | Parameters for reading one skill             |
-| `gitlab://tools/orbit.skill_file`      | Parameters for reading one file of a skill   |
-| `gitlab://tools/orbit.named_query`     | Parameters for named queries                 |
-| `gitlab://tools/orbit.context`         | Parameters for resolving a reference         |
-| `gitlab://tools/orbit.grep`            | Parameters for searching a group or project  |
+| Resource                                    | Purpose                                                         |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| `gitlab://tools/orbit.status`               | Parameters for service health checks                            |
+| `gitlab://tools/orbit.schema`               | Parameters for ontology inspection                              |
+| `gitlab://tools/orbit.tools`                | Parameters for tool manifest discovery                          |
+| `gitlab://tools/orbit.dsl`                  | Parameters for the query language                               |
+| `gitlab://tools/orbit.query`                | Parameters for Knowledge Graph queries                          |
+| `gitlab://tools/orbit.graph_status`         | Parameters for indexing status checks                           |
+| `gitlab://tools/orbit.query_templates`      | Parameters for the query templates (none)                       |
+| `gitlab://tools/orbit.response_format`      | Parameters for the shape of a query's answer                    |
+| `gitlab://tools/orbit.command_list`         | Parameters for the commands Orbit runs                          |
+| `gitlab://tools/orbit.skill_list`           | Parameters for listing the skills (none)                        |
+| `gitlab://tools/orbit.skill_get`            | Parameters for reading one skill                                |
+| `gitlab://tools/orbit.skill_file`           | Parameters for reading one file of a skill                      |
+| `gitlab://tools/orbit.named_query`          | Parameters for named queries                                    |
+| `gitlab://tools/orbit.context`              | Parameters for resolving a reference                            |
+| `gitlab://tools/orbit.grep`                 | Parameters for searching a group or project                     |
+| `gitlab://tools/orbit.update`               | Parameters for turning Orbit on or off for a group (GitLab.com) |
+| `gitlab://tools/orbit.start_trial`          | Parameters for starting a group's trial (GitLab.com)            |
+| `gitlab://tools/orbit.update_settings`      | Parameters for the user's Orbit agent settings (GitLab.com)     |
+| `gitlab://tools/orbit.instance_start_trial` | Parameters for starting the instance's trial (self-managed)     |
+| `gitlab://tools/orbit.exclude_group`        | Parameters for excluding a group from indexing (self-managed)   |
+| `gitlab://tools/orbit.unexclude_group`      | Parameters for lifting a group's exclusion (self-managed)       |
 
 <FAQ />

@@ -22,7 +22,7 @@
 // every project, which is indistinguishable from a project the token cannot
 // see, so [EvaluatePackage] turns a 404 into an informational result naming
 // the flag instead of a bare error. That is the shape internal/tools/orbit
-// already uses for the equally experimental Knowledge Graph API.
+// already uses for a Knowledge Graph GitLab.com does not serve to the token.
 //
 // Reference: https://docs.gitlab.com/api/dependency_firewall/
 package dependencyfirewall
