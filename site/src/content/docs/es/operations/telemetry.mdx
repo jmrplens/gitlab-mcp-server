@@ -218,7 +218,9 @@ este servidor envía.
 El receptor escucha en `0.0.0.0` porque el servidor llega al colector desde
 otro contenedor, y eso nunca entra por el `localhost` que la imagen usa por
 defecto. El exportador `otlp_http/lgtm` reenvía las tres señales al backend por
-su nombre de servicio en Compose. El exportador `debug` escribe una línea por
+su nombre de servicio en Compose, y las agrupa en lotes él mismo con su
+`sending_queue`, porque el Collector dejó obsoleto el procesador `batch` en la
+0.167.0. El exportador `debug` escribe una línea por
 lote en el log del propio colector, `Traces`, `Metrics` o `Logs` con el número
 de spans, puntos de datos o registros que llevaba, así que ves moverse los datos
 antes de abrir un panel.
