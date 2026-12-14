@@ -32,24 +32,44 @@ English (preferred) or Spanish.
 
 These targets are best-effort for a maintainer-driven open-source project. We will keep you informed of progress and any expected delay.
 
-Two advisories have been published so far:
+Four advisories have been published so far:
 
 - [GHSA-fcj2-hj27-hj26](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-fcj2-hj27-hj26),
   rated High, was a server-side request forgery in legacy HTTP mode: with no
   fixed GitLab URL, a caller chose the host the server sent requests to through
-  the `GITLAB-URL` header. It was reported on 12 June 2026 and fixed in 3.0.0,
-  released on 10 September 2026: 90 days after the report, where the target for
-  a High is 30 days from confirmation. Its advisory was published on
-  14 September.
+  the `GITLAB-URL` header. It affects every release from 1.1.0 to 2.7.5. It
+  was reported on 12 June 2026 and fixed in 3.0.0, released on 10 September
+  2026: 90 days after the report, where the target for a High is 30 days from
+  confirmation. Its advisory was published on 14 September.
 - [GHSA-rxjw-584q-hxjr](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-rxjw-584q-hxjr),
   rated Medium, was a tool argument placed into the path of a request to GitLab
   without a check for path separators or dot segments, so a crafted value could
   make the request name a different GitLab API endpoint than the action
-  intended, under the user's own token. The maintainer found it in the
+  intended, under the user's own token. It affects every release up to
+  3.3.0. The maintainer found it in the
   [October 2026 security review](docs/development/security-review-2026-10.md#findings),
   where it is finding 8, and opened its advisory on 28 October 2026. It was
   fixed in 3.4.0, released on 31 October 2026, and its advisory was published
   the same day.
+- [GHSA-v9r2-48m8-49fm](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-v9r2-48m8-49fm),
+  rated High, was a set of actions sent to GitLab without the confirmation the
+  server asks for equivalent destructive actions: the group-side project
+  transfer and the group transfer, token rotations, runner token resets, the
+  renewal of an OAuth application's secret and push rule edits, which were
+  also listed with `destructiveHint: false` on the individual surface. It
+  affects every release up to 3.5.0. It was reported through GitHub's private
+  vulnerability reporting on 6 November 2026 and fixed in 3.6.0, released on
+  15 November 2026, and its advisory was published the same day.
+- [GHSA-f63p-hmwm-r2vg](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-f63p-hmwm-r2vg),
+  rated Medium, was a local race in `package.download`: the destination was
+  checked against the allowed download directories before the file was
+  created, so a local user who could swap a directory above it for a symlink
+  in between had the download written outside every allowed directory. It
+  affects every release from 3.0.0 to 3.8.0, on the stdio transport only,
+  since HTTP mode refuses every local path a caller supplies. The maintainer
+  found it in the project's own review of the upload descriptor fix and opened
+  its advisory on 9 December 2026. It was fixed in 3.9.0, released on
+  13 December 2026, and its advisory was published the same day.
 
 ## Threat model
 
