@@ -217,6 +217,9 @@ func individualCatalogActionEligible(action actioncatalog.Action, opts Individua
 	if action.GitLabDotComOnly && !opts.GitLabDotCom {
 		return false
 	}
+	if action.SelfManagedOnly && opts.GitLabDotCom {
+		return false
+	}
 	if action.Edition != "" && !opts.Enterprise {
 		return false
 	}
@@ -310,6 +313,7 @@ func actionSpecFromCatalogAction(action actioncatalog.Action) toolutil.ActionSpe
 		OpenWorld:              action.OpenWorld,
 		Edition:                action.Edition,
 		GitLabDotComOnly:       action.GitLabDotComOnly,
+		SelfManagedOnly:        action.SelfManagedOnly,
 		OwnerPackage:           action.OwnerPackage,
 		IndividualTool:         action.IndividualTool,
 		ContentKind:            action.ContentKind,

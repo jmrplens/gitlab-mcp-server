@@ -3157,7 +3157,7 @@ func TestCreateServer_MetaToolSurfaceIncludesStandaloneUtilities(t *testing.T) {
 // schemas to that API as they are. The individual surface served the root
 // anyOf and oneOf of seventeen actions' overrides, and the meta surface's
 // compact and full modes held each action's params under a root allOf of
-// if/then conditionals, the Orbit tool GitLab.com alone serves among them.
+// if/then conditionals, the Orbit tool's GitLab.com actions among them.
 // This lists what a client receives, through the chain the binary installs,
 // so any later tool that brings one back fails here whichever registration
 // it came through. A compact or full listing is also held to the $defs those
@@ -3279,8 +3279,8 @@ func forEachServedListing(t *testing.T, check func(t *testing.T, cfg *config.Ser
 // assertServedInputSchemas fails on every tool of listed that serves a
 // combinator or a conditional at the root of its input schema, and on a
 // listing that cannot be the one cfg asks for: a compact or full meta listing
-// that serves no $defs, or a GitLab.com meta listing without the Orbit tool
-// that instance class alone serves.
+// that serves no $defs, or a GitLab.com meta listing without gitlab_orbit,
+// which holds the Orbit actions only that instance class serves.
 func assertServedInputSchemas(t *testing.T, cfg *config.ServerConfig, dotcom bool, listed []*mcp.Tool) {
 	t.Helper()
 	defined := false
@@ -3297,7 +3297,7 @@ func assertServedInputSchemas(t *testing.T, cfg *config.ServerConfig, dotcom boo
 	}
 	orbit := slices.ContainsFunc(listed, func(tool *mcp.Tool) bool { return tool.Name == "gitlab_orbit" })
 	if dotcom && cfg.ToolSurface == config.ToolSurfaceMeta && !orbit {
-		t.Error("the GitLab.com meta listing serves no gitlab_orbit, so the one tool it alone serves was not read")
+		t.Error("the GitLab.com meta listing serves no gitlab_orbit, so the tool holding the Orbit actions only it serves was not read")
 	}
 }
 

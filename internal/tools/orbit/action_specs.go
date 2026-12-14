@@ -5,6 +5,7 @@ package orbit
 
 import (
 	"context"
+	"strings"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -39,13 +40,27 @@ const (
 	orbitActionExcludeGroup       = "orbit.exclude_group"
 	orbitActionUnexcludeGroup     = "orbit.unexclude_group"
 	orbitActionUpdateSettings     = "orbit.update_settings"
+
+	// adminActionLicenseGet reads the instance license, which decides whether
+	// a self-managed instance is offered the Orbit trial.
+	adminActionLicenseGet = "admin.license_get"
 )
 
-// ActionSpecs returns the canonical ActionSpec definitions for all GitLab.com Orbit MCP tools.
+// ActionSpecs returns the canonical ActionSpec definitions for every Orbit MCP tool.
 //
-// Each ActionSpec describes one Orbit read, in the order the actions were added, answered by GitLab's
-// GraphQL API, its Orbit MCP endpoint or an Orbit REST route, and is used to project both individual
-// tools and meta-tool routes in the MCP server runtime.
+// Each ActionSpec describes one Orbit read or write, in the order the actions were added, answered
+// by GitLab's GraphQL API, its Orbit MCP endpoint or an Orbit REST route, and is used to project both
+// individual tools and meta-tool routes in the MCP server runtime. The reads, orbit.update and
+// orbit.update_settings are GitLabDotComOnly by this server's choice: GitLab also serves them on a
+// self-managed or Dedicated instance whose Orbit service is configured and whose license makes it
+// eligible, but this server's live tests run them only on GitLab.com, and issue 1225 tracks running
+// Orbit on the self-managed end-to-end stack, which offering them there waits for. orbit.start_trial
+// is GitLabDotComOnly because GitLab serves it on GitLab.com alone: off GitLab.com the group policy
+// refuses start_orbit_trial, since such an instance's trial is its own (orbit.instance_start_trial).
+// The instance trial and the two excluded-group writes are
+// SelfManagedOnly, since GitLab offers them to an administrator of a self-managed or Dedicated
+// instance and refuses them on GitLab.com to every caller (ee/app/policies/ee/global_policy.rb,
+// issue 2083). The catalog serves each class its own.
 //
 // These specs are the single source of truth for tool registration, schema, and documentation.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
@@ -131,23 +146,32 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		orbitMutateSpec("start_trial", toolutil.RouteAction(client, StartTrial), "gitlab_orbit_start_trial",
 			"Start the GitLab Orbit (Knowledge Graph) trial of a top-level group by group_path. The trial is metered in Orbit credits, so it is confirmed first. "+
 				"orbit.graph_status reports whether the group is eligible and its trial state.",
-			[]string{orbitActionGraphStatus, orbitActionUpdate, orbitActionInstanceStartTrial},
+			[]string{orbitActionGraphStatus, orbitActionUpdate},
 			[]string{"kg.start_trial", "knowledge_graph.start_trial", "orbit.trial"}, orbitMutateFlags{destructive: true}),
 		orbitMutateSpec("instance_start_trial", toolutil.RouteAction(client, InstanceStartTrial), "gitlab_orbit_instance_start_trial",
-			"Start a self-managed or Dedicated instance's GitLab Orbit (Knowledge Graph) trial. GitLab serves this mutation from GitLab.com's API, so it is offered only against GitLab.com, not a self-managed instance's own API. "+
-				"Beyond the destructive-action confirmation it takes no parameters, is metered in Orbit credits, and needs an administrator; on GitLab.com a group starts its own trial with orbit.start_trial.",
-			[]string{orbitActionStartTrial, orbitActionGraphStatus},
-			[]string{"kg.instance_start_trial", "knowledge_graph.instance_start_trial", "orbit.instance_trial"}, orbitMutateFlags{destructive: true}),
+			"Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. "+
+				"Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. "+
+				"GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. "+
+				"admin.license_get reads the license it depends on.",
+			[]string{orbitActionExcludeGroup, adminActionLicenseGet},
+			[]string{"kg.instance_start_trial", "knowledge_graph.instance_start_trial", "orbit.instance_trial"},
+			orbitMutateFlags{destructive: true, selfManaged: true, returns: "the instance's Orbit access state.", seeAlso: []string{"gitlab_orbit_exclude_group", "gitlab_get_license"}}),
 		orbitMutateSpec("exclude_group", toolutil.RouteAction(client, ExcludeGroup), "gitlab_orbit_exclude_group",
-			"Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. "+
+			"Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path. "+
+				"GitLab's hourly indexing run then turns Orbit off for the group and keeps it off, and automatic indexing of top-level groups passes it over, so it is confirmed first. Excluding a group already excluded changes nothing. "+
+				"GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. "+
 				"orbit.unexclude_group lifts the exclusion.",
-			[]string{orbitActionUnexcludeGroup, orbitActionGraphStatus},
-			[]string{"kg.exclude_group", "knowledge_graph.exclude_group", "orbit.exclude"}, orbitMutateFlags{destructive: true, idempotent: true}),
+			[]string{orbitActionUnexcludeGroup, orbitActionInstanceStartTrial},
+			[]string{"kg.exclude_group", "knowledge_graph.exclude_group", "orbit.exclude"},
+			orbitMutateFlags{destructive: true, idempotent: true, selfManaged: true, returns: "the group excluded, with its full path, name and web URL.", seeAlso: []string{"gitlab_orbit_unexclude_group", "gitlab_orbit_instance_start_trial"}}),
 		orbitMutateSpec("unexclude_group", toolutil.RouteAction(client, UnexcludeGroup), "gitlab_orbit_unexclude_group",
-			"Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It resumes Orbit indexing of the whole group, which draws its Orbit credits, so it is confirmed first, and needs an administrator. "+
-				"orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.",
-			[]string{orbitActionExcludeGroup, orbitActionGraphStatus},
-			[]string{"kg.unexclude_group", "knowledge_graph.unexclude_group", "orbit.unexclude"}, orbitMutateFlags{destructive: true, idempotent: true}),
+			"Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) indexing on the self-managed or Dedicated instance by group_path. "+
+				"The call indexes nothing itself: where the instance indexes every top-level group automatically, GitLab's hourly run turns Orbit on for the group again. Lifting an exclusion the group does not have changes nothing. "+
+				"GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. "+
+				"orbit.exclude_group excludes a group.",
+			[]string{orbitActionExcludeGroup},
+			[]string{"kg.unexclude_group", "knowledge_graph.unexclude_group", "orbit.unexclude"},
+			orbitMutateFlags{idempotent: true, selfManaged: true, returns: "the group whose exclusion was lifted, with its full path, name and web URL.", seeAlso: []string{"gitlab_orbit_exclude_group"}}),
 		orbitMutateSpec("update_settings", toolutil.RouteAction(client, UpdateSettings), "gitlab_orbit_update_settings",
 			"Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. "+
 				"Only the settings given are changed, and the answer is the settings after the change.",
@@ -164,9 +188,12 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 // YOLO/AUTOPILOT switch passes the confirmation as it does for every other
 // mutation). idempotent reports whether resending the same request leaves the
 // same result: turning Orbit on or off and setting a preference are idempotent;
-// starting a trial is not. The spec is tagged "orbit" and "knowledge_graph",
-// gated to GitLab.com Premium/Ultimate, and carries the discovery metadata
-// (aliases, usage, related actions) the reads do.
+// starting a trial is not. selfManaged marks the administrator writes GitLab
+// serves only on a self-managed or Dedicated instance, which are offered there
+// and not on GitLab.com; every other write this server offers on GitLab.com
+// only (see [ActionSpecs]). The spec is
+// tagged "orbit" and "knowledge_graph", gated to Premium/Ultimate, and carries
+// the discovery metadata (aliases, usage, related actions) the reads do.
 func orbitMutateSpec(name string, route toolutil.ActionRoute, individualTool, usage string, relatedActions, extraAliases []string, flags orbitMutateFlags) toolutil.ActionSpec {
 	aliases := make([]string, 0, 1+len(extraAliases))
 	aliases = append(aliases, individualTool)
@@ -180,20 +207,46 @@ func orbitMutateSpec(name string, route toolutil.ActionRoute, individualTool, us
 		Idempotent:       flags.idempotent,
 		OpenWorld:        true,
 		Edition:          "premium",
-		GitLabDotComOnly: true,
+		GitLabDotComOnly: !flags.selfManaged,
+		SelfManagedOnly:  flags.selfManaged,
 		OwnerPackage:     "orbit",
-		IndividualTool:   toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+		IndividualTool: toolutil.IndividualToolSpec{
+			Name: individualTool, Title: toolutil.TitleFromName(individualTool),
+			Description: orbitIndividualDescription(usage, flags),
+		},
 	})
 }
 
-// orbitMutateFlags carries the two classification bits an Orbit mutation
-// declares: destructive gates it behind the destructive-action confirmation,
-// and idempotent reports whether resending the same request leaves the same
-// result. They travel together so orbitMutateSpec stays within the parameter
-// limit.
+// orbitIndividualDescription is the individual tool description of an Orbit
+// mutation that declares what it returns: its usage, then a Returns: clause
+// and a See also: clause naming individual tools, the one part of a
+// description gitlab://tools rewrites into each surface's names. It is empty
+// for a mutation that declares no return, whose description stays its usage.
+func orbitIndividualDescription(usage string, flags orbitMutateFlags) string {
+	if flags.returns == "" {
+		return ""
+	}
+	description := usage + " Returns: " + flags.returns
+	if len(flags.seeAlso) > 0 {
+		description += " See also: " + strings.Join(flags.seeAlso, ", ") + "."
+	}
+	return description
+}
+
+// orbitMutateFlags carries what an Orbit mutation declares beyond its route
+// and texts: destructive gates it behind the destructive-action
+// confirmation, idempotent reports whether resending the same request leaves
+// the same result, and selfManaged says the instance class GitLab serves it
+// on is self-managed and Dedicated rather than GitLab.com. returns and
+// seeAlso, when set, give the individual tool its Returns: and See also:
+// clauses (orbitIndividualDescription). They travel together so
+// orbitMutateSpec stays within the parameter limit.
 type orbitMutateFlags struct {
 	destructive bool
 	idempotent  bool
+	selfManaged bool
+	returns     string
+	seeAlso     []string
 }
 
 // orbitInput is what an Orbit action says about its parameters beyond what

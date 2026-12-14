@@ -195,7 +195,7 @@ Pasa el remoto tal como lo imprime `git remote -v`, con el esquema o el prefijo 
 
 ### En la superficie meta
 
-Con `GITLAB_MCP_TOOL_SURFACE=meta`, {stats.meta.base} herramientas sirven a una instancia Free o CE. El catálogo crece con el tier: {stats.meta.premium} en Premium autoalojado y {stats.meta.self_managed_enterprise} en Ultimate autoalojado, una más en cada caso en GitLab.com, donde `gitlab_orbit` se sirve a partir de Premium ({stats.meta.gitlab_com_premium} en GitLab.com Premium, {stats.meta.gitlab_com} en GitLab.com Ultimate). Cada herramienta de dominio solo acepta las claves de primer nivel `action` y `params`:
+Con `GITLAB_MCP_TOOL_SURFACE=meta`, {stats.meta.base} herramientas sirven a una instancia Free o CE. El catálogo crece con el tier: {stats.meta.premium} en Premium autoalojado y {stats.meta.self_managed_enterprise} en Ultimate autoalojado, y otras tantas en GitLab.com ({stats.meta.gitlab_com_premium} en GitLab.com Premium, {stats.meta.gitlab_com} en GitLab.com Ultimate). `gitlab_orbit` se sirve en las dos a partir de Premium, con las acciones de Orbit de GitLab.com en GitLab.com y las tres escrituras de administración en una instancia autoalojada. Cada herramienta de dominio solo acepta las claves de primer nivel `action` y `params`:
 
 ```text translated
 Recurso: gitlab://tools/gitlab_project

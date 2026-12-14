@@ -289,10 +289,11 @@ The meta route maps are projected from the canonical catalog, which carries
 each action's handler, input and output schema, destructive classification,
 read-only status, icons and formatter, so meta execution, dynamic execution,
 the `gitlab://tools` manifest, the generated `llms*.txt` files and the audits
-cannot disagree about an action. Orbit is projected the same way: one
-`gitlab_orbit` meta-tool with fifteen actions, fifteen `gitlab_orbit_*`
-individual tools, or the fifteen `orbit.*` IDs on the dynamic surface, served
-on GitLab.com at Premium and Ultimate only.
+cannot disagree about an action. Orbit is projected the same way, at Premium
+and Ultimate: one `gitlab_orbit` meta-tool, one `gitlab_orbit_*` individual
+tool per action, or the `orbit.*` IDs on the dynamic surface. On GitLab.com it
+holds eighteen actions, and on a self-managed instance the three
+administrator writes GitLab serves only there (`SelfManagedOnly`, issue 2083).
 
 ## How a dynamic call is dispatched
 

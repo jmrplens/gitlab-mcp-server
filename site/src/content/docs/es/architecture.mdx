@@ -148,12 +148,12 @@ Las entradas del catálogo también son conscientes del nivel: cada acción y ca
 
 ```mermaid
 graph LR
-    catalog[Catálogo de acciones canónico] --> meta["Meta-herramientas<br/>gitlab_issue, gitlab_project, ...<br/>+ gitlab_orbit en GitLab.com Premium/Ultimate"]
-    catalog --> individual["Herramientas individuales<br/>gitlab_issue_list, gitlab_project_create, ...<br/>+ 15 gitlab_orbit_* en GitLab.com Premium/Ultimate"]
-    catalog --> dynamic["Herramientas dinámicas<br/>gitlab_find_action + gitlab_execute_action<br/>+ IDs de dominio orbit.* en GitLab.com Premium/Ultimate"]
+    catalog[Catálogo de acciones canónico] --> meta["Meta-herramientas<br/>gitlab_issue, gitlab_project, ...<br/>+ gitlab_orbit en Premium/Ultimate"]
+    catalog --> individual["Herramientas individuales<br/>gitlab_issue_list, gitlab_project_create, ...<br/>+ gitlab_orbit_* en Premium/Ultimate"]
+    catalog --> dynamic["Herramientas dinámicas<br/>gitlab_find_action + gitlab_execute_action<br/>+ IDs de dominio orbit.* en Premium/Ultimate"]
 ```
 
-Orbit se proyecta a través del mismo catálogo que cualquier otro dominio, restringido a una conexión con `https://gitlab.com` en el nivel Premium o Ultimate: en modo meta aparece como la meta-herramienta `gitlab_orbit` con quince acciones; en modo individual aparece como quince herramientas `gitlab_orbit_*`; en modo dinámico sus acciones se descubren como `orbit.status`, `orbit.query`, `orbit.grep` y las demás entradas `orbit.*` mediante `gitlab_find_action`/`gitlab_execute_action`.
+Orbit se proyecta a través del mismo catálogo que cualquier otro dominio, restringido al nivel Premium o Ultimate, y la instancia decide cuáles de sus acciones se sirven. Una conexión con `https://gitlab.com` recibe dieciocho: en modo meta la meta-herramienta `gitlab_orbit` con dieciocho acciones, en modo individual dieciocho herramientas `gitlab_orbit_*`, y en modo dinámico `orbit.status`, `orbit.query`, `orbit.grep` y las demás entradas `orbit.*` mediante `gitlab_find_action`/`gitlab_execute_action`. Una conexión autoalojada o Dedicated recibe las tres escrituras de administración que GitLab solo sirve allí, `orbit.instance_start_trial`, `orbit.exclude_group` y `orbit.unexclude_group`, de las mismas tres formas.
 
 ### Conjunto de herramientas dinámico (predeterminado)
 
@@ -175,7 +175,7 @@ El modo dinámico es la superficie predeterminada de bajo consumo de tokens y es
 
 ### Modo meta-herramientas
 
-Con `GITLAB_MCP_TOOL_SURFACE=meta`, el servidor expone una base de **{stats.meta.base} meta-herramientas** en lugar del catálogo individual: 29 respaldadas por el catálogo (28 despachadores de dominio de GitLab más `gitlab_server`), `gitlab_discover_project` y los cuatro flujos interactivos de creación. El nivel Premium añade 6 meta-herramientas para un total de {stats.meta.premium}, Ultimate 11 más para un total de {stats.meta.self_managed_enterprise} en una instancia autoalojada, y GitLab.com añade `gitlab_orbit` (la funcionalidad Knowledge Graph de GitLab.com) tanto en Premium como en Ultimate, para un total de {stats.meta.gitlab_com} en GitLab.com Ultimate. Cada meta-herramienta agrupa operaciones relacionadas:
+Con `GITLAB_MCP_TOOL_SURFACE=meta`, el servidor expone una base de **{stats.meta.base} meta-herramientas** en lugar del catálogo individual: 29 respaldadas por el catálogo (28 despachadores de dominio de GitLab más `gitlab_server`), `gitlab_discover_project` y los cuatro flujos interactivos de creación. El nivel Premium añade 9 meta-herramientas para un total de {stats.meta.premium} y Ultimate 11 más para un total de {stats.meta.self_managed_enterprise}. Una de las nueve de Premium es `gitlab_orbit`, el Knowledge Graph de GitLab, que tiene acciones distintas en GitLab.com y en una instancia autoalojada, así que GitLab.com Ultimate también tiene {stats.meta.gitlab_com}. Cada meta-herramienta agrupa operaciones relacionadas:
 
 ```mermaid
 graph TD
@@ -290,7 +290,7 @@ Otras tres listas solo avanzan, y por otro motivo, porque GitLab rechaza `last` 
 Los documentos GraphQL que envía este servidor se comprueban contra una copia del schema de GitLab tomada de GitLab.com, que ejecuta la versión previa de la siguiente versión menor, así que esa copia va por delante de cualquier versión autoalojada:
 
 - GitLab rechaza un documento entero que nombra un campo que no tiene, así que una acción cuyo documento lee un campo reciente falla por completo en una instancia más antigua en lugar de responder con menos. La lista, la consulta y los cuatro cambios de estado de vulnerabilidades necesitan GitLab 18.10, `security_finding.list` necesita la 18.5, y las acciones de perfiles de análisis de seguridad necesitan la 18.7.
-- Un campo añadido en la versión previa pasaría esa comprobación y lo rechazaría cualquier instancia publicada, así que cada cambio se comprueba también contra una segunda copia, el schema de la versión de GitLab de la que se toman los registros REST y de tokens de grano fino del servidor (hoy la 19.6.1), y una tarea semanal comprueba los documentos contra la última imagen publicada de GitLab Enterprise Edition. Esa versión acepta también los documentos de Orbit, aunque solo GitLab.com sirve Orbit, así que las herramientas de Orbit se siguen ofreciendo solo en GitLab.com.
+- Un campo añadido en la versión previa pasaría esa comprobación y lo rechazaría cualquier instancia publicada, así que cada cambio se comprueba también contra una segunda copia, el schema de la versión de GitLab de la que se toman los registros REST y de tokens de grano fino del servidor (hoy la 19.6.1), y una tarea semanal comprueba los documentos contra la última imagen publicada de GitLab Enterprise Edition. Esa versión acepta también los documentos de Orbit. Este servidor ofrece las lecturas y las escrituras de grupo y de usuario de Orbit solo en GitLab.com, donde las ejecutan sus pruebas en vivo; GitLab también sirve las lecturas, `orbit.update` y `orbit.update_settings` en una instancia autoalojada o Dedicated cuyo servicio de Orbit está configurado y cuya licencia la hace elegible, y rechaza allí `orbit.start_trial`, porque la prueba en una instancia así es la de la propia instancia (`orbit.instance_start_trial`). Las tres escrituras de administración que GitLab sirve en una instancia autoalojada se ofrecen allí, y el schema de esa versión tiene sus mutaciones.
 - Un campo que GitLab elimina desaparece primero de GitLab.com, así que un documento puede dejar de pasar la comprobación mientras sigue funcionando en una instancia autoalojada.
 
 ### Tokens de grano fino sobre GraphQL

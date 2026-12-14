@@ -17,11 +17,13 @@ import (
 // OrbitCheck holds the Orbit output types to what GitLab.com answered the
 // requests their handlers build.
 //
-// No other oracle here says anything about them. The live API record is taken
-// from a booted self-managed GitLab, which serves no Orbit route with a
-// response entity: ee/lib/api/orbit/data.rb presents hashes that
-// ee/lib/analytics/knowledge_graph/grpc_client.rb builds by hand from gRPC
-// messages, and GitLab's generated OpenAPI document gives query, schema,
+// Every other oracle here says little about them. The live API record is taken
+// from a booted self-managed GitLab that configures no Orbit service, and the
+// record of 19.6 gives a response entity to four Orbit routes alone (GET
+// /orbit/grep, POST /orbit/context, GET /orbit/skills and
+// /orbit/skills/:name). The rest carry none, because ee/lib/api/orbit/data.rb
+// presents hashes that ee/lib/analytics/knowledge_graph/grpc_client.rb builds
+// by hand from gRPC messages, and GitLab's generated OpenAPI document gives query, schema,
 // status and tools no response schema either. So the type grain skipped every
 // one of them, some for want of a pairing and the rest for want of a schema,
 // and a key GitLab.com added or dropped reached no audit.

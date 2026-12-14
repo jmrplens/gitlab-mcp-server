@@ -179,10 +179,11 @@ func TestBuildActionCatalog_EnterpriseAndGitLabDotComGates(t *testing.T) {
 		})
 	}
 
-	// The Orbit routes and the eight group credentials inventory routes
-	// (ee/lib/api/manage/groups.rb answers not_found! unless the GitLab.com
-	// SaaS feature group_credentials_inventory is available, issue 2002) exist
-	// on GitLab.com alone.
+	// The Orbit reads, which this server serves on GitLab.com alone (issue
+	// 1225), and the eight group credentials inventory routes, which exist on
+	// GitLab.com alone (ee/lib/api/manage/groups.rb answers not_found! unless
+	// the GitLab.com SaaS feature group_credentials_inventory is available,
+	// issue 2002).
 	for _, actionID := range []actioncatalog.ActionID{
 		"orbit.status", "orbit.dsl",
 		"group.credential_list_pats", "group.credential_list_ssh_keys",
@@ -855,6 +856,133 @@ func newGitLabDotComClient(t *testing.T) *gitlabclient.Client {
 	return client
 }
 
+// mustBuildWholeCatalog builds, at Ultimate and with the MCP group, the
+// catalog of every action some instance class is served: the GitLab.com
+// build with the self-managed-only actions folded into their groups. A test
+// that holds the whole catalog to a rule reads this one, since neither class
+// is served all of it once an action is self-managed-only (issue 2083). It is
+// never served, and its handlers are not bound to a usable client: only the
+// metadata is read.
+func mustBuildWholeCatalog(t *testing.T) *actioncatalog.Catalog {
+	t.Helper()
+	dotcom := newGitLabDotComClient(t)
+	selfManagedOnly := make([]ActionSpecGroup, 0)
+	for _, group := range CollectActionSpecs(nil) {
+		kept := make([]toolutil.ActionSpec, 0)
+		for _, spec := range group.Actions {
+			if spec.SelfManagedOnly {
+				kept = append(kept, spec)
+			}
+		}
+		if len(kept) > 0 {
+			group = actioncatalog.CloneCatalogGroupSpec(group)
+			group.Actions = kept
+			selfManagedOnly = append(selfManagedOnly, group)
+		}
+	}
+	groups := filterActionSpecGroupsByTier(mergeActionSpecGroupOverrides(CollectActionSpecs(dotcom), selfManagedOnly), edition.Ultimate)
+	catalog := actioncatalog.NewCatalog()
+	for _, specGroup := range groups {
+		group, err := groupFromActionSpecGroup(specGroup)
+		if err != nil {
+			t.Fatalf("build catalog group %q: %v", specGroup.ToolName, err)
+		}
+		if err = catalog.AddGroup(group); err != nil {
+			t.Fatalf("add catalog group %q: %v", group.ToolName, err)
+		}
+	}
+	if err := catalog.AddGroup(BuildMCPActionGroup(dotcom)); err != nil {
+		t.Fatalf("add MCP action group: %v", err)
+	}
+	return catalog
+}
+
+// selfManagedOrbitWrites are the Orbit actions GitLab serves an administrator
+// of a self-managed or Dedicated instance and refuses on GitLab.com
+// (ee/app/policies/ee/global_policy.rb at v19.6.1-ee, issue 2083).
+var selfManagedOrbitWrites = []string{"orbit.exclude_group", "orbit.instance_start_trial", "orbit.unexclude_group"}
+
+// TestBuildActionCatalog_OrbitActions_FollowTheInstanceClass holds the
+// gitlab_orbit group to the instance class GitLab serves each Orbit action
+// on, at each tier: a self-managed Premium or Ultimate catalog holds the three
+// administrator writes and nothing else of Orbit, a GitLab.com one holds every
+// other Orbit action and none of the three, and a Free catalog holds none.
+func TestBuildActionCatalog_OrbitActions_FollowTheInstanceClass(t *testing.T) {
+	tests := []struct {
+		name   string
+		client *gitlabclient.Client
+		tier   edition.Tier
+		want   func(ids []string) bool
+	}{
+		{name: "self-managed free", tier: edition.Free, want: func(ids []string) bool { return len(ids) == 0 }},
+		{name: "self-managed premium", tier: edition.Premium, want: isSelfManagedOrbit},
+		{name: "self-managed ultimate", tier: edition.Ultimate, want: isSelfManagedOrbit},
+		{name: "gitlab.com free", client: newGitLabDotComClient(t), tier: edition.Free, want: func(ids []string) bool { return len(ids) == 0 }},
+		{name: "gitlab.com premium", client: newGitLabDotComClient(t), tier: edition.Premium, want: isGitLabComOrbit},
+		{name: "gitlab.com ultimate", client: newGitLabDotComClient(t), tier: edition.Ultimate, want: isGitLabComOrbit},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			catalog := mustBuildActionCatalog(t, tt.client, ActionCatalogOptions{Tier: tt.tier})
+			var ids []string
+			if group, ok := catalog.Group("gitlab_orbit"); ok {
+				for _, action := range group.ActionsInOrder() {
+					ids = append(ids, string(action.ID))
+				}
+			}
+			slices.Sort(ids)
+			if !tt.want(ids) {
+				t.Errorf("gitlab_orbit actions = %v", ids)
+			}
+		})
+	}
+}
+
+// isSelfManagedOrbit reports whether ids are exactly the self-managed Orbit
+// writes.
+func isSelfManagedOrbit(ids []string) bool {
+	return slices.Equal(ids, selfManagedOrbitWrites)
+}
+
+// isGitLabComOrbit reports whether ids are GitLab.com's eighteen Orbit
+// actions, none of them a self-managed write.
+func isGitLabComOrbit(ids []string) bool {
+	if len(ids) != 18 {
+		return false
+	}
+	for _, id := range selfManagedOrbitWrites {
+		if slices.Contains(ids, id) {
+			return false
+		}
+	}
+	return true
+}
+
+// TestServedOnInstanceClass_ReadsTheTwoFlags holds the rule the catalog and
+// the gitlab_orbit builder share to each combination of the two instance
+// class flags.
+func TestServedOnInstanceClass_ReadsTheTwoFlags(t *testing.T) {
+	tests := []struct {
+		name                     string
+		spec                     toolutil.ActionSpec
+		wantSelfManaged, wantCom bool
+	}{
+		{name: "every class", spec: toolutil.ActionSpec{}, wantSelfManaged: true, wantCom: true},
+		{name: "GitLab.com only", spec: toolutil.ActionSpec{GitLabDotComOnly: true}, wantCom: true},
+		{name: "self-managed only", spec: toolutil.ActionSpec{SelfManagedOnly: true}, wantSelfManaged: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := servedOnInstanceClass(tt.spec, false); got != tt.wantSelfManaged {
+				t.Errorf("self-managed = %t, want %t", got, tt.wantSelfManaged)
+			}
+			if got := servedOnInstanceClass(tt.spec, true); got != tt.wantCom {
+				t.Errorf("GitLab.com = %t, want %t", got, tt.wantCom)
+			}
+		})
+	}
+}
+
 // assertCatalogHasAction checks catalog has action invariants for tests.
 func assertCatalogHasAction(t *testing.T, catalog *actioncatalog.Catalog, actionID actioncatalog.ActionID) {
 	t.Helper()
@@ -985,6 +1113,11 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1148
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1613 = 1610 + orbit.instance_start_trial, orbit.exclude_group and
+	// orbit.unexclude_group (Premium), the Orbit administrator writes GitLab
+	// serves only on a self-managed or Dedicated instance
+	// (ee/app/policies/ee/global_policy.rb) and the catalog offers there since
+	// issue 2083 (SelfManagedOnly; the GitLab.com count loses them). The
 	// 1610 = 1609 + merge_request.rerequest_review (Free, client-go
 	// v3.62.0). The 1609 = 1617 - the eight group.credential_* actions of the group
 	// credentials inventory, which GitLab.com alone serves
@@ -1105,9 +1238,13 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1610
+	expectedEnterpriseDynamicCatalogActions = 1613
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1641 = 1640 + merge_request.rerequest_review (Free, client-go
+	// 1638 = 1641 - orbit.instance_start_trial, orbit.exclude_group and
+	// orbit.unexclude_group, which GitLab refuses on GitLab.com and the catalog
+	// serves only to a self-managed instance since issue 2083 (see the
+	// self-managed enterprise count). The 1641 = 1640 +
+	// merge_request.rerequest_review (Free, client-go
 	// v3.62.0). The 1640 = 1620 + the twenty admin actions of search and indexing in
 	// R-ROUTE layer S8 (see the self-managed enterprise count). The 1620 was
 	// 1583 + the thirty-seven actions of R-ROUTE layer S7 (see the
@@ -1158,7 +1295,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1641
+	expectedGitLabComEnterpriseCatalogActions = 1638
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

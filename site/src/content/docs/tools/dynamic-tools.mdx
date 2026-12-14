@@ -310,7 +310,7 @@ Some useful limits are fixed inside the server rather than configured by operato
 
 Those numbers are internal tuning constants. They are not environment variables. They exist to keep discovery predictable while still recovering from common model wording and typos, and the query cap keeps the cost of one search bounded.
 
-Find only ever offers actions this server instance can route. The catalog is built for the tier the instance is served at, with the groups only GitLab.com serves, such as Orbit, added only on GitLab.com. It is then narrowed by the actions the operator excluded, the token's scopes and read-only mode. Safe mode removes nothing: it keeps every action and turns each write into a preview.
+Find only ever offers actions this server instance can route. The catalog is built for the tier the instance is served at and for the kind of instance it is: an action this server serves only on GitLab.com, such as Orbit's reads, is added only on GitLab.com, and one GitLab offers only on a self-managed or Dedicated instance, such as Orbit's three administrator writes, is added only there. It is then narrowed by the actions the operator excluded, the token's scopes and read-only mode. Safe mode removes nothing: it keeps every action and turns each write into a preview.
 
 :::tip[Use canonical IDs]
 Aliases help find and may resolve when unambiguous, but canonical `domain.action` IDs are the stable execution contract. Execute the action ID returned by find.

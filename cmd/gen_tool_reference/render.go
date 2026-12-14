@@ -234,16 +234,40 @@ func availability(group *refGroup, lang language) []string {
 	for _, capability := range group.capabilities {
 		blocks = append(blocks, lang.capabilities[capability])
 	}
-	readOnly, readAPI := 0, 0
+	selfManaged, dotcom := countKept(group, false), countKept(group, true)
+	if selfManaged.total == 0 || dotcom.total == 0 || (selfManaged.total == total && dotcom.total == total) {
+		all := countKept(group, selfManaged.total == 0)
+		return append(blocks, fmt.Sprintf(lang.readOnlyCount, all.readOnly, all.total, all.readAPI, all.total))
+	}
+	return append(blocks, fmt.Sprintf(lang.readOnlyCountSplit,
+		selfManaged.readOnly, selfManaged.total, dotcom.readOnly, dotcom.total,
+		selfManaged.readAPI, selfManaged.total, dotcom.readAPI, dotcom.total))
+}
+
+// kept is how many of the actions one instance class serves of a group, how
+// many of them only read, and how many a read_api token is served.
+type kept struct {
+	total, readOnly, readAPI int
+}
+
+// countKept counts the group's actions some build of the instance class
+// serves (GitLab.com when dotcom is set), so a group whose classes serve
+// different actions is not counted as one set neither class serves.
+func countKept(group *refGroup, dotcom bool) kept {
+	var k kept
 	for _, action := range group.actions {
+		if (dotcom && action.selfManagedOnly) || (!dotcom && action.dotcomOnly) {
+			continue
+		}
+		k.total++
 		if action.readOnly {
-			readOnly++
+			k.readOnly++
 		}
 		if action.classic.ReachableWith(finegrained.ClassicReadAPI) {
-			readAPI++
+			k.readAPI++
 		}
 	}
-	return append(blocks, fmt.Sprintf(lang.readOnlyCount, readOnly, total, readAPI, total))
+	return k
 }
 
 // everywhere reports whether every build serves every action of the group.
@@ -279,12 +303,17 @@ func actionsIntro(group *refGroup, lang language, version string) string {
 	return text
 }
 
-// tierLabel is the tier an action is served from, with the GitLab.com mark a
-// table cell carries when no self-managed instance serves it. Both read the
-// same in every language.
+// tierLabel is the tier an action is served from, with the mark a table cell
+// carries when one instance class alone serves it: GitLab.com when no
+// self-managed instance does, and GitLab's product name Self-Managed when
+// GitLab.com does not. Both are names, which read the same in every language,
+// so the summary tables of the two languages measure the same.
 func tierLabel(action *refAction) string {
 	if action.dotcomOnly {
 		return tierNames[action.tier] + " (GitLab.com)"
+	}
+	if action.selfManagedOnly {
+		return tierNames[action.tier] + " (Self-Managed)"
 	}
 	return tierNames[action.tier]
 }
@@ -338,6 +367,9 @@ func writeAction(b *strings.Builder, action *refAction, lang language, linkTo fu
 	tier := tierNames[action.tier]
 	if action.dotcomOnly {
 		tier = fmt.Sprintf(lang.factDotcomOnly, tier)
+	}
+	if action.selfManagedOnly {
+		tier = fmt.Sprintf(lang.factSelfManagedOnly, tier)
 	}
 	facts = append(facts,
 		fmt.Sprintf(lang.factTier, tier),

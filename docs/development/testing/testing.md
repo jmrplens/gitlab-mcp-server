@@ -20,10 +20,10 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,210 |
-| Unit test functions                                   | 24,162 |
+| Total test functions                                  | 26,226 |
+| Unit test functions                                   | 24,178 |
 | E2E test functions                                    |  2,048 |
-| cmd test functions                                    |  6,367 |
+| cmd test functions                                    |  6,371 |
 | Test files (internal/)                                |    974 |
 | Test files (cmd/)                                     |    543 |
 | Test files (test/e2e/)                                |    528 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,483 | 55.3% |
+| `TestFunc_Scenario` (2-part)           | 14,485 | 55.2% |
 | `TestFunc` (no underscore)             |    963 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,764 | 41.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,778 | 41.1% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,498 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
-| Tools orchestration     |            471 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,826 |        673 | domain-specific GitLab tool handlers                                                            |
+| Core packages           |          4,499 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Tools orchestration     |            473 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
+| Tool sub-packages (205) |         12,835 |        673 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,048 |        528 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,367 |        543 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,210** |  **2,045** |                                                                                                 |
+| cmd packages            |          6,371 |        543 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,226** |  **2,045** |                                                                                                 |
 
 ### Core Packages
 
@@ -92,8 +92,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,551 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,498** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,552 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,499** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -109,7 +109,7 @@
 | search            |   200 |   100.0% |    13 |
 | packages          |   190 |    99.5% |    12 |
 | pipelines         |   186 |   100.0% |    13 |
-| orbit             |   176 |    97.7% |    21 |
+| orbit             |   185 |    97.7% |     3 |
 | commits           |   168 |    99.7% |    15 |
 | runners           |   151 |    99.8% |    22 |
 | workitems         |   149 |   100.0% |     6 |
@@ -264,7 +264,7 @@
 | mrnotes                  |         54 |          4 |   100.0% |         5 |
 | namespaces               |         52 |          2 |   100.0% |         4 |
 | notifications            |         42 |          2 |   100.0% |         6 |
-| orbit                    |        176 |         13 |    97.7% |        21 |
+| orbit                    |        185 |         13 |    97.7% |         3 |
 | organizations            |         12 |          2 |    90.6% |         8 |
 | packageformats           |         24 |          7 |    89.2% |        40 |
 | packages                 |        190 |          8 |    99.5% |        12 |
@@ -337,7 +337,7 @@
 | workitems                |        149 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,826** |    **673** |          | **1,641** |
+| **Total**                | **12,835** |    **673** |          | **1,623** |
 
 </details>
 
@@ -1020,7 +1020,7 @@ make inspector-stop # Stop Inspector and clean up temp binary
 
 ### Orbit Live Tests
 
-The fifteen `gitlab_orbit_*` tools have a separate `orbitlive`-gated live test suite at `test/e2e/orbit/live_test.go` that reaches the sources each handler reads on GitLab.com, GitLab's GraphQL API, the Orbit MCP endpoint `POST /api/v4/orbit/mcp` and the Orbit REST routes (the query and the named query, the search, the context and the skills), against a fixture-provisioned namespace. Unlike the `e2e`-tagged suite, these tests are **not** run by `make test` or any CI gate: they require a GitLab.com Personal Access Token and explicit opt-in.
+The fifteen read-only `gitlab_orbit_*` tools have a separate `orbitlive`-gated live test suite at `test/e2e/orbit/live_test.go` that reaches the sources each handler reads on GitLab.com, GitLab's GraphQL API, the Orbit MCP endpoint `POST /api/v4/orbit/mcp` and the Orbit REST routes (the query and the named query, the search, the context and the skills), against a fixture-provisioned namespace. Unlike the `e2e`-tagged suite, these tests are **not** run by `make test` or any CI gate: they require a GitLab.com Personal Access Token and explicit opt-in.
 
 The suite is organized as 19 tests. Every query but one is written in GQL, the read-only language based on openCypher 9 that GitLab.com compiles every query in since 2026-10-15 (issue 1414); the exception is a query written in the JSON DSL GitLab.com removed on 2026-10-27, sent as text to hold what the caller is told when GitLab.com refuses it. A query GitLab refuses to compile fails its subtest with GitLab's own reason, and no project, user or namespace id is written down: each is found by its path in the fixture namespace. Since Orbit's general availability on 2026-10-29, GitLab.com serves Orbit only for a top-level group with the `orbit_promo` add-on or a running Orbit trial, so a subtest GitLab.com does not serve Orbit to skips with GitLab's answer and fails on any other error ([Access since Orbit's general availability](../orbit-fixtures.md#access-since-orbits-general-availability)).
 

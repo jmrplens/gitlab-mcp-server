@@ -169,7 +169,7 @@ You operate in different modes depending on the type of plan requested. Always i
 
 **Key questions to investigate**:
 
-- Is the generated per-domain tool reference current (`make check-tool-reference`), and does every catalog group, GitLab.com-only Orbit included, have its overview in `cmd/gen_tool_reference/domains.json`?
+- Is the generated per-domain tool reference current (`make check-tool-reference`), and does every catalog group, Orbit included, have its overview in `cmd/gen_tool_reference/domains.json`?
 - Do the site pages `configuration`, `reference/environment` and `reference/cli` match the current environment variables and flags?
 - Are new capabilities reflected in the site page `capabilities/overview` and their own page under `capabilities/`?
 - Do the examples on the site pages under `examples/` still work?

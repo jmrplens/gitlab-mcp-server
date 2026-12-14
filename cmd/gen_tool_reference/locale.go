@@ -57,6 +57,9 @@ type language struct {
 	scopeJoin        string
 	capabilities     map[string]string
 	readOnlyCount    string
+	// readOnlyCountSplit is readOnlyCount for a group whose instance
+	// classes serve different actions, counted per class.
+	readOnlyCountSplit string
 
 	actionsIntro     string
 	requirementIntro string
@@ -79,7 +82,11 @@ type language struct {
 	factNoIndividual   string
 	factTier           string
 	factDotcomOnly     string
-	factBehavior       string
+	// factSelfManagedOnly is factDotcomOnly for an action no GitLab.com build
+	// serves, which GitLab offers only on a self-managed or Dedicated
+	// instance.
+	factSelfManagedOnly string
+	factBehavior        string
 
 	// factClassic is the line of the scope a classic or OAuth token needs:
 	// classicReadAPI or classicAPI, then classicGroupScopes naming the scopes
@@ -213,7 +220,8 @@ var english = language{
 	capabilities: map[string]string{
 		"elicitation": "Needs a client that supports MCP [elicitation](/gitlab-mcp-server/capabilities/elicitation/), which each action asks its questions through.",
 	},
-	readOnlyCount: "Read-only actions: %d of %d, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served %d of the %d.",
+	readOnlyCount:      "Read-only actions: %d of %d, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served %d of the %d.",
+	readOnlyCountSplit: "Read-only actions, the ones a deployment in read-only mode keeps: %d of the %d a self-managed instance serves, and %d of the %d GitLab.com serves. A token with `read_api` and not `api` is served %d of the %d on a self-managed instance, and %d of the %d on GitLab.com.",
 
 	actionsIntro:     "The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served.",
 	requirementIntro: "The token lines say what GitLab %s requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.",
@@ -230,13 +238,14 @@ var english = language{
 	yes:              "yes",
 	no:               "no",
 
-	factMeta:           "- **Meta-tool**: `%s`, action `%s`",
-	factMetaStandalone: "- **Meta-tool**: `%s`, a tool of its own",
-	factIndividual:     "- **Individual tool**: `%s`",
-	factNoIndividual:   "- **Individual tool**: none, the individual surface does not serve this action",
-	factTier:           "- **Tier**: %s",
-	factDotcomOnly:     "%s, GitLab.com only",
-	factBehavior:       "- **Behavior**: %s",
+	factMeta:            "- **Meta-tool**: `%s`, action `%s`",
+	factMetaStandalone:  "- **Meta-tool**: `%s`, a tool of its own",
+	factIndividual:      "- **Individual tool**: `%s`",
+	factNoIndividual:    "- **Individual tool**: none, the individual surface does not serve this action",
+	factTier:            "- **Tier**: %s",
+	factDotcomOnly:      "%s, GitLab.com only",
+	factSelfManagedOnly: "%s, self-managed and Dedicated only",
+	factBehavior:        "- **Behavior**: %s",
 
 	factClassic:                "- **Classic or OAuth token**: %s",
 	classicReadAPI:             "`read_api` (or `api`)",
@@ -296,7 +305,8 @@ var spanish = language{
 	capabilities: map[string]string{
 		"elicitation": "Necesita un cliente que admita la [elicitación](/gitlab-mcp-server/es/capabilities/elicitation/) de MCP, por la que cada acción hace sus preguntas.",
 	},
-	readOnlyCount: "Acciones de solo lectura: %d de %d, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven %d de las %d.",
+	readOnlyCount:      "Acciones de solo lectura: %d de %d, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven %d de las %d.",
+	readOnlyCountSplit: "Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: %d de las %d que sirve una instancia autogestionada, y %d de las %d que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven %d de las %d en una instancia autogestionada, y %d de las %d en GitLab.com.",
 
 	actionsIntro:     "La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés.",
 	requirementIntro: "Las líneas de token dicen lo que exige GitLab %s a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.",
@@ -313,13 +323,14 @@ var spanish = language{
 	yes:              "sí",
 	no:               "no",
 
-	factMeta:           "- **Meta-herramienta**: `%s`, acción `%s`",
-	factMetaStandalone: "- **Meta-herramienta**: `%s`, una herramienta propia",
-	factIndividual:     "- **Herramienta individual**: `%s`",
-	factNoIndividual:   "- **Herramienta individual**: ninguna, la superficie individual no sirve esta acción",
-	factTier:           "- **Nivel**: %s",
-	factDotcomOnly:     "%s, solo GitLab.com",
-	factBehavior:       "- **Comportamiento**: %s",
+	factMeta:            "- **Meta-herramienta**: `%s`, acción `%s`",
+	factMetaStandalone:  "- **Meta-herramienta**: `%s`, una herramienta propia",
+	factIndividual:      "- **Herramienta individual**: `%s`",
+	factNoIndividual:    "- **Herramienta individual**: ninguna, la superficie individual no sirve esta acción",
+	factTier:            "- **Nivel**: %s",
+	factDotcomOnly:      "%s, solo GitLab.com",
+	factSelfManagedOnly: "%s, solo autogestionada y Dedicated",
+	factBehavior:        "- **Comportamiento**: %s",
 
 	factClassic:                "- **Token clásico u OAuth**: %s",
 	classicReadAPI:             "`read_api` (o `api`)",

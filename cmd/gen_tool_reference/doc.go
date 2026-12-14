@@ -14,7 +14,8 @@
 // GitLab.com, at Free, Premium and Ultimate. That is what makes the tier of an
 // action, and of each of its parameters, a measurement rather than a claim:
 // an action's tier is the lowest build that serves it, and it is GitLab.com
-// only when no self-managed build does. The meta-tool and individual tool
+// only when no self-managed build does, and self-managed and Dedicated only
+// when no GitLab.com build does. The meta-tool and individual tool
 // names are held to the meta and individual surfaces as mcpsurface lists them,
 // so a page cannot name a tool no surface registers. A description is the one
 // the dynamic surface serves, its "See also" clause rewritten into canonical

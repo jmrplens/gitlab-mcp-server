@@ -98,17 +98,27 @@ const (
 // each meta-tool name to its action catalog (used for per-action output
 // schemas in llms-full.txt). Resources and ResourceTemplates hold the
 // static resources plus templates; Prompts lists the registered MCP prompts.
+//
+// GitLab.com's Enterprise surface is not a superset of a self-managed one:
+// the actions GitLab serves only on a self-managed or Dedicated instance
+// (the Orbit administrator writes, issue 2083) are absent from it.
+// IndividualSelfManagedOnly holds the self-managed individual tools GitLab.com
+// does not register, and MetaSelfManagedOnlyRoutes, per meta-tool, the
+// self-managed routes GitLab.com's catalog does not hold, so every served
+// action is described somewhere in the references.
 type llmsCatalog struct {
-	Individual              []*mcp.Tool
-	IndividualSelfManaged   []*mcp.Tool
-	MetaBase                []*mcp.Tool
-	MetaEnterprise          []*mcp.Tool
-	MetaGitLabComEnterprise []*mcp.Tool
-	Dynamic                 []*mcp.Tool
-	MetaRoutes              map[string]toolutil.ActionMap
-	Resources               []*mcp.Resource
-	ResourceTemplates       []*mcp.ResourceTemplate
-	Prompts                 []*mcp.Prompt
+	Individual                []*mcp.Tool
+	IndividualSelfManaged     []*mcp.Tool
+	IndividualSelfManagedOnly []*mcp.Tool
+	MetaBase                  []*mcp.Tool
+	MetaEnterprise            []*mcp.Tool
+	MetaGitLabComEnterprise   []*mcp.Tool
+	Dynamic                   []*mcp.Tool
+	MetaRoutes                map[string]toolutil.ActionMap
+	MetaSelfManagedOnlyRoutes map[string]toolutil.ActionMap
+	Resources                 []*mcp.Resource
+	ResourceTemplates         []*mcp.ResourceTemplate
+	Prompts                   []*mcp.Prompt
 }
 
 // Seams over os.Exit and run, so the exit code this command hands the process
@@ -210,18 +220,22 @@ func run(surface llmsSurface, checkOnly bool) error {
 	metaGitLabComEnterprise := surface.listToolsEnterprise(gitLabComClient)
 	dynamicTools := surface.dynamicTools(gitLabComClient)
 	metaCatalog := surface.actionCatalog(gitLabComClient)
+	metaRoutes := metaCatalog.ActionMaps()
+	selfManagedRoutes := surface.actionCatalog(client).ActionMaps()
 	promptList := surface.prompts(client)
 	catalog := llmsCatalog{
-		Individual:              individualGitLabCom,
-		IndividualSelfManaged:   individualSelfManaged,
-		MetaBase:                metaBase,
-		MetaEnterprise:          metaEnterprise,
-		MetaGitLabComEnterprise: metaGitLabComEnterprise,
-		Dynamic:                 dynamicTools,
-		MetaRoutes:              metaCatalog.ActionMaps(),
-		Resources:               res,
-		ResourceTemplates:       resTpl,
-		Prompts:                 promptList,
+		Individual:                individualGitLabCom,
+		IndividualSelfManaged:     individualSelfManaged,
+		IndividualSelfManagedOnly: toolsMissingFrom(individualSelfManaged, individualGitLabCom),
+		MetaBase:                  metaBase,
+		MetaEnterprise:            metaEnterprise,
+		MetaGitLabComEnterprise:   metaGitLabComEnterprise,
+		Dynamic:                   dynamicTools,
+		MetaRoutes:                metaRoutes,
+		MetaSelfManagedOnlyRoutes: routesMissingFrom(selfManagedRoutes, metaRoutes),
+		Resources:                 res,
+		ResourceTemplates:         resTpl,
+		Prompts:                   promptList,
 	}
 
 	// The reference files are rendered before llms.txt is, because llms.txt
@@ -359,7 +373,7 @@ func writeLLMSTxt(version string, catalog llmsCatalog, referenceSizeBytes map[st
 	b.WriteString("Meta-tool overview:\n\n")
 	fmt.Fprintf(&b, "When GITLAB_MCP_TOOL_SURFACE=meta, %d domain meta-tools are registered instead of\n", len(catalog.MetaBase))
 	fmt.Fprintf(&b, "up to %d individual tools. Enterprise/Premium entries register %d meta-tools on self-managed GitLab,\n", len(catalog.Individual), len(catalog.MetaEnterprise))
-	fmt.Fprintf(&b, "or %d on GitLab.com when Orbit is available. Each meta-tool groups related operations under a single\n", len(catalog.MetaGitLabComEnterprise))
+	fmt.Fprintf(&b, "and %d on GitLab.com, where gitlab_orbit holds GitLab.com's Orbit actions. Each meta-tool groups related operations under a single\n", len(catalog.MetaGitLabComEnterprise))
 	b.WriteString("tool with an \"action\" parameter. Key meta-tools:\n\n")
 	for _, t := range catalog.MetaBase {
 		desc := firstSentence(toolutil.StripMetaToolDescriptionPrefix(t.Description))
@@ -728,12 +742,10 @@ func writeLLMSMediumMetaTools(b *strings.Builder, catalog llmsCatalog) {
 		b.WriteString(firstSentence(toolutil.StripMetaToolDescriptionPrefix(tool.Description)))
 		b.WriteString("\n\n")
 		if routes, ok := catalog.MetaRoutes[tool.Name]; ok {
-			names := make([]string, 0, len(routes))
-			for action := range routes {
-				names = append(names, action)
-			}
-			sort.Strings(names)
-			fmt.Fprintf(b, "Actions (%d): %s\n\n", len(names), strings.Join(names, ", "))
+			fmt.Fprintf(b, "Actions (%d): %s\n\n", len(routes), strings.Join(sortedActionNames(routes), ", "))
+		}
+		if routes := catalog.MetaSelfManagedOnlyRoutes[tool.Name]; len(routes) > 0 {
+			fmt.Fprintf(b, "On a self-managed or Dedicated instance instead (%d): %s\n\n", len(routes), strings.Join(sortedActionNames(routes), ", "))
 		}
 	}
 }
@@ -748,6 +760,14 @@ func writeLLMSMediumIndividualTools(b *strings.Builder, catalog llmsCatalog) {
 		fmt.Fprintf(b, llmsSummaryItemFormat, tool.Name, desc)
 	}
 	b.WriteString("\n")
+	if len(catalog.IndividualSelfManagedOnly) > 0 {
+		b.WriteString("Registered on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com:\n\n")
+		for _, tool := range catalog.IndividualSelfManagedOnly {
+			desc := truncateRunes(firstSentence(tool.Description), 160)
+			fmt.Fprintf(b, llmsSummaryItemFormat, tool.Name, desc)
+		}
+		b.WriteString("\n")
+	}
 }
 
 func writeLLMSFullMetaTools(b *strings.Builder, catalog llmsCatalog) {
@@ -758,6 +778,7 @@ func writeLLMSFullMetaTools(b *strings.Builder, catalog llmsCatalog) {
 		writeLLMSFullMetaTool(b, tool, catalog.MetaRoutes)
 	}
 	writeLLMSFullEnterpriseOnlyMetaTools(b, catalog)
+	writeLLMSFullSelfManagedOnlyMetaRoutes(b, catalog)
 }
 
 func writeLLMSFullEnterpriseOnlyMetaTools(b *strings.Builder, catalog llmsCatalog) {
@@ -766,7 +787,7 @@ func writeLLMSFullEnterpriseOnlyMetaTools(b *strings.Builder, catalog llmsCatalo
 		return
 	}
 	b.WriteString("## Enterprise-Only Meta-Tools\n\n")
-	fmt.Fprintf(b, "These %d tools require GITLAB_MCP_TIER=premium or GITLAB_MCP_TIER=ultimate (or a detected Premium/Ultimate instance plan, license, namespace plan or group the token is a member of). GitLab.com-only tools, including Orbit, also require GITLAB_URL=%s.\n\n", len(enterpriseOnly), config.DefaultGitLabURL)
+	fmt.Fprintf(b, "These %d tools require GITLAB_MCP_TIER=premium or GITLAB_MCP_TIER=ultimate (or a detected Premium/Ultimate instance plan, license, namespace plan or group the token is a member of). Actions served only on GitLab.com, Orbit's reads and its group and user writes among them, also require GITLAB_URL=%s, and Orbit's administrator writes are served only on a self-managed or Dedicated instance.\n\n", len(enterpriseOnly), config.DefaultGitLabURL)
 	for _, tool := range enterpriseOnly {
 		writeLLMSFullMetaTool(b, tool, catalog.MetaRoutes)
 	}
@@ -784,6 +805,73 @@ func enterpriseOnlyMetaTools(baseTools, gitLabComTools []*mcp.Tool) []*mcp.Tool 
 		}
 	}
 	return enterpriseOnly
+}
+
+// toolsMissingFrom returns the tools of from whose names other does not hold,
+// in from's order.
+func toolsMissingFrom(from, other []*mcp.Tool) []*mcp.Tool {
+	names := make(map[string]bool, len(other))
+	for _, tool := range other {
+		names[tool.Name] = true
+	}
+	var missing []*mcp.Tool
+	for _, tool := range from {
+		if !names[tool.Name] {
+			missing = append(missing, tool)
+		}
+	}
+	return missing
+}
+
+// routesMissingFrom returns, per meta-tool, the routes of from that other
+// does not hold under the same meta-tool, leaving out a meta-tool with none.
+func routesMissingFrom(from, other map[string]toolutil.ActionMap) map[string]toolutil.ActionMap {
+	missing := make(map[string]toolutil.ActionMap)
+	for tool, routes := range from {
+		for action, route := range routes {
+			if _, held := other[tool][action]; held {
+				continue
+			}
+			if missing[tool] == nil {
+				missing[tool] = make(toolutil.ActionMap)
+			}
+			missing[tool][action] = route
+		}
+	}
+	return missing
+}
+
+// sortedActionNames returns the action names of routes in order.
+func sortedActionNames(routes toolutil.ActionMap) []string {
+	names := make([]string, 0, len(routes))
+	for action := range routes {
+		names = append(names, action)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// writeLLMSFullSelfManagedOnlyMetaRoutes lists, per meta-tool, the actions a
+// self-managed or Dedicated Enterprise instance routes and GitLab.com does not,
+// with their output schemas, since every other section reads GitLab.com's
+// surface.
+func writeLLMSFullSelfManagedOnlyMetaRoutes(b *strings.Builder, catalog llmsCatalog) {
+	if len(catalog.MetaSelfManagedOnlyRoutes) == 0 {
+		return
+	}
+	toolNames := make([]string, 0, len(catalog.MetaSelfManagedOnlyRoutes))
+	for tool := range catalog.MetaSelfManagedOnlyRoutes {
+		toolNames = append(toolNames, tool)
+	}
+	sort.Strings(toolNames)
+	b.WriteString("## Self-Managed-Only Meta-Tool Actions\n\n")
+	b.WriteString("These actions are routed on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com, whose surface the sections above describe.\n\n")
+	for _, tool := range toolNames {
+		routes := catalog.MetaSelfManagedOnlyRoutes[tool]
+		fmt.Fprintf(b, "### %s on a self-managed instance\n\n", tool)
+		fmt.Fprintf(b, "Actions (%d): %s\n\n", len(routes), strings.Join(sortedActionNames(routes), ", "))
+		writeActionOutputSchemas(b, tool, routes)
+	}
 }
 
 func writeLLMSFullMetaTool(b *strings.Builder, tool *mcp.Tool, routesByTool map[string]toolutil.ActionMap) {
@@ -808,6 +896,13 @@ func writeLLMSFullIndividualTools(b *strings.Builder, catalog llmsCatalog) {
 		domainTools := groupByDomain(catalog.Individual)[domain]
 		fmt.Fprintf(b, "### %s (%d %s)\n\n", domain, len(domainTools), pluralizeTools(len(domainTools)))
 		for _, tool := range domainTools {
+			writeLLMSFullIndividualTool(b, tool)
+		}
+	}
+	if n := len(catalog.IndividualSelfManagedOnly); n > 0 {
+		fmt.Fprintf(b, "### Self-managed only (%d %s)\n\n", n, pluralizeTools(n))
+		b.WriteString("Registered on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com.\n\n")
+		for _, tool := range catalog.IndividualSelfManagedOnly {
 			writeLLMSFullIndividualTool(b, tool)
 		}
 	}

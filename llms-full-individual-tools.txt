@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.9.0 | up to 1637 tools | 34 base meta-tools; 53 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.9.0 | up to 1634 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1637 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1606.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1634 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1609.
 Grouped by domain:
 
 ### access (8 tools)
@@ -14272,7 +14272,7 @@ Update the authenticated user's notification settings for a project. Returns: th
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
-### orbit (21 tools)
+### orbit (18 tools)
 
 #### gitlab_orbit_command_list
 
@@ -14307,17 +14307,6 @@ Read the GitLab Orbit (Knowledge Graph) query language GitLab.com compiles queri
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-#### gitlab_orbit_exclude_group
-
-Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. orbit.unexclude_group lifts the exclusion.
-
-**Parameters:**
-
-- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `group_path` (string) (required): Full path of the top-level group to exclude from Orbit automatic indexing, for example gitlab-org
-
-Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
-
 #### gitlab_orbit_graph_status
 
 Inspect GitLab Orbit (Knowledge Graph) indexing status for one group or project, by namespace_id, project_id or full_path: whether Orbit is on, the indexing state of each area, the project counts and the indexed items of each domain, and for a top-level group its Orbit access and trial, which decide whether GitLab.com serves the index at all.
@@ -14347,16 +14336,6 @@ Search what one group or project holds through GitLab Orbit (Knowledge Graph): w
 - `search` (string) (required): What to search for, 2 to 256 bytes once trimmed
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
-
-#### gitlab_orbit_instance_start_trial
-
-Start a self-managed or Dedicated instance's GitLab Orbit (Knowledge Graph) trial. GitLab serves this mutation from GitLab.com's API, so it is offered only against GitLab.com, not a self-managed instance's own API. Beyond the destructive-action confirmation it takes no parameters, is metered in Orbit credits, and needs an administrator; on GitLab.com a group starts its own trial with orbit.start_trial.
-
-**Parameters:**
-
-- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-
-Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 #### gitlab_orbit_named_query
 
@@ -14462,17 +14441,6 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 List the tools GitLab's Orbit (Knowledge Graph) MCP endpoint serves and the input schema of each: list_commands and invoke_command, whose commands orbit.command_list describes with the action of this server that runs each.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
-
-#### gitlab_orbit_unexclude_group
-
-Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It resumes Orbit indexing of the whole group, which draws its Orbit credits, so it is confirmed first, and needs an administrator. orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.
-
-**Parameters:**
-
-- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `group_path` (string) (required): Full path of the top-level group to lift the Orbit exclusion from, for example gitlab-org
-
-Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_orbit_update
 
@@ -22676,6 +22644,41 @@ Update a work item saved view by numeric ID. Returns: the updated view with id, 
 - `name` (string): New name for the saved view
 - `saved_view_id` (integer) (required): Numeric ID of the saved view to update
 - `sort` (string): New sort order, a WorkItemSort enum value such as CREATED_DESC or TITLE_ASC
+
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
+
+### Self-managed only (3 tools)
+
+Registered on a self-managed or Dedicated Enterprise/Premium instance and not on GitLab.com.
+
+#### gitlab_orbit_exclude_group
+
+Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `group_path` (string) (required): Full path of the top-level group to exclude from Orbit automatic indexing, for example gitlab-org
+
+Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
+
+#### gitlab_orbit_instance_start_trial
+
+Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first.
+
+**Parameters:**
+
+- `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+
+Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
+
+#### gitlab_orbit_unexclude_group
+
+Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) indexing on the self-managed or Dedicated instance by group_path.
+
+**Parameters:**
+
+- `group_path` (string) (required): Full path of the top-level group to lift the Orbit exclusion from, for example gitlab-org
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 

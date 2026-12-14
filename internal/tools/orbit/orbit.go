@@ -793,9 +793,11 @@ func responseFormatName(format *gl.OrbitResponseFormatValue) string {
 }
 
 // orbitUnavailableHint follows an Orbit answer that is a refusal or that
-// carries nothing: GitLab answers Orbit only on GitLab.com, and since its
-// general availability only for a top-level group that holds Orbit access.
-const orbitUnavailableHint = "Orbit is served on GitLab.com only, to a token that can read a top-level group with Orbit access and Orbit turned on; check the group's Orbit settings and access"
+// carries nothing. It is answered on GitLab.com, the one instance class this
+// server offers these actions on (see [ActionSpecs]), where GitLab since its
+// general availability serves Orbit only for a top-level group that holds
+// Orbit access.
+const orbitUnavailableHint = "GitLab.com serves Orbit only to a token that can read a top-level group with Orbit access and Orbit turned on; check the group's Orbit settings and access"
 
 // wrapOrbitErr classifies an HTTP error from the Orbit API and
 // attaches a domain-specific actionable hint. A 404 and a permission refusal

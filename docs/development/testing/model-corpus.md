@@ -25,8 +25,8 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1605 |
-| Catalog domains named  |    42 of 48 |
+| Catalog actions named  | 313 of 1608 |
+| Catalog domains named  |    42 of 49 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
 

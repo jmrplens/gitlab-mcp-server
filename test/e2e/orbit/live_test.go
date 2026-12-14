@@ -147,8 +147,9 @@ import (
 
 // liveGitLabComURL is the base URL for the real GitLab.com REST API
 // exercised by every handler test in this file. Pinned to gitlab.com
-// (no override) because the Orbit Knowledge Graph API is currently a
-// GitLab.com-only experimental surface.
+// (no override) because GitLab.com is where this server serves the Orbit
+// reads: a self-managed instance serves the Knowledge Graph API only once its
+// Orbit service is configured, and this server offers one none of them.
 const liveGitLabComURL = "https://gitlab.com"
 
 // queryCommand is the Orbit command a graph query runs as, whose description

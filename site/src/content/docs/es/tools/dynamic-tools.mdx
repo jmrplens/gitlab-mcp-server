@@ -310,7 +310,7 @@ Algunos límites útiles están fijados dentro del servidor en vez de configurar
 
 Estos números son constantes internas de ajuste. No son variables de entorno. Existen para mantener el descubrimiento predecible sin perder recuperación ante redacciones y errores tipográficos comunes de los modelos, y el tope de la consulta mantiene acotado el coste de una búsqueda.
 
-Find solo ofrece acciones que esta instancia del servidor puede enrutar. El catálogo se construye para el tier con el que se sirve la instancia, y los grupos que solo sirve GitLab.com, como Orbit, solo se añaden en GitLab.com. Después se recorta con las acciones que el operador excluyó, los scopes del token y el modo de solo lectura. Safe mode no elimina nada: conserva todas las acciones y convierte cada escritura en una previsualización.
+Find solo ofrece acciones que esta instancia del servidor puede enrutar. El catálogo se construye para el tier con el que se sirve la instancia y para el tipo de instancia que es: una acción que este servidor sirve solo en GitLab.com, como las lecturas de Orbit, solo se añade en GitLab.com, y una que GitLab ofrece solo en una instancia autogestionada o Dedicated, como las tres escrituras de administración de Orbit, solo se añade allí. Después se recorta con las acciones que el operador excluyó, los scopes del token y el modo de solo lectura. Safe mode no elimina nada: conserva todas las acciones y convierte cada escritura en una previsualización.
 
 :::tip[Usa IDs canónicos]
 Los alias ayudan en la búsqueda y pueden resolverse si no son ambiguos, pero los IDs canónicos `domain.action` son el contrato estable de ejecución. Ejecuta el ID de acción devuelto por find.

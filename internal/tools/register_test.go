@@ -358,7 +358,11 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
-		// 1606 = 1605 + merge_request.rerequest_review (Free, client-go
+		// 1609 = 1606 + orbit.instance_start_trial, orbit.exclude_group and
+		// orbit.unexclude_group (Premium), the Orbit administrator writes GitLab
+		// serves only on a self-managed or Dedicated instance and the catalog
+		// offers there since issue 2083 (SelfManagedOnly). The 1606 = 1605 +
+		// merge_request.rerequest_review (Free, client-go
 		// v3.62.0). The 1605 = 1613 - the eight group.credential_* tools of the group
 		// credentials inventory, which GitLab.com alone serves and the catalog
 		// withholds from a self-managed instance since issue 2002
@@ -421,7 +425,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1606
+		const expectedTools = 1609
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -486,7 +490,9 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 }
 
 // TestRegisterAll_OrbitToolsRequireGitLabDotComEnterprise verifies that the
-// global catalog advertises Orbit only for GitLab.com with enterprise enabled.
+// global catalog advertises the Orbit reads only for GitLab.com with
+// enterprise enabled; a self-managed enterprise client is served the three
+// administrator writes instead, which gitlab_orbit_status is not one of.
 func TestRegisterAll_OrbitToolsRequireGitLabDotComEnterprise(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -565,16 +571,20 @@ func TestMetaSurface_WidensWithTheTier(t *testing.T) {
 	}
 }
 
-// TestMetaSurface_OrbitMetaToolRequiresGitLabDotComEnterprise verifies that
-// the GitLab.com-only Orbit meta-tool also requires the Enterprise catalog.
-func TestMetaSurface_OrbitMetaToolRequiresGitLabDotComEnterprise(t *testing.T) {
+// TestMetaSurface_OrbitMetaToolRequiresEnterprise verifies that the Orbit
+// meta-tool requires the Enterprise catalog on either instance class: on
+// GitLab.com it carries the Knowledge Graph actions, and on a self-managed
+// instance the three administrator writes GitLab serves there (issue 2083),
+// which TestBuildActionCatalog_OrbitActions_FollowTheInstanceClass names.
+func TestMetaSurface_OrbitMetaToolRequiresEnterprise(t *testing.T) {
 	tests := []struct {
 		name       string
 		gitlabURL  string
 		enterprise bool
 		wantOrbit  bool
 	}{
-		{name: "self-managed enterprise", gitlabURL: "https://gitlab.example.com", enterprise: true},
+		{name: "self-managed base", gitlabURL: "https://gitlab.example.com", enterprise: false},
+		{name: "self-managed enterprise", gitlabURL: "https://gitlab.example.com", enterprise: true, wantOrbit: true},
 		{name: "gitlab.com base", gitlabURL: "https://gitlab.com", enterprise: false},
 		{name: "gitlab.com enterprise", gitlabURL: "https://gitlab.com", enterprise: true, wantOrbit: true},
 	}
@@ -723,6 +733,9 @@ func TestMetaSurface_ToolNames(t *testing.T) {
 		"gitlab_merge_train":           true,
 		"gitlab_model_registry":        true,
 		"gitlab_mr_review":             true,
+		// The three Orbit administrator writes a self-managed instance is
+		// served since issue 2083.
+		"gitlab_orbit":                 true,
 		"gitlab_package":               true,
 		"gitlab_pipeline":              true,
 		"gitlab_project":               true,
@@ -1676,11 +1689,6 @@ var knownRouteDestructiveExceptions = map[string]struct{}{
 	// confirmed though its verb is update. See orbitMutateSpec in
 	// internal/tools/orbit/action_specs.go.
 	"orbit.update": {},
-	// orbit.unexclude_group lifts a group's exclusion from Orbit automatic
-	// indexing, which resumes indexing the whole group and draws on its Orbit
-	// credits, so it is confirmed though its verb (unexclude) is not destructive.
-	// See orbitMutateSpec in internal/tools/orbit/action_specs.go.
-	"orbit.unexclude_group": {},
 	// group.group_member_state_update with state=awaiting holds every
 	// membership of a user in the top-level group's hierarchy, which takes the
 	// user's access to all of it away in one call, the effect users.block and
@@ -1730,7 +1738,7 @@ func TestDestructiveRoutes_NameHeuristic_ClassifiesActions(t *testing.T) {
 	}
 
 	var allRoutes []routeEntry
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	for _, action := range catalog.Actions() {
 		allRoutes = append(allRoutes, routeEntry{
 			id:          string(action.ID),
@@ -1809,7 +1817,7 @@ func TestDestructiveRoutes_NameHeuristic_ClassifiesActions(t *testing.T) {
 // beside a non-destructive one of the same name says either classification is
 // acceptable. Both read as a decision somebody verified, so neither is kept.
 func TestDestructiveRoutes_KnownExceptions_NameOnlyDestructiveActions(t *testing.T) {
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	destructive := map[string]bool{}
 	for _, action := range catalog.Actions() {
 		if action.Route.Destructive {
@@ -2376,7 +2384,7 @@ func quickActionExceptions() []quickActionException {
 // leaves a declaration that excuses nothing, and that fails here rather than
 // staying behind as a reason nobody can check.
 func TestQuickActionGuard_DeclaredExceptions_DescribeTheCatalog(t *testing.T) {
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	destructive := map[string]bool{}
 	for _, action := range catalog.Actions() {
 		destructive[string(action.ID)] = action.Route.Destructive
@@ -2437,7 +2445,7 @@ func inAnyEffectClass(id, action string) bool {
 // destructive, which project.transfer was and group.transfer was not, and it
 // had no word for a rotation at all.
 func TestDestructiveRoutes_EffectClasses_AgreeOnConfirmation(t *testing.T) {
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	classes := effectClasses()
 
 	t.Run("by name", func(t *testing.T) { assertEffectClassesByName(t, catalog, classes) })
@@ -2736,7 +2744,7 @@ func assertEffectDeclarationsDescribeTheCatalog(t *testing.T, catalog *actioncat
 // confirmation, on a spec and a route that both carry the bit and a tool
 // that carries destructiveHint.
 func TestDestructiveRoutes_ClassifiedByEffect_SayThatTheyAsk(t *testing.T) {
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	ids := []string{
 		"issue.move", "project.label_promote", "merge_train.add", "project.archive", "group.archive",
 		"pipeline.schedule_take_ownership", "pipeline.schedule_edit_variable", "user.todo_mark_all_done",
@@ -2778,7 +2786,7 @@ func TestDestructiveRoutes_ClassifiedByEffect_SayThatTheyAsk(t *testing.T) {
 // not drop below a known minimum. This prevents accidental mass
 // reclassification of destructive actions to non-destructive.
 func TestDestructiveRoutes_MinimumInventory_PreventsMassReclassification(t *testing.T) {
-	catalog := mustBuildActionCatalog(t, newGitLabDotComClient(t), ActionCatalogOptions{Enterprise: true, IncludeMCP: true})
+	catalog := mustBuildWholeCatalog(t)
 	uniqueActions := make(map[string]bool)
 	for _, action := range catalog.Actions() {
 		if action.Route.Destructive {
@@ -2788,7 +2796,8 @@ func TestDestructiveRoutes_MinimumInventory_PreventsMassReclassification(t *test
 
 	// Current baseline: update this number when intentionally adding/removing
 	// destructive routes. This number represents the minimum expected count in
-	// the canonical action catalog, including GitLab.com Enterprise actions.
+	// the canonical action catalog, including the Enterprise actions of
+	// GitLab.com and those of a self-managed instance alone.
 	const minExpectedDestructiveRoutes = 232
 
 	total := len(uniqueActions)

@@ -20,8 +20,10 @@ var auditPatterns = []string{"./internal/..."}
 // catalogActions is every action this repository publishes: the catalog at
 // Ultimate for a self-managed instance and for GitLab.com, with the standalone
 // surface actions. A tier below Ultimate only removes actions, so auditing
-// Ultimate audits all of them, and the GitLab.com build is what holds Orbit's
-// six. Building it registers routes and schemas from the specs compiled into
+// Ultimate audits all of them. The GitLab.com build holds GitLab.com's
+// eighteen Orbit actions and the self-managed build the three Orbit
+// administrator writes, so the union audits the Orbit actions of both instance
+// classes. Building it registers routes and schemas from the specs compiled into
 // this binary and never calls GitLab, so the audit needs no instance, no token
 // and no network.
 var catalogActions actionSource = actionrequests.Catalog

@@ -6,10 +6,10 @@
 //
 // It exists because the six Orbit actions of its first recording were outside
 // every oracle the 1:1 audit reads. The live API record (cmd/internal/apilive)
-// is taken from a booted self-managed GitLab, and no self-managed instance
-// serves Orbit; of the routes it does list, the record of 19.6 gives an entity
-// to four (the search, the context and two skill routes, which later actions
-// read), and the query and the MCP endpoint carry none, because
+// is taken from a booted self-managed GitLab, which configures no Orbit
+// service and so serves no Orbit answer; of the routes it does list, the
+// record of 19.6 gives an entity to four (the search, the context and two
+// skill routes, which later actions read), and the query and the MCP endpoint carry none, because
 // ee/lib/api/orbit/data.rb presents hashes that
 // ee/lib/analytics/knowledge_graph/grpc_client.rb builds by hand from gRPC
 // messages. GitLab's generated OpenAPI document gives no 200 schema for them

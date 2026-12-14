@@ -214,23 +214,51 @@ func TestRun_ASchemaOfItsOwn_AsksNoRelease(t *testing.T) {
 	}
 }
 
-// TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_StayGitLabDotComOnly
+// orbitSelfManagedMutations are the root fields of the three Orbit writes a
+// self-managed instance is served (issue 2083), by the action that sends each.
+var orbitSelfManagedMutations = map[string]string{
+	"instance_start_trial": "orbitInstanceStartTrial",
+	"exclude_group":        "orbitExcludedGroupCreate",
+	"unexclude_group":      "orbitExcludedGroupDestroy",
+}
+
+// TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_FollowTheInstanceClass
 // holds what the empty table says to the catalog: the 19.6 release schema
-// accepts the Orbit documents, which no longer need a declaration, and the
-// Orbit actions are still declared GitLabDotComOnly, because a schema carrying
-// the fields is not an instance serving the Knowledge Graph.
-func TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_StayGitLabDotComOnly(t *testing.T) {
+// accepts the Orbit documents, which no longer need a declaration. Every
+// Orbit action but the three administrator writes is still declared
+// GitLabDotComOnly, because a schema carrying the fields is not an instance
+// serving the Knowledge Graph. The three are SelfManagedOnly, the instance
+// class GitLab serves them on, and the release a self-managed instance runs
+// carries each one's mutation, so the pass that accepts their documents is
+// the one that judges what such an instance is sent.
+func TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_FollowTheInstanceClass(t *testing.T) {
 	if declared := releaseDeclarations(); len(declared) != 0 {
 		t.Errorf("releaseDeclarations() = %d entries, want none: the release pin accepts every document", len(declared))
 	}
 	specs := orbit.ActionSpecs(nil)
 	if len(specs) == 0 {
-		t.Fatal("orbit.ActionSpecs() returned nothing to hold to GitLab.com")
+		t.Fatal("orbit.ActionSpecs() returned nothing to hold to an instance class")
 	}
+	release := cmdutil.Must(graphqlschema.ReleaseSchema())
+	selfManaged := 0
 	for _, spec := range specs {
-		if !spec.GitLabDotComOnly {
-			t.Errorf("orbit.%s is not GitLabDotComOnly", spec.Name)
+		field, wantSelfManaged := orbitSelfManagedMutations[spec.Name]
+		if spec.GitLabDotComOnly == spec.SelfManagedOnly {
+			t.Errorf("orbit.%s: GitLabDotComOnly = %t and SelfManagedOnly = %t, want exactly one", spec.Name, spec.GitLabDotComOnly, spec.SelfManagedOnly)
 		}
+		if spec.SelfManagedOnly != wantSelfManaged {
+			t.Errorf("orbit.%s: SelfManagedOnly = %t, want %t", spec.Name, spec.SelfManagedOnly, wantSelfManaged)
+		}
+		if !wantSelfManaged {
+			continue
+		}
+		selfManaged++
+		if release.Mutation == nil || release.Mutation.Fields.ForName(field) == nil {
+			t.Errorf("orbit.%s sends Mutation.%s, which the release schema does not carry", spec.Name, field)
+		}
+	}
+	if selfManaged != len(orbitSelfManagedMutations) {
+		t.Errorf("orbit.ActionSpecs() holds %d of the %d self-managed writes", selfManaged, len(orbitSelfManagedMutations))
 	}
 }
 

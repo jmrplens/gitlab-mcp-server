@@ -4,11 +4,13 @@
 // Command gen_orbit_record records what GitLab.com's Orbit routes answer and
 // commits the key tree of each answer to docs/development/orbit-responses.json.
 //
-// The first six Orbit actions were outside every oracle the 1:1 audit reads: no
-// self-managed GitLab serves Orbit, so the live API record has nothing to say
-// about them, and GitLab's generated OpenAPI document gives their routes no
-// response schema. A recorded answer is the one oracle that covers all six
-// output types, so this command makes one, through the handlers themselves.
+// The first six Orbit actions were outside every oracle the 1:1 audit reads:
+// the booted instance the live API record comes from configures no Orbit
+// service, which a self-managed GitLab needs before it serves Orbit, so the
+// record has nothing to say about them, and GitLab's generated OpenAPI
+// document gives their routes no response schema. A recorded answer is the
+// one oracle that covers all six output types, so this command makes one,
+// through the handlers themselves.
 // The nine read actions issues 1209, 1586 and 1587 added are among its calls
 // since issue 2019, so a recording reads every read-only Orbit action and none
 // of the six mutations.

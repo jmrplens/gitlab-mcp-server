@@ -479,7 +479,7 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{
 		Shape:    "/orbit/...",
 		Category: categoryUndocumentedAPI,
-		Reason: "the Knowledge Graph API is beta and GitLab.com only. doc/api/orbit.md at the release the documentation " +
+		Reason: "the Knowledge Graph API is beta, and this server sends its routes to GitLab.com only. doc/api/orbit.md at the release the documentation " +
 			"record reads lists the query, named query, grep, context and skill routes, and not POST /orbit/mcp, GitLab's " +
 			"own MCP endpoint, which orbit.tools, orbit.dsl, orbit.command_list, orbit.response_format and the llm format " +
 			"of orbit.schema send their JSON-RPC requests to. What the fifteen read-only Orbit actions are answered is held " +

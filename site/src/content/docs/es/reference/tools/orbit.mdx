@@ -1,6 +1,6 @@
 ---
 title: "Grafo de conocimiento Orbit"
-description: "Consultas de solo lectura contra Orbit, el grafo de conocimiento experimental de GitLab.com."
+description: "Consultas contra Orbit, el grafo de conocimiento experimental de GitLab, en GitLab.com, y las escrituras que lo gestionan allí y en una instancia autogestionada."
 sidebar:
   order: 20
 tableOfContents:
@@ -9,7 +9,9 @@ tableOfContents:
 
 {/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
 
-Orbit es el grafo de conocimiento experimental de GitLab.com sobre el código y los datos de los proyectos. Sus quince acciones solo se sirven a una sesión conectada a GitLab.com con Premium o Ultimate, y todas leen: `orbit.status` comprueba el servicio, `orbit.schema` describe el grafo, `orbit.dsl` sirve el lenguaje de consulta, `orbit.query` ejecuta una consulta y `orbit.named_query` una de las consultas con nombre de GitLab, `orbit.grep` busca en un grupo o proyecto, `orbit.context` resuelve una referencia a su resumen, `orbit.graph_status` informa de la indexación de un espacio de nombres o de un proyecto, y `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` y las tres lecturas de skills describen lo que sirve Orbit. GitLab.com solo sirve el índice de un grupo y sus consultas bajo el acceso a Orbit del grupo de nivel superior. La [página de Orbit](/gitlab-mcp-server/es/tools/orbit/) explica el flujo de trabajo.
+Orbit es el grafo de conocimiento experimental de GitLab sobre el código y los datos de los proyectos. A una sesión conectada a GitLab.com con Premium o Ultimate se le sirven dieciocho acciones. Quince de ellas leen: `orbit.status` comprueba el servicio, `orbit.schema` describe el grafo, `orbit.dsl` sirve el lenguaje de consulta, `orbit.query` ejecuta una consulta y `orbit.named_query` una de las consultas con nombre de GitLab, `orbit.grep` busca en un grupo o proyecto, `orbit.context` resuelve una referencia a su resumen, `orbit.graph_status` informa de la indexación de un espacio de nombres o de un proyecto, y `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` y las tres lecturas de skills describen lo que sirve Orbit. Tres de ellas escriben: `orbit.update` activa o desactiva Orbit en un grupo de nivel superior, `orbit.start_trial` inicia la prueba de un grupo y `orbit.update_settings` cambia los ajustes de agente del usuario del token. GitLab.com solo sirve el índice de un grupo y sus consultas bajo el acceso a Orbit del grupo de nivel superior.
+
+A una sesión conectada a una instancia autogestionada o Dedicated con Premium o Ultimate se le sirven las tres escrituras de administración que GitLab ofrece allí y rechaza en GitLab.com: `orbit.instance_start_trial` inicia la prueba de la instancia, y `orbit.exclude_group` y `orbit.unexclude_group` excluyen un grupo de nivel superior de la indexación de la instancia y levantan la exclusión. GitLab las ofrece a un administrador de una instancia cuyo servicio Orbit está configurado y cuya licencia la hace elegible. La [página de Orbit](/gitlab-mcp-server/es/tools/orbit/) explica el flujo de trabajo.
 
 ## Preguntas de ejemplo
 
@@ -19,6 +21,7 @@ Orbit es el grafo de conocimiento experimental de GitLab.com sobre el código y 
 - "Busca en gitlab-org/gitlab los merge requests sobre límites de peticiones"
 - "Resume este merge request con sus archivos cambiados y sus jobs fallidos"
 - "Ejecuta la plantilla de consulta recent_merges"
+- "Excluye el grupo archive de la indexación de Orbit en nuestra instancia"
 
 ## Cómo llamarlo
 
@@ -31,38 +34,38 @@ Orbit es el grafo de conocimiento experimental de GitLab.com sobre el código y 
 Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 21:
 
 - **Free**: 0
-- **Premium**: 0 en una instancia autogestionada, 21 en GitLab.com
-- **Ultimate**: 0 en una instancia autogestionada, 21 en GitLab.com
+- **Premium**: 3 en una instancia autogestionada, 18 en GitLab.com
+- **Ultimate**: 3 en una instancia autogestionada, 18 en GitLab.com
 
-Acciones de solo lectura: 15 de 21, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 15 de las 21.
+Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: 0 de las 3 que sirve una instancia autogestionada, y 15 de las 18 que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven 0 de las 3 en una instancia autogestionada, y 15 de las 18 en GitLab.com.
 
 ## Acciones
 
 La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
-| Acción                                                     | Individual                          |
-| ---------------------------------------------------------- | ----------------------------------- |
-| [`orbit.command_list`](#orbitcommand_list)                 | `gitlab_orbit_command_list`         |
-| [`orbit.context`](#orbitcontext)                           | `gitlab_orbit_context`              |
-| [`orbit.dsl`](#orbitdsl)                                   | `gitlab_orbit_dsl`                  |
-| [`orbit.exclude_group`](#orbitexclude_group)               | `gitlab_orbit_exclude_group`        |
-| [`orbit.graph_status`](#orbitgraph_status)                 | `gitlab_orbit_graph_status`         |
-| [`orbit.grep`](#orbitgrep)                                 | `gitlab_orbit_grep`                 |
-| [`orbit.instance_start_trial`](#orbitinstance_start_trial) | `gitlab_orbit_instance_start_trial` |
-| [`orbit.named_query`](#orbitnamed_query)                   | `gitlab_orbit_named_query`          |
-| [`orbit.query`](#orbitquery)                               | `gitlab_orbit_query`                |
-| [`orbit.query_templates`](#orbitquery_templates)           | `gitlab_orbit_query_templates`      |
-| [`orbit.response_format`](#orbitresponse_format)           | `gitlab_orbit_response_format`      |
-| [`orbit.schema`](#orbitschema)                             | `gitlab_orbit_schema`               |
-| [`orbit.skill_file`](#orbitskill_file)                     | `gitlab_orbit_skill_file`           |
-| [`orbit.skill_get`](#orbitskill_get)                       | `gitlab_orbit_skill_get`            |
-| [`orbit.skill_list`](#orbitskill_list)                     | `gitlab_orbit_skill_list`           |
-| [`orbit.start_trial`](#orbitstart_trial)                   | `gitlab_orbit_start_trial`          |
-| [`orbit.status`](#orbitstatus)                             | `gitlab_orbit_status`               |
-| [`orbit.tools`](#orbittools)                               | `gitlab_orbit_tools`                |
-| [`orbit.unexclude_group`](#orbitunexclude_group)           | `gitlab_orbit_unexclude_group`      |
-| [`orbit.update`](#orbitupdate)                             | `gitlab_orbit_update`               |
-| [`orbit.update_settings`](#orbitupdate_settings)           | `gitlab_orbit_update_settings`      |
+| Acción                                                     | Nivel                  | Individual                          |
+| ---------------------------------------------------------- | ---------------------- | ----------------------------------- |
+| [`orbit.command_list`](#orbitcommand_list)                 | Premium (GitLab.com)   | `gitlab_orbit_command_list`         |
+| [`orbit.context`](#orbitcontext)                           | Premium (GitLab.com)   | `gitlab_orbit_context`              |
+| [`orbit.dsl`](#orbitdsl)                                   | Premium (GitLab.com)   | `gitlab_orbit_dsl`                  |
+| [`orbit.exclude_group`](#orbitexclude_group)               | Premium (Self-Managed) | `gitlab_orbit_exclude_group`        |
+| [`orbit.graph_status`](#orbitgraph_status)                 | Premium (GitLab.com)   | `gitlab_orbit_graph_status`         |
+| [`orbit.grep`](#orbitgrep)                                 | Premium (GitLab.com)   | `gitlab_orbit_grep`                 |
+| [`orbit.instance_start_trial`](#orbitinstance_start_trial) | Premium (Self-Managed) | `gitlab_orbit_instance_start_trial` |
+| [`orbit.named_query`](#orbitnamed_query)                   | Premium (GitLab.com)   | `gitlab_orbit_named_query`          |
+| [`orbit.query`](#orbitquery)                               | Premium (GitLab.com)   | `gitlab_orbit_query`                |
+| [`orbit.query_templates`](#orbitquery_templates)           | Premium (GitLab.com)   | `gitlab_orbit_query_templates`      |
+| [`orbit.response_format`](#orbitresponse_format)           | Premium (GitLab.com)   | `gitlab_orbit_response_format`      |
+| [`orbit.schema`](#orbitschema)                             | Premium (GitLab.com)   | `gitlab_orbit_schema`               |
+| [`orbit.skill_file`](#orbitskill_file)                     | Premium (GitLab.com)   | `gitlab_orbit_skill_file`           |
+| [`orbit.skill_get`](#orbitskill_get)                       | Premium (GitLab.com)   | `gitlab_orbit_skill_get`            |
+| [`orbit.skill_list`](#orbitskill_list)                     | Premium (GitLab.com)   | `gitlab_orbit_skill_list`           |
+| [`orbit.start_trial`](#orbitstart_trial)                   | Premium (GitLab.com)   | `gitlab_orbit_start_trial`          |
+| [`orbit.status`](#orbitstatus)                             | Premium (GitLab.com)   | `gitlab_orbit_status`               |
+| [`orbit.tools`](#orbittools)                               | Premium (GitLab.com)   | `gitlab_orbit_tools`                |
+| [`orbit.unexclude_group`](#orbitunexclude_group)           | Premium (Self-Managed) | `gitlab_orbit_unexclude_group`      |
+| [`orbit.update`](#orbitupdate)                             | Premium (GitLab.com)   | `gitlab_orbit_update`               |
+| [`orbit.update_settings`](#orbitupdate_settings)           | Premium (GitLab.com)   | `gitlab_orbit_update_settings`      |
 
 ### `orbit.command_list`
 
@@ -114,11 +117,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `orbit.exclude_group`
 
-> Exclude a top-level group from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It stops Orbit indexing the whole group, so it is confirmed first, and needs an administrator. orbit.unexclude_group lifts the exclusion.
+> Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path. GitLab's hourly indexing run then turns Orbit off for the group and keeps it off, and automatic indexing of top-level groups passes it over, so it is confirmed first. Excluding a group already excluded changes nothing. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. orbit.unexclude_group lifts the exclusion. Returns: the group excluded, with its full path, name and web URL. See also: [`orbit.unexclude_group`](#orbitunexclude_group), [`orbit.instance_start_trial`](#orbitinstance_start_trial).
 
 - **Meta-herramienta**: `gitlab_orbit`, acción `exclude_group`
 - **Herramienta individual**: `gitlab_orbit_exclude_group`
-- **Nivel**: Premium, solo GitLab.com
+- **Nivel**: Premium, solo autogestionada y Dedicated
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Orbit Setting: Update en instancia (ofrecido solo al administrador y en GitLab Self-Managed); Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
@@ -171,11 +174,11 @@ Además necesita exactamente uno de estos: `namespace_id`; `project_id`; `full_p
 
 ### `orbit.instance_start_trial`
 
-> Start a self-managed or Dedicated instance's GitLab Orbit (Knowledge Graph) trial. GitLab serves this mutation from GitLab.com's API, so it is offered only against GitLab.com, not a self-managed instance's own API. Beyond the destructive-action confirmation it takes no parameters, is metered in Orbit credits, and needs an administrator; on GitLab.com a group starts its own trial with orbit.start_trial.
+> Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state. See also: [`orbit.exclude_group`](#orbitexclude_group), [`admin.license_get`](/gitlab-mcp-server/es/reference/tools/admin/#adminlicense_get).
 
 - **Meta-herramienta**: `gitlab_orbit`, acción `instance_start_trial`
 - **Herramienta individual**: `gitlab_orbit_instance_start_trial`
-- **Nivel**: Premium, solo GitLab.com
+- **Nivel**: Premium, solo autogestionada y Dedicated
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Orbit Trial: Start en instancia (ofrecido solo al administrador y en GitLab Self-Managed) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
@@ -349,14 +352,14 @@ Sin parámetros.
 
 ### `orbit.unexclude_group`
 
-> Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) automatic indexing by group_path. It resumes Orbit indexing of the whole group, which draws its Orbit credits, so it is confirmed first, and needs an administrator. orbit.exclude_group excludes a group, and orbit.graph_status reports its indexing.
+> Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) indexing on the self-managed or Dedicated instance by group_path. The call indexes nothing itself: where the instance indexes every top-level group automatically, GitLab's hourly run turns Orbit on for the group again. Lifting an exclusion the group does not have changes nothing. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. orbit.exclude_group excludes a group. Returns: the group whose exclusion was lifted, with its full path, name and web URL. See also: [`orbit.exclude_group`](#orbitexclude_group).
 
 - **Meta-herramienta**: `gitlab_orbit`, acción `unexclude_group`
 - **Herramienta individual**: `gitlab_orbit_unexclude_group`
-- **Nivel**: Premium, solo GitLab.com
+- **Nivel**: Premium, solo autogestionada y Dedicated
 - **Token clásico u OAuth**: `api`
 - **Token de grano fino**: Orbit Setting: Update en instancia (ofrecido solo al administrador y en GitLab Self-Managed); Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#orbit))
-- **Comportamiento**: escribe, destructiva (necesita confirmación), idempotente
+- **Comportamiento**: escribe, idempotente
 
 | Parámetro    | Tipo     | Requerido | Descripción                                                                               |
 | ------------ | -------- | --------- | ----------------------------------------------------------------------------------------- |

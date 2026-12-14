@@ -55,10 +55,10 @@ func TestBuild_TheWholeCatalog_IsInTheSet(t *testing.T) {
 	}
 }
 
-// TestBuild_GitLabComOnlyFamily_Resolves is the reason the catalog is built
-// twice. Orbit's group is contributed only when the client is GitLab.com, so a
-// set built against a self-managed instance alone reports its six IDs as
-// phantoms and a gate would refuse six working cross-links.
+// TestBuild_GitLabComOnlyFamily_Resolves is one half of the reason the catalog
+// is built twice. Orbit's reads are contributed only when the client is
+// GitLab.com, so a set built against a self-managed instance alone reports
+// their IDs as phantoms and a gate would refuse working cross-links.
 func TestBuild_GitLabComOnlyFamily_Resolves(t *testing.T) {
 	ids := buildTestIDs(t)
 
@@ -69,6 +69,24 @@ func TestBuild_GitLabComOnlyFamily_Resolves(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			if !ids.IsID(id) {
 				t.Errorf("IsID(%q) = false, want the GitLab.com catalog's ID", id)
+			}
+		})
+	}
+}
+
+// TestBuild_SelfManagedOnlyFamily_Resolves is the other half: Orbit's three
+// administrator writes are contributed only when the client is a self-managed
+// instance, so a set built against GitLab.com alone would report their IDs as
+// phantoms.
+func TestBuild_SelfManagedOnlyFamily_Resolves(t *testing.T) {
+	ids := buildTestIDs(t)
+
+	for _, id := range []string{
+		"orbit.instance_start_trial", "orbit.exclude_group", "orbit.unexclude_group",
+	} {
+		t.Run(id, func(t *testing.T) {
+			if !ids.IsID(id) {
+				t.Errorf("IsID(%q) = false, want the self-managed catalog's ID", id)
 			}
 		})
 	}
@@ -438,7 +456,8 @@ func TestCatalogs_ABuildThatFails_EndsTheRunWithItsReason(t *testing.T) {
 
 // TestCatalogs_BothBuilds_InOrder holds the order Catalogs returns the builds
 // in, self-managed first, since a reader folding them takes an action both
-// hold from the first: only the GitLab.com build holds Orbit's group.
+// hold from the first: only the GitLab.com build holds orbit.status, and only
+// the self-managed one the three Orbit administrator writes.
 func TestCatalogs_BothBuilds_InOrder(t *testing.T) {
 	catalogs, err := Catalogs()
 	if err != nil {

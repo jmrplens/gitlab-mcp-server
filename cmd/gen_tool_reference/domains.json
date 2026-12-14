@@ -865,15 +865,17 @@
 			"category": "insights",
 			"title": { "en": "Orbit knowledge graph", "es": "Grafo de conocimiento Orbit" },
 			"description": {
-				"en": "Read-only queries against Orbit, GitLab.com's experimental knowledge graph.",
-				"es": "Consultas de solo lectura contra Orbit, el grafo de conocimiento experimental de GitLab.com."
+				"en": "Queries against Orbit, GitLab's experimental knowledge graph, on GitLab.com, and the writes that manage it there and on a self-managed instance.",
+				"es": "Consultas contra Orbit, el grafo de conocimiento experimental de GitLab, en GitLab.com, y las escrituras que lo gestionan allí y en una instancia autogestionada."
 			},
 			"overview": {
 				"en": [
-					"Orbit is GitLab.com's experimental knowledge graph of code and project data. Its fifteen actions are served only to a session connected to GitLab.com at Premium or Ultimate, and all of them read: `orbit.status` checks the service, `orbit.schema` describes the graph, `orbit.dsl` serves the query language, `orbit.query` runs a query and `orbit.named_query` one of GitLab's named queries, `orbit.grep` searches a group or project, `orbit.context` resolves one reference to its summary, `orbit.graph_status` reports the indexing of a namespace or a project, and `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` and the three skill reads describe what Orbit serves. GitLab.com serves a group's index and its queries only under the top-level group's Orbit access. The [Orbit page](/gitlab-mcp-server/tools/orbit/) explains the workflow."
+					"Orbit is GitLab's experimental knowledge graph of code and project data. A session connected to GitLab.com at Premium or Ultimate is served eighteen actions. Fifteen of them read: `orbit.status` checks the service, `orbit.schema` describes the graph, `orbit.dsl` serves the query language, `orbit.query` runs a query and `orbit.named_query` one of GitLab's named queries, `orbit.grep` searches a group or project, `orbit.context` resolves one reference to its summary, `orbit.graph_status` reports the indexing of a namespace or a project, and `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` and the three skill reads describe what Orbit serves. Three of them write: `orbit.update` turns Orbit on or off for a top-level group, `orbit.start_trial` starts a group's trial and `orbit.update_settings` sets the token user's agent settings. GitLab.com serves a group's index and its queries only under the top-level group's Orbit access.",
+					"A session connected to a self-managed or Dedicated instance at Premium or Ultimate is served the three administrator writes GitLab offers there and refuses on GitLab.com: `orbit.instance_start_trial` starts the instance's trial, and `orbit.exclude_group` and `orbit.unexclude_group` exclude a top-level group from the instance's indexing and lift the exclusion. GitLab offers them to an administrator of an instance whose Orbit service is configured and whose license makes it eligible. The [Orbit page](/gitlab-mcp-server/tools/orbit/) explains the workflow."
 				],
 				"es": [
-					"Orbit es el grafo de conocimiento experimental de GitLab.com sobre el código y los datos de los proyectos. Sus quince acciones solo se sirven a una sesión conectada a GitLab.com con Premium o Ultimate, y todas leen: `orbit.status` comprueba el servicio, `orbit.schema` describe el grafo, `orbit.dsl` sirve el lenguaje de consulta, `orbit.query` ejecuta una consulta y `orbit.named_query` una de las consultas con nombre de GitLab, `orbit.grep` busca en un grupo o proyecto, `orbit.context` resuelve una referencia a su resumen, `orbit.graph_status` informa de la indexación de un espacio de nombres o de un proyecto, y `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` y las tres lecturas de skills describen lo que sirve Orbit. GitLab.com solo sirve el índice de un grupo y sus consultas bajo el acceso a Orbit del grupo de nivel superior. La [página de Orbit](/gitlab-mcp-server/es/tools/orbit/) explica el flujo de trabajo."
+					"Orbit es el grafo de conocimiento experimental de GitLab sobre el código y los datos de los proyectos. A una sesión conectada a GitLab.com con Premium o Ultimate se le sirven dieciocho acciones. Quince de ellas leen: `orbit.status` comprueba el servicio, `orbit.schema` describe el grafo, `orbit.dsl` sirve el lenguaje de consulta, `orbit.query` ejecuta una consulta y `orbit.named_query` una de las consultas con nombre de GitLab, `orbit.grep` busca en un grupo o proyecto, `orbit.context` resuelve una referencia a su resumen, `orbit.graph_status` informa de la indexación de un espacio de nombres o de un proyecto, y `orbit.tools`, `orbit.command_list`, `orbit.response_format`, `orbit.query_templates` y las tres lecturas de skills describen lo que sirve Orbit. Tres de ellas escriben: `orbit.update` activa o desactiva Orbit en un grupo de nivel superior, `orbit.start_trial` inicia la prueba de un grupo y `orbit.update_settings` cambia los ajustes de agente del usuario del token. GitLab.com solo sirve el índice de un grupo y sus consultas bajo el acceso a Orbit del grupo de nivel superior.",
+					"A una sesión conectada a una instancia autogestionada o Dedicated con Premium o Ultimate se le sirven las tres escrituras de administración que GitLab ofrece allí y rechaza en GitLab.com: `orbit.instance_start_trial` inicia la prueba de la instancia, y `orbit.exclude_group` y `orbit.unexclude_group` excluyen un grupo de nivel superior de la indexación de la instancia y levantan la exclusión. GitLab las ofrece a un administrador de una instancia cuyo servicio Orbit está configurado y cuya licencia la hace elegible. La [página de Orbit](/gitlab-mcp-server/es/tools/orbit/) explica el flujo de trabajo."
 				]
 			},
 			"questions": {
@@ -883,7 +885,8 @@
 					"Has gitlab-org/gitlab finished indexing?",
 					"Search gitlab-org/gitlab for merge requests about rate limits",
 					"Summarize this merge request with its changed files and failed jobs",
-					"Run the recent_merges query template"
+					"Run the recent_merges query template",
+					"Exclude the archive group from Orbit indexing on our instance"
 				],
 				"es": [
 					"¿Está disponible Orbit para este token de GitLab.com?",
@@ -891,7 +894,8 @@
 					"¿Ha terminado de indexarse gitlab-org/gitlab?",
 					"Busca en gitlab-org/gitlab los merge requests sobre límites de peticiones",
 					"Resume este merge request con sus archivos cambiados y sus jobs fallidos",
-					"Ejecuta la plantilla de consulta recent_merges"
+					"Ejecuta la plantilla de consulta recent_merges",
+					"Excluye el grupo archive de la indexación de Orbit en nuestra instancia"
 				]
 			}
 		},

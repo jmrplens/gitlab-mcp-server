@@ -23,7 +23,7 @@ gitlab-mcp-server can run inside CI/CD jobs just like any other CLI tool. Two us
 | **Deterministic** (JSON-RPC)         |      No      | Scripted operations: list issues, post comments, create releases | ✅ Fully deterministic |
 | **LLM-driven** (headless MCP client) |     Yes      | Intelligent workflows: code review, issue triage, MR analysis    |  ❌ Non-deterministic  |
 
-Both modes authenticate with a **Personal Access Token** (PAT) or **Project Access Token**. A token with `api` scope reaches every action the instance's tier serves, Premium and Ultimate adding their own. On GitLab.com, Premium and Ultimate also serve the Orbit actions.
+Both modes authenticate with a **Personal Access Token** (PAT) or **Project Access Token**. A token with `api` scope reaches every action the instance's tier serves, Premium and Ultimate adding their own. Premium and Ultimate also serve Orbit actions: eighteen on GitLab.com and the three administrator writes on a self-managed instance.
 
 This page is about running the server inside a job. For the pipeline, job, variable, schedule and trigger actions an assistant can call, see [CI/CD tools available](#cicd-tools-available) below and the [CI/CD workflow examples](/gitlab-mcp-server/examples/ci-cd-workflows/).
 

@@ -122,9 +122,11 @@ func TestBuild_RecordsWhatTheTierWithheldAndNeverAnExcludedAction(t *testing.T) 
 // TestBuild_TheTierBookkeepingFollowsTheSession holds the arguments Build hands
 // the tier's bookkeeping, which every test above passes for a self-managed Free
 // session with nothing else narrowed. The instance class decides which actions
-// exist at all: Orbit's group is contributed only for a GitLab.com client, so
-// a GitLab.com session at Free has to record orbit.query as needing Premium,
-// where a self-managed one has nothing to record for it. The rest of the
+// exist at all: Orbit's reads are contributed only for a GitLab.com client and
+// its administrator writes only for a self-managed one, so a GitLab.com
+// session at Free has to record orbit.query as needing Premium and has nothing
+// to record for orbit.exclude_group, and a self-managed one the reverse. The
+// rest of the
 // configuration decides what else each entry says: a read-only deployment
 // records that read-only mode would withhold a Premium write too, so the
 // answer to it does not send the model to pin a tier that would only uncover
@@ -147,12 +149,18 @@ func TestBuild_TheTierBookkeepingFollowsTheSession(t *testing.T) {
 	if orbit, ok := entry(dotcom.ByTier, "orbit.query"); !ok || orbit.Edition != "premium" {
 		t.Errorf("ByTier[orbit.query] on GitLab.com at Free = %+v (recorded %t), want it recorded as needing premium", orbit, ok)
 	}
+	if _, ok := entry(dotcom.ByTier, "orbit.exclude_group"); ok {
+		t.Error("ByTier names orbit.exclude_group on GitLab.com, which serves Orbit's administrator writes at no tier")
+	}
 	_, selfManaged, err := Build(nil, &config.ServerConfig{Tier: edition.Free})
 	if err != nil {
 		t.Fatalf("Build(self-managed, Free) error = %v", err)
 	}
 	if _, ok := entry(selfManaged.ByTier, "orbit.query"); ok {
-		t.Error("ByTier names orbit.query on a self-managed instance, which carries no Orbit group at any tier")
+		t.Error("ByTier names orbit.query on a self-managed instance, which this server serves Orbit's reads at no tier")
+	}
+	if write, ok := entry(selfManaged.ByTier, "orbit.exclude_group"); !ok || write.Edition != "premium" {
+		t.Errorf("ByTier[orbit.exclude_group] on a self-managed instance at Free = %+v (recorded %t), want it recorded as needing premium", write, ok)
 	}
 
 	_, readOnly, err := Build(nil, &config.ServerConfig{Tier: edition.Free, ReadOnly: true})

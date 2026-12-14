@@ -1,11 +1,12 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-// Package orbit implements MCP tools for the GitLab Orbit Knowledge Graph on
-// GitLab.com.
+// Package orbit implements MCP tools for the GitLab Orbit Knowledge Graph.
 //
-// Fifteen read-only handlers and six mutations are exposed as individual tools
-// (gitlab_orbit_*) and a consolidated meta-tool (gitlab_orbit). GitLab.com removed five of the
+// Fifteen reads and three group and user writes are served on GitLab.com,
+// and three administrator writes on a self-managed or Dedicated instance
+// (issue 2083), as individual tools (gitlab_orbit_*) and a consolidated
+// meta-tool (gitlab_orbit). GitLab.com removed five of the
 // six REST routes the first six read on 2026-10-27 and -28
 // (gitlab-org/gitlab!265633, !264745, !265998 and !266009), so each reads the
 // source GitLab offers in their place, a documented API where there is one:

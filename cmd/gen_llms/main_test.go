@@ -186,6 +186,43 @@ func readGenerated(t *testing.T, dir, name string) string {
 	return string(data)
 }
 
+// assertEveryInstanceClassDescribed checks that full, the generated
+// llms-full.txt, names every individual tool the default surface registers
+// on a self-managed Enterprise instance and on GitLab.com, and every meta-tool
+// action routed on a self-managed instance and not on GitLab.com under that
+// tool's self-managed section, since neither class's surface is a superset of
+// the other's (issue 2083).
+func assertEveryInstanceClassDescribed(t *testing.T, full string) {
+	t.Helper()
+	surface := defaultLLMSSurface()
+	stub, closeStub := surface.newStubClient()
+	defer closeStub()
+	dotcom := surface.newGitLabComClient()
+	for _, class := range []struct {
+		name   string
+		client *gitlabclient.Client
+	}{{"self-managed", stub}, {"gitlab.com", dotcom}} {
+		t.Run(class.name, func(t *testing.T) {
+			for _, tool := range surface.listTools(class.client, false) {
+				if !strings.Contains(full, "#### "+tool.Name+"\n") {
+					t.Errorf("llms-full.txt does not describe the individual tool %s", tool.Name)
+				}
+			}
+		})
+	}
+	gitLabComRoutes := surface.actionCatalog(dotcom).ActionMaps()
+	for tool, routes := range surface.actionCatalog(stub).ActionMaps() {
+		for action := range routes {
+			if _, onGitLabCom := gitLabComRoutes[tool][action]; onGitLabCom {
+				continue
+			}
+			if !strings.Contains(full, "### "+tool+" on a self-managed instance\n") || !strings.Contains(full, "<summary>"+action+"</summary>") {
+				t.Errorf("llms-full.txt does not describe %s's self-managed action %s", tool, action)
+			}
+		}
+	}
+}
+
 // projectRootWithVersion creates a project root holding go.mod and the given
 // VERSION, makes it the working directory, and returns it.
 func projectRootWithVersion(t *testing.T, version string) string {
@@ -272,7 +309,7 @@ func TestRun_WritesLLMSTxt(t *testing.T) {
 		"Tool domains:\n\nIssue, Project.\n\n",
 		"- gitlab_find_action: Search the local GitLab action catalog.\n- gitlab_execute_action: Execute one canonical action.\n\n",
 		"When GITLAB_MCP_TOOL_SURFACE=meta, 2 domain meta-tools are registered instead of\nup to 3 individual tools. " +
-			"Enterprise/Premium entries register 3 meta-tools on self-managed GitLab,\nor 4 on GitLab.com when Orbit is available.",
+			"Enterprise/Premium entries register 3 meta-tools on self-managed GitLab,\nand 4 on GitLab.com, where gitlab_orbit holds GitLab.com's Orbit actions.",
 		"- gitlab_issue: Manage issues.\n- gitlab_project: Manage projects.\n\n",
 		"2 read-only resources (26 resource kinds are subscribable",
 		"- gitlab://server/info: Server info\n- gitlab://projects/{id}: Project\n\n",
@@ -299,7 +336,7 @@ func TestRun_WritesLLMSTxt(t *testing.T) {
 		// The companion sizes are measured, not hard-coded: llms.txt is rendered
 		// after them precisely so it can quote what they actually came out as.
 		"## Optional\n\n- [Medium LLM reference](https://docs.jmrp.io/gitlab-mcp-server/llms-medium.txt): 3 KB, ~1k tokens. Every tool and action",
-		"- [Full LLM reference](https://docs.jmrp.io/gitlab-mcp-server/llms-full.txt): 3 KB, ~1k tokens. The three splits above concatenated.",
+		"- [Full LLM reference](https://docs.jmrp.io/gitlab-mcp-server/llms-full.txt): 4 KB, ~1k tokens. The three splits above concatenated.",
 	})
 }
 
@@ -459,7 +496,8 @@ func TestRun_WritesLLMSFullTxt(t *testing.T) {
 		"### gitlab_project\n\nManage projects.\n\n\n## Enterprise-Only Meta-Tools\n\n" +
 			"These 2 tools require GITLAB_MCP_TIER=premium or GITLAB_MCP_TIER=ultimate (or a detected Premium/Ultimate instance plan, license, " +
 			"namespace plan or group the token is a member of). " +
-			"GitLab.com-only tools, including Orbit, also require GITLAB_URL=https://gitlab.com.\n\n" +
+			"Actions served only on GitLab.com, Orbit's reads and its group and user writes among them, also require GITLAB_URL=https://gitlab.com, " +
+			"and Orbit's administrator writes are served only on a self-managed or Dedicated instance.\n\n" +
 			"### gitlab_epic\n\n**Epics**\n\nManage epics.\n\n\n**Action Output Schemas:**\n\n<details><summary>list</summary>",
 		"### gitlab_orbit\n\nQuery the Knowledge Graph.\n\n\n## Individual Tools\n\n" +
 			"When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 3 individual tools are registered on GitLab.com Enterprise/Premium; " +
@@ -640,9 +678,10 @@ func TestRun_RequiresProjectRoot(t *testing.T) {
 // then holds the six outputs to the committed files byte for byte (line
 // endings normalized): the same gate make check-llms runs, so a surface change
 // that forgot to regenerate fails here too. It then checks two facts only the
-// real surface can show: the GitLab.com Enterprise meta surface exceeds the
-// self-managed one, with Orbit in the enterprise-only section, and the
-// individual surface is likewise larger on GitLab.com.
+// real surface can show: the GitLab.com Enterprise meta surface is never
+// smaller than the self-managed one, with Orbit in the enterprise-only
+// section, every action either instance class serves is described, and the
+// individual surface is larger on GitLab.com.
 func TestRun_RealSurfaceReproducesCommittedFiles(t *testing.T) {
 	repoRoot, err := mcpsurface.ProjectRoot()
 	if err != nil {
@@ -667,7 +706,11 @@ func TestRun_RealSurfaceReproducesCommittedFiles(t *testing.T) {
 			compareToCommittedFile(t, dir, name, committed[name])
 		})
 	}
-	t.Run("gitlab.com enterprise meta surface adds orbit", func(t *testing.T) {
+	// Since issue 2083 a self-managed Premium or Ultimate instance is served
+	// gitlab_orbit too, holding the three administrator writes, so the
+	// GitLab.com enterprise meta surface is no longer larger, only never
+	// smaller.
+	t.Run("enterprise meta surface lists orbit on both instance classes", func(t *testing.T) {
 		full := readGenerated(t, dir, llmsFullFileName)
 		start := strings.Index(full, "## Enterprise-Only Meta-Tools\n")
 		end := strings.Index(full, "## Individual Tools\n")
@@ -679,9 +722,15 @@ func TestRun_RealSurfaceReproducesCommittedFiles(t *testing.T) {
 		}
 		selfManaged, gitLabCom := twoCounts(t, readGenerated(t, dir, llmsFileName),
 			`(\d+) self-managed enterprise meta-tools, (\d+) GitLab\.com Enterprise meta-tools`)
-		if gitLabCom <= selfManaged {
-			t.Errorf("GitLab.com enterprise meta-tools = %d, want more than the %d self-managed ones", gitLabCom, selfManaged)
+		if gitLabCom < selfManaged {
+			t.Errorf("GitLab.com enterprise meta-tools = %d, want at least the %d self-managed ones", gitLabCom, selfManaged)
 		}
+	})
+	// GitLab.com's surface is not a superset of a self-managed one (issue
+	// 2083), so the full reference names every individual tool either class
+	// registers, and every meta-tool action either class routes.
+	t.Run("every action of either instance class is described", func(t *testing.T) {
+		assertEveryInstanceClassDescribed(t, readGenerated(t, dir, llmsFullFileName))
 	})
 	t.Run("individual surface is larger on gitlab.com", func(t *testing.T) {
 		gitLabCom, selfManaged := twoCounts(t, readGenerated(t, dir, llmsFullFileName),

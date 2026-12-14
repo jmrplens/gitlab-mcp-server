@@ -342,6 +342,7 @@ func TestRegisterIndividualCatalogTools_EditionFilters(t *testing.T) {
 		newSpec("base", toolutil.ActionSpecOptions{}),
 		newSpec("enterprise", toolutil.ActionSpecOptions{Edition: "premium"}),
 		newSpec("dotcom", toolutil.ActionSpecOptions{GitLabDotComOnly: true}),
+		newSpec("selfmanaged", toolutil.ActionSpecOptions{SelfManagedOnly: true}),
 	)
 
 	testCases := []struct {
@@ -349,8 +350,8 @@ func TestRegisterIndividualCatalogTools_EditionFilters(t *testing.T) {
 		opts IndividualCatalogRegisterOptions
 		want []string
 	}{
-		{name: "base", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true}, want: []string{"gitlab_test_base"}},
-		{name: "enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true}, want: []string{"gitlab_test_base", "gitlab_test_enterprise"}},
+		{name: "base", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true}, want: []string{"gitlab_test_base", "gitlab_test_selfmanaged"}},
+		{name: "enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true}, want: []string{"gitlab_test_base", "gitlab_test_enterprise", "gitlab_test_selfmanaged"}},
 		{name: "gitlab.com enterprise", opts: IndividualCatalogRegisterOptions{ApplyEditionFilters: true, Enterprise: true, GitLabDotCom: true}, want: []string{"gitlab_test_base", "gitlab_test_dotcom", "gitlab_test_enterprise"}},
 	}
 

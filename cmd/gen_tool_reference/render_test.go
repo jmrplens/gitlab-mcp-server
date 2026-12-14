@@ -172,7 +172,7 @@ func TestRenderGroup_SyntheticWidget_WritesEverySection(t *testing.T) {
 		"such as `gitlab_widget_create`, with its parameters as the arguments.",
 		"## Availability\n\nHow many of these actions an instance serves at each tier, out of a total of 3:\n\n- **Free**: 1\n- **Premium**: 2 on a self-managed instance, 3 on GitLab.com\n- **Ultimate**: 2 on a self-managed instance, 3 on GitLab.com\n\n",
 		"Listed only for a token that carries `admin_mode`:",
-		"Read-only actions: 2 of 3, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 2 of the 3.\n\n## Actions\n\n",
+		"Read-only actions, the ones a deployment in read-only mode keeps: 1 of the 2 a self-managed instance serves, and 2 of the 3 GitLab.com serves. A token with `read_api` and not `api` is served 1 of the 2 on a self-managed instance, and 2 of the 3 on GitLab.com.\n\n## Actions\n\n",
 		"The token lines say what GitLab 19.4.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`.",
 		english.destructiveNote, english.paramTierNote,
 		"| Action                           | Tier                 | Individual             |",
@@ -260,6 +260,56 @@ func TestAvailability_ReadAPICount_FollowsEachActionsClassicScope(t *testing.T) 
 	}
 	blocks := availability(group, english)
 	if got, want := blocks[len(blocks)-1], "Read-only actions: 2 of 4, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 3 of the 4."; got != want {
+		t.Errorf("availability() last block = %q, want %q", got, want)
+	}
+}
+
+// TestAvailability_ClassesServeDifferentActions_CountsEachClass verifies
+// the read-only and read_api counts of a group whose instance classes serve
+// different actions are given per class, in both languages, since a total
+// over both would count a set neither class serves (issue 2083): a read
+// served on both, a read only GitLab.com serves and a write only a
+// self-managed instance serves.
+func TestAvailability_ClassesServeDifferentActions_CountsEachClass(t *testing.T) {
+	group := &refGroup{
+		served: [2][3]int{{0, 2, 2}, {0, 2, 2}},
+		actions: []*refAction{
+			{readOnly: true, classic: finegrained.ClassicReadAPI},
+			{readOnly: true, dotcomOnly: true, classic: finegrained.ClassicReadAPI},
+			{selfManagedOnly: true, classic: finegrained.ClassicAPI},
+		},
+	}
+	tests := []struct {
+		name string
+		lang language
+		want string
+	}{
+		{"english", english, "Read-only actions, the ones a deployment in read-only mode keeps: 1 of the 2 a self-managed instance serves, and 2 of the 2 GitLab.com serves. A token with `read_api` and not `api` is served 1 of the 2 on a self-managed instance, and 2 of the 2 on GitLab.com."},
+		{"spanish", spanish, "Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: 1 de las 2 que sirve una instancia autogestionada, y 2 de las 2 que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven 1 de las 2 en una instancia autogestionada, y 2 de las 2 en GitLab.com."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			blocks := availability(group, tt.lang)
+			if got := blocks[len(blocks)-1]; got != tt.want {
+				t.Errorf("availability() last block = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestAvailability_OneClassServesAll_CountsThatClass verifies a group only
+// one instance class serves keeps the single count sentence, over the
+// actions that class serves.
+func TestAvailability_OneClassServesAll_CountsThatClass(t *testing.T) {
+	group := &refGroup{
+		served: [2][3]int{{0, 0, 0}, {0, 2, 2}},
+		actions: []*refAction{
+			{readOnly: true, dotcomOnly: true, classic: finegrained.ClassicReadAPI},
+			{dotcomOnly: true, classic: finegrained.ClassicAPI},
+		},
+	}
+	blocks := availability(group, english)
+	if got, want := blocks[len(blocks)-1], "Read-only actions: 1 of 2, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 1 of the 2."; got != want {
 		t.Errorf("availability() last block = %q, want %q", got, want)
 	}
 }

@@ -229108,6 +229108,180 @@
     }
   },
   {
+    "name": "gitlab_orbit_exclude_group",
+    "description": "Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path. GitLab's hourly indexing run then turns Orbit off for the group and keeps it off, and automatic indexing of top-level groups passes it over, so it is confirmed first. Excluding a group already excluded changes nothing. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. orbit.unexclude_group lifts the exclusion. Returns: the group excluded, with its full path, name and web URL. See also: gitlab_orbit_unexclude_group, gitlab_orbit_instance_start_trial.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        },
+        "group_path": {
+          "description": "Full path of the top-level group to exclude from Orbit automatic indexing, for example gitlab-org",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group_path"
+      ],
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "additionalProperties": false,
+          "properties": {
+            "full_path": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_orbit_instance_start_trial",
+    "description": "Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state. See also: gitlab_orbit_exclude_group, gitlab_get_license.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "access": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string"
+            },
+            "turn_on_denial_reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_orbit_unexclude_group",
+    "description": "Lift a top-level group's exclusion from GitLab Orbit (Knowledge Graph) indexing on the self-managed or Dedicated instance by group_path. The call indexes nothing itself: where the instance indexes every top-level group automatically, GitLab's hourly run turns Orbit on for the group again. Lifting an exclusion the group does not have changes nothing. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose Premium or Ultimate license or orbit_promo add-on makes it eligible, and GitLab.com refuses it. orbit.exclude_group excludes a group. Returns: the group whose exclusion was lifted, with its full path, name and web URL. See also: gitlab_orbit_exclude_group.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "group_path": {
+          "description": "Full path of the top-level group to lift the Orbit exclusion from, for example gitlab-org",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group_path"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "additionalProperties": false,
+          "properties": {
+            "full_path": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_package_cargo_crate_download",
     "description": "Download a crate from a project's Cargo registry. Returns: the file bytes base64-encoded in content_base64, its content type and decoded size_bytes. See also: gitlab_package_list.",
     "inputSchema": {

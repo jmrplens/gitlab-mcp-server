@@ -1278,7 +1278,11 @@ func TestPrintReport_RealMetrics_PrintsEveryCountedRow(t *testing.T) {
 		{"Enterprise catalog actions missing ActionSpec", 0},
 		{"Enterprise-only meta-tools", len(metrics.metaEnterprise) - len(metrics.metaBase)},
 		{"GitLab.com-only meta-tools", len(metrics.metaGitLabComEnterprise) - len(metrics.metaEnterprise)},
-		{"GitLab.com-only individual tools", len(metrics.gitLabComIndividualTools) - len(metrics.individualTools)},
+		// Counted by name: since issue 2083 a self-managed instance is served
+		// three Orbit tools GitLab.com is not, so neither surface holds the
+		// other and the two differences no longer add up to the gap in size.
+		{"GitLab.com-only individual tools", diffByName(metrics.gitLabComIndividualTools, metrics.individualTools)},
+		{"Self-managed-only individual tools", diffByName(metrics.individualTools, metrics.gitLabComIndividualTools)},
 		{"MCP Resources (total)", metrics.staticResources + metrics.templateResources},
 		{"  Static resources", metrics.staticResources},
 		{"  Resource templates", metrics.templateResources},
@@ -1490,6 +1494,7 @@ func TestPrintReport_FixtureMetrics_PairsEveryRowWithItsOwnValue(t *testing.T) {
 				metricRow("Enterprise-only meta-tools", 7) +
 				metricRow("GitLab.com-only meta-tools", 8) +
 				metricRow("GitLab.com-only individual tools", 6) +
+				metricRow("Self-managed-only individual tools", 0) +
 				metricRow("MCP Resources (total)", 29) +
 				metricRow("  Static resources", 14) +
 				metricRow("  Resource templates", 15) +

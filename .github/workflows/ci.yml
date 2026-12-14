@@ -327,10 +327,12 @@ jobs:
       - name: Check the discovery metadata of every action
         run: make audit-discovery-check
       # The Orbit twin of the record above: what GitLab.com's Orbit routes
-      # answered the requests the handlers build, as a key tree. No
-      # self-managed GitLab serves Orbit, so no boot could answer it, and the
-      # recording is a generator run against GitLab.com with a token. The gate
-      # reads the committed record and needs neither.
+      # answered the requests the handlers build, as a key tree. The booted
+      # instance the live record comes from configures no Orbit service,
+      # which a self-managed GitLab needs before it serves Orbit, so no boot
+      # here could answer it, and the recording is a generator run against
+      # GitLab.com with a token. The gate reads the committed record and
+      # needs neither.
       - name: Check the recorded Orbit answers
         run: make check-orbit-record
       # A meta-tool's description is checked against the parameters its routes

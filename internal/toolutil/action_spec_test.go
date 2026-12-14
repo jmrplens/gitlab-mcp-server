@@ -809,6 +809,25 @@ func TestActionSpecValidate_RejectsReadOnlyDestructive(t *testing.T) {
 	}
 }
 
+// TestActionSpecValidate_RejectsBothInstanceClasses verifies that a spec
+// declaring itself both GitLab.com-only and self-managed-only, which no
+// catalog would ever serve, is refused, and that NewActionSpec and the
+// options a spec is rebuilt from carry SelfManagedOnly alone.
+func TestActionSpecValidate_RejectsBothInstanceClasses(t *testing.T) {
+	both := NewActionSpec("exclude", ActionRoute{}, ActionSpecOptions{GitLabDotComOnly: true, SelfManagedOnly: true})
+	if err := both.Validate(); err == nil || !strings.Contains(err.Error(), "cannot be GitLab.com-only and self-managed-only") {
+		t.Fatalf("Validate() error = %v, want the two instance classes refused", err)
+	}
+
+	selfManaged := NewActionSpec("exclude", ActionRoute{}, ActionSpecOptions{SelfManagedOnly: true})
+	if !selfManaged.SelfManagedOnly || selfManaged.GitLabDotComOnly {
+		t.Fatalf("NewActionSpec() = SelfManagedOnly %v, GitLabDotComOnly %v, want true, false", selfManaged.SelfManagedOnly, selfManaged.GitLabDotComOnly)
+	}
+	if opts := actionSpecOptionsFromSpec(selfManaged); !opts.SelfManagedOnly || opts.GitLabDotComOnly {
+		t.Errorf("actionSpecOptionsFromSpec() = SelfManagedOnly %v, GitLabDotComOnly %v, want true, false", opts.SelfManagedOnly, opts.GitLabDotComOnly)
+	}
+}
+
 // TestActionSpecValidate_RejectsConflictingAliases covers ActionSpecValidate with table-driven subtests for rejects conflicting aliases.
 func TestActionSpecValidate_RejectsConflictingAliases(t *testing.T) {
 	testCases := []struct {

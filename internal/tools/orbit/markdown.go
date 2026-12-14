@@ -963,6 +963,15 @@ func FormatStartTrialMarkdown(out StartTrialOutput) string {
 	return b.String()
 }
 
+// The next steps the three administrator writes end on. Each names an action
+// the same self-managed catalog serves, never orbit.graph_status, which only
+// a GitLab.com catalog holds (issue 2083).
+const (
+	hintExcludeGroup   = "keep a top-level group out of Orbit indexing on this instance"
+	hintUnexcludeGroup = "lift the exclusion and let automatic indexing reach the group again"
+	hintExcludeAgain   = "exclude the group from Orbit indexing again"
+)
+
 // FormatInstanceStartTrialMarkdown renders the instance Orbit access after the
 // trial started: its state, reason and the reason turning Orbit on was denied.
 func FormatInstanceStartTrialMarkdown(out InstanceStartTrialOutput) string {
@@ -973,7 +982,7 @@ func FormatInstanceStartTrialMarkdown(out InstanceStartTrialOutput) string {
 		c.Field("Reason", out.Access.Reason)
 		c.Field("Turn-on denial reason", out.Access.TurnOnDenialReason)
 	}
-	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	c.End(toolutil.HintAction(orbitActionExcludeGroup, hintExcludeGroup))
 	return b.String()
 }
 
@@ -983,7 +992,7 @@ func FormatExcludeGroupMarkdown(out ExcludeGroupOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Orbit Exclude Group")
 	writeMutationGroup(c, out.Group)
-	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	c.End(toolutil.HintAction(orbitActionUnexcludeGroup, hintUnexcludeGroup))
 	return b.String()
 }
 
@@ -993,7 +1002,7 @@ func FormatUnexcludeGroupMarkdown(out UnexcludeGroupOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Orbit Unexclude Group")
 	writeMutationGroup(c, out.Group)
-	c.End(toolutil.HintAction(orbitActionGraphStatus, hintGraphStatus))
+	c.End(toolutil.HintAction(orbitActionExcludeGroup, hintExcludeAgain))
 	return b.String()
 }
 

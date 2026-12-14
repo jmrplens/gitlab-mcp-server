@@ -21,8 +21,8 @@ import (
 // as the server rather than as their domain and nothing reports it. That is
 // how gitlab_achievement shipped. The catalog is built at every tier on a
 // self-managed instance and on GitLab.com, because the set of groups differs
-// between them (gitlab_orbit exists only on GitLab.com at Premium and above,
-// and the paid groups only above Free), and each group is held to carry the
+// between them (gitlab_orbit holds different actions on each class at Premium
+// and above, and the paid groups exist only above Free), and each group is held to carry the
 // map's entry rather than merely to have one, so a group whose icon came from
 // anywhere else fails too.
 //
