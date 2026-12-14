@@ -33,7 +33,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { VERSION_TOKEN, readRelease } from "../src/lib/version-token.mjs";
@@ -601,11 +601,9 @@ function main() {
 }
 
 // Run only as a script, so scripts/check-twins.mjs can import TWIN_NOTE
-// without regenerating the indexes.
-if (
-	process.argv[1] &&
-	resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+// without regenerating the indexes. import.meta.main holds below a linked
+// directory too, where argv[1] is not the path node gives this module.
+if (import.meta.main) {
 	try {
 		main();
 	} catch (error) {

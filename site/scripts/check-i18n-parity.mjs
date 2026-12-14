@@ -6,7 +6,7 @@
 // relative path under src/content/docs/es/, and vice-versa. Exits non-zero on
 // any mismatch so CI catches a missing or orphaned translation.
 import { readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const docsDir = fileURLToPath(new URL("../src/content/docs", import.meta.url));
@@ -26,8 +26,11 @@ function walk(dir) {
 	return out;
 }
 
-const enPages = walk(docsDir).map((p) => relative(docsDir, p));
-const esPages = walk(esDir).map((p) => relative(esDir, p));
+// Pages are named with forward slashes on every system, as the repository
+// names them; relative() writes backslashes on Windows.
+const slashed = (base, p) => relative(base, p).split(sep).join("/");
+const enPages = walk(docsDir).map((p) => slashed(docsDir, p));
+const esPages = walk(esDir).map((p) => slashed(esDir, p));
 
 const enSet = new Set(enPages);
 const esSet = new Set(esPages);

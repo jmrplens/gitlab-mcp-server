@@ -20,10 +20,16 @@
 //
 // Run: node scripts/check-chips.mjs
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../src/content/docs", import.meta.url).pathname;
+// fileURLToPath rather than the URL's pathname, which on Windows is
+// /D:/..., a path no file answers to.
+const ROOT = fileURLToPath(new URL("../src/content/docs", import.meta.url));
 const BASE = "/gitlab-mcp-server";
+
+/** A page's path below a tree, with forward slashes on every system. */
+const slashed = (base, path) => relative(base, path).split(sep).join("/");
 
 function pages(dir, out = []) {
 	for (const name of readdirSync(dir)) {
@@ -134,7 +140,7 @@ const fail = (msg) => {
 // steps) that the links validator never sees either — audit every absolute
 // site href it declares, both locales, against the content tree.
 const homeTs = readFileSync(
-	new URL("../src/data/home.ts", import.meta.url).pathname,
+	new URL("../src/data/home.ts", import.meta.url),
 	"utf8",
 );
 let homeHrefs = 0;
@@ -149,7 +155,7 @@ for (const [, href] of homeTs.matchAll(/"(\/gitlab-mcp-server\/[^"\s]*)"/g)) {
 // chips would escape both checks; sweep them for href existence here (and
 // flag them — a Spanish page with no English twin is itself parity drift).
 for (const esPage of pages(join(ROOT, "es"))) {
-	const rel = esPage.slice(join(ROOT, "es").length + 1);
+	const rel = slashed(join(ROOT, "es"), esPage);
 	if (
 		existsSync(join(ROOT, rel)) ||
 		existsSync(join(ROOT, rel.replace(/\.md$/, ".mdx"))) ||
@@ -162,10 +168,10 @@ for (const esPage of pages(join(ROOT, "es"))) {
 	}
 }
 
-const en = pages(ROOT).filter((p) => !p.includes("/es/"));
+const en = pages(ROOT).filter((p) => !slashed(ROOT, p).startsWith("es/"));
 let withChips = 0;
 for (const page of en) {
-	const rel = page.slice(ROOT.length + 1);
+	const rel = slashed(ROOT, page);
 	const esPage = join(ROOT, "es", rel);
 	const a = chipsOf(page);
 	const b = existsSync(esPage) ? chipsOf(esPage) : [];
