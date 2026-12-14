@@ -6,10 +6,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"flag"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"log/slog"
 	"maps"
 	"os"
@@ -30,16 +28,18 @@ import (
 // added to the HTTP configuration and not to the table would be exactly that
 // defect again, and nothing else would notice: the flag parses, HTTP mode
 // reads it, and the stdio run that ignores it passes every test. So the set is
-// read from the source, where the registrations are, rather than kept as a
-// second list here. The other direction matters too: an entry for a flag that
-// no longer lands in the HTTP configuration would warn a stdio user about a
-// flag stdio now reads.
+// read from the flag tags of [httpConfig], which are the registrations
+// ([bindFlags]), rather than kept as a second list here. The table's keys come
+// from the settings table, so this is what holds the two declarations of an
+// HTTP-only flag, its row's section and its field's tag, to each other. The
+// other direction matters too: an entry for a flag that no longer lands in the
+// HTTP configuration would warn a stdio user about a flag stdio now reads.
 func TestHTTPOnlyFlags_AreTheFlagsBoundToHTTPConfig(t *testing.T) {
 	bound := slices.Sorted(maps.Keys(flagFieldsBoundToHTTPConfig(t)))
 	// A floor rather than a count: the read has to have found the
 	// registrations at all, or the comparison below proves nothing.
 	if len(bound) < 40 {
-		t.Fatalf("found %d flags registered into httpConfig; the source read is not seeing main's registrations: %v", len(bound), bound)
+		t.Fatalf("found %d flags bound into httpConfig; the tag read is not seeing the fields bindFlags registers: %v", len(bound), bound)
 	}
 
 	t.Run("every bound flag is in the table", func(t *testing.T) {
@@ -58,109 +58,131 @@ func TestHTTPOnlyFlags_AreTheFlagsBoundToHTTPConfig(t *testing.T) {
 	})
 }
 
-// TestHTTPOnlyFlags_AreTheSettingsTablesHTTPModeFlags holds [httpOnlyFlags]
-// to the flags the settings table files under the command-line reference's
-// HTTP mode tables (issue 1108). The reference tells a reader those flags do
-// nothing on stdio, and this table is what makes a stdio run say so, so the
-// two lists have to be the same list.
-func TestHTTPOnlyFlags_AreTheSettingsTablesHTTPModeFlags(t *testing.T) {
-	documented := map[string]bool{}
-	for _, group := range config.CLILayout() {
-		if !group.Section.HTTPOnly() {
-			continue
-		}
-		for _, name := range group.Flags {
-			documented[name] = true
-		}
-	}
-
-	for _, name := range slices.Sorted(maps.Keys(documented)) {
-		t.Run(name, func(t *testing.T) {
-			if _, listed := httpOnlyFlags[name]; !listed {
-				t.Errorf("the command-line reference lists -%s as read only in HTTP mode, but httpOnlyFlags does not name it", name)
-			}
-		})
-	}
-	t.Run("every table entry is documented as HTTP mode's", func(t *testing.T) {
-		for _, name := range slices.Sorted(maps.Keys(httpOnlyFlags)) {
-			if !documented[name] {
-				t.Errorf("httpOnlyFlags names -%s, which the command-line reference does not list among the HTTP mode flags", name)
-			}
-		}
-	})
-}
-
-// flagFieldsBoundToHTTPConfig reads every flag this package's non-test files
-// register with a flag.XxxVar call whose destination is a field of the
-// httpConfig main parses into, spelled &hcfg.field, and returns the field
-// each flag writes, keyed by the flag's name. Every file is read rather than
-// main.go alone, so a registration moved elsewhere is still seen.
+// flagFieldsBoundToHTTPConfig returns the field of [httpConfig] each flag
+// writes, keyed by the flag's name: every field carrying [flagTag], which is
+// what [bindFlags] registers a flag for, with the flag's short spelling
+// beside it when its row has one.
 func flagFieldsBoundToHTTPConfig(t *testing.T) map[string]string {
 	t.Helper()
-
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatalf("reading the package directory: %v", err)
-	}
-	fset := token.NewFileSet()
 	fields := map[string]string{}
-	for _, entry := range entries {
-		file := entry.Name()
-		if !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+	for field := range reflect.TypeFor[httpConfig]().Fields() {
+		name, tagged := field.Tag.Lookup(flagTag)
+		if !tagged {
 			continue
 		}
-		parsed, parseErr := parser.ParseFile(fset, file, nil, 0)
-		if parseErr != nil {
-			t.Fatalf("parsing %s: %v", file, parseErr)
+		fields[name] = field.Name
+		if row, ok := config.SettingForFlag(name); ok && row.ShortFlag != "" {
+			fields[row.ShortFlag] = field.Name
 		}
-		ast.Inspect(parsed, func(n ast.Node) bool {
-			if name, field, ok := hcfgFlagRegistration(t, n); ok {
-				fields[name] = field
-			}
-			return true
-		})
 	}
 	return fields
 }
 
-// hcfgFlagRegistration reports the flag name n registers, and the field of
-// hcfg it writes, when n is a flag.XxxVar call whose first argument is
-// &hcfg.<field>.
-func hcfgFlagRegistration(t *testing.T, n ast.Node) (name, field string, ok bool) {
-	t.Helper()
-	call, isCall := n.(*ast.CallExpr)
-	if !isCall || len(call.Args) < 2 {
-		return "", "", false
+// TestHTTPOnlyFlags_BoundFlags_AreTheRegisteredOnes holds the tag read above
+// to what [bindFlags] registers from the same struct, so the comparisons that
+// rely on it compare against the registrations and not a reading of them.
+func TestHTTPOnlyFlags_BoundFlags_AreTheRegisteredOnes(t *testing.T) {
+	fs := flag.NewFlagSet(t.Name(), flag.ContinueOnError)
+	hcfg := defaultHTTPConfig()
+	bindFlags(fs, &hcfg)
+	var registered []string
+	fs.VisitAll(func(f *flag.Flag) { registered = append(registered, f.Name) })
+	if read := slices.Sorted(maps.Keys(flagFieldsBoundToHTTPConfig(t))); !slices.Equal(registered, read) {
+		t.Errorf("bindFlags registers %v from httpConfig; its flag tags name %v", registered, read)
 	}
-	sel, isSel := call.Fun.(*ast.SelectorExpr)
-	if !isSel || !strings.HasSuffix(sel.Sel.Name, "Var") {
-		return "", "", false
+}
+
+// TestStdioCounterparts_AreHTTPOnlyFlags holds every flag [stdioCounterparts]
+// says something about to a flag the settings table files under HTTP mode.
+// [httpOnlyFlagsFromSettings] reads an entry only for such a flag, so an entry
+// for one that moved to a section a stdio run reads, or was renamed, would
+// otherwise drop out in silence, taking its refusal with it.
+func TestStdioCounterparts_AreHTTPOnlyFlags(t *testing.T) {
+	for _, name := range slices.Sorted(maps.Keys(stdioCounterparts)) {
+		t.Run(name, func(t *testing.T) {
+			section, ok := config.CLISectionOf(name)
+			if !ok || !section.HTTPOnly() {
+				t.Errorf("stdioCounterparts describes -%s, which the settings table does not file under an HTTP mode table (section %q)", name, section)
+			}
+			if _, kept := httpOnlyFlags[name]; !kept {
+				t.Errorf("httpOnlyFlags has no entry for -%s, which stdioCounterparts describes", name)
+			}
+		})
 	}
-	if pkg, isIdent := sel.X.(*ast.Ident); !isIdent || pkg.Name != "flag" {
-		return "", "", false
+}
+
+// TestHTTPOnlyFlagsFromSettings_KeepsOnlyTheHTTPModeFlags covers the
+// derivation on its own: every flag of an HTTP mode table gets an entry, the
+// one the counterparts give it or the empty one, and a counterpart for a flag
+// outside those tables gets none.
+func TestHTTPOnlyFlagsFromSettings_KeepsOnlyTheHTTPModeFlags(t *testing.T) {
+	counterparts := map[string]httpOnlyFlag{
+		"tier":    {stdioVariable: "GITLAB_MCP_TIER"},
+		"version": {stdioVariable: "NOT_HTTP_ONLY"},
 	}
-	addr, isAddr := call.Args[0].(*ast.UnaryExpr)
-	if !isAddr || addr.Op != token.AND {
-		return "", "", false
+	flags := httpOnlyFlagsFromSettings(counterparts)
+	if got := flags["tier"].stdioVariable; got != "GITLAB_MCP_TIER" {
+		t.Errorf("-tier carries the stdio variable %q, want the counterpart's", got)
 	}
-	target, isField := addr.X.(*ast.SelectorExpr)
-	if !isField {
-		return "", "", false
+	if entry, ok := flags["http-addr"]; !ok || entry.stdioVariable != "" || entry.refusal != nil {
+		t.Errorf("-http-addr = %+v (present %v), want the empty entry of a flag stdio has no setting for", entry, ok)
 	}
-	if owner, isIdent := target.X.(*ast.Ident); !isIdent || owner.Name != "hcfg" {
-		return "", "", false
+	if _, ok := flags["version"]; ok {
+		t.Error("-version, a flag every transport reads, is in the HTTP-only set")
 	}
-	lit, isLit := call.Args[1].(*ast.BasicLit)
-	if !isLit || lit.Kind != token.STRING {
-		t.Errorf("a flag registered into hcfg.%s is not named by a plain string literal", target.Sel.Name)
-		return "", "", false
+	if got := httpOnlyFlagsFromSettings(nil)["tier"].stdioVariable; got != "GITLAB_MCP_TIER" {
+		t.Errorf("with no counterparts -tier carries the stdio variable %q, want GITLAB_MCP_TIER, the variable its row says both transports read", got)
 	}
-	unquoted, err := strconv.Unquote(lit.Value)
-	if err != nil {
-		t.Errorf("unquoting the flag name %s: %v", lit.Value, err)
-		return "", "", false
+}
+
+// TestHTTPOnlyFlags_SharedVariable_IsTheRowsVariable holds the stdio variable
+// of every HTTP-only flag to its settings row, so a flag added to an HTTP
+// mode table with a row both transports read needs nothing beside the row
+// for a stdio run to name the variable to set instead. The flag whose stdio
+// counterpart is another row's variable is the one exception, and
+// [stdioOnlySpellings] gives its reason. A flag whose row has no variable
+// both transports read names none, unless it is that exception.
+func TestHTTPOnlyFlags_SharedVariable_IsTheRowsVariable(t *testing.T) {
+	for _, name := range slices.Sorted(maps.Keys(httpOnlyFlags)) {
+		t.Run(name, func(t *testing.T) {
+			row, ok := config.SettingForFlag(name)
+			if !ok {
+				t.Fatalf("-%s has no row in the settings table", name)
+			}
+			got := httpOnlyFlags[name].stdioVariable
+			if _, exception := stdioOnlySpellings[name]; exception {
+				if got == "" || got == row.Variable {
+					t.Errorf("-%s names the stdio variable %q; stdioOnlySpellings says its counterpart is another row's variable", name, got)
+				}
+				return
+			}
+			want := ""
+			if row.Transport == config.TransportBoth {
+				want = row.Variable
+			}
+			if got != want {
+				t.Errorf("-%s names the stdio variable %q; its row (variable %q, transport %d) says %q", name, got, row.Variable, row.Transport, want)
+			}
+		})
 	}
-	return unquoted, target.Sel.Name, true
+}
+
+// TestStdioCounterparts_RefusalsNameAVariable holds every refusal to a flag
+// whose entry names a variable, since a refusal tells the operator to set
+// that variable in the flag's place, and an entry whose row stopped naming
+// one would refuse with nothing to set instead.
+func TestStdioCounterparts_RefusalsNameAVariable(t *testing.T) {
+	for _, name := range slices.Sorted(maps.Keys(httpOnlyFlags)) {
+		entry := httpOnlyFlags[name]
+		if entry.refusal == nil {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			if entry.stdioVariable == "" {
+				t.Errorf("-%s refuses a stdio start but names no variable to set instead", name)
+			}
+		})
+	}
 }
 
 // stdioVariableValues gives every variable [httpOnlyFlags] names two values

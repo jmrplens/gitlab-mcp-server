@@ -295,6 +295,18 @@ linters:
           - misspell
         text: "`(argumentos|clientes|comando|comandos|comparte|dimensiones|directorios|nto)` is a misspelling"
 
+      # cmd/server binds each flag to the field it parses into by a flag
+      # struct tag on that field (issue 2043), and the fields are unexported
+      # on purpose: they are package main's configuration, read by reflection
+      # in flag_bindings.go, and no encoder ever sees them. revive's
+      # struct-tag rule warns on any tag of an unexported field, and an
+      # omitted tag key still gets that warning, so only that warning is
+      # excused, and only in the two files that declare the bound structs.
+      - path: "cmd/server/(main|flag_bindings)\\.go"
+        linters:
+          - revive
+        text: "struct-tag: tag on not-exported field"
+
       # Every catalog of the message catalog is one map literal of the same
       # keys, which is its design: dupl compares syntax rather than values and
       # reads each translation as a copy of the English source. That the

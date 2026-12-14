@@ -23,6 +23,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -178,6 +179,15 @@ var removeStaleSocket = os.Remove
 // environment overlay has one string to give it. Order is preserved and
 // meaningful — the first entry is the deployment's default instance.
 type repeatedFlag []string
+
+// Both custom flag values reach the flag package through [bindFlags], which
+// finds them by reflection, so nothing else in the program states that they
+// are flag values: these do, for the compiler and for unparam, which would
+// otherwise read the error Set has to return as one nobody can receive.
+var (
+	_ flag.Value = (*repeatedFlag)(nil)
+	_ flag.Value = (*plaintextHTTP)(nil)
+)
 
 func (r *repeatedFlag) String() string {
 	if r == nil {

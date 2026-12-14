@@ -52,11 +52,9 @@ import (
 // a --gitlab-url naming the instance stdio connects to) costs nothing when
 // ignored, so it is only reported.
 //
-// The variables are spelled out rather than built from [config.EnvPrefix]:
-// a concatenation in a package-level initializer is folded by the compiler,
-// so it is a mutant no test can reach, and
-// TestHTTPOnlyFlags_NameVariablesStdioReads already holds every spelling to a
-// variable stdio reads.
+// The variable is the one the flag's settings row names when that row says
+// both transports read it, and TestHTTPOnlyFlags_NameVariablesStdioReads
+// holds every variable named to one stdio reads.
 type httpOnlyFlag struct {
 	// stdioVariable is the variable that carries the same setting on stdio,
 	// or empty where stdio has no such setting at all: the listener, the pool,
@@ -70,9 +68,13 @@ type httpOnlyFlag struct {
 }
 
 // httpOnlyFlags names every flag main registers into [httpConfig], keyed by
-// the name the operator types. TestHTTPOnlyFlags_AreTheFlagsBoundToHTTPConfig
-// holds the key set to the registrations in main.go in both directions, so a
-// flag added to the HTTP configuration cannot be left out of the stdio
+// the name the operator types. The keys are the flags the settings table
+// files under the command-line reference's HTTP mode tables (issue 2043), the
+// stdio variable of each is the one its row says both transports read, and
+// [stdioCounterparts] adds what no row can say: a stdio variable of another
+// row, and the four refusals. TestHTTPOnlyFlags_AreTheFlagsBoundToHTTPConfig holds the
+// key set to the fields of [httpConfig] a flag tag binds in both directions,
+// so a flag added to the HTTP configuration cannot be left out of the stdio
 // warning, and a flag that stops being HTTP-only cannot stay in it.
 //
 // The flags a stdio run does read are not here: --transport, --http,
@@ -80,52 +82,59 @@ type httpOnlyFlag struct {
 // write their variable before anything reads configuration. --tool-search and
 // --probe read --tool-surface, --tier and --tls-cert, but both exit before a
 // transport is chosen, so those three are HTTP-only for a run that serves.
-var httpOnlyFlags = map[string]httpOnlyFlag{
-	"http-addr":                  {},
-	"http-socket-mode":           {},
-	"tls-cert":                   {},
-	"tls-key":                    {},
-	"allow-plaintext-http":       {},
-	"stateless":                  {},
-	"json-response":              {},
-	"max-request-body-bytes":     {stdioVariable: stdioMaxLineBytesEnv},
-	"session-timeout":            {},
-	"http-idle-timeout":          {},
-	"drain-delay":                {},
-	"gitlab-url":                 {stdioVariable: "GITLAB_URL", refusal: refuseUnnamedInstance},
-	"allow-any-gitlab-url":       {},
-	"skip-tls-verify":            {stdioVariable: "GITLAB_MCP_SKIP_TLS_VERIFY"},
-	"tier":                       {stdioVariable: "GITLAB_MCP_TIER"},
-	"ignore-scopes":              {stdioVariable: "GITLAB_MCP_IGNORE_SCOPES"},
-	"tool-surface":               {stdioVariable: "GITLAB_MCP_TOOL_SURFACE"},
-	"capability-surface":         {stdioVariable: "GITLAB_MCP_CAPABILITY_SURFACE"},
-	"meta-param-schema":          {stdioVariable: "GITLAB_MCP_META_PARAM_SCHEMA"},
-	"embedded-resources":         {stdioVariable: "GITLAB_MCP_EMBEDDED_RESOURCES"},
-	"exclude-tools":              {stdioVariable: "GITLAB_MCP_EXCLUDE_TOOLS", refusal: refuseExcludedTools},
-	"read-only":                  {stdioVariable: "GITLAB_MCP_READ_ONLY", refusal: refuseWhenOn(func(h *httpConfig) bool { return h.readOnly })},
-	"safe-mode":                  {stdioVariable: "GITLAB_MCP_SAFE_MODE", refusal: refuseWhenOn(func(h *httpConfig) bool { return h.safeMode })},
-	"action-timeout":             {stdioVariable: "GITLAB_MCP_ACTION_TIMEOUT"},
-	"rate-limit-rps":             {stdioVariable: "GITLAB_MCP_RATE_LIMIT_RPS"},
-	"rate-limit-burst":           {stdioVariable: "GITLAB_MCP_RATE_LIMIT_BURST"},
-	"max-http-clients":           {},
-	"revalidate-interval":        {stdioVariable: "GITLAB_MCP_SESSION_REVALIDATE_INTERVAL"},
-	"pool-idle-timeout":          {},
-	"auth-mode":                  {},
-	"public-url":                 {},
-	"resource-documentation":     {},
-	"resource-policy-uri":        {},
-	"resource-tos-uri":           {},
-	"oauth-cache-ttl":            {},
-	"oauth-client-uid":           {},
-	"trusted-origins":            {},
-	"trusted-proxies":            {},
-	"trusted-proxy-header":       {},
-	"auth-failure-limit":         {},
-	"auth-failure-window":        {},
-	"auth-distinct-token-limit":  {},
-	"auth-distinct-token-window": {},
-	"discovery-rate-limit-rps":   {},
-	"discovery-rate-limit-burst": {},
+var httpOnlyFlags = httpOnlyFlagsFromSettings(stdioCounterparts)
+
+// stdioCounterparts is what a stdio run has to say about an HTTP-only flag
+// that the flag's own settings row cannot say. The variable that carries the
+// same setting on stdio comes from the row when both transports read it, so
+// it is here only for --max-request-body-bytes, whose row has no variable and
+// whose stdio counterpart is another row's (stdioOnlySpellings in the tests
+// gives the reason). The refusals are here for the four flags whose being
+// ignored costs more than a setting. Every other HTTP-only flag either takes
+// its variable from its row or configures something stdio has no setting for
+// at all, the listener, the pool, the authentication gate and the OAuth
+// metadata, and needs no entry. TestStdioCounterparts_AreHTTPOnlyFlags holds
+// every key to a flag the settings table files under HTTP mode, so an entry
+// for a flag that moved is a failure rather than a sentence nobody reads.
+var stdioCounterparts = map[string]httpOnlyFlag{
+	"max-request-body-bytes": {stdioVariable: stdioMaxLineBytesEnv},
+	"gitlab-url":             {refusal: refuseUnnamedInstance},
+	"exclude-tools":          {refusal: refuseExcludedTools},
+	"read-only":              {refusal: refuseWhenOn(func(h *httpConfig) bool { return h.readOnly })},
+	"safe-mode":              {refusal: refuseWhenOn(func(h *httpConfig) bool { return h.safeMode })},
+}
+
+// httpOnlyFlagsFromSettings returns an entry for every flag the settings
+// table files under the command-line reference's HTTP mode tables: the one
+// counterparts gives it, with the variable its row names when the row says
+// both transports read that variable and counterparts names none, or the
+// empty entry of a flag stdio has no setting for.
+func httpOnlyFlagsFromSettings(counterparts map[string]httpOnlyFlag) map[string]httpOnlyFlag {
+	flags := map[string]httpOnlyFlag{}
+	for _, group := range config.CLILayout() {
+		if !group.Section.HTTPOnly() {
+			continue
+		}
+		for _, name := range group.Flags {
+			entry := counterparts[name]
+			if entry.stdioVariable == "" {
+				entry.stdioVariable = sharedVariable(name)
+			}
+			flags[name] = entry
+		}
+	}
+	return flags
+}
+
+// sharedVariable returns the variable of the flag's settings row when the row
+// says both transports read it, and empty otherwise: a row with no variable,
+// or one only HTTP mode reads, names nothing a stdio run could set instead.
+func sharedVariable(flagName string) string {
+	row, ok := config.SettingForFlag(flagName)
+	if !ok || row.Transport != config.TransportBoth {
+		return ""
+	}
+	return row.Variable
 }
 
 // refuseWhenOn is the refusal of a flag that switches a protection on: the
