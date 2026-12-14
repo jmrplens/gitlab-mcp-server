@@ -87,7 +87,7 @@ gitlab-mcp-server/
 └── .env                         # Local secrets (gitignored)
 ```
 
-Meta-tool counts are additive: 34 base tools, 17 Premium/Ultimate-specific meta-tools for 51 on self-managed GitLab, plus the GitLab.com-only Orbit meta-tool for 52 when Orbit is available.
+Meta-tool counts are additive: 34 base tools, 43 at Premium and 54 at Ultimate, on self-managed GitLab and GitLab.com alike, since `gitlab_orbit` is served on both with different actions: GitLab.com's eighteen, and the three administrator writes on a self-managed instance.
 
 ## Architecture
 
@@ -126,7 +126,7 @@ graph TD
 1. **Config** loads settings from environment variables, then `GITLAB_MCP_ENV_FILE`, then `~/.gitlab-mcp-server.env`; the repository's own `.env` is for the Makefile targets, not for the server
 2. **GitLab Client** wraps the official `gitlab.com/gitlab-org/api/client-go/v3`
 3. **Tools** are projected from domain-local `ActionSpecs` through the canonical action catalog
-4. **Meta-tools** group catalog actions into 34 base tools (51 on self-managed Ultimate, 52 on GitLab.com Ultimate with Orbit) (via ADR-0005)
+4. **Meta-tools** group catalog actions into 34 base tools, 43 at Premium and 54 at Ultimate on either instance class (via ADR-0005)
 5. **Resources** register read-only data via `AddResource()` / `AddResourceTemplate()`
 6. **Prompts** register AI-optimized interactions via `AddPrompt()`
 7. **Capabilities** provide completions, progress, elicitation, and resource subscriptions

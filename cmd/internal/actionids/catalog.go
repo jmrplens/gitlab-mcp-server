@@ -56,11 +56,12 @@ type IDs struct {
 // Build builds the catalog twice, self-managed and GitLab.com, and returns the
 // union.
 //
-// Both are needed, and the union rather than the wider one alone. Orbit's
-// group is contributed only when the client is GitLab.com, so a self-managed
-// build alone reports its six IDs as phantoms; and the union is what keeps the
-// answer right if an action is ever gated the other way, which the catalog has
-// a flag for and no build here could otherwise see.
+// Both are needed, and the union rather than either one alone. Orbit's group
+// holds different actions on each instance class: a GitLab.com build carries
+// the eighteen GitLabDotComOnly ones a self-managed build lacks, and a
+// self-managed build the three SelfManagedOnly administrator writes a
+// GitLab.com build lacks, so either build alone reports the other's IDs as
+// phantoms, and the union answers both.
 //
 // The standalone dynamic actions are added the way cmd/server adds them:
 // gitlab_execute_action takes those IDs, so a cross-link naming one resolves

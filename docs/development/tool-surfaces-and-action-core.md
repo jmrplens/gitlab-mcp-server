@@ -502,8 +502,14 @@ installs, and fails on a tool that carries one. `make check-surface-quality`
 gates the same rule as `input-schema-root`, over the individual and meta
 listings, the meta surface under `compact` and `full` on both instance
 classes, the dynamic pair and GitLab.com's individual and default meta
-surfaces. GitLab.com alone serves the Orbit tools, which is why its meta
-surface is read under every mode.
+surfaces. This server offers the Orbit reads and group and user writes on
+GitLab.com only, where its live tests run them (GitLab also serves the
+reads, `orbit.update` and `orbit.update_settings` on a self-managed or
+Dedicated instance whose Orbit service is configured and whose license makes
+it eligible, and issue 1225 tracks verifying them there, while GitLab
+refuses `orbit.start_trial` there, since such an instance's trial is
+`orbit.instance_start_trial`), which is why GitLab.com's meta surface is read
+under every mode.
 
 ### Secret input fields
 

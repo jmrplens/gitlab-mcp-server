@@ -282,6 +282,7 @@ func printReport(metrics auditMetrics, client *gitlabclient.Client, topDomains i
 	printRow("Enterprise-only meta-tools", diffByName(metrics.metaEnterprise, metrics.metaBase))
 	printRow("GitLab.com-only meta-tools", diffByName(metrics.metaGitLabComEnterprise, metrics.metaEnterprise))
 	printRow("GitLab.com-only individual tools", diffByName(metrics.gitLabComIndividualTools, metrics.individualTools))
+	printRow("Self-managed-only individual tools", diffByName(metrics.individualTools, metrics.gitLabComIndividualTools))
 	printRow("MCP Resources (total)", resourceCount)
 	printRow("  Static resources", metrics.staticResources)
 	printRow("  Resource templates", metrics.templateResources)

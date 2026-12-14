@@ -35,8 +35,9 @@ type surfaceListing struct {
 // listings every metadata rule reads: the meta surface under the compact and
 // full parameter-schema modes, which serve each action's params inline, on a
 // self-managed instance and on GitLab.com, the dynamic pair, and the
-// individual and default meta surfaces of GitLab.com. GitLab.com alone serves
-// the Orbit tools, so its meta surface is read under every mode. Each comes
+// individual and default meta surfaces of GitLab.com. GitLab.com serves Orbit
+// tools a self-managed instance does not, so its meta surface is read under
+// every mode. Each comes
 // from [mcpsurface], so the rule judges what a client is served.
 //
 // It is a variable so a test can hand the rule listings that carry a

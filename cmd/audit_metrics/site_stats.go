@@ -82,8 +82,10 @@ type siteToolCounts struct {
 // siteMetaCounts holds the meta-tool surface size per tier and instance.
 //
 // Base is Free/CE, SelfManagedEnterprise and GitLabCom are Ultimate. Premium
-// is measured on both instances because they differ there: GitLab.com serves
-// the Orbit group from Premium up, and no self-managed instance serves it.
+// is measured on both instances because they can differ there: both serve
+// the Orbit group from Premium up, GitLab.com with its eighteen actions and a
+// self-managed instance with the three administrator writes, so the meta
+// counts agree while the catalog action counts do not.
 type siteMetaCounts struct {
 	Base                  int `json:"base"`
 	Premium               int `json:"premium"`
@@ -112,7 +114,8 @@ type siteCatalogGroups struct {
 // generateSiteStats derives every published statistic from the live MCP
 // surface, the canonical catalog, and the VERSION file. client is a
 // self-managed instance client; gitLabComClient targets GitLab.com so the
-// GitLab.com-only Orbit tools are included where relevant.
+// Orbit tools this server serves only on GitLab.com are included where
+// relevant.
 //
 // Only the VERSION read can fail, and it ends the payload: half a stats file
 // is not worth publishing, and the caller is where that is reported. Every

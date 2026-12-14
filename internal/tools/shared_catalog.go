@@ -14,7 +14,8 @@
 // the catalog takes.
 //
 // The key is everything that shapes the surface other than the credential:
-// the tier, the instance class (GitLab.com carries the Orbit actions), whether
+// the tier, the instance class (GitLab.com and a self-managed instance carry
+// different Orbit actions), whether
 // the maintenance group is included, and, for the filtered surfaces, the
 // operator's exclusions, the scopes of the token that can change the catalog,
 // read-only mode, whether the token carries read_api without api, and safe

@@ -89,9 +89,7 @@ func BuildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) 
 func buildActionCatalog(client *gitlabclient.Client, opts ActionCatalogOptions) (*actioncatalog.Catalog, error) {
 	tier := opts.effectiveTier()
 	specGroups := mergeActionSpecGroupOverrides(CollectActionSpecs(client), opts.SpecGroups)
-	if !client.IsGitLabDotCom() {
-		specGroups = withoutGitLabDotComOnlyActions(specGroups)
-	}
+	specGroups = forInstanceClass(specGroups, client.IsGitLabDotCom())
 	specGroups = filterActionSpecGroupsByTier(specGroups, tier)
 	catalog := actioncatalog.NewCatalog()
 	for _, specGroup := range specGroups {
@@ -152,18 +150,23 @@ func filterActionSpecGroupsByTier(groups []ActionSpecGroup, tier edition.Tier) [
 	return out
 }
 
-// withoutGitLabDotComOnlyActions drops, for a catalog built for a
-// self-managed instance, every action GitLab.com alone serves
-// ([toolutil.ActionSpec.GitLabDotComOnly]), whose every call such an
-// instance answers 404, and drops a group left with no actions. A group
-// built only for a GitLab.com client, as gitlab_orbit is, never reaches here.
-// Input groups are cloned, as the tier filter clones them.
-func withoutGitLabDotComOnlyActions(groups []ActionSpecGroup) []ActionSpecGroup {
+// forInstanceClass drops every action the instance class does not serve, and
+// drops a group left with no actions. For a self-managed instance (dotcom
+// false) that is every action offered on GitLab.com only
+// ([toolutil.ActionSpec.GitLabDotComOnly]), because GitLab serves it there
+// alone or because this server has verified it there alone, as with the Orbit
+// reads; for GitLab.com it is every action GitLab serves only on a
+// self-managed or Dedicated instance ([toolutil.ActionSpec.SelfManagedOnly]),
+// which GitLab.com refuses to every caller. The gitlab_orbit group is
+// contributed already narrowed to the class (see buildOrbitActionSpecs), so
+// this changes nothing there. Input groups are cloned, as the tier filter
+// clones them.
+func forInstanceClass(groups []ActionSpecGroup, dotcom bool) []ActionSpecGroup {
 	out := make([]ActionSpecGroup, 0, len(groups))
 	for _, group := range groups {
 		kept := make([]toolutil.ActionSpec, 0, len(group.Actions))
 		for _, spec := range group.Actions {
-			if !spec.GitLabDotComOnly {
+			if servedOnInstanceClass(spec, dotcom) {
 				kept = append(kept, spec)
 			}
 		}
@@ -179,6 +182,17 @@ func withoutGitLabDotComOnlyActions(groups []ActionSpecGroup) []ActionSpecGroup 
 		out = append(out, group)
 	}
 	return out
+}
+
+// servedOnInstanceClass reports whether GitLab serves the action spec
+// declares on GitLab.com (dotcom true) or on a self-managed or Dedicated
+// instance (dotcom false). It is the one rule [forInstanceClass] and the
+// gitlab_orbit builder share, so the two cannot disagree about an action.
+func servedOnInstanceClass(spec toolutil.ActionSpec, dotcom bool) bool {
+	if dotcom {
+		return !spec.SelfManagedOnly
+	}
+	return !spec.GitLabDotComOnly
 }
 
 // tierServes reports whether an instance at tier serves the action spec

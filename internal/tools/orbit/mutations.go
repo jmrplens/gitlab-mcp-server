@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -82,14 +83,14 @@ type gqlGroupMutationResponse struct {
 // committed, and a classic session keeps the group null.
 func finishGroupMutation(client *gitlabclient.Client, op, rootField, whatCommitted string, sendErr error, resp gqlGroupMutationResponse) (*MutationGroup, error) {
 	if sendErr != nil {
-		return nil, wrapOrbitErr(op, sendErr)
+		return nil, wrapWriteErr(op, sendErr)
 	}
-	if err := toolutil.GraphQLTopLevelError(op, resp.Errors); err != nil {
+	if err := writeTopLevelError(op, resp.Errors); err != nil {
 		return nil, err
 	}
 	payload := resp.Data[rootField]
 	if payload == nil {
-		return nil, errOrbitUnavailable(op, whatCommitted, orbitUnavailableHint)
+		return nil, errOrbitUnavailable(op, whatCommitted, writeUnavailableHint(op))
 	}
 	if err := toolutil.GraphQLMutationError(op, payload.Errors); err != nil {
 		return nil, err
@@ -100,6 +101,81 @@ func finishGroupMutation(client *gitlabclient.Client, op, rootField, whatCommitt
 		}
 	}
 	return convertMutationGroup(payload.Group), nil
+}
+
+// The hints the administrator writes are answered with when GitLab refuses
+// them: the instance class, the role and the instance conditions GitLab offers
+// each under (ee/app/policies/ee/global_policy.rb at v19.6.1-ee, issue 2083).
+// The two excluded-group writes answer a group_path that names no group with
+// the same sentence as a refusal (they raise_resource_not_available_error!
+// after Group.find_by_full_path), so their hint names that cause first.
+// Every other Orbit write is GitLab.com's and keeps [orbitUnavailableHint].
+const (
+	orbitExclusionHint = "GitLab answers the same way when group_path names no group on the instance as when it refuses the write: " +
+		"it offers the Orbit excluded-group writes only on a self-managed or Dedicated instance, to an administrator, " +
+		"when the instance's Orbit service is configured and a Premium or Ultimate license or the orbit_promo add-on makes it eligible for Orbit; " +
+		"check that group_path is the full path of an existing top-level group, that the token's user is an administrator, and the license with admin.license_get"
+	orbitInstanceTrialHint = "GitLab offers the instance Orbit trial only on a self-managed or Dedicated instance, to an administrator, " +
+		"when the instance's Orbit service is configured and its online cloud license is for Premium or Ultimate without the orbit_promo add-on; " +
+		"check that the token's user is an administrator, and the license with admin.license_get"
+)
+
+// adminWriteHints maps the operation of each administrator write to the hint
+// a refusal of it is answered with.
+var adminWriteHints = map[string]string{
+	orbitInstanceStartTrialOp: orbitInstanceTrialHint,
+	orbitExcludeGroupOp:       orbitExclusionHint,
+	orbitUnexcludeGroupOp:     orbitExclusionHint,
+}
+
+// writeUnavailableHint is the hint an Orbit write GitLab answered null is
+// answered with: the administrator write's conditions, or for any other write
+// where Orbit is served.
+func writeUnavailableHint(op string) string {
+	if hint, admin := adminWriteHints[op]; admin {
+		return hint
+	}
+	return orbitUnavailableHint
+}
+
+// wrapWriteErr is [wrapOrbitErr] for an Orbit write, whose 404 an
+// administrator write answers with its own conditions rather than with the
+// availability hint, which names GitLab.com. A permission refusal is not
+// looked for here: every Orbit write goes to the GraphQL endpoint, whose 401
+// and 403 [toolutil.IsPermissionRefusal] never reads as one, and GitLab
+// refuses the writes themselves inside a 200 ([writeTopLevelError]).
+func wrapWriteErr(op string, err error) error {
+	hint, admin := adminWriteHints[op]
+	if admin && toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+		return toolutil.WrapErrWithHint(op, err, hint)
+	}
+	return wrapOrbitErr(op, err)
+}
+
+// resourceUnavailableMessage is the sentence GitLab's GraphQL API answers a
+// field with when the caller lacks the permission it authorizes
+// (Gitlab::Graphql::Authorize::AuthorizeResource::RESOURCE_ACCESS_ERROR). It
+// is the same for every missing permission, so only the handler, which knows
+// what its mutation authorizes, can say what was missing.
+const resourceUnavailableMessage = "The resource that you are attempting to access does not exist or you don't have permission to perform this action"
+
+// writeTopLevelError is [toolutil.GraphQLTopLevelError] for an Orbit write. An
+// administrator write GitLab refused with [resourceUnavailableMessage] is
+// answered with the conditions GitLab offers it under as well; a fine-grained
+// token's refusal, which GitLab words differently and which names what the
+// grant lacks, is passed on as it is.
+func writeTopLevelError(op string, responseErrors []toolutil.GraphQLError) error {
+	err := toolutil.GraphQLTopLevelError(op, responseErrors)
+	hint, admin := adminWriteHints[op]
+	if err == nil || !admin {
+		return err
+	}
+	for _, responseError := range responseErrors {
+		if strings.TrimSpace(responseError.Message) == resourceUnavailableMessage {
+			return fmt.Errorf("%w. Suggestion: %s", err, hint)
+		}
+	}
+	return err
 }
 
 // UpdateInput turns Orbit on or off for a top-level group.
@@ -263,22 +339,27 @@ mutation OrbitInstanceStartTrial {
 //
 // Source: GitLab's GraphQL API, Mutation.orbitInstanceStartTrial, which an
 // administrator of a self-managed or Dedicated instance reaches with
-// start_orbit_trial on the instance. A trial GitLab meters in credits begins,
-// so the action is destructive and confirmed before it runs.
+// start_orbit_trial on the instance. GitLab enables that permission only off
+// GitLab.com, for an instance whose Orbit service is configured and whose
+// online cloud license is eligible for the trial (orbit_instance_trial_offered
+// in ee/app/policies/ee/global_policy.rb), so the action is offered on a
+// self-managed connection alone. A trial GitLab bills to the instance and
+// meters in credits begins, so the action is destructive and confirmed before
+// it runs.
 func InstanceStartTrial(ctx context.Context, client *gitlabclient.Client, _ InstanceStartTrialInput) (InstanceStartTrialOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return InstanceStartTrialOutput{}, err
 	}
 	var resp gqlOrbitInstanceStartTrial
 	if _, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: mutationOrbitInstanceStartTrial}, &resp, gl.WithContext(ctx)); err != nil {
-		return InstanceStartTrialOutput{}, wrapOrbitErr(orbitInstanceStartTrialOp, err)
+		return InstanceStartTrialOutput{}, wrapWriteErr(orbitInstanceStartTrialOp, err)
 	}
-	if err := toolutil.GraphQLTopLevelError(orbitInstanceStartTrialOp, resp.Errors); err != nil {
+	if err := writeTopLevelError(orbitInstanceStartTrialOp, resp.Errors); err != nil {
 		return InstanceStartTrialOutput{}, err
 	}
 	payload := resp.Data.OrbitInstanceStartTrial
 	if payload == nil {
-		return InstanceStartTrialOutput{}, errOrbitUnavailable(orbitInstanceStartTrialOp, "the instance Orbit trial", orbitUnavailableHint)
+		return InstanceStartTrialOutput{}, errOrbitUnavailable(orbitInstanceStartTrialOp, "the instance Orbit trial", writeUnavailableHint(orbitInstanceStartTrialOp))
 	}
 	if err := toolutil.GraphQLMutationError(orbitInstanceStartTrialOp, payload.Errors); err != nil {
 		return InstanceStartTrialOutput{}, err
@@ -320,8 +401,13 @@ mutation OrbitExcludedGroupCreate($groupPath: ID!) {
 //
 // Source: GitLab's GraphQL API, Mutation.orbitExcludedGroupCreate, which an
 // administrator reaches with update_knowledge_graph_setting on the instance.
-// It stops Orbit indexing a whole top-level group, so the action is
-// destructive and confirmed before it runs.
+// GitLab prevents that permission on GitLab.com and on an instance whose Orbit
+// service is not configured or whose license makes it ineligible
+// (ee/app/policies/ee/global_policy.rb), so the action is offered on a
+// self-managed connection alone. GitLab's hourly indexing run
+// (Analytics::KnowledgeGraph::AutoIndexWorker) then turns Orbit off for the
+// whole top-level group, so the action is destructive and confirmed before it
+// runs.
 func ExcludeGroup(ctx context.Context, client *gitlabclient.Client, input ExcludeGroupInput) (ExcludeGroupOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ExcludeGroupOutput{}, err
@@ -374,8 +460,12 @@ mutation OrbitExcludedGroupDestroy($groupPath: ID!) {
 // indexing.
 //
 // Source: GitLab's GraphQL API, Mutation.orbitExcludedGroupDestroy, which an
-// administrator reaches with update_knowledge_graph_setting on the instance.
-// It restores automatic indexing, so it is not destructive.
+// administrator reaches with update_knowledge_graph_setting on the instance,
+// under the conditions [ExcludeGroup] names, on a self-managed connection
+// alone. It deletes the exclusion and indexes nothing itself: on an instance
+// that indexes every top-level group automatically, the next hourly run turns
+// Orbit on for the group, which a self-managed instance indexes without
+// spending credits. Nothing is lost, so it is not destructive.
 func UnexcludeGroup(ctx context.Context, client *gitlabclient.Client, input UnexcludeGroupInput) (UnexcludeGroupOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return UnexcludeGroupOutput{}, err

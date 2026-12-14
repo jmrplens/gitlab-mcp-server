@@ -43,6 +43,7 @@ type Action struct {
 	ReadOnly               bool
 	Edition                string
 	GitLabDotComOnly       bool
+	SelfManagedOnly        bool
 	OwnerPackage           string
 	IndividualTool         toolutil.IndividualToolSpec
 	ContentKind            string

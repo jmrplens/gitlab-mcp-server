@@ -38,9 +38,10 @@ var catalogs = actionids.Catalogs
 // catalog at Ultimate for a self-managed instance and for GitLab.com, with the
 // standalone surface actions, each action once.
 //
-// Both builds are read because each holds actions the other does not: Orbit's
-// six only the GitLab.com build, and an action gated the other way only the
-// self-managed one. An action both hold is taken from the first build, which
+// Both builds are read because each holds actions the other does not:
+// GitLab.com's eighteen Orbit actions only the GitLab.com build, and the three
+// SelfManagedOnly Orbit administrator writes only the self-managed one. An
+// action both hold is taken from the first build, which
 // is the self-managed one; the two agree on everything read here.
 func Catalog() ([]Action, error) {
 	built, err := catalogs()

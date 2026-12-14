@@ -253,18 +253,28 @@ func buildAchievementActionSpecs(client *gitlabclient.Client) []ActionSpecGroup 
 	return actionSpecGroup("gitlab_achievement", achievements.ActionSpecs(client))
 }
 
-// buildOrbitActionSpecs contributes the gitlab_orbit catalog group only
-// for a GitLab.com client and returns nil otherwise, so a self-managed
-// catalog never carries it. It sees no tier: the Premium tag it applies
-// is what lets the central tier filter drop the group from a Free
-// catalog.
+// buildOrbitActionSpecs contributes the gitlab_orbit catalog group with the
+// Orbit actions the client's instance class is served (issue 2083): for a
+// GitLab.com client the Knowledge Graph reads and the group and user writes,
+// which this server offers on GitLab.com only (see [orbit.ActionSpecs]), and
+// for any other client, a nil one
+// included, the three administrator writes GitLab serves only on a
+// self-managed or Dedicated instance. The selection reads each spec's
+// GitLabDotComOnly and SelfManagedOnly through [servedOnInstanceClass], the
+// rule the catalog applies to every group, so a collection for a self-managed
+// instance carries none of GitLab.com's Orbit. It sees no tier: the Premium
+// tag it applies, Orbit being a Premium feature on every offering, is what
+// lets the central tier filter drop the group from a Free catalog.
 func buildOrbitActionSpecs(client *gitlabclient.Client) []ActionSpecGroup {
-	if client == nil || !client.IsGitLabDotCom() {
-		return nil
+	dotcom := client.IsGitLabDotCom()
+	specs := orbit.ActionSpecs(client)
+	served := make([]toolutil.ActionSpec, 0, len(specs))
+	for _, spec := range specs {
+		if servedOnInstanceClass(spec, dotcom) {
+			served = append(served, spec)
+		}
 	}
-	// Orbit is a Premium+ GitLab.com feature; the GitLab.com check stays here and
-	// the central tier filter gates it to Premium/Ultimate via the Edition tag.
-	return actionSpecGroup("gitlab_orbit", editionTaggedSpecs(orbit.ActionSpecs(client), editionPremium))
+	return actionSpecGroup("gitlab_orbit", editionTaggedSpecs(served, editionPremium))
 }
 
 // buildAttestationActionSpecs contributes the gitlab_attestation

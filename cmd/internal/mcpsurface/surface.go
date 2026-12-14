@@ -96,9 +96,11 @@ func NewStubClientWithToken(token string) (client *gitlabclient.Client, cleanup 
 }
 
 // NewGitLabComClient returns a client pinned to the public GitLab.com URL. The
-// catalog registers the GitLab.com-only tools (Orbit) against it, so generated
-// documentation can describe the full capability set rather than whatever the
-// ambient GITLAB_URL points at.
+// catalog registers the tools served only on GitLab.com (the Orbit reads among
+// them) against it, so generated documentation can describe GitLab.com's
+// capability set rather than whatever the ambient GITLAB_URL points at. The
+// self-managed build is merged with it where a generator needs both instance
+// classes, since the Orbit administrator writes are served only there.
 //
 // The URL is the compiled-in default and the token is a constant, so the only
 // thing client construction validates is already fixed at build time.

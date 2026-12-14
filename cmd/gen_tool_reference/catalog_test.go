@@ -531,6 +531,39 @@ func TestAssemble_RealCatalog_ServerHealthCheckHasNoIndividualTool(t *testing.T)
 	}
 }
 
+// TestAssemble_RealCatalog_OrbitAdminWrites_AreSelfManagedOnly verifies that
+// the fold marks an action no GitLab.com build serves, the three Orbit
+// administrator writes since issue 2083, as self-managed only and not as
+// GitLab.com only, that an action every class serves carries neither mark,
+// and that the summary table's tier cell names the class with a mark that
+// reads the same in both languages.
+func TestAssemble_RealCatalog_OrbitAdminWrites_AreSelfManagedOnly(t *testing.T) {
+	ref := mustRealReference(t)
+	for _, id := range []string{"orbit.exclude_group", "orbit.instance_start_trial", "orbit.unexclude_group"} {
+		t.Run(id, func(t *testing.T) {
+			action := actionByID(t, ref, id)
+			if !action.selfManagedOnly || action.dotcomOnly {
+				t.Errorf("selfManagedOnly, dotcomOnly = %t, %t, want true, false", action.selfManagedOnly, action.dotcomOnly)
+			}
+			if got := tierLabel(action); got != "Premium (Self-Managed)" {
+				t.Errorf("tierLabel() = %q, want %q", got, "Premium (Self-Managed)")
+			}
+		})
+	}
+	t.Run("an action every class serves", func(t *testing.T) {
+		action := actionByID(t, ref, "server.health_check")
+		if action.selfManagedOnly || action.dotcomOnly {
+			t.Errorf("server.health_check selfManagedOnly, dotcomOnly = %t, %t, want false, false", action.selfManagedOnly, action.dotcomOnly)
+		}
+		if got := tierLabel(action); got != "Free" {
+			t.Errorf("tierLabel() = %q, want Free", got)
+		}
+	})
+	if got := tierLabel(actionByID(t, ref, "orbit.query")); got != "Premium (GitLab.com)" {
+		t.Errorf("tierLabel(orbit.query) = %q, want %q", got, "Premium (GitLab.com)")
+	}
+}
+
 // metaToolsPages are the meta-tools page and its Spanish twin. Their count
 // tables are written by hand, so nothing but the test below holds them to the
 // catalog.

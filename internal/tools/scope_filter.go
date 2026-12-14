@@ -66,6 +66,17 @@ var addFilteredGroup = (*actioncatalog.Catalog).AddGroup
 // read and write actions (gitlab_runner, say) is deliberately absent: removing
 // it whole because the token cannot write would hide the reads that work.
 //
+// gitlab_orbit is absent too, and it is the one exception to that rule that
+// is known: on a self-managed or Dedicated instance it holds only the three
+// administrator writes (issue 2083), which a classic token without admin_mode
+// is refused where the instance turns Admin Mode on, while on GitLab.com the
+// same name holds reads any member's token reaches. The keys are group names
+// with no instance class, and a second, class-aware map would break the
+// equivalence [catalogRelevantScopes] rests on, so a token without admin_mode
+// is still listed the three writes on a self-managed instance and GitLab
+// refuses them when called. Gating them needs a per-action requirement, the
+// same change the gitlab_admin reads below are waiting for.
+//
 // gitlab_admin is the entry that tests that rule hardest, and the granularity
 // is known to be slightly over-broad there: a handful of its 92 actions are
 // reads GitLab serves to any authenticated token (topic_list, topic_get,

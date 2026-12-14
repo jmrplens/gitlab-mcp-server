@@ -29,8 +29,9 @@ import (
 // actions this package cross-links to are filtered out of the catalog, and the
 // test would then be asserting about the tier rather than about the IDs. The
 // client is self-managed, which is what an httptest URL makes it, and that is
-// the wider of the two builds for everything named here; only Orbit is
-// contributed on GitLab.com alone, and no ID here is one of its six.
+// the wider of the two builds for everything named here; only Orbit's reads
+// and group and user writes are contributed on GitLab.com alone, and no ID
+// here is an Orbit one.
 func catalogActionIDs(t *testing.T) map[string]struct{} {
 	t.Helper()
 

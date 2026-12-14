@@ -132,7 +132,7 @@ faq:
   - q: "Do all modes support the same GitLab operations?"
     a: "Yes. Dynamic, meta-tool, and individual modes are all projected from one canonical action catalog, so they cover the same GitLab REST and GraphQL operations. They differ in packaging, not capability. Read-only filtering, safe mode, the destructive classification, token-scope filtering, and result formatting are shared by every mode. How a destructive call is confirmed is the one difference: the default dynamic surface never prompts, so it needs `confirm: true` on every one unless `GITLAB_MCP_YOLO_MODE` skips the confirmation, as it does on every surface."
   - q: "How many tools does each mode expose?"
-    a: "Individual mode exposes {{tools.free}} tools on Free/CE, {{tools.premium}} on self-managed Premium, {{tools.ultimate_self_managed}} on self-managed Ultimate and {{tools.gitlab_com}} on GitLab.com Ultimate, where Orbit is available. Meta-tool mode exposes {{meta.base}} tools on Free/CE, {{meta.premium}} on self-managed Premium, {{meta.self_managed_enterprise}} on self-managed Ultimate and {{meta.gitlab_com}} on GitLab.com Ultimate. Dynamic mode always exposes exactly two public tools, regardless of how many GitLab operations are available."
+    a: "Individual mode exposes {{tools.free}} tools on Free/CE, {{tools.premium}} on self-managed Premium, {{tools.ultimate_self_managed}} on self-managed Ultimate and {{tools.gitlab_com}} on GitLab.com Ultimate, which also serves Orbit's reads. Meta-tool mode exposes {{meta.base}} tools on Free/CE, {{meta.premium}} on self-managed Premium, {{meta.self_managed_enterprise}} on self-managed Ultimate and {{meta.gitlab_com}} on GitLab.com Ultimate. Dynamic mode always exposes exactly two public tools, regardless of how many GitLab operations are available."
   - q: "Do Enterprise tools require a paid GitLab license?"
     a: "Yes. Enterprise meta-tools, such as merge trains, DORA metrics, vulnerabilities, and compliance policies, require a GitLab Premium or Ultimate license on the connected instance. Forcing the Enterprise catalog on a Community Edition instance registers the tools, but the underlying API calls fail: Community Edition does not serve those endpoints and answers 404, and an unlicensed Enterprise Edition refuses them."
   - q: "What are the three tool modes in GitLab MCP Server?"
@@ -166,7 +166,7 @@ Set the mode with the `GITLAB_MCP_TOOL_SURFACE` environment variable (`dynamic`,
 
 ### How does individual mode work?
 
-Individual mode registers **one MCP tool per GitLab operation**: **{stats.tools.free} tools** on Free/CE, **{stats.tools.premium} tools** on self-managed Premium, **{stats.tools.ultimate_self_managed} tools** on self-managed Ultimate, or **{stats.tools.gitlab_com} tools** on GitLab.com Ultimate, where Orbit is available. This gives an AI assistant maximum granularity (every operation is a distinct, individually described tool) at the cost of significant context tokens spent listing and disambiguating tools during discovery.
+Individual mode registers **one MCP tool per GitLab operation**: **{stats.tools.free} tools** on Free/CE, **{stats.tools.premium} tools** on self-managed Premium, **{stats.tools.ultimate_self_managed} tools** on self-managed Ultimate, or **{stats.tools.gitlab_com} tools** on GitLab.com Ultimate, which also serves Orbit's reads. This gives an AI assistant maximum granularity (every operation is a distinct, individually described tool) at the cost of significant context tokens spent listing and disambiguating tools during discovery.
 
 Each tool requires exactly the parameters its action requires on the meta-tool and dynamic surfaces, which follow what GitLab requires of the request the action sends, apart from a few the server fills in itself, keeps required so it never sends a null in place of a value, or asks for as a choice of two, such as a member named by `user_id` or `username`. A parameter GitLab fills in when it is left out, such as the `link_type` of an issue link, is optional in every mode, and one GitLab cannot do without, such as the commit `sha` of a cherry-pick, is required in every mode.
 
@@ -190,7 +190,7 @@ Each tool requires exactly the parameters its action requires on the meta-tool a
 
 ### How does meta-tool mode work?
 
-Meta-tool mode (`GITLAB_MCP_TOOL_SURFACE=meta`) consolidates related operations into **domain-level meta-tools**. Each meta-tool accepts an `action` parameter that routes to the appropriate handler, reducing the tool count to **{stats.meta.base} meta-tools on Free/CE**, **{stats.meta.premium} on self-managed Premium**, **{stats.meta.self_managed_enterprise} on self-managed Ultimate**, or **{stats.meta.gitlab_com} on GitLab.com Ultimate**, where Orbit is available. This dramatically improves token efficiency over individual mode while keeping a fixed, browsable tool list.
+Meta-tool mode (`GITLAB_MCP_TOOL_SURFACE=meta`) consolidates related operations into **domain-level meta-tools**. Each meta-tool accepts an `action` parameter that routes to the appropriate handler, reducing the tool count to **{stats.meta.base} meta-tools on Free/CE**, **{stats.meta.premium} on self-managed Premium**, **{stats.meta.self_managed_enterprise} on self-managed Ultimate**, or **{stats.meta.gitlab_com} on GitLab.com Ultimate**, where `gitlab_orbit` holds GitLab.com's Orbit actions instead of the three administrator writes. This dramatically improves token efficiency over individual mode while keeping a fixed, browsable tool list.
 
 ```json
 {
@@ -356,15 +356,15 @@ A `gitlab_server` dispatcher is registered alongside these on every tier, and it
 
 ## Enterprise-only tools
 
-When the resolved tier is Premium or Ultimate, the server registers up to {stats.meta.self_managed_enterprise - stats.meta.base} additional self-managed meta-tools for GitLab Premium and Ultimate features. Six arrive with Premium, for {stats.meta.premium} meta-tools (the action count of each is in parentheses):
+When the resolved tier is Premium or Ultimate, the server registers up to {stats.meta.self_managed_enterprise - stats.meta.base} additional meta-tools for GitLab Premium and Ultimate features. Nine arrive with Premium, for {stats.meta.premium} meta-tools (the number of actions a self-managed instance serves of each is in parentheses):
 
-`gitlab_audit_event` (6), `gitlab_enterprise_user` (4, needs `admin_mode`), `gitlab_geo` (8, needs `admin_mode`), `gitlab_group_scim` (4), `gitlab_merge_train` (4), `gitlab_project_alias` (4, needs `admin_mode`)
+`gitlab_audit_event` (6), `gitlab_duo` (18), `gitlab_enterprise_user` (5, needs `admin_mode`), `gitlab_geo` (9, needs `admin_mode`), `gitlab_group_scim` (4), `gitlab_merge_train` (4), `gitlab_orbit` (3), `gitlab_project_alias` (4, needs `admin_mode`), `gitlab_virtual_registry` (61)
 
-Eleven more arrive with Ultimate, for {stats.meta.self_managed_enterprise} on a self-managed instance:
+Eleven more arrive with Ultimate, for {stats.meta.self_managed_enterprise}:
 
-`gitlab_attestation` (2), `gitlab_compliance_policy` (2), `gitlab_dependency` (4), `gitlab_dora_metrics` (2), `gitlab_external_status_check` (8), `gitlab_member_role` (6), `gitlab_security_attribute` (5), `gitlab_security_category` (3), `gitlab_security_finding` (1), `gitlab_security_scan_profile` (3), `gitlab_vulnerability` (8)
+`gitlab_attestation` (3), `gitlab_compliance_policy` (15), `gitlab_dependency` (6), `gitlab_dora_metrics` (3), `gitlab_external_status_check` (8), `gitlab_member_role` (9), `gitlab_security_attribute` (5), `gitlab_security_category` (3), `gitlab_security_finding` (1), `gitlab_security_scan_profile` (3), `gitlab_vulnerability` (28)
 
-On GitLab.com with a Premium or Ultimate tier, the catalog also registers `gitlab_orbit` with fifteen read-only Knowledge Graph actions: `status`, `schema`, `tools`, `dsl`, `query`, `graph_status`, `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`. That makes {stats.meta.gitlab_com} meta-tools on GitLab.com Ultimate.
+`gitlab_orbit` holds different actions on each instance class. On a self-managed instance it holds the three administrator writes GitLab serves there, which its count above is. On GitLab.com it holds eighteen: fifteen read-only Knowledge Graph actions, `status`, `schema`, `tools`, `dsl`, `query`, `graph_status`, `query_templates`, `response_format`, `command_list`, `skill_list`, `skill_get`, `skill_file`, `named_query`, `context` and `grep`, and three writes. Since it is served on both, the meta-tool counts are the same on each: {stats.meta.gitlab_com} meta-tools on GitLab.com Ultimate, as on self-managed Ultimate.
 
 A group that needs `admin_mode` is left out for a token without that scope ([Scope-based tool filtering](/gitlab-mcp-server/operations/security/#scope-based-tool-filtering)). What the two tiers add to the base dispatchers is listed under [Enterprise mode](/gitlab-mcp-server/tools/meta-tools/#enterprise-mode).
 
@@ -379,7 +379,7 @@ Enterprise tools require a GitLab Premium or Ultimate license on your instance. 
 - [Tools by domain](/gitlab-mcp-server/reference/tools/): every action of every catalog group, with its parameters and the tier it needs
 - [Meta-tools](/gitlab-mcp-server/tools/meta-tools/): detailed meta-tool architecture and usage
 - [Dynamic toolset](/gitlab-mcp-server/tools/dynamic-tools/): the low-token find and execute mode
-- [Orbit](/gitlab-mcp-server/tools/orbit/): GitLab.com Premium/Ultimate Knowledge Graph tools
+- [Orbit](/gitlab-mcp-server/tools/orbit/): Knowledge Graph tools at Premium/Ultimate (GitLab.com, and the administrator writes on self-managed)
 - [Resources & Prompts](/gitlab-mcp-server/tools/resources-prompts/): read-only context and prompt templates
 - [Output format](/gitlab-mcp-server/reference/output-format/): what a tool result carries, in Markdown and in JSON
 - [Command line](/gitlab-mcp-server/reference/cli/) and [environment variables](/gitlab-mcp-server/reference/environment/): every setting that picks a surface, a tier or a filter

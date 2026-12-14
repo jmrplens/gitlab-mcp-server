@@ -17,11 +17,12 @@
 //
 // [Build] assembles the catalog this tree builds, at the Ultimate tier, twice:
 // once against a self-managed stub instance and once against GitLab.com. The
-// union is the answer. Orbit registers only for GitLab.com, so a single
-// self-managed build reports its six IDs as dead; taking the union rather than
-// the GitLab.com build alone means an action gated the other way would not
-// read as dead either. The standalone dynamic actions are added the way
-// cmd/server adds them, because gitlab_execute_action takes those IDs too.
+// union is the answer. GitLab.com serves eighteen Orbit actions a self-managed
+// build lacks, and a self-managed instance serves three (the SelfManagedOnly
+// administrator writes) a GitLab.com build lacks, so either build alone would
+// report the other's IDs as dead, and the union answers both. The standalone
+// dynamic actions are added the way cmd/server adds them, because
+// gitlab_execute_action takes those IDs too.
 //
 // # A canonical ID and a registered alias are kept apart
 //

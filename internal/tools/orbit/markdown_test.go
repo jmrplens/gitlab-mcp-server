@@ -4,6 +4,7 @@
 package orbit
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -750,5 +751,57 @@ func TestFormatMutationMarkdown_RendersEachCard(t *testing.T) {
 	}
 	if empty := FormatUpdateSettingsMarkdown(UpdateSettingsOutput{}); !strings.Contains(empty, "no Orbit settings") {
 		t.Errorf("empty settings card = %q, want the no-settings note", empty)
+	}
+}
+
+// nextStepAction matches the canonical ID a next step written by
+// toolutil.HintAction names.
+var nextStepAction = regexp.MustCompile(`Use action '([a-z_]+\.[a-z_]+)'`)
+
+// TestFormatMutationMarkdown_NextSteps_NameActionsTheSameInstanceClassServes
+// verifies that every Orbit action a write's card or RelatedActions names is
+// served on the instance class the write is served on: a self-managed
+// catalog holds none of GitLab.com's Orbit actions and GitLab.com's holds
+// none of the self-managed writes, so a link across the classes would send a
+// model to an action its session answers as unknown (issue 2083).
+func TestFormatMutationMarkdown_NextSteps_NameActionsTheSameInstanceClassServes(t *testing.T) {
+	group := &MutationGroup{FullPath: "g", Name: "g", WebURL: "https://gitlab.example.com/groups/g"}
+	enabled := true
+	cards := map[string]string{
+		"update":               FormatUpdateMarkdown(UpdateOutput{Group: group}),
+		"start_trial":          FormatStartTrialMarkdown(StartTrialOutput{Group: group}),
+		"instance_start_trial": FormatInstanceStartTrialMarkdown(InstanceStartTrialOutput{Access: &GraphStatusAccess{State: "TRIAL_ACTIVE"}}),
+		"exclude_group":        FormatExcludeGroupMarkdown(ExcludeGroupOutput{Group: group}),
+		"unexclude_group":      FormatUnexcludeGroupMarkdown(UnexcludeGroupOutput{Group: group}),
+		"update_settings":      FormatUpdateSettingsMarkdown(UpdateSettingsOutput{Settings: &AgentSettings{Enabled: &enabled}}),
+	}
+	specs := ActionSpecs(nil)
+	byID := make(map[string]int, len(specs))
+	for i, spec := range specs {
+		byID["orbit."+spec.Name] = i
+	}
+	for name, card := range cards {
+		t.Run(name, func(t *testing.T) {
+			i, ok := byID["orbit."+name]
+			if !ok {
+				t.Fatalf("no Orbit action named %q", name)
+			}
+			spec := specs[i]
+			named := append([]string(nil), spec.RelatedActions...)
+			for _, match := range nextStepAction.FindAllStringSubmatch(card, -1) {
+				named = append(named, match[1])
+			}
+			for _, id := range named {
+				j, isOrbit := byID[id]
+				if !isOrbit {
+					continue
+				}
+				target := specs[j]
+				if target.GitLabDotComOnly != spec.GitLabDotComOnly || target.SelfManagedOnly != spec.SelfManagedOnly {
+					t.Errorf("orbit.%s names %s, which is served on another instance class (GitLabDotComOnly %v, SelfManagedOnly %v)",
+						name, id, target.GitLabDotComOnly, target.SelfManagedOnly)
+				}
+			}
+		})
 	}
 }

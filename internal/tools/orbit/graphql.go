@@ -721,7 +721,7 @@ func GraphStatus(ctx context.Context, client *gitlabclient.Client, input GraphSt
 // Orbit setting, which takes the Owner role (read_orbit_setting). It is
 // [orbitUnavailableHint] and where the reason is read, written as one literal
 // for the reason [queryRefusedHint] gives.
-const graphStatusUnavailableHint = "Orbit is served on GitLab.com only, to a token that can read a top-level group with Orbit access and Orbit turned on; check the group's Orbit settings and access. orbit.graph_status with the top-level group's full_path reports its Orbit access and trial to a token with the Owner role there"
+const graphStatusUnavailableHint = "GitLab.com serves Orbit only to a token that can read a top-level group with Orbit access and Orbit turned on; check the group's Orbit settings and access. orbit.graph_status with the top-level group's full_path reports its Orbit access and trial to a token with the Owner role there"
 
 // graphStatusAnswered classifies a sent graph status request: the HTTP
 // failure, then the top-level GraphQL errors.

@@ -60,7 +60,7 @@ The token is replaced in the page body only. Frontmatter (`title`, `description`
 
 | Code Change | User Doc Pages |
 |-------------|---------------|
-| New action or catalog group | the generated `reference/tools/` pages and `stats.json` (above); hand-written: `tools/overview`, `tools/meta-tools` (its per-meta-tool action count table) or `tools/dynamic-tools`, and `tools/orbit` for GitLab.com Orbit tools |
+| New action or catalog group | the generated `reference/tools/` pages and `stats.json` (above); hand-written: `tools/overview`, `tools/meta-tools` (its per-meta-tool action count table) or `tools/dynamic-tools`, and `tools/orbit` for Orbit tools of either instance class |
 | New resource or prompt | `tools/resources-prompts`; a resource kind that can be watched, `capabilities/subscriptions` too |
 | New config option | `configuration`, `reference/environment`, and `reference/cli` when it has a flag |
 | New capability | `capabilities/overview` and the capability's own page under `capabilities/`, `getting-started` |

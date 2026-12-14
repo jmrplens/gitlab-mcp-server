@@ -111,7 +111,7 @@ Analysis of production MCP servers reveals common patterns for managing large to
 ├── gitlab_interactive_release_create # elicitation-powered release creation
 ```
 
-Enterprise/Premium deployments add 17 gated meta-tools. GitLab.com Enterprise/Premium adds `gitlab_orbit`, a GitLab.com-only experimental Orbit Knowledge Graph meta-tool with 6 actions.
+Premium and Ultimate deployments add 20 gated meta-tools, nine with Premium and eleven with Ultimate. One of the Premium nine is `gitlab_orbit`, the Orbit Knowledge Graph meta-tool, whose actions depend on the instance: on GitLab.com its reads and group and user writes, and on a self-managed or Dedicated instance the three administrator writes GitLab serves there.
 
 ### Consolidation mapping (49 standalone → absorbed)
 

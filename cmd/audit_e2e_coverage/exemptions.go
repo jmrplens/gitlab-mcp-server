@@ -29,8 +29,8 @@ type actionExemption struct {
 // written" is a category so that a backlog is a declaration rather than a
 // silence.
 const (
-	// categoryGitLabComOnly is an action only GitLab.com serves, which
-	// test/e2e/orbit covers against the real instance.
+	// categoryGitLabComOnly is an action this server serves only on
+	// GitLab.com, which test/e2e/orbit covers against the real instance.
 	categoryGitLabComOnly = "gitlab-com-only"
 	// categoryNoFixture is an action whose precondition no Docker fixture can
 	// provide: a Geo secondary, an identity provider, an importer credential.
@@ -52,6 +52,24 @@ var offlineTransferExemption = actionExemption{
 		"the read could name other than one GitLab answers with the generic 404. admin.offline_export_list has a scenario.",
 }
 
+// orbitExclusionExemption is why no scenario excludes a group from Orbit or
+// lifts the exclusion yet. GitLab prevents update_knowledge_graph_setting on
+// an instance whose Orbit service is not configured
+// (admin_knowledge_graph_settings_available in
+// ee/app/policies/ee/global_policy.rb), and the suite's Enterprise Edition
+// instance configures none, so both writes are refused there. The
+// configuration is a setting of gitlab.rb and the writes need nothing else
+// than an administrator and the licensed instance the suite has, so the
+// scenario is owed rather than impossible.
+var orbitExclusionExemption = actionExemption{
+	Category: categoryNotYetWritten,
+	Reason: "GitLab serves orbitExcludedGroupCreate and orbitExcludedGroupDestroy to an administrator once the instance's " +
+		"Orbit service is configured (gitlab_rails['orbit_enabled'] in gitlab.rb) and its Premium or Ultimate license makes it " +
+		"eligible (ee/app/policies/ee/global_policy.rb). The Enterprise Edition instance of test/e2e/docker-compose.yml sets " +
+		"no Orbit configuration, which would also start Orbit's hourly indexing run on it for every other scenario, so " +
+		"until the suite configures Orbit on an instance of its own GitLab answers both writes with its generic refusal.",
+}
+
 // exemptedActions holds every catalog action without a scenario, each with a
 // category and a reason.
 //
@@ -66,6 +84,16 @@ var offlineTransferExemption = actionExemption{
 // like every other, and the category went with them: an action a scenario
 // drives is one this gate can see.
 var exemptedActions = map[string]actionExemption{
+	"orbit.instance_start_trial": {
+		Category: categoryNoFixture,
+		Reason: "GitLab enables start_orbit_trial on the instance only for an administrator of an instance whose Orbit " +
+			"service is configured and whose license is an online cloud license CustomersDot recognizes, for Premium or " +
+			"Ultimate and without the orbit_promo add-on (orbit_instance_trial_offered in ee/app/policies/ee/global_policy.rb), " +
+			"and CustomersDot then starts a trial billed to the instance: the Docker instance's license is an offline one no " +
+			"CustomersDot knows, so GitLab answers every call with its generic refusal, which says nothing about the action.",
+	},
+	"orbit.exclude_group":         orbitExclusionExemption,
+	"orbit.unexclude_group":       orbitExclusionExemption,
 	"admin.offline_export_get":    offlineTransferExemption,
 	"admin.offline_export_create": offlineTransferExemption,
 	"admin.offline_import_create": offlineTransferExemption,

@@ -162,8 +162,9 @@ mutation by construction, since every mutation folds to `api`.
   (`oauth.RequiredScope`). A token issued on that advice also loses `template.lint` and
   `project.dependency_firewall_evaluate`, which the operator's switch alone would keep listed;
   the withheld answer names `api` for each.
-- NEG-004: `orbit.query` on GitLab.com, the one instance that serves Orbit, was not measured
-  with a token carrying `read_api` alone, and `runner.register` was not measured at all, since
+- NEG-004: `orbit.query` on GitLab.com, the one instance this server sends Orbit's reads
+  to, was not measured with a token carrying `read_api` alone, and `runner.register` was
+  not measured at all, since
   registration tokens are off by default on 19.x. Both rest on the 19.4.1 source. If GitLab
   refuses either, a `read_api` session meets GitLab's own 403 on that action.
 - NEG-005: The tool annotations of a `read_api` session change with the five writes it is

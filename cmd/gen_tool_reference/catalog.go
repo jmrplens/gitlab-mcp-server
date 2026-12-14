@@ -134,15 +134,18 @@ type refAction struct {
 	standalone bool
 	// metaTool is the tool the meta surface reaches the action through: the
 	// group's, or for a standalone group the action's own.
-	metaTool    string
-	individual  string
-	tier        edition.Tier
-	dotcomOnly  bool
-	readOnly    bool
-	destructive bool
-	idempotent  bool
-	description string
-	params      []param
+	metaTool   string
+	individual string
+	tier       edition.Tier
+	dotcomOnly bool
+	// selfManagedOnly is an action no GitLab.com build serves, which GitLab
+	// offers only on a self-managed or Dedicated instance.
+	selfManagedOnly bool
+	readOnly        bool
+	destructive     bool
+	idempotent      bool
+	description     string
+	params          []param
 	// oneOf lists the alternative parameter sets of which the schema requires
 	// at least one, beside the parameters it always requires, each holding
 	// what it adds to them (actioncatalog.RequiredParamAlternatives), and
@@ -236,11 +239,12 @@ func (a *assembly) fold(b build, group actioncatalog.Group) {
 	for _, action := range group.ActionsInOrder() {
 		ra := a.actions[string(action.ID)]
 		if ra == nil {
-			ra = &refAction{id: string(action.ID), tier: b.tier, dotcomOnly: true, paramTiers: map[string]edition.Tier{}}
+			ra = &refAction{id: string(action.ID), tier: b.tier, dotcomOnly: true, selfManagedOnly: true, paramTiers: map[string]edition.Tier{}}
 			a.actions[ra.id] = ra
 			rg.actions = append(rg.actions, ra)
 		}
 		ra.dotcomOnly = ra.dotcomOnly && b.dotcom
+		ra.selfManagedOnly = ra.selfManagedOnly && !b.dotcom
 		ra.latest = action
 		for name := range properties(action.Route.InputSchema) {
 			if _, seen := ra.paramTiers[name]; !seen {

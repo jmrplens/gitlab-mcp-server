@@ -35,8 +35,10 @@ import (
 //     listed in.
 //   - The tier, and whether it was pinned or detected: the tier prunes input and
 //     output schemas per field, so it changes the catalog itself.
-//   - Whether the instance is GitLab.com: it decides whether the Orbit group
-//     exists at all.
+//   - Whether the instance is GitLab.com: it decides which of the actions
+//     gated on the instance class the catalog holds, the GitLab.com-only ones
+//     (most of gitlab_orbit, the group credentials inventory) or the
+//     self-managed-only ones (the Orbit administrator writes, issue 2083).
 //   - Read-only, the narrowing a token carrying read_api and not api causes,
 //     safe mode, the excluded tools, the token scopes and whether the OAuth
 //     verifier knows the credential to be an OAuth access token: these are the

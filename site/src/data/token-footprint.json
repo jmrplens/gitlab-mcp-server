@@ -13,8 +13,8 @@
     },
     "reachable_actions": {
       "free": 1148,
-      "premium": 1504,
-      "ultimate": 1610
+      "premium": 1507,
+      "ultimate": 1613
     }
   },
   "individual": {
@@ -24,13 +24,13 @@
       "reduction_factor_vs_dynamic": 392
     },
     "premium": {
-      "visible_tools": 1500,
-      "tool_schema_tokens": 929986,
+      "visible_tools": 1503,
+      "tool_schema_tokens": 930964,
       "reduction_factor_vs_dynamic": 510
     },
     "ultimate": {
-      "visible_tools": 1606,
-      "tool_schema_tokens": 995412,
+      "visible_tools": 1609,
+      "tool_schema_tokens": 996390,
       "reduction_factor_vs_dynamic": 546
     }
   }

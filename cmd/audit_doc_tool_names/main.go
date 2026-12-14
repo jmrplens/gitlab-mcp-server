@@ -53,6 +53,7 @@ var allowed = map[string]string{
 	"gitlab_mcp_server":              "the Python import package of the PyPI distribution (python -m gitlab_mcp_server), not a tool",
 	"gitlab_interactive":             "the guided flows' catalog group name, which --exclude-tools accepts on every surface; no surface registers a tool of that name, since meta and individual register the four gitlab_interactive_* flows one by one",
 	"gitlab_subscription_attributes": "the parameter of admin.namespace_update that nests a namespace's subscription, spelled as GitLab's route takes it and printed in the generated tool reference; not a tool",
+	"gitlab_rails":                   "the prefix of a Linux package setting in /etc/gitlab/gitlab.rb (gitlab_rails['orbit_enabled']), which the Orbit page names as what configures an instance's Orbit service; not a tool",
 }
 
 // allowedPrefixes exempts whole families that exist only on a live GitLab.com

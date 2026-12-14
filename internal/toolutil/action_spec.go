@@ -14,21 +14,26 @@ import (
 
 // ActionSpec is the canonical metadata contract for one GitLab action.
 type ActionSpec struct {
-	Name                   string
-	Route                  ActionRoute
-	Aliases                []string
-	Tags                   []string
-	Usage                  string
-	RelatedActions         []string
-	Compatibility          CompatibilityPolicy
-	ParameterGuidance      map[string]ParameterGuidance
-	InputSchemaOverrides   []InputSchemaOverride
-	ReadOnly               bool
-	Destructive            bool
-	Idempotent             bool
-	OpenWorld              bool
-	Edition                string
-	GitLabDotComOnly       bool
+	Name                 string
+	Route                ActionRoute
+	Aliases              []string
+	Tags                 []string
+	Usage                string
+	RelatedActions       []string
+	Compatibility        CompatibilityPolicy
+	ParameterGuidance    map[string]ParameterGuidance
+	InputSchemaOverrides []InputSchemaOverride
+	ReadOnly             bool
+	Destructive          bool
+	Idempotent           bool
+	OpenWorld            bool
+	Edition              string
+	GitLabDotComOnly     bool
+	// SelfManagedOnly marks an action GitLab serves on a self-managed or
+	// Dedicated instance and refuses on GitLab.com, the converse of
+	// GitLabDotComOnly: a catalog built for GitLab.com leaves it out. The two
+	// are never both set.
+	SelfManagedOnly        bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -144,6 +149,7 @@ type ActionSpecOptions struct {
 	OpenWorld              bool
 	Edition                string
 	GitLabDotComOnly       bool
+	SelfManagedOnly        bool
 	OwnerPackage           string
 	IndividualTool         IndividualToolSpec
 	ContentKind            string
@@ -186,6 +192,7 @@ func NewActionSpec(name string, route ActionRoute, opts ActionSpecOptions) Actio
 		OpenWorld:              opts.OpenWorld,
 		Edition:                strings.TrimSpace(opts.Edition),
 		GitLabDotComOnly:       opts.GitLabDotComOnly,
+		SelfManagedOnly:        opts.SelfManagedOnly,
 		OwnerPackage:           strings.TrimSpace(opts.OwnerPackage),
 		IndividualTool:         CloneIndividualToolSpec(opts.IndividualTool),
 		ContentKind:            strings.TrimSpace(opts.ContentKind),
@@ -326,6 +333,7 @@ func actionSpecOptionsFromSpec(spec ActionSpec) ActionSpecOptions {
 		OpenWorld:              spec.OpenWorld,
 		Edition:                spec.Edition,
 		GitLabDotComOnly:       spec.GitLabDotComOnly,
+		SelfManagedOnly:        spec.SelfManagedOnly,
 		OwnerPackage:           spec.OwnerPackage,
 		IndividualTool:         spec.IndividualTool,
 		ContentKind:            spec.ContentKind,
@@ -404,6 +412,9 @@ func (spec ActionSpec) Validate() error {
 	}
 	if spec.ReadOnly && spec.Destructive {
 		return fmt.Errorf("action spec %q cannot be read-only and destructive", spec.Name)
+	}
+	if spec.GitLabDotComOnly && spec.SelfManagedOnly {
+		return fmt.Errorf("action spec %q cannot be GitLab.com-only and self-managed-only", spec.Name)
 	}
 	if err := validateActionSpecPolicies(spec); err != nil {
 		return err

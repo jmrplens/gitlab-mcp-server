@@ -30,8 +30,9 @@ import (
 // The first alias on every spec is the individual tool name
 // (gitlab_orbit_<name>); the spec may carry additional natural-language
 // aliases for the dynamic find tool. The fifteen reads are read-only and the
-// six mutations are not; every spec is GitLab.com-only, Premium/Ultimate-gated,
-// and marked OpenWorld.
+// six mutations are not; the instance trial and the two excluded-group writes
+// are self-managed-only and every other spec GitLab.com-only (issue 2083), and
+// every spec is Premium/Ultimate-gated and marked OpenWorld.
 func TestActionSpecs_OrderAndCount(t *testing.T) {
 	client, err := gitlabclient.NewClientWithToken("https://gitlab.example.com", "tok", false)
 	if err != nil {
@@ -50,9 +51,10 @@ func TestActionSpecs_OrderAndCount(t *testing.T) {
 		"update": true, "start_trial": true, "instance_start_trial": true,
 		"exclude_group": true, "unexclude_group": true, "update_settings": true,
 	}
+	// unexclude_group only deletes an exclusion and indexes nothing itself, so
+	// it is not confirmed (issue 2083).
 	destructiveMutations := map[string]bool{
 		"update": true, "start_trial": true, "instance_start_trial": true, "exclude_group": true,
-		"unexclude_group": true,
 	}
 	if len(specs) != len(wantNames) {
 		t.Fatalf("ActionSpecs() len = %d, want %d", len(specs), len(wantNames))
@@ -60,14 +62,20 @@ func TestActionSpecs_OrderAndCount(t *testing.T) {
 	for i, want := range wantNames {
 		t.Run(want, func(t *testing.T) {
 			assertOrbitActionSpec(t, i, specs[i], want, !mutations[want], destructiveMutations[want])
+			assertOrbitInstanceClass(t, specs[i])
 		})
 	}
 }
 
+// selfManagedWrites are the Orbit writes GitLab offers an administrator of a
+// self-managed or Dedicated instance and refuses on GitLab.com
+// (ee/app/policies/ee/global_policy.rb, issue 2083).
+var selfManagedWrites = map[string]bool{"instance_start_trial": true, "exclude_group": true, "unexclude_group": true}
+
 // assertOrbitActionSpec holds one spec to the invariants
 // [TestActionSpecs_OrderAndCount] checks: its name and canonical alias, its
-// owner package and GitLab.com Premium gating, and its open-world, read-only
-// and destructive flags.
+// owner package and Premium gating, and its open-world, read-only and
+// destructive flags. The instance class is [assertOrbitInstanceClass]'s.
 func assertOrbitActionSpec(t *testing.T, i int, spec toolutil.ActionSpec, want string, wantReadOnly, wantDestructive bool) {
 	t.Helper()
 	if spec.Name != want {
@@ -79,8 +87,8 @@ func assertOrbitActionSpec(t *testing.T, i int, spec toolutil.ActionSpec, want s
 	if spec.OwnerPackage != "orbit" {
 		t.Fatalf("ActionSpecs()[%d].OwnerPackage = %q, want orbit", i, spec.OwnerPackage)
 	}
-	if !spec.GitLabDotComOnly || spec.Edition != "premium" {
-		t.Fatalf("ActionSpecs()[%d] gating = dotcom:%t edition:%q, want GitLab.com premium", i, spec.GitLabDotComOnly, spec.Edition)
+	if spec.Edition != "premium" {
+		t.Fatalf("ActionSpecs()[%d] edition = %q, want premium", i, spec.Edition)
 	}
 	if !spec.OpenWorld {
 		t.Fatalf("ActionSpecs()[%d] open_world:%t, want an open-world action", i, spec.OpenWorld)
@@ -90,6 +98,58 @@ func assertOrbitActionSpec(t *testing.T, i int, spec toolutil.ActionSpec, want s
 	}
 	if spec.Destructive != wantDestructive {
 		t.Fatalf("ActionSpecs()[%d] destructive:%t, want %t", i, spec.Destructive, wantDestructive)
+	}
+}
+
+// assertOrbitInstanceClass holds a spec to the instance class this server
+// serves it on: a write of [selfManagedWrites] is self-managed-only, and every
+// other Orbit action is GitLab.com-only, never both.
+func assertOrbitInstanceClass(t *testing.T, spec toolutil.ActionSpec) {
+	t.Helper()
+	wantSelfManaged := selfManagedWrites[spec.Name]
+	if spec.SelfManagedOnly != wantSelfManaged || spec.GitLabDotComOnly == wantSelfManaged {
+		t.Fatalf("%s instance class = dotcom:%t self_managed:%t, want self_managed:%t only", spec.Name, spec.GitLabDotComOnly, spec.SelfManagedOnly, wantSelfManaged)
+	}
+}
+
+// TestActionSpecs_SelfManagedWrites_DescribeTheirReturnAndSiblings holds the
+// individual tool of each self-managed write to what the surface quality
+// audit asks of every tool served on a self-managed instance: its usage,
+// then a Returns: clause and a See also: clause, with no semicolon, which
+// strict MCP gateways refuse. Every other Orbit action, served on GitLab.com
+// alone, keeps its usage as its description.
+func TestActionSpecs_SelfManagedWrites_DescribeTheirReturnAndSiblings(t *testing.T) {
+	for _, spec := range ActionSpecs(nil) {
+		t.Run(spec.Name, func(t *testing.T) {
+			description := spec.IndividualTool.Description
+			if !selfManagedWrites[spec.Name] {
+				if description != "" {
+					t.Errorf("IndividualTool.Description = %q, want empty so the usage is served", description)
+				}
+				return
+			}
+			if !strings.HasPrefix(description, spec.Usage+" Returns: ") {
+				t.Errorf("IndividualTool.Description = %q, want the usage followed by a Returns: clause", description)
+			}
+			if !strings.Contains(description, " See also: gitlab_orbit_") {
+				t.Errorf("IndividualTool.Description = %q, want a See also: clause naming an Orbit tool", description)
+			}
+			if strings.Contains(description, ";") {
+				t.Errorf("IndividualTool.Description = %q carries a semicolon", description)
+			}
+		})
+	}
+}
+
+// TestOrbitIndividualDescription_WithoutReturns_IsEmpty verifies that a
+// mutation declaring no return gets no description of its own, and that one
+// declaring a return without siblings ends on its Returns: clause.
+func TestOrbitIndividualDescription_WithoutReturns_IsEmpty(t *testing.T) {
+	if got := orbitIndividualDescription("Do it.", orbitMutateFlags{seeAlso: []string{"gitlab_x"}}); got != "" {
+		t.Errorf("orbitIndividualDescription without returns = %q, want empty", got)
+	}
+	if got, want := orbitIndividualDescription("Do it.", orbitMutateFlags{returns: "the thing."}), "Do it. Returns: the thing."; got != want {
+		t.Errorf("orbitIndividualDescription without seeAlso = %q, want %q", got, want)
 	}
 }
 
@@ -605,8 +665,9 @@ func metaActionParams(t *testing.T, schema map[string]any, action string) map[st
 
 // TestOrbit_ActionSpecs_Metadata verifies that every canonical Orbit
 // ActionSpec carries the metadata required for projection: an
-// `orbit` owner package, GitLab.com-only Premium/Ultimate edition
-// gating, and the expected individual tool alias.
+// `orbit` owner package, Premium/Ultimate edition gating with the instance
+// class [assertOrbitInstanceClass] holds it to, and the expected individual
+// tool alias.
 func TestOrbit_ActionSpecs_Metadata(t *testing.T) {
 	client, err := gitlabclient.NewClientWithToken("https://gitlab.example.com", "test-token", false)
 	if err != nil {
@@ -618,9 +679,10 @@ func TestOrbit_ActionSpecs_Metadata(t *testing.T) {
 		if spec.OwnerPackage != "orbit" {
 			t.Fatalf("OwnerPackage for %s = %q, want orbit", spec.Name, spec.OwnerPackage)
 		}
-		if !spec.GitLabDotComOnly || spec.Edition != "premium" {
-			t.Fatalf("spec %s gating = dotcom:%t edition:%q, want GitLab.com premium", spec.Name, spec.GitLabDotComOnly, spec.Edition)
+		if spec.Edition != "premium" {
+			t.Fatalf("spec %s edition = %q, want premium", spec.Name, spec.Edition)
 		}
+		assertOrbitInstanceClass(t, spec)
 		names = append(names, spec.IndividualTool.Name)
 	}
 	for _, want := range []string{

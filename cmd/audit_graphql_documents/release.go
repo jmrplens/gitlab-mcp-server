@@ -56,8 +56,12 @@ type releaseDeclaration struct {
 // entries while the release had no Query.orbit and no OrbitNamespace; GitLab
 // 19.6.1-ee's schema carries both, so it accepts every document of this
 // repository, and a declaration here would answer nothing, which the stale
-// check refuses. The Orbit actions stay GitLabDotComOnly: the schema having
-// the fields is not an instance serving the Knowledge Graph.
+// check refuses. The Orbit reads and group writes stay GitLabDotComOnly: the
+// schema having the fields is not an instance serving the Knowledge Graph.
+// The three administrator writes a self-managed instance is served since
+// issue 2083 (orbitInstanceStartTrial, orbitExcludedGroupCreate and
+// orbitExcludedGroupDestroy) are among the documents this pass accepts, so
+// the release they are sent to is the one that judged them.
 func releaseDeclarations() []releaseDeclaration {
 	return nil
 }

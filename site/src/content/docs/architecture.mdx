@@ -148,12 +148,12 @@ Catalog entries are also tier-aware: each action and input/output schema is tagg
 
 ```mermaid
 graph LR
-    catalog[Canonical action catalog] --> meta["Meta-tools<br/>gitlab_issue, gitlab_project, ...<br/>+ gitlab_orbit on GitLab.com Premium/Ultimate"]
-    catalog --> individual["Individual tools<br/>gitlab_issue_list, gitlab_project_create, ...<br/>+ 15 gitlab_orbit_* on GitLab.com Premium/Ultimate"]
-    catalog --> dynamic["Dynamic tools<br/>gitlab_find_action + gitlab_execute_action<br/>+ orbit.* domain IDs on GitLab.com Premium/Ultimate"]
+    catalog[Canonical action catalog] --> meta["Meta-tools<br/>gitlab_issue, gitlab_project, ...<br/>+ gitlab_orbit on Premium/Ultimate"]
+    catalog --> individual["Individual tools<br/>gitlab_issue_list, gitlab_project_create, ...<br/>+ gitlab_orbit_* on Premium/Ultimate"]
+    catalog --> dynamic["Dynamic tools<br/>gitlab_find_action + gitlab_execute_action<br/>+ orbit.* domain IDs on Premium/Ultimate"]
 ```
 
-Orbit is projected through the same catalog as every other domain, gated to a `https://gitlab.com` connection on the Premium or Ultimate tier: in meta mode it appears as the `gitlab_orbit` meta-tool with fifteen actions; in individual mode it appears as fifteen `gitlab_orbit_*` tools; in dynamic mode its actions are discoverable as `orbit.status`, `orbit.query`, `orbit.grep` and the other `orbit.*` entries through `gitlab_find_action`/`gitlab_execute_action`.
+Orbit is projected through the same catalog as every other domain, gated to the Premium or Ultimate tier, and the instance decides which of its actions are served. A `https://gitlab.com` connection gets eighteen: in meta mode the `gitlab_orbit` meta-tool with eighteen actions, in individual mode eighteen `gitlab_orbit_*` tools, and in dynamic mode `orbit.status`, `orbit.query`, `orbit.grep` and the other `orbit.*` entries through `gitlab_find_action`/`gitlab_execute_action`. A self-managed or Dedicated connection gets the three administrator writes GitLab serves only there, `orbit.instance_start_trial`, `orbit.exclude_group` and `orbit.unexclude_group`, the same three ways.
 
 ### Dynamic toolset (default)
 
@@ -175,7 +175,7 @@ Dynamic mode is the default low-token surface and is documented in [Dynamic tool
 
 ### Meta-tool mode
 
-With `GITLAB_MCP_TOOL_SURFACE=meta`, the server exposes a baseline of **{stats.meta.base} meta-tools** instead of the individual catalog: 29 catalog-backed tools (28 GitLab domain dispatchers plus `gitlab_server`), `gitlab_discover_project`, and the four interactive creation flows. The Premium tier adds 6 meta-tools for {stats.meta.premium} total, Ultimate 11 more for {stats.meta.self_managed_enterprise} total on a self-managed instance, and GitLab.com adds `gitlab_orbit` (GitLab.com's Knowledge Graph feature) on Premium and Ultimate alike, for {stats.meta.gitlab_com} total on GitLab.com Ultimate. Each meta-tool groups related operations:
+With `GITLAB_MCP_TOOL_SURFACE=meta`, the server exposes a baseline of **{stats.meta.base} meta-tools** instead of the individual catalog: 29 catalog-backed tools (28 GitLab domain dispatchers plus `gitlab_server`), `gitlab_discover_project`, and the four interactive creation flows. The Premium tier adds 9 meta-tools for {stats.meta.premium} total and Ultimate 11 more for {stats.meta.self_managed_enterprise} total. One of the Premium nine is `gitlab_orbit`, GitLab's Knowledge Graph, which holds different actions on GitLab.com and on a self-managed instance, so GitLab.com Ultimate has {stats.meta.gitlab_com} too. Each meta-tool groups related operations:
 
 ```mermaid
 graph TD
@@ -290,7 +290,7 @@ Three more lists walk forwards only, and for another reason, because GitLab refu
 The GraphQL documents this server sends are checked against a copy of GitLab's schema taken from GitLab.com, which runs the pre-release of the next minor, so that copy is ahead of every self-managed release:
 
 - GitLab refuses a whole document that names a field it does not have, so an action whose document reads a recent field fails as a whole on an older instance rather than answering with less. The vulnerability list, get and four state changes need GitLab 18.10, `security_finding.list` needs 18.5, and the security scan profile actions need 18.7.
-- A field added in the pre-release would pass that check and be refused by every released instance, so every change is also checked against a second copy, the schema of the GitLab release the server's REST and fine-grained token records are taken from (19.6.1 today), and a weekly job checks the documents against the latest released GitLab Enterprise Edition image. That release accepts the Orbit documents too, although only GitLab.com serves Orbit, so the Orbit tools are still offered on GitLab.com alone.
+- A field added in the pre-release would pass that check and be refused by every released instance, so every change is also checked against a second copy, the schema of the GitLab release the server's REST and fine-grained token records are taken from (19.6.1 today), and a weekly job checks the documents against the latest released GitLab Enterprise Edition image. That release accepts the Orbit documents too. This server offers Orbit's reads and group and user writes on GitLab.com only, where its live tests run them; GitLab also serves the reads, `orbit.update` and `orbit.update_settings` on a self-managed or Dedicated instance whose Orbit service is configured and whose license makes it eligible, and refuses `orbit.start_trial` there, because the trial on such an instance is the instance's own (`orbit.instance_start_trial`). The three administrator writes GitLab serves on a self-managed instance are offered there, and that release's schema carries their mutations.
 - A field GitLab removes leaves GitLab.com first, so a document can stop passing the check while it still works on a self-managed instance.
 
 ### Fine-grained tokens over GraphQL
