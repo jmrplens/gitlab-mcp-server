@@ -14,7 +14,7 @@
 #            └─ e2e-stdio
 #   coverage ─── sonarcloud
 #   docker (×2) ─── docker-build
-#   cross_platform (×3) ─── cross_platform_summary
+#   cross_platform (×3) · cross_platform_tooling (×2) ─── cross_platform_summary
 #   generated · golangci-lint · govulncheck · dependency-vulns · markdown
 #   site-lint · site-build · hadolint · supply-chain · docs-audit · em-dash
 #   dco ─── checks
@@ -1241,9 +1241,11 @@ jobs:
       # The package scripts/ holds tests alone, one file per program, each
       # running the real program with os/exec against stand-ins first on PATH
       # (the test binary itself, or a shell script), or against a fixture
-      # release served by httptest. They build on Linux alone, since what
-      # they hold is how these programs behave where CI and the release run
-      # them:
+      # release served by httptest. Each file is built on the systems its
+      # program runs on, so this step runs the Linux half, and the
+      # contributor tooling job runs the macOS and Windows halves (install.sh
+      # on macOS, the npm launcher on both, install.ps1 under pwsh, and the
+      # bash scripts under macOS's bash 3.2 and BSD tools). Here:
       # - mcpb/linux/launch.sh, the Claude Desktop bundle's Linux entry point,
       #   under /bin/sh, dash, busybox sh and bash --posix, whichever the
       #   runner has, and shellcheck on it. The runner's busybox is
@@ -1519,9 +1521,9 @@ jobs:
       - name: Vet every package
         run: go vet ./...
       # The whole tree, tooling included. Everything under cmd/ other than
-      # the server is maintainer tooling that runs on Linux from a Makefile
-      # target, and its tests used to assume "/" and Linux error text, so the
-      # leg ran the shipped code alone. The fifteen tests that failed on a
+      # the server is contributor tooling, which runs with go run on all
+      # three systems, and its tests used to assume "/" and Linux error text,
+      # so the leg ran the shipped code alone. The fifteen tests that failed on a
       # real Windows were made portable (issue 439): reported paths are
       # spelled with slashes on every platform, not-found is asserted with
       # errors.Is rather than by its text, and the one case a platform cannot
@@ -1673,12 +1675,107 @@ jobs:
           GOTRACEBACK: all
         run: go test -tags stdioe2e -count=1 -timeout 900s ./test/e2e/stdio/
 
-  # One node for the matrix above, for the same reason the Docker images job
-  # exists: the final job wants one answer for the platform question, and the
-  # graph draws the fan-in.
+  # The contributor's half of the platform question (issue 2040): the
+  # repository's scripts on the systems they run on, a few offline gates
+  # through go run, and the site's own script tests, on macOS and Windows.
+  # The unit suite above already covers every command under cmd/ on all
+  # three; this is what a contributor runs around it, and what used to have
+  # been seen on Linux alone.
+  #
+  # A job of its own rather than more steps of cross_platform: that leg's
+  # macOS run takes 50 to 58 minutes of its 90, so adding these there would
+  # put a slow runner past the bound, and a failure here says which half
+  # broke without reading the log. Linux is not in the matrix, since the
+  # supply-chain job runs the scripts suite there and the generated and
+  # site-lint jobs run these gates and the site's tests.
+  cross_platform_tooling:
+    name: "🧰 Contributor tooling (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    # The site build and lint on Windows take the larger part of it.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      # It installs the site's dependencies, so it runs code this repository
+      # did not write, as site-lint does.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: site/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: site/.node-version
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: go mod download
+      # Each file of the package is built on the systems its program runs
+      # on: install.sh's suite on macOS beside Linux, the npm launcher's on
+      # all three, install.ps1's under pwsh on Windows, and the unix scripts'
+      # on macOS with bash 3.2 and BSD tools. A file the system cannot run
+      # skips and says why, and GitHub sets CI, so a case whose tool the
+      # runner lacks fails rather than skipping.
+      - name: Test the repository scripts
+        run: go test ./scripts/ -count=1
+      # Three gates a contributor runs before a push, each a walk of the tree
+      # that reads and prints paths, which is where a Windows separator or a
+      # CRLF checkout surfaces. The tool reference compares committed pages,
+      # so it is deferred on a stacked layer like every freshness gate.
+      - name: Check the Markdown tables
+        run: go run ./cmd/format_md_tables/ --check
+      - name: Check the file headers
+        run: go run ./cmd/audit_file_headers/
+      - name: Check the per-domain tool reference
+        if: env.FRESHNESS == 'checked'
+        run: go run ./cmd/gen_tool_reference/ -check
+      - name: Install site dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: site
+      # The site's script tests and the checks that print the paths they
+      # read, the ones whose globs and separators differ under cmd.exe. bash,
+      # Git for Windows' on Windows, so the step stops at the first failure:
+      # pwsh reports only the last command's status. pnpm still runs each
+      # package script through cmd.exe there, which is what is under test.
+      - name: Site script tests and path checks
+        shell: bash
+        run: |
+          pnpm run twins:test
+          pnpm run i18n:check
+          pnpm run facts:check
+        working-directory: site
+      # The whole site on Windows, where issue 2040 asks `pnpm run lint` to
+      # pass: the build runs its postbuild scripts, normalize-html among
+      # them, and lint reads what they wrote, with the globs html-validate
+      # and htmlhint expand passed through cmd.exe. rehype-mermaid renders
+      # with Chromium, which Playwright installs on Windows without the apt
+      # step the Linux job needs. macOS runs the package scripts through sh,
+      # as Linux does, so the build is not repeated there.
+      - name: Install Playwright Chromium
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        run: pnpm exec playwright install chromium
+        working-directory: site
+      - name: Build and lint the site
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pnpm run build
+          pnpm run lint
+        working-directory: site
+
+  # One node for the two matrices above, for the same reason the Docker images
+  # job exists: the final job wants one answer for the platform question, and
+  # the graph draws the fan-in.
   cross_platform_summary:
     name: "🖥️ Cross-platform"
-    needs: cross_platform
+    needs: [cross_platform, cross_platform_tooling]
     # always(), so a failing platform is reported rather than skipped along
     # with the job it belongs to.
     if: always()
@@ -1691,11 +1788,17 @@ jobs:
           # reached as needs['cross-platform'], because the expression parser
           # reads needs.cross-platform as a subtraction.
           RESULT: ${{ needs.cross_platform.result }}
+          TOOLING: ${{ needs.cross_platform_tooling.result }}
         run: |
           echo "Cross-platform matrix result: $RESULT"
+          echo "Contributor tooling matrix result: $TOOLING"
           case "$RESULT" in
             success) ;;
             *) echo "::error::the cross-platform suites did not succeed ($RESULT)"; exit 1 ;;
+          esac
+          case "$TOOLING" in
+            success) ;;
+            *) echo "::error::the contributor tooling did not succeed on macOS and Windows ($TOOLING)"; exit 1 ;;
           esac
 
   # The one check branch protection requires. Everything converges here, so
@@ -1705,15 +1808,15 @@ jobs:
   # It needs only second-column nodes, for the graph's sake (see the top of
   # the file), and loses nothing by it: compile and coverage are decided
   # through their children, which are skipped when the parent fails, and the
-  # standalone jobs through "checks". One result is read but does not decide,
-  # for a reason recorded where the job is defined: the platform matrix has a
-  # Windows leg that crashes inside the Go runtime now and then, tracked in
-  # https://github.com/jmrplens/gitlab-mcp-server/issues/467. Its unit suite
-  # runs through cmd/crash_aware_tests, which reruns a
-  # crashed package alone and records the crash in the job summary, so a red
-  # leg now means a failing test or a package that crashed twice. It is
-  # printed so a red one is seen; it becomes a deciding result once a run of
-  # weeks shows it red for those reasons only.
+  # standalone jobs through "checks". The platform summary is listed here as
+  # informational, but that does not make it so: "checks" lists it among the
+  # results that decide, so a red leg of either platform matrix, the
+  # contributor tooling included, fails "checks" and with it this job. The
+  # Windows leg's Go runtime crash
+  # (https://github.com/jmrplens/gitlab-mcp-server/issues/467) does not turn
+  # it red by itself, since cmd/crash_aware_tests reruns a crashed package
+  # alone and records the crash in the job summary: a red leg means a failing
+  # test or a package that crashed twice.
   #
   # "skipped" passes only for the Docker summary, which skips itself on pushes
   # to main along with the matrix it summarizes. For every other job a skip
