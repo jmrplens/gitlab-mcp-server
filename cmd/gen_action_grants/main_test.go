@@ -5,7 +5,9 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -350,6 +352,39 @@ func TestDeriveAndJoin_LoadsWithTheTableStandIn(t *testing.T) {
 	want := filepath.Join("/repo", filepath.FromSlash(tablePath))
 	if len(overlay) != 1 || !bytes.Equal(overlay[want], tableStub) {
 		t.Errorf("the overlay is %v, want the stand-in at %s", overlay, want)
+	}
+}
+
+// TestOverlayFile_ReplacesTheTableWithTheStandIn verifies the committed
+// overlay.json the make targets pass to go run: it replaces exactly the table
+// the command writes with the stand-in it embeds, both named relative to the
+// repository root the targets run in, so the build of the command and the
+// load it makes agree on the file they leave out.
+func TestOverlayFile_ReplacesTheTableWithTheStandIn(t *testing.T) {
+	root := moduleRoot(t)
+	content, err := os.ReadFile(filepath.Join(root, "cmd", "gen_action_grants", "overlay.json"))
+	if err != nil {
+		t.Fatalf("read overlay.json: %v", err)
+	}
+	var overlay struct {
+		Replace map[string]string
+	}
+	if err = json.Unmarshal(content, &overlay); err != nil {
+		t.Fatalf("overlay.json does not decode: %v", err)
+	}
+	want := map[string]string{tablePath: "cmd/gen_action_grants/table_stub.go.txt"}
+	if !maps.Equal(overlay.Replace, want) {
+		t.Fatalf("overlay.json replaces %v, want %v", overlay.Replace, want)
+	}
+	stub, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(want[tablePath])))
+	if err != nil {
+		t.Fatalf("read the stand-in the overlay names: %v", err)
+	}
+	if !bytes.Equal(stub, tableStub) {
+		t.Error("the stand-in overlay.json names is not the one the command embeds")
+	}
+	if _, err = os.Stat(filepath.Join(root, filepath.FromSlash(tablePath))); err != nil {
+		t.Errorf("the table overlay.json replaces: %v", err)
 	}
 }
 

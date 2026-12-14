@@ -1220,13 +1220,19 @@ func orbitGoStandIn(args []string, log string) int {
 // newOrbitRecipe finds the tools the recipes need, skipping the test where
 // one is missing, and writes the stand-in go: this test binary, so the
 // recipes run against it on Windows, under the sh Git for Windows puts on
-// the PATH, as they do on Linux and macOS.
+// the PATH, as they do on Linux and on a macOS with a newer make than its own.
+// The Makefile needs GNU make 4.2 or later and stops at once on an older one,
+// which is the make macOS ships.
 func newOrbitRecipe(t *testing.T) orbitRecipe {
 	t.Helper()
 	var recipe orbitRecipe
 	var err error
 	if recipe.makeBin, err = exec.LookPath("make"); err != nil {
 		t.Skipf("make is not installed here, so the recipes cannot be rendered: %v", err)
+	}
+	version, err := exec.CommandContext(t.Context(), recipe.makeBin, "--version").Output() //#nosec G204 -- make from the PATH
+	if err != nil || !gnuMakeAtLeast42(string(version)) {
+		t.Skipf("the make here is not GNU make 4.2 or later, which the Makefile needs: %q", strings.SplitN(string(version), "\n", 2)[0])
 	}
 	if recipe.shell, err = exec.LookPath("sh"); err != nil {
 		t.Skipf("sh is not installed here, so the rendered recipes cannot be run: %v", err)
@@ -1237,6 +1243,42 @@ func newOrbitRecipe(t *testing.T) orbitRecipe {
 	recipe.stubs = t.TempDir()
 	standin.Write(t, recipe.stubs, "go", standin.Spec{Env: map[string]string{orbitGoStandInEnv: "1"}})
 	return recipe
+}
+
+// gnuMakeAtLeast42 reads the first line make --version prints, "GNU Make
+// 4.4.1" for one, and says whether it is GNU make 4.2 or later.
+func gnuMakeAtLeast42(version string) bool {
+	first, _, _ := strings.Cut(version, "\n")
+	number, ok := strings.CutPrefix(first, "GNU Make ")
+	if !ok {
+		return false
+	}
+	majorText, rest, _ := strings.Cut(number, ".")
+	minorText, _, _ := strings.Cut(rest, ".")
+	major, majorErr := strconv.Atoi(majorText)
+	minor, minorErr := strconv.Atoi(strings.TrimSpace(minorText))
+	return majorErr == nil && minorErr == nil && (major > 4 || major == 4 && minor >= 2)
+}
+
+// TestGNUMakeAtLeast42_ReadsTheVersionLine checks the version gate the make
+// tests skip by.
+func TestGNUMakeAtLeast42_ReadsTheVersionLine(t *testing.T) {
+	for version, want := range map[string]bool{
+		"GNU Make 4.4.1\nBuilt for x86_64": true,
+		"GNU Make 4.4\r\n":                 true,
+		"GNU Make 4.2\n":                   true,
+		"GNU Make 5.0\n":                   true,
+		"GNU Make 3.81\nCopyright":         false,
+		"GNU Make 4.1\n":                   false,
+		"make: unknown option\n":           false,
+		"GNU Make four\n":                  false,
+	} {
+		t.Run(version, func(t *testing.T) {
+			if got := gnuMakeAtLeast42(version); got != want {
+				t.Errorf("gnuMakeAtLeast42(%q) = %t, want %t", version, got, want)
+			}
+		})
+	}
 }
 
 // render asks make for the recipe of target it would run under environ, with

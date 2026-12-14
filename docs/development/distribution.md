@@ -173,8 +173,10 @@ cases that need a stub check the binary for the real machine instead, and the
 two that cannot (an unsupported machine type, a failing `chmod`) are skipped
 with the reason.
 
-The launcher's tests are a file of the Go package `scripts`, which builds on
-Linux alone and runs in CI's supply-chain job (`go test ./scripts/`). On a
+The launcher's tests are a file of the Go package `scripts` built on Linux
+alone, the one system the launcher runs on, while the package's other files
+are built on the systems their own programs run on. They run in CI's
+supply-chain job (`go test ./scripts/`). On a
 machine without `shellcheck` or one of the shells, the cases that need it
 skip; in CI, where GitHub sets `CI`, they fail instead, so the job cannot pass
 with them unrun. The command's tests run with every Go package.

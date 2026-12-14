@@ -553,13 +553,14 @@ func TestMakefile_ASIGTERMToMake_ReachesTheProgramOfTheTarget(t *testing.T) {
 func TestMakefile_ATrimmedBuild_LeavesItsProgramTheToolchainsRoot(t *testing.T) {
 	run, _, _ := makeInDirectory(t, "-s", "coverage-conditions", "PKG=./a")
 	goBin := golist.Executable()
-	// The Makefile asks for the toolchain the go directive names, so it names
-	// this one.
+	// The Makefile asks for the toolchain the go directive of the go.mod
+	// beside it names, which need not be the one running this test, so the
+	// test names its own, and the module it plants asks for no newer one.
 	toolchain, _, _ := strings.Cut(strings.TrimPrefix(runtime.Version(), "go"), " ")
 	plant(t, run.Dir, "go.mod", "module example.com/m\n\ngo "+toolchain+"\n", 0o600)
 	plant(t, run.Dir, "cmd/coverage_recipes/main.go", "package main\n\nimport (\n\t\"fmt\"\n\t\"go/build\"\n)\n\nfunc main() { fmt.Println(build.Default.GOROOT) }\n", 0o600)
 	run.Env = append(slices.DeleteFunc(run.Env, func(entry string) bool { return strings.HasPrefix(entry, "GOROOT=") }),
-		"GOFLAGS=-trimpath", "GOWORK=off", "PATH="+filepath.Dir(goBin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+		"GO_TOOLCHAIN=go"+toolchain, "GOFLAGS=-trimpath", "GOWORK=off", "PATH="+filepath.Dir(goBin)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	var said bytes.Buffer
 	run.Stderr = &said
 	out, err := run.Output()

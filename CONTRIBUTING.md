@@ -45,7 +45,19 @@ Say in the issue that you are taking it, so nobody else starts the same work, an
 - **Go 1.27+** — [Download](https://go.dev/dl/)
 - **Node.js 24.18+ with Corepack**, required for the documentation site and MCP Inspector. The `packageManager` field in `site/package.json` names the pnpm version (`pnpm@12.29.0` today) and is authoritative; pnpm settings live in `site/pnpm-workspace.yaml`.
 - **Git** — configured with push access
+- **GNU make 4.2 or later**, for the make targets. macOS ships 3.81, which the Makefile refuses with a message naming its version; `brew install make` provides a current one as `gmake`
 - **GitLab instance** — with a Personal Access Token (`api` scope)
+
+### Platforms
+
+Linux, macOS and Windows are all development platforms:
+
+- Every command under `cmd/` runs with `go run ./cmd/<name>/` on all three, and the unit suite runs on all three in CI.
+- A target whose recipe is one command line, `make build`, `make test`, `make lint`, `make install-tools`, the cross builds `make build-<os>-<arch>`, `make clean` and most `check-*` gates among them, works with GNU make 4.2 or later from any shell, cmd.exe and PowerShell included. On Windows, GNU make runs recipes with the first `sh.exe` on `PATH` (Git for Windows puts one there) and with cmd.exe when it finds none; the Makefile asks which one it got and writes its helpers for that shell, so both work.
+- A target whose recipe is shell logic needs bash, which on Windows means Git Bash or WSL: `make analyze`, `make analyze-report` and `make update-all`, the end-to-end, model evaluation and Orbit targets, the Docker targets (`docker-build`, the image and dependency vulnerability scans, the `validate-npm`, `validate-pypi` and `validate-nuget` containers, which also need Linux binaries), the release and publish targets, `tenancy-code-identity`, `coverage-conditions-tree`, `e2e-support-coverage` and `check-e2e-support-coverage`, `check-mcpb` and `mcpb` (which needs macOS), `check-reproducible`, `brand-rasters`, `inspector` and the benchmark sessions.
+- Some commands need a tool of their own on `PATH`: Docker for the end-to-end, image and validation targets, `sonar-scanner` for `make sonar`, `rsvg-convert` and `cwebp` for the brand rasters and `cmd/gen_icon_webp`, and npm, dotnet, Python 3 and Ruby for the package checks and the Homebrew formula of `cmd/release_packages`.
+
+[Command-Line Utilities](docs/development/cmd-utilities.md#platforms) says the same for each command.
 
 ### Build and Test
 
