@@ -35050,6 +35050,13 @@
                 "array"
               ]
             },
+            "lock_version": {
+              "description": "Version GitLab raises each time the work item is updated, 0 included as a valid version",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
             "milestone_id": {
               "description": "Numeric ID of the milestone the work item belongs to",
               "type": "integer"
@@ -51794,6 +51801,13 @@
             "array"
           ]
         },
+        "lock_version": {
+          "description": "Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "milestone_id": {
           "type": [
             "null",
@@ -52969,6 +52983,13 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "description": "Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "milestone_id": {
@@ -54458,6 +54479,13 @@
                 "type": [
                   "null",
                   "array"
+                ]
+              },
+              "lock_version": {
+                "description": "Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it",
+                "type": [
+                  "null",
+                  "integer"
                 ]
               },
               "milestone_id": {
@@ -58813,6 +58841,13 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "description": "Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "milestone_id": {
@@ -74999,6 +75034,13 @@
                 "array"
               ]
             },
+            "lock_version": {
+              "description": "Version GitLab raises each time the work item is updated, 0 included as a valid version",
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
             "milestone_id": {
               "description": "Numeric ID of the milestone the work item belongs to",
               "type": "integer"
@@ -81111,7 +81153,7 @@
         },
         "avatar": {
           "additionalProperties": false,
-          "description": "Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge",
+          "description": "Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more",
           "properties": {
             "content_base64": {
               "description": "Base64-encoded image content. Only one of file_path or content_base64 should be provided.",
@@ -187798,7 +187840,7 @@
           "type": "string"
         },
         "returned_fields": {
-          "description": "Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item rather than empty. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets",
+          "description": "Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets",
           "items": {
             "enum": [
               "assignees",
@@ -187815,6 +187857,7 @@
               "iteration",
               "labels",
               "linkedItems",
+              "lockVersion",
               "milestone",
               "startAndDueDate",
               "state",
@@ -188186,6 +188229,13 @@
                 "type": [
                   "null",
                   "array"
+                ]
+              },
+              "lock_version": {
+                "description": "Version GitLab raises each time the work item is updated, 0 included as a valid version",
+                "type": [
+                  "null",
+                  "integer"
                 ]
               },
               "milestone_id": {
@@ -320880,6 +320930,13 @@
               "type": [
                 "null",
                 "array"
+              ]
+            },
+            "lock_version": {
+              "description": "Version GitLab raises each time the work item is updated, 0 included as a valid version",
+              "type": [
+                "null",
+                "integer"
               ]
             },
             "milestone_id": {

@@ -77,6 +77,7 @@ type WorkItemItem struct {
 	StartDate    string                         `json:"start_date,omitempty" jsonschema:"Start date (YYYY-MM-DD)"`
 	DueDate      string                         `json:"due_date,omitempty" jsonschema:"Due date (YYYY-MM-DD)"`
 	Confidential bool                           `json:"confidential,omitempty"`
+	LockVersion  *int64                         `json:"lock_version,omitempty" jsonschema:"Version GitLab raises each time the work item is updated, 0 included as a valid version"`
 	CreatedAt    string                         `json:"created_at,omitempty"`
 	UpdatedAt    string                         `json:"updated_at,omitempty"`
 	ClosedAt     string                         `json:"closed_at,omitempty"`
@@ -111,6 +112,7 @@ func workItemToItem(wi *gl.WorkItem) WorkItemItem {
 		Description:  wi.Description,
 		WebURL:       wi.WebURL,
 		Confidential: wi.Confidential,
+		LockVersion:  wi.LockVersion,
 	}
 	if wi.Status != nil {
 		item.Status = *wi.Status
@@ -282,7 +284,7 @@ type ListInput struct {
 	// decides which fields of each matching work item come back, and no work
 	// item is included or excluded by it. Naming a subset makes a listing
 	// smaller and cheaper; naming none asks for the per-tier default set.
-	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item rather than empty. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets"`
+	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets"`
 	toolutil.GraphQLCursorPaginationInput
 }
 

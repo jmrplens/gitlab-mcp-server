@@ -80,9 +80,9 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 // private project on every surface with a generated PNG as its avatar and
 // two topics, and removes the avatar again with the update's remove_avatar.
 //
-// With an avatar the create is a multipart upload, which carries one value
-// per field, so the topics go as one comma-separated value; that GitLab
-// splits it back into both topics is what the create's answer shows.
+// With an avatar the create is a multipart upload, which sends every topic
+// under topics[], one field per value; that GitLab read both topics is what
+// the create's answer shows.
 func TestProject_CreateWithAvatarAndTopics_UpdateRemovesTheAvatar(t *testing.T) {
 	e := harness.New(t)
 	topics := []string{"e2e-avatar-a", "e2e-avatar-b"}

@@ -6821,7 +6821,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 **Parameters:**
 
 - `auto_devops_enabled` (boolean): Enable Auto DevOps for projects in this group
-- `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge
+- `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more
 - `crm_enabled` (boolean): Enable Customer Relations Management (CRM) for the group
 - `default_branch` (string): Default branch name
 - `default_branch_protection` (integer): Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults
@@ -12495,7 +12495,7 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `parent_ids` (array of strings): Filter by parent work item global IDs, each the full gid://gitlab/WorkItem/<id> form. Pairs with include_descendants
 - `release_tag` (array of strings): Filter by release tags
 - `release_tag_wildcard_id` (string): Release tag wildcard filter: ANY or NONE
-- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item rather than empty. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets
+- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets
 - `search` (string): Search in title and description
 - `sort` (string): Sort order, a WorkItemSort enum value such as CREATED_DESC or TITLE_ASC
 - `state` (string): Filter by state (opened/closed/all)

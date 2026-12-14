@@ -1124,7 +1124,7 @@ type CreateInput struct {
 
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
-	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge"`
+	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more"`
 }
 
 // UpdateInput defines parameters for updating a group.

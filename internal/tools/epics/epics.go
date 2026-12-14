@@ -622,6 +622,7 @@ type Output struct {
 	LinkedItems  []LinkedItem                   `json:"linked_items,omitempty" tier:"ultimate"`
 	Children     []ChildItem                    `json:"children,omitempty"`
 	Confidential bool                           `json:"confidential,omitempty"`
+	LockVersion  *int64                         `json:"lock_version,omitempty" jsonschema:"Version GitLab raises each time the epic's work item is updated, 0 included as a valid version. Sent only by the Work Items reads (get, create, update, and a list a Work Items filter routes there), since the REST epics endpoint a list otherwise uses does not send it"`
 	Color        string                         `json:"color,omitempty"`
 	TextColor    string                         `json:"text_color,omitempty"`
 
@@ -746,6 +747,7 @@ func toOutput(wi *gl.WorkItem) Output {
 		Description:  wi.Description,
 		WebURL:       wi.WebURL,
 		Confidential: wi.Confidential,
+		LockVersion:  wi.LockVersion,
 		Weight:       wi.Weight,
 		MilestoneID:  wi.MilestoneID,
 	}
