@@ -325,7 +325,8 @@ var errNoRow = errors.New("GitLab answered no row for what cmd/orbit_fixtures pr
 
 // provisionedRun is [queryRun] for a statement that reads what
 // cmd/orbit_fixtures provisions: the two fixture projects, the merge request
-// and the issues of kg-fixtures, and what joins them. An answer with no row
+// and the issues of kg-fixtures, the detected vulnerabilities of
+// security-fixtures, and what joins them. An answer with no row
 // fails it naming the statement, where [queryRun] logs row_count=0 and
 // passes, which is right for a statement that reads what a namespace may or
 // may not hold and is how the graph losing the fixture merge request and the
@@ -1470,14 +1471,16 @@ func TestGitLabComReleaseProblem_AgainstARecordedTable_PassesItsReleaseAndTheNex
 // with their own token gets a working test surface.
 //
 // The subtests that read what the setup provisions (the two projects, the
-// merge request, the issues and the project's neighbors) fail on an answer
-// with no row, through [provisionedRun]: such an answer means the index has
-// not caught up with what the setup made (make orbit-wait-indexer goes on
+// merge request, the issues, the project's neighbors and the detected
+// vulnerabilities of security-fixtures) fail on an answer with no row,
+// through [provisionedRun]: such an answer means the index has not caught up
+// with what the setup made (make orbit-wait-indexer goes on
 // with a warning once its timeout passes) or the graph lost it, as it lost
 // the merge request and the issues after the move of 2026-10-26 (issue
 // 1588). The merge request's subtest skips instead when the setup could not
-// make it as the token's role ([mergedFixtureRun]). The counts answer one row
-// whatever they count, and stay informational.
+// make it as the token's role ([mergedFixtureRun]). The counts of milestones
+// and Python files answer one row whatever they count, and stay
+// informational.
 func TestOrbitLiveGitLabCom_Fixtures(t *testing.T) {
 	testOrbitLiveFixtures(t)
 }
@@ -2272,12 +2275,18 @@ func testOrbitLiveFixtures(t *testing.T) {
 		"MATCH (w:WorkItem)-[:IN_PROJECT]->(p:Project {full_path: '"+projectPath(namespace, kgFixturesProjectPath)+"'}) "+
 			"RETURN w.id, w.iid, w.title, w.state LIMIT 10"))
 
-	// Count detected vulnerabilities. The setup script provisions 5 such
-	// findings (1 critical AWS key, 3 high SQLi/eval, 1 medium weak-hash) via
-	// the SAST and Secret Detection templates. The exact number depends on how
-	// many analyzers have finished.
-	summarize(t, "Vulnerability_count_detected", queryRun(client,
-		"MATCH (v:Vulnerability {state: 'detected'}) RETURN count(v) AS open_vulnerabilities"))
+	// Count the detected vulnerabilities of security-fixtures, where the setup
+	// provisions 5 such findings (1 critical AWS key, 3 high SQLi/eval, 1
+	// medium weak-hash) via the SAST and Secret Detection templates; the exact
+	// number depends on how many analyzers have finished. The count is bound
+	// to the project through IN_PROJECT, since unbound it counted every
+	// vulnerability the token reads in gitlab-community, tens of thousands of
+	// them (33,131 on 2026-12-14), and passed whatever the fixture held. It
+	// is grouped by the project so that no vulnerability is no row, which
+	// [provisionedRun] fails on, where a count alone answers one row of zero.
+	summarize(t, "Vulnerability_count_detected", provisionedRun(client,
+		"MATCH (v:Vulnerability {state: 'detected'})-[:IN_PROJECT]->(p:Project {full_path: '"+projectPath(namespace, securityFixturesProjectPath)+"'}) "+
+			"RETURN p.full_path, count(v) AS open_vulnerabilities"))
 
 	// What the kg-fixtures project is connected to, in both directions: its
 	// group, creator and labels are reached by incoming relationships, which
@@ -2494,8 +2503,12 @@ func testOrbitLiveFeatureCoveragePredicatesAndTraversal(t *testing.T, client *gi
 // aliased aggregate.
 func testOrbitLiveFeatureCoverageAggregation(t *testing.T, client *gitlabclient.Client, namespace string) {
 	t.Helper()
-	summarize(t, "Aggregation_grouped_by_severity", queryRun(client,
-		"MATCH (v:Vulnerability {state: 'detected'}) RETURN v.severity, count(v) AS vuln_count ORDER BY vuln_count DESC"))
+	// Bound to security-fixtures, whose detected vulnerabilities the setup
+	// provisions, so that a grouping with no row fails rather than passing on
+	// whatever gitlab-community holds.
+	summarize(t, "Aggregation_grouped_by_severity", provisionedRun(client,
+		"MATCH (v:Vulnerability {state: 'detected'})-[:IN_PROJECT]->(p:Project {full_path: '"+projectPath(namespace, securityFixturesProjectPath)+"'}) "+
+			"RETURN v.severity, count(v) AS vuln_count ORDER BY vuln_count DESC"))
 
 	summarize(t, "Aggregation_grouped_by_node_with_relationship", mergedFixtureRun(client, namespace,
 		"MATCH (mr:MergeRequest)-[:IN_PROJECT]->(p:Project) WHERE "+underNamespace(namespace)+

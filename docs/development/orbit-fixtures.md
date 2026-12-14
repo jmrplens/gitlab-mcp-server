@@ -77,20 +77,32 @@ least:
 - a `Project` matching `{full_path: '<namespace>/security-fixtures'}`
 - at least one `Milestone` with `{state: 'active'}`
 - at least one `MergeRequest` with `{source_branch: 'feature/restock-helper'}`
-- at least one detected `Vulnerability`
+- at least one detected `Vulnerability` in `<namespace>/security-fixtures`
 
 `TestOrbitLiveGitLabCom_Fixtures` matches by content
-(`f.path ENDS WITH '.py'`, `{state: 'detected'}`, etc.) so it works
+(`f.path ENDS WITH '.py'`, `{state: 'active'}`, etc.) so it works
 against any namespace once the indexer has had time to scan the fixture
 content. The subtests that read what the setup provisions, the two
 projects, the merge request, the issues of `kg-fixtures` as `WorkItem`
-nodes in the project and the project's neighbors, fail on an answer with
-no row. Such an answer means the index has not caught up with what the
-setup made or the graph lost it, as it lost the merge request and the
-issues after the move of 2026-10-26 (issue 1588): `make orbit-wait-indexer`
-waits for `READY` with both projects indexed, but goes on with a warning
-once its timeout passes, and the suite can be run without it, so the
-indexing state is what tells the two apart.
+nodes in the project, the project's neighbors and the detected
+vulnerabilities of `security-fixtures`, fail on an answer with no row.
+The two vulnerability subtests, `Vulnerability_count_detected` here and
+`Aggregation_grouped_by_severity` in the feature coverage, are bound to
+`security-fixtures` through `IN_PROJECT` and grouped, so that no
+vulnerability is no row: unbound, they counted tens of thousands of
+vulnerabilities across `gitlab-community` and passed whatever the
+fixture held (issue 2019). An answer with no row can come from access:
+a Reporter of the fixture group reads the index and the nodes of
+`kg-fixtures` but none of the security nodes of `security-fixtures` (see
+[As a Developer](#as-a-developer)). It can come from the setup: a step
+GitLab refused, a commit of the fixture files among them, is in the
+`Not done` list the setup run ends with. So check the token's role in
+the fixture group and that list first. Otherwise the index has not
+caught up with what the setup made or the graph lost it, as it lost the
+merge request and the issues after the move of 2026-10-26 (issue 1588):
+`make orbit-wait-indexer` waits for `READY` with both projects indexed,
+but goes on with a warning once its timeout passes, and the suite can be
+run without it, so the indexing state is what tells the two apart.
 
 `TestOrbitLiveGitLabCom_FeatureCoverage` exercises every documented
 GQL pattern at least once against the namespace: comparison, list and
@@ -102,8 +114,9 @@ relationship type, `properties(n)` and the procedure GQL calls for the
 ontology of one entity. A subtest that reads what a namespace may or may
 not hold is informational: it passes as long as the API accepts the
 statement and returns a valid envelope, even with `row_count=0`. The ones
-that read the fixture merge request, what joins it to its project and the
-project's incoming neighbors fail on an answer with no row, and the
+that read the fixture merge request, what joins it to its project, the
+project's incoming neighbors and the detected vulnerabilities of
+`security-fixtures` by severity fail on an answer with no row, and the
 `SKIP` and `LIMIT` page is held to the second fixture project by id and to
 its `has_more`.
 
@@ -211,11 +224,11 @@ of the subgroup, and the fixture account holds the Developer role in them
   whole fixture tree as the first commit of `main`, through the commits API.
 - A visibility the project already holds is not set again.
 
-A step GitLab refuses the token for lack of permission does not stop the
-run. The refusal is a `401` or `403`, or, for a project creation, the `400`
-GitLab answers in a namespace the account may not create projects in. The
-setup names the step, the project and the role or setting it takes, and
-skips the steps that depend on it:
+A step on a fixture project that GitLab refuses the token for lack of
+permission does not stop the run. The refusal is a `401` or `403`, or,
+for a project creation, the `400` GitLab answers in a namespace the
+account may not create projects in. The setup names the step, the project
+and the role or setting it takes, and skips the steps that depend on it:
 
 - A project it could not create gets none of its labels, milestone, issues
   or environments.
@@ -230,7 +243,10 @@ skips the steps that depend on it:
 The rest goes on: `security-fixtures` is still reconciled after a
 refusal in `kg-fixtures`. The run ends with a `Not done` list of every step
 left undone and why, and exits `3`, or `0` with `-allow-refused`. Any other
-failure stops the run with exit code `1`, as before.
+failure stops the run with exit code `1`, as before and under
+`-allow-refused` too, a `401` or `403` answering the read that resolves
+the namespace among them, except the visibility refused under `jmrp-oss`
+or `gitlab-community`, which stops it with `2`.
 
 The refusals a Developer meets, and what each needs:
 
@@ -255,8 +271,10 @@ fails (see [What the tests need](#what-the-tests-need)).
 `make test-e2e-gitlab-com` runs the setup with `-allow-refused`
 (`ORBIT_SETUP_FLAGS`) so that the chain goes on to the indexer wait, the
 live tests and the record. `make orbit-setup-fixtures` alone fails on a
-step left undone. Pass `ORBIT_SETUP_FLAGS=-allow-refused` to it to have it
-succeed all the same.
+step left undone. Pass `ORBIT_SETUP_FLAGS=-allow-refused` to it, on the
+make command line or in the environment, to have it succeed all the same:
+make expands the variable before the recipe sources `.env`, so a value set
+only there is not used.
 
 `make gen-orbit-record` needs nothing a Developer lacks. It reads the six
 Orbit routes and queries `kg-fixtures` by path. It reads neither the merge

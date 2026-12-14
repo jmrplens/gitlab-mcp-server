@@ -2584,27 +2584,51 @@ Writes `orbit-responses.json` into `-dir` and reports the call count, the Orbit 
 
 Provisions the Orbit live-test fixtures on a GitLab group and waits for the Orbit indexer to reach them, the two steps before [gen_orbit_record](#gen_orbit_record) and the live suite can mean anything. It is the Go port of `scripts/setup-orbit-fixtures.sh` and of the shell and Python loop `make orbit-wait-indexer` ran (issue 1114, item 7), and it reads only the standard library and `git`.
 
-`setup` resolves the fixture namespace to its group, refuses a visibility other than public under `jmrp-oss` or `gitlab-community`, where the fixtures live public, on the namespace as written and again on the full path GitLab resolves it to, and then creates or reconciles `kg-fixtures` and `security-fixtures` from `test/fixtures/orbit`: an existing project is given every file git tracks in its fixture that it lacks, in one commit of the bytes `HEAD` holds, and then its visibility; a new one is cloned, given those same files, and pushed. It creates the labels, milestone, issues and environments of `kg-fixtures` that are missing, and makes sure the merge request from `feature/restock-helper` is merged (issue 1428), counting only one from `kg-fixtures` itself into `main`, since the project is public and a fork can open one from a branch of that name, and choosing over every page of the list, since those can push the fixture's own off the first: one merged is left alone, one open is merged once `detailed_merge_status` says GitLab has checked it (read at most 60 times, `ORBIT_FIXTURES_MERGE_POLL_SECONDS` apart, 2 by default), a closed one is reopened and merged while its branch is there and replaced when it is gone, with none at all one is opened from the branch, which is pushed first unless a run that failed after pushing it left it there (a commit pushed over it would not be a fast-forward), and a merge GitLab refuses or answers unmerged stops the run with GitLab's answer. `-mirror-cli` adds `glab-mirror`, a mirror of `gitlab-org/cli`. The work directories of clones and pushes are temporary ones removed when each is done, so the token git is configured with goes with them.
+`setup` resolves the fixture namespace to its group, refuses a visibility other than public under `jmrp-oss` or `gitlab-community`, where the fixtures live public, on the namespace as written and again on the full path GitLab resolves it to, and then creates or reconciles `kg-fixtures` and `security-fixtures` from `test/fixtures/orbit`: an existing project is given every file git tracks in its fixture that it lacks, in one commit of the bytes `HEAD` holds, and then its visibility; a new one is cloned, given those same files, and pushed. It creates the labels, milestone, issues and environments of `kg-fixtures` that are missing, and makes sure the merge request from `feature/restock-helper` is merged (issue 1428), counting only one from `kg-fixtures` itself into `main`, since the project is public and a fork can open one from a branch of that name, and choosing over every page of the list, since those can push the fixture's own off the first: one merged is left alone, one open is merged once `detailed_merge_status` says GitLab has checked it (read at most 60 times, `ORBIT_FIXTURES_MERGE_POLL_SECONDS` apart, 2 by default), a closed one is reopened and merged while its branch is there and replaced when it is gone, with none at all one is opened from the branch, which is pushed first unless a run that failed after pushing it left it there (a commit pushed over it would not be a fast-forward), and a merge GitLab answers unmerged, or refuses for any reason other than a permission the token lacks (the `405` of the `stops-on-a-refused-merge` golden), stops the run with GitLab's answer. `-mirror-cli` adds `glab-mirror`, a mirror of `gitlab-org/cli`, and `-skip-mirror` leaves it out whatever `-mirror-cli` says. The work directories of clones and pushes are temporary ones removed when each is done, so the token git is configured with goes with them.
+
+`setup` also runs as a Developer on projects somebody else created (issue 2019), the shape of the `gitlab-community` namespace, where a Maintainer of the subgroup creates the two projects. A project holding GitLab's README alone has it replaced by the fixture's in the commit that adds the fixture tree, an empty repository is not read and is given that tree as the first commit of `main` through the commits API, and a visibility the project already holds is not set again. A step on a fixture project that GitLab refuses the token for lack of permission, a `401` or `403`, or the `400` GitLab answers a project creation in a namespace the account may not create projects in, does not stop the run: the step is named with its project and the role or setting it takes, the steps that depend on it are not attempted (a project it could not create gets none of its labels, milestone, issues or environments, a project whose commit of the fixture files was refused keeps its visibility, and no fixture merge request is opened while `main` lacks the file it changes), and the rest goes on, `security-fixtures` still being reconciled after a refusal in `kg-fixtures`. The run then ends with a `Not done (N):` list of every step left undone and why, and exits `3`, or `0` under `-allow-refused`. Any other failure stops the run with exit code `1`, as before and under `-allow-refused` too, a `401` or `403` answering the read that resolves the namespace among them, except the visibility refused under `jmrp-oss` or `gitlab-community`, which stops it with `2`. Which role each step takes is tabulated in [As a Developer](orbit-fixtures.md#as-a-developer).
 
 `wait-indexer` reads the `indexing` field of the group's `orbit` through GraphQL every 15 seconds until it is `READY` with no project left out and at least the two fixture projects indexed, saying so of a null index, and proceeds with a warning once `ORBIT_FIXTURES_INDEXER_TIMEOUT` allows no further read.
 
-Both are held to goldens recorded from the script and the recipe before they were removed: `testdata/setup` holds 23 scenarios of the script against a stand-in GitLab and git (every request in order with its body, the clones and pushes, and the exit status), and `testdata/wait` seven of the recipe (each request and every line written). Two departures are deliberate and tested: a new project is pushed with the files git tracks at `HEAD`, where the script copied the working tree with `rsync`, untracked files included; and a git step that fails stops the run, where the script went on.
+Both are held to goldens against a stand-in GitLab and git: `testdata/setup` holds 32 scenarios (every request in order with its body, the clones and pushes, and the exit status), the 23 recorded from the script before it was removed, the two that refuse a private visibility under `gitlab-community`, and the seven `developer-*` ones of a Developer on projects somebody else created, an empty repository, one holding a README and each refusal among them; and `testdata/wait` holds the seven recorded from the recipe (each request and every line written). Two departures are deliberate and tested: a new project is pushed with the files git tracks at `HEAD`, where the script copied the working tree with `rsync`, untracked files included; and a git step that fails stops the run, where the script went on, unless git reports that GitLab refused the token, for lack of permission, the clone of `kg-fixtures` the fixture branch is committed in or the push of that branch, which is recorded as a refusal like any other, `security-fixtures` still being reconciled after it.
 
 #### Usage
 
 ```bash
-make orbit-setup-fixtures                               # GITLAB_COM_TOKEN from .env
-make orbit-setup-fixtures ORBIT_FIXTURES_MIRROR=true    # also mirror gitlab-org/cli
+make orbit-setup-fixtures                                    # GITLAB_COM_TOKEN from .env
+make orbit-setup-fixtures ORBIT_FIXTURES_MIRROR=true         # also mirror gitlab-org/cli
+make orbit-setup-fixtures ORBIT_SETUP_FLAGS=-allow-refused   # exit 0 past a refused step
 make orbit-wait-indexer
-go run ./cmd/orbit_fixtures/ setup [-mirror-cli]        # settings from the environment
-go -C /path/to/repo run ./cmd/orbit_fixtures/ setup     # from outside the repository root
-orbit_fixtures setup -root /path/to/repo                # a built binary, from anywhere
-go run ./cmd/orbit_fixtures/ wait-indexer               # takes no flag or argument
+go run ./cmd/orbit_fixtures/ setup                           # settings from the environment
+go run ./cmd/orbit_fixtures/ setup -allow-refused -skip-mirror
+go -C /path/to/repo run ./cmd/orbit_fixtures/ setup          # from outside the repository root
+orbit_fixtures setup -root /path/to/repo                     # a built binary, from anywhere
+go run ./cmd/orbit_fixtures/ wait-indexer                    # takes no flag or argument
+```
+
+The command line, as the `usage` constant prints it:
+
+```text
+usage: orbit_fixtures setup [-mirror-cli] [-skip-mirror] [-allow-refused] [-root dir]
+       orbit_fixtures wait-indexer
+
+-root is the repository root that holds test/fixtures/orbit (default ".").
+setup goes on past a step GitLab refuses the token for lack of permission,
+lists every step left undone, and exits 3 when there is one (0 with
+-allow-refused). wait-indexer takes no flag or argument.
+
+Settings come from the environment: GITLAB_COM_TOKEN (required),
+ORBIT_FIXTURES_NAMESPACE (default gitlab-community/community-projects/jmrp),
+ORBIT_FIXTURES_GITLAB_URL (default https://gitlab.com),
+ORBIT_FIXTURES_VISIBILITY (setup, default public),
+ORBIT_FIXTURES_MERGE_POLL_SECONDS (setup, seconds between two reads of the
+fixture merge request while GitLab checks it, default 2) and
+ORBIT_FIXTURES_INDEXER_TIMEOUT (wait-indexer, seconds, default 600).
 ```
 
 #### Make targets
 
-- `make orbit-setup-fixtures` and `make orbit-wait-indexer`, both run by `make test-e2e-gitlab-com`. Each reads its settings from the make command line, then the environment, then `.env`, then the default.
+- `make orbit-setup-fixtures` and `make orbit-wait-indexer`, both run by `make test-e2e-gitlab-com`. Each reads its settings from the make command line, then the environment, then `.env`, then the default. `make orbit-setup-fixtures` passes `ORBIT_SETUP_FLAGS` to `setup` (empty by default, so a step left undone fails it), read from the make command line or the environment alone: make expands it before the recipe sources `.env`, so a value set only there is not used. `make test-e2e-gitlab-com` sets it to `-allow-refused`, so that a refusal the setup lists does not stop the chain before the indexer wait, the live tests and the record.
 
 ### gen_action_grants
 
