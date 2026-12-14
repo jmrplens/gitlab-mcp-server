@@ -185,7 +185,7 @@ func TestClassifyError_GenericError(t *testing.T) {
 // how to tell them apart, rather than the one that asserted an unusable token.
 func TestWrapErr_PropagatesSemanticClassification(t *testing.T) {
 	glErr := &gl.ErrorResponse{
-		Response: &http.Response{StatusCode: http.StatusUnauthorized},
+		Response: &http.Response{StatusCode: http.StatusUnauthorized, Request: projectGetRequest()},
 		Message:  "401 Unauthorized",
 	}
 	wrapped := WrapErr("userCurrent", glErr)
@@ -297,6 +297,7 @@ func TestNewDetailedError_GitLabError(t *testing.T) {
 		StatusCode: http.StatusNotFound,
 		Header:     http.Header{"X-Request-Id": []string{"req-xyz"}},
 		Body:       http.NoBody,
+		Request:    projectGetRequest(),
 	}
 	glErr := &gl.ErrorResponse{
 		Response: resp,
@@ -2534,6 +2535,19 @@ const (
 	gatewayMessage = "{error: upstream timeout, upstream: gitlab-web-03.internal:8181}"
 )
 
+// panickingRenderError is a wrapper whose Error method panics, in words, the
+// way a wrapper built outside client-go might, while Unwrap still reaches the
+// error it wraps. It is the shape the renderers' recovery is kept for: the
+// panic is raised by the code, not by a nil dereference, which on Windows is
+// a hardware exception that can kill the test binary (issue 467).
+type panickingRenderError struct{ cause error }
+
+// Error panics.
+func (e panickingRenderError) Error() string { panic("this error cannot be rendered") }
+
+// Unwrap returns the wrapped error.
+func (e panickingRenderError) Unwrap() error { return e.cause }
+
 // projectGetRequest is the request client-go records on the response error.
 func projectGetRequest() *http.Request {
 	return &http.Request{
@@ -2548,10 +2562,13 @@ func projectGetRequest() *http.Request {
 // There are two shapes and they are composed differently. When the rendering
 // produced something, GitLab's own message is appended to it in parentheses;
 // when it produced nothing, the message becomes the whole of it. The second
-// shape is not hypothetical: client-go's Error() dereferences the request
-// without checking it, so a response error carrying a response and no request
-// panics, the panic is recovered here, and the message is all that is left to
-// tell anyone.
+// shape is reached by an Error method in the chain that panics, which is
+// recovered here and leaves the message all there is to tell anyone.
+//
+// A response error carrying a response and no request is the first shape:
+// client-go's Error() would dereference the missing request, so the rendering
+// is the bounded one built from the response's fields, and nothing calls
+// client-go's at all (issue 467).
 func TestNewDetailedError_KeepsBothTheRenderingAndGitLabsOwnMessage(t *testing.T) {
 	tests := []struct {
 		name string
@@ -2568,12 +2585,21 @@ func TestNewDetailedError_KeepsBothTheRenderingAndGitLabsOwnMessage(t *testing.T
 			want: projectRequestLine + ": 404 {message: Project Not Found} ({message: Project Not Found})",
 		},
 		{
-			name: "the message alone, because the rendering panicked",
+			name: "the bounded rendering and the message, because client-go's would dereference nil",
 			err: &gl.ErrorResponse{
 				StatusCode: http.StatusNotFound,
 				Response:   &http.Response{StatusCode: http.StatusNotFound},
 				Message:    "Project Not Found",
 			},
+			want: "404 Project Not Found (Project Not Found)",
+		},
+		{
+			name: "the message alone, because the rendering panicked",
+			err: panickingRenderError{cause: &gl.ErrorResponse{
+				StatusCode: http.StatusNotFound,
+				Response:   &http.Response{StatusCode: http.StatusNotFound, Request: projectGetRequest()},
+				Message:    "Project Not Found",
+			}},
 			want: "Project Not Found",
 		},
 	}
@@ -3473,11 +3499,21 @@ func TestSanitizeError_GraphQLRefusalAnsweredWith200_BoundsItsMessages(t *testin
 		t.Fatalf("decode the refusal's errors: %v", err)
 	}
 	bounded := " (GraphQL errors: " + strings.Repeat("x", 2048) + "...)"
+	// A refusal with no error is never rendered, since client-go's Error()
+	// renders the missing error first, which is a nil dereference. It is
+	// wrapped in errors.Join, which renders lazily, because a wrapper made
+	// with fmt.Errorf would render it here, in the test.
 	noErr := &gl.GraphQLResponseError{}
 	if err := json.Unmarshal([]byte(graphQLErrorsBody(t, "Name has already been taken")), &noErr.Errors); err != nil {
 		t.Fatalf("decode the refusal's errors: %v", err)
 	}
-	unrendered := fmt.Errorf("create security attributes: %w", noErr)
+	// A refusal whose error panics when it renders is left to the recovery,
+	// and fmt's rendering of that panic carries nothing of the body.
+	panicking := &gl.GraphQLResponseError{Err: panickingRenderError{cause: errors.New("mutation.securityAttributeCreate failed")}}
+	if err := json.Unmarshal([]byte(graphQLErrorsBody(t, graphQLUpstreamMessage)), &panicking.Errors); err != nil {
+		t.Fatalf("decode the refusal's errors: %v", err)
+	}
+	unrendered := fmt.Errorf("create security attributes: %w", panicking)
 
 	tests := []struct {
 		name string
@@ -3508,6 +3544,11 @@ func TestSanitizeError_GraphQLRefusalAnsweredWith200_BoundsItsMessages(t *testin
 			name: "a refusal listing no errors keeps client-go's own words",
 			err:  fmt.Errorf("create security attributes: %w", &gl.GraphQLResponseError{Err: errors.New("mutation.securityAttributeCreate failed")}),
 			want: "create security attributes: mutation.securityAttributeCreate failed (no additional error messages)",
+		},
+		{
+			name: "a refusal with no error is its bounded list alone",
+			err:  errors.Join(noErr),
+			want: "(GraphQL errors: Name has already been taken)",
 		},
 		{
 			name: "a refusal whose rendering panics is left as fmt renders it",
@@ -3825,9 +3866,11 @@ func graphQLRefusal(t *testing.T, status int, request *http.Request, body string
 // for a REST one: the wrapper's rendering is swapped inside the text, keeping
 // the handler's context, and the whole text is replaced only when a message
 // the bounded list does not carry whole is still in it afterwards. The last
-// two rows are the guards an error built by hand reaches: a rendering that
-// panics is left as fmt renders it, since nothing of the body is in it, and a
-// body that is not JSON is no GraphQL response, so its messages are withheld.
+// row and the two subtests are the guards an error built by hand reaches: a
+// body that is not JSON is no GraphQL response, so its messages are withheld,
+// a response with no request is never rendered by client-go, since that
+// rendering dereferences the request, and a rendering that panics is left as
+// fmt renders it, since nothing of the body is in it.
 func TestSanitizeError_GraphQLRefusalWrapped_CollapsesOnlyWhenAMessageWouldSurvive(t *testing.T) {
 	request := projectGetRequest()
 	accessible := graphQLRefusal(t, http.StatusForbidden, request, graphQLErrorsBody(t, "API not accessible for user"))
@@ -3869,13 +3912,143 @@ func TestSanitizeError_GraphQLRefusalWrapped_CollapsesOnlyWhenAMessageWouldSurvi
 		})
 	}
 
+	t.Run("a response with no request is the bounded rendering alone", func(t *testing.T) {
+		// client-go's rendering would dereference the missing request, so it
+		// is never asked for: the bounded one is built from the fields.
+		unrequested := graphQLRefusal(t, http.StatusForbidden, nil, graphQLErrorsBody(t, graphQLUpstreamMessage))
+		want := "HTTP 403 (GraphQL errors: " + strings.Repeat("x", 2048) + "...)"
+		if got := SanitizeError(unrequested).Error(); got != want {
+			t.Errorf("SanitizeError() = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("a rendering that panics is left as fmt renders it", func(t *testing.T) {
-		panicking := graphQLRefusal(t, http.StatusForbidden, nil, graphQLErrorsBody(t, graphQLUpstreamMessage))
+		panicking := graphQLRefusal(t, http.StatusForbidden, request, graphQLErrorsBody(t, graphQLUpstreamMessage))
+		panicking.Err = panickingRenderError{cause: panicking.Err}
 		// Rendered the way fmt renders it, since calling Error() here would
 		// panic in the test instead.
 		want := renderRecovering(panicking)
 		if got := renderRecovering(SanitizeError(panicking)); got != want {
 			t.Errorf("SanitizeError() = %q, want %q, which carries nothing of the body", got, want)
+		}
+	})
+}
+
+// TestUnrenderableText_FindsTheTwoShapesClientGoDereferences pins the check
+// that keeps the renderers from calling the two client-go Error methods that
+// dereference a nil pointer: ErrorResponse.Error() on a response without its
+// request or the request's URL, and GraphQLResponseError.Error() on a
+// refusal without its error.
+//
+// Recovering the panic those calls raise is not enough. It begins as a nil
+// dereference, which on Windows is a hardware exception, and on a host whose
+// processor saves AMX state the exception's context overruns the stack the
+// runtime reserves for it and kills the process before any recover runs
+// (https://github.com/golang/go/issues/81238, issue 467). So the shapes are
+// found by their fields, through every wrapper's Unwrap, in the order
+// [errors.As] walks them, and the bounded rendering built from those fields
+// is what stands in for them. No case here calls Error() on a fixture, and
+// none wraps one with fmt.Errorf, which would render it at once.
+func TestUnrenderableText_FindsTheTwoShapesClientGoDereferences(t *testing.T) {
+	unrequested := &gl.ErrorResponse{
+		StatusCode: http.StatusNotFound,
+		Response:   &http.Response{StatusCode: http.StatusNotFound},
+		Message:    "Project Not Found",
+	}
+	withoutURL := &gl.ErrorResponse{
+		StatusCode: http.StatusNotFound,
+		Response:   &http.Response{StatusCode: http.StatusNotFound, Request: &http.Request{Method: http.MethodGet}},
+		Message:    "Project Not Found",
+	}
+	requested := &gl.ErrorResponse{
+		StatusCode: http.StatusNotFound,
+		Response:   &http.Response{StatusCode: http.StatusNotFound, Request: projectGetRequest()},
+		Message:    "Project Not Found",
+	}
+	noErr := &gl.GraphQLResponseError{}
+	if err := json.Unmarshal([]byte(graphQLErrorsBody(t, "Name has already been taken")), &noErr.Errors); err != nil {
+		t.Fatalf("decode the refusal's errors: %v", err)
+	}
+	notGitLabs := `{"errors":[{"message":"upstream timeout"}],"upstream":"gitlab-web-03.internal:8181"}`
+
+	tests := []struct {
+		name             string
+		err              error
+		wantText         string
+		wantUnrenderable bool
+	}{
+		{name: "a response without its request", err: unrequested, wantText: "404 Project Not Found", wantUnrenderable: true},
+		{name: "a request without its URL", err: withoutURL, wantText: "404 Project Not Found", wantUnrenderable: true},
+		{name: "a response with its request", err: requested},
+		{name: "an error with no response", err: &gl.ErrorResponse{StatusCode: http.StatusNotFound, Message: "Project Not Found"}},
+		{
+			name:             "a GraphQL refusal without its error is its list alone",
+			err:              noErr,
+			wantText:         " (GraphQL errors: Name has already been taken)",
+			wantUnrenderable: true,
+		},
+		{
+			name:             "a GraphQL refusal with neither error nor message is the note alone",
+			err:              &gl.GraphQLResponseError{},
+			wantText:         graphQLNoMessages,
+			wantUnrenderable: true,
+		},
+		{
+			name:             "a GraphQL refusal around a response without its request",
+			err:              graphQLRefusal(t, http.StatusForbidden, nil, graphQLErrorsBody(t, "API not accessible for user")),
+			wantText:         "HTTP 403 (GraphQL errors: API not accessible for user)",
+			wantUnrenderable: true,
+		},
+		{
+			name:             "a GraphQL refusal whose body GitLab did not compose lists nothing",
+			err:              graphQLRefusal(t, http.StatusBadGateway, nil, notGitLabs),
+			wantText:         "HTTP 502",
+			wantUnrenderable: true,
+		},
+		{
+			name: "a GraphQL refusal around a response with its request",
+			err:  graphQLRefusal(t, http.StatusForbidden, projectGetRequest(), graphQLErrorsBody(t, "API not accessible for user")),
+		},
+		{name: "a wrapper of one", err: panickingRenderError{cause: unrequested}, wantText: "404 Project Not Found", wantUnrenderable: true},
+		{name: "a join holding one", err: errors.Join(errors.New("first"), withoutURL), wantText: "404 Project Not Found", wantUnrenderable: true},
+		{name: "a join holding none", err: errors.Join(errors.New("first"), requested)},
+		{name: "an error of no client-go type", err: errors.New("connection reset")},
+		{name: "no error", err: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text, unrenderable := unrenderableText(tt.err)
+			if text != tt.wantText || unrenderable != tt.wantUnrenderable {
+				t.Errorf("unrenderableText() = (%q, %t), want (%q, %t)", text, unrenderable, tt.wantText, tt.wantUnrenderable)
+			}
+		})
+	}
+
+	t.Run("renderRecovering renders the bounded text in its place", func(t *testing.T) {
+		if got, want := renderRecovering(unrequested), "404 Project Not Found"; got != want {
+			t.Errorf("renderRecovering() = %q, want %q", got, want)
+		}
+		if got, want := renderRecovering(requested), projectRequestLine+": 404 Project Not Found"; got != want {
+			t.Errorf("renderRecovering() = %q, want client-go's rendering %q", got, want)
+		}
+		if got, want := renderRecovering(42), "42"; got != want {
+			t.Errorf("renderRecovering(42) = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("recoveredErrorText finds nothing to look for", func(t *testing.T) {
+		if got := recoveredErrorText(unrequested); got != "" {
+			t.Errorf("recoveredErrorText() = %q, want the empty string", got)
+		}
+	})
+
+	t.Run("the wrappers render the bounded text in place of the cause", func(t *testing.T) {
+		got := WrapErrWithMessage("getProject", unrequested).Error()
+		if !strings.HasSuffix(got, ": 404 Project Not Found") {
+			t.Errorf("WrapErrWithMessage() = %q, want it to end with the bounded rendering", got)
+		}
+		if _, found := errors.AsType[*gl.ErrorResponse](WrapErrWithMessage("getProject", unrequested)); !found {
+			t.Error("WrapErrWithMessage() lost the response from the chain")
 		}
 	})
 }
