@@ -11069,9 +11069,8 @@ func avatarFormHandler(t *testing.T, path string, forms chan<- avatarForm) http.
 // TestCreate_WithAvatar_UploadsItBesideTheOptions verifies that a create
 // given an avatar sends the image under avatar with its file name, from
 // base64 content and from a local file, and the options as the form's
-// fields. The topics and the tags arrive as one comma-separated value each,
-// because client-go's upload writes only the first value of a field, so the
-// list sent element by element reached GitLab as its first element.
+// fields. The topics and the tags arrive whole, each value under topics[] and
+// tag_list[], which GitLab reads as the list a JSON body would have carried.
 func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "logo.png")
@@ -11103,7 +11102,7 @@ func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 			if form.filename != "logo.png" || form.content != tc.wantContent {
 				t.Errorf("avatar part = %q holding %q, want logo.png holding %q", form.filename, form.content, tc.wantContent)
 			}
-			for field, want := range map[string][]string{"name": {testRepoName}, "topics": {"go,mcp"}, "tag_list": {"a,b"}} {
+			for field, want := range map[string][]string{"name": {testRepoName}, "topics[]": {"go", "mcp"}, "tag_list[]": {"a", "b"}} {
 				t.Run(field, func(t *testing.T) {
 					if got := form.values[field]; !slices.Equal(got, want) {
 						t.Errorf("%s = %q, want %q", field, got, want)
@@ -11114,29 +11113,46 @@ func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 	}
 }
 
-// TestSDK_CreateProjectWithAvatar_WritesTheFirstTopicAlone pins what
-// client-go does with a list beside an avatar, which commaJoined,
-// groups.attachAvatar and the alert list refusal of groups.Create work
-// around: UploadRequest writes each multipart field with fields.Get, the
-// first of its values, so the second topic never leaves the process. A
-// client-go that writes more fails it, and that is when each of those sites
-// is looked at again: Rack keeps the last value of a field sent twice under
-// one name, so a join may still be what GitLab needs.
-func TestSDK_CreateProjectWithAvatar_WritesTheFirstTopicAlone(t *testing.T) {
-	forms := make(chan avatarForm, 1)
-	client := testutil.NewTestClient(t, avatarFormHandler(t, "/api/v4/projects", forms))
-	_, _, err := client.GL().Projects.CreateProject(&gl.CreateProjectOptions{
-		Name:   new(testRepoName),
-		Topics: &[]string{"go", "mcp"},
-		Avatar: &gl.ProjectAvatar{Filename: "logo.png", Image: strings.NewReader("image")},
-	}, gl.WithContext(t.Context()))
-	if err != nil {
-		t.Fatalf("CreateProject() error: %v", err)
+// TestSDK_CreateProjectWithAvatar_WritesEveryTopic pins what client-go does
+// with a list beside an avatar, which attachAvatar relies on to send the
+// topics as they are: UploadRequest writes every value of a field, a list of
+// several under name[] once per value, which GitLab reads as an array, and a
+// list of one under the bare name, which GitLab's comma-separated coercion
+// reads as a list of one. The comma join it replaced was needed while the
+// upload wrote only the first value, and a client-go that goes back to that
+// fails it.
+func TestSDK_CreateProjectWithAvatar_WritesEveryTopic(t *testing.T) {
+	cases := []struct {
+		name   string
+		topics []string
+		field  string
+	}{
+		{name: "several topics", topics: []string{"go", "mcp", "gitlab"}, field: "topics[]"},
+		{name: "one topic", topics: []string{"go"}, field: "topics"},
 	}
-	if got := (<-forms).values["topics"]; !slices.Equal(got, []string{"go"}) {
-		t.Errorf("topics = %q, want only the first, go: client-go's upload now writes more than the first value of a field "+
-			"so look again at commaJoined, groups.attachAvatar and the alert "+
-			"list refusal of groups.Create", got)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			forms := make(chan avatarForm, 1)
+			client := testutil.NewTestClient(t, avatarFormHandler(t, "/api/v4/projects", forms))
+			_, _, err := client.GL().Projects.CreateProject(&gl.CreateProjectOptions{
+				Name:   new(testRepoName),
+				Topics: &tc.topics,
+				Avatar: &gl.ProjectAvatar{Filename: "logo.png", Image: strings.NewReader("image")},
+			}, gl.WithContext(t.Context()))
+			if err != nil {
+				t.Fatalf("CreateProject() error: %v", err)
+			}
+			values := (<-forms).values
+			if got := values[tc.field]; !slices.Equal(got, tc.topics) {
+				t.Errorf("%s = %q, want every topic, %q: client-go's upload no longer writes every value of a field, "+
+					"so attachAvatar has to send the topics and the tags joined again", tc.field, got, tc.topics)
+			}
+			for field := range values {
+				if field != tc.field && field != "name" {
+					t.Errorf("the form also carried %s = %q, want only name and %s", field, values[field], tc.field)
+				}
+			}
+		})
 	}
 }
 
@@ -11175,8 +11191,8 @@ func TestCreateForUser_WithAvatar_UploadsIt(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	form := <-forms
-	if form.filename != "u.png" || form.content != "user-image" || !slices.Equal(form.values["topics"], []string{"one,two"}) || !slices.Equal(form.values["name"], []string{testRepoName}) {
-		t.Errorf("form = %+v, want u.png holding user-image beside the name and the joined topics", form)
+	if form.filename != "u.png" || form.content != "user-image" || !slices.Equal(form.values["topics[]"], []string{"one", "two"}) || !slices.Equal(form.values["name"], []string{testRepoName}) {
+		t.Errorf("form = %+v, want u.png holding user-image beside the name and every topic", form)
 	}
 }
 

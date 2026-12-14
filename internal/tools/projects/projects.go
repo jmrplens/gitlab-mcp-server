@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"reflect"
-	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -252,26 +251,16 @@ func openAvatar(op string, in *AvatarInput) (*gl.ProjectAvatar, func(), error) {
 }
 
 // attachAvatar puts an avatar on the create options. With one, client-go
-// sends the create as a multipart upload (UploadRequest), which writes only
-// the first value of each field, so the topics and the tags go as one
-// comma-separated value, which GitLab splits back into the list
-// (CommaSeparatedToArray) a JSON body would have carried.
+// sends the create as a multipart upload (UploadRequest), which writes every
+// value of a list field: a list of several as name[] once per value, and a
+// list of one under the bare name, which GitLab's comma-separated coercion
+// reads as a list of one. The topics and the tags reach GitLab whole, as a
+// JSON body would have carried them.
 func attachAvatar(opts *gl.CreateProjectOptions, avatar *gl.ProjectAvatar) {
 	if avatar == nil {
 		return
 	}
 	opts.Avatar = avatar
-	opts.Topics = commaJoined(opts.Topics)
-	opts.TagList = commaJoined(opts.TagList) //nolint:staticcheck // 1:1 SDK parity; prefer topics.
-}
-
-// commaJoined returns a list as its one comma-separated element, nil for
-// none.
-func commaJoined(list *[]string) *[]string {
-	if list == nil {
-		return nil
-	}
-	return new([]string{strings.Join(*list, ",")})
 }
 
 // BasicOutput is a project as API::Entities::BasicProjectDetails renders it:

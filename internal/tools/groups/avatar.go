@@ -54,8 +54,9 @@ func openAvatar(op string, in *AvatarInput) (*gl.GroupAvatar, func(), error) {
 }
 
 // attachAvatar puts an avatar on the create options. With one, client-go
-// sends the create as a multipart upload (UploadRequest), which writes only
-// the first value of each field.
+// sends the create as a multipart upload (UploadRequest), and refuses it
+// before sending when a branch protection rule names more than one access
+// level for allowed_to_push or allowed_to_merge.
 func attachAvatar(opts *gl.CreateGroupOptions, avatar *gl.GroupAvatar) {
 	if avatar == nil {
 		return

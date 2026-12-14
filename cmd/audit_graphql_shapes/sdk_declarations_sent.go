@@ -388,11 +388,6 @@ func workItemsSDKSent() []sentDeclaration {
 				"which the documents select as text.",
 		},
 		sentDeclaration{
-			Package: workItemsService, SchemaType: "WorkItem", Field: "lockVersion", Category: categoryWebRendering,
-			Reason: "The counter GitLab increments on every update, which an edit form sends back to detect a concurrent " +
-				"change; no client-go method sends it.",
-		},
-		sentDeclaration{
 			Package: workItemsService, SchemaType: "WorkItem", Field: "duoWorkflowLinks", Category: categoryOutsideSurface,
 			Reason: "The Duo agent workflows linked to the work item, a part of GitLab this server serves no tool for.",
 		},

@@ -715,6 +715,33 @@ func TestToOutput_Minimal(t *testing.T) {
 	}
 }
 
+// TestToOutput_LockVersion_IsPublishedAsGitLabAnswersIt verifies that the
+// epic's lock version is carried over from the work item as it is, a
+// version of 0 kept apart from one the query did not ask for.
+func TestToOutput_LockVersion_IsPublishedAsGitLabAnswersIt(t *testing.T) {
+	cases := []struct {
+		name string
+		lock *int64
+	}{
+		{name: "first version", lock: new(int64(0))},
+		{name: "later version", lock: new(int64(3))},
+		{name: "not asked for", lock: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wi := testMinimalWorkItem
+			wi.LockVersion = tc.lock
+			got := toOutput(&wi).LockVersion
+			switch {
+			case tc.lock == nil && got != nil:
+				t.Errorf("LockVersion = %d, want none", *got)
+			case tc.lock != nil && (got == nil || *got != *tc.lock):
+				t.Errorf("LockVersion = %v, want %d", got, *tc.lock)
+			}
+		})
+	}
+}
+
 // --- Markdown tests ---
 
 // TestFormatOutputMarkdown verifies the OutputMarkdown Markdown formatter for a representative output input.

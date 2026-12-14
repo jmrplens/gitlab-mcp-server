@@ -1020,6 +1020,52 @@ func TestWorkItemToItem_Minimal(t *testing.T) {
 	}
 }
 
+// TestWorkItemToItem_LockVersion_IsPublishedAsGitLabAnswersIt verifies that
+// the lock version client-go reads off the work item is published as it is,
+// a version of 0 included since GitLab counts from it, and left out when the
+// query did not ask for it.
+func TestWorkItemToItem_LockVersion_IsPublishedAsGitLabAnswersIt(t *testing.T) {
+	cases := []struct {
+		name string
+		lock *int64
+	}{
+		{name: "first version", lock: new(int64(0))},
+		{name: "later version", lock: new(int64(7))},
+		{name: "not asked for", lock: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			item := workItemToItem(&gl.WorkItem{ID: 1, IID: 1, Title: "Locked", LockVersion: tc.lock})
+			encoded, err := json.Marshal(item)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			var fields map[string]json.RawMessage
+			if err = json.Unmarshal(encoded, &fields); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			raw, present := fields["lock_version"]
+			if tc.lock == nil {
+				if present {
+					t.Errorf("item = %s, want no lock_version", encoded)
+				}
+				return
+			}
+			if !present {
+				t.Fatalf("item = %s, want lock_version %d", encoded, *tc.lock)
+			}
+			// A pointer tells null from 0, which decoding into an int64 does not.
+			var got *int64
+			if err = json.Unmarshal(raw, &got); err != nil || got == nil {
+				t.Fatalf("lock_version = %s, want an integer: %v", raw, err)
+			}
+			if *got != *tc.lock {
+				t.Errorf("lock_version = %d, want %d", *got, *tc.lock)
+			}
+		})
+	}
+}
+
 // TestWorkItemToItemNilStatusNon_NilAuthor verifies WorkItemToItemNilStatusNon when nil author.
 func TestWorkItemToItemNilStatusNon_NilAuthor(t *testing.T) {
 	wi := &gl.WorkItem{

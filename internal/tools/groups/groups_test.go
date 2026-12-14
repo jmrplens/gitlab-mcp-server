@@ -4911,8 +4911,8 @@ func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 // TestCreate_AvatarItCannotSend_IsRefused verifies that an avatar the create
 // cannot send is refused naming the action and the avatar: one with no file
 // name or no readable content before any request, and one beside two access
-// levels for a branch protection rule, which client-go refuses because the
-// upload carries one value per field.
+// levels for a branch protection rule, which client-go refuses beside an
+// avatar before it sends anything.
 func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 	image := base64.StdEncoding.EncodeToString([]byte("img"))
 	cases := []struct {

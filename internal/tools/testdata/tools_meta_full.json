@@ -21051,7 +21051,7 @@
             },
             "avatar": {
               "additionalProperties": false,
-              "description": "Avatar image to upload with the group, from a local file or base64 content. The upload carries a single value per field, so with it default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge",
+              "description": "Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more",
               "properties": {
                 "content_base64": {
                   "description": "Base64-encoded image content. Only one of file_path or content_base64 should be provided.",
@@ -43849,7 +43849,7 @@
               "type": "string"
             },
             "returned_fields": {
-              "description": "Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item rather than empty. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets",
+              "description": "Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets",
               "items": {
                 "enum": [
                   "assignees",
@@ -43866,6 +43866,7 @@
                   "iteration",
                   "labels",
                   "linkedItems",
+                  "lockVersion",
                   "milestone",
                   "startAndDueDate",
                   "state",
