@@ -666,6 +666,46 @@ func TestFunctionName_NilFunction_IsUnnamed(t *testing.T) {
 	}
 }
 
+// mdNilStringOutput is the output type of a string formatter registered as a
+// nil function.
+type mdNilStringOutput struct{ Name string }
+
+// mdNilResultOutput is the output type of a result formatter registered as a
+// nil function.
+type mdNilResultOutput struct{ Name string }
+
+// TestRegisterMarkdown_NilFunction_PanicsInWords verifies that a formatter
+// registered as a nil function, of either kind, panics with a sentence naming
+// its type when it is asked to render, rather than by calling the nil
+// function: that call is a nil dereference, which on Windows is a hardware
+// exception that can end the process instead of panicking (issue 467).
+func TestRegisterMarkdown_NilFunction_PanicsInWords(t *testing.T) {
+	snapshotMarkdownRegistries(t)
+	var render func(mdNilStringOutput) string
+	RegisterMarkdown(render)
+	var renderResult func(mdNilResultOutput) *mcp.CallToolResult
+	RegisterMarkdownResult(renderResult)
+
+	tests := []struct {
+		name  string
+		value any
+		want  string
+	}{
+		{name: "a string formatter", value: mdNilStringOutput{}, want: nilFormatterPanic(reflect.TypeFor[mdNilStringOutput]())},
+		{name: "a result formatter", value: mdNilResultOutput{}, want: nilFormatterPanic(reflect.TypeFor[mdNilResultOutput]())},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if got := recover(); got != tt.want {
+					t.Errorf("the render panicked with %v, want %q", got, tt.want)
+				}
+			}()
+			MarkdownForResult(tt.value)
+		})
+	}
+}
+
 // TestRegisterMarkdownAnnotated_Preset_IsCarriedByTheResult verifies that a
 // formatter registered with a content preset renders results carrying it,
 // and that the plain registration renders the assistant default, so the

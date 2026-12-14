@@ -44,13 +44,18 @@ func TestRecoverPanics_KeepsTheProcessAndHidesTheStack(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name: "a nil dereference is recovered like any other panic",
+			name: "a runtime error is recovered like any other panic",
 			handler: func(context.Context, string, mcp.Request) (mcp.Result, error) {
-				// The shape that crashed the server: a nil *ClientCapabilities
-				// read as though it were present. It comes from a function so
-				// the nilness analyzer cannot fold it away, which is also how
-				// it reached production — through an accessor that returns nil.
-				_ = noCapabilities().Elicitation
+				// What crashed the server was a runtime error, a nil
+				// *ClientCapabilities read as though it were present. The
+				// runtime error raised here is a bounds check instead, which
+				// recovers the same way and is raised by the runtime itself
+				// rather than by the processor: on Windows a nil dereference
+				// is a hardware exception, and on a host whose processor
+				// saves AMX state its context overruns the stack the runtime
+				// reserves for it and kills the test binary (issue 467,
+				// https://github.com/golang/go/issues/81238).
+				_ = elementAt(nil, 0)
 				return &mcp.CallToolResult{}, nil
 			},
 			wantErr: true,
@@ -134,7 +139,9 @@ func TestRecoverPanics_LogsTheDefectAtError(t *testing.T) {
 	}
 }
 
-// noCapabilities returns the nil the SDK returns for a request that declared
-// no capabilities, opaquely enough that static analysis does not fold the
-// dereference above into a compile-time error.
-func noCapabilities() *mcp.ClientCapabilities { return nil }
+// elementAt returns s[i]. It is kept out of line so that the compiler cannot
+// prove the index out of range above and refuse it at compile time; the
+// bounds check runs, and panics with a runtime error, when the call does.
+//
+//go:noinline
+func elementAt(s []int, i int) int { return s[i] }

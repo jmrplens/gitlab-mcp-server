@@ -3281,10 +3281,17 @@ func TestSessionBridge_SubscribeUnlessStateless_TellsTheListenPathFromTheLegacyO
 // gitLabStatusError is a GitLab failure carrying an HTTP status, wrapped the
 // way [subscriptions.TranslateReadError] wraps one, which is what a watcher's
 // stop reason really looks like by the time it reaches the transport layer.
+// The response carries the request client-go records on it, since %w renders
+// the error at once and ErrorResponse.Error() reads the request without
+// checking it: on Windows that nil dereference is a hardware exception, which
+// can kill the test binary (issue 467).
 func gitLabStatusError(status int) error {
 	upstream := &gl.ErrorResponse{
-		Response: &http.Response{StatusCode: status},
-		Message:  http.StatusText(status),
+		Response: &http.Response{
+			StatusCode: status,
+			Request:    httptest.NewRequestWithContext(context.Background(), http.MethodGet, "https://gitlab.example.com/api/v4/projects/42", http.NoBody),
+		},
+		Message: http.StatusText(status),
 	}
 	return fmt.Errorf("%w: %w", subscriptions.ErrInaccessible, upstream)
 }

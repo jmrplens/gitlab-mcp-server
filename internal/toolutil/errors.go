@@ -827,11 +827,13 @@ func NewDetailedError(domain, action string, err error) *DetailedError {
 		Message: ClassifyError(err),
 	}
 
-	// Safely extract details — gl.ErrorResponse.Error() can panic with nil Body.
 	// Sanitized for the same reason the wrappers are: Details is rendered into
 	// the Markdown of an error result, which is model-facing text, so it carries
 	// the request line and status plus GitLab's own message when the body
-	// actually parsed as one — and never the body itself.
+	// actually parsed as one, and never the body itself. sanitize never
+	// renders the two client-go errors whose Error method dereferences a nil
+	// pointer ([unrenderableText]); the recovery is for any other Error method
+	// that panics, whose Details are then GitLab's message alone.
 	func() {
 		defer func() { _ = recover() }()
 		de.Details = sanitize(err).Error()
@@ -1252,9 +1254,19 @@ func (e *sanitizedCauseError) Unwrap() error { return e.cause }
 // reflected, so the fallback above covers it too. A refusal GitLab answered
 // with HTTP 200 carries no response at all, and its list is bounded the same
 // way by [swapAnsweredGraphQLRefusal].
+//
+// A chain holding one of the two client-go errors whose rendering
+// dereferences a nil pointer ([unrenderableText]) is not rendered at all, so
+// the handler's context, which only its rendering carries, is lost with it:
+// the bounded rendering built from that error's fields is the whole text, and
+// it is returned wrapped even when nothing else changed, because a caller
+// that wraps the result with %w renders it at once.
 func sanitize(err error) error {
 	if err == nil {
 		return nil
+	}
+	if text, unrenderable := unrenderableText(err); unrenderable {
+		return &sanitizedCauseError{text: flattenErrorText(text), cause: err}
 	}
 	original := renderRecovering(err)
 	text := original
@@ -1275,19 +1287,21 @@ func sanitize(err error) error {
 // bounded one, and returns the bounded one alone when a message that may not
 // be reflected is still in the text afterwards. err is the chain glErr was
 // found in, read again for the GraphQL wrapper whose rendering embeds it.
+//
+// client-go's own rendering is the one swapped out, and when it cannot be had,
+// because an Error method in the chain panicked, the text is left as it is:
+// the rendering fmt made of that panic carries nothing of the body.
 func swapGitLabResponse(text string, err error, glErr *gl.ErrorResponse) string {
-	raw, safe := renderGitLabResponse(glErr)
+	safe := describeGitLabResponse(glErr)
+	raw := recoveredErrorText(glErr)
 	unsafe := []string{unreflectableMessage(glErr)}
 	if gqlErr, ok := errors.AsType[*gl.GraphQLResponseError](err); ok {
 		listed, withheld := boundedGraphQLMessages(gqlErr, graphQLAuthored(glErr))
 		safe += listed
 		raw = recoveredErrorText(gqlErr)
-		if raw == "" {
-			raw = safe
-		}
 		unsafe = append(unsafe, withheld...)
 	}
-	if raw == safe {
+	if raw == "" || raw == safe {
 		return text
 	}
 	text = strings.ReplaceAll(text, raw, safe)
@@ -1433,12 +1447,83 @@ func replaceUnboundRendering(text string, err error) string {
 // It exists so that Error() is never called directly on such a value: fmt
 // recovers a panic raised inside an Error method and renders a placeholder in
 // its place, while a direct call would carry the panic up through the
-// handler. client-go's ErrorResponse.Error() dereferences its request without
-// checking it, and url.Error.Error() delegates to whatever it wraps, so both
-// reach here as the chain of a handler's error. The parameter is typed any on
+// handler. url.Error.Error() delegates to whatever it wraps, and so does any
+// wrapper a handler did not build with fmt, so a panic can reach here from
+// anywhere in the chain of a handler's error. The parameter is typed any on
 // purpose: it is what lets the call site read as a rendering rather than as
 // a Sprintf that a linter would rewrite to the very call this avoids.
-func renderRecovering(v any) string { return fmt.Sprint(v) }
+//
+// The two shapes of client-go error whose rendering dereferences a nil
+// pointer are not left to that recovery: [unrenderableText] finds them first,
+// and the bounded rendering it builds from their fields is returned instead.
+func renderRecovering(v any) string {
+	if err, isErr := v.(error); isErr {
+		if text, unrenderable := unrenderableText(err); unrenderable {
+			return text
+		}
+	}
+	return fmt.Sprint(v)
+}
+
+// unrenderableText reports whether rendering err would reach one of the two
+// client-go errors whose Error method dereferences a nil pointer, and returns
+// the bounded rendering built from their fields that stands in for it.
+//
+// The two are a *gl.ErrorResponse that carries a response without its request
+// or the request's URL, which ErrorResponse.Error() reads without checking,
+// and a *gl.GraphQLResponseError whose Err is nil, which
+// GraphQLResponseError.Error() renders first. client-go builds neither: every
+// response it records carries the request that was sent, and every GraphQL
+// refusal the error that refused it. Only an error built by hand has one, and
+// recovering the panic its rendering raises is not enough, because that
+// panic begins as a nil dereference. On Windows a nil dereference is a
+// hardware exception the runtime turns into a panic, and on a host whose
+// processor saves AMX state the exception's context overruns the stack the
+// runtime reserves for it, which kills the process instead
+// (https://github.com/golang/go/issues/81238, issue 467). So the two are
+// found by their fields and never rendered, and recovery stays the last
+// resort for any other error whose rendering panics.
+//
+// The chain is followed through Unwrap returning one error or many, in the
+// order [errors.As] walks it, and the first such error found decides. An As
+// method of a wrapper is not consulted, since it answers for a target type
+// rather than handing over the error it holds, so an error reachable only
+// through one is left to the renderers' recovery. A GraphQL refusal around
+// it carries its bounded list of messages after the rendering of what it
+// wraps, as [swapGitLabResponse] renders one, judged for authorship by the
+// response when there is one; a refusal with no error at all is its list
+// alone. That includes a refusal with neither an error nor a message, which
+// client-go would render without a fault, as "%!s(<nil>)" before its note
+// that there are no messages: the note alone says the same without the
+// formatting verb's complaint.
+func unrenderableText(err error) (text string, unrenderable bool) {
+	switch e := err.(type) { //nolint:errorlint // each error of the chain is judged by its own fields, and the cases below walk the chain through Unwrap as errors.As does
+	case *gl.ErrorResponse:
+		if e.Response != nil && (e.Response.Request == nil || e.Response.Request.URL == nil) {
+			return describeGitLabResponse(e), true
+		}
+	case *gl.GraphQLResponseError:
+		inner, innerUnrenderable := "", e.Err == nil
+		if !innerUnrenderable {
+			inner, innerUnrenderable = unrenderableText(e.Err)
+		}
+		if !innerUnrenderable {
+			return "", false
+		}
+		glErr, answered := errors.AsType[*gl.ErrorResponse](e.Err)
+		listed, _ := boundedGraphQLMessages(e, !answered || graphQLAuthored(glErr))
+		return inner + listed, true
+	case interface{ Unwrap() error }:
+		return unrenderableText(e.Unwrap())
+	case interface{ Unwrap() []error }:
+		for _, next := range e.Unwrap() {
+			if found, foundUnrenderable := unrenderableText(next); foundUnrenderable {
+				return found, true
+			}
+		}
+	}
+	return "", false
+}
 
 // SanitizeError returns err with a rendering that reflects no upstream response
 // body, leaving the chain intact for [errors.As] and [errors.Is].
@@ -1477,25 +1562,17 @@ func describedFineGrainedRefusal(err error) error {
 	return &sanitizedCauseError{text: description + ": " + text, cause: err}
 }
 
-// renderGitLabResponse returns client-go's own rendering of a GitLab error
-// response and the bounded rendering that replaces it. The first is recovered
-// rather than trusted: ErrorResponse.Error() dereferences the request without
-// checking it.
-func renderGitLabResponse(glErr *gl.ErrorResponse) (raw, safe string) {
-	safe = describeGitLabResponse(glErr)
-	raw = recoveredErrorText(glErr)
-	if raw == "" {
-		raw = safe
-	}
-	return raw, safe
-}
-
 // recoveredErrorText returns e.Error(), and the empty string when that call
-// panics. Unlike [renderRecovering] it renders no placeholder, because what it
-// returns is looked for inside a text, and a placeholder is found nowhere:
-// client-go's ErrorResponse.Error() dereferences the request without checking
-// it, and a *gl.GraphQLResponseError renders the response it wraps first.
+// would dereference a nil pointer ([unrenderableText]) or panics. Unlike
+// [renderRecovering] it renders no placeholder, because what it returns is
+// looked for inside a text, and a placeholder is found nowhere. The two
+// client-go shapes are refused before the call rather than recovered after
+// it, for the reason [unrenderableText] gives; the recovery is the last resort
+// for any other Error method that panics.
 func recoveredErrorText(e error) (text string) {
+	if _, unrenderable := unrenderableText(e); unrenderable {
+		return ""
+	}
 	defer func() { _ = recover() }()
 	return e.Error()
 }

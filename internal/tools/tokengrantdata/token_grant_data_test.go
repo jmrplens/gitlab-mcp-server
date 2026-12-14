@@ -6,6 +6,7 @@ package tokengrantdata
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -163,8 +164,12 @@ func TestValidateScopes_AScopeGitLabWouldReadOtherwise_IsRefused(t *testing.T) {
 // classic call's 404 and a granular call's other refusals keep the action's
 // own status hint, or GitLab's message when the status is not the hinted one.
 func TestWrapCreateErr_TheGranular404_CarriesTheFeatureFlagHint(t *testing.T) {
+	// The request carries its URL, as every one client-go records does:
+	// ErrorResponse.Error() reads it without checking, and on Windows that
+	// nil dereference is a hardware exception (issue 467).
 	refusal := func(status int) error {
-		return &gl.ErrorResponse{Response: &http.Response{StatusCode: status, Request: &http.Request{Method: http.MethodPost}}, Message: "refused"}
+		request := &http.Request{Method: http.MethodPost, URL: &url.URL{Scheme: "https", Host: "gitlab.example.com", Path: "/api/v4/personal_access_tokens"}}
+		return &gl.ErrorResponse{Response: &http.Response{StatusCode: status, Request: request}, Message: "refused"}
 	}
 	const ownHint = "the action's own hint"
 	cases := []struct {

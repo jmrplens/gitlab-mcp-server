@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -2782,7 +2783,7 @@ func TestSearchCode_PaginationAdjusted(t *testing.T) {
 // a query-syntax hint instead of using the generic WrapErrWithMessage fallback.
 func TestWrapSearchErr_422(t *testing.T) {
 	glErr := &gl.ErrorResponse{
-		Response: &http.Response{StatusCode: http.StatusUnprocessableEntity},
+		Response: &http.Response{StatusCode: http.StatusUnprocessableEntity, Request: searchRequest()},
 		Message:  "invalid query syntax",
 	}
 	err := wrapSearchErr("search_code", glErr)
@@ -2798,7 +2799,7 @@ func TestWrapSearchErr_422(t *testing.T) {
 // unsupported or disabled search_type backends.
 func TestWrapSearchErr_400(t *testing.T) {
 	glErr := &gl.ErrorResponse{
-		Response: &http.Response{StatusCode: http.StatusBadRequest},
+		Response: &http.Response{StatusCode: http.StatusBadRequest, Request: searchRequest()},
 		Message:  "search_type is not supported",
 	}
 	err := wrapSearchErr("search_code", glErr)
@@ -2807,6 +2808,17 @@ func TestWrapSearchErr_400(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "search_type") || !strings.Contains(err.Error(), "backend") {
 		t.Errorf("expected 400 hint about search_type backend availability, got: %v", err)
+	}
+}
+
+// searchRequest is the request client-go records on a search's response
+// error. A response without it is no shape client-go builds, and its Error()
+// would dereference the missing request: on Windows that nil dereference is a
+// hardware exception, which can kill the test binary (issue 467).
+func searchRequest() *http.Request {
+	return &http.Request{
+		Method: http.MethodGet,
+		URL:    &url.URL{Scheme: "https", Host: "gitlab.example.com", Path: pathSearchGlobal},
 	}
 }
 

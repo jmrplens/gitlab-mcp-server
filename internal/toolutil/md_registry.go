@@ -94,6 +94,9 @@ func RegisterMarkdownAnnotated[T any](fn func(T) string, ann *mcp.Annotations) {
 			if !ok {
 				return ""
 			}
+			if fn == nil {
+				panic(nilFormatterPanic(t))
+			}
 			return fn(val)
 		},
 		ann: ann,
@@ -106,6 +109,19 @@ func RegisterMarkdownAnnotated[T any](fn func(T) string, ann *mcp.Annotations) {
 	if _, both := resultFormatters.Load(t); both {
 		recordRegistrationProblem(fmt.Sprintf("%s has a string and a result formatter: the result formatter is served", t))
 	}
+}
+
+// nilFormatterPanic is what a formatter registered as a nil function panics
+// with when it is asked to render.
+//
+// The panic is raised here, in words, rather than left to the call of the nil
+// function: calling one is a nil dereference, which on Windows is a hardware
+// exception, and on a host whose processor saves AMX state its context
+// overruns the stack the runtime reserves for it and ends the process instead
+// of panicking (issue 467, https://github.com/golang/go/issues/81238). The
+// renderers that recover a formatter's panic keep recovering this one.
+func nilFormatterPanic(t reflect.Type) string {
+	return "the Markdown formatter registered for " + t.String() + " is a nil function"
 }
 
 // functionName names a registered function the way a stack trace does, so a
@@ -158,6 +174,9 @@ func RegisterMarkdownResult[T any](fn func(T) *mcp.CallToolResult) {
 		val, ok := v.(T)
 		if !ok {
 			return nil
+		}
+		if fn == nil {
+			panic(nilFormatterPanic(t))
 		}
 		return fn(val)
 	}
