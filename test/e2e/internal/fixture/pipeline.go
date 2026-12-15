@@ -355,8 +355,8 @@ func requireRunner(e *harness.Env) {
 	}
 }
 
-// DockerRunnerDescription is the description register-runner.sh gives the
-// runner the Docker stack registers, which is how a test finds it.
+// DockerRunnerDescription is the description the Docker orchestrator gives
+// the runner the stack registers, which is how a test finds it.
 const DockerRunnerDescription = "e2e-docker-runner"
 
 // runnerPageSize is how many runners one listing page carries.

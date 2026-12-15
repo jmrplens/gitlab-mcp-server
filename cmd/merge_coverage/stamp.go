@@ -71,8 +71,8 @@ func sourcesStamp(packages []string) ([]byte, error) {
 }
 
 // writeStamp writes the stamp of the packages' sources to name, which is how
-// run-docker-e2e.sh stamps a pass of a complete run before the pass builds
-// its test binaries.
+// the e2e orchestrator (test/e2e/internal/dockerrun) stamps a pass of a
+// complete run before the pass builds its test binaries.
 func writeStamp(name string, packages []string) error {
 	stamp, err := sourcesStamp(packages)
 	if err != nil {
@@ -86,11 +86,11 @@ func writeStamp(name string, packages []string) error {
 
 // checkStamps holds every run profile a record is taken of to the stamp of
 // the packages' sources as this tree holds them, which a complete run leaves
-// beside it. A profile with no stamp was not written by a complete run:
-// run-docker-e2e.sh keeps a pass's stamp only once the run's main pass passed,
+// beside it. A profile with no stamp was not written by a complete run: the
+// e2e orchestrator keeps a pass's stamp only once the run's main pass passed,
 // and on CE its final pass, which an EE run does not make, and every skip was
-// declared. A profile whose stamp is
-// not the tree's was written from other sources, and the record would credit
+// declared. A profile whose stamp is not the tree's was written from other
+// sources, and the record would credit
 // what the run reached in them to the declarations the tree holds now, whose
 // blocks can be where the old ones were while the code differs.
 func checkStamps(sources []source, packages []string) error {
@@ -105,7 +105,7 @@ func checkStamps(sources []source, packages []string) error {
 		name := stampPath(s.path)
 		stamp, readErr := os.ReadFile(name)
 		if errors.Is(readErr, fs.ErrNotExist) {
-			return fmt.Errorf("%s has no stamp beside it (%s), which run-docker-e2e.sh leaves only after a complete run, so a record is not taken of it",
+			return fmt.Errorf("%s has no stamp beside it (%s), which the e2e orchestrator leaves only after a complete run, so a record is not taken of it",
 				s.path, filepath.Base(name))
 		}
 		if readErr != nil {

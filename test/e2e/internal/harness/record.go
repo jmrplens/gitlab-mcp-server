@@ -977,7 +977,7 @@ func fixtureProfile(inst *instance) e2ecalls.FixtureProfile {
 	}
 }
 
-// seedNames splits the seed list the provisioning script publishes.
+// seedNames splits the seed list the orchestrator publishes.
 func seedNames(configured string) []string {
 	var seeds []string
 	for seed := range strings.SplitSeq(configured, ",") {

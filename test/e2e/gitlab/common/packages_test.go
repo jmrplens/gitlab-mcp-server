@@ -8,7 +8,7 @@
 // versions, the group-level listings, the two composite
 // publishes, the package protection rules, the container registry's own
 // protection and tag protection rules, and the image-backed registry
-// actions on the repository the provisioning script seeded with two tags,
+// actions on the repository the orchestrator seeded with two tags,
 // one seed per surface because deleting a tag consumes it.
 
 package common
@@ -43,7 +43,7 @@ const (
 	packageFileContent  = "hello package"
 )
 
-// The tags the provisioning script pushes into each registry seed project.
+// The tags the orchestrator pushes into each registry seed project.
 const (
 	seedTagKept    = "seed-a"
 	seedTagDeleted = "seed-b"

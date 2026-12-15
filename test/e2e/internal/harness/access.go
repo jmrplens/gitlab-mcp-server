@@ -123,7 +123,7 @@ func (e *Env) Package() string { return e.inst.pkg }
 func (e *Env) HasRunner() bool { return e.inst.hasRunner() }
 
 // RepoRoot returns the repository root every path the harness resolves
-// starts from, for a fixture that reads a file the provisioning scripts left
+// starts from, for a fixture that reads a file the orchestrator left
 // there. A path relative to the working directory would name a different
 // file for each of the three packages, which is why the root is the one
 // place to resolve from.

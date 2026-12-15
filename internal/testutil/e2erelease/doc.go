@@ -25,8 +25,9 @@
 //
 // Two programs ask the question: the e2e harness, which refuses in its
 // environment setup so a run against a self-hosted instance stops too, and
-// cmd/audit_e2e_coverage -check-release, which test/e2e/scripts/run-docker-e2e.sh
-// asks right after the instance answers its version and before go test starts.
+// cmd/audit_e2e_coverage -check-release, which the e2e Docker orchestrator,
+// test/e2e/internal/dockerrun, asks right after the instance answers its
+// version and before go test starts.
 // The rule has one implementation so the two cannot disagree, and it can only
 // be shared from a package both may import: the harness is built with the e2e
 // tag under test/e2e/internal, and cmd/internal is closed to it. Like

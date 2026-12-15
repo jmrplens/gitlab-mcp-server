@@ -5,12 +5,13 @@
 // measured against the release the fine-grained action table was recorded
 // from (issue 1155).
 //
-// test/e2e/scripts/run-docker-e2e.sh asks it right after the instance answers
-// its version and before go test starts, so a Docker run against a release the
-// table has fallen behind stops after the boot rather than after the whole
-// suite has passed in phase A. The rule is internal/testutil/e2erelease's, the
-// one the harness refuses a self-hosted run with in its environment setup, so
-// the two stop on the same releases with the same words.
+// The e2e orchestrator (test/e2e/internal/dockerrun) asks it right after the
+// instance answers its version and before go test starts, so a Docker run
+// against a release the table has fallen behind stops after the boot rather
+// than after the whole suite has passed in phase A. The rule is
+// internal/testutil/e2erelease's, the one the harness refuses a self-hosted
+// run with in its environment setup, so the two stop on the same releases with
+// the same words.
 
 package main
 
@@ -27,9 +28,9 @@ import (
 // deliberate pin) prints one line on stdout and exits 0. A newer release is a
 // finding, exit 1, with the text that names both releases and the steps to
 // re-record the table. A version that does not parse, and a call naming none,
-// is a run the gate could not judge, exit 2, since the script hands it what
-// the instance answered and an answer it cannot read must stop the run rather
-// than pass it.
+// is a run the gate could not judge, exit 2, since the orchestrator hands it
+// what the instance answered and an answer it cannot read must stop the run
+// rather than pass it.
 func runCheckRelease(opts options, stdout, stderr io.Writer) int {
 	if opts.gitlabVersion == "" {
 		fmt.Fprintln(stderr, "audit_e2e_coverage: -check-release needs -gitlab-version, the release the instance under test reported")

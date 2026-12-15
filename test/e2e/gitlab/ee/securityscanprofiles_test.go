@@ -29,7 +29,7 @@ import (
 )
 
 // dependencyScanning is the scan type whose default profile the test
-// attaches, and the one the provisioning script's feature flags enable.
+// attaches, and the one the orchestrator's feature flags enable.
 const dependencyScanning = "dependency_scanning"
 
 // scanTypeWithoutDefaultProfile is a scan type GitLab defines and builds no

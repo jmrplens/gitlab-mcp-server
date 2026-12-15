@@ -16,7 +16,7 @@ import (
 var releaseTestTable = &finegrained.Table{Version: "19.4.1-ee", Bucket: "19.4"}
 
 // TestRunCheckRelease_EachVerdict_TakesItsStatusAndStream holds the mode
-// run-docker-e2e.sh asks before go test to what the issue settled: the
+// the e2e orchestrator asks before go test to what the issue settled: the
 // table's release, the prerelease right after it and an older release go
 // ahead with exit 0 and one line on stdout; a newer release stops with a
 // finding (exit 1) naming both releases and the steps; a version that does

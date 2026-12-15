@@ -20,13 +20,13 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,298 |
-| Unit test functions                                   | 24,249 |
-| E2E test functions                                    |  2,049 |
-| cmd test functions                                    |  6,469 |
+| Total test functions                                  | 26,373 |
+| Unit test functions                                   | 24,248 |
+| E2E test functions                                    |  2,125 |
+| cmd test functions                                    |  6,468 |
 | Test files (internal/)                                |    974 |
 | Test files (cmd/)                                     |    555 |
-| Test files (test/e2e/)                                |    528 |
+| Test files (test/e2e/)                                |    542 |
 | Tool sub-packages tested                              |    205 |
 | Core packages tested                                  |     35 |
 | Overall coverage (`go test ./internal/... ./cmd/...`) |  99.5% |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,459 | 55.0% |
-| `TestFunc` (no underscore)             |    960 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,879 | 41.4% |
+| `TestFunc_Scenario` (2-part)           | 14,460 | 54.8% |
+| `TestFunc` (no underscore)             |    960 |  3.6% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,953 | 41.5% |
 
 ## Test Distribution
 
@@ -50,9 +50,9 @@
 | Core packages           |          4,501 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            474 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (205) |         12,805 |        673 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          2,049 |        528 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,469 |        555 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,298** |  **2,057** |                                                                                                 |
+| E2E integration         |          2,125 |        542 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| cmd packages            |          6,468 |        555 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,373** |  **2,071** |                                                                                                 |
 
 ### Core Packages
 
@@ -775,30 +775,23 @@ Uses an ephemeral GitLab CE container provisioned by Docker Compose. Requires Do
 All E2E Docker infrastructure is version-controlled under `test/e2e/`:
 
 - `test/e2e/docker-compose.yml` — GitLab CE/EE + Runner + fixture service compose definition
-- `test/e2e/scripts/setup-gitlab.sh` — Creates test user, PAT, installs `ENTERPRISE_LICENSE` when requested, writes `.env.docker`
-- `test/e2e/scripts/register-runner.sh` — Registers CI runner in GitLab
-- `test/e2e/scripts/wait-for-gitlab.sh` — Polls GitLab readiness endpoint
-- `test/e2e/scripts/docker-images.sh`: holds the GitLab and runner images to the images their tags name today, pulling only a newer one
-- `test/e2e/scripts/skip-gate.sh`: hands a complete run's `go test -json` streams to the skip gate, settles what a complete run is started with or refused for, names the scenario its final pass runs last, and stamps the sources each pass of a complete run measures, keeping the stamp only once the run ended complete
-- `test/e2e/scripts/gitlab-exceptions.sh`: copies GitLab's exceptions log into the reports before the teardown deletes it
+- `test/e2e/internal/dockerrun`: the Docker orchestrator every Docker target runs with `go run -tags e2e`. It holds the GitLab and runner images to the images their tags name today, pulling only a newer one; brings the stack up and waits for GitLab; creates the test user and PAT, installs the Enterprise license when asked and writes `.env.docker`; registers the CI runner and provisions the Bitbucket fixture; applies the release gate and, on a complete run, the skip gate, the final pass and the coverage stamps; copies GitLab's exceptions log into the reports; and tears the stack down
+- `test/e2e/scripts/wait-for-gitlab.sh`: polls GitLab's readiness endpoint with curl, for the one workflow (`ee-schema.yml`) that boots GitLab without the orchestrator
+- `test/e2e/internal/dockerrun/settings.go` and `gates.go`: settle what a complete run is started with or refused for and name the scenario its final pass runs last, hand a complete run's `go test -json` streams to the skip gate, and stamp the sources each pass of a complete run measures, keeping the stamp only once the run ended complete
+- `test/e2e/internal/dockerrun/exceptions.go`: copies GitLab's exceptions log into the reports before the teardown deletes it
 
 ```bash
-# Start GitLab + Bitbucket fixture and provision test environment
-export E2E_BITBUCKET_ADMIN_PASSWORD=$(openssl rand -hex 16)
-docker compose -f test/e2e/docker-compose.yml --profile bitbucket up -d
-./test/e2e/scripts/wait-for-gitlab.sh
-./test/e2e/scripts/setup-gitlab.sh     # Creates .env.docker
-./test/e2e/scripts/register-runner.sh  # Registers CI runner
-./test/e2e/scripts/setup-bitbucket.sh  # Provisions the import fixture
-
-# Run tests
-set -a && source test/e2e/.env.docker && set +a
+# Bring the stack up, provision it, run the CE packages and keep the stack
 make e2e-server-binary
-E2E_SERVER_BINARY=$PWD/dist/e2e/gitlab-mcp-server \
-  go test -v -tags e2e -timeout 5400s ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
+E2E_KEEP_STACK=true E2E_SERVER_BINARY=$PWD/dist/e2e/gitlab-mcp-server \
+  go run -tags e2e ./test/e2e/internal/dockerrun ce -- \
+  -timeout 5400s ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
 
-# Cleanup
-docker compose -f test/e2e/docker-compose.yml down -v
+# Run one package again against the stack it left, then remove it
+set -a && source test/e2e/.env.docker && set +a
+E2E_SERVER_BINARY=$PWD/dist/e2e/gitlab-mcp-server \
+  go test -v -tags e2e -timeout 5400s ./test/e2e/gitlab/ce/
+docker compose -f test/e2e/docker-compose.yml --profile bitbucket down -v
 ```
 
 Or use the Makefile target that automates the full lifecycle, which is what the steps above expand to:
@@ -815,7 +808,7 @@ make test-e2e-ee                  # or its older name, make test-e2e-docker-ente
 
 The licensed target runs the `common` and `ee` packages of the rebuilt suite under `test/e2e/gitlab` against the real binary. There is no Enterprise build tag: every test file carries `e2e` alone, and the package decides the runtime, so one compile and one analysis run see the licensed tests with everything else. `make test-e2e-docker` is the CE run of that same suite under its older name, and `make test-e2e` the self-hosted one. The suite this replaced is deleted, along with the build tag that used to select its Enterprise half and the workflow input that used to run it.
 
-The two targets are the complete runs, and four things set them apart from the manual steps above ([A complete run](../../../test/e2e/README.md#a-complete-run) has the reasoning). Before compose starts anything, `test/e2e/scripts/run-docker-e2e.sh` asks the registry which image the GitLab and runner tags name today, without pulling, and pulls only when that is not the image the daemon holds, removing the image the pull replaced when no tag or container still holds it; a registry it cannot reach, or that does not answer within sixty seconds, keeps the local image with a warning, and the run prints the GitLab release it tested. Both runtimes start the Bitbucket fixture. The targets set `E2E_GATE_SKIPS=true` unless the caller did, which starts the run with `E2E_EXTERNAL_NETWORK=true` unless the caller set it in the environment, the file `E2E_ENV_FILE` names or the repository `.env`, so the importer scenarios that call a public URL run, and refuses to start a run whose external network or Bitbucket fixture the caller turned off; an offline host runs with `E2E_GATE_SKIPS=false`, which is not a complete run. And a skip fails the run unless `cmd/audit_e2e_coverage/skip_declarations.go` declares it for that runtime, with a declaration that matched no skip failing too: the script hands the `go test -json` stream to `audit_e2e_coverage -check-skips` after the tests, and the gate decides the status of a run whose tests passed. The runs of `de1ab3b49` ended with eleven skipped tests in seven test functions on CE and ten in five on EE with nothing noticing (issue 1014); the saved view lifecycle left the table once the teardown's copy of GitLab's exceptions log named the 500 that kept it skipping on each runtime, and the scenario now asserts what that answer leaves. The one entry left is the CE throttle probe, which changes an instance-wide setting: the main pass of a complete CE run skips it, and a final pass runs it alone afterwards on the same stack, before the one teardown, the entry excusing the main pass's skip only when that final pass passed it ([the throttle probe](../../../test/e2e/README.md#the-throttle-probe)).
+The two targets are the complete runs, and four things set them apart from the manual steps above ([A complete run](../../../test/e2e/README.md#a-complete-run) has the reasoning). Before compose starts anything, the orchestrator under `test/e2e/internal/dockerrun` asks the registry which image the GitLab and runner tags name today, without pulling, and pulls only when that is not the image the daemon holds, removing the image the pull replaced when no tag or container still holds it; a registry it cannot reach, or that does not answer within sixty seconds, keeps the local image with a warning, and the run prints the GitLab release it tested. Both runtimes start the Bitbucket fixture. The targets set `E2E_GATE_SKIPS=true` unless the caller did, which starts the run with `E2E_EXTERNAL_NETWORK=true` unless the caller set it in the environment, the file `E2E_ENV_FILE` names or the repository `.env`, so the importer scenarios that call a public URL run, and refuses to start a run whose external network or Bitbucket fixture the caller turned off; an offline host runs with `E2E_GATE_SKIPS=false`, which is not a complete run. And a skip fails the run unless `cmd/audit_e2e_coverage/skip_declarations.go` declares it for that runtime, with a declaration that matched no skip failing too: the orchestrator hands the `go test -json` stream to `audit_e2e_coverage -check-skips` after the tests, and the gate decides the status of a run whose tests passed. The runs of `de1ab3b49` ended with eleven skipped tests in seven test functions on CE and ten in five on EE with nothing noticing (issue 1014); the saved view lifecycle left the table once the teardown's copy of GitLab's exceptions log named the 500 that kept it skipping on each runtime, and the scenario now asserts what that answer leaves. The one entry left is the CE throttle probe, which changes an instance-wide setting: the main pass of a complete CE run skips it, and a final pass runs it alone afterwards on the same stack, before the one teardown, the entry excusing the main pass's skip only when that final pass passed it ([the throttle probe](../../../test/e2e/README.md#the-throttle-probe)).
 
 The suite re-validates the GitLab tier before it writes anything, by calling the License API (`GET /api/v4/license`). A package pointed at the wrong runtime refuses, naming what it found and the target to run instead, and `E2E_RUNTIME_MISMATCH=skip` turns that refusal into skips. Refusing rather than adapting is the point: a licensed package that quietly downgraded itself on a Free instance would report a pass for scenarios it never ran, which is how the old arrangement hid its Enterprise half for as long as it did.
 
@@ -1106,11 +1099,11 @@ test/e2e/
 ├── docker-compose.yml        # Ephemeral GitLab CE + Runner + fixture service
 ├── .env.docker               # Docker mode environment variables
 ├── README.md                 # E2E documentation
-├── scripts/                  # Provisioning scripts
-│   ├── register-runner.sh
-│   ├── setup-gitlab.sh
-│   └── wait-for-gitlab.sh
+├── scripts/
+│   └── wait-for-gitlab.sh    # The curl wait of ee-schema.yml's job
 ├── internal/
+│   ├── dockerrun/            # The Docker orchestrator: images, stack,
+│   │                         # provisioning, gates and teardown
 │   ├── harness/              # The one route from a test to a server: the child
 │   │                         # process, the session, the surfaces, the ledger,
 │   │                         # the waits and the coverage shards

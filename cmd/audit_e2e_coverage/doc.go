@@ -194,12 +194,12 @@
 // out whatever it liked: the two complete runs of de1ab3b49 ended with eleven
 // skipped tests in seven test functions on CE and ten in five on EE, and
 // nothing read them (issue 1014). make test-e2e-ce and make test-e2e-ee apply
-// it through run-docker-e2e.sh, after the tests, and it decides the status
-// only of a run whose tests passed.
+// it through the e2e orchestrator (test/e2e/internal/dockerrun), after the
+// tests, and it decides the status only of a run whose tests passed.
 //
 // A complete run of a runtime with a scenario to run last, the CE throttle
 // probe today, also names the stream of its final pass (-final-results): the
-// pass run-docker-e2e.sh makes after the main one, on the same stack and
+// pass the orchestrator makes after the main one, on the same stack and
 // before the one teardown, which runs that scenario alone with its switch on.
 // A runs-last entry excuses the main pass's skip of its scenario only when
 // that stream records the scenario passed, so a final pass that failed it,
@@ -218,7 +218,8 @@
 // would run every fine-grained session in phase A and let the scenarios that
 // hold a grant pass without checking one, so it exits 1 with the steps that
 // re-record the table, and a version that names no major.minor as GitLab
-// writes one exits 2, since nothing can be said about it (issue 1155). run-docker-e2e.sh applies
-// it on every run, complete or not, once the instance answers its version and
-// before go test; the harness refuses a self-hosted run by the same rule.
+// writes one exits 2, since nothing can be said about it (issue 1155). The
+// orchestrator applies it on every run, complete or not, once the instance
+// answers its version and before go test; the harness refuses a self-hosted
+// run by the same rule.
 package main

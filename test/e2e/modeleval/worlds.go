@@ -1463,7 +1463,7 @@ var unverifiedRecipes = map[modelcorpus.Recipe]string{
 	modelcorpus.RecipePackageFiles:          "the world is local files, and nothing of it is on GitLab to read back",
 	modelcorpus.RecipeMergeableMergeRequest: "its case asks for a merge once the pipeline passes, and a request with no pipeline is either merged straight away or has the scheduled merge refused, which are two endings",
 	modelcorpus.RecipeUser:                  "blocking the user and turning two-factor authentication off are two endings",
-	modelcorpus.RecipeDatabaseMigration:     "the world is a version the setup script made pending, and whether GitLab marked it applied is not a read the API offers",
+	modelcorpus.RecipeDatabaseMigration:     "the world is a version the orchestrator made pending, and whether GitLab marked it applied is not a read the API offers",
 	modelcorpus.RecipeProjectMirror:         "its case forces a push, which leaves nothing a read can tell from a mirror that never pushed",
 	modelcorpus.RecipeEpic:                  "closing the epic, deleting it, adding a note and deleting a note are four endings",
 	modelcorpus.RecipeEpicIssue:             "assigning the issue and taking it off are two endings",

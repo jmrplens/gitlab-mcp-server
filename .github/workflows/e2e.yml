@@ -57,10 +57,11 @@ env:
 
 jobs:
   # The rebuilt suite, on a GitLab CE of its own: the common and ce packages,
-  # driven through the real binary by test/e2e/scripts/run-docker-e2e.sh, the
-  # same lifecycle `make test-e2e-ce` runs. The licensed ee package stays
-  # local, since the license is renewed by hand. This is the gate: it blocks,
-  # and release.yml reaches it by calling this workflow.
+  # driven through the real binary by the Go orchestrator under
+  # test/e2e/internal/dockerrun, the same lifecycle `make test-e2e-ce` runs.
+  # The licensed ee package stays local, since the license is renewed by hand.
+  # This is the gate: it blocks, and release.yml reaches it by calling this
+  # workflow.
   e2e-gitlab:
     name: "🧫 E2E (Docker GitLab)"
     runs-on: ubuntu-latest
@@ -113,25 +114,26 @@ jobs:
       - name: Build the server the suite drives
         run: go build -cover -o dist/e2e/gitlab-mcp-server ./cmd/server
 
-      # The script brings the stack up, provisions it, runs the packages with
-      # -p 1 -count=1 and tears the stack down, keeping the run's status. The
-      # Bitbucket fixture is left out here as the old job leaves it out: the
-      # importer scenarios are ported later and the runner's memory is finite.
+      # The orchestrator brings the stack up, provisions it, runs the packages
+      # with -p 1 -count=1 and tears the stack down, keeping the run's status.
+      # The Bitbucket fixture is left out here as the old job leaves it out:
+      # the importer scenarios are ported later and the runner's memory is
+      # finite.
       # The calls directory is absolute because the recorder refuses a
       # relative one, and the reports go under test-results for the upload.
       - name: Run the rebuilt E2E suite
         run: |
           E2E_COMMIT="$(git rev-parse HEAD)"
           export E2E_COMMIT
-          ./test/e2e/scripts/run-docker-e2e.sh ce -- -timeout 5400s ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
+          go run -tags e2e ./test/e2e/internal/dockerrun ce -- -timeout 5400s ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
         env:
           E2E_BITBUCKET: "false"
           E2E_SERVER_BINARY: ${{ github.workspace }}/dist/e2e/gitlab-mcp-server
           E2E_REPORT_DIR: ${{ github.workspace }}/test-results
           E2E_REPORT_NAME: e2e-gitlab
           GITLAB_MCP_TEST_E2E_CALLS_DIR: ${{ github.workspace }}/test-results/e2e-calls
-          # Absolute for the same reason, and cleared by the script the same
-          # way: a child runs in its own session directory, and a run that
+          # Absolute for the same reason, and cleared by the orchestrator the
+          # same way: a child runs in its own session directory, and a run that
           # folded an earlier run's counters into this one's would report a
           # figure about neither.
           #

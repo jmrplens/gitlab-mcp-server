@@ -4,7 +4,7 @@
 //go:build e2e
 
 // docs_test.go is the live run: every page of the site that marks a block,
-// run in a reader of its own against the GitLab run-docker-e2e.sh booted.
+// run in a reader of its own against the GitLab the Docker orchestrator booted.
 // make test-e2e-docs starts it; any other go test of the package skips it and
 // runs the controls alone.
 package docse2e
@@ -35,7 +35,7 @@ const (
 // since a run that ran nothing would pass whatever the pages say.
 func TestDocs_MarkedBlocks_RunInAReaderAgainstTheE2EGitLab(t *testing.T) {
 	if os.Getenv("E2E_MODE") != "docker" {
-		t.Skip("the live run needs the Docker GitLab of run-docker-e2e.sh; make test-e2e-docs starts it")
+		t.Skip("the live run needs the Docker GitLab of the e2e orchestrator; make test-e2e-docs starts it")
 	}
 	binary := requireEnv(t, "E2E_SERVER_BINARY")
 	token := requireEnv(t, "GITLAB_TOKEN")
@@ -104,13 +104,13 @@ func TestDocs_MarkedBlocks_RunInAReaderAgainstTheE2EGitLab(t *testing.T) {
 	}
 }
 
-// requireEnv returns a variable run-docker-e2e.sh sets, failing the test when
-// it is empty.
+// requireEnv returns a variable the Docker orchestrator sets, failing the test
+// when it is empty.
 func requireEnv(t *testing.T, name string) string {
 	t.Helper()
 	value := os.Getenv(name)
 	if value == "" {
-		t.Fatalf("%s is empty; make test-e2e-docs sets it, from the e2e environment run-docker-e2e.sh writes", name)
+		t.Fatalf("%s is empty; make test-e2e-docs sets it, from the e2e environment the Docker orchestrator writes", name)
 	}
 	return value
 }

@@ -6,7 +6,7 @@
 // status it exits with in each mode, the command lines it refuses, and the
 // package spellings it reads; and the places that hand it its profiles: the
 // complete-run targets, the report, record and gate targets of the Makefile,
-// test/e2e/scripts/run-docker-e2e.sh, the suite's job in
+// the names the e2e orchestrator writes under, the suite's job in
 // .github/workflows/e2e.yml and the coverage job of .github/workflows/ci.yml.
 
 package main
@@ -15,9 +15,13 @@ import (
 	"bytes"
 	"cmp"
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -318,7 +322,7 @@ func treeStamp(source string) string {
 }
 
 // TestRunMain_Stamp_WritesTheStampOfTheSources runs the command the way
-// run-docker-e2e.sh stamps a pass of a complete run: with -packages and
+// the e2e orchestrator stamps a pass of a complete run: with -packages and
 // -stamp alone it reads no profile, prints nothing, and writes the SHA-256 of
 // every source file of the packages, in sha256sum's format.
 func TestRunMain_Stamp_WritesTheStampOfTheSources(t *testing.T) {
@@ -366,7 +370,7 @@ func TestRunMain_Stamp_Refusals_ExitOne(t *testing.T) {
 // TestRunMain_WriteRecord_RunProfilesNotStampedAsThisTree_AreRefused holds
 // the record to complete runs of the packages' sources as the tree it is
 // written on holds them: a run
-// profile with no stamp beside it, which run-docker-e2e.sh keeps only after a
+// profile with no stamp beside it, which the e2e orchestrator keeps only after a
 // complete run, one whose stamp is of another version of the sources, here A
 // edited after the run without moving a block, so the record would credit
 // the old reach to the new text's hash, and one whose stamp cannot be read,
@@ -381,7 +385,7 @@ func TestRunMain_WriteRecord_RunProfilesNotStampedAsThisTree_AreRefused(t *testi
 		{
 			name:  "no stamp",
 			stamp: func(*testing.T, string) {},
-			want:  "online.out has no stamp beside it (online.complete), which run-docker-e2e.sh leaves only after a complete run",
+			want:  "online.out has no stamp beside it (online.complete), which the e2e orchestrator leaves only after a complete run",
 		},
 		{
 			name: "a stamp of other sources",
@@ -672,7 +676,7 @@ func TestMakefile_SupportPackages_AreTheTwoThisCommandMeasures(t *testing.T) {
 }
 
 // TestMakefile_CompleteRunTargets_HandTheRunTheSupportPackages holds the two
-// complete runs to handing run-docker-e2e.sh the list, which is what makes
+// complete runs to handing the e2e orchestrator the list, which is what makes
 // every test binary of the run measure the support packages.
 func TestMakefile_CompleteRunTargets_HandTheRunTheSupportPackages(t *testing.T) {
 	makefile := repoFile(t, "Makefile")
@@ -682,8 +686,8 @@ func TestMakefile_CompleteRunTargets_HandTheRunTheSupportPackages(t *testing.T) 
 			if !strings.Contains(got, "\n\tE2E_COVERPKG=$(E2E_SUPPORT_COVERPKG) \\\n") {
 				t.Errorf("the %s recipe does not hand the run E2E_COVERPKG=$(E2E_SUPPORT_COVERPKG):\n%s", target, got)
 			}
-			if !strings.Contains(got, "./test/e2e/scripts/run-docker-e2e.sh ") {
-				t.Errorf("the %s recipe no longer runs run-docker-e2e.sh:\n%s", target, got)
+			if !strings.Contains(got, "\n\t$(E2E_DOCKER_RUN) ") {
+				t.Errorf("the %s recipe no longer runs the e2e orchestrator, $(E2E_DOCKER_RUN):\n%s", target, got)
 			}
 		})
 	}
@@ -784,88 +788,58 @@ func assignedFileName(t *testing.T, makefile, variable string) string {
 	return filepath.Base(match[1])
 }
 
-// TestRunner_CoverPkg_ReachesBothPassesUnderTheNamesTheMergeReads holds
-// run-docker-e2e.sh to handing go test -coverpkg and -coverprofile on the
-// main pass and on the final pass, each into a profile the report target's
-// pattern matches, and to removing both before anything starts, so a profile
-// an earlier run left under this run's names is never merged as this run's.
-func TestRunner_CoverPkg_ReachesBothPassesUnderTheNamesTheMergeReads(t *testing.T) {
-	runner := repoFile(t, "test/e2e/scripts/run-docker-e2e.sh")
-	mainPass := `-- -tags e2e -p 1 -count=1 ${E2E_COVERPKG:+"-coverpkg=${E2E_COVERPKG}" "-coverprofile=${E2E_REPORT_DIR}/${E2E_REPORT_NAME}-coverprofile.out"} "$@"`
-	finalPass := `-- -tags e2e -p 1 -count=1 ${E2E_COVERPKG:+"-coverpkg=${E2E_COVERPKG}" "-coverprofile=${E2E_REPORT_DIR}/${FINAL_REPORT_NAME}-coverprofile.out"} -timeout 1800s -run`
-	cleared := `rm -f "${E2E_REPORT_DIR}/${E2E_REPORT_NAME}-coverprofile.out" \` + "\n" +
-		`    "${E2E_REPORT_DIR}/${FINAL_REPORT_NAME}-coverprofile.out"`
-	lines := []struct{ name, text string }{
-		{name: "main pass", text: mainPass},
-		{name: "final pass", text: finalPass},
-		{name: "cleared", text: cleared},
-		{name: "trap", text: "trap teardown EXIT"},
-	}
-	positions := map[string]int{}
-	for _, line := range lines {
-		positions[line.name] = strings.Index(runner, line.text)
-	}
-	for _, line := range lines {
-		t.Run(line.name, func(t *testing.T) {
-			if positions[line.name] < 0 {
-				t.Errorf("run-docker-e2e.sh does not hold the %s line %q", line.name, line.text)
-			}
-		})
-	}
-	if positions["cleared"] > positions["trap"] {
-		t.Error("run-docker-e2e.sh removes the run's profiles after the stack starts, so a run that fails provisioning leaves an earlier run's standing")
-	}
-	if positions["main pass"] > positions["final pass"] {
-		t.Error("run-docker-e2e.sh writes the final pass's profile before the main pass's")
-	}
-}
+// orchestratorConstants returns the string constants the e2e orchestrator
+// declares in one of its files, read from the source: the orchestrator is a
+// main package behind the e2e build tag, so this package cannot import it.
+func orchestratorConstants(t *testing.T, file string) map[string]string {
+	t.Helper()
 
-// TestRunner_CompleteRun_StampsEachPassUnderTheNamesTheRecordReads holds
-// run-docker-e2e.sh to the stamps -write-record asks of every run profile:
-// every stamp, kept or pending, removed before anything starts, so one an
-// earlier run left never vouches for this run's profile; each pass of a
-// complete run stamped right before it builds, under the name stampPath gives
-// the pass's profile with .pending after it; and the stamps kept once the
-// gate has decided the run's status, in that order. The stamp itself is
-// skip-gate.sh's stamp_complete_run, which runs this command's -stamp.
-func TestRunner_CompleteRun_StampsEachPassUnderTheNamesTheRecordReads(t *testing.T) {
-	runner := repoFile(t, "test/e2e/scripts/run-docker-e2e.sh")
-	mainStamp := stampPath("${E2E_REPORT_DIR}/${E2E_REPORT_NAME}-coverprofile.out")
-	finalStamp := stampPath("${E2E_REPORT_DIR}/${FINAL_REPORT_NAME}-coverprofile.out")
-	lines := []struct{ name, text string }{
-		{
-			name: "cleared",
-			text: `rm -f "` + mainStamp + `" \` + "\n" + `    "` + mainStamp + `.pending" \` + "\n" +
-				`    "` + finalStamp + `" \` + "\n" + `    "` + finalStamp + `.pending"`,
-		},
-		{name: "trap", text: "trap teardown EXIT"},
-		{
-			name: "main pass stamped",
-			text: `if [ "${E2E_GATE_SKIPS:-false}" = "true" ] && [ -n "${E2E_COVERPKG:-}" ]; then` + "\n" +
-				`    stamp_complete_run "${REPO_ROOT}" "${E2E_COVERPKG}" "` + mainStamp + `"`,
-		},
-		{name: "main pass", text: `"-coverprofile=${E2E_REPORT_DIR}/${E2E_REPORT_NAME}-coverprofile.out"} "$@"`},
-		{name: "final pass stamped", text: `stamp_complete_run "${REPO_ROOT}" "${E2E_COVERPKG}" "` + finalStamp + `"`},
-		{name: "final pass", text: `"-coverprofile=${E2E_REPORT_DIR}/${FINAL_REPORT_NAME}-coverprofile.out"} -timeout 1800s -run`},
-		{name: "gate", text: `RUN_STATUS="$(run_status_after_gate "${RUN_STATUS}" "${GATE_STATUS}")"`},
-		{name: "stamps kept", text: `keep_complete_run_stamps "${RUN_STATUS}" "` + mainStamp + `" \` + "\n" + `    "` + finalStamp + `"`},
+	parsed, err := parser.ParseFile(token.NewFileSet(), "", repoFile(t, "test/e2e/internal/dockerrun/"+file), parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse %s: %v", file, err)
 	}
-	positions := make([]int, len(lines))
-	for i, line := range lines {
-		positions[i] = strings.Index(runner, line.text)
-		t.Run(line.name, func(t *testing.T) {
-			if positions[i] < 0 {
-				t.Errorf("run-docker-e2e.sh does not hold the %s line %q", line.name, line.text)
+	constants := map[string]string{}
+	for _, decl := range parsed.Decls {
+		group, ok := decl.(*ast.GenDecl)
+		if !ok || group.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range group.Specs {
+			value, _ := spec.(*ast.ValueSpec)
+			for i, name := range value.Names {
+				if i >= len(value.Values) {
+					break
+				}
+				if literal, isLit := value.Values[i].(*ast.BasicLit); isLit && literal.Kind == token.STRING {
+					constants[name.Name], _ = strconv.Unquote(literal.Value)
+				}
 			}
-		})
-	}
-	for i := 1; i < len(lines); i++ {
-		if positions[i-1] > positions[i] {
-			t.Errorf("run-docker-e2e.sh has the %s line after the %s line", lines[i-1].name, lines[i].name)
 		}
 	}
-	if want := `go run ./cmd/merge_coverage/ -packages "$2" -stamp "$3.pending"`; !strings.Contains(repoFile(t, "test/e2e/scripts/skip-gate.sh"), want) {
-		t.Errorf("skip-gate.sh does not stamp a pass with %s", want)
+	return constants
+}
+
+// TestOrchestrator_ProfileAndStampNames_AreTheOnesTheMergeReads holds the
+// names the e2e orchestrator (test/e2e/internal/dockerrun) writes a run's
+// profile and its stamp under to the ones this command reads: the profile
+// ends in -coverprofile.out, which the report target's pattern matches, and
+// the stamp is the name stampPath gives that profile, written first with the
+// pending suffix the orchestrator removes only once the run's status says it
+// was complete. What the orchestrator does with the names, the passes it
+// hands -coverpkg and -coverprofile, the stamp it asks this command's -stamp
+// for before each pass and the stale profiles and stamps it removes before
+// anything starts, is held by its own tests.
+func TestOrchestrator_ProfileAndStampNames_AreTheOnesTheMergeReads(t *testing.T) {
+	constants := orchestratorConstants(t, "gates.go")
+	profile := constants["coverProfileSuffix"]
+	if profile != "-coverprofile.out" {
+		t.Fatalf("the orchestrator writes profiles as <stem>%s, which the report target's *-coverprofile.out does not match", profile)
+	}
+	if got, want := constants["stampSuffix"], strings.TrimPrefix(stampPath("e2e-ce"+profile), "e2e-ce"); got != want {
+		t.Errorf("the orchestrator stamps a profile as <stem>%s, want <stem>%s, the name stampPath reads", got, want)
+	}
+	if constants["pendingSuffix"] == "" {
+		t.Error("the orchestrator declares no pendingSuffix, so a stamp would vouch for a run before its status is known")
 	}
 }
 
@@ -902,7 +876,7 @@ func TestE2EWorkflow_SuiteJob_MeasuresTheSupportPackagesAndPublishesTheMerge(t *
 	pinned := regexp.MustCompile(`^actions/upload-artifact@[0-9a-f]{40}$`)
 	handed, merged, uploaded := false, false, false
 	for _, step := range job.Steps {
-		handed = handed || strings.Contains(step.Run, "run-docker-e2e.sh ce") && step.Env["E2E_COVERPKG"] == want
+		handed = handed || strings.Contains(step.Run, "go run -tags e2e ./test/e2e/internal/dockerrun ce ") && step.Env["E2E_COVERPKG"] == want
 		merged = merged || step.Run == `make -s e2e-support-coverage E2E_REPORT_DIR=test-results E2E_SUPPORT_SUMMARY="$GITHUB_STEP_SUMMARY"`
 		uploaded = uploaded || pinned.MatchString(step.Uses) && step.With["name"] == "e2e-support-coverage" &&
 			strings.Contains(step.With["path"], "test-results/*-coverprofile.out") &&

@@ -29,8 +29,9 @@
 // An -offline profile is one the packages' own tests wrote with no GitLab,
 // `go test -tags e2e -coverpkg=<list> -coverprofile=<file> <packages>`. An
 // -online profile is one a run against GitLab wrote, the test binaries of the
-// rebuilt suite built with the same -coverpkg (test/e2e/scripts/run-docker-e2e.sh
-// writes <stem>-coverprofile.out when E2E_COVERPKG names the packages). Each
+// rebuilt suite built with the same -coverpkg (the e2e orchestrator,
+// test/e2e/internal/dockerrun, writes <stem>-coverprofile.out when
+// E2E_COVERPKG names the packages). Each
 // flag takes one file and may be given again, so a CE run, its final pass and
 // a licensed run fold into one figure, which is the honest one: a statement
 // only the licensed run reaches was still reached. A test binary writes its
@@ -102,7 +103,7 @@
 // tree it is written on holds them; the scenarios, the harness and the server
 // that drive the packages are not stamped. -stamp writes the stamp of the
 // packages' sources, the SHA-256 of every Go file of each package that is
-// not a test, in sha256sum's format; run-docker-e2e.sh stamps each pass of a
+// not a test, in sha256sum's format; the e2e orchestrator stamps each pass of a
 // complete run right before the pass builds, and keeps the stamp beside the
 // pass's profile, <stem>.complete for <stem>.out, only once the run ended
 // with status 0: its main pass passed, and on CE its final pass, which an EE

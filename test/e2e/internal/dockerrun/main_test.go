@@ -711,3 +711,34 @@ func TestHeadCommit_GitThatCannotSay_IsUnknown(t *testing.T) {
 		t.Fatalf("headCommit = %q", got)
 	}
 }
+
+// TestMakefile_CompleteRunTargets_AskForItAndLeaveTheNetworkToTheRun holds
+// the two complete-run targets to asking for a complete run and to setting
+// no E2E_EXTERNAL_NETWORK, since a value in the process environment would
+// outrank the false a caller wrote in .env.
+func TestMakefile_CompleteRunTargets_AskForItAndLeaveTheNetworkToTheRun(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	makefile := string(content)
+	if !strings.Contains(makefile, "e2e_complete_run_env = E2E_GATE_SKIPS=\"$${E2E_GATE_SKIPS:-true}\"\n") {
+		t.Fatal("the Makefile no longer defines e2e_complete_run_env")
+	}
+	for _, target := range []string{"test-e2e-ce:", "test-e2e-ee:"} {
+		t.Run(target, func(t *testing.T) {
+			start := strings.Index(makefile, "\n"+target)
+			if start < 0 {
+				t.Fatalf("no %s target", target)
+			}
+			recipe := makefile[start:]
+			recipe = recipe[:strings.Index(recipe, "\n\n")]
+			if !strings.Contains(recipe, "\t$(e2e_complete_run_env) \\\n") || !strings.Contains(recipe, "$(E2E_DOCKER_RUN) ") {
+				t.Fatalf("recipe does not ask the orchestrator for a complete run:\n%s", recipe)
+			}
+			if strings.Contains(recipe, "E2E_EXTERNAL_NETWORK") {
+				t.Fatalf("recipe sets E2E_EXTERNAL_NETWORK:\n%s", recipe)
+			}
+		})
+	}
+}

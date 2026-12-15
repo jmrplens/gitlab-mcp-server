@@ -1676,13 +1676,13 @@ func TestCheckCredentialedJob_MakeBehindAWrapper_IsFollowed(t *testing.T) {
 // TestCheckCredentialedJob_ScriptBesideItsCaller_IsFollowed verifies that a
 // script a file names through its own location is read beside that file.
 //
-// test/e2e/scripts/run-docker-e2e.sh sources and runs its siblings as
-// "${SCRIPT_DIR}/name.sh", which carries no scripts/ component, so a job
-// reaching it would have run every one of them unread. The directory comes from the
-// file's own assignment, as many directories up as it climbs, from an inline
-// dirname of $0, or from $PSScriptRoot in PowerShell; the workspace is the
-// root in either spelling; and a path through a scripts/ directory is left to
-// the reading that already roots it, so it is read once.
+// The e2e Docker runner, before its port to Go, sourced and ran its sibling
+// scripts as "${SCRIPT_DIR}/name.sh", which carries no scripts/ component, so
+// a job reaching it would have run every one of them unread. The directory
+// comes from the file's own assignment, as many directories up as it climbs,
+// from an inline dirname of $0, or from $PSScriptRoot in PowerShell; the
+// workspace is the root in either spelling; and a path through a scripts/
+// directory is left to the reading that already roots it, so it is read once.
 func TestCheckCredentialedJob_ScriptBesideItsCaller_IsFollowed(t *testing.T) {
 	t.Parallel()
 
@@ -4204,7 +4204,8 @@ func assertPyPILockCommandIsDocumented(t *testing.T, root string) {
 
 // assertCIInstallsThePyPILock holds ci.yml's supply-chain job to installing
 // the lock the way scripts/publish-pypi.sh does, hash-checked and from wheels
-// alone, in a step before the job's setup-python, which would put another
+// alone, with the runner's python3. The job sets up no Python; a setup-python
+// step added back would have to come after the install, since it puts another
 // python3 than the runner's first on PATH. The script tests stand in for pip,
 // so nothing else installs the real lock before a release does.
 func assertCIInstallsThePyPILock(t *testing.T, root string) {

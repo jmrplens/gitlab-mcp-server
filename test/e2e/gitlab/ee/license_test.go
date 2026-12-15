@@ -36,8 +36,7 @@ import (
 // what those sessions are served; and it re-probes the tier afterwards, so
 // a copy that failed to delete is reported here rather than as a scattering
 // of catalog mismatches in later tests. It runs only against the disposable
-// Docker instance, whose provisioning script is what cached the key it
-// reads.
+// Docker instance, whose orchestrator is what cached the key it reads.
 //
 // Replaces: TestMeta_AdminLicenseLifecycle
 func TestLicense_AddAndDeleteADuplicate_LeavesTheInstanceAsFound(t *testing.T) {

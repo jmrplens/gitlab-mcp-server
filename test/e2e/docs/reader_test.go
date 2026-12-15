@@ -10,7 +10,7 @@
 // Everything goes through the docker command, as the rest of test/e2e does,
 // and nothing is bind-mounted: the binary is copied in, and a block's text is
 // written through docker exec, so the daemon can be on another machine
-// (DOCKER_HOST), as run-docker-e2e.sh allows.
+// (DOCKER_HOST), as the Docker orchestrator allows.
 package docse2e
 
 import (

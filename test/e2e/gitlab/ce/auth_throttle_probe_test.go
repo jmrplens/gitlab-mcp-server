@@ -20,16 +20,17 @@
 // never runs beside the other packages: a probe cut short before its cleanup
 // would leave the throttle on for every package that runs after it. It runs
 // only when E2E_AUTH_THROTTLE_PROBE=true, only against the disposable Docker
-// stack, and on its own. A complete CE run (test/e2e/scripts/run-docker-e2e.sh
-// with E2E_GATE_SKIPS=true) starts its main pass with the switch off, so the
-// probe skips there for the reason cmd/audit_e2e_coverage/skip_declarations.go
-// declares under runs-last, and then runs it alone in a final pass with the
-// switch on, on the same stack and before the one teardown: nothing runs after
-// it on the instance it changed, and no second stack is booted for it. The skip
+// stack, and on its own. A complete CE run (the orchestrator under
+// test/e2e/internal/dockerrun with E2E_GATE_SKIPS=true) starts its main pass
+// with the switch off, so the probe skips there for the reason
+// cmd/audit_e2e_coverage/skip_declarations.go declares under runs-last, and
+// then runs it alone in a final pass with the switch on, on the same stack and
+// before the one teardown: nothing runs after it on the instance it changed,
+// and no second stack is booted for it. The skip
 // gate accepts the main pass's skip only when that final pass passed the probe.
 // A complete run still refuses to start with the switch set by hand
-// (test/e2e/scripts/skip-gate.sh), since its main pass would then run the probe
-// beside the other packages.
+// (completeRunRefusal in test/e2e/internal/dockerrun/settings.go), since its
+// main pass would then run the probe beside the other packages.
 
 package ce
 

@@ -203,9 +203,7 @@ type scriptDeclaration struct {
 // into Go and have not landed, each with what the scripts become. An item no
 // pending script names any longer has landed, and its line is reported until
 // it goes.
-var pendingPorts = map[int]string{
-	6: "a Go orchestrator for the Docker e2e runs under test/e2e/, the gitlab-rails snippets embedded",
-}
+var pendingPorts = map[int]string{}
 
 // declaredScripts are the scripts in another language than Go this
 // repository holds, keyed by their repository-relative path, or by a
@@ -238,11 +236,6 @@ var declaredScripts = map[string]scriptDeclaration{
 		category: scriptDistributionEntryPoint,
 		reason:   "the npm package's bin, which npx runs with Node to choose the platform package's binary",
 	},
-	"scripts/e2e_docker_images_test.py":     {category: scriptPortPending, item: 6},
-	"scripts/e2e_fixture_addresses_test.py": {category: scriptPortPending, item: 6},
-	"scripts/e2e_gitlab_exceptions_test.py": {category: scriptPortPending, item: 6},
-	"scripts/e2e_release_gate_test.py":      {category: scriptPortPending, item: 6},
-	"scripts/e2e_skip_gate_test.py":         {category: scriptPortPending, item: 6},
 	"scripts/ensure-playwright-chromium.sh": {
 		category: scriptJobGlue,
 		reason:   "installs the Chromium the site's build drives, in ci.yml's site jobs and pages.yml, which set up Node and pnpm and no Go",
@@ -275,20 +268,9 @@ var declaredScripts = map[string]scriptDeclaration{
 		category: scriptJobGlue,
 		reason:   "drives docker against the built images in ci.yml's and release.yml's docker jobs",
 	},
-	"test/e2e/scripts/audit-command.sh":              {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/docker-images.sh":              {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/enterprise-activation-code.sh": {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/fixture-addresses.sh":          {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/gitlab-exceptions.sh":          {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/register-runner.sh":            {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/release-gate.sh":               {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/run-docker-e2e.sh":             {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/setup-bitbucket.sh":            {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/setup-gitlab.sh":               {category: scriptPortPending, item: 6},
-	"test/e2e/scripts/skip-gate.sh":                  {category: scriptPortPending, item: 6},
 	"test/e2e/scripts/wait-for-gitlab.sh": {
 		category: scriptJobGlue,
-		reason:   "polls a GitLab container with curl until it answers, in ee-schema.yml's job and in run-docker-e2e.sh; issue 1114 keeps it as glue beside the e2e orchestration item 6 ports",
+		reason:   "polls a GitLab container with curl until it answers, in ee-schema.yml's job, the one workflow that boots GitLab without the e2e orchestrator; the orchestrator, test/e2e/internal/dockerrun, carries its own port of the wait",
 	},
 	"test/fixtures/orbit/": {
 		category: scriptFixtureContent,

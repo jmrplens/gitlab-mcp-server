@@ -179,7 +179,7 @@ func TestAdminZoekt_EnableIndexAndRemoveANamespace(t *testing.T) {
 	})
 }
 
-// zoektNodesBesides counts the nodes other than the one the setup script
+// zoektNodesBesides counts the nodes other than the one the orchestrator
 // seeded, whose ID is seeded (empty on a run that seeded none).
 func zoektNodesBesides(nodes []zoekt.Node, seeded string) int {
 	others := 0

@@ -378,7 +378,7 @@ func destructiveCases() []Case {
 			Needs:  Needs{Admin: true},
 			Surfaces: Restrict{
 				Only:   []Surface{SurfaceDynamic},
-				Reason: "the seed the setup script plants exists once and cannot be multiplied",
+				Reason: "the seed the orchestrator plants exists once and cannot be multiplied",
 			},
 			key: Key{Steps: []Step{
 				step("admin.db_migration_mark", req("version", fact(FactDatabaseMigration))),
