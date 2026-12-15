@@ -4125,6 +4125,212 @@ func TestUpdate_NewOptions(t *testing.T) {
 	}
 }
 
+// everyAISetting returns an ai_settings_attributes input with every key set,
+// and wantAISettings the object GitLab is sent for it, as encoding/json
+// decodes it.
+func everyAISetting() *AISettingsAttributesInput {
+	return &AISettingsAttributesInput{
+		AllowAllUnixSockets:                 new(true),
+		AllowProjectExtension:               new(false),
+		IncludeRecommendedAllowed:           new(true),
+		PromptInjectionProtectionLevel:      "log_only",
+		AICatalogRestrictedToGroupHierarchy: new(true),
+		DuoAgentPlatformEnabled:             new(true),
+		DuoWorkflowMCPEnabled:               new(false),
+		AIUsageDataCollectionEnabled:        new(true),
+		DuoWorkflowFileAttachmentsEnabled:   new(false),
+		FoundationalAgentsDefaultEnabled:    new(true),
+		RequireSandbox:                      new(true),
+		WebSearchEnabled:                    new(false),
+		MinimumAccessLevelEnableOnProjects:  new(40),
+		MinimumAccessLevelExecute:           new(15),
+		MinimumAccessLevelExecuteAsync:      new(30),
+		MinimumAccessLevelManage:            new(50),
+	}
+}
+
+var wantAISettings = map[string]any{
+	"allow_all_unix_sockets":                   true,
+	"allow_project_extension":                  false,
+	"include_recommended_allowed":              true,
+	"prompt_injection_protection_level":        "log_only",
+	"ai_catalog_restricted_to_group_hierarchy": true,
+	"duo_agent_platform_enabled":               true,
+	"duo_workflow_mcp_enabled":                 false,
+	"ai_usage_data_collection_enabled":         true,
+	"duo_workflow_file_attachments_enabled":    false,
+	"foundational_agents_default_enabled":      true,
+	"require_sandbox":                          true,
+	"web_search_enabled":                       false,
+	"minimum_access_level_enable_on_projects":  float64(40),
+	"minimum_access_level_execute":             float64(15),
+	"minimum_access_level_execute_async":       float64(30),
+	"minimum_access_level_manage":              float64(50),
+}
+
+// groupBodyRecorder answers the one route a test names with a group and
+// keeps the JSON body it was sent, decoded.
+func groupBodyRecorder(t *testing.T, method, path string, status int) (*gitlabclient.Client, func() map[string]any) {
+	t.Helper()
+	bodies := make(chan map[string]any, 1)
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != method || r.URL.Path != path {
+			http.NotFound(w, r)
+			return
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode the request body: %v", err)
+		}
+		bodies <- body
+		testutil.RespondJSON(w, status, groupAvatarRespJSON)
+	}))
+	return client, func() map[string]any {
+		select {
+		case body := <-bodies:
+			return body
+		default:
+			t.Fatal("no request reached the route")
+			return nil
+		}
+	}
+}
+
+// TestCreate_SettingsClientGoV3670Models_ReachTheBody verifies the group
+// create sends the two settings client-go v3.67.0 added to
+// CreateGroupOptions: the ai_settings_attributes object with every key it
+// models, and duo_remote_flows_availability, an explicit false included.
+func TestCreate_SettingsClientGoV3670Models_ReachTheBody(t *testing.T) {
+	client, body := groupBodyRecorder(t, http.MethodPost, pathGroups, http.StatusCreated)
+	_, err := Create(t.Context(), client, CreateInput{
+		Name:                       "infra",
+		Path:                       "infra",
+		AISettingsAttributes:       everyAISetting(),
+		DuoRemoteFlowsAvailability: new(false),
+	})
+	if err != nil {
+		t.Fatalf("Create() error: %v", err)
+	}
+	sent := body()
+	if !reflect.DeepEqual(sent["ai_settings_attributes"], wantAISettings) {
+		t.Errorf("ai_settings_attributes = %#v, want %#v", sent["ai_settings_attributes"], wantAISettings)
+	}
+	if got, ok := sent["duo_remote_flows_availability"]; !ok || got != false {
+		t.Errorf("duo_remote_flows_availability = %v (present %t), want false", got, ok)
+	}
+}
+
+// TestUpdate_SettingsClientGoV3670Models_ReachTheBody verifies the group
+// update sends the eleven settings client-go v3.67.0 added to
+// UpdateGroupOptions, each with the value given, false where it was given
+// false.
+func TestUpdate_SettingsClientGoV3670Models_ReachTheBody(t *testing.T) {
+	client, body := groupBodyRecorder(t, http.MethodPut, pathGroup99, http.StatusOK)
+	_, err := Update(t.Context(), client, UpdateInput{
+		GroupID:                               "99",
+		RequireSHAForMerge:                    new(true),
+		LockRequireSHAForMerge:                new(false),
+		AISettingsAttributes:                  everyAISetting(),
+		BuiltInProjectTemplatesEnabled:        new(false),
+		LockBuiltInProjectTemplatesEnabled:    new(true),
+		ServiceAccessTokensExpirationEnforced: new(true),
+		DuoRemoteFlowsAvailability:            new(true),
+		AIAuditEventsStorageEnabled:           new(true),
+		LockAIAuditEventsStorageEnabled:       new(false),
+		AIGovernanceEnabled:                   new(false),
+		LockAIGovernanceEnabled:               new(true),
+	})
+	if err != nil {
+		t.Fatalf("Update() error: %v", err)
+	}
+	sent := body()
+	if !reflect.DeepEqual(sent["ai_settings_attributes"], wantAISettings) {
+		t.Errorf("ai_settings_attributes = %#v, want %#v", sent["ai_settings_attributes"], wantAISettings)
+	}
+	for key, want := range map[string]bool{
+		"require_sha_for_merge":                     true,
+		"lock_require_sha_for_merge":                false,
+		"built_in_project_templates_enabled":        false,
+		"lock_built_in_project_templates_enabled":   true,
+		"service_access_tokens_expiration_enforced": true,
+		"duo_remote_flows_availability":             true,
+		"ai_audit_events_storage_enabled":           true,
+		"lock_ai_audit_events_storage_enabled":      false,
+		"ai_governance_enabled":                     false,
+		"lock_ai_governance_enabled":                true,
+	} {
+		t.Run(key, func(t *testing.T) {
+			if got, ok := sent[key]; !ok || got != want {
+				t.Errorf("%s = %v (present %t), want %t", key, got, ok, want)
+			}
+		})
+	}
+}
+
+// TestUpdate_SettingsLeftOut_AreNotSent verifies an update that names none
+// of the settings client-go v3.67.0 added sends none of them, the
+// ai_settings_attributes object included, so GitLab keeps what the group
+// holds rather than reading an empty hash or a false.
+func TestUpdate_SettingsLeftOut_AreNotSent(t *testing.T) {
+	client, body := groupBodyRecorder(t, http.MethodPut, pathGroup99, http.StatusOK)
+	if _, err := Update(t.Context(), client, UpdateInput{GroupID: "99", Name: "infra"}); err != nil {
+		t.Fatalf("Update() error: %v", err)
+	}
+	sent := body()
+	for _, key := range []string{
+		"ai_settings_attributes", "require_sha_for_merge", "lock_require_sha_for_merge",
+		"built_in_project_templates_enabled", "lock_built_in_project_templates_enabled",
+		"service_access_tokens_expiration_enforced", "duo_remote_flows_availability",
+		"ai_audit_events_storage_enabled", "lock_ai_audit_events_storage_enabled",
+		"ai_governance_enabled", "lock_ai_governance_enabled",
+	} {
+		t.Run(key, func(t *testing.T) {
+			if got, ok := sent[key]; ok {
+				t.Errorf("%s was sent as %v, want it absent", key, got)
+			}
+		})
+	}
+}
+
+// TestCreate_AISettingsBesideAnAvatar_ReachTheForm verifies a create with an
+// avatar, which goes as a multipart form, carries the ai_settings_attributes
+// keys as bracketed form fields GitLab reads into the hash.
+func TestCreate_AISettingsBesideAnAvatar_ReachTheForm(t *testing.T) {
+	forms := make(chan map[string][]string, 1)
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		form, err := testutil.ReadMultipartForm(r, 1<<20)
+		if err != nil {
+			t.Errorf("the create was not a multipart form: %v", err)
+			http.Error(w, "not multipart", http.StatusBadRequest)
+			return
+		}
+		forms <- form.Value
+		testutil.RespondJSON(w, http.StatusCreated, groupAvatarRespJSON)
+	}))
+	avatar := &AvatarInput{Filename: "team.png", ContentBase64: base64.StdEncoding.EncodeToString([]byte("img"))}
+	_, err := Create(t.Context(), client, CreateInput{
+		Name:                 "infra",
+		Path:                 "infra",
+		Avatar:               avatar,
+		AISettingsAttributes: &AISettingsAttributesInput{WebSearchEnabled: new(true), PromptInjectionProtectionLevel: "interrupt", MinimumAccessLevelManage: new(40)},
+	})
+	if err != nil {
+		t.Fatalf("Create() error: %v", err)
+	}
+	values := <-forms
+	for field, want := range map[string]string{
+		"ai_settings_attributes[web_search_enabled]":                "true",
+		"ai_settings_attributes[prompt_injection_protection_level]": "interrupt",
+		"ai_settings_attributes[minimum_access_level_manage]":       "40",
+	} {
+		t.Run(field, func(t *testing.T) {
+			if got := values[field]; len(got) != 1 || got[0] != want {
+				t.Errorf("%s = %q, want [%s]", field, got, want)
+			}
+		})
+	}
+}
+
 // TestGroupHandlers_ACaptureThatDoesNotDecode_IsAnError verifies the group and
 // hook handlers that read keys client-go does not model off the captured
 // answer fail when one of those keys arrives in a shape the extra cannot

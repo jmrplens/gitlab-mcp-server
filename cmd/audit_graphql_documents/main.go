@@ -194,10 +194,17 @@ func releaseFails(dir string, documents []graphqldocs.Document, roots []string, 
 	schema, source := releasePin()
 	var sdk sdkRead
 	sdk.documents, sdk.err = readSDKDocuments(dir)
-	verdict := judgeRelease(schema, documents, sdk, releaseDeclarations())
+	verdict := judgeRelease(schema, documents, sdk, releaseTable())
 	reportRelease(verdict, source, roots, out, errOut)
 	return verdict.failed()
 }
+
+// releaseTable returns the declarations the release pass sorts refusals by.
+// It is a variable so a test that hands the pass client-go documents of its
+// own can hand it the declarations that go with them, since an entry of the
+// real table answers a real client-go document and is stale against any
+// other set.
+var releaseTable = releaseDeclarations
 
 // readSDKDocuments reads the documents client-go builds, for the drift report
 // of a run that compares two schemas. It is a variable so a test can hand the

@@ -3,9 +3,16 @@
 
 package sdk
 
+import (
+	"sort"
+	"strings"
+
+	"github.com/vektah/gqlparser/v2/ast"
+)
+
 // Service declaration categories. The first two mirror the vocabulary
 // acceptedMissingMethods already uses one level up, so a reader who knows the
-// method table can read this one; the last two are service-level only. There
+// method table can read this one; the others are service-level only. There
 // is no category for a service whose methods are handed on as values: the
 // scanner records a method value as reached, so such a service is called.
 const (
@@ -21,7 +28,21 @@ const (
 	supersededUpstream = "SUPERSEDED_UPSTREAM"
 	// unwrappedTracked: genuinely not exposed, with an issue that says so.
 	unwrappedTracked = "UNWRAPPED_TRACKED"
+	// awaitingSchemaPin: the service reads a GraphQL field the pinned
+	// gitlab.com schema does not serve, so a handler over it could not pass
+	// the test transport, which validates every document against that pin.
+	// awaitingPinFields names the field, and the declaration goes stale the
+	// day a re-pin brings it.
+	awaitingSchemaPin = "AWAITING_SCHEMA_PIN"
 )
+
+// awaitingPinFields names, for each service declared AWAITING_SCHEMA_PIN,
+// the GraphQL field as "Type.field" that the pinned gitlab.com schema has to
+// serve before an action can be built over the service. Every such
+// declaration has an entry here, and no other does.
+var awaitingPinFields = map[string]string{
+	"ArtifactCentral": "Organization.artifactCentral",
+}
 
 // certificateClusters is the shared reason behind the three cluster services.
 // GitLab deprecated the certificate-based Kubernetes integration for the agent
@@ -89,6 +110,51 @@ var declaredServices = map[string]declaration{
 	// GroupPlaceholderReassignments were declared here until the
 	// group.application_* and group.placeholder_reassignment_* actions called
 	// them (issue 1605).
+
+	// AWAITING_SCHEMA_PIN
+	"ArtifactCentral": {awaitingSchemaPin, "client-go v3.66.0 added GetArtifactCentral, which reads Query.organization.artifactCentral with the X-GitLab-Organization-ID header; GitLab serves the field from 19.7 on, Enterprise Edition only and marked experimental, and neither the gitlab.com schema pinned on 2026-11-21 nor the 19.6.1 release schema has it, so a handler's document would fail the test transport's validation; an action over it follows the re-pin that brings the field"},
+}
+
+// staleAwaitingPinDeclarations lists the AWAITING_SCHEMA_PIN declarations
+// whose field the pinned gitlab.com schema now serves, the ones without a
+// field to wait for, and the fields that wait for no such declaration.
+// served answers whether the pin holds a field given as "Type.field".
+func staleAwaitingPinDeclarations(declaredBy map[string]declaration, fields map[string]string, served func(string) bool) []string {
+	var stale []string
+	for name, declared := range declaredBy {
+		if declared.Category != awaitingSchemaPin {
+			continue
+		}
+		field, ok := fields[name]
+		if !ok {
+			stale = append(stale, "service "+name+" (declared AWAITING_SCHEMA_PIN with no field to wait for)")
+			continue
+		}
+		if served(field) {
+			stale = append(stale, "service "+name+" (the pinned gitlab.com schema now serves "+field+")")
+		}
+	}
+	for name := range fields {
+		if declaredBy[name].Category != awaitingSchemaPin {
+			stale = append(stale, "service "+name+" (waits for a field and is not declared AWAITING_SCHEMA_PIN)")
+		}
+	}
+	sort.Strings(stale)
+	return stale
+}
+
+// schemaServes returns whether a schema declares the field given as
+// "Type.field", the question staleAwaitingPinDeclarations asks of the pinned
+// gitlab.com schema.
+func schemaServes(schema *ast.Schema) func(string) bool {
+	return func(field string) bool {
+		typeName, fieldName, ok := strings.Cut(field, ".")
+		if !ok {
+			return false
+		}
+		definition := schema.Types[typeName]
+		return definition != nil && definition.Fields.ForName(fieldName) != nil
+	}
 }
 
 // GraphQL operation decisions.

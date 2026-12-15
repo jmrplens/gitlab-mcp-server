@@ -59,22 +59,20 @@ func groupsDeclarations() []paramDeclaration {
 		}
 	}
 	add("POST /groups", categoryUpstream, reasonGroupCreate,
-		"ai_settings_attributes", "amazon_q_auto_review_enabled", "duo_custom_agents_availability",
+		"amazon_q_auto_review_enabled", "duo_custom_agents_availability",
 		"duo_custom_flows_availability", "duo_external_agents_availability", "duo_foundational_flows_availability",
-		"duo_remote_flows_availability", "duo_scheduled_automations_availability", "foundational_agents_statuses",
+		"duo_scheduled_automations_availability", "foundational_agents_statuses",
 		"ldap_access", "ldap_cn", "lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
 		"resource_access_token_notify_inherited", "show_diff_preview_in_email", "tool_approval_for_session_availability")
 	add("PUT /groups/:id", categoryUpstream, reasonGroupUpdate,
-		"ai_audit_events_storage_enabled", "ai_governance_enabled", "ai_settings_attributes",
-		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled", "built_in_project_templates_enabled",
+		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
 		"create_code_review_flow_consent", "duo_code_review_default_depth", "duo_code_review_depth_allowed",
 		"duo_core_features_enabled", "duo_custom_agents_availability", "duo_custom_flows_availability",
 		"duo_external_agents_availability", "duo_foundational_flows_availability", "duo_namespace_access_rules",
-		"duo_remote_flows_availability", "duo_scheduled_automations_availability", "duo_template_project_id",
+		"duo_scheduled_automations_availability", "duo_template_project_id",
 		"enabled_foundational_flows", "foundational_agents_statuses", "ldap_access", "ldap_cn",
-		"lock_ai_audit_events_storage_enabled", "lock_ai_governance_enabled", "lock_built_in_project_templates_enabled",
 		"lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
-		"resource_access_token_notify_inherited", "service_access_tokens_expiration_enforced",
+		"resource_access_token_notify_inherited",
 		"show_diff_preview_in_email", "tool_approval_for_session_availability")
 	add("POST /groups/:id/hooks", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")
 	add("PUT /groups/:id/hooks/:hook_id", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")

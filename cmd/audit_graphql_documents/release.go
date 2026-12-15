@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/parser"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/graphqldocs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
@@ -38,13 +39,19 @@ import (
 // the bump, stop sending that method on the release, or declare it.
 
 // releaseDeclaration answers one document the release refuses on purpose: one
-// that targets something no self-managed release serves.
+// that targets something no self-managed release serves, or a client-go one
+// no action of this server sends.
 type releaseDeclaration struct {
 	// Package is the import path of the package that declares the document,
 	// as [graphqldocs.Document.Package] spells it.
 	Package string
 	// Document is its name, as [graphqldocs.Document.Label] spells it.
 	Document string
+	// Operation is the name of the operation the document holds, which a
+	// declaration of a document written inline names: such a document has no
+	// name of its own to be declared by, and without it the declaration would
+	// answer every inline document of the package the release refuses.
+	Operation string
 	// Reason says why the release refusing it is not a defect, in words a
 	// reviewer can check.
 	Reason string
@@ -52,18 +59,52 @@ type releaseDeclaration struct {
 
 // releaseDeclarations are the documents the release pin refuses on purpose.
 //
-// It is empty from the 19.6 pin on. The five Orbit documents were the only
-// entries while the release had no Query.orbit and no OrbitNamespace; GitLab
-// 19.6.1-ee's schema carries both, so it accepts every document of this
-// repository, and a declaration here would answer nothing, which the stale
-// check refuses. The Orbit reads and group writes stay GitLabDotComOnly: the
-// schema having the fields is not an instance serving the Knowledge Graph.
-// The three administrator writes a self-managed instance is served since
-// issue 2083 (orbitInstanceStartTrial, orbitExcludedGroupCreate and
-// orbitExcludedGroupDestroy) are among the documents this pass accepts, so
-// the release they are sent to is the one that judged them.
+// No document of this repository is among them from the 19.6 pin on. The five
+// Orbit documents were the only entries while the release had no Query.orbit
+// and no OrbitNamespace; GitLab 19.6.1-ee's schema carries both, so it accepts
+// every document of this repository, and a declaration of one would answer
+// nothing, which the stale check refuses. The Orbit reads and group writes
+// stay GitLabDotComOnly: the schema having the fields is not an instance
+// serving the Knowledge Graph. The three administrator writes a self-managed
+// instance is served since issue 2083 (orbitInstanceStartTrial,
+// orbitExcludedGroupCreate and orbitExcludedGroupDestroy) are among the
+// documents this pass accepts, so the release they are sent to is the one
+// that judged them.
+//
+// The one entry is client-go's: the release refusing a document of client-go
+// that no action sends costs this server nothing on that release.
 func releaseDeclarations() []releaseDeclaration {
-	return nil
+	return []releaseDeclaration{{
+		Package:   graphqldocs.SDKImportPath,
+		Document:  "an inline document",
+		Operation: "GetArtifactCentral",
+		Reason: "client-go v3.66.0 added ArtifactCentral.GetArtifactCentral, which reads Organization.artifactCentral; " +
+			"GitLab serves the field from 19.7 on, so 19.6.1 refuses the query, and no action of this server calls the " +
+			"method: the 1:1 sdk scope declares the ArtifactCentral service AWAITING_SCHEMA_PIN until the pins bring the field",
+	}}
+}
+
+// operationName returns the name of the first operation the document text
+// holds, or "" when it holds none with a name or does not parse.
+func operationName(text string) string {
+	document, err := parser.ParseQuery(&ast.Source{Input: text})
+	if err != nil || len(document.Operations) == 0 {
+		return ""
+	}
+	return document.Operations[0].Name
+}
+
+// documentLabel names a document in the report: by its label, and when it is
+// written inline, by the operation it holds as well, so two inline documents
+// of one package read apart.
+func documentLabel(document graphqldocs.Document) string {
+	if document.Name != "" {
+		return document.Label()
+	}
+	if operation := operationName(document.Text); operation != "" {
+		return document.Label() + " (" + operation + ")"
+	}
+	return document.Label()
 }
 
 // releaseVerdict is what the release pass found.
@@ -149,9 +190,13 @@ func refusedBy(schema *ast.Schema, documents []graphqldocs.Document) []graphqldo
 // -1 when none does.
 func declarationFor(declarations []releaseDeclaration, document graphqldocs.Document) int {
 	for i, declaration := range declarations {
-		if declaration.Package == document.Package && declaration.Document == document.Label() {
-			return i
+		if declaration.Package != document.Package || declaration.Document != document.Label() {
+			continue
 		}
+		if declaration.Operation != "" && declaration.Operation != operationName(document.Text) {
+			continue
+		}
+		return i
 	}
 	return -1
 }
@@ -173,9 +218,13 @@ func reportRelease(verdict releaseVerdict, release graphqlschema.ReleaseSource, 
 		}
 	}
 	for _, declaration := range verdict.stale {
+		name := declaration.Document
+		if declaration.Operation != "" {
+			name += " (" + declaration.Operation + ")"
+		}
 		fmt.Fprintf(errOut, "%s the release declaration for %s %s answers nothing: the document is gone, renamed or "+
 			"accepted by GitLab %s now, so remove it from cmd/audit_graphql_documents/release.go\n",
-			prefix, declaration.Package, declaration.Document, release.GitLabVersion)
+			prefix, declaration.Package, name, release.GitLabVersion)
 	}
 	for _, line := range verdict.unjudged {
 		fmt.Fprintf(out, "    not judged by the release: %s\n", line)
@@ -183,10 +232,10 @@ func reportRelease(verdict releaseVerdict, release graphqlschema.ReleaseSource, 
 
 	declared := make([]string, 0, len(verdict.declared))
 	for _, refusal := range verdict.declared {
-		declared = append(declared, refusal.Document.Label())
+		declared = append(declared, documentLabel(refusal.Document))
 	}
 	fmt.Fprintf(out, "%s GitLab %s accepts %d of %d document(s) of this repository and %d of %d of client-go's, "+
-		"and refuses %d declared to need GitLab.com (%s); %s\n",
+		"and refuses %d declared in cmd/audit_graphql_documents/release.go (%s); %s\n",
 		prefix, release.GitLabVersion,
 		verdict.judged-verdict.ownRefusals, verdict.judged,
 		verdict.sdkJudged-verdict.sdkRefusals, verdict.sdkJudged,

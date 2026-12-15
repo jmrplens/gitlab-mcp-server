@@ -251,7 +251,7 @@ func paramDeclarations() []paramDeclaration {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reason})
 		}
 	}
-	unmodeled("PUT /groups/:id", reasonUnmodeledGroups, "duo_auto_mode_availability", "duo_code_review_decisions_enabled", "lock_require_sha_for_merge", "require_sha_for_merge")
+	unmodeled("PUT /groups/:id", reasonUnmodeledGroups, "duo_auto_mode_availability", "duo_code_review_decisions_enabled")
 	unmodeled("POST /groups", reasonUnmodeledGroups, "duo_auto_mode_availability")
 	for _, route := range []string{"GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
 		// The negations stand as the one container they sit under.

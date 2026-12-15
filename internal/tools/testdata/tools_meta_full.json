@@ -21042,6 +21042,125 @@
         "create": {
           "additionalProperties": false,
           "properties": {
+            "ai_settings_attributes": {
+              "additionalProperties": false,
+              "description": "AI settings of the group. GitLab Duo features must be on",
+              "properties": {
+                "ai_catalog_restricted_to_group_hierarchy": {
+                  "description": "Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "ai_usage_data_collection_enabled": {
+                  "description": "Enable AI usage data collection for this group. GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "allow_all_unix_sockets": {
+                  "description": "Allow all Unix sockets for network access of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "allow_project_extension": {
+                  "description": "Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_agent_platform_enabled": {
+                  "description": "Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_workflow_file_attachments_enabled": {
+                  "description": "Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_workflow_mcp_enabled": {
+                  "description": "Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "foundational_agents_default_enabled": {
+                  "description": "Enable new foundational agents by default. GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "include_recommended_allowed": {
+                  "description": "Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "minimum_access_level_enable_on_projects": {
+                  "description": "Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_execute": {
+                  "description": "Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_execute_async": {
+                  "description": "Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_manage": {
+                  "description": "Minimum access level to manage GitLab Duo Agent Platform (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "prompt_injection_protection_level": {
+                  "description": "Prompt injection protection level (no_checks, log_only, interrupt)",
+                  "type": "string"
+                },
+                "require_sandbox": {
+                  "description": "Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "web_search_enabled": {
+                  "description": "Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "auto_devops_enabled": {
               "description": "Enable Auto DevOps for projects in this group",
               "type": [
@@ -21156,6 +21275,13 @@
                 "never_on"
               ],
               "type": "string"
+            },
+            "duo_remote_flows_availability": {
+              "description": "Enable GitLab Duo remote flows for this group (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "emails_disabled": {
               "description": "Deprecated: disable email notifications. Prefer emails_enabled",
@@ -32048,6 +32174,139 @@
         "update": {
           "additionalProperties": false,
           "properties": {
+            "ai_audit_events_storage_enabled": {
+              "description": "Store the AI audit events of the group (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "ai_governance_enabled": {
+              "description": "Turn AI Governance on for the group, its subgroups and its projects (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "ai_settings_attributes": {
+              "additionalProperties": false,
+              "description": "AI settings of the group. GitLab Duo features must be on",
+              "properties": {
+                "ai_catalog_restricted_to_group_hierarchy": {
+                  "description": "Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "ai_usage_data_collection_enabled": {
+                  "description": "Enable AI usage data collection for this group. GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "allow_all_unix_sockets": {
+                  "description": "Allow all Unix sockets for network access of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "allow_project_extension": {
+                  "description": "Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_agent_platform_enabled": {
+                  "description": "Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_workflow_file_attachments_enabled": {
+                  "description": "Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "duo_workflow_mcp_enabled": {
+                  "description": "Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "foundational_agents_default_enabled": {
+                  "description": "Enable new foundational agents by default. GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "include_recommended_allowed": {
+                  "description": "Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "minimum_access_level_enable_on_projects": {
+                  "description": "Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_execute": {
+                  "description": "Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_execute_async": {
+                  "description": "Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "minimum_access_level_manage": {
+                  "description": "Minimum access level to manage GitLab Duo Agent Platform (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag",
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "prompt_injection_protection_level": {
+                  "description": "Prompt injection protection level (no_checks, log_only, interrupt)",
+                  "type": "string"
+                },
+                "require_sandbox": {
+                  "description": "Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                },
+                "web_search_enabled": {
+                  "description": "Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only",
+                  "type": [
+                    "null",
+                    "boolean"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "allow_merge_on_skipped_pipeline": {
               "description": "Allow merging when the pipeline is skipped",
               "type": [
@@ -32078,6 +32337,13 @@
             },
             "auto_devops_enabled": {
               "description": "Enable Auto DevOps for projects in this group",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "built_in_project_templates_enabled": {
+              "description": "Offer the built-in project templates when users create projects in the group (Premium/Ultimate)",
               "type": [
                 "null",
                 "boolean"
@@ -32179,6 +32445,13 @@
                 "boolean"
               ]
             },
+            "duo_remote_flows_availability": {
+              "description": "Enable GitLab Duo remote flows for this group (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "emails_disabled": {
               "description": "Deprecated: disable email notifications. Prefer emails_enabled",
               "type": [
@@ -32244,6 +32517,27 @@
                 "boolean"
               ]
             },
+            "lock_ai_audit_events_storage_enabled": {
+              "description": "Enforce the AI audit events storage setting for every subgroup and project (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_ai_governance_enabled": {
+              "description": "Enforce the AI Governance setting for every subgroup and project (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_built_in_project_templates_enabled": {
+              "description": "Enforce the built_in_project_templates_enabled setting for every subgroup (Premium/Ultimate)",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "lock_duo_features_enabled": {
               "description": "Prevent subgroups from changing the Duo features setting. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect",
               "type": [
@@ -32253,6 +32547,13 @@
             },
             "lock_math_rendering_limits_enabled": {
               "description": "Prevent subgroups from changing the math rendering limits setting",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_require_sha_for_merge": {
+              "description": "Enforce the require_sha_for_merge setting for every descendant group",
               "type": [
                 "null",
                 "boolean"
@@ -32343,8 +32644,22 @@
                 "boolean"
               ]
             },
+            "require_sha_for_merge": {
+              "description": "Require a valid commit SHA on every call that merges a merge request of this group",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "require_two_factor_authentication": {
               "description": "Require two-factor authentication for members",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_access_tokens_expiration_enforced": {
+              "description": "Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)",
               "type": [
                 "null",
                 "boolean"

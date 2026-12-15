@@ -12,6 +12,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/structs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/waits"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 )
 
 // Service and operation statuses.
@@ -228,7 +229,16 @@ func buildReport(root string, gapsOnly bool) (report, error) {
 	// defer the scope.
 	identifiers, identifiersStale := analyzeIdentifiers(root, pkgs, usage, identifierDeclarations, committedNarrowingTable())
 
-	stale := mergeStale(staleServiceDeclarations(services, serviceDeclarations), declaredTwice, staleGraphQLDecisions(operations, graphqlDecisions),
+	// An AWAITING_SCHEMA_PIN declaration waits for the gitlab.com pin the
+	// test transport validates against, and goes stale when it serves the
+	// field.
+	pinned, err := graphqlschema.Schema()
+	if err != nil {
+		return report{}, fmt.Errorf("load the pinned gitlab.com schema: %w", err)
+	}
+	awaiting := staleAwaitingPinDeclarations(declaredServices, awaitingPinFields, schemaServes(pinned))
+
+	stale := mergeStale(staleServiceDeclarations(services, serviceDeclarations), awaiting, declaredTwice, staleGraphQLDecisions(operations, graphqlDecisions),
 		staleGraphQLReplaces(graphqlDecisions, byName, graphqlServiceAliases, usage), enumRep.StaleExemptions, optionStale, waitsStale, capturesStale, identifiersStale)
 	summary := summarize(services, operations, enumRep.Summary, stale)
 	summarizeOptionStructs(&summary, options)
