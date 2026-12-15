@@ -36,7 +36,6 @@ const (
 	standInRecordsGotestsum = "#!/bin/sh\nprintf '%s\\n' \"$GOTESTSUM\" > \"$FAKE_STATE/ran\"\n"
 	standInRecordsGOBIN     = "#!/bin/sh\nprintf '%s\\n' \"$GOBIN\" > \"$FAKE_STATE/ran\"\n"
 	standInRecordsArgs      = "#!/bin/sh\nprintf '%s\\n' \"$@\" '' >> \"$FAKE_STATE/args\"\n"
-	standInSilent           = "#!/bin/sh\nexit 0\n"
 )
 
 // TestMakeRunTargets_ToolUnderAPathWithASpace_RunAsOnePath runs each target
@@ -125,35 +124,30 @@ func TestMakeRunTargets_ToolUnderAPathWithASpace_RunAsOnePath(t *testing.T) {
 	}
 }
 
-// TestAnalyzeReportTarget_AnalysisDirWithASpace_WritesTheReportThere runs
-// make analyze-report with an ANALYSIS_DIR whose path holds a space, against
-// stand-ins for the three analysers, and holds it to writing its report into
-// that directory.
+// TestAnalyzeReportTarget_AnalysisDirWithASpace_HandsTheReportPathOnWhole
+// runs make analyze-report with an ANALYSIS_DIR whose path holds a space,
+// against a stand-in for go, and holds it to handing cmd/run_analysis the
+// report's path under that directory as one argument.
 //
-// It holds what quoting MKDIR_P would otherwise have broken. With the path
-// unquoted, the target failed outright, since mkdir made dist/analysis a
-// directory and the first redirection could not write to it. With MKDIR_P
-// quoted and the redirections not, the target would make "dist/analysis x"
-// and write the whole report to a file named by the path's first word,
-// dist/analysis, leaving none where it says it saved one.
-func TestAnalyzeReportTarget_AnalysisDirWithASpace_WritesTheReportThere(t *testing.T) {
+// The recipe wrote the report itself, with a redirection per section. With
+// the path unquoted, the target failed outright, since mkdir made
+// dist/analysis a directory and the first redirection could not write to
+// it; with MKDIR_P quoted and the redirections not, it would make
+// "dist/analysis x" and write the whole report to a file named by the path's
+// first word. cmd/run_analysis writes the report now, creating its folder,
+// which TestRunMain_Report_WritesEveryChosenStepWhateverItAnswered holds, so
+// what is left to the recipe is handing the path on whole.
+func TestAnalyzeReportTarget_AnalysisDirWithASpace_HandsTheReportPathOnWhole(t *testing.T) {
 	t.Parallel()
 	makeBin := makeOnLinux(t)
 	checkout := checkoutWithASpace(t)
-	tools := t.TempDir()
-	writeStandIn(t, filepath.Join(tools, "golangci-lint"), standInSilent)
-	writeStandIn(t, filepath.Join(tools, "govulncheck"), standInSilent)
-	writeStandIn(t, filepath.Join(tools, "npx"), standInSilent)
+	tools, state := t.TempDir(), t.TempDir()
+	writeStandIn(t, filepath.Join(tools, "go"), standInRecordsArgs)
 	runMake(t, makeBin, checkout, []string{
-		"PATH=" + tools + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"FAKE_STATE=" + state, "PATH=" + tools + string(os.PathListSeparator) + os.Getenv("PATH"),
 	}, "analyze-report", "ANALYSIS_DIR=dist/analysis x")
-	report, err := os.ReadFile(filepath.Join(checkout, "dist", "analysis x", "report.txt")) //#nosec G304 -- the report the target wrote in this test's own checkout
-	if err != nil {
-		t.Fatalf("make analyze-report wrote no report where ANALYSIS_DIR says: %v", err)
-	}
-	if want := "# Static Analysis Report - gitlab-mcp-server\n"; !strings.HasPrefix(string(report), want) {
-		t.Errorf("the report opens with %q, want %q", strings.SplitAfter(string(report), "\n")[0], want)
-	}
+	assertCalled(t, "make analyze-report", recordedArgs(t, state),
+		[]string{"-steps", "1,2,3,5,6", "-report", "dist/analysis x/report.txt", ""})
 }
 
 // TestE2EGoCoverageTarget_CoverRootWithASpace_MergesEveryLeaf renders make

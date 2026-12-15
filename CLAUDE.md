@@ -71,7 +71,7 @@
 | MCP Icons                 | 52 icons (51 domain + brand mark), each a 3-entry `[]mcp.Icon`: one SVG (base64 data URI, `Sizes: ["any"]`, `currentColor`) plus light/dark 16×16 lossless WebP fallbacks (`Theme`-tagged, `cmd/gen_icon_webp`) for clients that reject SVG. The brand mark is the generated "fan-out" (`cmd/gen_brand` → `brandmark_gen.go`), original artwork replacing the former tanuki |
 | Source files (tools)      | 1034 non-test Go files under `internal/tools/`                                                               |
 | Test files (tools)        | 689 test files under `internal/tools/`                                                                       |
-| Go packages               | 363 in the module (`go list ./...`); 404 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
+| Go packages               | 364 in the module (`go list ./...`); 405 directories hold tracked `.go` files, the forty-one more being what `go list` leaves out: forty `testdata` fixture packages (the three stand-in programs, the model evaluation's stand-in server among them, the coverage audit's planted trees, the closed-server audit's planted module, the stand-in module the SDK route reader's tests read, the platform module the condition measurement's discovery lists and the four-package module its condition count reads, the escaping audit's two catalog fixtures and the person-facing text gate's two planted modules) and `test/e2e/modeleval/internal/provider`, whose every file sits behind a build tag. 206 under `internal/tools/...` (the root package plus 205 sub-packages) |
 
 ### Orbit live tests
 
@@ -111,6 +111,7 @@ gitlab-mcp-server/
 │   ├── audit_site_headers/           # The documentation site's security headers, after each deploy (make check-site-headers)
 │   ├── audit_dco/                    # Every commit of a pull request signed off by its author, the DCO (make check-dco)
 │   ├── audit_file_headers/           # Every source file opens with the copyright and license header (make check-file-headers, fix-file-headers)
+│   ├── run_analysis/                 # The numbered steps of make analyze, run and reported without a shell, and make analyze-report
 │   ├── godoc_tool/                   # Go doc auditor and fixer (make check-godocs)
 │   ├── audit_md_escaping/            # GitLab-authored values reaching Markdown unescaped (make check-md-escaping)
 │   ├── audit_i18n/                   # Person-facing texts rendered from the message catalog, every entry used (make check-i18n)

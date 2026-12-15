@@ -1417,80 +1417,12 @@ lint:
 ## analyze: run the complete static analysis suite sequentially.
 ## Use this for full project health check before committing.
 ## Runs every tool and exits non-zero if any tool fails.
+## The steps, numbered, are in cmd/run_analysis/steps.go, which runs them
+## without a shell (issue 2040).
+ANALYSIS_ARGS = -make "$(MAKE)" -tags $(GO_ANALYSIS_TAGS) -packages "$(GO_ANALYSIS_PKGS)" -md-escaping-args "$(MD_ESCAPING_ARGS)" -go-version $(PROJECT_GO_VERSION)
+
 analyze:
-	@analysis_status=0; \
-	run_check() { \
-		step="$$1"; \
-		shift; \
-		echo "$$step"; \
-		output="$$( "$$@" 2>&1 )"; \
-		status="$$?"; \
-		if [ "$$status" -ne 0 ]; then \
-			if [ -n "$$output" ]; then \
-				echo "$$output"; \
-			fi; \
-			echo "FAIL (exit $$status)"; \
-			analysis_status=1; \
-		else \
-			echo "OK"; \
-		fi; \
-		echo ""; \
-	}; \
-	echo "============================================================"; \
-	echo " Static Analysis Suite - gitlab-mcp-server"; \
-	echo "============================================================"; \
-	echo "Go toolchain: $$GOTOOLCHAIN (go.mod: $(PROJECT_GO_VERSION))"; \
-	echo "Go analysis packages: $(GO_ANALYSIS_PKGS)"; \
-	echo "Go analysis build tags: $(GO_ANALYSIS_TAGS)"; \
-	echo ""; \
-	run_check "[1/40] golangci-lint config verify" golangci-lint config verify; \
-	run_check "[2/40] golangci-lint fmt" golangci-lint fmt --diff; \
-	run_check "[3/40] golangci-lint run" golangci-lint run --build-tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS); \
-	run_check "[4/40] constants nothing reads" go run ./cmd/audit_dead_consts/ -check; \
-	run_check "[5/40] govulncheck" govulncheck -tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS); \
-	run_check "[6/40] markdownlint" npx markdownlint-cli2 "**/*.{md,mdx}" "#plan" "#node_modules"; \
-	run_check "[7/40] test-goroutine aborts" go run ./cmd/audit_test_goroutines --check; \
-	run_check "[8/40] case loops without subtests" go run ./cmd/audit_test_subtests --check; \
-	run_check "[9/40] supply-chain policy" go run ./cmd/audit_supply_chain; \
-	run_check "[10/40] Markdown escaping" go run ./cmd/audit_md_escaping --check $(MD_ESCAPING_ARGS); \
-	run_check "[11/40] published action IDs" go run ./cmd/audit_action_ids/ -check -json=; \
-	run_check "[12/40] pinned GraphQL schemas, gitlab.com's and the release's" $(MAKE) --no-print-directory check-graphql-schema; \
-	run_check "[13/40] GraphQL documents" go run ./cmd/audit_graphql_documents/; \
-	run_check "[14/40] request paths (R-PATH)" go run ./cmd/audit_1to1/ -scope=paths -check-endpoints -gaps-only; \
-	run_check "[15/40] meta descriptions" go run ./cmd/audit_meta_descriptions/ -check; \
-	run_check "[16/40] pinned live GitLab record" go run ./cmd/gen_api_live/ -check; \
-	run_check "[17/40] GraphQL response shapes, ours and client-go's" $(MAKE) --no-print-directory check-graphql-shapes check-graphql-sdk-shapes; \
-	run_check "[18/40] catalog-first invariants" go run ./cmd/audit_catalog_first/; \
-	run_check "[19/40] e2e coverage (static)" go run ./cmd/audit_e2e_coverage/ -static; \
-	run_check "[20/40] e2e coverage record" go run ./cmd/audit_e2e_coverage/ -check-record -check-record-page; \
-	run_check "[21/40] MCP tool surface quality" go run ./cmd/audit_surface_quality/ -check; \
-	run_check "[22/40] SDK calls carry the caller's context" go run ./cmd/audit_sdk_context/ -check; \
-	run_check "[23/40] tenant policy declared once" go run ./cmd/audit_tenancy/ -check; \
-	run_check "[24/40] recorded Orbit answers" go run ./cmd/gen_orbit_record/ -check; \
-	run_check "[25/40] release binaries at module grain" go run ./cmd/audit_binary_vulns/; \
-	run_check "[26/40] fine-grained derivation" $(MAKE) --no-print-directory check-action-grants-derivation; \
-	run_check "[27/40] fine-grained permissions per action" $(MAKE) --no-print-directory check-action-grants; \
-	run_check "[28/40] fine-grained grants (R-GRANT)" go run ./cmd/audit_1to1/ -scope=grants -gaps-only; \
-	run_check "[29/40] parameter requiredness (R-REQUIRED)" go run ./cmd/audit_1to1/ -scope=required -gaps-only; \
-	run_check "[30/40] every param of the routes reached sent or declared (R-PARAM)" go run ./cmd/audit_1to1/ -scope=params -gaps-only; \
-	run_check "[31/40] routes the live record mounts (R-ROUTE)" go run ./cmd/audit_1to1/ -scope=routes -gaps-only; \
-	run_check "[32/40] httptest servers closed while their address is used" go run ./cmd/audit_test_closed_servers/ -check; \
-	run_check "[33/40] Go doc comments" go run ./cmd/godoc_tool/ audit --fail-on-findings; \
-	run_check "[34/40] copyright and license headers" go run ./cmd/audit_file_headers/; \
-	run_check "[35/40] person-facing text from the catalog" go run ./cmd/audit_i18n/ -check; \
-	run_check "[36/40] the OpenVEX document against the dependency set" go run ./cmd/audit_vex/ -tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS); \
-	run_check "[37/40] SDK parity at the pinned client-go" go run ./cmd/audit_1to1/ -scope=sdk -gaps-only; \
-	run_check "[38/40] enum values, client-go's and the routes' (R-ENUM)" $(MAKE) --no-print-directory audit-1to1-enums audit-1to1-enum-routes; \
-	run_check "[39/40] report-only 1:1 findings against the committed baseline" go run ./cmd/audit_1to1/ -check-baseline; \
-	run_check "[40/40] discovery metadata (META-001)" go run ./cmd/audit_discovery_completeness/ -gaps-only -check; \
-	echo "============================================================"; \
-	if [ "$$analysis_status" -ne 0 ]; then \
-		echo "Analysis failed. Review findings above."; \
-		echo "============================================================"; \
-		exit "$$analysis_status"; \
-	fi; \
-	echo "Analysis complete. All tools passed."; \
-	echo "============================================================"
+	@go run ./cmd/run_analysis/ $(ANALYSIS_ARGS)
 
 ## analyze-fix: apply automatic fixes from format + lint tools.
 ## Order: golangci-lint formatters → golangci-lint fixes → markdownlint.
@@ -1503,43 +1435,14 @@ analyze-fix:
 	-golangci-lint run --fix --build-tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS)
 	@echo [3/3] markdownlint --fix
 	-npx markdownlint-cli2 --fix "**/*.{md,mdx}" "#plan" "#node_modules"
-	@echo === Fixes applied. Run 'make analyze' to verify. ===
+	@echo === Fixes applied. Run make analyze to verify. ===
 
 ## analyze-report: generate combined analysis report for LLM consumption.
 ## Output: dist/analysis/report.txt (Markdown-formatted, one section per tool).
+## Its sections are steps 1, 2, 3, 5 and 6 of make analyze, written whatever
+## each answered.
 analyze-report:
-	$(call MKDIR_P,$(ANALYSIS_DIR))
-	@echo "Generating analysis report to $(ANALYSIS_DIR)/report.txt ..."
-	@echo "# Static Analysis Report - gitlab-mcp-server" > "$(ANALYSIS_DIR)/report.txt"
-	@echo "# Tools: golangci-lint, govulncheck, markdownlint" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "# Go analysis packages: $(GO_ANALYSIS_PKGS)" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "# Go analysis build tags: $(GO_ANALYSIS_TAGS)" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "## 1. golangci-lint config verify" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo '```text' >> "$(ANALYSIS_DIR)/report.txt"
-	-golangci-lint config verify >> "$(ANALYSIS_DIR)/report.txt" 2>&1
-	@echo '```' >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "## 2. golangci-lint fmt" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo '```text' >> "$(ANALYSIS_DIR)/report.txt"
-	-golangci-lint fmt --diff >> "$(ANALYSIS_DIR)/report.txt" 2>&1
-	@echo '```' >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "## 3. golangci-lint run" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo '```text' >> "$(ANALYSIS_DIR)/report.txt"
-	-golangci-lint run --build-tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS) >> "$(ANALYSIS_DIR)/report.txt" 2>&1
-	@echo '```' >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "## 4. govulncheck" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo '```text' >> "$(ANALYSIS_DIR)/report.txt"
-	-govulncheck -tags $(GO_ANALYSIS_TAGS) $(GO_ANALYSIS_PKGS) >> "$(ANALYSIS_DIR)/report.txt" 2>&1
-	@echo '```' >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "## 5. markdownlint" >> "$(ANALYSIS_DIR)/report.txt"
-	@echo '```text' >> "$(ANALYSIS_DIR)/report.txt"
-	-npx markdownlint-cli2 "**/*.{md,mdx}" "#plan" "#node_modules" >> "$(ANALYSIS_DIR)/report.txt" 2>&1
-	@echo '```' >> "$(ANALYSIS_DIR)/report.txt"
-	@echo "Report saved to $(ANALYSIS_DIR)/report.txt"
+	go run ./cmd/run_analysis/ $(ANALYSIS_ARGS) -steps 1,2,3,5,6 -report "$(ANALYSIS_DIR)/report.txt"
 
 # ─── Tool Installation ───────────────────────────────────────────────────────
 # All tools install into $GOBIN (usually $GOPATH/bin).
@@ -2035,6 +1938,8 @@ publish-lobehub: check-lhm-manifest
 # One generator at a time, in the recipe rather than as prerequisites: brand
 # rewrites internal/toolutil/brandmark_gen.go, which the generators after it
 # compile, so make -j would build them against a file still being written.
+# Each is a recipe line of its own rather than a shell loop, so any shell make
+# starts runs it, and make stops at the first that fails.
 # bench-resources-render is in because it redraws from
 # the committed record and measures nothing, which is what check-bench-resources
 # then compares; bench-resources itself stays out, and so does brand-rasters,
@@ -2050,11 +1955,23 @@ publish-lobehub: check-lhm-manifest
 # request inventory too, which no generator here writes (gen-request-inventory
 # needs a suite run), so after one it is run again.
 update-all:
-	@for target in brand gen-action-grants gen-audit-1to1-baseline gen-footprint gen-site-stats gen-llms gen-tool-reference gen-settings-reference gen-lhm-manifest gen-model-corpus gen-model-results gen-testing-docs gen-action-catalog-manifest bench-resources-render e2e-coverage-record-render; do \
-		$(MAKE) --no-print-directory $$target || exit 1; \
-	done
+	$(MAKE) --no-print-directory brand
+	$(MAKE) --no-print-directory gen-action-grants
+	$(MAKE) --no-print-directory gen-audit-1to1-baseline
+	$(MAKE) --no-print-directory gen-footprint
+	$(MAKE) --no-print-directory gen-site-stats
+	$(MAKE) --no-print-directory gen-llms
+	$(MAKE) --no-print-directory gen-tool-reference
+	$(MAKE) --no-print-directory gen-settings-reference
+	$(MAKE) --no-print-directory gen-lhm-manifest
+	$(MAKE) --no-print-directory gen-model-corpus
+	$(MAKE) --no-print-directory gen-model-results
+	$(MAKE) --no-print-directory gen-testing-docs
+	$(MAKE) --no-print-directory gen-action-catalog-manifest
+	$(MAKE) --no-print-directory bench-resources-render
+	$(MAKE) --no-print-directory e2e-coverage-record-render
 	go run ./cmd/format_md_tables/
-	@echo "All generators and formatters complete."
+	@echo All generators and formatters complete.
 
 ## gen-footprint: measure token footprint and write the README token-claim block, token-footprint.md and site/src/data/token-footprint.json.
 gen-footprint:
