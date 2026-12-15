@@ -26,16 +26,12 @@ const (
 // ListInput holds pagination parameters for listing all group storage moves.
 type ListInput struct {
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc."`
 }
 
 // ListForGroupInput holds parameters for listing storage moves for a specific group.
 type ListForGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc."`
 }
 
 // IDInput holds parameters for getting a single storage move by ID.
@@ -144,12 +140,6 @@ func RetrieveAll(ctx context.Context, client *gitlabclient.Client, in ListInput)
 
 	opts := gl.RetrieveAllGroupStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	moves, resp, err := client.GL().GroupRepositoryStorageMove.RetrieveAllStorageMoves(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("retrieve all group storage moves", err, http.StatusForbidden,
@@ -176,12 +166,6 @@ func RetrieveForGroup(ctx context.Context, client *gitlabclient.Client, in ListF
 
 	opts := gl.RetrieveAllGroupStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	moves, resp, err := client.GL().GroupRepositoryStorageMove.RetrieveAllStorageMovesForGroup(groupID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(opRetrieveForGroup, err, http.StatusNotFound,

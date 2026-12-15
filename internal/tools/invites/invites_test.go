@@ -987,12 +987,13 @@ func TestActionSpecs_EachActionNameReachesTheEndpointItNames(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// List — keyset pagination, order_by, sort propagation (1:1 audit)
+// List: no order_by or sort sent (issue 1670)
 // ---------------------------------------------------------------------------.
 
-// TestListPendingProjectInvitations_Sort verifies that order_by, sort and
-// per_page reach the GitLab API as query parameters.
-func TestListPendingProjectInvitations_Sort(t *testing.T) {
+// TestListPendingProjectInvitations_SendsNoOrdering verifies that
+// ListPendingProjectInvitations sends neither order_by nor sort, which its
+// route does not declare, so the input offers neither (issue 1670).
+func TestListPendingProjectInvitations_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v4/projects/42/invitations" {
@@ -1004,14 +1005,12 @@ func TestListPendingProjectInvitations_Sort(t *testing.T) {
 	}))
 	_, err := ListPendingProjectInvitations(context.Background(), client, ListPendingProjectInvitationsInput{
 		ProjectID: "42",
-		OrderBy:   "created_at",
-		Sort:      "desc",
 		PerPage:   50,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc", "per_page=50"} {
+	for _, want := range []string{"per_page=50"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)
@@ -1020,9 +1019,10 @@ func TestListPendingProjectInvitations_Sort(t *testing.T) {
 	}
 }
 
-// TestListPendingGroupInvitations_Sort verifies that order_by and sort reach
-// the group invitations endpoint.
-func TestListPendingGroupInvitations_Sort(t *testing.T) {
+// TestListPendingGroupInvitations_SendsNoOrdering verifies that
+// ListPendingGroupInvitations sends neither order_by nor sort, which its
+// route does not declare, so the input offers neither (issue 1670).
+func TestListPendingGroupInvitations_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/api/v4/groups/10/invitations" {
@@ -1034,16 +1034,14 @@ func TestListPendingGroupInvitations_Sort(t *testing.T) {
 	}))
 	_, err := ListPendingGroupInvitations(context.Background(), client, ListPendingGroupInvitationsInput{
 		GroupID: "10",
-		OrderBy: "id",
-		Sort:    "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=id", "sort=asc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query %q missing %q", gotQuery, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
 			}
 		})
 	}

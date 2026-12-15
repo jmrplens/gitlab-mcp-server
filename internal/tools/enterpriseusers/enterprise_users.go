@@ -28,8 +28,6 @@ type ListInput struct {
 	CreatedAfter  string               `json:"created_after,omitempty"  jsonschema:"Filter users created after this date (ISO 8601)"`
 	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Filter users created before this date (ISO 8601)"`
 	TwoFactor     string               `json:"two_factor,omitempty"     jsonschema:"Filter by 2FA status: enabled or disabled"`
-	OrderBy       string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort          string               `json:"sort,omitempty"     jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -305,12 +303,6 @@ func List(ctx context.Context, client *gitlabclient.Client, in ListInput) (ListO
 	}
 	opts := &gl.ListEnterpriseUsersOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	if in.Username != "" {
 		opts.Username = in.Username
 	}

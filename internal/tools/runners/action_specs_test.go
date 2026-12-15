@@ -49,7 +49,7 @@ func TestDecorateRunnerMeta_UnknownToolIsNoOp(t *testing.T) {
 // TestApplyRunnerListOptions_NilIsNoOp verifies applyRunnerListOptions safely
 // ignores a nil ListOptions pointer.
 func TestApplyRunnerListOptions_NilIsNoOp(t *testing.T) {
-	applyRunnerListOptions(nil, runnerListRequest{OrderBy: "id", Sort: "asc"})
+	applyRunnerListOptions(nil, runnerListRequest{})
 }
 
 // TestRunnerActionMeta_EveryEntry_CarriesAllFourFields pins the invariant

@@ -22,8 +22,6 @@ import (
 type ListPendingProjectInvitationsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Query     string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -31,8 +29,6 @@ type ListPendingProjectInvitationsInput struct {
 type ListPendingGroupInvitationsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Query   string               `json:"query,omitempty" jsonschema:"Filter invitations by email or name"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -145,19 +141,13 @@ func refusedExpiryDate(err error) bool {
 }
 
 // pendingInvitationsOptions builds the query of a pending listing out of the
-// fields a list handler hands it from its model-facing input, so every
-// documented list query parameter (query, order_by, sort, and the embedded
-// page/per_page/page_token/pagination) is mapped 1:1 from a public input
-// field.
-func pendingInvitationsOptions(pagination toolutil.PaginationInput, orderBy, sort, query string) *gl.ListPendingInvitationsOptions {
+// fields a list handler hands it from its model-facing input: the query and
+// the offset page the invitation routes declare. They declare no order_by or
+// sort (lib/api/invitations.rb at v19.6.1-ee), so the listing offers neither
+// (issue 1670).
+func pendingInvitationsOptions(pagination toolutil.PaginationInput, query string) *gl.ListPendingInvitationsOptions {
 	opts := &gl.ListPendingInvitationsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, pagination, toolutil.KeysetPaginationInput{})
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
 	if query != "" {
 		opts.Query = new(query)
 	}
@@ -170,7 +160,7 @@ func ListPendingProjectInvitations(ctx context.Context, client *gitlabclient.Cli
 	if input.ProjectID == "" {
 		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithMessage(operation, toolutil.ErrFieldRequired("project_id"))
 	}
-	opts := pendingInvitationsOptions(input.PaginationInput, input.OrderBy, input.Sort, input.Query)
+	opts := pendingInvitationsOptions(input.PaginationInput, input.Query)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	_, resp, err := client.GL().Invites.ListPendingProjectInvitations(string(input.ProjectID), opts, gl.WithContext(ctx))
 	return pendingInvitationsPage(captured, resp, err, operation,
@@ -183,7 +173,7 @@ func ListPendingGroupInvitations(ctx context.Context, client *gitlabclient.Clien
 	if input.GroupID == "" {
 		return ListPendingInvitationsOutput{}, toolutil.WrapErrWithMessage(operation, toolutil.ErrFieldRequired("group_id"))
 	}
-	opts := pendingInvitationsOptions(input.PaginationInput, input.OrderBy, input.Sort, input.Query)
+	opts := pendingInvitationsOptions(input.PaginationInput, input.Query)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	_, resp, err := client.GL().Invites.ListPendingGroupInvitations(string(input.GroupID), opts, gl.WithContext(ctx))
 	return pendingInvitationsPage(captured, resp, err, operation,

@@ -144,34 +144,6 @@ func TestPipelineScheduleList_WithScope(t *testing.T) {
 	}
 }
 
-// TestPipelineScheduleList_Sort verifies List forwards the order_by and sort
-// query parameters.
-func TestPipelineScheduleList_Sort(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == testPathSchedules {
-			q := r.URL.Query()
-			if q.Get("order_by") != "id" {
-				t.Errorf("order_by = %q, want id", q.Get("order_by"))
-			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("sort = %q, want desc", q.Get("sort"))
-			}
-			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
-			return
-		}
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":msgNotFound}`)
-	}))
-
-	_, err := List(context.Background(), client, ListInput{
-		ProjectID: "123",
-		OrderBy:   "id",
-		Sort:      "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-}
-
 // TestPipelineScheduleList_MissingProjectID verifies PipelineScheduleList when missing project ID.
 func TestPipelineScheduleList_MissingProjectID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { /* no response body needed */ }))
@@ -2080,34 +2052,25 @@ func TestListTriggeredPipelines_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListTriggeredPipelines_OrderByAndSort verifies ListTriggeredPipelines
-// forwards the order_by and sort query parameters to the GitLab API.
-func TestListTriggeredPipelines_OrderByAndSort(t *testing.T) {
+// TestListTriggeredPipelines_Sort_IsForwardedWithoutAnOrderBy verifies the
+// one ordering field the triggered pipelines list keeps reaches GitLab: GET
+// /projects/:id/pipeline_schedules/:pipeline_schedule_id/pipelines declares
+// sort, asc or desc (lib/api/ci/pipeline_schedules.rb:107), and no order_by,
+// so the request carries the direction and nothing to order by.
+func TestListTriggeredPipelines_Sort_IsForwardedWithoutAnOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/42/pipeline_schedules/1/pipelines" {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/1/pipeline_schedules/1/pipelines" {
 			q := r.URL.Query()
-			if q.Get("order_by") != "id" {
-				t.Errorf("order_by = %q, want id", q.Get("order_by"))
+			if q.Get("sort") != "desc" || q.Has("order_by") {
+				t.Errorf("query = %q, want sort=desc and no order_by", r.URL.RawQuery)
 			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("sort = %q, want desc", q.Get("sort"))
-			}
-			testutil.RespondJSONWithPagination(w, http.StatusOK, `[
-				{"id":100,"iid":10,"project_id":42,"ref":"main","sha":"abc","status":"success","source":"schedule","web_url":"https://example.com/p/100"}
-			]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
+			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
 			return
 		}
 		http.NotFound(w, r)
 	}))
-	out, err := ListTriggeredPipelines(context.Background(), client, ListTriggeredPipelinesInput{
-		ProjectID: "42", ScheduleID: 1,
-		OrderBy: "id", Sort: "desc",
-	})
-	if err != nil {
-		t.Fatalf("ListTriggeredPipelines() error: %v", err)
-	}
-	if len(out.Pipelines) != 1 {
-		t.Fatalf("len(Pipelines) = %d, want 1", len(out.Pipelines))
+	if _, err := ListTriggeredPipelines(context.Background(), client, ListTriggeredPipelinesInput{ProjectID: "1", ScheduleID: 1, Sort: "desc"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
 	}
 }
 

@@ -655,9 +655,10 @@ func TestRunTrigger_NullIllustration(t *testing.T) {
 	}
 }
 
-// TestListTriggers_OrderBySort verifies ListTriggers forwards order_by and sort
-// to the API query.
-func TestListTriggers_OrderBySort(t *testing.T) {
+// TestListTriggers_SendsNoOrdering verifies that ListTriggers sends neither
+// order_by nor sort, which its route does not declare, so the input offers
+// neither (issue 1670).
+func TestListTriggers_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotQuery = r.URL.RawQuery
@@ -665,16 +666,14 @@ func TestListTriggers_OrderBySort(t *testing.T) {
 	}))
 	_, err := ListTriggers(context.Background(), client, ListInput{
 		ProjectID: "1",
-		OrderBy:   "id",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=id", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query = %q, want to contain %q", gotQuery, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
 			}
 		})
 	}

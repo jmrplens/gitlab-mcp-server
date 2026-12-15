@@ -20,10 +20,6 @@ import (
 type ListMetricImagesInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AlertIID  int64                `json:"alert_iid" jsonschema:"Alert IID,required"`
-	// OrderBy names the column used to order results.
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, id)"`
-	// Sort selects the sort direction for ordered results.
-	Sort string `json:"sort,omitempty" jsonschema:"Sort direction (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -66,9 +62,7 @@ func ListMetricImages(ctx context.Context, client *gitlabclient.Client, input Li
 	if input.AlertIID <= 0 {
 		return ListMetricImagesOutput{}, toolutil.ErrRequiredInt64("gitlab_list_alert_metric_images", "alert_iid")
 	}
-	opts := &gl.ListMetricImagesOptions{
-		OrderBy: input.OrderBy, Sort: input.Sort,
-	}
+	opts := &gl.ListMetricImagesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	images, resp, err := client.GL().AlertManagement.ListMetricImages(string(input.ProjectID), input.AlertIID, opts, gl.WithContext(ctx))
 	if err != nil {

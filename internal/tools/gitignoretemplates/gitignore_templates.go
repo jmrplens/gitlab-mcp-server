@@ -14,13 +14,12 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// ListInput is the input for listing gitignore templates. OrderBy, Sort and
-// the offset pagination map onto the gl.ListTemplatesOptions embedded
-// gl.ListOptions; its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// ListInput is the input for listing gitignore templates. The offset
+// pagination maps onto the gl.ListTemplatesOptions embedded gl.ListOptions;
+// its keyset fields are not offered, since GitLab pages this list by offset
+// alone, and neither are order_by and sort, which the route does not declare
+// (issue 1670).
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, name, created_at, updated_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -38,12 +37,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListTemplatesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	items, resp, err := client.GL().GitIgnoreTemplates.ListTemplates(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_gitignore_templates", err, http.StatusForbidden, "verify your token has read_api scope")

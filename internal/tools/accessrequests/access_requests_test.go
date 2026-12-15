@@ -396,11 +396,11 @@ func TestListProject_PaginationParams(t *testing.T) {
 		if q.Get("per_page") != "5" {
 			t.Errorf("expected per_page=5, got %s", q.Get("per_page"))
 		}
-		if q.Get("order_by") != "id" {
-			t.Errorf("expected order_by=id, got %s", q.Get("order_by"))
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("expected sort=desc, got %s", q.Get("sort"))
+		if got := q.Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK,
 			`[{"id":10,"username":"u","name":"n","state":"pending","access_level":30}]`,
@@ -410,8 +410,6 @@ func TestListProject_PaginationParams(t *testing.T) {
 
 	in := ListProjectInput{
 		ProjectID: toolutil.StringOrInt("42"),
-		OrderBy:   "id",
-		Sort:      "desc",
 
 		Page:    2,
 		PerPage: 5,
@@ -457,11 +455,11 @@ func TestListGroup_PaginationParams(t *testing.T) {
 		if q.Get("per_page") != "10" {
 			t.Errorf("expected per_page=10, got %s", q.Get("per_page"))
 		}
-		if q.Get("order_by") != "id" {
-			t.Errorf("expected order_by=id, got %s", q.Get("order_by"))
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if q.Get("sort") != "asc" {
-			t.Errorf("expected sort=asc, got %s", q.Get("sort"))
+		if got := q.Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK,
 			`[{"id":20,"username":"x","name":"X","state":"pending","access_level":20}]`,
@@ -471,8 +469,6 @@ func TestListGroup_PaginationParams(t *testing.T) {
 
 	in := ListGroupInput{
 		GroupID: toolutil.StringOrInt("10"),
-		OrderBy: "id",
-		Sort:    "asc",
 
 		Page:    3,
 		PerPage: 10,

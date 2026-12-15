@@ -131,23 +131,22 @@ func TestList_Pagination(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies List forwards the order_by and sort query
-// parameters to the GitLab API.
-func TestList_Ordering(t *testing.T) {
+// TestList_SendsNoOrdering verifies that List sends neither order_by nor
+// sort, which its route does not declare, so the input offers neither (issue
+// 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" {
-			t.Errorf("order_by = %q, want id", q.Get("order_by"))
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("sort = %q, want desc", q.Get("sort"))
+		if got := q.Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		testutil.RespondJSON(w, http.StatusOK, "[]")
 	}))
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: testProjectID,
-		OrderBy:   "id",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("List() error: %v", err)

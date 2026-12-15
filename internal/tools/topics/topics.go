@@ -47,8 +47,6 @@ type ListInput struct {
 	Search          string `json:"search,omitempty" jsonschema:"Filter topics by search query"`
 	WithoutProjects bool   `json:"without_projects,omitempty" jsonschema:"Return only the topics no project is assigned to"`
 	OrganizationID  int64  `json:"organization_id,omitempty" jsonschema:"Return the topics of the organization with this ID. Omitted, GitLab lists the topics of the organization it resolves for the request"`
-	OrderBy         string `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort            string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
 }
 
 // ListOutput is the output for listing topics.
@@ -64,12 +62,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListTopicsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}

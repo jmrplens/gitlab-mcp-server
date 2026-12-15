@@ -313,8 +313,8 @@ func TestList_OK(t *testing.T) {
 		if got := q.Get("status"); got != "started" {
 			t.Errorf("status = %q, want started", got)
 		}
-		if got := q.Get("order_by"); got != "created_at" {
-			t.Errorf("order_by = %q, want created_at", got)
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
 		if got := q.Get("sort"); got != "desc" {
 			t.Errorf("sort = %q, want desc", got)
@@ -327,9 +327,8 @@ func TestList_OK(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	out, err := List(t.Context(), client, ListInput{
-		Status:  "started",
-		OrderBy: "created_at",
-		Sort:    "desc",
+		Status: "started",
+		Sort:   "desc",
 	})
 	if err != nil {
 		t.Fatalf("List: %v", err)
@@ -350,22 +349,22 @@ func TestList_OK(t *testing.T) {
 func TestBulkImportLists_SendEveryParamTheInputOffers(t *testing.T) {
 	page := toolutil.PaginationInput{Page: 2, PerPage: 5}
 	want := url.Values{
-		"status": {"finished"}, "order_by": {"created_at"}, "sort": {"asc"}, "page": {"2"}, "per_page": {"5"},
+		"status": {"finished"}, "sort": {"asc"}, "page": {"2"}, "per_page": {"5"},
 	}
 	lists := []struct {
 		name, path string
 		call       func(context.Context, *gitlabclient.Client) error
 	}{
 		{name: "migrations", path: "/api/v4/bulk_imports", call: func(ctx context.Context, client *gitlabclient.Client) error {
-			_, err := List(ctx, client, ListInput{Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			_, err := List(ctx, client, ListInput{Status: "finished", Sort: "asc", PaginationInput: page})
 			return err
 		}},
 		{name: "entities of every import", path: "/api/v4/bulk_imports/entities", call: func(ctx context.Context, client *gitlabclient.Client) error {
-			_, err := ListEntities(ctx, client, ListEntitiesInput{Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			_, err := ListEntities(ctx, client, ListEntitiesInput{Status: "finished", Sort: "asc", PaginationInput: page})
 			return err
 		}},
 		{name: "entities of one import", path: "/api/v4/bulk_imports/55/entities", call: func(ctx context.Context, client *gitlabclient.Client) error {
-			_, err := ListEntities(ctx, client, ListEntitiesInput{BulkImportID: 55, Status: "finished", OrderBy: "created_at", Sort: "asc", PaginationInput: page})
+			_, err := ListEntities(ctx, client, ListEntitiesInput{BulkImportID: 55, Status: "finished", Sort: "asc", PaginationInput: page})
 			return err
 		}},
 	}
@@ -528,8 +527,8 @@ func TestListEntities_AllScope(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/bulk_imports/entities", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if got := q.Get("order_by"); got != "created_at" {
-			t.Errorf("order_by = %q, want created_at", got)
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
 		if got := q.Get("sort"); got != "asc" {
 			t.Errorf("sort = %q, want asc", got)
@@ -541,8 +540,7 @@ func TestListEntities_AllScope(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	out, err := ListEntities(t.Context(), client, ListEntitiesInput{
-		OrderBy: "created_at",
-		Sort:    "asc",
+		Sort: "asc",
 	})
 	if err != nil {
 		t.Fatalf("ListEntities: %v", err)

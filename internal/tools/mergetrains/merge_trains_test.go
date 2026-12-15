@@ -817,48 +817,6 @@ func TestHandlers_RefusedInput_NamesTheFieldItRefusedFor(t *testing.T) {
 	}
 }
 
-// TestListProjectMergeTrains_Ordering verifies order_by and sort are forwarded
-// as query parameters.
-//
-// Each parameter is asserted on its own line rather than in a loop: the
-// assertions run inside the mock's handler, on the server's goroutine, where a
-// subtest cannot be opened.
-func TestListProjectMergeTrains_Ordering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.AssertQueryParam(t, r, "order_by", "id")
-		testutil.AssertQueryParam(t, r, "sort", "desc")
-		testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
-			testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
-	}))
-	_, err := ListProjectMergeTrains(context.Background(), client, ListProjectInput{
-		ProjectID: "42",
-		OrderBy:   "id",
-		Sort:      "desc",
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-// TestListMergeRequestInMergeTrain_Ordering verifies order_by forwarding for
-// the per-branch list handler, asserted one parameter per line for the reason
-// its project-wide sibling states.
-func TestListMergeRequestInMergeTrain_Ordering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.AssertQueryParam(t, r, "order_by", "id")
-		testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
-			testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
-	}))
-	_, err := ListMergeRequestInMergeTrain(context.Background(), client, ListBranchInput{
-		ProjectID:    "42",
-		TargetBranch: "main",
-		OrderBy:      "id",
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
 // TestAddMergeRequestToMergeTrain_Options drives each optional field of the add
 // request on its own and compares the whole body GitLab receives, which is the
 // only shape that tells the four options apart.

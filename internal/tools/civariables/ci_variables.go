@@ -24,15 +24,13 @@ const (
 // Input / Output types
 // ---------------------------------------------------------------------------.
 
-// ListInput holds parameters for listing project CI/CD variables. The OrderBy
-// and Sort fields mirror the order_by and sort of the SDK's
-// gitlab.ListProjectVariablesOptions (its embedded gitlab.ListOptions); its
-// pagination and page_token are not offered, since GitLab pages this list by
-// offset alone.
+// ListInput holds parameters for listing project CI/CD variables: the offset
+// page of the SDK's gitlab.ListProjectVariablesOptions (its embedded
+// gitlab.ListOptions). Its pagination and page_token are not offered, since
+// GitLab pages this list by offset alone, and neither are order_by and sort,
+// which the route does not declare (issue 1670).
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column by which to order results"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -170,12 +168,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gitlab.ListProjectVariablesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	vars, resp, err := client.GL().ProjectVariables.ListVariables(string(input.ProjectID), opts, gitlab.WithContext(ctx))
 	if err != nil {

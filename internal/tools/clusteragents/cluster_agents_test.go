@@ -535,26 +535,24 @@ func TestListAgentTokens_WithPagination(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ListAgents — keyset pagination + ordering forwarded; full output mirror
+// ListAgents: no ordering sent; full output mirror
 // ---------------------------------------------------------------------------.
 
-// TestListAgents_KeysetAndOrdering verifies that ListAgents forwards keyset
-// pagination (pagination, page_token) and ordering (order_by, sort) parameters
-// to the GitLab API and that the full gl.Agent shape (created_at, config_project)
-// is mirrored on the output.
-func TestListAgents_KeysetAndOrdering(t *testing.T) {
+// TestListAgents_SendsNoOrdering verifies that ListAgents sends neither
+// order_by nor sort, which its route does not declare (issue 1670), and that
+// the full gl.Agent shape (created_at, config_project) is mirrored on the
+// output.
+func TestListAgents_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v4/projects/1/cluster_agents" || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
 		q := r.URL.Query()
-		for key, want := range map[string]string{
-			"order_by": "id", "sort": "desc",
-		} {
+		for _, key := range []string{"order_by", "sort"} {
 			t.Run(key, func(t *testing.T) {
-				if got := q.Get(key); got != want {
-					t.Errorf("query %s = %q, want %q", key, got, want)
+				if got := q.Get(key); got != "" {
+					t.Errorf("query %s = %q, want none: the route declares no %s", key, got, key)
 				}
 			})
 		}
@@ -562,8 +560,6 @@ func TestListAgents_KeysetAndOrdering(t *testing.T) {
 	}))
 	out, err := ListAgents(t.Context(), client, ListAgentsInput{
 		ProjectID: "1",
-		OrderBy:   "id",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -584,25 +580,24 @@ func TestListAgents_KeysetAndOrdering(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ListAgentTokens — keyset pagination + ordering forwarded; full output mirror
+// ListAgentTokens: no ordering sent; full output mirror
 // ---------------------------------------------------------------------------.
 
-// TestListAgentTokens_KeysetAndOrdering verifies that ListAgentTokens forwards
-// keyset pagination and ordering parameters and mirrors the full gl.AgentToken
-// shape (created_at, created_by_user_id, last_used_at) on the output.
-func TestListAgentTokens_KeysetAndOrdering(t *testing.T) {
+// TestListAgentTokens_SendsNoOrdering verifies that ListAgentTokens sends
+// neither order_by nor sort, which its route does not declare (issue 1670),
+// and mirrors the full gl.AgentToken shape (created_at, created_by_user_id,
+// last_used_at) on the output.
+func TestListAgentTokens_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v4/projects/1/cluster_agents/5/tokens" || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
 		q := r.URL.Query()
-		for key, want := range map[string]string{
-			"order_by": "id", "sort": "asc",
-		} {
+		for _, key := range []string{"order_by", "sort"} {
 			t.Run(key, func(t *testing.T) {
-				if got := q.Get(key); got != want {
-					t.Errorf("query %s = %q, want %q", key, got, want)
+				if got := q.Get(key); got != "" {
+					t.Errorf("query %s = %q, want none: the route declares no %s", key, got, key)
 				}
 			})
 		}
@@ -611,8 +606,6 @@ func TestListAgentTokens_KeysetAndOrdering(t *testing.T) {
 	out, err := ListAgentTokens(t.Context(), client, ListAgentTokensInput{
 		ProjectID: "1",
 		AgentID:   5,
-		OrderBy:   "id",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

@@ -87,13 +87,11 @@ type RunOutput struct {
 // ──────────────────────────────────────────────.
 
 // ListInput contains parameters for listing pipeline triggers. It embeds
-// offset pagination (PaginationInput) plus the order_by/sort controls
-// accepted by gl.ListOptions; its keyset fields are not offered, since GitLab
-// pages this list by offset alone.
+// offset pagination (PaginationInput) alone: its keyset fields are not
+// offered, since GitLab pages this list by offset, and neither are order_by
+// and sort, which the route does not declare (issue 1670).
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Field by which to order results (e.g. id)."`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: asc or desc. Defaults to the API ordering."`
 	toolutil.PaginationInput
 }
 
@@ -145,12 +143,6 @@ func ListTriggers(ctx context.Context, client *gitlabclient.Client, input ListIn
 	}
 	opts := &gl.ListPipelineTriggersOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	triggers, resp, err := client.GL().PipelineTriggers.ListPipelineTriggers(
 		string(input.ProjectID), opts, gl.WithContext(ctx),

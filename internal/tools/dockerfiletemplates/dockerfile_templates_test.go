@@ -189,28 +189,6 @@ func TestList_WithPagination(t *testing.T) {
 	}
 }
 
-// TestList_WithOrder verifies that List forwards the ordering (order_by, sort)
-// parameters onto the underlying GitLab templates request.
-func TestList_WithOrder(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if q.Get("order_by") != "name" || q.Get("sort") != "asc" {
-			t.Errorf("expected order_by=name&sort=asc, got %s", r.URL.RawQuery)
-		}
-		testutil.RespondJSON(w, http.StatusOK, `[{"key":"Go","name":"Go"}]`)
-	}))
-	out, err := List(context.Background(), client, ListInput{
-		OrderBy: "name",
-		Sort:    "asc",
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(out.Templates) != 1 {
-		t.Fatalf("len = %d, want 1", len(out.Templates))
-	}
-}
-
 // TestActionSpecs_Metadata validates the Metadata route through the catalog surface.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the route returns the expected error or result.

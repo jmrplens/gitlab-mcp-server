@@ -132,8 +132,6 @@ type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Tags      bool                 `json:"tags,omitempty" jsonschema:"Include tags in response"`
 	TagsCount bool                 `json:"tags_count,omitempty" jsonschema:"Include tags count in response"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -144,12 +142,6 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	}
 	opts := &gl.ListProjectRegistryRepositoriesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Tags {
 		opts.Tags = new(true)
 	}
@@ -177,8 +169,6 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 // ListGroupInput selects a group registry repository page.
 type ListGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or path,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -189,12 +179,6 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	}
 	opts := &gl.ListGroupRegistryRepositoriesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	repos, resp, err := client.GL().ContainerRegistry.ListGroupRegistryRepositories(
 		string(input.GroupID), opts, gl.WithContext(ctx),
 	)

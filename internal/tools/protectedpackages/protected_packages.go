@@ -17,8 +17,6 @@ import (
 // ListInput holds parameters for listing package protection rules.
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -92,12 +90,6 @@ func List(ctx context.Context, client *gitlabclient.Client, in ListInput) (ListO
 	}
 	opts := &gl.ListPackageProtectionRulesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	rules, resp, err := client.GL().ProtectedPackages.ListPackageProtectionRules(string(in.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("packageProtectionRuleList", err, http.StatusNotFound,

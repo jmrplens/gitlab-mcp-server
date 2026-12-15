@@ -1074,32 +1074,6 @@ func TestFormatListMarkdown_EscapesTableCells(t *testing.T) {
 
 // ---------- Ordering + filter object (1:1 audit) ----------.
 
-// TestList_OrderBySort verifies List forwards order_by and sort to the GitLab
-// API, mirroring the embedded ListOptions of gitlab.ListGroupVariablesOptions.
-func TestList_OrderBySort(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == pathGroupVars {
-			q := r.URL.Query()
-			if q.Get("order_by") != "key" {
-				t.Errorf("order_by = %q, want key", q.Get("order_by"))
-			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("sort = %q, want desc", q.Get("sort"))
-			}
-			testutil.RespondJSON(w, http.StatusOK, `[`+varJSON+`]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-
-	in := ListInput{
-		GroupID: "10", OrderBy: "key", Sort: "desc",
-	}
-	if _, err := List(context.Background(), client, in); err != nil {
-		t.Fatalf("List() unexpected error: %v", err)
-	}
-}
-
 // TestGet_FilterObjectPrecedence verifies the nested filter object wins over the
 // flat environment_scope shorthand (resolveScope precedence) on Get.
 func TestGet_FilterObjectPrecedence(t *testing.T) {

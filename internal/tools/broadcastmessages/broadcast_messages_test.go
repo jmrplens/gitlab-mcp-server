@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -119,10 +118,10 @@ func TestList_Error(t *testing.T) {
 	}
 }
 
-// TestList_PaginationAndOrdering verifies that List forwards offset pagination
-// and order_by/sort parameters to the GitLab API as query string values. It
-// exercises the applyOrderSort and ApplyListOptions wiring.
-func TestList_PaginationAndOrdering(t *testing.T) {
+// TestList_Pagination_SendsNoOrdering verifies that List forwards offset
+// pagination to the GitLab API as query string values and sends neither
+// order_by nor sort, which its route does not declare (issue 1670).
+func TestList_Pagination_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathBroadcastMessages && r.Method == http.MethodGet {
@@ -134,7 +133,6 @@ func TestList_PaginationAndOrdering(t *testing.T) {
 	}))
 
 	input := ListInput{
-		OrderBy: "created_at", Sort: "desc",
 		Page:    2,
 		PerPage: 50,
 	}
@@ -143,24 +141,19 @@ func TestList_PaginationAndOrdering(t *testing.T) {
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc", "page=2", "per_page=50"} {
+	for _, want := range []string{"page=2", "per_page=50"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("expected query to contain %q, got %q", want, gotQuery)
 			}
 		})
 	}
-}
-
-// TestApplyOrderSort_NilAndEmpty verifies that applyOrderSort is a no-op for a
-// nil options pointer and leaves opts untouched when order_by/sort are empty.
-func TestApplyOrderSort_NilAndEmpty(t *testing.T) {
-	applyOrderSort(nil, "id", "asc") // must not panic
-
-	opts := &gl.ListOptions{}
-	applyOrderSort(opts, "", "")
-	if opts.OrderBy != "" || opts.Sort != "" {
-		t.Errorf("expected no mutation, got order_by=%q sort=%q", opts.OrderBy, opts.Sort)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
+			}
+		})
 	}
 }
 

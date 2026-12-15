@@ -90,15 +90,13 @@ func TestListDeps(t *testing.T) {
 			},
 		},
 		{
-			name: "sends order_by and sort parameters to API",
+			name: "sends no order_by or sort, which the route does not declare",
 			input: ListInput{
 				ProjectID: "42",
-				OrderBy:   "name",
-				Sort:      "asc",
 			},
 			handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				testutil.AssertQueryParam(t, r, "order_by", "name")
-				testutil.AssertQueryParam(t, r, "sort", "asc")
+				testutil.AssertQueryParam(t, r, "order_by", "")
+				testutil.AssertQueryParam(t, r, "sort", "")
 				testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
 					testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
 			}),

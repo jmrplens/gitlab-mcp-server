@@ -155,7 +155,7 @@ func deployKeyOptions(actionName, individualTool string) toolutil.ActionSpecOpti
 func deployKeyDescription(actionName string) string {
 	switch actionName {
 	case "deploy_key_list_project":
-		return "List a project's SSH deploy keys with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable."
+		return "List a project's SSH deploy keys with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable."
 	case "deploy_key_get":
 		return "Get a single project deploy key by id. Returns: the deploy key with title, key, fingerprint, fingerprint_sha256, can_push, created_at, and expires_at. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_update, gitlab_deploy_key_delete."
 	case "deploy_key_add":
@@ -171,7 +171,7 @@ func deployKeyDescription(actionName string) string {
 	case "deploy_key_add_instance":
 		return "Create an instance-level deploy key (admin only). Returns: the created instance deploy key with id, title, fingerprint, expiry, and project access arrays. See also: gitlab_deploy_key_list_all, gitlab_deploy_key_enable."
 	case actionDeployKeyListUserProject:
-		return "List the deploy keys across a user's projects (admin only) with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user."
+		return "List the deploy keys across a user's projects (admin only) with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user."
 	default:
 		return ""
 	}

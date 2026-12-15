@@ -18,12 +18,11 @@ import (
 
 // ListInput contains parameters for listing secure files. It mirrors
 // gl.ListProjectSecureFilesOptions (embedded gl.ListOptions), exposing its
-// order_by and sort alongside offset pagination. Its keyset fields are not
-// offered, since GitLab pages this list by offset alone.
+// offset pagination alone: its keyset fields are not offered, since GitLab
+// pages this list by offset, and neither are order_by and sort, which the
+// route does not declare (issue 1670).
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -112,12 +111,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListProjectSecureFilesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	files, resp, err := client.GL().SecureFiles.ListProjectSecureFiles(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_secure_files", err, http.StatusNotFound, "verify project_id with project.get")

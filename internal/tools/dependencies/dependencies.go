@@ -19,8 +19,6 @@ import (
 type ListInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"                jsonschema:"Project ID or URL-encoded path,required"`
 	PackageManager string               `json:"package_manager,omitempty" jsonschema:"Filter by package manager (bundler, composer, conan, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, yarn, sbt, setuptools)"`
-	OrderBy        string               `json:"order_by,omitempty"        jsonschema:"Column to order results by"`
-	Sort           string               `json:"sort,omitempty"            jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -300,12 +298,6 @@ func ListDeps(ctx context.Context, client *gitlabclient.Client, input ListInput)
 		opts.PackageManager = []*gl.DependencyPackageManagerValue{&pm}
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	deps, resp, err := client.GL().Dependencies.ListProjectDependencies(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {

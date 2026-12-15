@@ -100,9 +100,10 @@ func TestList_Success(t *testing.T) {
 	}
 }
 
-// TestList_OrderBySort verifies List forwards the order_by and sort parameters
-// to the GitLab API query.
-func TestList_OrderBySort(t *testing.T) {
+// TestList_SendsNoOrdering verifies that List sends neither order_by nor
+// sort, which its route does not declare, so the input offers neither (issue
+// 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathProtectedEnvs {
@@ -116,16 +117,14 @@ func TestList_OrderBySort(t *testing.T) {
 
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
-		OrderBy:   "name",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)
 	}
-	for _, want := range []string{"order_by=name", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query %q missing %q", gotQuery, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
 			}
 		})
 	}

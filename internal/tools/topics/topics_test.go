@@ -210,12 +210,13 @@ func TestList_OrganizationID_IsSentOnlyWhenSet(t *testing.T) {
 	}
 }
 
-// TestList_PageOrderAndSearch_ReachTheQuery verifies List forwards page,
-// per_page, order_by, sort and search to the GitLab API. All five are driven
-// at once with values none of them shares, so a handler that writes one
-// caller's value under another's parameter name is a different query string
-// rather than an equal one.
-func TestList_PageOrderAndSearch_ReachTheQuery(t *testing.T) {
+// TestList_PageAndSearch_ReachTheQuery verifies List forwards page, per_page
+// and search to the GitLab API and sends neither order_by nor sort, which the
+// route does not declare (issue 1670). The three are driven at once with
+// values none of them shares, so a handler that writes one caller's value
+// under another's parameter name is a different query string rather than an
+// equal one.
+func TestList_PageAndSearch_ReachTheQuery(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathTopics && r.Method == http.MethodGet {
@@ -229,8 +230,6 @@ func TestList_PageOrderAndSearch_ReachTheQuery(t *testing.T) {
 	out, err := List(t.Context(), client, ListInput{
 		Page:    3,
 		PerPage: 50,
-		OrderBy: "name",
-		Sort:    "desc",
 		Search:  "gopher",
 	})
 	if err != nil {
@@ -241,10 +240,10 @@ func TestList_PageOrderAndSearch_ReachTheQuery(t *testing.T) {
 	}
 	checks := map[string]string{
 		"page":     "3",
-		"order_by": "name",
-		"sort":     "desc",
 		"per_page": "50",
 		"search":   "gopher",
+		"order_by": "",
+		"sort":     "",
 	}
 	for key, want := range checks {
 		t.Run(key, func(t *testing.T) {

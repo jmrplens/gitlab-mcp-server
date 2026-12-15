@@ -275,16 +275,16 @@ func TestList_ZeroPagination(t *testing.T) {
 	}
 }
 
-// TestList_WithFilters verifies that id, type, order_by and sort inputs are
-// wired onto the request query string.
+// TestList_WithFilters verifies that the id and type inputs are wired onto
+// the request query string.
 func TestList_WithFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		for key, want := range map[string]string{
 			"id":       "42",
 			"type":     "licenses",
-			"order_by": "name",
-			"sort":     "asc",
+			"order_by": "",
+			"sort":     "",
 		} {
 			t.Run(key, func(t *testing.T) {
 				if q.Get(key) != want {
@@ -299,8 +299,6 @@ func TestList_WithFilters(t *testing.T) {
 		TemplateType: "licenses",
 		ID:           42,
 		Type:         "licenses",
-		OrderBy:      "name",
-		Sort:         "asc",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

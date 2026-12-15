@@ -2194,17 +2194,18 @@ func accessTokenSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[strin
 	return byTool
 }
 
-// TestProjectList_WithOrdering verifies that ProjectList forwards the order_by
-// and sort parameters to the GitLab API.
-func TestProjectList_WithOrdering(t *testing.T) {
+// TestProjectList_SortWithoutOrderBy verifies that ProjectList forwards sort,
+// which its route declares, and sends no order_by, which it does not (issue
+// 1670).
+func TestProjectList_SortWithoutOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathProjectTokens {
 			q := r.URL.Query()
-			if q.Get("order_by") != "created_at" {
-				t.Errorf("expected order_by=created_at, got %s", q.Get("order_by"))
+			if got := q.Get("sort"); got != "created_desc" {
+				t.Errorf("sort = %q, want created_desc", got)
 			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("expected sort=desc, got %s", q.Get("sort"))
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
 			return
@@ -2214,8 +2215,7 @@ func TestProjectList_WithOrdering(t *testing.T) {
 
 	_, err := ProjectList(context.Background(), client, ProjectListInput{
 		ProjectID: "42",
-		OrderBy:   "created_at",
-		Sort:      "desc",
+		Sort:      "created_desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -2238,8 +2238,8 @@ func TestGroupList_WithAllFilters(t *testing.T) {
 				"expires_before":   "2025-12-31",
 				"last_used_after":  "2024-06-01",
 				"last_used_before": "2024-06-30",
-				"order_by":         "created_at",
 				"sort":             "created_desc",
+				"order_by":         "",
 			}
 			for key, want := range checks {
 				t.Run(key, func(t *testing.T) {
@@ -2264,7 +2264,6 @@ func TestGroupList_WithAllFilters(t *testing.T) {
 		ExpiresBefore:  "2025-12-31",
 		LastUsedAfter:  "2024-06-01",
 		LastUsedBefore: "2024-06-30",
-		OrderBy:        "created_at",
 		Sort:           "created_desc",
 	})
 	if err != nil {
@@ -2303,8 +2302,8 @@ func TestPersonalList_WithAllFilters(t *testing.T) {
 				"expires_before":   "2025-12-31",
 				"last_used_after":  "2024-06-01",
 				"last_used_before": "2024-06-30",
-				"order_by":         "created_at",
 				"sort":             "name_asc",
+				"order_by":         "",
 			}
 			for key, want := range checks {
 				t.Run(key, func(t *testing.T) {
@@ -2327,7 +2326,6 @@ func TestPersonalList_WithAllFilters(t *testing.T) {
 		ExpiresBefore:  "2025-12-31",
 		LastUsedAfter:  "2024-06-01",
 		LastUsedBefore: "2024-06-30",
-		OrderBy:        "created_at",
 		Sort:           "name_asc",
 	})
 	if err != nil {

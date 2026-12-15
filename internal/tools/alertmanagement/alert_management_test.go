@@ -581,13 +581,14 @@ func TestListMetricImages_WithPagination(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ListMetricImages: ordering and created_at mapping
+// ListMetricImages: no ordering sent, and created_at mapping
 // ---------------------------------------------------------------------------.
 
-// TestListMetricImages_OrderingAndCreatedAt verifies that ListMetricImages
-// forwards the order_by and sort parameters to the GitLab API and that the
-// SDK CreatedAt timestamp is mapped onto the MCP output item in RFC3339 form.
-func TestListMetricImages_OrderingAndCreatedAt(t *testing.T) {
+// TestListMetricImages_NoOrderingAndCreatedAt verifies that ListMetricImages
+// sends neither order_by nor sort, which its route does not declare (issue
+// 1670), and that the SDK CreatedAt timestamp is mapped onto the MCP output
+// item in RFC3339 form.
+func TestListMetricImages_NoOrderingAndCreatedAt(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/projects/1/alert_management_alerts/5/metric_images" && r.Method == http.MethodGet {
@@ -600,8 +601,6 @@ func TestListMetricImages_OrderingAndCreatedAt(t *testing.T) {
 	out, err := ListMetricImages(t.Context(), client, ListMetricImagesInput{
 		ProjectID: "1",
 		AlertIID:  5,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -612,10 +611,10 @@ func TestListMetricImages_OrderingAndCreatedAt(t *testing.T) {
 	if out.Images[0].CreatedAt != "2024-01-02T03:04:05Z" {
 		t.Errorf("expected created_at 2024-01-02T03:04:05Z, got %q", out.Images[0].CreatedAt)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("expected query to contain %q, got %q", want, gotQuery)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
 			}
 		})
 	}

@@ -25,16 +25,12 @@ const (
 
 // ListInput holds pagination parameters for listing all project storage moves.
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc."`
 	toolutil.PaginationInput
 }
 
 // ListForProjectInput holds parameters for listing storage moves for a specific project.
 type ListForProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc."`
 	toolutil.PaginationInput
 }
 
@@ -147,12 +143,6 @@ func RetrieveAll(ctx context.Context, client *gitlabclient.Client, in ListInput)
 
 	opts := gl.RetrieveAllProjectStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	moves, resp, err := client.GL().ProjectRepositoryStorageMove.RetrieveAllStorageMoves(opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("retrieve all project storage moves", err, http.StatusForbidden,
@@ -179,12 +169,6 @@ func RetrieveForProject(ctx context.Context, client *gitlabclient.Client, in Lis
 
 	opts := gl.RetrieveAllProjectStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	moves, resp, err := client.GL().ProjectRepositoryStorageMove.RetrieveAllStorageMovesForProject(projectID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(opRetrieveForProject, err, http.StatusNotFound,

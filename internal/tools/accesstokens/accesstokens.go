@@ -259,7 +259,6 @@ func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Out
 type ProjectListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	State     string               `json:"state,omitempty" jsonschema:"Token state filter: active, inactive"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, expires_at, last_used_at)"`
 	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -276,9 +275,6 @@ func ProjectList(ctx context.Context, client *gitlabclient.Client, input Project
 	opts := &gl.ListProjectAccessTokensOptions{}
 	if input.State != "" {
 		opts.State = new(input.State)
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
 	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
@@ -614,7 +610,6 @@ type GroupListInput struct {
 	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire on or before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
 	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
-	OrderBy        string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, expires_at, last_used_at)"`
 	Sort           string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -648,9 +643,6 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 		lastUsedBefore: input.LastUsedBefore,
 	}, &opts.CreatedAfter, &opts.CreatedBefore, &opts.ExpiresAfter, &opts.ExpiresBefore, &opts.LastUsedAfter, &opts.LastUsedBefore)...); err != nil {
 		return ListOutput{}, err
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
 	}
 	if input.Sort != "" {
 		sort := gl.AccessTokenSort(input.Sort)
@@ -958,7 +950,6 @@ type PersonalListInput struct {
 	ExpiresBefore  string `json:"expires_before,omitempty" jsonschema:"Return tokens that expire on or before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
 	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
-	OrderBy        string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, expires_at, last_used_at)"`
 	Sort           string `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -991,9 +982,6 @@ func PersonalList(ctx context.Context, client *gitlabclient.Client, input Person
 		lastUsedBefore: input.LastUsedBefore,
 	}, &opts.CreatedAfter, &opts.CreatedBefore, &opts.ExpiresAfter, &opts.ExpiresBefore, &opts.LastUsedAfter, &opts.LastUsedBefore)...); err != nil {
 		return ListOutput{}, err
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
 	}
 	if input.Sort != "" {
 		opts.Sort = new(input.Sort)

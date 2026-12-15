@@ -1156,42 +1156,6 @@ func ciVariableSpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string
 }
 
 // ---------------------------------------------------------------------------
-// List: order_by, sort (1:1 audit)
-// ---------------------------------------------------------------------------.
-
-// TestCIVariableList_OrderBySort verifies that List forwards the order_by and
-// sort query parameters to the GitLab API, mirroring the embedded
-// gitlab.ListOptions of ListProjectVariablesOptions.
-func TestCIVariableList_OrderBySort(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/projects/42/variables" && r.Method == http.MethodGet {
-			q := r.URL.Query()
-			if q.Get("order_by") != "key" {
-				t.Errorf("order_by = %q, want key", q.Get("order_by"))
-			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("sort = %q, want desc", q.Get("sort"))
-			}
-			testutil.RespondJSON(w, http.StatusOK, `[{"key":"VAR_A","value":"a","variable_type":"env_var","environment_scope":"*"}]`)
-			return
-		}
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":msgNotFound}`)
-	}))
-
-	out, err := List(context.Background(), client, ListInput{
-		ProjectID: "42",
-		OrderBy:   "key",
-		Sort:      "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if len(out.Variables) != 1 {
-		t.Fatalf("expected 1 variable, got %d", len(out.Variables))
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Filter nested object precedence (1:1 audit, mirrors gitlab.VariableFilter)
 // ---------------------------------------------------------------------------.
 
