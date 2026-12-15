@@ -689,45 +689,19 @@ func TestMakefile_CompleteRunTargets_HandTheRunTheSupportPackages(t *testing.T) 
 	}
 }
 
-// supportOffline is the offline half as the Makefile spells it once, for the
-// report target and the gate alike: the two packages' own tests on this tree,
-// with the model evaluation's switches emptied so a .env cannot make it a
-// paid run, and the on-demand sweep's emptied so one exported in the shell
-// cannot make it delete anything.
-const supportOffline = "\ne2e_support_offline = MODELEVAL_MODELS= MODELEVAL_PROBE= E2E_SWEEP_MIN_AGE= E2E_SWEEP_PREFIX= " +
-	"go test -tags e2e -count=1 -coverpkg=$(E2E_SUPPORT_COVERPKG) -coverprofile=\"$(E2E_SUPPORT_OFFLINE_PROFILE)\" $(E2E_SUPPORT_PACKAGES)\n"
-
 // TestMakefile_SupportCoverageTarget_MergesTheOfflineHalfWithTheRuns holds
-// the report target to its three steps: it refuses a report directory no run
-// left a profile in, runs the offline half on this tree, and hands this
-// command both halves under the names the runner writes, with the record
-// written when E2E_SUPPORT_WRITE_RECORD names one.
+// the report target to its one command: this one, running the offline half
+// on this tree itself, reading every run profile the report directory holds,
+// and writing the merge, with the record written when
+// E2E_SUPPORT_WRITE_RECORD names one.
 func TestMakefile_SupportCoverageTarget_MergesTheOfflineHalfWithTheRuns(t *testing.T) {
 	makefile := repoFile(t, "Makefile")
 	got := recipe(t, makefile, "e2e-support-coverage")
-	tests := []struct{ name, want string }{
-		{name: "the run profiles", want: `runs=("$(E2E_REPORT_DIR)"/*-coverprofile.out)`},
-		{name: "no run profile refused", want: `if [ "$${#runs[@]}" -eq 0 ]; then`},
-		{name: "the offline half", want: "\n\t  $(e2e_support_offline); \\\n"},
-		{
-			name: "the merge",
-			want: `go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" "$${online[@]}" ` +
-				`-o "$(E2E_SUPPORT_PROFILE)" $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)") ` +
-				`$(if $(E2E_SUPPORT_WRITE_RECORD),-write-record "$(E2E_SUPPORT_WRITE_RECORD)")'`,
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if !strings.Contains(got, tc.want) {
-				t.Errorf("the e2e-support-coverage recipe does not hold %q:\n%s", tc.want, got)
-			}
-		})
-	}
-	if !strings.Contains(makefile, supportOffline) {
-		t.Errorf("the Makefile does not spell the offline half as %q", supportOffline)
-	}
-	if !strings.Contains(makefile, "\nE2E_SUPPORT_PACKAGES = $(subst $(e2e_comma), ,$(E2E_SUPPORT_COVERPKG))\n") {
-		t.Error("E2E_SUPPORT_PACKAGES is not the list E2E_SUPPORT_COVERPKG spells, one package per word")
+	want := `go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -run-offline -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" ` +
+		`-online-dir "$(E2E_REPORT_DIR)" -o "$(E2E_SUPPORT_PROFILE)" $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)") ` +
+		`$(if $(E2E_SUPPORT_WRITE_RECORD),-write-record "$(E2E_SUPPORT_WRITE_RECORD)")`
+	if !strings.HasSuffix(got, "\n\t"+want) {
+		t.Errorf("the e2e-support-coverage recipe is\n%s\nwant it to end with the line %q", got, want)
 	}
 	if strings.HasSuffix(assignedFileName(t, makefile, "E2E_SUPPORT_OFFLINE_PROFILE"), "-coverprofile.out") ||
 		strings.HasSuffix(assignedFileName(t, makefile, "E2E_SUPPORT_PROFILE"), "-coverprofile.out") {
@@ -759,21 +733,11 @@ func TestMakefile_SupportCoverageRecord_IsTheReportTargetWritingTheRecord(t *tes
 func TestMakefile_SupportCoverageGate_HoldsTheOfflineHalfToTheRecord(t *testing.T) {
 	makefile := repoFile(t, "Makefile")
 	got := recipe(t, makefile, "check-e2e-support-coverage")
-	tests := []struct{ name, want string }{
-		{name: "the offline half", want: "\n\t  $(e2e_support_offline); \\\n"},
-		{
-			name: "the gate",
-			want: `go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" ` +
-				`-check-record "$(E2E_SUPPORT_RECORD)" -freshness $(E2E_SUPPORT_FRESHNESS) ` +
-				`$(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)")'`,
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			if !strings.Contains(got, tc.want) {
-				t.Errorf("the check-e2e-support-coverage recipe does not hold %q:\n%s", tc.want, got)
-			}
-		})
+	want := `go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -run-offline -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" ` +
+		`-check-record "$(E2E_SUPPORT_RECORD)" -freshness $(E2E_SUPPORT_FRESHNESS) ` +
+		`$(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)")`
+	if !strings.HasSuffix(got, "\n\t"+want) {
+		t.Errorf("the check-e2e-support-coverage recipe is\n%s\nwant it to end with the line %q", got, want)
 	}
 	if !strings.Contains(makefile, "\nE2E_SUPPORT_FRESHNESS ?= checked\n") {
 		t.Error("E2E_SUPPORT_FRESHNESS does not default to checked")

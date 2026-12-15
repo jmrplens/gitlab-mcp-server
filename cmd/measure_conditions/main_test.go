@@ -43,7 +43,7 @@ func TestRunMain_Subcommands_DispatchOrRefuse(t *testing.T) {
 		},
 		{
 			name: "tree", args: []string{"tree"}, wantCode: 2,
-			wantStderr: "measure_conditions: tree takes -records and -commit, both non-empty, a -parallel of at least 1, and no arguments\n",
+			wantStderr: "measure_conditions: tree takes a non-empty -records, a -parallel of at least 1, and no arguments\n",
 		},
 	}
 	for _, tc := range cases {

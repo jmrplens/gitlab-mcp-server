@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -1057,75 +1058,57 @@ func TestFirstNonEmpty_TakesTheFirstThatIsSet(t *testing.T) {
 }
 
 // orbitSetting is one fixture setting of the Orbit make targets and the value
-// each layer of a case gives it: the Makefile's default, .env, the
-// environment and the make command line. An empty default is a setting the
-// Makefile leaves to the program it starts.
+// the environment and the make command line give it in a case.
 type orbitSetting struct {
-	name                                        string
-	byDefault, dotEnv, environment, commandLine string
+	name                     string
+	environment, commandLine string
 }
 
-// orbitSettings are the five settings the Orbit targets read, each with a
-// value per layer that no other layer shares, so what a stand-in is handed
-// names the layer it came from. ORBIT_FIXTURES_MIRROR alternates, since it
-// is a switch: on in .env, off in the environment, on on the command line.
+// orbitSettings are the five settings the Orbit commands read, each with a
+// value per layer that the other layer does not share, so what a stand-in is
+// handed names the layer it came from.
 var orbitSettings = []orbitSetting{
-	{name: "ORBIT_FIXTURES_NAMESPACE", byDefault: defaultNamespace, dotEnv: "dotenv-group", environment: "environment-group", commandLine: "command-line-group"},
-	{name: "ORBIT_FIXTURES_GITLAB_URL", byDefault: "https://gitlab.com", dotEnv: "https://dotenv.example.test", environment: "https://environment.example.test", commandLine: "https://command-line.example.test"},
-	{name: "ORBIT_FIXTURES_MIRROR", byDefault: "false", dotEnv: "true", environment: "false", commandLine: "true"},
-	{name: "ORBIT_FIXTURES_INDEXER_TIMEOUT", byDefault: "600", dotEnv: "30", environment: "45", commandLine: "60"},
-	{name: "ORBIT_FIXTURES_VISIBILITY", dotEnv: "private", environment: "internal", commandLine: "public"},
+	{name: "ORBIT_FIXTURES_NAMESPACE", environment: "environment-group", commandLine: "command-line-group"},
+	{name: "ORBIT_FIXTURES_GITLAB_URL", environment: "https://environment.example.test", commandLine: "https://command-line.example.test"},
+	{name: "ORBIT_FIXTURES_MIRROR", environment: "false", commandLine: "true"},
+	{name: "ORBIT_FIXTURES_INDEXER_TIMEOUT", environment: "45", commandLine: "60"},
+	{name: "ORBIT_FIXTURES_VISIBILITY", environment: "internal", commandLine: "public"},
 }
 
-// TestOrbitTargets_FixtureSettings_CommandLineThenEnvironmentThenDotEnv
-// renders each of the four Orbit make targets that read the fixture settings
-// and runs it against stand-ins for what it starts, holding every setting it
-// hands on to the order the Makefile documents: the make command line, then
-// the environment, then .env, and only then the default.
+// TestOrbitTargets_FixtureSettings_ReachTheCommandAsMakeWasGivenThem runs each
+// of the Orbit make targets that start a command reading the fixture settings,
+// against a stand-in go, and holds every setting the command is started with
+// to what make was given: the command line first, then the environment, and
+// nothing at all when neither sets it.
 //
-// Each recipe sourced .env and then used make's own value, which is the
-// default whenever the setting is not on the command line or in the
-// environment, because the Makefile does not include .env: with .env naming
-// a namespace of a contributor's own, the setup, the indexer wait, the live
-// suite and the recorder all went to the default namespace without a word
-// (issue 1535). The recipes are rendered with make -n rather than read as
-// text, so what is judged is the command make would run; each of its lines
-// runs in a shell of its own, as make runs it, so a line sees .env only if it
-// sources it itself; and each target runs in a directory of its own, so the
-// .env it sources is the one the case writes and never the repository's.
-// Every stand-in records what it was handed and does
-// nothing else: no GitLab is reached.
-func TestOrbitTargets_FixtureSettings_CommandLineThenEnvironmentThenDotEnv(t *testing.T) {
+// The commands read the settings from the environment and then from .env
+// themselves (cmd/internal/dotenv), which their own tests hold. What is left
+// to the Makefile is to hand them on untouched: a default make supplied would
+// shadow what .env says, which is how the setup, the indexer wait, the live
+// suite and the recorder once all went to the default namespace with .env
+// naming another (issue 1535). Each target is run by make itself, so what is
+// judged is what make exports into the command it starts. The stand-in
+// records what it was handed and does nothing else: no GitLab is reached.
+func TestOrbitTargets_FixtureSettings_ReachTheCommandAsMakeWasGivenThem(t *testing.T) {
 	recipe := newOrbitRecipe(t)
 
 	cases := []struct {
-		name string
-		set  orbitLayers
+		name                     string
+		environment, commandLine bool
 	}{
 		{name: "set nowhere"},
-		{name: "set in .env alone", set: orbitLayers{dotEnv: true}},
-		{name: "set in the environment and in .env", set: orbitLayers{dotEnv: true, environment: true}},
-		{name: "set on the command line, in the environment and in .env", set: orbitLayers{dotEnv: true, environment: true, commandLine: true}},
+		{name: "set in the environment", environment: true},
+		{name: "set on the command line and in the environment", environment: true, commandLine: true},
 	}
-	// targets are the four targets and the settings each hands on, as the
-	// stand-ins report them.
-	targets := []struct {
-		target   string
-		settings []string
-	}{
-		{target: "orbit-setup-fixtures", settings: []string{"ORBIT_FIXTURES_NAMESPACE", "ORBIT_FIXTURES_GITLAB_URL", "ORBIT_FIXTURES_MIRROR", "ORBIT_FIXTURES_VISIBILITY"}},
-		{target: "orbit-wait-indexer", settings: []string{"ORBIT_FIXTURES_NAMESPACE", "ORBIT_FIXTURES_GITLAB_URL", "ORBIT_FIXTURES_INDEXER_TIMEOUT"}},
-		{target: "orbit-run-live-tests", settings: []string{"ORBIT_FIXTURES_NAMESPACE"}},
-		{target: "gen-orbit-record", settings: []string{"ORBIT_FIXTURES_NAMESPACE"}},
-	}
+	targets := []string{"orbit-setup-fixtures", "orbit-wait-indexer", "orbit-run-live-tests", "gen-orbit-record"}
 	for _, testCase := range cases {
 		for _, target := range targets {
-			t.Run(testCase.name+"/"+target.target, func(t *testing.T) {
-				environ, commandLine, dotEnv, want := testCase.set.apply()
-				seen := recipe.run(t, recipe.render(t, target.target, environ, commandLine), environ, dotEnv)
-				for _, name := range target.settings {
-					if got, ok := seen[name]; !ok || got != want[name] {
-						t.Errorf("%s was handed %s=%q (reported: %t), want %q; the stand-ins reported %v", target.target, name, got, ok, want[name], seen)
+			t.Run(testCase.name+"/"+target, func(t *testing.T) {
+				environ, commandLine, want := orbitSettingsGiven(testCase.environment, testCase.commandLine)
+				seen := recipe.run(t, target, environ, commandLine)
+				for name, value := range want {
+					if got, ok := seen[name]; !ok || got != value {
+						t.Errorf("%s handed %s=%q (reported: %t), want %q; the stand-in reported %v", target, name, got, ok, value, seen)
 					}
 				}
 			})
@@ -1133,73 +1116,53 @@ func TestOrbitTargets_FixtureSettings_CommandLineThenEnvironmentThenDotEnv(t *te
 	}
 }
 
-// orbitLayers says which layers of a case set every Orbit setting: .env, the
-// environment and the make command line.
-type orbitLayers struct{ dotEnv, environment, commandLine bool }
-
-// apply returns what the layers set: the environment make runs in, the
-// variables on its command line, the .env the recipe sources (always holding
-// the token orbit-ensure-token asks for), and the value each setting should
-// be handed, the highest layer's or the default.
-func (set orbitLayers) apply() (environ, commandLine []string, dotEnv string, want map[string]string) {
-	dotEnv = "GITLAB_COM_TOKEN=glpat-stand-in\n"
-	want = map[string]string{}
-	environ = orbitRecipeEnviron()
+// orbitSettingsGiven builds the environment and the make command line that
+// give every fixture setting where asked, and the value each must reach the
+// command with: the command line's over the environment's, and none when
+// neither gives it.
+func orbitSettingsGiven(environment, onCommandLine bool) (environ, commandLine []string, want map[string]string) {
+	environ, want = orbitRecipeEnviron(), map[string]string{}
 	for _, setting := range orbitSettings {
-		want[setting.name] = setting.byDefault
-		if set.dotEnv {
-			dotEnv += setting.name + "=" + setting.dotEnv + "\n"
-			want[setting.name] = setting.dotEnv
-		}
-		if set.environment {
+		want[setting.name] = ""
+		if environment {
 			environ = append(environ, setting.name+"="+setting.environment)
 			want[setting.name] = setting.environment
 		}
-		if set.commandLine {
+		if onCommandLine {
 			commandLine = append(commandLine, setting.name+"="+setting.commandLine)
 			want[setting.name] = setting.commandLine
 		}
 	}
-	return environ, commandLine, dotEnv, want
+	return environ, commandLine, want
 }
 
-// orbitRecipe is what rendering and running an Orbit recipe needs: make, the
-// shell make runs a recipe line with, the repository the Makefile sits in,
-// and a directory holding the stand-in go found on the PATH.
+// orbitRecipe is what running an Orbit target needs: a GNU make the Makefile
+// accepts, the repository the Makefile sits in, and a directory holding the
+// stand-in go found on the PATH.
 type orbitRecipe struct {
-	makeBin, shell, root, stubs string
+	makeBin, root, stubs string
 }
 
 // orbitGoStandInEnv makes this test binary stand in for go, which every
-// Orbit recipe starts: go run ./cmd/orbit_fixtures/ setup or wait-indexer,
-// go test of the live suite, go run ./cmd/gen_orbit_record/.
+// Orbit recipe starts: go run ./cmd/orbit_fixtures/ with check-token, setup,
+// wait-indexer or exec, and go run ./cmd/gen_orbit_record/.
 const orbitGoStandInEnv = "GEN_ORBIT_RECORD_GO_STANDIN"
 
-// TestMain plays the stand-in go when a rendered recipe started this binary
-// as one, and runs the tests otherwise.
+// TestMain plays the stand-in go when a target started this binary as one,
+// and runs the tests otherwise.
 func TestMain(m *testing.M) {
 	if _, ok := standin.Load(); ok && os.Getenv(orbitGoStandInEnv) != "" {
-		os.Exit(orbitGoStandIn(os.Args[1:], os.Getenv("ORBIT_STUB_LOG")))
+		os.Exit(orbitGoStandIn(os.Getenv("ORBIT_STUB_LOG")))
 	}
 	os.Exit(m.Run())
 }
 
-// orbitGoStandIn appends to log, one NAME=value line each, the settings the
-// command go was asked to run reads: the namespace always, the instance, the
-// mirror flag and the visibility for setup, and the instance and the timeout
-// for the wait.
-func orbitGoStandIn(args []string, log string) int {
-	lines := []string{"ORBIT_FIXTURES_NAMESPACE=" + os.Getenv("ORBIT_FIXTURES_NAMESPACE")}
-	switch {
-	case slices.Contains(args, "setup"):
-		lines = append(lines,
-			"ORBIT_FIXTURES_GITLAB_URL="+os.Getenv("ORBIT_FIXTURES_GITLAB_URL"),
-			"ORBIT_FIXTURES_MIRROR="+strconv.FormatBool(slices.Contains(args, "-mirror-cli")),
-			"ORBIT_FIXTURES_VISIBILITY="+os.Getenv("ORBIT_FIXTURES_VISIBILITY"))
-	case slices.Contains(args, "wait-indexer"):
-		lines = append(lines,
-			"ORBIT_FIXTURES_GITLAB_URL="+os.Getenv("ORBIT_FIXTURES_GITLAB_URL"),
-			"ORBIT_FIXTURES_INDEXER_TIMEOUT="+os.Getenv("ORBIT_FIXTURES_INDEXER_TIMEOUT"))
+// orbitGoStandIn appends to log, one NAME=value line each, every fixture
+// setting the command go was asked to run was handed.
+func orbitGoStandIn(log string) int {
+	var lines []string
+	for _, setting := range orbitSettings {
+		lines = append(lines, setting.name+"="+os.Getenv(setting.name))
 	}
 	file, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //#nosec G302,G304,G703 -- the log a test named, in its own temporary directory
 	if err != nil {
@@ -1217,25 +1180,24 @@ func orbitGoStandIn(args []string, log string) int {
 	return 0
 }
 
-// newOrbitRecipe finds the tools the recipes need, skipping the test where
-// one is missing, and writes the stand-in go: this test binary, so the
-// recipes run against it on Windows, under the sh Git for Windows puts on
-// the PATH, as they do on Linux and on a macOS with a newer make than its own.
-// The Makefile needs GNU make 4.2 or later and stops at once on an older one,
-// which is the make macOS ships.
+// newOrbitRecipe finds a make the Makefile accepts, skipping the test where
+// there is none, and writes the stand-in go: this test binary. The Makefile
+// needs GNU make 4.2 or later and stops at once on an older one, which is the
+// make macOS ships; Windows is left out, since there make finds a program
+// through a search of its own that the stand-in on PATH is not held to.
 func newOrbitRecipe(t *testing.T) orbitRecipe {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the Orbit targets are run through make here, which on Windows resolves go by a search of its own")
+	}
 	var recipe orbitRecipe
 	var err error
 	if recipe.makeBin, err = exec.LookPath("make"); err != nil {
-		t.Skipf("make is not installed here, so the recipes cannot be rendered: %v", err)
+		t.Skipf("make is not installed here, so the targets cannot be run: %v", err)
 	}
 	version, err := exec.CommandContext(t.Context(), recipe.makeBin, "--version").Output() //#nosec G204 -- make from the PATH
 	if err != nil || !gnuMakeAtLeast42(string(version)) {
 		t.Skipf("the make here is not GNU make 4.2 or later, which the Makefile needs: %q", strings.SplitN(string(version), "\n", 2)[0])
-	}
-	if recipe.shell, err = exec.LookPath("sh"); err != nil {
-		t.Skipf("sh is not installed here, so the rendered recipes cannot be run: %v", err)
 	}
 	if recipe.root, err = filepath.Abs(filepath.Join("..", "..")); err != nil {
 		t.Fatalf("resolving the repository root: %v", err)
@@ -1260,6 +1222,34 @@ func gnuMakeAtLeast42(version string) bool {
 	return majorErr == nil && minorErr == nil && (major > 4 || major == 4 && minor >= 2)
 }
 
+// run runs target with make in the repository, under environ, with
+// commandLine as variables on its command line and the stand-in go first on
+// the PATH, and returns the last value each setting was reported with.
+func (r orbitRecipe) run(t *testing.T, target string, environ, commandLine []string) map[string]string {
+	t.Helper()
+	log := filepath.Join(t.TempDir(), "stand-ins.log")
+	args := append([]string{"-s", "--no-print-directory", target}, commandLine...)
+	//#nosec G204 -- make from the PATH, with this file's own arguments and a case's values
+	run := exec.CommandContext(t.Context(), r.makeBin, args...)
+	run.Dir = r.root
+	// The last PATH wins, which puts the stand-ins first.
+	run.Env = append(slices.Clone(environ), "ORBIT_STUB_LOG="+log, "PATH="+r.stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, err := run.CombinedOutput()
+	if err != nil {
+		t.Fatalf("make %s: %v\n%s", target, err, out)
+	}
+	reported, err := os.ReadFile(log) //#nosec G304 -- a file of the test's own temporary directory
+	if err != nil {
+		t.Fatalf("no stand-in was started: %v\n%s", err, out)
+	}
+	seen := map[string]string{}
+	for line := range strings.Lines(string(reported)) {
+		name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		seen[name] = value
+	}
+	return seen
+}
+
 // TestGNUMakeAtLeast42_ReadsTheVersionLine checks the version gate the make
 // tests skip by.
 func TestGNUMakeAtLeast42_ReadsTheVersionLine(t *testing.T) {
@@ -1279,87 +1269,6 @@ func TestGNUMakeAtLeast42_ReadsTheVersionLine(t *testing.T) {
 			}
 		})
 	}
-}
-
-// render asks make for the recipe of target it would run under environ, with
-// commandLine as variables on its command line.
-func (r orbitRecipe) render(t *testing.T, target string, environ, commandLine []string) string {
-	t.Helper()
-	args := append([]string{"-n", "-s", "--no-print-directory", target}, commandLine...)
-	//#nosec G204 -- make from the PATH, with this file's own arguments and a case's values
-	render := exec.CommandContext(t.Context(), r.makeBin, args...)
-	render.Dir = r.root
-	render.Env = environ
-	recipe, err := render.Output()
-	if err != nil {
-		t.Fatalf("make -n %s: %v", target, err)
-	}
-	return string(recipe)
-}
-
-// run runs a rendered recipe the way make would, in a directory of its own
-// holding dotEnv as .env, with the stand-in go first on the PATH, and returns
-// the last value each setting was reported with.
-func (r orbitRecipe) run(t *testing.T, recipe string, environ []string, dotEnv string) map[string]string {
-	t.Helper()
-	work := t.TempDir()
-	if err := os.WriteFile(filepath.Join(work, ".env"), []byte(dotEnv), 0o600); err != nil {
-		t.Fatalf("writing .env: %v", err)
-	}
-	log := filepath.Join(work, "stand-ins.log")
-	// make starts a shell of its own for every recipe line, so a variable one
-	// line sets, those it sources from .env among them, never reaches the
-	// next: each line runs in a shell of its own here as well, and a target
-	// that stopped sourcing .env would be handed none of its values.
-	var out []byte
-	for _, line := range recipeLines(recipe) {
-		//#nosec G204 -- the line is what make rendered from this repository's own Makefile
-		run := exec.CommandContext(t.Context(), r.shell, "-c", line)
-		run.Dir = work
-		// The last PATH wins, which puts the stand-ins first.
-		run.Env = append(slices.Clone(environ), "ORBIT_STUB_LOG="+log, "PATH="+r.stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
-		lineOut, err := run.CombinedOutput()
-		out = append(out, lineOut...)
-		if err != nil {
-			t.Fatalf("running the rendered recipe line %q: %v\n%s", line, err, out)
-		}
-	}
-	reported, err := os.ReadFile(log) //#nosec G304 -- a file of the test's own temporary directory
-	if err != nil {
-		t.Fatalf("no stand-in was started: %v\n%s", err, out)
-	}
-	seen := map[string]string{}
-	for line := range strings.Lines(string(reported)) {
-		name, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
-		seen[name] = value
-	}
-	return seen
-}
-
-// recipeLines splits what make -n printed into the recipe lines make would
-// hand a shell one at a time: a line ending in a backslash goes on into the
-// next, as it does in the Makefile. On Windows make ends what it prints with
-// CRLF, and a carriage return left after the backslash would end the line
-// there.
-func recipeLines(rendered string) []string {
-	var lines []string
-	var current strings.Builder
-	for line := range strings.Lines(rendered) {
-		line = strings.TrimRight(line, "\r\n")
-		current.WriteString(line)
-		if strings.HasSuffix(line, `\`) {
-			current.WriteString("\n")
-			continue
-		}
-		if strings.TrimSpace(current.String()) != "" {
-			lines = append(lines, current.String())
-		}
-		current.Reset()
-	}
-	if strings.TrimSpace(current.String()) != "" {
-		lines = append(lines, current.String())
-	}
-	return lines
 }
 
 // orbitRecipeEnviron is this process's environment with nothing in it that

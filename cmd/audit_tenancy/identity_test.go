@@ -1,0 +1,177 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+// identity_test.go covers -compare-base and -compare-base-tree over a module
+// of a few lines, built for real: the base exported from git, both sides
+// built for linux/amd64 whatever the host, and the comparison's verdict.
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// serverSource is the cmd/server of the stand-in module, printing message.
+func serverSource(message string) string {
+	return "package main\n\nimport \"os\"\n\nfunc main() { _, _ = os.Stdout.WriteString(\"" + message + "\\n\") }\n"
+}
+
+// writeModule writes the stand-in module into dir with a server printing
+// message.
+func writeModule(t *testing.T, dir, message string) {
+	t.Helper()
+	files := map[string]string{
+		"go.mod":              "module example.com/identity\n\ngo 1.24\n",
+		"cmd/server/main.go":  serverSource(message),
+		"cmd/server/notes.md": "not Go\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// gitRepo makes dir a repository holding the stand-in module as one commit,
+// skipping the test where git or go is not installed. The commit also tracks
+// a symbolic link, as the repository does under .claude, written into the
+// index directly so that the host needs no right to create one.
+func gitRepo(t *testing.T, dir string) {
+	t.Helper()
+	for _, tool := range []string{"git", "go"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed here: %v", tool, err)
+		}
+	}
+	writeModule(t, dir, "one")
+	env := append(os.Environ(),
+		"GIT_CONFIG_GLOBAL="+filepath.Join(dir, "absent"), "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+		"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
+	git := func(stdin string, args ...string) string {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "git", args...)
+		var stdout, stderr bytes.Buffer
+		cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = dir, env, strings.NewReader(stdin), &stdout, &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("git %s: %v\n%s", args[0], err, stderr.String())
+		}
+		return strings.TrimSpace(stdout.String())
+	}
+	git("", "init", "-q")
+	git("", "add", ".")
+	link := git("../cmd/server/notes.md", "hash-object", "-w", "--stdin")
+	git("", "update-index", "--add", "--cacheinfo", "120000,"+link+",docs/notes.md")
+	git("", "commit", "-q", "-m", "base")
+}
+
+// TestRunMain_CompareBase_SaysWhetherTheCodeMoved runs the proof against the
+// commit the working tree started from: unchanged, the two builds hold the
+// same code; with a string of the program changed, they do not.
+func TestRunMain_CompareBase_SaysWhetherTheCodeMoved(t *testing.T) {
+	dir := t.TempDir()
+	gitRepo(t, dir)
+	for _, tc := range []struct {
+		name    string
+		message string
+		want    int
+		says    string
+	}{
+		{name: "unchanged", message: "one", want: 0, says: "are identical in every allocated section"},
+		{name: "changed", message: "two, which is longer", want: 1, says: "differ in"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeModule(t, dir, tc.message)
+			var stdout, stderr bytes.Buffer
+			if code := runMain([]string{"-dir", dir, "-compare-base", "HEAD"}, &stdout, &stderr); code != tc.want || !strings.Contains(stdout.String(), tc.says) {
+				t.Errorf("runMain = %d with %q on stdout, want %d and %q; stderr:\n%s", code, stdout.String(), tc.want, tc.says, stderr.String())
+			}
+		})
+	}
+}
+
+// TestRunMain_CompareBaseTree_BuildsTheTreeGiven runs the proof against a
+// tree exported already, and checks that a base that cannot be exported or
+// built fails with the reason.
+func TestRunMain_CompareBaseTree_BuildsTheTreeGiven(t *testing.T) {
+	dir := t.TempDir()
+	gitRepo(t, dir)
+	base := t.TempDir()
+	writeModule(t, base, "one")
+	var stdout, stderr bytes.Buffer
+	if code := runMain([]string{"-dir", dir, "-compare-base-tree", base}, &stdout, &stderr); code != 0 {
+		t.Errorf("runMain against the same tree exported = %d, want 0; stderr:\n%s", code, stderr.String())
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		says string
+	}{
+		{name: "a commit that does not exist", args: []string{"-compare-base", "no-such-ref"}, says: "exporting no-such-ref"},
+		{name: "a tree with no server", args: []string{"-compare-base-tree", t.TempDir()}, says: "building ./cmd/server in"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var caseStderr bytes.Buffer
+			if code := runMain(append([]string{"-dir", dir}, tc.args...), io.Discard, &caseStderr); code != 1 || !strings.Contains(caseStderr.String(), tc.says) {
+				t.Errorf("runMain(%q) = %d with %q on stderr, want 1 and %q", tc.args, code, caseStderr.String(), tc.says)
+			}
+		})
+	}
+}
+
+// TestExtractTar_AnEntryOutsideTheTree_IsRefused checks that a name that
+// climbs out of the destination is refused rather than written, that
+// directories and files inside it are written, and that a symbolic link is
+// left out rather than created.
+func TestExtractTar_AnEntryOutsideTheTree_IsRefused(t *testing.T) {
+	archive := func(entries ...*tar.Header) *bytes.Buffer {
+		var buf bytes.Buffer
+		w := tar.NewWriter(&buf)
+		for _, h := range entries {
+			if err := w.WriteHeader(h); err != nil {
+				t.Fatal(err)
+			}
+			if h.Typeflag == tar.TypeReg {
+				if _, err := w.Write([]byte("data")); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return &buf
+	}
+	dest := t.TempDir()
+	good := archive(
+		&tar.Header{Name: "a/", Typeflag: tar.TypeDir, Mode: 0o755},
+		&tar.Header{Name: "a/b.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4},
+		&tar.Header{Name: "a/link.txt", Typeflag: tar.TypeSymlink, Linkname: "b.txt", Mode: 0o777},
+	)
+	if err := extractTar(good, dest); err != nil {
+		t.Fatalf("extractTar = %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(dest, "a", "b.txt")); err != nil || string(data) != "data" {
+		t.Errorf("a/b.txt = %q (%v), want %q", data, err, "data")
+	}
+	if _, err := os.Lstat(filepath.Join(dest, "a", "link.txt")); !os.IsNotExist(err) {
+		t.Errorf("the symbolic link a/link.txt was written (Lstat: %v), want it left out", err)
+	}
+	bad := archive(&tar.Header{Name: "../escape.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4})
+	if err := extractTar(bad, dest); err == nil || !strings.Contains(err.Error(), "outside the tree") {
+		t.Errorf("extractTar of ../escape.txt = %v, want it refused", err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dest), "escape.txt")); err == nil {
+		t.Error("the entry outside the tree was written")
+	}
+}

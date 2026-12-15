@@ -197,23 +197,15 @@ e2e_cover_env = $(if $(COVER),E2E_COVER_DIR="$(CURDIR)/$(E2E_COVER_ROOT)/$(1)")
 # being tested depends on it and the run half reads absent for it: its online
 # code runs under the modeleval targets, which do not measure it.
 E2E_SUPPORT_COVERPKG = ./test/e2e/internal/fixture,./test/e2e/modeleval
-e2e_comma := ,
-E2E_SUPPORT_PACKAGES = $(subst $(e2e_comma), ,$(E2E_SUPPORT_COVERPKG))
 # What e2e-support-coverage writes beside the runs' profiles, named so its
 # pattern for those, *-coverprofile.out, never reads one of them back.
 E2E_SUPPORT_OFFLINE_PROFILE = $(E2E_REPORT_DIR)/e2e-support-offline.out
 E2E_SUPPORT_PROFILE = $(E2E_REPORT_DIR)/e2e-support-coverage.out
-# The offline half, spelled once for the report target and the gate: the two
-# packages' own tests on this tree, with no GitLab, and with the model
-# evaluation's two switches set empty in the environment, which outranks
-# every dotenv file the harness reads, so a .env that names a model or asks
-# for the provider probe cannot turn it into a paid run. The on-demand sweep's
-# two settings are set empty as well: TestSweepOrphans_Leftovers_OnDemand is
-# one of the fixture package's tests, and with E2E_SWEEP_MIN_AGE or
-# E2E_SWEEP_PREFIX exported in the shell, or given on the command line, it
-# would delete what it matches on the instance GITLAB_URL names and add what
-# that reaches to the offline half, which CI's never reaches.
-e2e_support_offline = MODELEVAL_MODELS= MODELEVAL_PROBE= E2E_SWEEP_MIN_AGE= E2E_SWEEP_PREFIX= go test -tags e2e -count=1 -coverpkg=$(E2E_SUPPORT_COVERPKG) -coverprofile="$(E2E_SUPPORT_OFFLINE_PROFILE)" $(E2E_SUPPORT_PACKAGES)
+# The offline half of the report target and the gate is run by
+# cmd/merge_coverage itself (-run-offline): the two packages' own tests on
+# this tree, with no GitLab, and with the model evaluation's two switches and
+# the on-demand sweep's two settings set empty in their environment, for the
+# reasons offlineEmptied in cmd/merge_coverage/offline.go gives.
 # The committed record of what the complete runs reached in the two packages,
 # which is the half CI cannot take: make e2e-support-coverage-record writes it
 # after a complete run, and check-e2e-support-coverage, which the coverage job
@@ -238,30 +230,21 @@ export E2E_COMMIT
 # directory.
 REQUEST_INVENTORY_SHARDS=dist/request-inventory
 
-# GitLab.com Orbit live-test fixtures. Each is read from the make command
-# line, then the environment, then .env, and only then is the default below
-# used (orbit_setting). Defaults are designed for the canonical fixture group,
+# GitLab.com Orbit live-test fixtures. GITLAB_COM_TOKEN and the
+# ORBIT_FIXTURES_* settings are read by the commands the Orbit targets run,
+# cmd/orbit_fixtures and cmd/gen_orbit_record: from the environment, which a
+# variable on the make command line is exported into, then from .env, and only
+# then from the command's default. So nothing here sets them, and a value .env
+# gives is never shadowed by a default make would hand on (issue 1535). The
+# defaults suit the canonical fixture group,
 # gitlab-community/community-projects/jmrp: a subgroup of gitlab-community
 # that holds the two fixture projects alone, so the path-bounded queries count
-# no other project.
-ORBIT_FIXTURES_NAMESPACE ?= gitlab-community/community-projects/jmrp
-ORBIT_FIXTURES_GITLAB_URL ?= https://gitlab.com
-# How long to wait for the indexer to catch up after provisioning fixtures
-# (in seconds, polled every 15s). When this elapses the make target
-# proceeds with a warning; the live test assertions are tolerant of
-# partial indexing (row_count > 0 rather than strict equality).
-ORBIT_FIXTURES_INDEXER_TIMEOUT ?= 600
-# When set to "true", additionally mirror gitlab-org/cli for realistic
-# cross-entity CI/MR data. Adds ~5 min of mirror time on first run.
-ORBIT_FIXTURES_MIRROR ?= false
-# orbit_setting expands to the shell text that reads the Orbit fixture
-# setting $(1) inside a recipe that has sourced .env: make's own value when
-# the make command line or the environment set it, else what .env gave the
-# shell, else make's default. Every Orbit recipe sources .env after make has
-# expanded its text, so make's value alone would be the default whenever only
-# .env sets the setting, and the recipe would hand that on without a word
-# (issue 1535). The value goes inside double quotes in the recipe.
-orbit_setting = $(if $(filter command line environment,$(origin $(1))),$($(1)),$${$(1):-$($(1))})
+# no other project. ORBIT_FIXTURES_INDEXER_TIMEOUT (600 seconds, polled every
+# 15) is how long the indexer wait gives the indexer before it proceeds with a
+# warning, since the live assertions tolerate partial indexing, and
+# ORBIT_FIXTURES_MIRROR=true also mirrors gitlab-org/cli for realistic
+# cross-entity CI and merge request data, which adds some five minutes to a
+# first run.
 # The -timeout handed to go test by the licensed Docker run, test-e2e-ee. go
 # test applies it to each test binary on its own, so with the run naming two
 # packages, common and ee, each package gets the whole budget rather than the
@@ -768,9 +751,13 @@ test-e2e-gitlab: ensure-gotestsum e2e-server-binary
 # started with -timeout 0 is going, do not run this at all. Set it to 0 only
 # when no run is going. It is read from the make command line
 # (make e2e-clean-orphans E2E_SWEEP_MIN_AGE=3h10m), then from the environment,
-# then from .env, and only then is the 2h default used: the recipe sources .env
-# before it runs the sweep, so a floor raised there has to survive the recipe
-# rather than be replaced by the default below.
+# then from .env, and only then is the 2h default used. The recipe hands the
+# test binary the repository's .env and make's value as the default
+# (-sweep.dotenv and -sweep.default-min-age), and the test reads the
+# environment first, where make puts a value given on its command line, then
+# the file, then the default (sweepSettings), so a floor raised in .env is not
+# replaced by the default below. GITLAB_URL, GITLAB_TOKEN and
+# GITLAB_MCP_SKIP_TLS_VERIFY follow the same order: environment, then .env.
 #
 # A self-hosted run going at the same time is not failed by this either. Such
 # a run fails at its end when a group or project it saw at its start is gone
@@ -789,8 +776,8 @@ test-e2e-gitlab: ensure-gotestsum e2e-server-binary
 # what some tests named across every run; reaching an E2E_RUN_ID run that way
 # takes one sweep per prefix its tests used, and each also reaches other runs,
 # live ones included. The prefix is read from the make command line or the
-# environment only, never from .env: the recipe hands make's value on even
-# when it is empty, so one left in .env is dropped rather than turning every
+# environment only, never from .env: the test leaves it out of what it reads
+# from the file, so one left in .env is dropped rather than turning every
 # later clean into a sweep by name that reaches live runs. It is a test of
 # the fixture package because that library is importable only from
 # test/e2e. The test skips when neither
@@ -799,13 +786,13 @@ test-e2e-gitlab: ensure-gotestsum e2e-server-binary
 E2E_SWEEP_MIN_AGE ?= 2h
 E2E_SWEEP_PREFIX ?=
 e2e-clean-orphans:
-	bash -o pipefail -c 'if [ -f .env ]; then set -a; . ./.env; set +a; fi; \
-	  E2E_SWEEP_MIN_AGE="$(if $(filter command line environment,$(origin E2E_SWEEP_MIN_AGE)),$(E2E_SWEEP_MIN_AGE),$${E2E_SWEEP_MIN_AGE:-$(E2E_SWEEP_MIN_AGE)})" E2E_SWEEP_PREFIX=$(E2E_SWEEP_PREFIX) go test -tags e2e -count=1 -v -run "^TestSweepOrphans_Leftovers_OnDemand$$" ./test/e2e/internal/fixture/'
+	go test -tags e2e -count=1 -v -run "^TestSweepOrphans_Leftovers_OnDemand$$" ./test/e2e/internal/fixture/ -args -sweep.dotenv "$(CURDIR)/.env" -sweep.default-min-age "$(E2E_SWEEP_MIN_AGE)"
 
 ## test-e2e-gitlab-com: end-to-end live test of the Orbit knowledge graph
-## handlers against https://gitlab.com. Reads GITLAB_COM_TOKEN from .env,
-## provisions the kg-fixtures and security-fixtures projects in
-## $(ORBIT_FIXTURES_NAMESPACE) (default: gitlab-community/community-projects/jmrp),
+## handlers against https://gitlab.com. Reads GITLAB_COM_TOKEN from the
+## environment, then from .env, provisions the kg-fixtures and
+## security-fixtures projects in the fixture namespace
+## (ORBIT_FIXTURES_NAMESPACE, default: gitlab-community/community-projects/jmrp),
 ## polls the indexer until it has caught up, runs the orbitlive-tagged
 ## live tests, and re-records what GitLab.com answers the fifteen read-only
 ## Orbit actions (gen-orbit-record), which fails every run while the recorded key
@@ -841,55 +828,28 @@ test-e2e-gitlab-com: orbit-ensure-token orbit-setup-fixtures orbit-wait-indexer 
 	@echo "Reports and timings printed above. To re-run later without"
 	@echo "re-provisioning fixtures, just call: make orbit-run-live-tests"
 
-## orbit-ensure-token: validate that .env exists and exports GITLAB_COM_TOKEN.
-## Note: Make runs each @-prefixed recipe line in a fresh subshell,
-## so . ./.env and the GITLAB_COM_TOKEN check must share a shell
-## invocation (joined with \ and wrapped in {}).
+## orbit-ensure-token: stop before anything else when GITLAB_COM_TOKEN is set
+## neither in the environment nor in .env (cmd/orbit_fixtures check-token,
+## which prints its length and never the token).
 orbit-ensure-token:
-	@if [ ! -f .env ]; then \
-		echo "" 1>&2; \
-		echo "ERROR: .env not found in repo root" 1>&2; \
-		echo "  cp .env.example .env  # then add: GITLAB_COM_TOKEN=glpat-..." 1>&2; \
-		echo "" 1>&2; \
-		exit 1; \
-	fi
-	@. ./.env && { \
-		if [ -z "$$GITLAB_COM_TOKEN" ]; then \
-			echo "ERROR: GITLAB_COM_TOKEN is not set in .env" 1>&2; \
-			exit 1; \
-		fi; \
-		printf "✓ GITLAB_COM_TOKEN is set (length=%d)\n" "$${#GITLAB_COM_TOKEN}"; \
-	}
+	@go run ./cmd/orbit_fixtures/ check-token
 
 ## orbit-setup-fixtures: idempotently provision the fixture projects with
 ## cmd/orbit_fixtures setup, -mirror-cli when ORBIT_FIXTURES_MIRROR is true.
 ## An existing project is reconciled (its visibility and the fixture files it
 ## lacks), the fixture merge request is merged or repaired, and other existing
-## resources are left alone. Every setting is read from the make command line,
-## then the environment, then .env (orbit_setting), and an empty
-## ORBIT_FIXTURES_VISIBILITY leaves the command its public default.
+## resources are left alone. Every setting is read by the command from the
+## environment, which the make command line is exported into, then from .env,
+## and an empty ORBIT_FIXTURES_VISIBILITY leaves the command its public default.
 ## A step GitLab refuses the account for lack of permission (as a Developer on
 ## projects somebody else created) is named and passed over, and the run ends
 ## listing every step left undone and failing; ORBIT_SETUP_FLAGS=-allow-refused,
 ## which test-e2e-gitlab-com sets, lets it end successfully all the same.
 ORBIT_SETUP_FLAGS ?=
 orbit-setup-fixtures: orbit-ensure-token
-	@. ./.env && { \
-		namespace="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)"; \
-		gitlab_url="$(call orbit_setting,ORBIT_FIXTURES_GITLAB_URL)"; \
-		mirror_flag=""; \
-		if [ "$(call orbit_setting,ORBIT_FIXTURES_MIRROR)" = "true" ]; then mirror_flag="-mirror-cli"; fi; \
-		echo ""; \
-		echo "=== Provisioning Orbit fixtures in $$namespace on $$gitlab_url ==="; \
-		export GITLAB_COM_TOKEN \
-			ORBIT_FIXTURES_VISIBILITY="$(call orbit_setting,ORBIT_FIXTURES_VISIBILITY)" \
-			ORBIT_FIXTURES_NAMESPACE="$$namespace" \
-			ORBIT_FIXTURES_GITLAB_URL="$$gitlab_url"; \
-		go run ./cmd/orbit_fixtures/ setup $$mirror_flag $(ORBIT_SETUP_FLAGS); \
-	}
+	go run ./cmd/orbit_fixtures/ setup $(ORBIT_SETUP_FLAGS)
 
-## orbit-wait-indexer: poll the Orbit index of $(ORBIT_FIXTURES_NAMESPACE)
-## until it has caught up, or until ORBIT_FIXTURES_INDEXER_TIMEOUT elapses:
+## orbit-wait-indexer: poll the Orbit index of the fixture namespace until it has caught up, or until ORBIT_FIXTURES_INDEXER_TIMEOUT elapses:
 ## caught up is GitLab's own answer, indexing.state READY with no project left
 ## out (projects.notIndexed 0) and at least the two fixture projects indexed,
 ## so a namespace indexed on an earlier run is done on the first poll rather
@@ -900,16 +860,10 @@ orbit-setup-fixtures: orbit-ensure-token
 ## served to the token there, is said and polled like any other state.
 ## Proceeds with a warning in the timeout case: the live test skips what it
 ## cannot ask and is tolerant of partial indexing. The wait is
-## cmd/orbit_fixtures wait-indexer. Every setting is read from the make
-## command line, then the environment, then .env (orbit_setting).
+## cmd/orbit_fixtures wait-indexer, which reads every setting from the
+## environment, then from .env.
 orbit-wait-indexer: orbit-ensure-token
-	@. ./.env && { \
-		export GITLAB_COM_TOKEN \
-			ORBIT_FIXTURES_NAMESPACE="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)" \
-			ORBIT_FIXTURES_GITLAB_URL="$(call orbit_setting,ORBIT_FIXTURES_GITLAB_URL)" \
-			ORBIT_FIXTURES_INDEXER_TIMEOUT="$(call orbit_setting,ORBIT_FIXTURES_INDEXER_TIMEOUT)"; \
-		go run ./cmd/orbit_fixtures/ wait-indexer; \
-	}
+	go run ./cmd/orbit_fixtures/ wait-indexer
 
 ## orbit-run-live-tests: run the orbitlive-tagged live tests against
 ## gitlab.com. Standalone — useful for re-running the tests after
@@ -919,22 +873,17 @@ orbit-wait-indexer: orbit-ensure-token
 ## `orbit_test` package, build tag `orbitlive`), not in
 ## internal/tools/orbit/ — pointing go test at the unit-test package
 ## would run only the mock-based tests and silently skip the live
-## integration coverage.
+## integration coverage. cmd/orbit_fixtures exec hands go test the token and
+## the namespace, read from the environment, then from .env.
 orbit-run-live-tests: orbit-ensure-token
-	@. ./.env && { \
-		echo ""; \
-		echo "=== Running live tests (build tag: orbitlive) ==="; \
-		export GITLAB_COM_TOKEN \
-			ORBIT_FIXTURES_NAMESPACE="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)"; \
-		go test -tags orbitlive -count=1 -v -timeout 300s ./test/e2e/orbit/; \
-	}
+	go run ./cmd/orbit_fixtures/ exec -- go test -tags orbitlive -count=1 -v -timeout 300s ./test/e2e/orbit/
 
 ## gen-orbit-record: record what GitLab.com answers the requests the fifteen
 ## read-only Orbit handlers build (GraphQL, the Orbit MCP endpoint and the
 ## Orbit REST routes), and write the key tree of every answer, never a value, to
 ## docs/development/orbit-responses.json. Reads only, through a proxy on the
-## loopback interface, with GITLAB_COM_TOKEN from .env and the fixture
-## namespace $(ORBIT_FIXTURES_NAMESPACE), and refuses to record over a
+## loopback interface, with GITLAB_COM_TOKEN and the fixture namespace read
+## from the environment, then from .env, and refuses to record over a
 ## namespace the indexer has not reached. It prints every key added, dropped
 ## or changed against the record committed at HEAD (read through git, not
 ## from the file it has just rewritten) and exits 1 when the tree differs,
@@ -949,17 +898,12 @@ orbit-run-live-tests: orbit-ensure-token
 ## the call as unrecorded with GitLab's answer.
 ORBIT_RECORD_FLAGS ?=
 gen-orbit-record: orbit-ensure-token
-	@. ./.env && { \
-		echo ""; \
-		echo "=== Recording the Orbit answers from GitLab.com ==="; \
-		export GITLAB_COM_TOKEN \
-			ORBIT_FIXTURES_NAMESPACE="$(call orbit_setting,ORBIT_FIXTURES_NAMESPACE)"; \
-		go run ./cmd/gen_orbit_record/ $(ORBIT_RECORD_FLAGS); \
-	}
+	go run ./cmd/gen_orbit_record/ $(ORBIT_RECORD_FLAGS)
 
 ## orbit-graphql-documents-live: check-graphql-documents-live as the last step of
-## test-e2e-gitlab-com, introspecting gitlab.com with GITLAB_COM_TOKEN from .env
-## handed on as GITLAB_TOKEN beside GITLAB_URL=https://gitlab.com, so the run
+## test-e2e-gitlab-com, introspecting gitlab.com with GITLAB_COM_TOKEN (from the
+## environment, then from .env) handed on by cmd/orbit_fixtures exec -gitlab-com
+## as GITLAB_TOKEN beside GITLAB_URL=https://gitlab.com, so the run
 ## is made as the account Orbit is served to and names the GitLab version it
 ## judged the documents against. The schema GitLab answers does not depend on
 ## the account (an anonymous introspection of gitlab.com and one made with the
@@ -968,12 +912,7 @@ gen-orbit-record: orbit-ensure-token
 ## token only to the instance GITLAB_URL names, so a GRAPHQL_LIVE_URL pointing
 ## anywhere else is introspected without it.
 orbit-graphql-documents-live: orbit-ensure-token
-	@. ./.env && { \
-		echo ""; \
-		echo "=== Judging the GraphQL documents against gitlab.com's live schema ==="; \
-		GITLAB_URL=https://gitlab.com GITLAB_TOKEN="$$GITLAB_COM_TOKEN" \
-			go run ./cmd/audit_graphql_documents/ -live "$(GRAPHQL_LIVE_URL)"; \
-	}
+	go run ./cmd/orbit_fixtures/ exec -gitlab-com -- go run ./cmd/audit_graphql_documents/ -live "$(GRAPHQL_LIVE_URL)"
 
 ## check-orbit-record: fail when the committed Orbit response record is not one
 ## this build can read, was taken from anywhere but GitLab.com, names no Orbit
@@ -1100,7 +1039,7 @@ CONDITIONS_MODE ?= condition
 # many packages at a time.
 coverage-conditions-tree:
 	@$(call MKDIR_P,$(CONDITIONS_RECORDS))
-	@bash -o pipefail -c 'go run ./cmd/measure_conditions tree -records "$(CONDITIONS_RECORDS)" -parallel "$(CONDITIONS_PARALLEL)" -mode "$(CONDITIONS_MODE)" -commit "$$(git rev-parse HEAD)" | tee "$(CONDITIONS_RECORDS)/summary.md"'
+	@go run ./cmd/measure_conditions tree -records "$(CONDITIONS_RECORDS)" -parallel "$(CONDITIONS_PARALLEL)" -mode "$(CONDITIONS_MODE)" -summary "$(CONDITIONS_RECORDS)/summary.md"
 
 ## coverage-mutants: mutation-test PKG with gremlins, INVERT_LOGICAL on so `&&`/`||` independence is checked. The gate on a changed package is Lived 0 and Not covered 0.
 # The recipe itself is cmd/coverage_recipes. It moved out of this file when it
@@ -1285,19 +1224,14 @@ check-repeatable:
 REPRODUCE_DIR=dist/reproduce
 
 ## check-reproducible: rebuild the binaries of release TAG from the commit it tags (REF overrides) and compare each with the binary the release published, byte for byte.
-## Fetches the release's assets and verifies them against its cosign-signed checksums.txt first (scripts/fetch-release-assets.sh, which needs gh and cosign),
+## Fetches the release's assets into $(REPRODUCE_DIR)/TAG and verifies its cosign-signed checksums.txt first (cmd/reproduce_release -fetch, which needs gh and cosign),
 ## unless PUBLISHED names a directory that already holds them, which is how the reproduce job of release.yml runs it.
 ## Every release up to 3.3.0 was stamped with the abbreviated commit, which another clone may abbreviate to another length, so it also needs SHORT_COMMIT, the commit `gitlab-mcp-server --version` prints for it.
 ## A release before 3.2.0 is not covered: it publishes no THIRD_PARTY_NOTICES, which the fetch requires, and names no ELF loader, so its Linux binaries carry whichever one its build host offered.
 ##   make check-reproducible TAG=v3.3.0 SHORT_COMMIT=f8813193
 check-reproducible:
 	$(if $(TAG),,$(error usage: make check-reproducible TAG=vX.Y.Z [REF=<commit>] [PUBLISHED=<dir>] [SHORT_COMMIT=<hash>]))
-	@set -eu; published="$(PUBLISHED)"; \
-	if [ -z "$$published" ]; then \
-		published="$(REPRODUCE_DIR)/$(TAG)"; rm -rf "$$published"; \
-		bash scripts/fetch-release-assets.sh "$(patsubst v%,%,$(TAG))" "$$published"; \
-	fi; \
-	go run ./cmd/reproduce_release/ -published "$$published" -tag "$(TAG)" -ref "$(or $(REF),$(TAG))" $(if $(SHORT_COMMIT),-short-commit "$(SHORT_COMMIT)")
+	go run ./cmd/reproduce_release/ $(if $(PUBLISHED),-published "$(PUBLISHED)",-fetch "$(REPRODUCE_DIR)/$(TAG)") -tag "$(TAG)" -ref "$(or $(REF),$(TAG))" $(if $(SHORT_COMMIT),-short-commit "$(SHORT_COMMIT)")
 
 ## check-site-headers: fetch the documentation site (SITE_URL overrides its root) and judge the four security headers the OpenSSF Best Practices criterion hardened_site names.
 ## Fails, with the value to set, when one of them, each declared required in cmd/audit_site_headers/headers.go, is missing or permissive.
@@ -1858,18 +1792,17 @@ GOLANGCI_LINT_VERSION := v2.16.0
 ## check-mcpb: validate the Claude Desktop extension manifests: mcpb/manifest.json,
 ## which the universal bundle packs, and the darwin, win32 and linux manifests
 ## cmd/release_packages derives from it for the per-OS bundles (mcpb-manifest).
-## The CLI looks for the icon beside the manifest it validates, so each derived
-## one gets a copy.
+## The CLI looks for the icon beside the manifest it validates, so
+## mcpb-manifests writes each derived one with a copy of it, under
+## MCPB_MANIFESTS_DIR (dist/mcpb-manifests), overwriting those two files for
+## each platform and nothing else there.
+MCPB_MANIFESTS_DIR ?= dist/mcpb-manifests
 check-mcpb:
 	npx --yes @anthropic-ai/mcpb@$(MCPB_CLI_VERSION) validate mcpb/manifest.json
-	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
-	for platform in darwin win32 linux; do \
-		mkdir -p "$$tmp/$$platform"; \
-		cp mcpb/icon.png "$$tmp/$$platform/icon.png"; \
-		go run ./cmd/release_packages/ mcpb-manifest "$$platform" > "$$tmp/$$platform/manifest.json"; \
-		echo "$$platform manifest (cmd/release_packages mcpb-manifest):"; \
-		npx --yes @anthropic-ai/mcpb@$(MCPB_CLI_VERSION) validate "$$tmp/$$platform/manifest.json"; \
-	done
+	go run ./cmd/release_packages/ mcpb-manifests "$(MCPB_MANIFESTS_DIR)"
+	npx --yes @anthropic-ai/mcpb@$(MCPB_CLI_VERSION) validate "$(MCPB_MANIFESTS_DIR)/darwin/manifest.json"
+	npx --yes @anthropic-ai/mcpb@$(MCPB_CLI_VERSION) validate "$(MCPB_MANIFESTS_DIR)/win32/manifest.json"
+	npx --yes @anthropic-ai/mcpb@$(MCPB_CLI_VERSION) validate "$(MCPB_MANIFESTS_DIR)/linux/manifest.json"
 
 ## mcpb: build the Claude Desktop extension bundles: one per operating system
 ## (dist/gitlab-mcp-server-darwin.mcpb, -windows.mcpb and -linux.mcpb) and the
@@ -2571,9 +2504,8 @@ audit-e2e-coverage:
 ## own invocation: one -results stream belongs to one runtime, and joining
 ## the ce stream to the ee shards would credit each against the other's tests.
 e2e-coverage-record:
-	@for target in e2e-coverage-record-ce e2e-coverage-record-ee; do \
-		$(MAKE) --no-print-directory $$target || exit 1; \
-	done
+	@$(MAKE) --no-print-directory e2e-coverage-record-ce
+	@$(MAKE) --no-print-directory e2e-coverage-record-ee
 
 ## e2e-coverage-record-ce: record the unlicensed half alone, for a maintainer
 ## who ran only `make test-e2e-ce`. The write folds into the committed
@@ -2663,26 +2595,19 @@ e2e-go-coverage:
 # looks like, is refused by the merge, naming the file, rather than folded in.
 # The merge sees only the blocks, so a run of another version whose blocks
 # happen to agree is not caught: the runs are to be of this tree.
-# It is e2e_support_offline, the two packages' own tests with no GitLab, as
-# the harness tests run in CI.
+# It is -run-offline, the two packages' own tests with no GitLab, as the
+# harness tests run in CI.
 #
-# The run half is every <stem>-coverprofile.out the report directory holds, so
-# a CE run, its final pass and a licensed run fold into one figure, as
-# e2e-go-coverage folds the server's; run-docker-e2e.sh removes its own before
-# it starts, so a stale one is only ever another stem's. With none there the
-# target refuses rather than reporting the offline half alone, which is the
-# figure issue 1461 says is not the measurement.
+# The run half is every <stem>-coverprofile.out the report directory holds
+# (-online-dir), so a CE run, its final pass and a licensed run fold into one
+# figure, as e2e-go-coverage folds the server's; run-docker-e2e.sh removes its
+# own before it starts, so a stale one is only ever another stem's. With none
+# there the command refuses, before the offline tests run, rather than
+# reporting the offline half alone, which is the figure issue 1461 says is not
+# the measurement.
 e2e-support-coverage:
 	$(call MKDIR_P,$(E2E_REPORT_DIR))
-	bash -o pipefail -c 'set -eu; shopt -s nullglob; \
-	  runs=("$(E2E_REPORT_DIR)"/*-coverprofile.out); \
-	  if [ "$${#runs[@]}" -eq 0 ]; then \
-	    echo "no run profile under $(E2E_REPORT_DIR): run make test-e2e-ce or make test-e2e-ee first, which write <stem>-coverprofile.out there" >&2; \
-	    exit 1; \
-	  fi; \
-	  online=(); for run in "$${runs[@]}"; do online+=(-online "$$run"); done; \
-	  $(e2e_support_offline); \
-	  go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" "$${online[@]}" -o "$(E2E_SUPPORT_PROFILE)" $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)") $(if $(E2E_SUPPORT_WRITE_RECORD),-write-record "$(E2E_SUPPORT_WRITE_RECORD)")'
+	go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -run-offline -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" -online-dir "$(E2E_REPORT_DIR)" -o "$(E2E_SUPPORT_PROFILE)" $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)") $(if $(E2E_SUPPORT_WRITE_RECORD),-write-record "$(E2E_SUPPORT_WRITE_RECORD)")
 
 ## e2e-support-coverage-record: write $(E2E_SUPPORT_RECORD), the committed
 ## record of what the complete runs reached in the e2e support packages, from
@@ -2716,9 +2641,7 @@ e2e-support-coverage-record:
 ## record is committed it reports the offline half and holds nothing.
 check-e2e-support-coverage:
 	$(call MKDIR_P,$(E2E_REPORT_DIR))
-	bash -o pipefail -c 'set -eu; \
-	  $(e2e_support_offline); \
-	  go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" -check-record "$(E2E_SUPPORT_RECORD)" -freshness $(E2E_SUPPORT_FRESHNESS) $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)")'
+	go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -run-offline -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" -check-record "$(E2E_SUPPORT_RECORD)" -freshness $(E2E_SUPPORT_FRESHNESS) $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)")
 
 ## check-e2e-static: the push-time gate over the new e2e suite, with no
 ## GitLab: every typed action id names a catalog action, sits in a package
@@ -2894,21 +2817,12 @@ check-tenancy:
 ## for a build host that holds no history. A change that imports
 ## internal/tenancy into a file moves sections by the import alone, so its base
 ## is the parent with the same import lines added as blank imports at the same
-## positions, exported and passed as BASE_TREE. Linux only, since the
-## comparison reads ELF.
+## positions, exported and passed as BASE_TREE. Both sides are built for
+## linux/amd64 without cgo on every host (audit_tenancy -compare-base and
+## -compare-base-tree), since the comparison reads ELF.
 tenancy-code-identity:
-	@test -n "$(BASE)$(BASE_TREE)" || { echo "usage: make tenancy-code-identity BASE=<ref> (or BASE_TREE=<dir>)"; exit 2; }
-	@tmp=$$(mktemp -d) && \
-	base="$(BASE_TREE)"; \
-	if [ -z "$$base" ]; then \
-		base="$$tmp/base"; mkdir -p "$$base" && \
-		git archive -o "$$tmp/base.tar" "$(BASE)" && tar -xf "$$tmp/base.tar" -C "$$base" || { rm -rf "$$tmp"; exit 1; }; \
-	fi; \
-	echo "building ./cmd/server at $(or $(BASE),$(BASE_TREE)) and in the working tree"; \
-	( cd "$$base" && go build -trimpath -buildvcs=false -ldflags='-buildid= -s -w' -o "$$tmp/base.bin" ./cmd/server ) && \
-	go build -trimpath -buildvcs=false -ldflags='-buildid= -s -w' -o "$$tmp/head.bin" ./cmd/server && \
-	go run ./cmd/audit_tenancy/ -compare-binaries "$$tmp/base.bin" "$$tmp/head.bin"; \
-	status=$$?; rm -rf "$$tmp"; exit $$status
+	$(if $(BASE)$(BASE_TREE),,$(error usage: make tenancy-code-identity BASE=<ref> (or BASE_TREE=<dir>)))
+	go run ./cmd/audit_tenancy/ $(if $(BASE_TREE),-compare-base-tree "$(BASE_TREE)",-compare-base "$(BASE)")
 
 ## audit-gateway-chars: report served descriptions and titles violating the
 ## gateway-safe text policy (pure ASCII prose, no semicolons), across every

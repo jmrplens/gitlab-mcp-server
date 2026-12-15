@@ -27,6 +27,9 @@ type options struct {
 	// published is the directory holding a release's checksum file and its
 	// binaries.
 	published string
+	// fetch is the directory a release's assets are downloaded into and
+	// verified in before the comparison, which then reads them from there.
+	fetch string
 	// tag is the release tag the binaries are stamped with.
 	tag string
 	// ref is the commit a release is rebuilt from.
@@ -57,6 +60,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&o.dir, "dir", ".", "module root: the repository a release is cloned from with -published, the tree built as it stands with -twice")
 	flags.StringVar(&o.config, "config", ".goreleaser.yml", "GoReleaser configuration, relative to the module root (with -published, the one at the commit rebuilt)")
 	flags.StringVar(&o.published, "published", "", "directory holding a release's checksum file and binaries, as scripts/fetch-release-assets.sh leaves them")
+	flags.StringVar(&o.fetch, "fetch", "", "directory to download the release -tag names into with gh, emptied first, verifying checksums.txt with cosign before the comparison reads it")
 	flags.StringVar(&o.tag, "tag", "", "release tag the binaries are stamped with; with -twice, v followed by VERSION when empty")
 	flags.StringVar(&o.ref, "ref", "HEAD", "with -published, the commit to rebuild")
 	flags.StringVar(&o.shortCommit, "short-commit", "", "what {{.ShortCommit}} renders as; git's abbreviation of the commit when empty")
@@ -78,17 +82,30 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %s\n", toolName, problem)
 		return 2
 	}
+	if o.fetch != "" {
+		if err := fetchRelease(ctx, o.tag, o.fetch, os.Getenv, stderr); err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
+			return 1
+		}
+		o.published = o.fetch
+	}
 	return run(ctx, o, stdout, stderr)
 }
 
 // problem says what makes the options unusable together, or "" when nothing
 // does. set names the flags the command line gave.
 func (o options) problem(set map[string]bool) string {
-	if o.twice == (o.published != "") {
-		return "give exactly one of -published and -twice"
+	modes := 0
+	for _, given := range []bool{o.twice, o.published != "", o.fetch != ""} {
+		if given {
+			modes++
+		}
+	}
+	if modes != 1 {
+		return "give exactly one of -published, -fetch and -twice"
 	}
 	if !o.twice && o.tag == "" {
-		return "-published needs -tag, the tag the release's binaries were stamped as"
+		return "-published and -fetch need -tag, the tag the release's binaries were stamped as"
 	}
 	if o.twice && set["ref"] {
 		return "-ref names the commit a release is rebuilt from; -twice builds the tree -dir names as it stands"

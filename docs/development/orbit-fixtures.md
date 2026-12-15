@@ -273,8 +273,8 @@ fails (see [What the tests need](#what-the-tests-need)).
 live tests and the record. `make orbit-setup-fixtures` alone fails on a
 step left undone. Pass `ORBIT_SETUP_FLAGS=-allow-refused` to it, on the
 make command line or in the environment, to have it succeed all the same:
-make expands the variable before the recipe sources `.env`, so a value set
-only there is not used.
+it is a make variable rather than a setting the command reads, so a value
+set only in `.env` is not used.
 
 `make gen-orbit-record` needs nothing a Developer lacks. It reads the six
 Orbit routes and queries `kg-fixtures` by path. It reads neither the merge
@@ -575,7 +575,7 @@ ORBIT_FIXTURES_NAMESPACE=acme-research \
 
 The `make test-e2e-gitlab-com` target chains its sub-targets in order. The first three must succeed (in order) before the live tests run; `orbit-wait-indexer` proceeds with a warning if the indexer does not catch up in time, so the live tests are the source of truth for end-to-end readiness. The setup runs there with `-allow-refused`, so a step GitLab refuses the account for lack of permission, which it lists, does not stop the chain either ([As a Developer](#as-a-developer)). A `sequenceDiagram` is the right tool here because the five Orbit sub-targets share a single `.env`-driven state, the make process is the actor that runs them, and the diagram clarifies that `orbit-ensure-token` is a prerequisite of every other Orbit step (it is listed as a dependency of the four that follow it, even though it only appears once in the visible top-level chain).
 
-The four sub-targets that read a fixture setting (`orbit-setup-fixtures`, `orbit-wait-indexer`, `orbit-run-live-tests` and `gen-orbit-record`) take each of `ORBIT_FIXTURES_NAMESPACE`, `ORBIT_FIXTURES_GITLAB_URL`, `ORBIT_FIXTURES_MIRROR`, `ORBIT_FIXTURES_INDEXER_TIMEOUT` and `ORBIT_FIXTURES_VISIBILITY` from the make command line, then the environment, then `.env`, and only then from the Makefile's default. Each recipe sources `.env` after make has written its text, so the `orbit_setting` function of the `Makefile` writes the shell expression that makes that choice; before issue 1535 a setting `.env` alone gave was replaced by the default, and the setup, the indexer wait, the live suite and the recording all went to `jmrp-oss/orbit-fixtures` without a word. `TestOrbitTargets_FixtureSettings_CommandLineThenEnvironmentThenDotEnv` in `cmd/gen_orbit_record` renders each recipe with `make -n` and runs it against stand-ins to hold that order.
+The four sub-targets that read a fixture setting (`orbit-setup-fixtures`, `orbit-wait-indexer`, `orbit-run-live-tests` and `gen-orbit-record`) take each of `ORBIT_FIXTURES_NAMESPACE`, `ORBIT_FIXTURES_GITLAB_URL`, `ORBIT_FIXTURES_MIRROR`, `ORBIT_FIXTURES_INDEXER_TIMEOUT` and `ORBIT_FIXTURES_VISIBILITY` from the make command line, then the environment, then `.env`, and only then from the command's default. Each recipe is one `go run` line that sets none of them: make hands a variable given on its command line to the recipe in the environment, and `cmd/orbit_fixtures` and `cmd/gen_orbit_record` read the environment, then `.env`, then their defaults themselves (`orbit_fixtures exec` hands the live suite what it read). Before issue 1535 a setting `.env` alone gave was replaced by the default, and the setup, the indexer wait, the live suite and the recording all went to `jmrp-oss/orbit-fixtures` without a word. `TestOrbitTargets_FixtureSettings_ReachTheCommandAsMakeWasGivenThem` in `cmd/gen_orbit_record` runs each target with a stand-in `go` and holds that a setting reaches the command exactly when make was given it, and the commands' own tests hold the environment over `.env` over the default.
 
 ```mermaid
 sequenceDiagram

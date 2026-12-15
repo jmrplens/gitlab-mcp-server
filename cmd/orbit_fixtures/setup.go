@@ -76,7 +76,8 @@ var errRefused = errors.New("refused")
 
 // setupFromArgs reads the setup flags and the environment, and returns the
 // configuration and true, or false and the code to exit with: 0 after -h,
-// which printed the flags, and 2 for a usage error.
+// which printed the flags, and 2 for a usage error. The mirror is made with
+// -mirror-cli or ORBIT_FIXTURES_MIRROR=true, and never with -skip-mirror.
 func setupFromArgs(args []string, getenv func(string) string, stderr io.Writer) (setupConfig, int, bool) {
 	flags := flag.NewFlagSet(toolName+" setup", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -106,7 +107,7 @@ func setupFromArgs(args []string, getenv func(string) string, stderr io.Writer) 
 		gitlabURL:     gitlabURL,
 		namespace:     firstNonEmpty(getenv("ORBIT_FIXTURES_NAMESPACE"), defaultNamespace),
 		visibility:    firstNonEmpty(getenv("ORBIT_FIXTURES_VISIBILITY"), "public"),
-		mirror:        *mirror && !*skipMirror,
+		mirror:        (*mirror || getenv("ORBIT_FIXTURES_MIRROR") == "true") && !*skipMirror,
 		fixtures:      filepath.Join(*root, filepath.FromSlash(fixturesDir)),
 		api:           gitlabAPI{root: gitlabURL + "/api/v4", token: token, client: httpClient()},
 		git:           runGit,

@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -100,8 +101,19 @@ func runMain(args []string, stdout, stderr io.Writer) int {
 	}, stderr)
 	compare := cmd.Flags.Bool("compare-binaries", false,
 		"compare two ELF binaries given as arguments: every allocated section but .gopclntab must be byte-identical")
+	base := cmd.Flags.String("compare-base", "",
+		"build ./cmd/server at this commit, exported with git archive, and in the working tree, and compare the two as -compare-binaries does")
+	baseTree := cmd.Flags.String("compare-base-tree", "",
+		"as -compare-base, with the base a tree exported already, for a build host that holds no history")
 	if code, goOn := cmd.Parse(args); !goOn {
 		return code
+	}
+	if *base != "" || *baseTree != "" {
+		if *base != "" && *baseTree != "" || *compare || cmd.Flags.NArg() > 0 {
+			fmt.Fprintf(stderr, "%s: give one of -compare-base and -compare-base-tree, with no -compare-binaries and no arguments\n", toolName)
+			return 2
+		}
+		return runIdentity(context.Background(), cmd.Dir, *base, *baseTree, stdout, stderr)
 	}
 	if *compare {
 		return runCompare(cmd.Flags.Args(), stdout, stderr)

@@ -9,10 +9,10 @@
 // it stamps the sources a complete run measures, which the record asks of
 // every run profile it takes.
 //
-//	merge_coverage -packages <list> -offline <profile> [-offline <profile>]...
-//	               -online <profile> [-online <profile>]... [-o <merged profile>]
-//	               [-write-record <record>] [-summary <markdown file>]
-//	merge_coverage -packages <list> -offline <profile> [-offline <profile>]...
+//	merge_coverage -packages <list> [-run-offline] -offline <profile> [-offline <profile>]...
+//	               -online <profile> [-online <profile>]... [-online-dir <dir>]
+//	               [-o <merged profile>] [-write-record <record>] [-summary <markdown file>]
+//	merge_coverage -packages <list> [-run-offline] -offline <profile> [-offline <profile>]...
 //	               -check-record <record> [-freshness checked|deferred]
 //	               [-summary <markdown file>]
 //	merge_coverage -packages <list> -stamp <file>
@@ -143,8 +143,18 @@
 // record was asked of is not stamped by a complete run of the packages'
 // sources the tree holds, a package could not be measured or stamped, the
 // report could not be printed, a file could not be written or the gate
-// failed, and 2 for a command line it cannot use. make e2e-support-coverage
-// runs the offline half and this command over the profiles the complete runs
-// left, make e2e-support-coverage-record does the same and writes the record,
-// and make check-e2e-support-coverage is the gate.
+// failed, and 2 for a command line it cannot use.
+//
+// # The Make targets
+//
+// -run-offline runs the packages' own tests first, writing the one -offline
+// profile, with the model evaluation's switches and the on-demand sweep's
+// settings set empty so that neither a paid run nor a sweep joins the
+// offline half; a failing test fails the command. -online-dir takes every
+// <stem>-coverprofile.out a directory holds as an -online profile, and
+// refuses a directory with none. With both, each target is one command
+// line any shell runs: make e2e-support-coverage merges the offline half with
+// the profiles the complete runs left in the report directory, make
+// e2e-support-coverage-record does the same and writes the record, and make
+// check-e2e-support-coverage is the gate.
 package main

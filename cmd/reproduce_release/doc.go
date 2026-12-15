@@ -83,9 +83,17 @@
 //	go run ./cmd/reproduce_release/ -published dist/reproduce/v3.3.0 -tag v3.3.0 -ref v3.3.0 -short-commit f8813193
 //	go run ./cmd/reproduce_release/ -twice
 //
-// make check-reproducible TAG=vX.Y.Z fetches and verifies a release's assets
-// with scripts/fetch-release-assets.sh first; make check-repeatable is the
-// second form.
+//	go run ./cmd/reproduce_release/ -fetch dist/reproduce/vX.Y.Z -tag vX.Y.Z -ref vX.Y.Z
+//
+// -fetch downloads the release's binaries, its notices and its checksum file
+// with gh into the directory it names, emptied first, and verifies the
+// checksum file with cosign against the release workflow's signature at the
+// tag before the comparison reads the directory as -published, as
+// scripts/fetch-release-assets.sh does for the jobs that package a release.
+// The repository is REPO, then GITHUB_REPOSITORY, then
+// jmrplens/gitlab-mcp-server. make check-reproducible TAG=vX.Y.Z runs that
+// form unless PUBLISHED names a directory already verified; make
+// check-repeatable is -twice.
 //
 // # Exit codes
 //

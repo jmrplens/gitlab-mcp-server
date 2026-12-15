@@ -202,9 +202,13 @@
 // -compare-binaries A B is the other half of a change that moves a value into
 // the register: it reads two ELF binaries and exits non-zero unless every
 // allocated section but the line table, .gopclntab, is byte-identical.
-// `make tenancy-code-identity BASE=<ref>` builds the server at the ref and in
-// the working tree and runs the comparison, and BASE_TREE=<dir> names an
-// exported tree instead.
+// -compare-base <ref> does the whole of it: it exports the ref with git
+// archive into a temporary directory, builds ./cmd/server there and in the
+// working tree for linux/amd64 without cgo, with -trimpath, no VCS stamp and
+// no build ID, whatever the host, and compares the two binaries.
+// -compare-base-tree <dir> builds an exported tree instead of a ref.
+// `make tenancy-code-identity BASE=<ref>` runs the first and BASE_TREE=<dir>
+// the second, so the target needs no shell.
 //
 // Which base the change is compared against is the whole of the proof. A
 // change that inserts no line into the server's source and gives the register
@@ -235,4 +239,6 @@
 //	go run ./cmd/audit_tenancy/ -check             # fail on a finding (CI gate)
 //	go run ./cmd/audit_tenancy/ -v                 # also list what the exemption table answered
 //	go run ./cmd/audit_tenancy/ -compare-binaries A B
+//	go run ./cmd/audit_tenancy/ -compare-base origin/main
+//	go run ./cmd/audit_tenancy/ -compare-base-tree /tmp/base
 package main

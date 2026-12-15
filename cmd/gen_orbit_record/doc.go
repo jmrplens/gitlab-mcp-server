@@ -27,6 +27,11 @@
 // root only. See
 // [github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/orbitrecord].
 //
+// GITLAB_COM_TOKEN and ORBIT_FIXTURES_NAMESPACE are read from the environment
+// and then from .env in the working directory, so make gen-orbit-record runs
+// the command as one line from any shell (issue 2040); a .env that cannot be
+// parsed stops the command before anything else, without showing the file.
+//
 // Recording needs GITLAB_COM_TOKEN and the network, and every request it makes
 // of GitLab.com is a read, so it is run by hand or by make test-e2e-gitlab-com
 // and never gates. It refuses to record over a fixture namespace the indexer

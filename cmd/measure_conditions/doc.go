@@ -23,7 +23,7 @@
 //	measure_conditions plan -packages <list> -systems <list> -gate <gate> [-mode <mode>] [-tree]
 //	measure_conditions measure -packages <list> -system <runner> -records <dir>
 //	measure_conditions summarize -plan <json> -records <dir> -gate <gate> [-mode <mode>] -commit <sha>
-//	measure_conditions tree -records <dir> -commit <sha> [-gate <gate>] [-mode <mode>] [-parallel <n>]
+//	measure_conditions tree -records <dir> [-commit <sha>] [-gate <gate>] [-mode <mode>] [-parallel <n>] [-summary <file>]
 //
 // The mode is the GOBCO_MODE the recipe runs gobco in, condition when it is
 // not given: condition is gobco's default, which counts every atomic
@@ -79,7 +79,9 @@
 // the figure docs/development/testing/README.md records is taken again
 // without a dispatch (`make coverage-conditions-tree`): it lists the tree,
 // measures every package, -parallel at a time, into -records, and writes the
-// summary to stdout, its system named local.
+// summary to stdout, its system named local, and to the file -summary names.
+// The summary names -commit, or, when it is not given, the commit git says
+// HEAD is in -dir.
 //
 // It is a measurement, not a gate, and no figure fails it. The recipe's exit
 // status is read for one thing only, whether a measurement was taken: 0 when
