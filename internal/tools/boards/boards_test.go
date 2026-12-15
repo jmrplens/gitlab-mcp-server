@@ -1857,39 +1857,39 @@ func TestConvertBoardList_NilSubObjects(t *testing.T) {
 	}
 }
 
-// TestListBoards_OrderBySort verifies order_by/sort params are forwarded.
-func TestListBoards_OrderBySort(t *testing.T) {
+// TestListBoards_SendsNoOrdering verifies no order_by or sort is sent, since
+// GET /projects/:id/boards declares neither (issue 1670).
+func TestListBoards_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "created_at" || q.Get("sort") != "desc" {
-			t.Errorf("missing ordering params: %v", q)
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("unexpected ordering params: %v", q)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+covBoardMinimalJSON+`]`,
 			testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
 	}))
 	_, err := ListBoards(context.Background(), client, ListBoardsInput{
 		ProjectID: "10",
-		OrderBy:   "created_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 }
 
-// TestListBoardLists_OrderBySort verifies order_by/sort and the page and
-// per_page params reach the lists endpoint.
-func TestListBoardLists_OrderBySort(t *testing.T) {
+// TestListBoardLists_Pagination_SendsNoOrdering verifies the page and
+// per_page params reach the lists endpoint and no order_by or sort does,
+// since the route declares neither (issue 1670).
+func TestListBoardLists_Pagination_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" || q.Get("sort") != "asc" || q.Get("page") != "2" || q.Get("per_page") != "5" {
-			t.Errorf("missing order or page params: %v", q)
+		if q.Has("order_by") || q.Has("sort") || q.Get("page") != "2" || q.Get("per_page") != "5" {
+			t.Errorf("unexpected order or page params: %v", q)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, boardListsArrayJSON,
 			testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "6", TotalPages: "2"})
 	}))
 	_, err := ListBoardLists(context.Background(), client, ListBoardListsInput{
-		ProjectID: "10", BoardID: 1, OrderBy: "id", Sort: "asc", Page: 2, PerPage: 5,
+		ProjectID: "10", BoardID: 1, Page: 2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

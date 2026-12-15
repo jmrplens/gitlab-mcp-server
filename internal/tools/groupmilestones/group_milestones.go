@@ -36,7 +36,6 @@ type ListInput struct {
 	ContainingDate          string               `json:"containing_date,omitempty"      jsonschema:"Return milestones containing this date (YYYY-MM-DD)"`
 	StartDate               string               `json:"start_date,omitempty"           jsonschema:"Return milestones with a start date on or after this date (YYYY-MM-DD)"`
 	EndDate                 string               `json:"end_date,omitempty"             jsonschema:"Return milestones with a due date on or before this date (YYYY-MM-DD)"`
-	OrderBy                 string               `json:"order_by,omitempty"             jsonschema:"Order results by field (e.g. created_at, updated_at, due_date, title)"`
 	Sort                    string               `json:"sort,omitempty"                 jsonschema:"Sort direction (asc, desc)"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups"`
 	toolutil.PaginationInput
@@ -78,8 +77,6 @@ type DeleteInput struct {
 type GetIssuesInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id"       jsonschema:"Group ID or URL-encoded path,required"`
 	MilestoneIID int64                `json:"milestone_iid"  jsonschema:"Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs,required"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Order results by field (e.g. created_at, updated_at)"`
-	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -87,8 +84,6 @@ type GetIssuesInput struct {
 type GetMergeRequestsInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id"       jsonschema:"Group ID or URL-encoded path,required"`
 	MilestoneIID int64                `json:"milestone_iid"  jsonschema:"Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs,required"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Order results by field (e.g. created_at, updated_at)"`
-	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -317,13 +312,10 @@ func applyListDates(opts *gl.ListGroupMilestonesOptions, input ListInput) error 
 	return nil
 }
 
-// applyListPagination applies offset pagination and ordering. OrderBy
-// and Sort are applied after ApplyListOptions so explicit values win.
+// applyListPagination applies offset pagination and the sort, after
+// ApplyListOptions so an explicit value wins.
 func applyListPagination(opts *gl.ListGroupMilestonesOptions, input ListInput) {
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
@@ -470,12 +462,6 @@ func GetIssues(ctx context.Context, client *gitlabclient.Client, input GetIssues
 
 	opts := &gl.GetGroupMilestoneIssuesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	issues, resp, err := client.GL().GroupMilestones.GetGroupMilestoneIssues(string(input.GroupID), globalID, opts, gl.WithContext(ctx))
@@ -533,12 +519,6 @@ func GetMergeRequests(ctx context.Context, client *gitlabclient.Client, input Ge
 
 	opts := &gl.GetGroupMilestoneMergeRequestsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().GroupMilestones.GetGroupMilestoneMergeRequests(string(input.GroupID), globalID, opts, gl.WithContext(ctx))

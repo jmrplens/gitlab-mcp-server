@@ -286,8 +286,6 @@ type SAMLUsersListInput struct {
 	Blocked       *bool  `json:"blocked,omitempty" jsonschema:"Limit to blocked users only"`
 	CreatedAfter  string `json:"created_after,omitempty" jsonschema:"Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
 	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)"`
-	OrderBy       string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, name, username, created_at)"`
-	Sort          string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -298,12 +296,6 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 	}
 	opts := &gl.ListSAMLUsersOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}

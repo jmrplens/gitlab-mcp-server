@@ -3640,8 +3640,9 @@ func TestListProjects_AuditFilters(t *testing.T) {
 	}
 }
 
-// TestMembersList_AuditFilters verifies query/user_ids/show_seat_info/order_by/
-// sort/keyset reach the members request.
+// TestMembersList_AuditFilters verifies user_ids and show_seat_info reach the
+// members request, and no order_by or sort does, since GET /groups/:id/members
+// declares neither (issue 1670).
 func TestMembersList_AuditFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != pathGroupMembers {
@@ -3649,8 +3650,8 @@ func TestMembersList_AuditFilters(t *testing.T) {
 			return
 		}
 		q := r.URL.Query()
-		if q.Get("order_by") != "access_level" || q.Get("sort") != "desc" || q.Get("show_seat_info") != "true" {
-			t.Errorf("order_by/sort/show_seat_info missing: %s", r.URL.RawQuery)
+		if q.Has("order_by") || q.Has("sort") || q.Get("show_seat_info") != "true" {
+			t.Errorf("want show_seat_info and no order_by or sort: %s", r.URL.RawQuery)
 		}
 		if !strings.Contains(r.URL.RawQuery, "user_ids") {
 			t.Errorf("user_ids missing: %s", r.URL.RawQuery)
@@ -3661,8 +3662,6 @@ func TestMembersList_AuditFilters(t *testing.T) {
 	seat := true
 	_, err := MembersList(context.Background(), client, MembersListInput{
 		GroupID:      "99",
-		OrderBy:      "access_level",
-		Sort:         "desc",
 		ShowSeatInfo: &seat,
 		UserIDs:      []int64{10, 11},
 	})
@@ -3671,8 +3670,9 @@ func TestMembersList_AuditFilters(t *testing.T) {
 	}
 }
 
-// TestGet_AuditParams verifies with_custom_attributes/with_projects/order_by/
-// sort/keyset reach the single-group request.
+// TestGet_AuditParams verifies with_custom_attributes and with_projects reach
+// the single-group request, and no order_by or sort does, since GET
+// /groups/:id declares neither (issue 1670).
 func TestGet_AuditParams(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != pathGroup99 {
@@ -3683,8 +3683,8 @@ func TestGet_AuditParams(t *testing.T) {
 		if q.Get("with_custom_attributes") != "true" || q.Get("with_projects") != "true" {
 			t.Errorf("with_* params missing: %s", r.URL.RawQuery)
 		}
-		if q.Get("order_by") != "name" || q.Get("sort") != "asc" {
-			t.Errorf("order_by/sort missing: %s", r.URL.RawQuery)
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("want no order_by or sort: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, groupDetailJSON)
 	}))
@@ -3693,23 +3693,22 @@ func TestGet_AuditParams(t *testing.T) {
 		GroupID:              "99",
 		WithCustomAttributes: true,
 		WithProjects:         new(true),
-		OrderBy:              "name",
-		Sort:                 "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtGroupGetErr, err)
 	}
 }
 
-// TestInvitedAndTransferLocations_OrderSort verifies order_by/sort reach the
-// invited-groups and transfer-locations requests.
-func TestInvitedAndTransferLocations_OrderSort(t *testing.T) {
+// TestInvitedAndTransferLocations_SendNoOrdering verifies no order_by or sort
+// reaches the invited-groups and transfer-locations requests, since neither
+// route declares them (issue 1670).
+func TestInvitedAndTransferLocations_SendNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v4/groups/99/invited_groups", "/api/v4/groups/99/transfer_locations":
 			q := r.URL.Query()
-			if q.Get("order_by") != "name" || q.Get("sort") != "desc" {
-				t.Errorf("order_by/sort missing on %s: %s", r.URL.Path, r.URL.RawQuery)
+			if q.Has("order_by") || q.Has("sort") {
+				t.Errorf("order_by or sort sent on %s: %s", r.URL.Path, r.URL.RawQuery)
 			}
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
 		default:
@@ -3717,10 +3716,10 @@ func TestInvitedAndTransferLocations_OrderSort(t *testing.T) {
 		}
 	}))
 
-	if _, err := InvitedList(context.Background(), client, InvitedListInput{GroupID: "99", OrderBy: "name", Sort: "desc"}); err != nil {
+	if _, err := InvitedList(context.Background(), client, InvitedListInput{GroupID: "99"}); err != nil {
 		t.Fatalf("InvitedList() unexpected error: %v", err)
 	}
-	if _, err := TransferLocationsList(context.Background(), client, TransferLocationsListInput{GroupID: "99", OrderBy: "name", Sort: "desc"}); err != nil {
+	if _, err := TransferLocationsList(context.Background(), client, TransferLocationsListInput{GroupID: "99"}); err != nil {
 		t.Fatalf("TransferLocationsList() unexpected error: %v", err)
 	}
 }

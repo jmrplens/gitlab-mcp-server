@@ -884,9 +884,11 @@ func TestList_AllFilterParams(t *testing.T) {
 				"include_parent_milestones": "true",
 				"start_date":                "2026-01-01",
 				"end_date":                  "2026-12-31",
-				"order_by":                  "due_date",
 				"sort":                      "asc",
 			})
+			if got := r.URL.Query().Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
+			}
 			testutil.RespondJSON(w, http.StatusOK, `[`+milestoneJSON+`]`)
 			return
 		}
@@ -905,7 +907,6 @@ func TestList_AllFilterParams(t *testing.T) {
 		ContainingDate:          "2026-06-15",
 		StartDate:               testDateStart,
 		EndDate:                 "2026-12-31",
-		OrderBy:                 "due_date",
 		Sort:                    "asc",
 	})
 	if err != nil {
@@ -1203,11 +1204,11 @@ func TestGetIssues_WithPagination(t *testing.T) {
 		}
 		if r.Method == http.MethodGet && r.URL.Path == pathMilestone1+"/issues" {
 			q := r.URL.Query()
-			if q.Get("order_by") != "created_at" {
-				t.Errorf("expected order_by=created_at, got %q", q.Get("order_by"))
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("expected sort=desc, got %q", q.Get("sort"))
+			if got := q.Get("sort"); got != "" {
+				t.Errorf("sort = %q, want none: the route declares no sort", got)
 			}
 			testutil.RespondJSONWithPagination(w, http.StatusOK,
 				`[{"id":100,"iid":5,"title":"Bug","state":"opened","web_url":"https://example.com/issues/5","created_at":"2026-01-10T00:00:00Z"},{"id":101,"iid":6,"title":"Feature","state":"closed","created_at":"2026-01-11T00:00:00Z"}]`,
@@ -1219,8 +1220,6 @@ func TestGetIssues_WithPagination(t *testing.T) {
 	out, err := GetIssues(context.Background(), client, GetIssuesInput{
 		GroupID:      "10",
 		MilestoneIID: 1,
-		OrderBy:      "created_at",
-		Sort:         "desc",
 		Page:         1, PerPage: 20,
 	})
 	if err != nil {
@@ -1292,11 +1291,11 @@ func TestGetMergeRequests_WithPagination(t *testing.T) {
 		}
 		if r.Method == http.MethodGet && r.URL.Path == pathMilestone1+"/merge_requests" {
 			q := r.URL.Query()
-			if q.Get("order_by") != "updated_at" {
-				t.Errorf("expected order_by=updated_at, got %q", q.Get("order_by"))
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
-			if q.Get("sort") != "asc" {
-				t.Errorf("expected sort=asc, got %q", q.Get("sort"))
+			if got := q.Get("sort"); got != "" {
+				t.Errorf("sort = %q, want none: the route declares no sort", got)
 			}
 			testutil.RespondJSONWithPagination(w, http.StatusOK,
 				`[{"id":200,"iid":10,"title":"MR 1","state":"merged","source_branch":"feat","target_branch":"main","web_url":"https://example.com/mr/10","created_at":"2026-02-01T00:00:00Z"},{"id":201,"iid":11,"title":"MR 2","state":"opened","source_branch":"fix","target_branch":"main","created_at":"2026-02-02T00:00:00Z"}]`,
@@ -1308,8 +1307,6 @@ func TestGetMergeRequests_WithPagination(t *testing.T) {
 	out, err := GetMergeRequests(context.Background(), client, GetMergeRequestsInput{
 		GroupID:      "10",
 		MilestoneIID: 1,
-		OrderBy:      "updated_at",
-		Sort:         "asc",
 		Page:         1, PerPage: 20,
 	})
 	if err != nil {

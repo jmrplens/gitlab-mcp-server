@@ -19,11 +19,10 @@ const groupEpicBoardHint = "verify group_id; epic boards require Premium/Ultimat
 
 // ListInput defines parameters for listing group epic boards. It mirrors
 // gl.ListGroupEpicBoardsOptions (which embeds gl.ListOptions), exposing the
-// offset pagination and ordering controls of that options struct.
+// offset pagination of that options struct; the route declares no order_by
+// or sort (issue 1670).
 type ListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column by which to order results"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -163,12 +162,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	opts := &gl.ListGroupEpicBoardsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	path := fmt.Sprintf("groups/%s/epic_boards", gl.PathEscape(string(input.GroupID)))
 	boards, resp, err := rawListBoards(ctx, client, path, opts)
 	if err != nil {

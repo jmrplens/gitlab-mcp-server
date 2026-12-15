@@ -526,9 +526,10 @@ var mrDiffListArguments = append([]listArgument{
 
 // TestKeysetPagination_ProjectLabelList_PagesByOffsetAlone holds a list GitLab
 // pages by offset alone, a project's labels, to the pagination it serves:
-// pagination and page_token are refused before any request, and the three
-// labels of a project created for the scenario are read one a page by page
-// number, none of the pages naming a next_page_token.
+// pagination and page_token are refused before any request, and so are
+// order_by and sort, which the route does not declare (issue 1670), and the
+// three labels of a project created for the scenario are read one a page by
+// page number, none of the pages naming a next_page_token.
 func TestKeysetPagination_ProjectLabelList_PagesByOffsetAlone(t *testing.T) {
 	e := harness.New(t)
 
@@ -548,6 +549,10 @@ func TestKeysetPagination_ProjectLabelList_PagesByOffsetAlone(t *testing.T) {
 		params := map[string]any{"project_id": w.project.IDParam()}
 
 		refuseListArguments(e, s, surface, actionProjectLabelList, params, offsetListKeysetArguments)
+		refuseListArguments(e, s, surface, actionProjectLabelList, params, []listArgument{
+			{name: "order_by", value: "name"},
+			{name: "sort", value: "asc"},
+		})
 		got := followOffset(e, s, actionProjectLabelList, params, func(out labels.ListOutput) ([]string, toolutil.PaginationOutput) {
 			names := make([]string, 0, len(out.Labels))
 			for _, label := range out.Labels {

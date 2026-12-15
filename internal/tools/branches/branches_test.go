@@ -2199,8 +2199,9 @@ func TestProtectedUpdate_SerializesAllOptions(t *testing.T) {
 	}
 }
 
-// TestBranchList_KeysetAndOrdering verifies that regex, order_by, sort, and
-// keyset pagination parameters are forwarded as query parameters to GitLab.
+// TestBranchList_KeysetAndOrdering verifies that regex, sort, and keyset
+// pagination parameters are forwarded as query parameters to GitLab, and that
+// no order_by is, since the route declares none (issue 1670).
 func TestBranchList_KeysetAndOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2216,14 +2217,16 @@ func TestBranchList_KeysetAndOrdering(t *testing.T) {
 		ProjectID:  "42",
 		Search:     "feat",
 		Regex:      "^feat",
-		OrderBy:    "updated",
 		Sort:       "desc",
 		Pagination: "keyset", PageToken: "tok",
 	})
 	if err != nil {
 		t.Fatalf(fmtBranchListErr, err)
 	}
-	for _, want := range []string{"search=feat", "regex=", "order_by=updated", "sort=desc", "pagination=keyset", "page_token=tok"} {
+	if strings.Contains(gotQuery, "order_by=") {
+		t.Errorf("query carries order_by, which GET /projects/:id/repository/branches does not declare: %s", gotQuery)
+	}
+	for _, want := range []string{"search=feat", "regex=", "sort=desc", "pagination=keyset", "page_token=tok"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query missing %q: %s", want, gotQuery)
@@ -2232,9 +2235,10 @@ func TestBranchList_KeysetAndOrdering(t *testing.T) {
 	}
 }
 
-// TestProtectedList_SearchAndOrdering verifies that search, order_by and sort
-// are forwarded for the protected-branches list.
-func TestProtectedList_SearchAndOrdering(t *testing.T) {
+// TestProtectedList_Search_SendsNoOrdering verifies that search is forwarded
+// for the protected-branches list and no order_by or sort is, since the route
+// declares neither (issue 1670).
+func TestProtectedList_Search_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathProtectedBranches {
@@ -2248,13 +2252,14 @@ func TestProtectedList_SearchAndOrdering(t *testing.T) {
 	_, err := ProtectedList(context.Background(), client, ProtectedListInput{
 		ProjectID: "42",
 		Search:    "main",
-		OrderBy:   "name",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtProtBranchListErr, err)
 	}
-	for _, want := range []string{"search=main", "order_by=name", "sort=asc"} {
+	if strings.Contains(gotQuery, "order_by=") || strings.Contains(gotQuery, "sort=") {
+		t.Errorf("query carries order_by or sort, which GET /projects/:id/protected_branches does not declare: %s", gotQuery)
+	}
+	for _, want := range []string{"search=main"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query missing %q: %s", want, gotQuery)

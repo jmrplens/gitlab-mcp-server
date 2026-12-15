@@ -164,8 +164,8 @@ func billableMemberReadSpec(name string, route toolutil.ActionRoute, individualT
 // without the override toolutil.canonicalParamEnums injects the REST-wide
 // [asc, desc] pair, which this endpoint accepts none of: the server would then
 // refuse every value GitLab documents while advertising two it rejects. The
-// sibling memberships action is left alone because its sort really is the
-// plain direction pair.
+// sibling memberships action needs none, since its route declares no sort
+// (issue 1670).
 //
 // GitLab API docs: https://docs.gitlab.com/api/members/#list-all-billable-members-of-a-group
 func billableMembersListSpec(client *gitlabclient.Client) toolutil.ActionSpec {

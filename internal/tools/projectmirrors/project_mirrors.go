@@ -43,8 +43,6 @@ var credentialedURLPattern = regexp.MustCompile(`(?i)\b([a-z][a-z0-9+.-]*://)([^
 // ListInput holds parameters for listing project mirrors.
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc."`
 	toolutil.PaginationInput
 }
 
@@ -165,12 +163,6 @@ func List(ctx context.Context, client *gitlabclient.Client, in ListInput) (ListO
 	}
 	opts := &gl.ListProjectMirrorOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	mirrors, resp, err := client.GL().ProjectMirrors.ListProjectMirror(string(in.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {

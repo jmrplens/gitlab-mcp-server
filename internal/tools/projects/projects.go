@@ -1377,19 +1377,6 @@ func (input ListInput) toFilter() userProjectFilter {
 // user and fork lists that take the same filters do not pair them.
 var errUpdatedFilterOrder = errors.New("updated_after and updated_before need order_by=updated_at, which GitLab pairs with them on this list and answers any other order, its default created_at included, with 400")
 
-// applyListOrder sets the order_by column and the sort direction on a
-// gl.ListOptions, leaving unset values untouched, for the project lists whose
-// options carry them only through the embedded ListOptions (users, groups,
-// starrers, invited groups, hooks). GitLab pages those lists by offset alone.
-func applyListOrder(opts *gl.ListOptions, orderBy, sort string) {
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // List retrieves a paginated list of GitLab projects.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
@@ -2443,8 +2430,6 @@ func hookOutputFromAPI(h *projectHookAPI) HookOutput {
 // ListHooksInput defines parameters for listing project webhooks.
 type ListHooksInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -2465,7 +2450,6 @@ func ListHooks(ctx context.Context, client *gitlabclient.Client, input ListHooks
 	}
 	opts := &gl.ListProjectHooksOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyListOrder(&opts.ListOptions, input.OrderBy, input.Sort)
 	hooks, resp, err := doProjectRequest[[]projectHookAPI](ctx, client, http.MethodGet, projectHooksPath(string(input.ProjectID)), opts)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
@@ -2897,8 +2881,6 @@ func projectUserOutputFromGL(u *gl.ProjectUser, extra toolutil.UserBasicExtra) P
 type ListProjectUsersInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Search by name or username"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -2919,7 +2901,6 @@ func ListProjectUsers(ctx context.Context, client *gitlabclient.Client, input Li
 		opts.Search = new(input.Search)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyListOrder(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	users, resp, err := client.GL().Projects.ListProjectsUsers(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -2974,8 +2955,6 @@ type ListProjectGroupsInput struct {
 	SharedVisibleOnly    *bool                `json:"shared_visible_only,omitempty" jsonschema:"Only show shared groups visible to the current user"`
 	SkipGroups           []int64              `json:"skip_groups,omitempty"         jsonschema:"Array of group IDs to exclude"`
 	SharedMinAccessLevel int                  `json:"shared_min_access_level,omitempty" jsonschema:"Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
-	OrderBy              string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort                 string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -3009,7 +2988,6 @@ func ListProjectGroups(ctx context.Context, client *gitlabclient.Client, input L
 		opts.SharedMinAccessLevel = new(gl.AccessLevelValue(input.SharedMinAccessLevel))
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyListOrder(&opts.ListOptions, input.OrderBy, input.Sort)
 	groups, resp, err := client.GL().Projects.ListProjectsGroups(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListProjectGroupsOutput{}, toolutil.WrapErrWithStatusHint("projectListGroups", err, http.StatusNotFound,
@@ -3039,8 +3017,6 @@ type StarrerOutput struct {
 type ListProjectStarrersInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Search by name or username"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -3061,7 +3037,6 @@ func ListProjectStarrers(ctx context.Context, client *gitlabclient.Client, input
 		opts.Search = new(input.Search)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyListOrder(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	starrers, resp, err := client.GL().Projects.ListProjectStarrers(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -3211,8 +3186,6 @@ type ListInvitedGroupsInput struct {
 	MinAccessLevel       int                  `json:"min_access_level,omitempty" jsonschema:"Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
 	Relation             []string             `json:"relation,omitempty"            jsonschema:"Filter by group relation to the project (e.g. direct, inherited)"`
 	WithCustomAttributes *bool                `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response (admin only)"`
-	OrderBy              string               `json:"order_by,omitempty"            jsonschema:"Column to order results by"`
-	Sort                 string               `json:"sort,omitempty"                jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -3235,7 +3208,6 @@ func ListInvitedGroups(ctx context.Context, client *gitlabclient.Client, input L
 		opts.WithCustomAttributes = input.WithCustomAttributes
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyListOrder(&opts.ListOptions, input.OrderBy, input.Sort)
 	groups, resp, err := client.GL().Projects.ListProjectsInvitedGroups(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListProjectGroupsOutput{}, toolutil.WrapErrWithStatusHint("projectListInvitedGroups", err, http.StatusNotFound,

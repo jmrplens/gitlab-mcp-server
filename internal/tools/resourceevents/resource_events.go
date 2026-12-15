@@ -57,8 +57,6 @@ type GetMRLabelEventInput struct {
 type ListGroupEpicLabelEventsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	EpicID  int64                `json:"epic_id" jsonschema:"Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -301,7 +299,7 @@ func ListGroupEpicLabelEvents(ctx context.Context, client *gitlabclient.Client, 
 		return ListLabelEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_list_group_epic_label_events", "epic_id")
 	}
 	opts := &gl.ListLabelEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListGroupEpicLabelEvents(string(input.GroupID), input.EpicID, opts, gl.WithContext(ctx))
 	if err != nil {

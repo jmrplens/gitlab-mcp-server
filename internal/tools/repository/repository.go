@@ -27,8 +27,6 @@ type TreeInput struct {
 	Ref            string               `json:"ref,omitempty"       jsonschema:"Branch name, tag, or commit SHA (default: default branch)"`
 	Recursive      bool                 `json:"recursive,omitempty" jsonschema:"List files recursively through subdirectories. Cannot be combined with with_last_commit"`
 	WithLastCommit bool                 `json:"with_last_commit,omitempty" jsonschema:"Include, as last_commit, the most recent commit that changed each entry (GitLab 19.3 or later, and an older instance ignores it). Cannot be combined with recursive"`
-	OrderBy        string               `json:"order_by,omitempty"  jsonschema:"Column to order keyset-paginated results by: 'id', 'name', 'path', or 'type' (only used with pagination='keyset')"`
-	Sort           string               `json:"sort,omitempty"      jsonschema:"Sort direction for keyset pagination: 'asc' or 'desc' (only used with pagination='keyset')"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -125,12 +123,6 @@ func Tree(ctx context.Context, client *gitlabclient.Client, input TreeInput) (Tr
 	}
 	if input.WithLastCommit {
 		opts.WithLastCommit = new(true)
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 

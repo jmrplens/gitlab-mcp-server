@@ -1279,17 +1279,18 @@ func TestReleaseLinkCreateBatch_DirectAssetPathAndFilePath(t *testing.T) {
 	}
 }
 
-// TestReleaseLinkList_KeysetAndOrdering verifies that List forwards keyset
-// pagination, page_token, order_by, and sort query parameters.
-func TestReleaseLinkList_KeysetAndOrdering(t *testing.T) {
+// TestReleaseLinkList_SendsNoOrdering verifies that List sends no order_by or
+// sort, which GET /projects/:id/releases/:tag_name/assets/links does not
+// declare (issue 1670).
+func TestReleaseLinkList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathReleaseLinks {
 			q := r.URL.Query()
-			if got := q.Get("order_by"); got != "created_at" {
-				t.Errorf("order_by = %q, want created_at", got)
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
-			if got := q.Get("sort"); got != "desc" {
-				t.Errorf("sort = %q, want desc", got)
+			if got := q.Get("sort"); got != "" {
+				t.Errorf("sort = %q, want none: the route declares no sort", got)
 			}
 			testutil.RespondJSON(w, http.StatusOK, `[{"id":10,"name":"Binary","url":"https://example.com/bin","link_type":"package"}]`)
 			return
@@ -1300,8 +1301,6 @@ func TestReleaseLinkList_KeysetAndOrdering(t *testing.T) {
 	out, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
 		TagName:   testTagV120,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)

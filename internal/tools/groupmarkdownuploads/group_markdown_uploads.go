@@ -108,8 +108,6 @@ func Upload(ctx context.Context, req *mcp.CallToolRequest, client *gitlabclient.
 // the group uploads list by offset alone.
 type ListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"The ID or URL-encoded path of the group,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -162,12 +160,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (*L
 	}
 	opts := &gl.ListMarkdownUploadsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	uploads, resp, err := client.GL().GroupMarkdownUploads.ListGroupMarkdownUploads(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return nil, toolutil.WrapErrWithStatusHint("gitlab_list_group_markdown_uploads", err, http.StatusNotFound,

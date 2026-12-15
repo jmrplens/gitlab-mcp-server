@@ -45,13 +45,12 @@ type ListAllDomainsInput struct {
 }
 
 // ListDomainsInput defines parameters for listing Pages domains for a project.
-// It supports offset pagination plus the order_by/sort of
-// [gl.ListPagesDomainsOptions]; its keyset fields are not offered, since
-// GitLab pages this list by offset alone.
+// It supports the offset pagination of [gl.ListPagesDomainsOptions]; its
+// order_by and sort are not offered, since the route declares neither (issue
+// 1670), nor are its keyset fields, since GitLab pages this list by offset
+// alone.
 type ListDomainsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -261,12 +260,6 @@ func ListDomains(ctx context.Context, client *gitlabclient.Client, input ListDom
 
 	opts := &gl.ListPagesDomainsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	domains, resp, err := client.GL().PagesDomains.ListPagesDomains(string(input.ProjectID), opts, gl.WithContext(ctx))

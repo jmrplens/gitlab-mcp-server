@@ -77,7 +77,6 @@ func toOutput(r *gl.Release) Output {
 type ListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id"           jsonschema:"Group ID or URL-encoded path,required"`
 	Simple  bool                 `json:"simple,omitempty"   jsonschema:"Return only limited fields for each release"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Order releases by a column (e.g. released_at, created_at)"`
 	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
@@ -93,9 +92,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	opts := &gl.ListGroupReleasesOptions{}
 	if input.Simple {
 		opts.Simple = new(true)
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
 	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort

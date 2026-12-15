@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -50,26 +48,6 @@ const testLinkURL = "https://example.com"
 
 // testImageURL identifies the test image URL constant used by this package.
 const testImageURL = "https://img.shields.io/badge/t-green"
-
-// TestApplyOrderSort verifies that applyOrderSort copies only the supplied
-// order_by and sort fields onto a gl.ListOptions and is a no-op on a nil
-// receiver.
-// It asserts the nil guard returns without panicking and that empty inputs
-// leave the options untouched.
-func TestApplyOrderSort(t *testing.T) {
-	applyOrderSort(nil, "id", "desc") // must not panic
-
-	opts := &gl.ListOptions{}
-	applyOrderSort(opts, "", "")
-	if opts.OrderBy != "" || opts.Sort != "" {
-		t.Fatalf("expected empty options, got order_by=%q sort=%q", opts.OrderBy, opts.Sort)
-	}
-
-	applyOrderSort(opts, "name", "asc")
-	if opts.OrderBy != "name" || opts.Sort != "asc" {
-		t.Fatalf("expected name/asc, got order_by=%q sort=%q", opts.OrderBy, opts.Sort)
-	}
-}
 
 // Project Badges.
 
@@ -249,22 +227,19 @@ func TestListGroup_Success(t *testing.T) {
 	}
 }
 
-// TestListGroup_Ordering verifies that ListGroup forwards the ordering
-// parameters (order_by, sort) and the page and per_page onto the GitLab
-// query string.
-// It asserts every parameter reaches the API request unchanged.
-func TestListGroup_Ordering(t *testing.T) {
+// TestListGroup_Pagination_SendsNoOrdering verifies that ListGroup forwards
+// the page and per_page onto the GitLab query string and sends no order_by or
+// sort, which GET /groups/:id/badges does not declare (issue 1670).
+func TestListGroup_Pagination_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "name" || q.Get("sort") != "asc" || q.Get("page") != "2" || q.Get("per_page") != "5" {
+		if q.Has("order_by") || q.Has("sort") || q.Get("page") != "2" || q.Get("per_page") != "5" {
 			t.Errorf("unexpected query: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[`+badgeJSON+`]`)
 	}))
 	out, err := ListGroup(t.Context(), client, ListGroupInput{
 		GroupID: "1",
-		OrderBy: "name",
-		Sort:    "asc",
 		Page:    2,
 		PerPage: 5,
 	})
@@ -620,22 +595,20 @@ func TestListProject_WithNameFilter(t *testing.T) {
 	}
 }
 
-// TestListProject_Ordering verifies that ListProject forwards the ordering
-// parameters (order_by, sort) and the page and per_page onto the GitLab
-// query string.
-// It asserts every parameter reaches the API request unchanged.
-func TestListProject_Ordering(t *testing.T) {
+// TestListProject_Pagination_SendsNoOrdering verifies that ListProject
+// forwards the page and per_page onto the GitLab query string and sends no
+// order_by or sort, which GET /projects/:id/badges does not declare (issue
+// 1670).
+func TestListProject_Pagination_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" || q.Get("sort") != "desc" || q.Get("page") != "3" || q.Get("per_page") != "10" {
+		if q.Has("order_by") || q.Has("sort") || q.Get("page") != "3" || q.Get("per_page") != "10" {
 			t.Errorf("unexpected query: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[`+badgeJSON+`]`)
 	}))
 	out, err := ListProject(t.Context(), client, ListProjectInput{
 		ProjectID: "1",
-		OrderBy:   "id",
-		Sort:      "desc",
 		Page:      3,
 		PerPage:   10,
 	})

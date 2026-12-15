@@ -117,7 +117,7 @@ type groupLabelActionMetaEntry struct {
 // groupLabelActionMeta maps each individual group-label tool to its discovery metadata.
 var groupLabelActionMeta = map[string]groupLabelActionMetaEntry{
 	"gitlab_group_label_list": {
-		usage:       "List labels defined in a group. Use filters such as search, with_counts, include_ancestor_groups, include_descendant_groups, only_group_labels, archived, order_by, sort, and pagination when the prompt asks for a group's labels.",
+		usage:       "List labels defined in a group. Use filters such as search, with_counts, include_ancestor_groups, include_descendant_groups, only_group_labels, archived, and pagination when the prompt asks for a group's labels.",
 		aliases:     []string{"list group labels", "show group labels", "find labels in group"},
 		related:     []string{actionGroupLabelGet, actionGroupLabelCreate, actionGroupGet},
 		description: "List labels in a group with filtering and pagination. Returns: matching labels with color, text color, description, subscription state, the issue and merge request counts when with_counts is true, and pagination metadata. See also: gitlab_group_label_get, gitlab_group_label_create, gitlab_group_get.",

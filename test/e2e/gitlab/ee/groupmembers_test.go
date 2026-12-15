@@ -223,8 +223,9 @@ func TestGroupMemberShare_CustomRole_RecordedOnTheShare(t *testing.T) {
 }
 
 // TestGroupProvisionedUsers_NoProvider_ListsNobody lists the provisioned
-// users of a fresh group on every surface, ordered the way the action
-// offers, and checks the answer names nobody.
+// users of a fresh group on every surface and checks the answer names
+// nobody. The action offers no order_by or sort, since the route declares
+// neither (issue 1670).
 //
 // Replaces: TestMeta_GroupProvisionedUsers
 func TestGroupProvisionedUsers_NoProvider_ListsNobody(t *testing.T) {
@@ -235,7 +236,7 @@ func TestGroupProvisionedUsers_NoProvider_ListsNobody(t *testing.T) {
 	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
 		s := e.On(surface)
 		listed := harness.Do[groups.ProvisionedUsersListOutput](s, actionGroupListProvisionedUsers, map[string]any{
-			"group_id": group.IDParam(), "order_by": "id", "sort": "asc",
+			"group_id": group.IDParam(),
 		})
 		if len(listed.Users) != 0 {
 			e.T.Errorf("a group with no identity provider lists %d provisioned user(s): %+v", len(listed.Users), listed.Users)

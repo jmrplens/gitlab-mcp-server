@@ -96,8 +96,6 @@ func TestRepositoryTree_WithOptions(t *testing.T) {
 				"path":       "src",
 				"ref":        "develop",
 				"recursive":  "true",
-				"order_by":   "path",
-				"sort":       "desc",
 				"pagination": "keyset",
 				"page_token": "cursor-1",
 			})
@@ -112,8 +110,6 @@ func TestRepositoryTree_WithOptions(t *testing.T) {
 		Path:       "src",
 		Ref:        "develop",
 		Recursive:  true,
-		OrderBy:    "path",
-		Sort:       "desc",
 		Pagination: "keyset", PageToken: "cursor-1",
 	})
 	if err != nil {

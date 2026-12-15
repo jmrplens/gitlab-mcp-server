@@ -156,9 +156,9 @@ func TestList_Success(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies that List forwards the ordering (order_by, sort)
-// query parameters to the GitLab remote_mirrors endpoint.
-func TestList_Ordering(t *testing.T) {
+// TestList_SendsNoOrdering verifies that List sends no order_by or sort to the
+// GitLab remote_mirrors endpoint, which declares neither (issue 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	var got url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathMirrors {
@@ -170,19 +170,14 @@ func TestList_Ordering(t *testing.T) {
 	}))
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: testProjectID,
-		OrderBy:   "id",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("List() error: %v", err)
 	}
-	for key, want := range map[string]string{
-		"order_by": "id",
-		"sort":     "desc",
-	} {
+	for _, key := range []string{"order_by", "sort"} {
 		t.Run(key, func(t *testing.T) {
-			if got.Get(key) != want {
-				t.Errorf("query %q = %q, want %q", key, got.Get(key), want)
+			if got := got.Get(key); got != "" {
+				t.Errorf("query %s = %q, want none: the route declares no %s", key, got, key)
 			}
 		})
 	}

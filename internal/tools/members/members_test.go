@@ -288,8 +288,9 @@ func assertQueryParam(t *testing.T, q url.Values, key, want string) {
 }
 
 // TestProjectMembersList_AllListOptions verifies that projectMembersList
-// forwards order_by, sort, show_seat_info and user_ids[] query parameters to
-// the GitLab API.
+// forwards show_seat_info and user_ids[] query parameters to the GitLab API,
+// and no order_by or sort, which GET /projects/:id/members does not declare
+// (issue 1670).
 func TestProjectMembersList_AllListOptions(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != pathProjectMembers {
@@ -297,8 +298,9 @@ func TestProjectMembersList_AllListOptions(t *testing.T) {
 			return
 		}
 		q := r.URL.Query()
-		assertQueryParam(t, q, "order_by", "access_level")
-		assertQueryParam(t, q, "sort", "desc")
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("query carries order_by or sort: %s", r.URL.RawQuery)
+		}
 		assertQueryParam(t, q, "show_seat_info", "true")
 		if got := q["user_ids[]"]; len(got) != 2 || got[0] != "10" || got[1] != "20" {
 			t.Errorf("query user_ids[] = %v, want [10 20]", got)
@@ -311,8 +313,6 @@ func TestProjectMembersList_AllListOptions(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		ProjectID:    testProjectID,
-		OrderBy:      "access_level",
-		Sort:         "desc",
 		ShowSeatInfo: true,
 		UserIDs:      []int{10, 20},
 	})

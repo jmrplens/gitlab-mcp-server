@@ -663,8 +663,8 @@ func TestGetRefs_EmptyProjectID(t *testing.T) {
 func TestGetComments_Success(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/42/repository/commits/abc123/comments" {
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "asc")
+			testutil.AssertQueryParam(t, r, "order_by", "")
+			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.AssertQueryParam(t, r, "page", "2")
 			testutil.AssertQueryParam(t, r, "per_page", "10")
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[
@@ -684,8 +684,6 @@ func TestGetComments_Success(t *testing.T) {
 	out, err := GetComments(context.Background(), client, CommentsInput{
 		ProjectID: "42",
 		SHA:       testSHA,
-		OrderBy:   "id",
-		Sort:      "asc",
 		Page:      2,
 		PerPage:   10,
 	})
@@ -1752,8 +1750,8 @@ func commitListAllOptionsHandler(t *testing.T) http.HandlerFunc {
 		testutil.AssertQueryParam(t, r, "with_stats", "true")
 		testutil.AssertQueryParam(t, r, "first_parent", "true")
 		testutil.AssertQueryParam(t, r, "trailers", "true")
-		testutil.AssertQueryParam(t, r, "order_by", "id")
-		testutil.AssertQueryParam(t, r, "sort", "asc")
+		testutil.AssertQueryParam(t, r, "order_by", "")
+		testutil.AssertQueryParam(t, r, "sort", "")
 		testutil.AssertQueryParam(t, r, "pagination", "keyset")
 		testutil.AssertQueryParam(t, r, "page_token", "tok1")
 		testutil.AssertQueryParam(t, r, "page", "2")
@@ -1779,8 +1777,6 @@ func TestCommitList_WithAllOptions(t *testing.T) {
 		WithStats:   true,
 		FirstParent: true,
 		Trailers:    true,
-		OrderBy:     "id",
-		Sort:        "asc",
 		Page:        2,
 		PerPage:     25,
 		Pagination:  "keyset",
@@ -1820,8 +1816,8 @@ func TestCommitDiff_WithUnidiff(t *testing.T) {
 			if q.Get("unidiff") != "true" {
 				t.Errorf("expected unidiff=true, got %q", q.Get("unidiff"))
 			}
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "desc")
+			testutil.AssertQueryParam(t, r, "order_by", "")
+			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.AssertQueryParam(t, r, "page", "3")
 			testutil.AssertQueryParam(t, r, "per_page", "10")
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
@@ -1834,8 +1830,6 @@ func TestCommitDiff_WithUnidiff(t *testing.T) {
 		ProjectID: "42",
 		SHA:       "abc",
 		Unidiff:   true,
-		OrderBy:   "id",
-		Sort:      "desc",
 		Page:      3,
 		PerPage:   10,
 	})
@@ -1854,8 +1848,8 @@ func TestGetRefs_WithType(t *testing.T) {
 			if q.Get("type") != "tag" {
 				t.Errorf("expected type=tag, got %q", q.Get("type"))
 			}
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "asc")
+			testutil.AssertQueryParam(t, r, "order_by", "")
+			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.AssertQueryParam(t, r, "page", "2")
 			testutil.AssertQueryParam(t, r, "per_page", "5")
 			testutil.RespondJSON(w, http.StatusOK, `[{"type":"tag","name":"v1.0"}]`)
@@ -1868,8 +1862,6 @@ func TestGetRefs_WithType(t *testing.T) {
 		ProjectID: "42",
 		SHA:       "abc",
 		Type:      "tag",
-		OrderBy:   "id",
-		Sort:      "asc",
 		Page:      2,
 		PerPage:   5,
 	})

@@ -237,17 +237,18 @@ func TestLabelList_WithSearch(t *testing.T) {
 	}
 }
 
-// TestLabelList_OrderBySort verifies that order_by and sort are forwarded as
-// query parameters to the GitLab Labels API.
-func TestLabelList_OrderBySort(t *testing.T) {
+// TestLabelList_SendsNoOrdering verifies that no order_by or sort reaches the
+// GitLab Labels API, since GET /projects/:id/labels declares neither (issue
+// 1670).
+func TestLabelList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathProjectLabels {
 			q := r.URL.Query()
-			if q.Get("order_by") != "name" {
-				t.Errorf("order_by = %q, want name", q.Get("order_by"))
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
-			if q.Get("sort") != "asc" {
-				t.Errorf("sort = %q, want asc", q.Get("sort"))
+			if got := q.Get("sort"); got != "" {
+				t.Errorf("sort = %q, want none: the route declares no sort", got)
 			}
 			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"name":"bug","color":"#d9534f","is_project_label":true}]`)
 			return
@@ -257,8 +258,6 @@ func TestLabelList_OrderBySort(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
-		OrderBy:   "name",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)

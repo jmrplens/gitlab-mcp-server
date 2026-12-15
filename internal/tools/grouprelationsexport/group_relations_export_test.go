@@ -412,11 +412,11 @@ func TestListExportStatus_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListExportStatus_Ordering verifies that order_by, sort, and relation
-// parameters are forwarded as query parameters.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts the request carries ordering and the parsed batches.
-func TestListExportStatus_Ordering(t *testing.T) {
+// TestListExportStatus_Relation_SendsNoOrdering verifies that the relation
+// parameter is forwarded as a query parameter and no order_by or sort is,
+// since the route declares neither (issue 1670).
+// It asserts the request carries the relation and the parsed batches.
+func TestListExportStatus_Relation_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -432,13 +432,14 @@ func TestListExportStatus_Ordering(t *testing.T) {
 	out, err := ListExportStatus(t.Context(), client, ListExportStatusInput{
 		GroupID:  "10",
 		Relation: "project",
-		OrderBy:  "id",
-		Sort:     "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=id", "sort=desc", "relation=project"} {
+	if strings.Contains(gotQuery, "order_by=") || strings.Contains(gotQuery, "sort=") {
+		t.Errorf("query %q carries order_by or sort", gotQuery)
+	}
+	for _, want := range []string{"relation=project"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)

@@ -34,7 +34,6 @@ type ListInput struct {
 	IncludeAncestors        bool                 `json:"include_ancestors,omitempty"        jsonschema:"Include milestones from parent groups"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups"`
 	IIDs                    []int64              `json:"iids,omitempty"                     jsonschema:"Filter by milestone IIDs"`
-	OrderBy                 string               `json:"order_by,omitempty"                 jsonschema:"Order results by field (e.g. created_at, updated_at, due_date, title)"`
 	Sort                    string               `json:"sort,omitempty"                     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
@@ -97,9 +96,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	// request whatever pointer holds it, so a guard would decide nothing.
 	opts.IIDs = &input.IIDs
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
@@ -232,8 +228,6 @@ type DeleteInput struct {
 type GetIssuesInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"     jsonschema:"Project ID or URL-encoded path,required"`
 	MilestoneIID int64                `json:"milestone_iid"  jsonschema:"Milestone IID (project-scoped). Use project.milestone_list to find IIDs,required"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Order results by field (e.g. created_at, updated_at)"`
-	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -241,8 +235,6 @@ type GetIssuesInput struct {
 type GetMergeRequestsInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"     jsonschema:"Project ID or URL-encoded path,required"`
 	MilestoneIID int64                `json:"milestone_iid"  jsonschema:"Milestone IID (project-scoped). Use project.milestone_list to find IIDs,required"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Order results by field (e.g. created_at, updated_at)"`
-	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -495,12 +487,6 @@ func GetIssues(ctx context.Context, client *gitlabclient.Client, input GetIssues
 
 	opts := &gl.GetMilestoneIssuesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	issues, resp, err := client.GL().Milestones.GetMilestoneIssues(string(input.ProjectID), globalID, opts, gl.WithContext(ctx))
@@ -558,12 +544,6 @@ func GetMergeRequests(ctx context.Context, client *gitlabclient.Client, input Ge
 
 	opts := &gl.GetMilestoneMergeRequestsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := client.GL().Milestones.GetMilestoneMergeRequests(string(input.ProjectID), globalID, opts, gl.WithContext(ctx))

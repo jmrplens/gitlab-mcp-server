@@ -38,7 +38,6 @@ type ListPATsInput struct {
 	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created on or before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
 	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
-	OrderBy        string               `json:"order_by,omitempty"        jsonschema:"Column to order results by"`
 	Sort           string               `json:"sort,omitempty"            jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
@@ -50,8 +49,6 @@ type ListSSHKeysInput struct {
 	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return keys created on or before this date (YYYY-MM-DD)"`
 	ExpiresAfter  string               `json:"expires_after,omitempty"  jsonschema:"Return keys expiring on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore string               `json:"expires_before,omitempty" jsonschema:"Return keys expiring on or before this date (YYYY-MM-DD)"`
-	OrderBy       string               `json:"order_by,omitempty"       jsonschema:"Column to order results by"`
-	Sort          string               `json:"sort,omitempty"           jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -153,9 +150,6 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	}
 	opts := &gl.ListGroupPersonalAccessTokensOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
 	if in.Sort != "" {
 		opts.Sort = in.Sort
 	}
@@ -200,12 +194,6 @@ func ListSSHKeys(ctx context.Context, client *gitlabclient.Client, in ListSSHKey
 	}
 	opts := &gl.ListGroupSSHKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if in.OrderBy != "" {
-		opts.OrderBy = in.OrderBy
-	}
-	if in.Sort != "" {
-		opts.Sort = in.Sort
-	}
 	if err := toolutil.ParseDateInputs(
 		toolutil.DateInput{Field: "created_after", Value: in.CreatedAfter, Dest: &opts.CreatedAfter},
 		toolutil.DateInput{Field: "created_before", Value: in.CreatedBefore, Dest: &opts.CreatedBefore},

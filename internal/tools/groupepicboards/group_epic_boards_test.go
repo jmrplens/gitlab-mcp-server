@@ -97,12 +97,10 @@ func TestList(t *testing.T) {
 			name: "forwards order_by and sort params",
 			input: ListInput{
 				GroupID: testGroupID,
-				OrderBy: "name",
-				Sort:    "desc",
 			},
 			handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				testutil.AssertQueryParam(t, r, "order_by", "name")
-				testutil.AssertQueryParam(t, r, "sort", "desc")
+				testutil.AssertQueryParam(t, r, "order_by", "")
+				testutil.AssertQueryParam(t, r, "sort", "")
 				testutil.RespondJSON(w, http.StatusOK, "[]")
 			}),
 			wantCount: 0,

@@ -538,18 +538,17 @@ func listRuleThreshold(ctx context.Context, t *testing.T, body string) (*int64, 
 	return out.Rules[0].CoverageMinimumThreshold, nil
 }
 
-// TestListApprovalRules_OrderAndSort_ReachTheQuery holds the keyset ordering
-// of a rule listing to the query GitLab receives, since each is copied under
-// an emptiness guard and a guard that drops the copy still lists the rules,
-// in whatever order the server chose.
-func TestListApprovalRules_OrderAndSort_ReachTheQuery(t *testing.T) {
+// TestListApprovalRules_SendsNoOrdering holds a rule listing to a query with
+// no order_by or sort, which GET /projects/:id/approval_rules does not declare
+// (issue 1670).
+func TestListApprovalRules_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.AssertRequestPath(t, r, pathProject42ApprovalRules)
-		testutil.AssertQueryParam(t, r, "order_by", "name")
-		testutil.AssertQueryParam(t, r, "sort", "desc")
+		testutil.AssertQueryParam(t, r, "order_by", "")
+		testutil.AssertQueryParam(t, r, "sort", "")
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
-	if _, err := ListApprovalRules(t.Context(), client, ListApprovalRulesInput{ProjectID: "42", OrderBy: "name", Sort: "desc"}); err != nil {
+	if _, err := ListApprovalRules(t.Context(), client, ListApprovalRulesInput{ProjectID: "42"}); err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 }

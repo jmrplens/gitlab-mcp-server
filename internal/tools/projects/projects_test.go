@@ -5614,8 +5614,6 @@ func TestListInvitedGroups_AllFilters(t *testing.T) {
 		MinAccessLevel:       20,
 		Relation:             []string{"direct"},
 		WithCustomAttributes: new(true),
-		OrderBy:              "name",
-		Sort:                 testSortAsc,
 		Page:                 1, PerPage: 20,
 	})
 	if err != nil {
@@ -8570,8 +8568,6 @@ func TestListApprovalRules_WithPagination(t *testing.T) {
 	}))
 	out, err := ListApprovalRules(context.Background(), client, ListApprovalRulesInput{
 		ProjectID: "42",
-		OrderBy:   "id",
-		Sort:      testSortAsc,
 		Page:      2, PerPage: 5,
 	})
 	if err != nil {
@@ -9412,19 +9408,6 @@ func TestBuildUserProjectOpts_FullFilterSet(t *testing.T) {
 	assertKeysetPagination(t, opts, 2, 25, "tok-user")
 }
 
-// TestApplyListOrder verifies the order/sort helper only sets supplied values.
-func TestApplyListOrder(t *testing.T) {
-	opts := &gl.ListOptions{}
-	applyListOrder(opts, "", "")
-	if opts.OrderBy != "" || opts.Sort != "" {
-		t.Error("empty values must not be set")
-	}
-	applyListOrder(opts, "name", "desc")
-	if opts.OrderBy != "name" || opts.Sort != "desc" {
-		t.Error("order_by/sort not set")
-	}
-}
-
 // TestAddHook_CustomHeaders verifies custom headers reach the add-hook request body.
 func TestAddHook_CustomHeaders(t *testing.T) {
 	var body string
@@ -10008,11 +9991,11 @@ func TestProjectListGroups_Filters_ReachTheQuery(t *testing.T) {
 			name: "every filter",
 			input: ListProjectGroupsInput{
 				ProjectID: "42", Search: "sec", WithShared: new(true), SharedVisibleOnly: new(false),
-				SkipGroups: []int64{3, 4}, SharedMinAccessLevel: 30, OrderBy: "name", Sort: "desc",
+				SkipGroups: []int64{3, 4}, SharedMinAccessLevel: 30,
 			},
 			want: url.Values{
 				"search": {"sec"}, "with_shared": {"true"}, "shared_visible_only": {"false"},
-				"skip_groups": {"3", "4"}, "shared_min_access_level": {"30"}, "order_by": {"name"}, "sort": {"desc"},
+				"skip_groups": {"3", "4"}, "shared_min_access_level": {"30"},
 			},
 		},
 	} {
@@ -10046,11 +10029,11 @@ func TestProjectListInvitedGroups_Filters_ReachTheQuery(t *testing.T) {
 			name: "every filter",
 			input: ListInvitedGroupsInput{
 				ProjectID: "42", Search: "ops", MinAccessLevel: 20, Relation: []string{"direct", "inherited"},
-				WithCustomAttributes: new(true), OrderBy: "id", Sort: testSortAsc,
+				WithCustomAttributes: new(true),
 			},
 			want: url.Values{
 				"search": {"ops"}, "min_access_level": {"20"}, "relation": {"direct", "inherited"},
-				"with_custom_attributes": {"true"}, "order_by": {"id"}, "sort": {testSortAsc},
+				"with_custom_attributes": {"true"},
 			},
 		},
 	} {
