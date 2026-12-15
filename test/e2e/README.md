@@ -10,7 +10,7 @@ There are six modules, answering different questions:
 | `test/e2e/docs`      | `e2e`          | yes (Docker) | That the shell blocks the documentation marks with `run` work as a reader types them, in a container against the Docker GitLab                |
 | `test/e2e/http`      | `httpe2e`      | no           | The HTTP transport itself: cross-origin, preflight, auth modes, rate limiting, and the documented proxies and balancers (Docker)              |
 | `test/e2e/stdio`     | `stdioe2e`     | no           | The stdio transport: pipes, process lifetime, exit status, environment configuration                                                          |
-| `test/e2e/orbit`     | `orbitlive`    | gitlab.com   | The experimental Knowledge Graph API                                                                                                          |
+| `test/e2e/orbit`     | `orbitlive`    | gitlab.com   | The Knowledge Graph API, its fifteen read-only actions                                                                                        |
 | `test/e2e/collector` | `collectore2e` | no           | That a real OpenTelemetry Collector accepts and parses what this server exports (Docker)                                                      |
 
 Each tag has to be listed in `GO_ANALYSIS_TAGS` in the Makefile and in `e2eTags` in `cmd/gen_testing_docs`, or the module is invisible to `go vet`, to `golangci-lint` and to the generated test metrics. A file behind a tag nothing names is analysed by nothing.
