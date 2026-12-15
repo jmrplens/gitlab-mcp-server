@@ -1706,27 +1706,19 @@ func relatedMRsOutput(op string, mrs []*gl.BasicMergeRequest, resp *gl.Response,
 	return RelatedMRsOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
-// mrListOptions captures the shared list-query parameters (pagination,
-// order_by, sort) for the issue <-> merge request link list helpers so the
-// closing-MR and related-MR handlers can build the underlying gl.ListOptions
-// once. OrderBy and Sort are applied after ApplyListOptions so an explicit
-// value always wins. GitLab pages both lists by offset alone.
+// mrListOptions captures the shared list-query parameters for the issue <->
+// merge request link list helpers so the closing-MR and related-MR handlers
+// can build the underlying gl.ListOptions once. GitLab pages both lists by
+// offset alone, and neither route declares order_by or sort (issue 1670), so
+// offset pagination is all it carries.
 type mrListOptions struct {
 	pagination toolutil.PaginationInput
-	orderBy    string
-	sort       string
 }
 
-// applyTo populates a [gl.ListOptions] from the captured input: offset
-// pagination via ApplyListOptions, then order_by/sort when supplied.
+// applyTo populates a [gl.ListOptions] from the captured input's offset
+// pagination via ApplyListOptions.
 func (o mrListOptions) applyTo(opts *gl.ListOptions) {
 	toolutil.ApplyListOptions(opts, o.pagination, toolutil.KeysetPaginationInput{})
-	if o.orderBy != "" {
-		opts.OrderBy = o.orderBy
-	}
-	if o.sort != "" {
-		opts.Sort = o.sort
-	}
 }
 
 // issueMergeRequestsListArgs parameterises [listIssueMergeRequests] so the
@@ -1766,8 +1758,6 @@ func listIssueMergeRequests(ctx context.Context, args issueMergeRequestsListArgs
 type ListMRsClosingInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid"          jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -1775,10 +1765,7 @@ type ListMRsClosingInput struct {
 func ListMRsClosing(ctx context.Context, client *gitlabclient.Client, input ListMRsClosingInput) (RelatedMRsOutput, error) {
 	return listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
 		projectID: input.ProjectID, issueIID: input.IssueIID,
-		listOpts: mrListOptions{
-			pagination: input.PaginationInput,
-			orderBy:    input.OrderBy, sort: input.Sort,
-		},
+		listOpts:  mrListOptions{pagination: input.PaginationInput},
 		operation: "issueListMRsClosing",
 		hint:      "verify project_id and issue_iid with issue.get - only MRs that include 'Closes #N' are returned",
 		list: func(projectID string, issueIID int64, lo mrListOptions, opts ...gl.RequestOptionFunc) ([]*gl.BasicMergeRequest, *gl.Response, error) {
@@ -1793,8 +1780,6 @@ func ListMRsClosing(ctx context.Context, client *gitlabclient.Client, input List
 type ListMRsRelatedInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid"          jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -1802,10 +1787,7 @@ type ListMRsRelatedInput struct {
 func ListMRsRelated(ctx context.Context, client *gitlabclient.Client, input ListMRsRelatedInput) (RelatedMRsOutput, error) {
 	return listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
 		projectID: input.ProjectID, issueIID: input.IssueIID,
-		listOpts: mrListOptions{
-			pagination: input.PaginationInput,
-			orderBy:    input.OrderBy, sort: input.Sort,
-		},
+		listOpts:  mrListOptions{pagination: input.PaginationInput},
 		operation: "issueListMRsRelated",
 		hint:      "verify project_id and issue_iid with issue.get - returns MRs mentioning the issue in description/notes (broader than 'closing')",
 		list: func(projectID string, issueIID int64, lo mrListOptions, opts ...gl.RequestOptionFunc) ([]*gl.BasicMergeRequest, *gl.Response, error) {

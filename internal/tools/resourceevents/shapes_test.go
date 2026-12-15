@@ -86,30 +86,6 @@ func TestMarkdownAccessors_NilBranches(t *testing.T) {
 	}
 }
 
-// TestApplyEventListOptions verifies order_by/sort/offset are copied, that no
-// keyset parameter is ever set, and that a nil options pointer is a no-op.
-func TestApplyEventListOptions(t *testing.T) {
-	applyEventListOptions(nil, "id", "asc", toolutil.PaginationInput{})
-
-	var opts gl.ListOptions
-	applyEventListOptions(&opts, "id", "desc", toolutil.PaginationInput{Page: 2, PerPage: 50})
-	if opts.OrderBy != "id" || opts.Sort != "desc" {
-		t.Errorf("order_by/sort not applied: %+v", opts)
-	}
-	if opts.Page != 2 || opts.PerPage != 50 {
-		t.Errorf("offset pagination not applied: %+v", opts)
-	}
-	if opts.Pagination != "" || opts.PageToken != "" {
-		t.Errorf("keyset pagination set on an offset list: %+v", opts)
-	}
-
-	var empty gl.ListOptions
-	applyEventListOptions(&empty, "", "", toolutil.PaginationInput{})
-	if empty.OrderBy != "" || empty.Sort != "" {
-		t.Errorf("empty inputs should leave order_by/sort unset: %+v", empty)
-	}
-}
-
 // TestDecorateEventMeta_NoOp verifies decorateEventMeta leaves options unchanged
 // when the tool has no metadata table entry.
 func TestDecorateEventMeta_NoOp(t *testing.T) {

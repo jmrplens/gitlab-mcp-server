@@ -319,25 +319,19 @@ func TestList_OwnedAndTopLevel(t *testing.T) {
 	}
 }
 
-// TestList_OrderBySort verifies List forwards order_by and sort to the GitLab
-// API.
-func TestList_OrderBySort(t *testing.T) {
+// TestList_SendsNoOrdering verifies List sends no order_by or sort, which the
+// namespaces route does not declare (issue 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" {
-			t.Errorf("expected order_by=id, got %q", q.Get("order_by"))
-		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("expected sort=desc, got %q", q.Get("sort"))
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("query = %q, want neither order_by nor sort", r.URL.RawQuery)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[{"id":1,"name":"n","path":"n","kind":"group","full_path":"n"}]`,
 			testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
 	}))
 
-	out, err := List(context.Background(), client, ListInput{
-		OrderBy: "id",
-		Sort:    "desc",
-	})
+	out, err := List(context.Background(), client, ListInput{})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}

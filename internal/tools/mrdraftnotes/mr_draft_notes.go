@@ -25,8 +25,6 @@ import (
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Order by: id (default)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort: asc or desc (default)"`
 	toolutil.PaginationInput
 }
 
@@ -297,12 +295,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	opts := &gl.ListDraftNotesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = new(input.OrderBy)
-	}
-	if input.Sort != "" {
-		opts.Sort = new(input.Sort)
-	}
 	notes, resp, err := client.GL().DraftNotes.ListDraftNotes(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("draftNoteList", err, http.StatusNotFound,

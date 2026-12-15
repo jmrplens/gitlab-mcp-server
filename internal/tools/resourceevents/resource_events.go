@@ -22,8 +22,6 @@ import (
 type ListIssueLabelEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -38,8 +36,6 @@ type GetIssueLabelEventInput struct {
 type ListMRLabelEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid" jsonschema:"Merge request internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -72,8 +68,6 @@ type GetGroupEpicLabelEventInput struct {
 type ListIssueMilestoneEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -88,8 +82,6 @@ type GetIssueMilestoneEventInput struct {
 type ListMRMilestoneEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid" jsonschema:"Merge request internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -104,8 +96,6 @@ type GetMRMilestoneEventInput struct {
 type ListIssueStateEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -120,8 +110,6 @@ type GetIssueStateEventInput struct {
 type ListMRStateEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid" jsonschema:"Merge request internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -213,7 +201,7 @@ func ListIssueLabelEvents(ctx context.Context, client *gitlabclient.Client, inpu
 		return ListLabelEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_label_event_list", "issue_iid")
 	}
 	opts := &gl.ListLabelEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListIssueLabelEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -256,7 +244,7 @@ func ListMRLabelEvents(ctx context.Context, client *gitlabclient.Client, input L
 		return ListLabelEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_mr_label_event_list", "merge_request_iid")
 	}
 	opts := &gl.ListLabelEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceLabelEvents.ListMergeRequestsLabelEvents(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -347,7 +335,7 @@ func ListIssueMilestoneEvents(ctx context.Context, client *gitlabclient.Client, 
 		return ListMilestoneEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_milestone_event_list", "issue_iid")
 	}
 	opts := &gl.ListMilestoneEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceMilestoneEvents.ListIssueMilestoneEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -400,7 +388,7 @@ func ListMRMilestoneEvents(ctx context.Context, client *gitlabclient.Client, inp
 		return ListMilestoneEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_mr_milestone_event_list", "merge_request_iid")
 	}
 	opts := &gl.ListMilestoneEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceMilestoneEvents.ListMergeMilestoneEvents(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -457,7 +445,7 @@ func ListIssueStateEvents(ctx context.Context, client *gitlabclient.Client, inpu
 		return ListStateEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_state_event_list", "issue_iid")
 	}
 	opts := &gl.ListStateEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceStateEvents.ListIssueStateEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -510,7 +498,7 @@ func ListMRStateEvents(ctx context.Context, client *gitlabclient.Client, input L
 		return ListStateEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_mr_state_event_list", "merge_request_iid")
 	}
 	opts := &gl.ListStateEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceStateEvents.ListMergeStateEvents(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -555,24 +543,6 @@ func GetMRStateEvent(ctx context.Context, client *gitlabclient.Client, input Get
 // ---------------------------------------------------------------------------
 // Converters
 // ---------------------------------------------------------------------------.
-
-// applyEventListOptions copies the order_by/sort plus offset pagination
-// parameters from a list input onto a gl.ListOptions. The resource event
-// endpoints expose only the shared ListOptions, so order_by and sort are set
-// directly on the embedded struct (gl.ListOptions.OrderBy / .Sort); GitLab
-// pages every one of them by offset alone.
-func applyEventListOptions(opts *gl.ListOptions, orderBy, sort string, page toolutil.PaginationInput) {
-	if opts == nil {
-		return
-	}
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-	toolutil.ApplyListOptions(opts, page, toolutil.KeysetPaginationInput{})
-}
 
 // toLabelEventOutput converts the GitLab API response to the tool output format.
 func toLabelEventOutput(e *gl.LabelEvent) LabelEventOutput {
@@ -671,8 +641,6 @@ func toStateEventsOutput(events []*gl.StateEvent, extras []toolutil.ResourceStat
 type ListIssueIterationEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -691,8 +659,6 @@ type GetIssueIterationEventInput struct {
 type ListIssueWeightEventsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -758,7 +724,7 @@ func ListIssueIterationEvents(ctx context.Context, client *gitlabclient.Client, 
 		return ListIterationEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_iteration_event_list", "issue_iid")
 	}
 	opts := &gl.ListIterationEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceIterationEvents.ListIssueIterationEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
@@ -805,7 +771,7 @@ func ListIssueWeightEvents(ctx context.Context, client *gitlabclient.Client, inp
 		return ListWeightEventsOutput{}, toolutil.ErrRequiredInt64("gitlab_issue_weight_event_list", "issue_iid")
 	}
 	opts := &gl.ListWeightEventsOptions{}
-	applyEventListOptions(&opts.ListOptions, input.OrderBy, input.Sort, input.PaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	events, resp, err := client.GL().ResourceWeightEvents.ListIssueWeightEvents(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {

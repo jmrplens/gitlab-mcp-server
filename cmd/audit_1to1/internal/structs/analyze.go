@@ -210,6 +210,9 @@ const (
 	// projects list offers only the gl.ListProjectsOptions fields that route
 	// reads, of the ones client-go sends it with.
 	contributedProjectsUnfiltered = "GET /users/:user_id/contributed_projects declares user_id, order_by, sort, simple, page and per_page and nothing else (gitlab-api-live.json, 19.6.1-ee), and builds ContributedProjectsFinder without params (lib/api/projects.rb); its present_projects reads four more undeclared, statistics, imported and with_programming_language in apply_filters and with_custom_attributes in API::Helpers::CustomAttributes, which the input offers too, so every other gl.ListProjectsOptions field reaches nothing there and a list sent one answered unfiltered (issue 1838)"
+	// draftNotesListUnordered is the reason the draft note list offers neither
+	// ordering field client-go's ListDraftNotesOptions declares of its own.
+	draftNotesListUnordered = "GET /projects/:id/merge_requests/:merge_request_iid/draft_notes declares id and merge_request_iid and nothing else (gitlab-api-live.json, 19.6.1-ee), and presents load_draft_notes, the caller's draft notes of the merge request, which reads merge_request_iid alone (lib/api/draft_notes.rb:22 and :145 at v19.6.1-ee); client-go's ListDraftNotesOptions carries order_by and sort, which GitLab drops (issue 1670)"
 	// projectJobsListRetriedUnread is the reason the project job list offers
 	// no include_retried, which gl.ListJobsOptions carries for the pipeline
 	// job list.
@@ -1087,6 +1090,10 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	// required scope and R-PARAM ([orderingListFields]), so no list declares
 	// them here. The project job list reads no include_retried.
 	"jobs.ListProjectInput.include_retried": projectJobsListRetriedUnread,
+	// The draft note list's options declare order_by and sort themselves,
+	// which keeps them under R-INPUT, and its route declares neither.
+	"mrdraftnotes.ListInput.order_by": draftNotesListUnordered,
+	"mrdraftnotes.ListInput.sort":     draftNotesListUnordered,
 	// The code, commit and wiki searches offer ref, since their scopes read a
 	// repository, and the others answer it here.
 	"search.IssuesInput.ref":        searchRefRepositoryScopes,

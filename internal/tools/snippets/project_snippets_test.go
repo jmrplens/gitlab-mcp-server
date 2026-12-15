@@ -1062,8 +1062,9 @@ func TestActionSpecs_ProjectSnippetGetRoute(t *testing.T) {
 	}
 }
 
-// TestProjectList_Ordering verifies ProjectList forwards order_by and sort.
-func TestProjectList_Ordering(t *testing.T) {
+// TestProjectList_SendsNoOrdering verifies ProjectList sends no order_by or
+// sort, which the project snippets route does not declare (issue 1670).
+func TestProjectList_SendsNoOrdering(t *testing.T) {
 	var got url.Values
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/projects/p/snippets", func(w http.ResponseWriter, r *http.Request) {
@@ -1074,14 +1075,12 @@ func TestProjectList_Ordering(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := ProjectList(context.Background(), client, ProjectListInput{
-		ProjectID: "p", OrderBy: "created_at", Sort: "desc",
+		ProjectID: "p",
 	})
 	if err != nil {
 		t.Fatalf("ProjectList returned error: %v", err)
 	}
-	if got.Get("order_by") != "created_at" || got.Get("sort") != "desc" {
-		t.Errorf("order_by/sort = %q/%q, want created_at/desc", got.Get("order_by"), got.Get("sort"))
-	}
+	assertNoOrdering(t, got)
 }
 
 // ---------------------------------------------------------------------------

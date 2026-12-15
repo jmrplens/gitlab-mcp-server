@@ -6603,6 +6603,17 @@ func assertQuery(t *testing.T, q url.Values, key, want string) {
 	}
 }
 
+// assertNoOrdering fails when q carries order_by or sort, which the per-MR
+// list routes do not declare (issue 1670).
+func assertNoOrdering(t *testing.T, q url.Values) {
+	t.Helper()
+	for _, key := range []string{"order_by", "sort"} {
+		if q.Has(key) {
+			t.Errorf("query carries %q = %q, want it absent (all=%v)", key, q.Get(key), q)
+		}
+	}
+}
+
 // TestList_NewFilterFields_ReachQuery verifies that every newly added project
 // list filter (author/assignee/reviewer IDs, approvals, environment, reaction,
 // view, wip, deployment dates, label-detail/recheck toggles, non_archived,
@@ -6806,61 +6817,52 @@ func TestListGroup_NewFilterFields_ReachQuery(t *testing.T) {
 	}
 }
 
-// TestCommits_OrderSort_ReachQuery verifies order_by/sort reach the MR commits
-// list request.
-func TestCommits_OrderSort_ReachQuery(t *testing.T) {
+// TestCommits_SendsNoOrdering verifies that no order_by or sort reaches the MR
+// commits list request.
+func TestCommits_SendsNoOrdering(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, pathMR1+"/commits", &q))
 
 	_, err := Commits(context.Background(), client, CommitsInput{
 		ProjectID: testProjectID,
 		MRIID:     1,
-		OrderBy:   "created_at",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf("Commits() unexpected error: %v", err)
 	}
-	assertQuery(t, q, "order_by", "created_at")
-	assertQuery(t, q, "sort", "asc")
+	assertNoOrdering(t, q)
 }
 
-// TestIssuesClosed_OrderSort_ReachQuery verifies order_by/sort reach the
-// issues-closed-on-merge request.
-func TestIssuesClosed_OrderSort_ReachQuery(t *testing.T) {
+// TestIssuesClosed_SendsNoOrdering verifies that no order_by or sort reaches
+// the issues-closed-on-merge request.
+func TestIssuesClosed_SendsNoOrdering(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, pathMR1+"/closes_issues", &q))
 
 	_, err := IssuesClosed(context.Background(), client, IssuesClosedInput{
 		ProjectID: testProjectID,
 		MRIID:     1,
-		OrderBy:   "updated_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("IssuesClosed() unexpected error: %v", err)
 	}
-	assertQuery(t, q, "order_by", "updated_at")
-	assertQuery(t, q, "sort", "desc")
+	assertNoOrdering(t, q)
 }
 
-// TestRelatedIssues_OrderSort_ReachQuery verifies order_by/sort reach the
-// related-issues request.
-func TestRelatedIssues_OrderSort_ReachQuery(t *testing.T) {
+// TestRelatedIssues_SendsNoOrdering verifies that no order_by or sort reaches
+// the related-issues request.
+func TestRelatedIssues_SendsNoOrdering(t *testing.T) {
 	var q url.Values
 	client := testutil.NewTestClient(t, captureQueryHandler(t, http.MethodGet, pathMR1+"/related_issues", &q))
 
 	_, err := RelatedIssues(context.Background(), client, RelatedIssuesInput{
 		ProjectID: testProjectID,
 		MRIID:     1,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("RelatedIssues() unexpected error: %v", err)
 	}
-	assertQuery(t, q, "order_by", "created_at")
-	assertQuery(t, q, "sort", "desc")
+	assertNoOrdering(t, q)
 }
 
 // TestGet_OptionFields_ReachQuery verifies include_diverged_commits_count,

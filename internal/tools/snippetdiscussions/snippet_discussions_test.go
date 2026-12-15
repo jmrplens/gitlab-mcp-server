@@ -282,15 +282,13 @@ func TestContextCancelled_Validation(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies that the ordering inputs are forwarded as query parameters.
-func TestList_Ordering(t *testing.T) {
+// TestList_SendsNoOrdering verifies that no order_by or sort is sent, since
+// the snippet discussions route declares neither (issue 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "created_at" {
-			t.Errorf("order_by=%q, want created_at", q.Get("order_by"))
-		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("sort=%q, want desc", q.Get("sort"))
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("query = %q, want neither order_by nor sort", r.URL.RawQuery)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK,
 			`[`+covDiscussionJSON+`]`,
@@ -301,8 +299,6 @@ func TestList_Ordering(t *testing.T) {
 	out, err := List(t.Context(), client, ListInput{
 		ProjectID: "1",
 		SnippetID: 5,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

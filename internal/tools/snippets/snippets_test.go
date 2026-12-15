@@ -836,9 +836,10 @@ func TestConvertSnippet_FullAuthorAndStorage(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies List forwards order_by, sort and per_page onto
-// the GitLab query.
-func TestList_Ordering(t *testing.T) {
+// TestList_PerPage_SendsNoOrdering verifies List forwards per_page onto the
+// GitLab query and sends no order_by or sort, which the snippets route does
+// not declare (issue 1670).
+func TestList_PerPage_SendsNoOrdering(t *testing.T) {
 	var got url.Values
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/snippets", func(w http.ResponseWriter, r *http.Request) {
@@ -849,26 +850,30 @@ func TestList_Ordering(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := List(context.Background(), client, ListInput{
-		OrderBy: "created_at",
-		Sort:    "desc",
 		PerPage: 50,
 	})
 	if err != nil {
 		t.Fatalf("List returned error: %v", err)
 	}
-	for key, want := range map[string]string{
-		"order_by": "created_at", "sort": "desc", "per_page": "50",
-	} {
-		t.Run(key, func(t *testing.T) {
-			if got.Get(key) != want {
-				t.Errorf("query %s = %q, want %q", key, got.Get(key), want)
-			}
-		})
+	if got.Get("per_page") != "50" {
+		t.Errorf("query per_page = %q, want 50", got.Get("per_page"))
+	}
+	assertNoOrdering(t, got)
+}
+
+// assertNoOrdering fails when q carries order_by or sort, which no snippet
+// list route declares (issue 1670).
+func assertNoOrdering(t *testing.T, q url.Values) {
+	t.Helper()
+	for _, key := range []string{"order_by", "sort"} {
+		if q.Has(key) {
+			t.Errorf("query carries %s = %q, want it absent", key, q.Get(key))
+		}
 	}
 }
 
-// TestExplore_Ordering verifies Explore forwards order_by and sort.
-func TestExplore_Ordering(t *testing.T) {
+// TestExplore_SendsNoOrdering verifies Explore sends no order_by or sort.
+func TestExplore_SendsNoOrdering(t *testing.T) {
 	var got url.Values
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/snippets/public", func(w http.ResponseWriter, r *http.Request) {
@@ -878,17 +883,15 @@ func TestExplore_Ordering(t *testing.T) {
 	})
 	client := testutil.NewTestClient(t, mux)
 
-	if _, err := Explore(context.Background(), client, ExploreInput{OrderBy: "updated_at", Sort: "asc"}); err != nil {
+	if _, err := Explore(context.Background(), client, ExploreInput{}); err != nil {
 		t.Fatalf("Explore returned error: %v", err)
 	}
-	if got.Get("order_by") != "updated_at" || got.Get("sort") != "asc" {
-		t.Errorf("explore order_by/sort = %q/%q, want updated_at/asc", got.Get("order_by"), got.Get("sort"))
-	}
+	assertNoOrdering(t, got)
 }
 
-// TestListAll_RepositoryStorageAndOrdering verifies ListAll forwards the
-// repository_storage filter alongside order_by and sort.
-func TestListAll_RepositoryStorageAndOrdering(t *testing.T) {
+// TestListAll_RepositoryStorage_SendsNoOrdering verifies ListAll forwards the
+// repository_storage filter and sends no order_by or sort.
+func TestListAll_RepositoryStorage_SendsNoOrdering(t *testing.T) {
 	var got url.Values
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/snippets/all", func(w http.ResponseWriter, r *http.Request) {
@@ -900,8 +903,6 @@ func TestListAll_RepositoryStorageAndOrdering(t *testing.T) {
 
 	_, err := ListAll(context.Background(), client, ListAllInput{
 		RepositoryStorage: "nfs-01",
-		OrderBy:           "id",
-		Sort:              "asc",
 	})
 	if err != nil {
 		t.Fatalf("ListAll returned error: %v", err)
@@ -909,9 +910,7 @@ func TestListAll_RepositoryStorageAndOrdering(t *testing.T) {
 	if got.Get("repository_storage") != "nfs-01" {
 		t.Errorf("repository_storage = %q, want nfs-01", got.Get("repository_storage"))
 	}
-	if got.Get("order_by") != "id" || got.Get("sort") != "asc" {
-		t.Errorf("order_by/sort = %q/%q, want id/asc", got.Get("order_by"), got.Get("sort"))
-	}
+	assertNoOrdering(t, got)
 }
 
 // TestSnippetLists_Pagination_ReachesTheQuery holds the four snippet lists,
@@ -958,12 +957,6 @@ func TestSnippetLists_Pagination_ReachesTheQuery(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestApplyOrderSort_NilOpts verifies applyOrderSort is a safe no-op when the
-// options pointer is nil.
-func TestApplyOrderSort_NilOpts(t *testing.T) {
-	applyOrderSort(nil, "created_at", "desc") // must not panic
 }
 
 // TestAuthorUsername_Nil verifies authorUsername returns an empty string for a

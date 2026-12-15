@@ -21,10 +21,6 @@ import (
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	IssueIID  int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
-	// OrderBy names the column used to order results.
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	// Sort selects the sort direction for ordered results.
-	Sort string `json:"sort,omitempty" jsonschema:"Sort direction (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -121,9 +117,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err := toolutil.RequireProjectItem(ctx, "issue_discussion_list", input.ProjectID, "issue_iid", input.IssueIID); err != nil {
 		return ListOutput{}, err
 	}
-	opts := &gl.ListIssueDiscussionsOptions{
-		OrderBy: input.OrderBy, Sort: input.Sort,
-	}
+	opts := &gl.ListIssueDiscussionsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	discussions, resp, err := client.GL().Discussions.ListIssueDiscussions(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))

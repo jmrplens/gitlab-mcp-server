@@ -1638,7 +1638,6 @@ func TestListContributionEvents_EachFilterReachesTheQuery(t *testing.T) {
 		{"after", ListContributionEventsInput{After: "2026-01-01"}, url.Values{"after": {"2026-01-01"}}},
 		{"scope", ListContributionEventsInput{Scope: "all"}, url.Values{"scope": {"all"}}},
 		{"sort", ListContributionEventsInput{Sort: "desc"}, url.Values{"sort": {"desc"}}},
-		{"order_by", ListContributionEventsInput{OrderBy: "id"}, url.Values{"order_by": {"id"}}},
 		{"nothing", ListContributionEventsInput{}, url.Values{}},
 	}
 
@@ -2547,9 +2546,10 @@ func TestList_AllFilters(t *testing.T) {
 	}
 }
 
-// TestListContributionEvents_ScopeAndOrdering covers the scope filter and the
-// order_by wiring on the contribution events list.
-func TestListContributionEvents_ScopeAndOrdering(t *testing.T) {
+// TestListContributionEvents_Scope_SendsNoOrderBy covers the scope filter on
+// the contribution events list and holds it to sending no order_by, which the
+// route does not declare (issue 1670).
+func TestListContributionEvents_Scope_SendsNoOrderBy(t *testing.T) {
 	var query url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/users/42/events" {
@@ -2561,24 +2561,24 @@ func TestListContributionEvents_ScopeAndOrdering(t *testing.T) {
 	}))
 
 	_, err := ListContributionEvents(context.Background(), client, ListContributionEventsInput{
-		UserID:  "42",
-		Scope:   "all",
-		OrderBy: "id",
+		UserID: "42",
+		Scope:  "all",
 	})
 	if err != nil {
 		t.Fatalf("ListContributionEvents() unexpected error: %v", err)
 	}
-	if query.Get("scope") != "all" || query.Get("order_by") != "id" {
-		t.Errorf("query = %v, want scope/order_by wiring", query.Encode())
+	if query.Get("scope") != "all" {
+		t.Errorf("query = %v, want scope=all", query.Encode())
 	}
-	if query.Get("order_by") != "id" {
-		t.Errorf("order_by = %q, want id", query.Get("order_by"))
+	if query.Has("order_by") {
+		t.Errorf("order_by = %q, want it absent", query.Get("order_by"))
 	}
 }
 
-// TestListSSHKeys_OrderSort covers applyOrderSort wiring (order_by + sort) on a
-// list endpoint whose SDK options expose ordering through embedded ListOptions.
-func TestListSSHKeys_OrderSort(t *testing.T) {
+// TestListSSHKeys_SendsNoOrdering verifies that the current user's SSH key
+// list sends no order_by or sort, which the route does not declare
+// (issue 1670).
+func TestListSSHKeys_SendsNoOrdering(t *testing.T) {
 	var query url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/user/keys" {
@@ -2589,12 +2589,12 @@ func TestListSSHKeys_OrderSort(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{OrderBy: "id", Sort: "desc"})
+	_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{})
 	if err != nil {
 		t.Fatalf("ListSSHKeys() unexpected error: %v", err)
 	}
-	if query.Get("order_by") != "id" || query.Get("sort") != "desc" {
-		t.Errorf("query = %v, want order_by=id sort=desc", query.Encode())
+	if query.Has("order_by") || query.Has("sort") {
+		t.Errorf("query = %v, want no order_by or sort", query.Encode())
 	}
 }
 

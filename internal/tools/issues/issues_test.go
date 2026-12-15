@@ -4007,9 +4007,10 @@ func TestListMRsRelated_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListMRsClosing_OrderSort verifies that the order_by and sort inputs are
-// forwarded to the GitLab query string.
-func TestListMRsClosing_OrderSort(t *testing.T) {
+// TestListMRsClosing_SendsNoOrdering verifies that no order_by or sort reaches
+// the GitLab query string, since the closed_by route declares neither
+// (issue 1670).
+func TestListMRsClosing_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathIssue10+"/closed_by" {
@@ -4021,24 +4022,22 @@ func TestListMRsClosing_OrderSort(t *testing.T) {
 	}))
 	_, err := ListMRsClosing(context.Background(), client, ListMRsClosingInput{
 		ProjectID: testProjectID, IssueIID: 10,
-		OrderBy: "created_at",
-		Sort:    "asc",
 	})
 	if err != nil {
-		t.Fatalf("ListMRsClosing keyset: %v", err)
+		t.Fatalf("ListMRsClosing: %v", err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=asc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query %q missing %q", gotQuery, want)
+	for _, unwanted := range []string{"order_by=", "sort="} {
+		t.Run(unwanted, func(t *testing.T) {
+			if strings.Contains(gotQuery, unwanted) {
+				t.Errorf("query %q carries %q, want it absent", gotQuery, unwanted)
 			}
 		})
 	}
 }
 
-// TestListMRsRelated_OrderSort verifies order_by/sort forwarding for the
-// related-MR list endpoint.
-func TestListMRsRelated_OrderSort(t *testing.T) {
+// TestListMRsRelated_SendsNoOrdering verifies that no order_by or sort reaches
+// the related-MR list query, since the route declares neither (issue 1670).
+func TestListMRsRelated_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathIssue10+"/related_merge_requests" {
@@ -4050,23 +4049,21 @@ func TestListMRsRelated_OrderSort(t *testing.T) {
 	}))
 	_, err := ListMRsRelated(context.Background(), client, ListMRsRelatedInput{
 		ProjectID: testProjectID, IssueIID: 10,
-		OrderBy: "updated_at",
-		Sort:    "desc",
 	})
 	if err != nil {
-		t.Fatalf("ListMRsRelated keyset: %v", err)
+		t.Fatalf("ListMRsRelated: %v", err)
 	}
-	for _, want := range []string{"order_by=updated_at", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query %q missing %q", gotQuery, want)
+	for _, unwanted := range []string{"order_by=", "sort="} {
+		t.Run(unwanted, func(t *testing.T) {
+			if strings.Contains(gotQuery, unwanted) {
+				t.Errorf("query %q carries %q, want it absent", gotQuery, unwanted)
 			}
 		})
 	}
 }
 
-// TestMRListOptionsApplyTo_EmptyKeepsZero verifies that applyTo leaves OrderBy
-// and Sort untouched when the inputs are empty, exercising the false branches.
+// TestMRListOptionsApplyTo_EmptyKeepsZero verifies that applyTo leaves the
+// ordering and keyset fields untouched for an empty input.
 func TestMRListOptionsApplyTo_EmptyKeepsZero(t *testing.T) {
 	var opts gl.ListOptions
 	mrListOptions{}.applyTo(&opts)

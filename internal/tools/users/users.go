@@ -253,18 +253,6 @@ func buildListUsersOptions(input ListInput) (*gl.ListUsersOptions, error) {
 	return opts, nil
 }
 
-// applyOrderSort copies the optional order_by and sort parameters onto a
-// gl.ListOptions, which carries them on endpoints whose options embed
-// ListOptions without dedicated fields.
-func applyOrderSort(opts *gl.ListOptions, orderBy, sort string) {
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // Get User.
 
 // GetInput holds parameters for retrieving a single user.
@@ -394,8 +382,6 @@ type SSHKeyListOutput struct {
 
 // ListSSHKeysInput holds parameters for listing SSH keys.
 type ListSSHKeysInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -403,7 +389,6 @@ type ListSSHKeysInput struct {
 func ListSSHKeys(ctx context.Context, client *gitlabclient.Client, input ListSSHKeysInput) (SSHKeyListOutput, error) {
 	opts := &gl.ListSSHKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	keys, resp, err := client.GL().Users.ListSSHKeys(opts, gl.WithContext(ctx))
 	if err != nil {
@@ -492,7 +477,6 @@ type ListContributionEventsInput struct {
 	Before     string               `json:"before,omitempty" jsonschema:"Only events before this date (YYYY-MM-DD)"`
 	After      string               `json:"after,omitempty" jsonschema:"Only events after this date (YYYY-MM-DD)"`
 	Scope      string               `json:"scope,omitempty" jsonschema:"Include all events across a user's projects (e.g. 'all')"`
-	OrderBy    string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
 	Sort       string               `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
@@ -508,9 +492,6 @@ func ListContributionEvents(ctx context.Context, client *gitlabclient.Client, in
 
 	opts := &gl.ListContributionEventsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Action != "" {
 		a := gl.EventTypeValue(input.Action)
 		opts.Action = &a

@@ -201,9 +201,9 @@ func TestDeleteNote_Success(t *testing.T) {
 	}
 }
 
-// TestList_AppliesListOptions verifies that List wires order_by, sort and
-// page/per_page into the outbound request query, covering the
-// toolutil.ApplyListOptions path and the 1:1-audit list fields.
+// TestList_AppliesListOptions verifies that List wires page/per_page into the
+// outbound request query through toolutil.ApplyListOptions and sends no
+// order_by or sort, which the route does not declare (issue 1670).
 func TestList_AppliesListOptions(t *testing.T) {
 	var gotQuery url.Values
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -215,16 +215,12 @@ func TestList_AppliesListOptions(t *testing.T) {
 	_, err := List(t.Context(), client, ListInput{
 		ProjectID: "42",
 		IssueIID:  10,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 		Page:      3, PerPage: 25,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	wants := map[string]string{
-		"order_by": "created_at",
-		"sort":     "desc",
 		"page":     "3",
 		"per_page": "25",
 	}
@@ -232,6 +228,13 @@ func TestList_AppliesListOptions(t *testing.T) {
 		t.Run(key, func(t *testing.T) {
 			if got := gotQuery.Get(key); got != want {
 				t.Errorf("query %q = %q, want %q", key, got, want)
+			}
+		})
+	}
+	for _, key := range []string{"order_by", "sort"} {
+		t.Run("no_"+key, func(t *testing.T) {
+			if gotQuery.Has(key) {
+				t.Errorf("query carries %q = %q, want it absent", key, gotQuery.Get(key))
 			}
 		})
 	}

@@ -1759,12 +1759,12 @@ func TestFormatListMarkdownString_UserGitLabDidNotSend_KeepsTheCellAndTheFooterB
 	}
 }
 
-// TestListIssueAwardEmoji_ForwardsListQuery verifies that order_by, sort, and
-// offset pagination parameters (mirrored from gl.ListAwardEmojiOptions /
-// gl.ListOptions) are forwarded to the underlying list request.
+// TestListIssueAwardEmoji_ForwardsPagingAndNoOrdering verifies that offset
+// pagination reaches the underlying list request and that no order_by or sort
+// is sent, since the award emoji routes declare neither (issue 1670).
 // The test exercises the GET path of the underlying GitLab API call.
-// It asserts the request query string carries every supplied list option.
-func TestListIssueAwardEmoji_ForwardsListQuery(t *testing.T) {
+// It asserts the request query carries the page and nothing to order by.
+func TestListIssueAwardEmoji_ForwardsPagingAndNoOrdering(t *testing.T) {
 	var gotQuery url.Values
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotQuery = r.URL.Query()
@@ -1772,22 +1772,26 @@ func TestListIssueAwardEmoji_ForwardsListQuery(t *testing.T) {
 	}))
 
 	in := IssueListInput{
-		ProjectID: testProjectID, IID: 1, OrderBy: "created_at", Sort: "desc",
-		Page:    2,
+		ProjectID: testProjectID, IID: 1, Page: 2,
 		PerPage: 5,
 	}
 	if _, err := ListIssueAwardEmoji(t.Context(), client, in); err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	for key, want := range map[string]string{
-		"order_by": "created_at",
-		"sort":     "desc",
 		"page":     "2",
 		"per_page": "5",
 	} {
 		t.Run(key, func(t *testing.T) {
 			if got := gotQuery.Get(key); got != want {
 				t.Errorf("query %s = %q, want %q", key, got, want)
+			}
+		})
+	}
+	for _, key := range []string{"order_by", "sort"} {
+		t.Run("no_"+key, func(t *testing.T) {
+			if gotQuery.Has(key) {
+				t.Errorf("query carries %s = %q, want it absent", key, gotQuery.Get(key))
 			}
 		})
 	}
