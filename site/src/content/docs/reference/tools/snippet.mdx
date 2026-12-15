@@ -201,7 +201,7 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 
 ### `snippet.discussion_list`
 
-> List discussion threads on a project snippet with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: [`snippet.discussion_get`](#snippetdiscussion_get), [`snippet.discussion_create`](#snippetdiscussion_create), [`snippet.project_get`](#snippetproject_get), [`snippet.note_list`](#snippetnote_list).
+> List discussion threads on a project snippet with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: [`snippet.discussion_get`](#snippetdiscussion_get), [`snippet.discussion_create`](#snippetdiscussion_create), [`snippet.project_get`](#snippetproject_get), [`snippet.note_list`](#snippetnote_list).
 
 - **Meta-tool**: `gitlab_snippet`, action `discussion_list`
 - **Individual tool**: `gitlab_list_snippet_discussions`
@@ -210,14 +210,12 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `snippet_id` | `integer`                | yes       | Snippet ID                                                                                                            |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. created_at, updated_at)                                                              |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction (asc or desc)                                                                                          |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `snippet_id` | `integer`        | yes       | Snippet ID                                                                                                            |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.discussion_note_get`
 
@@ -335,14 +333,12 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `snippet_id` | `integer`                | yes       | Snippet ID                                                                                                            |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. created_at, updated_at, id).                                                         |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'.                                                                                          |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `snippet_id` | `integer`        | yes       | Snippet ID                                                                                                            |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.emoji_snippet_note_create`
 
@@ -409,15 +405,13 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Work Item: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `note_id`    | `integer`                | yes       | Note ID                                                                                                               |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `snippet_id` | `integer`                | yes       | Snippet ID                                                                                                            |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. created_at, updated_at, id).                                                         |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'.                                                                                          |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `note_id`    | `integer`        | yes       | Note ID                                                                                                               |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `snippet_id` | `integer`        | yes       | Snippet ID                                                                                                            |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.explore`
 
@@ -430,12 +424,10 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Snippet: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, created_at, updated_at)                                                          |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.file_content`
 
@@ -480,12 +472,10 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Snippet: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, created_at, updated_at)                                                          |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.list_all`
 
@@ -498,15 +488,13 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Snippet: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter                      | Type                     | Mandatory | Description                                                                                                                                     |
-| ------------------------------ | ------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `created_after`                | `string`                 | no        | Filter snippets created after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC  |
-| `created_before`               | `string`                 | no        | Filter snippets created before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC |
-| `order_by`                     | `string`                 | no        | Column to order results by (e.g. id, created_at, updated_at)                                                                                    |
-| `page`                         | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                           |
-| `per_page`                     | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                           |
-| `repository_storage` (Premium) | `string`                 | no        | Filter by repository storage name (admin only)                                                                                                  |
-| `sort`                         | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                                                      |
+| Parameter                      | Type      | Mandatory | Description                                                                                                                                     |
+| ------------------------------ | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `created_after`                | `string`  | no        | Filter snippets created after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC  |
+| `created_before`               | `string`  | no        | Filter snippets created before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC |
+| `page`                         | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                           |
+| `per_page`                     | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                           |
+| `repository_storage` (Premium) | `string`  | no        | Filter by repository storage name (admin only)                                                                                                  |
 
 ### `snippet.note_create`
 
@@ -698,13 +686,11 @@ Also needs exactly one of: `file_name` and `content`; `files`.
 - **Fine-grained token**: Snippet: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#snippet))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or path                                                                                                    |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. id, created_at, updated_at)                                                          |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or path                                                                                                    |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `snippet.project_update`
 

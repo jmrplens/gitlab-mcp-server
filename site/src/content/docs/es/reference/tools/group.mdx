@@ -574,14 +574,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Badge: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `name`     | `string`                 | no        | Filter by badge name                                                                                                  |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, name)                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `name`     | `string`         | no        | Filter by badge name                                                                                                  |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.badge_preview`
 
@@ -627,39 +625,39 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Group: Create en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro                                 | Tipo                                                            | Requerido | Descripción                                                                                                                                                                                                                            |
-| ----------------------------------------- | --------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                                    | `string`                                                        | sí        | Group name                                                                                                                                                                                                                             |
-| `path`                                    | `string`                                                        | sí        | Group URL path                                                                                                                                                                                                                         |
-| `ai_settings_attributes`                  | `object`                                                        | no        | AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere                                               |
-| `auto_devops_enabled`                     | `boolean`                                                       | no        | Enable Auto DevOps for projects in this group                                                                                                                                                                                          |
-| `avatar`                                  | `object`                                                        | no        | Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more |
-| `crm_enabled`                             | `boolean`                                                       | no        | Enable Customer Relations Management (CRM) for the group                                                                                                                                                                               |
-| `default_branch`                          | `string`                                                        | no        | Default branch name                                                                                                                                                                                                                    |
-| `default_branch_protection`               | `integer`                                                       | no        | Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults                                                                                      |
-| `default_branch_protection_defaults`      | `object`                                                        | no        | Default branch protection settings object                                                                                                                                                                                              |
-| `description`                             | `string`                                                        | no        | Group description                                                                                                                                                                                                                      |
-| `duo_availability`                        | `string` (`always_on`, `default_on`, `default_off`, `never_on`) | no        | GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project                                                                                    |
-| `duo_remote_flows_availability` (Premium) | `boolean`                                                       | no        | Enable GitLab Duo remote flows for this group (Premium/Ultimate)                                                                                                                                                                       |
-| `emails_disabled`                         | `boolean`                                                       | no        | Deprecated: disable email notifications. Prefer emails_enabled                                                                                                                                                                         |
-| `emails_enabled`                          | `boolean`                                                       | no        | Enable email notifications                                                                                                                                                                                                             |
-| `enabled_git_access_protocol`             | `string` (`ssh`, `http`, `all`)                                 | no        | Allowed Git access protocol (ssh, http, all)                                                                                                                                                                                           |
-| `experiment_features_enabled`             | `boolean`                                                       | no        | Enable experimental features                                                                                                                                                                                                           |
-| `extra_shared_runners_minutes_limit`      | `integer`                                                       | no        | Extra shared runner compute-minutes (administrators only)                                                                                                                                                                              |
-| `lfs_enabled`                             | `boolean`                                                       | no        | Enable Git LFS                                                                                                                                                                                                                         |
-| `membership_lock`                         | `boolean`                                                       | no        | Prevent members from being added to projects in this group                                                                                                                                                                             |
-| `mentions_disabled`                       | `boolean`                                                       | no        | Disable @-mention notifications                                                                                                                                                                                                        |
-| `organization_id`                         | `integer`                                                       | no        | Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)                                                                                                                           |
-| `parent_id`                               | `integer`                                                       | no        | Parent group ID (creates a subgroup)                                                                                                                                                                                                   |
-| `project_creation_level`                  | `string` (`noone`, `maintainer`, `developer`, `administrator`)  | no        | Who can create projects (noone, maintainer, developer)                                                                                                                                                                                 |
-| `request_access_enabled`                  | `boolean`                                                       | no        | Allow users to request access                                                                                                                                                                                                          |
-| `require_two_factor_authentication`       | `boolean`                                                       | no        | Require two-factor authentication for members                                                                                                                                                                                          |
-| `share_with_group_lock`                   | `boolean`                                                       | no        | Prevent sharing projects in this group with other groups                                                                                                                                                                               |
-| `shared_runners_minutes_limit`            | `integer`                                                       | no        | Shared runner compute-minutes limit (administrators only)                                                                                                                                                                              |
-| `subgroup_creation_level`                 | `string` (`owner`, `maintainer`)                                | no        | Who can create subgroups (owner, maintainer)                                                                                                                                                                                           |
-| `two_factor_grace_period`                 | `integer`                                                       | no        | Grace period in hours before two-factor authentication is enforced                                                                                                                                                                     |
-| `visibility`                              | `string` (`private`, `internal`, `public`)                      | no        | Visibility level (private, internal, public)                                                                                                                                                                                           |
-| `wiki_access_level` (Premium)             | `string` (`disabled`, `private`, `enabled`)                     | no        | Wiki access level (disabled, private, enabled)                                                                                                                                                                                         |
+| Parámetro                                 | Tipo                                                                    | Requerido | Descripción                                                                                                                                                                                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                                    | `string`                                                                | sí        | Group name                                                                                                                                                                                                                             |
+| `path`                                    | `string`                                                                | sí        | Group URL path                                                                                                                                                                                                                         |
+| `ai_settings_attributes`                  | `object`                                                                | no        | AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere                                               |
+| `auto_devops_enabled`                     | `boolean`                                                               | no        | Enable Auto DevOps for projects in this group                                                                                                                                                                                          |
+| `avatar`                                  | `object`                                                                | no        | Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more |
+| `crm_enabled`                             | `boolean`                                                               | no        | Enable Customer Relations Management (CRM) for the group                                                                                                                                                                               |
+| `default_branch`                          | `string`                                                                | no        | Default branch name                                                                                                                                                                                                                    |
+| `default_branch_protection`               | `integer`                                                               | no        | Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults                                                                                      |
+| `default_branch_protection_defaults`      | `object`                                                                | no        | Default branch protection settings object                                                                                                                                                                                              |
+| `description`                             | `string`                                                                | no        | Group description                                                                                                                                                                                                                      |
+| `duo_availability`                        | `string` (`always_on`, `default_on`, `default_off`, `never_on`)         | no        | GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project                                                                                    |
+| `duo_remote_flows_availability` (Premium) | `boolean`                                                               | no        | Enable GitLab Duo remote flows for this group (Premium/Ultimate)                                                                                                                                                                       |
+| `emails_disabled`                         | `boolean`                                                               | no        | Deprecated: disable email notifications. Prefer emails_enabled                                                                                                                                                                         |
+| `emails_enabled`                          | `boolean`                                                               | no        | Enable email notifications                                                                                                                                                                                                             |
+| `enabled_git_access_protocol`             | `string` (`ssh`, `http`, `all`)                                         | no        | Allowed Git access protocol (ssh, http, all)                                                                                                                                                                                           |
+| `experiment_features_enabled`             | `boolean`                                                               | no        | Enable experimental features                                                                                                                                                                                                           |
+| `extra_shared_runners_minutes_limit`      | `integer`                                                               | no        | Extra shared runner compute-minutes (administrators only)                                                                                                                                                                              |
+| `lfs_enabled`                             | `boolean`                                                               | no        | Enable Git LFS                                                                                                                                                                                                                         |
+| `membership_lock`                         | `boolean`                                                               | no        | Prevent members from being added to projects in this group                                                                                                                                                                             |
+| `mentions_disabled`                       | `boolean`                                                               | no        | Disable @-mention notifications                                                                                                                                                                                                        |
+| `organization_id`                         | `integer`                                                               | no        | Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)                                                                                                                           |
+| `parent_id`                               | `integer`                                                               | no        | Parent group ID (creates a subgroup)                                                                                                                                                                                                   |
+| `project_creation_level`                  | `string` (`noone`, `owner`, `maintainer`, `developer`, `administrator`) | no        | Who can create projects (noone, owner, maintainer, developer, administrator)                                                                                                                                                           |
+| `request_access_enabled`                  | `boolean`                                                               | no        | Allow users to request access                                                                                                                                                                                                          |
+| `require_two_factor_authentication`       | `boolean`                                                               | no        | Require two-factor authentication for members                                                                                                                                                                                          |
+| `share_with_group_lock`                   | `boolean`                                                               | no        | Prevent sharing projects in this group with other groups                                                                                                                                                                               |
+| `shared_runners_minutes_limit`            | `integer`                                                               | no        | Shared runner compute-minutes limit (administrators only)                                                                                                                                                                              |
+| `subgroup_creation_level`                 | `string` (`owner`, `maintainer`)                                        | no        | Who can create subgroups (owner, maintainer)                                                                                                                                                                                           |
+| `two_factor_grace_period`                 | `integer`                                                               | no        | Grace period in hours before two-factor authentication is enforced                                                                                                                                                                     |
+| `visibility`                              | `string` (`private`, `internal`, `public`)                              | no        | Visibility level (private, internal, public)                                                                                                                                                                                           |
+| `wiki_access_level` (Premium)             | `string` (`disabled`, `private`, `enabled`)                             | no        | Wiki access level (disabled, private, enabled)                                                                                                                                                                                         |
 
 ### `group.credential_delete_ssh_key`
 
@@ -688,20 +686,19 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Personal Access Token: Read en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro          | Tipo                            | Requerido | Descripción                                                                                                           |
-| ------------------ | ------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`         | `string/integer`                | sí        | Group ID or URL-encoded path                                                                                          |
-| `created_after`    | `string`                        | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                              |
-| `created_before`   | `string`                        | no        | Return tokens created on or before this date (YYYY-MM-DD)                                                             |
-| `last_used_after`  | `string`                        | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
-| `last_used_before` | `string`                        | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                           |
-| `order_by`         | `string`                        | no        | Column to order results by                                                                                            |
-| `page`             | `integer`                       | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`         | `integer`                       | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `revoked`          | `boolean`                       | no        | Filter by revoked status                                                                                              |
-| `search`           | `string`                        | no        | Filter tokens by name                                                                                                 |
-| `sort`             | `string` (`asc`, `desc`)        | no        | Sort order: 'asc' or 'desc'                                                                                           |
-| `state`            | `string` (`active`, `inactive`) | no        | Filter by token state: active or inactive                                                                             |
+| Parámetro          | Tipo                                                                                                                                | Requerido | Descripción                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`         | `string/integer`                                                                                                                    | sí        | Group ID or URL-encoded path                                                                                                    |
+| `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                                        |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created on or before this date (YYYY-MM-DD)                                                                       |
+| `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                                      |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                                     |
+| `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.           |
+| `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.           |
+| `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status                                                                                                        |
+| `search`           | `string`                                                                                                                            | no        | Filter tokens by name                                                                                                           |
+| `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Order of the tokens: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc |
+| `state`            | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Filter by token state: all, active or inactive. Omitted, GitLab lists every state                                               |
 
 ### `group.credential_list_resource_tokens`
 
@@ -728,7 +725,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `revoked`          | `boolean`                                                                                                                           | no        | Return only revoked tokens (true) or only tokens not revoked (false)                                                  |
 | `search`           | `string`                                                                                                                            | no        | Return tokens whose name contains this text                                                                           |
 | `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Order of the tokens, such as created_asc, created_desc, expires_asc, last_used_desc or name_asc                       |
-| `state`            | `string` (`active`, `inactive`)                                                                                                     | no        | Return tokens in this state: active or inactive                                                                       |
+| `state`            | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Return tokens in this state: all, active or inactive. Omitted, GitLab lists every state                               |
 
 ### `group.credential_list_ssh_keys`
 
@@ -741,17 +738,15 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: SSH Key: Read en grupo (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`       | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `created_after`  | `string`                 | no        | Return keys created on or after this date (YYYY-MM-DD)                                                                |
-| `created_before` | `string`                 | no        | Return keys created on or before this date (YYYY-MM-DD)                                                               |
-| `expires_after`  | `string`                 | no        | Return keys expiring on or after this date (YYYY-MM-DD)                                                               |
-| `expires_before` | `string`                 | no        | Return keys expiring on or before this date (YYYY-MM-DD)                                                              |
-| `order_by`       | `string`                 | no        | Column to order results by                                                                                            |
-| `page`           | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`       | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`           | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parámetro        | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`       | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `created_after`  | `string`         | no        | Return keys created on or after this date (YYYY-MM-DD)                                                                |
+| `created_before` | `string`         | no        | Return keys created on or before this date (YYYY-MM-DD)                                                               |
+| `expires_after`  | `string`         | no        | Return keys expiring on or after this date (YYYY-MM-DD)                                                               |
+| `expires_before` | `string`         | no        | Return keys expiring on or before this date (YYYY-MM-DD)                                                              |
+| `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.credential_revoke_pat`
 
@@ -1005,13 +1000,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column by which to order results                                                                                      |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.epic_board_list_get`
 
@@ -1618,14 +1611,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                                          |
-| ---------- | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `epic_id`  | `integer`                | sí        | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                                         |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id)                                                                                                 |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                                          |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                                          |
+| ---------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `epic_id`  | `integer`        | sí        | Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                                         |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                |
 
 ### `group.event_epic_state_get`
 
@@ -1673,15 +1664,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                | Tipo                     | Requerido | Descripción                                                                                                           |
-| ------------------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`               | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by`               | `string`                 | no        | Order embedded projects by field (only applies with with_projects)                                                    |
-| `page`                   | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`               | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`                   | `string` (`asc`, `desc`) | no        | Sort direction for embedded projects (asc, desc)                                                                      |
-| `with_custom_attributes` | `boolean`                | no        | Include custom attributes in the response                                                                             |
-| `with_projects`          | `boolean`                | no        | Include the group's projects in the response (deprecated. Prefer group.projects)                                      |
+| Parámetro                | Tipo             | Requerido | Descripción                                                                                                           |
+| ------------------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`               | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`                   | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`               | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `with_custom_attributes` | `boolean`        | no        | Include custom attributes in the response                                                                             |
+| `with_projects`          | `boolean`        | no        | Include the group's projects in the response (deprecated. Prefer group.projects)                                      |
 
 ### `group.group_billable_member_indirect_list`
 
@@ -1712,14 +1701,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Member: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `user_id`  | `integer`                | sí        | User ID of the billable member                                                                                        |
-| `order_by` | `string`                 | no        | Column to order memberships by (e.g. id, name)                                                                        |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                           |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `user_id`  | `integer`        | sí        | User ID of the billable member                                                                                        |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_billable_member_remove`
 
@@ -1751,7 +1738,6 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | Parámetro  | Tipo                                                                                                                                                                                             | Requerido | Descripción                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `group_id` | `string/integer`                                                                                                                                                                                 | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                                                                                                                                                                                         | no        | Column to order billable members by (e.g. id, name, username, last_activity_on)                                       |
 | `page`     | `integer`                                                                                                                                                                                        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`                                                                                                                                                                                        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `search`   | `string`                                                                                                                                                                                         | no        | Filter billable members by name or username                                                                           |
@@ -1871,13 +1857,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or path                                                                                                      |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or path                                                                                                      |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_board_list_lists`
 
@@ -1890,14 +1874,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `board_id` | `integer`                | sí        | Board ID                                                                                                              |
-| `group_id` | `string/integer`         | sí        | Group ID or path                                                                                                      |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `board_id` | `integer`        | sí        | Board ID                                                                                                              |
+| `group_id` | `string/integer` | sí        | Group ID or path                                                                                                      |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_board_update`
 
@@ -2067,19 +2049,17 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Label: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                   | Tipo                     | Requerido | Descripción                                                                                                           |
-| --------------------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`                  | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `archived`                  | `boolean`                | no        | Filter by archived state: true returns only archived labels, false only active labels. Omit for both                  |
-| `include_ancestor_groups`   | `boolean`                | no        | Include labels from ancestor groups                                                                                   |
-| `include_descendant_groups` | `boolean`                | no        | Include labels from descendant groups                                                                                 |
-| `only_group_labels`         | `boolean`                | no        | Only return group-level labels (exclude project labels)                                                               |
-| `order_by`                  | `string`                 | no        | Column to order results by (e.g. name, created_at, updated_at)                                                        |
-| `page`                      | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`                  | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `search`                    | `string`                 | no        | Filter labels by keyword search                                                                                       |
-| `sort`                      | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
-| `with_counts`               | `boolean`                | no        | Include issue and merge request counts                                                                                |
+| Parámetro                   | Tipo             | Requerido | Descripción                                                                                                           |
+| --------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`                  | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `archived`                  | `boolean`        | no        | Filter by archived state: true returns only archived labels, false only active labels. Omit for both                  |
+| `include_ancestor_groups`   | `boolean`        | no        | Include labels from ancestor groups                                                                                   |
+| `include_descendant_groups` | `boolean`        | no        | Include labels from descendant groups                                                                                 |
+| `only_group_labels`         | `boolean`        | no        | Only return group-level labels (exclude project labels)                                                               |
+| `page`                      | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`                  | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`                    | `string`         | no        | Filter labels by keyword search                                                                                       |
+| `with_counts`               | `boolean`        | no        | Include issue and merge request counts                                                                                |
 
 ### `group.group_label_subscribe`
 
@@ -2440,14 +2420,12 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro       | Tipo                     | Requerido | Descripción                                                                                                           |
-| --------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`      | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `milestone_iid` | `integer`                | sí        | Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs                                             |
-| `order_by`      | `string`                 | no        | Order results by field (e.g. created_at, updated_at)                                                                  |
-| `page`          | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`      | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`          | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro       | Tipo             | Requerido | Descripción                                                                                                           |
+| --------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`      | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `milestone_iid` | `integer`        | sí        | Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs                                             |
+| `page`          | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`      | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_milestone_list`
 
@@ -2460,26 +2438,25 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                   | Tipo                          | Requerido | Descripción                                                                                                                |
-| --------------------------- | ----------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `group_id`                  | `string/integer`              | sí        | Group ID or URL-encoded path                                                                                               |
-| `containing_date`           | `string`                      | no        | Return milestones containing this date (YYYY-MM-DD)                                                                        |
-| `end_date`                  | `string`                      | no        | Return milestones with a due date on or before this date (YYYY-MM-DD)                                                      |
-| `iids`                      | `integer[]`                   | no        | Filter by milestone IIDs                                                                                                   |
-| `include_ancestors`         | `boolean`                     | no        | Include milestones from ancestor groups                                                                                    |
-| `include_descendants`       | `boolean`                     | no        | Include milestones from descendant groups and their projects. A project's milestone carries its project_id and no group_id |
-| `include_parent_milestones` | `boolean`                     | no        | Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups                             |
-| `order_by`                  | `string`                      | no        | Order results by field (e.g. created_at, updated_at, due_date, title)                                                      |
-| `page`                      | `integer`                     | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.      |
-| `per_page`                  | `integer`                     | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.      |
-| `search`                    | `string`                      | no        | Search milestones by title or description                                                                                  |
-| `search_title`              | `string`                      | no        | Search milestones by title only                                                                                            |
-| `sort`                      | `string` (`asc`, `desc`)      | no        | Sort direction (asc, desc)                                                                                                 |
-| `start_date`                | `string`                      | no        | Return milestones with a start date on or after this date (YYYY-MM-DD)                                                     |
-| `state`                     | `string` (`active`, `closed`) | no        | Filter by state (active, closed)                                                                                           |
-| `title`                     | `string`                      | no        | Filter by exact milestone title                                                                                            |
-| `updated_after`             | `string`                      | no        | Return milestones updated after date (YYYY-MM-DD)                                                                          |
-| `updated_before`            | `string`                      | no        | Return milestones updated before date (YYYY-MM-DD)                                                                         |
+| Parámetro                   | Tipo                                                                                                                                                                   | Requerido | Descripción                                                                                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`                  | `string/integer`                                                                                                                                                       | sí        | Group ID or URL-encoded path                                                                                                                                                                                                |
+| `containing_date`           | `string`                                                                                                                                                               | no        | Return milestones containing this date (YYYY-MM-DD)                                                                                                                                                                         |
+| `end_date`                  | `string`                                                                                                                                                               | no        | Return milestones with a due date on or before this date (YYYY-MM-DD)                                                                                                                                                       |
+| `iids`                      | `integer[]`                                                                                                                                                            | no        | Filter by milestone IIDs                                                                                                                                                                                                    |
+| `include_ancestors`         | `boolean`                                                                                                                                                              | no        | Include milestones from ancestor groups                                                                                                                                                                                     |
+| `include_descendants`       | `boolean`                                                                                                                                                              | no        | Include milestones from descendant groups and their projects. A project's milestone carries its project_id and no group_id                                                                                                  |
+| `include_parent_milestones` | `boolean`                                                                                                                                                              | no        | Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups                                                                                                                              |
+| `page`                      | `integer`                                                                                                                                                              | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                       |
+| `per_page`                  | `integer`                                                                                                                                                              | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                       |
+| `search`                    | `string`                                                                                                                                                               | no        | Search milestones by title or description                                                                                                                                                                                   |
+| `search_title`              | `string`                                                                                                                                                               | no        | Search milestones by title only                                                                                                                                                                                             |
+| `sort`                      | `string` (`due_date_asc`, `due_date_desc`, `start_date_asc`, `start_date_desc`, `name_asc`, `name_desc`, `created_asc`, `created_desc`, `updated_asc`, `updated_desc`) | no        | Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc |
+| `start_date`                | `string`                                                                                                                                                               | no        | Return milestones with a start date on or after this date (YYYY-MM-DD)                                                                                                                                                      |
+| `state`                     | `string` (`active`, `closed`, `all`)                                                                                                                                   | no        | Filter by state: active, closed or all, the default                                                                                                                                                                         |
+| `title`                     | `string`                                                                                                                                                               | no        | Filter by exact milestone title                                                                                                                                                                                             |
+| `updated_after`             | `string`                                                                                                                                                               | no        | Return milestones updated after date (YYYY-MM-DD)                                                                                                                                                                           |
+| `updated_before`            | `string`                                                                                                                                                               | no        | Return milestones updated before date (YYYY-MM-DD)                                                                                                                                                                          |
 
 ### `group.group_milestone_merge_requests`
 
@@ -2492,14 +2469,12 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Work Item: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro       | Tipo                     | Requerido | Descripción                                                                                                           |
-| --------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`      | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `milestone_iid` | `integer`                | sí        | Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs                                             |
-| `order_by`      | `string`                 | no        | Order results by field (e.g. created_at, updated_at)                                                                  |
-| `page`          | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`      | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`          | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro       | Tipo             | Requerido | Descripción                                                                                                           |
+| --------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`      | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `milestone_iid` | `integer`        | sí        | Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs                                             |
+| `page`          | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`      | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.group_milestone_update`
 
@@ -2568,14 +2543,12 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Export: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | The ID or URL-encoded path of the group                                                                               |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `relation` | `string`                 | no        | Filter by relation type (for example labels, milestones, badges)                                                      |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort order for results: 'asc' or 'desc'                                                                               |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | The ID or URL-encoded path of the group                                                                               |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `relation` | `string`         | no        | Filter by relation type (for example labels, milestones, badges)                                                      |
 
 ### `group.group_relations_schedule`
 
@@ -2688,13 +2661,11 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Markdown Upload: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | The ID or URL-encoded path of the group                                                                               |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | The ID or URL-encoded path of the group                                                                               |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.hook_add`
 
@@ -2886,13 +2857,11 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Webhook: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Order hooks by field (id)                                                                                             |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.hook_resend_event`
 
@@ -2960,11 +2929,11 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Webhook: Trigger en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro  | Tipo                                                                                                                                                                                                                                                                           | Requerido | Descripción                                                                                                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`                                                                                                                                                                                                                                                               | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                     |
-| `hook_id`  | `integer`                                                                                                                                                                                                                                                                      | sí        | Webhook ID                                                                                                                                                                                                                                                       |
-| `trigger`  | `string` (`push_events`, `tag_push_events`, `issues_events`, `confidential_issues_events`, `note_events`, `merge_requests_events`, `job_events`, `pipeline_events`, `wiki_page_events`, `releases_events`, `milestone_events`, `emoji_events`, `resource_access_token_events`) | sí        | Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, or resource_access_token_events |
+| Parámetro  | Tipo                                                                                                                                                                                                                                                                                                   | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group_id` | `string/integer`                                                                                                                                                                                                                                                                                       | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                                                                                                           |
+| `hook_id`  | `integer`                                                                                                                                                                                                                                                                                              | sí        | Webhook ID                                                                                                                                                                                                                                                                                                                                             |
+| `trigger`  | `string` (`push_events`, `tag_push_events`, `issues_events`, `confidential_issues_events`, `note_events`, `merge_requests_events`, `job_events`, `pipeline_events`, `wiki_page_events`, `releases_events`, `milestone_events`, `emoji_events`, `resource_access_token_events`, `vulnerability_events`) | sí        | Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or vulnerability_events (which tests on the group's first project with a vulnerability) |
 
 ### `group.invited_groups`
 
@@ -2977,17 +2946,15 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                | Tipo                                                 | Requerido | Descripción                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id`               | `string/integer`                                     | sí        | Group ID or URL-encoded path                                                                                                                      |
-| `min_access_level`       | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)        |
-| `order_by`               | `string`                                             | no        | Column to order invited groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored |
-| `page`                   | `integer`                                            | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                             |
-| `per_page`               | `integer`                                            | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                             |
-| `relation`               | `string[]`                                           | no        | Filter by relation (direct, inherited)                                                                                                            |
-| `search`                 | `string`                                             | no        | Filter invited groups by name or path                                                                                                             |
-| `sort`                   | `string` (`asc`, `desc`)                             | no        | Sort direction (asc, desc)                                                                                                                        |
-| `with_custom_attributes` | `boolean`                                            | no        | Include custom attributes in the response                                                                                                         |
+| Parámetro                | Tipo                                                 | Requerido | Descripción                                                                                                                                |
+| ------------------------ | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group_id`               | `string/integer`                                     | sí        | Group ID or URL-encoded path                                                                                                               |
+| `min_access_level`       | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`) | no        | Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner) |
+| `page`                   | `integer`                                            | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                      |
+| `per_page`               | `integer`                                            | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                      |
+| `relation`               | `string[]`                                           | no        | Filter by relation (direct, inherited)                                                                                                     |
+| `search`                 | `string`                                             | no        | Filter invited groups by name or path                                                                                                      |
+| `with_custom_attributes` | `boolean`                                            | no        | Include custom attributes in the response                                                                                                  |
 
 ### `group.issues`
 
@@ -3013,7 +2980,7 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 | `due_date`               | `string` (`0`, `any`, `overdue`, `today`, `tomorrow`, `week`, `month`, `next_month_and_previous_two_weeks`)                                            | no        | Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks                                                                  |
 | `iids`                   | `integer[]`                                                                                                                                            | no        | Filter by issue internal IDs                                                                                                                                                                              |
 | `in`                     | `string` (`title`, `description`, `title,description`)                                                                                                 | no        | Fields the search query applies to (title, description, or title,description)                                                                                                                             |
-| `issue_type`             | `string` (`issue`, `incident`, `test_case`, `task`)                                                                                                    | no        | Filter by issue type (issue, incident, test_case, task)                                                                                                                                                   |
+| `issue_type`             | `string` (`issue`, `incident`, `test_case`, `task`, `requirement`, `ticket`)                                                                           | no        | Filter by issue type: issue, incident, test_case, task, requirement or ticket                                                                                                                             |
 | `iteration_id` (Premium) | `integer`                                                                                                                                              | no        | Filter by iteration ID                                                                                                                                                                                    |
 | `labels`                 | `string[]`                                                                                                                                             | no        | Label names to filter by                                                                                                                                                                                  |
 | `milestone`              | `string`                                                                                                                                               | no        | Milestone title to filter by                                                                                                                                                                              |
@@ -3217,19 +3184,17 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Provisioned User: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`       | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `active`         | `boolean`                | no        | Filter to active (true) or inactive (false) users                                                                     |
-| `blocked`        | `boolean`                | no        | Filter to blocked (true) or unblocked (false) users                                                                   |
-| `created_after`  | `string`                 | no        | Return users created after this RFC3339 timestamp (e.g. 2024-01-02T15:04:05Z)                                         |
-| `created_before` | `string`                 | no        | Return users created before this RFC3339 timestamp (e.g. 2024-12-31T23:59:59Z)                                        |
-| `order_by`       | `string`                 | no        | Column to order provisioned users by (e.g. id, name, username, created_at, updated_at)                                |
-| `page`           | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`       | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `search`         | `string`                 | no        | Search provisioned users by name, username, or email                                                                  |
-| `sort`           | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                           |
-| `username`       | `string`                 | no        | Filter provisioned users by exact username                                                                            |
+| Parámetro        | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`       | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `active`         | `boolean`        | no        | Filter to active (true) or inactive (false) users                                                                     |
+| `blocked`        | `boolean`        | no        | Filter to blocked (true) or unblocked (false) users                                                                   |
+| `created_after`  | `string`         | no        | Return users created after this RFC3339 timestamp (e.g. 2024-01-02T15:04:05Z)                                         |
+| `created_before` | `string`         | no        | Return users created before this RFC3339 timestamp (e.g. 2024-12-31T23:59:59Z)                                        |
+| `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`         | `string`         | no        | Search provisioned users by name, username, or email                                                                  |
+| `username`       | `string`         | no        | Filter provisioned users by exact username                                                                            |
 
 ### `group.member_direct_list`
 
@@ -3262,16 +3227,14 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Member: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                                                                    | Requerido | Descripción                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`       | `string/integer`                                                        | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by`       | `string` (`id`, `name`, `username`, `access_level`, `last_activity_on`) | no        | Order members by field (id, name, username, access_level, last_activity_on)                                           |
-| `page`           | `integer`                                                               | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`       | `integer`                                                               | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`          | `string`                                                                | no        | Filter members by name or username                                                                                    |
-| `show_seat_info` | `boolean`                                                               | no        | Include seat information for each member (Premium/Ultimate)                                                           |
-| `sort`           | `string` (`asc`, `desc`)                                                | no        | Sort direction (asc, desc)                                                                                            |
-| `user_ids`       | `integer[]`                                                             | no        | Filter the result to the given user IDs                                                                               |
+| Parámetro        | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`       | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`           | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `query`          | `string`         | no        | Filter members by name or username                                                                                    |
+| `show_seat_info` | `boolean`        | no        | Include seat information for each member (Premium/Ultimate)                                                           |
+| `user_ids`       | `integer[]`      | no        | Filter the result to the given user IDs                                                                               |
 
 ### `group.organization_create`
 
@@ -3284,13 +3247,13 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Organization: Create en instancia (ofrecido solo en GitLab.com) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro     | Tipo                                       | Requerido | Descripción                                                                       |
-| ------------- | ------------------------------------------ | --------- | --------------------------------------------------------------------------------- |
-| `name`        | `string`                                   | sí        | Name of the organization                                                          |
-| `path`        | `string`                                   | sí        | Path of the organization, unique on the instance                                  |
-| `avatar`      | `object`                                   | no        | Avatar image to upload with the organization, from a local file or base64 content |
-| `description` | `string`                                   | no        | Description of the organization                                                   |
-| `visibility`  | `string` (`private`, `internal`, `public`) | no        | Visibility of the organization, such as private or public                         |
+| Parámetro     | Tipo                           | Requerido | Descripción                                                                       |
+| ------------- | ------------------------------ | --------- | --------------------------------------------------------------------------------- |
+| `name`        | `string`                       | sí        | Name of the organization                                                          |
+| `path`        | `string`                       | sí        | Path of the organization, unique on the instance                                  |
+| `avatar`      | `object`                       | no        | Avatar image to upload with the organization, from a local file or base64 content |
+| `description` | `string`                       | no        | Description of the organization                                                   |
+| `visibility`  | `string` (`private`, `public`) | no        | Visibility of the organization: private or public. GitLab refuses internal        |
 
 ### `group.organization_delete`
 
@@ -3420,28 +3383,28 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Project: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                          | Tipo                                                                                          | Requerido | Descripción                                                                                                                                                       |
-| ---------------------------------- | --------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id`                         | `string/integer`                                                                              | sí        | Group ID or URL-encoded path                                                                                                                                      |
-| `active`                           | `boolean`                                                                                     | no        | Filter by active (true) or inactive/archived (false) projects                                                                                                     |
-| `archived`                         | `boolean`                                                                                     | no        | Filter archived projects                                                                                                                                          |
-| `include_subgroups`                | `boolean`                                                                                     | no        | Include projects in subgroups                                                                                                                                     |
-| `min_access_level`                 | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`)                                          | no        | Limit to projects where the caller has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner) |
-| `order_by`                         | `string` (`id`, `name`, `path`, `created_at`, `updated_at`, `last_activity_at`, `similarity`) | no        | Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity)                                                                             |
-| `owned`                            | `boolean`                                                                                     | no        | Limit to projects owned by current user                                                                                                                           |
-| `page`                             | `integer`                                                                                     | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                             |
-| `per_page`                         | `integer`                                                                                     | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                             |
-| `search`                           | `string`                                                                                      | no        | Filter projects by name                                                                                                                                           |
-| `simple`                           | `boolean`                                                                                     | no        | Return limited fields                                                                                                                                             |
-| `sort`                             | `string` (`asc`, `desc`)                                                                      | no        | Sort direction (asc, desc)                                                                                                                                        |
-| `starred`                          | `boolean`                                                                                     | no        | Limit to starred projects                                                                                                                                         |
-| `topic`                            | `string`                                                                                      | no        | Filter projects by topic                                                                                                                                          |
-| `visibility`                       | `string` (`private`, `internal`, `public`)                                                    | no        | Filter by visibility (public, internal, private)                                                                                                                  |
-| `with_custom_attributes`           | `boolean`                                                                                     | no        | Include custom attributes in the response                                                                                                                         |
-| `with_issues_enabled`              | `boolean`                                                                                     | no        | Limit to projects with issues enabled                                                                                                                             |
-| `with_merge_requests_enabled`      | `boolean`                                                                                     | no        | Limit to projects with merge requests enabled                                                                                                                     |
-| `with_security_reports` (Ultimate) | `boolean`                                                                                     | no        | Limit to projects with security reports (Ultimate)                                                                                                                |
-| `with_shared`                      | `boolean`                                                                                     | no        | Include shared projects                                                                                                                                           |
+| Parámetro                          | Tipo                                                                                                        | Requerido | Descripción                                                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`                         | `string/integer`                                                                                            | sí        | Group ID or URL-encoded path                                                                                                                                      |
+| `active`                           | `boolean`                                                                                                   | no        | Filter by active (true) or inactive/archived (false) projects                                                                                                     |
+| `archived`                         | `boolean`                                                                                                   | no        | Filter archived projects                                                                                                                                          |
+| `include_subgroups`                | `boolean`                                                                                                   | no        | Include projects in subgroups                                                                                                                                     |
+| `min_access_level`                 | `integer` (`10`, `15`, `20`, `25`, `30`, `40`, `50`)                                                        | no        | Limit to projects where the caller has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner) |
+| `order_by`                         | `string` (`id`, `name`, `path`, `created_at`, `updated_at`, `last_activity_at`, `similarity`, `star_count`) | no        | Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count)                                                                 |
+| `owned`                            | `boolean`                                                                                                   | no        | Limit to projects owned by current user                                                                                                                           |
+| `page`                             | `integer`                                                                                                   | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                             |
+| `per_page`                         | `integer`                                                                                                   | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                             |
+| `search`                           | `string`                                                                                                    | no        | Filter projects by name                                                                                                                                           |
+| `simple`                           | `boolean`                                                                                                   | no        | Return limited fields                                                                                                                                             |
+| `sort`                             | `string` (`asc`, `desc`)                                                                                    | no        | Sort direction (asc, desc)                                                                                                                                        |
+| `starred`                          | `boolean`                                                                                                   | no        | Limit to starred projects                                                                                                                                         |
+| `topic`                            | `string`                                                                                                    | no        | Filter projects by topic                                                                                                                                          |
+| `visibility`                       | `string` (`private`, `internal`, `public`)                                                                  | no        | Filter by visibility (public, internal, private)                                                                                                                  |
+| `with_custom_attributes`           | `boolean`                                                                                                   | no        | Include custom attributes in the response                                                                                                                         |
+| `with_issues_enabled`              | `boolean`                                                                                                   | no        | Limit to projects with issues enabled                                                                                                                             |
+| `with_merge_requests_enabled`      | `boolean`                                                                                                   | no        | Limit to projects with merge requests enabled                                                                                                                     |
+| `with_security_reports` (Ultimate) | `boolean`                                                                                                   | no        | Limit to projects with security reports (Ultimate)                                                                                                                |
+| `with_shared`                      | `boolean`                                                                                                   | no        | Include shared projects                                                                                                                                           |
 
 ### `group.protected_branch_get`
 
@@ -3470,14 +3433,12 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Protected Branch: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. name)                                                                                |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `search`   | `string`                 | no        | Search by branch name                                                                                                 |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`   | `string`         | no        | Search by branch name                                                                                                 |
 
 ### `group.protected_branch_protect`
 
@@ -3559,7 +3520,7 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 
 ### `group.protected_env_list`
 
-> List group-level protected environments with order_by/sort and offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: [`group.protected_env_get`](#groupprotected_env_get), [`group.protected_env_protect`](#groupprotected_env_protect), [`group.get`](#groupget).
+> List group-level protected environments with offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: [`group.protected_env_get`](#groupprotected_env_get), [`group.protected_env_protect`](#groupprotected_env_protect), [`group.get`](#groupget).
 
 - **Meta-herramienta**: `gitlab_group`, acción `protected_env_list`
 - **Herramienta individual**: `gitlab_group_protected_environment_list`
@@ -3568,13 +3529,11 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Protected Environment: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `group.protected_env_protect`
 
@@ -3732,7 +3691,6 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 | Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
 | ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Order releases by a column (e.g. released_at, created_at)                                                             |
 | `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `simple`   | `boolean`                | no        | Return only limited fields for each release                                                                           |
@@ -3894,19 +3852,17 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: SAML User: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro        | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id`       | `string`                 | sí        | Top-level group ID or URL-encoded path                                                                                |
-| `active`         | `boolean`                | no        | Limit to active users only                                                                                            |
-| `blocked`        | `boolean`                | no        | Limit to blocked users only                                                                                           |
-| `created_after`  | `string`                 | no        | Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)                                |
-| `created_before` | `string`                 | no        | Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)                               |
-| `order_by`       | `string`                 | no        | Column to order results by (e.g. id, name, username, created_at)                                                      |
-| `page`           | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`       | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `search`         | `string`                 | no        | Filter SAML users by name, username, or public email                                                                  |
-| `sort`           | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
-| `username`       | `string`                 | no        | Filter by an exact username                                                                                           |
+| Parámetro        | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id`       | `string`  | sí        | Top-level group ID or URL-encoded path                                                                                |
+| `active`         | `boolean` | no        | Limit to active users only                                                                                            |
+| `blocked`        | `boolean` | no        | Limit to blocked users only                                                                                           |
+| `created_after`  | `string`  | no        | Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)                                |
+| `created_before` | `string`  | no        | Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)                               |
+| `page`           | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`       | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`         | `string`  | no        | Filter SAML users by name, username, or public email                                                                  |
+| `username`       | `string`  | no        | Filter by an exact username                                                                                           |
 
 ### `group.search`
 
@@ -4019,15 +3975,15 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Service Account: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro    | Tipo                     | Requerido | Descripción                                                                                                                                                                                                                                                                                                             |
-| ------------ | ------------------------ | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id`   | `string`                 | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                                                                            |
-| `order_by`   | `string`                 | no        | Order by id or username                                                                                                                                                                                                                                                                                                 |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                                                                                                                   |
-| `page_token` | `string`                 | no        | Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page. |
-| `pagination` | `string`                 | no        | Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.                                                                                         |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                                                                                                                   |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc                                                                                                                                                                                                                                                                                             |
+| Parámetro    | Tipo                        | Requerido | Descripción                                                                                                                                                                                                                                                                                                             |
+| ------------ | --------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group_id`   | `string`                    | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                                                                            |
+| `order_by`   | `string` (`id`, `username`) | no        | Order by id or username                                                                                                                                                                                                                                                                                                 |
+| `page`       | `integer`                   | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                                                                                                                                                                                   |
+| `page_token` | `string`                    | no        | Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page. |
+| `pagination` | `string`                    | no        | Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.                                                                                         |
+| `per_page`   | `integer`                   | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                                                                                                                                                                                   |
+| `sort`       | `string` (`asc`, `desc`)    | no        | Sort direction: asc or desc                                                                                                                                                                                                                                                                                             |
 
 ### `group.service_account_pat_create`
 
@@ -4075,7 +4031,7 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 | `revoked`            | `boolean`                                                                                                                           | no        | Filter by revoked state: true returns only revoked tokens, false only active ones                                     |
 | `search`             | `string`                                                                                                                            | no        | Filter tokens whose name contains this text                                                                           |
 | `sort`               | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
-| `state`              | `string` (`active`, `inactive`)                                                                                                     | no        | Filter by token state: active or inactive                                                                             |
+| `state`              | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Filter by token state: all, active or inactive. Omitted, GitLab lists every state                                     |
 | `user_id`            | `integer`                                                                                                                           | no        | Filter by the user ID that owns the token                                                                             |
 
 ### `group.service_account_pat_revoke`
@@ -4364,14 +4320,12 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 - **Token de grano fino**: Group: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#group))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                                                                |
-| ---------- | ------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | sí        | Group ID or URL-encoded path                                                                                                                               |
-| `order_by` | `string`                 | no        | Column to order candidate parent groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.                                      |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.                                      |
-| `search`   | `string`                 | no        | Filter candidate parent groups by name or path                                                                                                             |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                                                                 |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `search`   | `string`         | no        | Filter candidate parent groups by name or path                                                                        |
 
 ### `group.transfer_project`
 
@@ -4491,7 +4445,7 @@ Además necesita exactamente uno de estos: `cn`; `filter`.
 | `path`                                                         | `string`                                                                       | no        | Group URL path                                                                                                                                                                                           |
 | `prevent_forking_outside_group` (Premium)                      | `boolean`                                                                      | no        | Prevent forking projects outside the group (Premium/Ultimate)                                                                                                                                            |
 | `prevent_sharing_groups_outside_hierarchy`                     | `boolean`                                                                      | no        | Prevent inviting groups outside this group's hierarchy                                                                                                                                                   |
-| `project_creation_level`                                       | `string` (`noone`, `maintainer`, `developer`, `administrator`)                 | no        | Who can create projects (noone, maintainer, developer)                                                                                                                                                   |
+| `project_creation_level`                                       | `string` (`noone`, `owner`, `maintainer`, `developer`, `administrator`)        | no        | Who can create projects (noone, owner, maintainer, developer, administrator)                                                                                                                             |
 | `remove_avatar`                                                | `boolean`                                                                      | no        | Remove the group's avatar. To replace it instead, use group.upload_avatar                                                                                                                                |
 | `request_access_enabled`                                       | `boolean`                                                                      | no        | Allow users to request access                                                                                                                                                                            |
 | `require_sha_for_merge`                                        | `boolean`                                                                      | no        | Require a valid commit SHA on every call that merges a merge request of this group                                                                                                                       |

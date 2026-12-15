@@ -74,12 +74,10 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#template))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, name, created_at, updated_at)                                                    |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `template.dockerfile_get`
 
@@ -107,12 +105,10 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#template))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Order results by a field supported by the templates endpoint (e.g. key, name)                                         |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `template.gitignore_get`
 
@@ -131,7 +127,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `template.gitignore_list`
 
-> List available .gitignore templates with order_by, sort, and offset pagination. Returns: each template's key and name, plus pagination metadata. See also: [`template.gitignore_get`](#templategitignore_get), [`repository.file_create`](/gitlab-mcp-server/es/reference/tools/repository/#repositoryfile_create).
+> List available .gitignore templates with offset pagination. Returns: each template's key and name, plus pagination metadata. See also: [`template.gitignore_get`](#templategitignore_get), [`repository.file_create`](/gitlab-mcp-server/es/reference/tools/repository/#repositoryfile_create).
 
 - **Meta-herramienta**: `gitlab_template`, acción `gitignore_list`
 - **Herramienta individual**: `gitlab_list_gitignore_templates`
@@ -140,12 +136,10 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#template))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, name, created_at, updated_at)                                                    |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `template.license_get`
 
@@ -166,7 +160,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `template.license_list`
 
-> List available license templates with an optional popular filter, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: [`template.license_get`](#templatelicense_get), [`repository.file_create`](/gitlab-mcp-server/es/reference/tools/repository/#repositoryfile_create).
+> List available license templates with an optional popular filter and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: [`template.license_get`](#templatelicense_get), [`repository.file_create`](/gitlab-mcp-server/es/reference/tools/repository/#repositoryfile_create).
 
 - **Meta-herramienta**: `gitlab_template`, acción `license_list`
 - **Herramienta individual**: `gitlab_list_license_templates`
@@ -175,13 +169,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#template))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column by which to order results                                                                                      |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `popular`  | `boolean`                | no        | Filter by popular licenses                                                                                            |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `popular`  | `boolean` | no        | Filter by popular licenses                                                                                            |
 
 ### `template.lint`
 
@@ -241,7 +233,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 
 ### `template.project_template_list`
 
-> List project templates of a given template_type with optional id/type filters, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: [`template.project_template_get`](#templateproject_template_get), [`project.create`](/gitlab-mcp-server/es/reference/tools/project/#projectcreate).
+> List project templates of a given template_type with optional id/type filters and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: [`template.project_template_get`](#templateproject_template_get), [`project.create`](/gitlab-mcp-server/es/reference/tools/project/#projectcreate).
 
 - **Meta-herramienta**: `gitlab_template`, acción `project_template_list`
 - **Herramienta individual**: `gitlab_list_project_templates`
@@ -255,8 +247,6 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | `project_id`    | `string/integer`                                                                                 | sí        | Project ID or URL-encoded path                                                                                             |
 | `template_type` | `string` (`dockerfiles`, `gitignores`, `gitlab_ci_ymls`, `licenses`, `issues`, `merge_requests`) | sí        | Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests             |
 | `id`            | `integer`                                                                                        | no        | Filter to a single template by numeric id (maps to gl.ListProjectTemplatesOptions.ID)                                      |
-| `order_by`      | `string`                                                                                         | no        | Column by which to order results                                                                                           |
 | `page`          | `integer`                                                                                        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.      |
 | `per_page`      | `integer`                                                                                        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.      |
-| `sort`          | `string` (`asc`, `desc`)                                                                         | no        | Sort direction (asc, desc)                                                                                                 |
 | `type`          | `string`                                                                                         | no        | Optional secondary template type filter passed as the 'type' query parameter (maps to gl.ListProjectTemplatesOptions.Type) |

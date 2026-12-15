@@ -164,12 +164,10 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id).                                                                                 |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc.                                                                                          |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.retrieve_all_project`
 
@@ -182,16 +180,14 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id).                                                                                 |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc.                                                                                          |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.retrieve_all_snippet`
 
-> List every snippet repository storage move on the instance with ordering and pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: [`storage_move.get_snippet`](#storage_moveget_snippet), [`storage_move.retrieve_snippet`](#storage_moveretrieve_snippet), [`storage_move.schedule_all_snippet`](#storage_moveschedule_all_snippet).
+> List every snippet repository storage move on the instance with pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: [`storage_move.get_snippet`](#storage_moveget_snippet), [`storage_move.retrieve_snippet`](#storage_moveretrieve_snippet), [`storage_move.schedule_all_snippet`](#storage_moveschedule_all_snippet).
 
 - **Meta-tool**: `gitlab_storage_move`, action `retrieve_all_snippet`
 - **Individual tool**: `gitlab_retrieve_all_snippet_storage_moves`
@@ -200,12 +196,10 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.                                             |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.retrieve_group`
 
@@ -218,13 +212,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at group (offered only to administrators). Some calls also need: Group: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | yes       | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id).                                                                                 |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc.                                                                                          |
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.retrieve_project`
 
@@ -237,17 +229,15 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at project (offered only to administrators). Some calls also need: Project: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. id).                                                                                 |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction: asc or desc.                                                                                          |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.retrieve_snippet`
 
-> List repository storage moves for one snippet with ordering and pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: [`storage_move.get_snippet_for_snippet`](#storage_moveget_snippet_for_snippet), [`storage_move.retrieve_all_snippet`](#storage_moveretrieve_all_snippet), [`storage_move.schedule_snippet`](#storage_moveschedule_snippet).
+> List repository storage moves for one snippet with pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: [`storage_move.get_snippet_for_snippet`](#storage_moveget_snippet_for_snippet), [`storage_move.retrieve_all_snippet`](#storage_moveretrieve_all_snippet), [`storage_move.schedule_snippet`](#storage_moveschedule_snippet).
 
 - **Meta-tool**: `gitlab_storage_move`, action `retrieve_snippet`
 - **Individual tool**: `gitlab_retrieve_snippet_storage_moves`
@@ -256,13 +246,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Repository Storage Move: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#storage_move))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `snippet_id` | `integer`                | yes       | Numeric ID of the snippet                                                                                             |
-| `order_by`   | `string`                 | no        | Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.                            |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.                                             |
+| Parameter    | Type      | Mandatory | Description                                                                                                           |
+| ------------ | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `snippet_id` | `integer` | yes       | Numeric ID of the snippet                                                                                             |
+| `page`       | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `storage_move.schedule_all_group`
 

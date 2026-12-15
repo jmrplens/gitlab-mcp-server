@@ -77,8 +77,8 @@ Action guidance:
 - invite_update_group: Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a group, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_group to find the address. An accepted invitation is a membership, changed with group.group_member_edit.
 - invite_update_project: Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a project, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_project to find the address. An accepted invitation is a membership, changed with project.member_edit.
 - request_group: Request membership access to a group for the authenticated user. Use to self-request joining a group. An owner must later approve or deny the request.
-- request_list_group: List pending group access requests. Use before approving or denying user access requests at group scope. Supports order_by, sort, and offset pagination.
-- request_list_project: List pending project access requests. Use before approving or denying user access requests at project scope. Supports order_by, sort, and offset pagination.
+- request_list_group: List pending group access requests. Use before approving or denying user access requests at group scope. Supports offset pagination.
+- request_list_project: List pending project access requests. Use before approving or denying user access requests at project scope. Supports offset pagination.
 - request_project: Request membership access to a project for the authenticated user. Use to self-request joining a project. A maintainer must later approve or deny the request.
 - token_group_create: Use for GitLab group access tokens: this action creates a group-scoped API token.
 - token_group_get: Use for GitLab group access tokens: this action gets a group-scoped API token.
@@ -163,8 +163,6 @@ Parameter guidance:
 - invite_update_project.project_id: scope_project. Source: Project ID or full namespace path the pending invitation is to. Avoid: Use the project the invitation was sent for. Use group_id only with the group variant.
 - request_group.group_id: scope_group. Source: Group numeric ID or full path to request access to.
 - request_list_group.group_id: scope_group. Source: Group numeric ID or full path where requests are pending.
-- request_list_group.order_by. Source: Column to order results by (e.g. id). Avoid: Combine order_by with sort (asc/desc). Do not pass natural-language phrases as the field value.
-- request_list_project.order_by. Source: Column to order results by (e.g. id). Avoid: Combine order_by with sort (asc/desc). Do not pass natural-language phrases as the field value.
 - request_list_project.project_id: scope_project. Source: Project numeric ID or path where access requests are pending.
 - request_project.project_id: scope_project. Source: Project numeric ID or path to request access to.
 - token_group_create.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. "my-group" or "my-group/sub").
@@ -2973,7 +2971,7 @@ Action guidance:
 - instance_create: Create an instance-level CI/CD variable. Admin-only. Use for instance-wide pipeline/runtime configuration that should not be stored in repository files.
 - instance_delete: Delete an instance-level CI/CD variable by key. Admin-only.
 - instance_get: Get one instance-level CI/CD variable by key. Admin-only. Use when exact variable settings are needed.
-- instance_list: List instance-level CI/CD variables with order_by, sort, and offset pagination. Admin-only. Use to inspect the instance variable inventory before get/update/delete actions.
+- instance_list: List instance-level CI/CD variables with offset pagination. Admin-only. Use to inspect the instance variable inventory before get/update/delete actions.
 - instance_update: Update an instance-level CI/CD variable by key. Admin-only. Sending value replaces the value the variable holds, which no call restores, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An update that sends no value asks nothing.
 - list: List project CI/CD variables with pagination and optional filters. Use to inspect variable inventory before get/update/delete actions.
 - update: Update an existing project CI/CD variable's value or flags by key (and optional environment scope). Use to rotate secrets or change protected/masked settings without recreating the variable. Sending value replaces the value the variable holds, which no call restores, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An update that sends no value asks nothing.
@@ -3555,14 +3553,14 @@ Action guidance:
 - feature_flag_create: Create a feature flag in a project. Provide a name and optionally description, version, active, and activation strategies (each with a name, parameters, and environment scopes). Requires Developer+ on a Premium/Ultimate project.
 - feature_flag_delete: Permanently delete a feature flag by name. Destructive and irreversible. Confirm project_id and name before calling. Requires Maintainer+ on a Premium/Ultimate project.
 - feature_flag_get: Get one feature flag by its name (case-sensitive). Use after a list result or when the prompt names a concrete flag to inspect its active state, scopes, and strategies.
-- feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and order_by/sort plus offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.
+- feature_flag_list: List a project's feature flags. Use scope to filter enabled/disabled flags and offset pagination to page through large result sets. Requires GitLab Premium/Ultimate.
 - feature_flag_settings_get: Read a project's feature flag settings: the minimum role (no_one_allowed, developer, maintainer or owner) a member needs to create, update, toggle and delete its feature flags. GitLab enforces it only while its feature_flag_management_permissions flag is enabled, which it is not by default, though the setting reads the same either way. Served by GitLab 19.4 and later.
 - feature_flag_settings_update: Set the minimum role (no_one_allowed, developer, maintainer or owner) a project's members need to create, update, toggle and delete its feature flags. Requires the Maintainer role, and the Owner role to change it away from owner or no_one_allowed. GitLab saves it whatever the state of its feature_flag_management_permissions flag but enforces it only while that flag is enabled, which it is not by default, so a stricter role takes no effect until it is. Served by GitLab 19.4 and later.
 - feature_flag_update: Update a feature flag by name. Use to rename it, change description or active state, or replace activation strategies. Requires Developer+ on a Premium/Ultimate project.
 - ff_user_list_create: Create a named feature flag user list of user_xids in a project so feature flag strategies can roll a flag out to that explicit cohort of users.
 - ff_user_list_delete: Delete a feature flag user list by its user_list_iid. Only do this once no feature flag strategy references the cohort, since the user_xids it groups are removed permanently.
 - ff_user_list_get: Get one feature flag user list by its user_list_iid to inspect the cohort name and the exact set of user_xids it targets for percentage or user-id rollout strategies.
-- ff_user_list_list: List a project's feature flag user lists (the named cohorts of user_xids targeted by gradual rollout strategies) with search, ordering, and offset pagination. Use it to discover a list's user_list_iid before getting, updating, or deleting it.
+- ff_user_list_list: List a project's feature flag user lists (the named cohorts of user_xids targeted by gradual rollout strategies) with search and offset pagination. Use it to discover a list's user_list_iid before getting, updating, or deleting it.
 - ff_user_list_update: Update a feature flag user list's name or its set of user_xids by user_list_iid to change which users a rollout cohort targets without recreating the list.
 Parameter guidance:
 - feature_flag_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -3752,7 +3750,7 @@ Action guidance:
 - group_label_delete: Permanently delete a group label by ID or name. Destructive. Confirm group_id and label_id before calling.
 - group_label_delete_by_name: Permanently delete a group label named by its exact name in the request body rather than in the path. Destructive. Confirm group_id and name before calling. GitLab deprecates this spelling: prefer group.group_label_delete, which does the same naming the label in the path by its name or ID.
 - group_label_get: Get one group label by its numeric ID or name. Use after a list result or when the prompt names a concrete group label.
-- group_label_list: List labels defined in a group. Use filters such as search, with_counts, include_ancestor_groups, include_descendant_groups, only_group_labels, archived, order_by, sort, and pagination when the prompt asks for a group's labels.
+- group_label_list: List labels defined in a group. Use filters such as search, with_counts, include_ancestor_groups, include_descendant_groups, only_group_labels, archived, and pagination when the prompt asks for a group's labels.
 - group_label_subscribe: Subscribe the authenticated user to a group label to receive notifications for issues and merge requests carrying it.
 - group_label_unsubscribe: Unsubscribe the authenticated user from a group label so notifications for it stop.
 - group_label_update: Update an existing group label. Provide at least one of new_name, color, description, or archived to change the label.
@@ -3767,9 +3765,9 @@ Action guidance:
 - group_milestone_create: Create a new milestone in a group. Provide title and optional description, start_date, and due_date.
 - group_milestone_delete: Permanently delete a group milestone. Destructive and irreversible. Confirm group_id and milestone_iid before calling. Requires Owner role.
 - group_milestone_get: Get one exact group milestone by group_id plus milestone_iid. Use after list results or when the prompt already names a concrete group milestone IID.
-- group_milestone_issues: List issues assigned to a group milestone, with ordering and pagination. Use to inspect the issue scope of a group milestone.
-- group_milestone_list: List milestones in a group with filtering, ordering, and pagination. Use filters such as state, title, search, include_ancestors, include_descendants, order_by, and sort when the prompt asks for matching group milestones.
-- group_milestone_merge_requests: List merge requests assigned to a group milestone, with ordering and pagination. Use to inspect the MR scope of a group milestone.
+- group_milestone_issues: List issues assigned to a group milestone, with pagination. Use to inspect the issue scope of a group milestone.
+- group_milestone_list: List milestones in a group with filtering, ordering, and pagination. Use filters such as state, title, search, include_ancestors, include_descendants, and sort when the prompt asks for matching group milestones.
+- group_milestone_merge_requests: List merge requests assigned to a group milestone, with pagination. Use to inspect the MR scope of a group milestone.
 - group_milestone_update: Update an existing group milestone. Only non-empty fields are applied. Use state_event to close or activate.
 - group_relations_download: Download the finished export of one relation of a group (such as labels, milestones or epics) by group_id and relation, after group.group_relations_list_status reports it finished. For a batched export pass batched and the batch_number to download. The content is returned base64-encoded, up to the size one response carries.
 - group_relations_list_status: List the per-relation status of a group's relations export by group_id, optionally filtered by a single relation name. Use this after scheduling an export to check whether each relation has finished, failed, or is still in progress before downloading the export archive.
@@ -6089,7 +6087,7 @@ Action guidance:
 - discussion_create: Open a new discussion thread on an issue with an initial note. Use this to start a threaded conversation rather than a flat comment (use issue.note_create for a non-threaded note). Supports backdating via created_at for admins/owners.
 - discussion_delete_note: Permanently delete a note from an issue discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - discussion_get: Fetch one discussion thread on an issue by its discussion_id, returning every note in the thread. Use this after issue.discussion_list when the target thread is already known.
-- discussion_list: List all discussion threads on one issue, including system notes and threaded replies. Use this when the prompt asks for an issue's comment threads or conversation history, or before replying to a thread with issue.discussion_add_note. Supports order_by, sort, and offset pagination.
+- discussion_list: List all discussion threads on one issue, including system notes and threaded replies. Use this when the prompt asks for an issue's comment threads or conversation history, or before replying to a thread with issue.discussion_add_note. Supports offset pagination.
 - discussion_note_get: Read one note of an issue discussion thread by issue_iid, discussion_id and note_id. Use this after issue.discussion_note_list or issue.discussion_get when the note is already known, for instance before editing it with issue.discussion_update_note.
 - discussion_note_list: List the notes of one discussion thread on an issue, identified by issue_iid and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. issue.discussion_get answers the thread with its notes.
 - discussion_resolve: Resolve an issue discussion thread with resolved=true, or reopen a resolved one with resolved=false, identified by issue_iid and discussion_id. Takes at least the Reporter role or authorship of the thread. Answers the thread with its notes as GitLab left them.
@@ -6224,7 +6222,6 @@ Parameter guidance:
 - discussion_get.issue_iid: issue_iid. Source: Issue number visible in the project, usually from the URL or prior issue list output. Avoid: Use issue_iid for the project-scoped issue number, not the global issue ID.
 - discussion_get.project_id: scope_project. Source: Project ID or full namespace path that owns the issue. Avoid: Use the issue's parent project here, not a group path or global issue ID.
 - discussion_list.issue_iid: issue_iid. Source: Issue number visible in the project, usually from the URL or prior issue list output. Avoid: Use issue_iid for the project-scoped issue number, not the global issue ID.
-- discussion_list.order_by: discussion_list_sort_field. Source: Column requested for ordering threads, such as created_at or updated_at. Avoid: Combine order_by with sort. Do not pass natural-language phrases as the field value.
 - discussion_list.project_id: scope_project. Source: Project ID or full namespace path that owns the issue. Avoid: Use the issue's parent project here, not a group path or global issue ID.
 - discussion_note_get.discussion_id: discussion_id. Source: Discussion thread id from a prior issue.discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
 - discussion_note_get.issue_iid: issue_iid. Source: Issue number visible in the project, usually from the URL or prior issue list output. Avoid: Use issue_iid for the project-scoped issue number, not the global issue ID.
@@ -8733,7 +8730,7 @@ Action guidance:
 - diff_versions_list: List the diff versions (historical snapshots) of a merge request. Use when the prompt asks for the MR's diff revisions or version history. Returns version IDs and SHAs but not the diffs themselves. Pass a version_id to diff_version_get to retrieve the actual diff.
 - discussion_create: Open a new discussion thread on a merge request. Provide a position to attach an inline comment to a line of the diff, a point of an image or a whole file, or omit it for a general MR discussion. Supports anchoring to a commit_id and backdating via created_at for admins/owners.
 - discussion_get: Fetch one discussion thread on a merge request by its discussion_id, returning every note in the thread. Use this after mr_review.discussion_list when the target thread is already known.
-- discussion_list: List all discussion threads on one merge request, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for an MR's review conversation, or before replying to or resolving a thread. Supports order_by, sort, and offset pagination.
+- discussion_list: List all discussion threads on one merge request, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for an MR's review conversation, or before replying to or resolving a thread. Supports offset pagination.
 - discussion_note_delete: Permanently delete a note from a merge request discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - discussion_note_get: Read one note of a merge request discussion thread by merge_request_iid, discussion_id and note_id. Use this after mr_review.discussion_note_list or mr_review.discussion_get when the note is already known, for instance to read the suggestions of a diff note before mr_review.suggestion_apply, or before editing it with mr_review.discussion_note_update.
 - discussion_note_list: List the notes of one discussion thread on a merge request, identified by merge_request_iid and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. mr_review.discussion_get answers the thread with its notes.
@@ -8775,7 +8772,6 @@ Parameter guidance:
 - discussion_get.merge_request_iid: merge_request_iid. Source: Merge request number visible in the project, usually from the URL or prior MR list output. Avoid: Use merge_request_iid for the project-scoped MR number, not the global merge_request_id.
 - discussion_get.project_id: scope_project. Source: Project ID or full namespace path that owns the merge request. Avoid: Use the MR's parent project here, not a group path or global MR ID.
 - discussion_list.merge_request_iid: merge_request_iid. Source: Merge request number visible in the project, usually from the URL or prior MR list output. Avoid: Use merge_request_iid for the project-scoped MR number, not the global merge_request_id.
-- discussion_list.order_by: discussion_list_sort_field. Source: Column requested for ordering threads, such as created_at or updated_at. Avoid: Combine order_by with sort. Do not pass natural-language phrases as the field value.
 - discussion_list.project_id: scope_project. Source: Project ID or full namespace path that owns the merge request. Avoid: Use the MR's parent project here, not a group path or global MR ID.
 - discussion_note_delete.discussion_id: discussion_id. Source: Discussion thread id from a prior mr_review.discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
 - discussion_note_delete.merge_request_iid: merge_request_iid. Source: Merge request number visible in the project, usually from the URL or prior MR list output. Avoid: Use merge_request_iid for the project-scoped MR number, not the global merge_request_id.
@@ -8886,7 +8882,7 @@ Changes and diff versions:
 - diff_version_get: version_id*, unidiff (bool)
 
 Draft notes (batch review, not immediately published):
-- draft_note_list: order_by, sort
+- draft_note_list
 - draft_note_get: note_id*
 - draft_note_create: note*, commit_id, in_reply_to_discussion_id, resolve_discussion (bool), position
 - draft_note_update: note_id*, note, position
@@ -10048,7 +10044,7 @@ Action guidance:
 - schedule_edit_variable: Edit an existing pipeline schedule variable by key. Provide the new value. Value is always required. Only the schedule owner can manage variables. Destructive: every call replaces the value the variable holds, which no call restores, so confirm with the user first.
 - schedule_get: Get one pipeline schedule by schedule_id. Use after listing schedules or when the prompt names a concrete schedule. The single-schedule payload includes last_pipeline, variables, and inputs.
 - schedule_get_variable: Read one pipeline schedule variable by key, its value included. Only the schedule owner or a Maintainer can read it. pipeline.schedule_get lists the keys of every variable without their values.
-- schedule_list: List pipeline schedules in a project. Use scope to filter active or inactive schedules, order_by/sort to order them, and page/per_page for large result sets.
+- schedule_list: List pipeline schedules in a project. Use scope to filter active or inactive schedules and page/per_page for large result sets.
 - schedule_list_triggered_pipelines: List the pipelines that a schedule has triggered. Use offset pagination for long histories.
 - schedule_run: Trigger a pipeline schedule to run immediately. Only the schedule owner can run it. Runs are rate-limited to roughly one per minute.
 - schedule_take_ownership: Take ownership of a pipeline schedule so the authenticated user becomes its owner. Requires Maintainer+ and is a prerequisite for editing or running schedules owned by others. Destructive: the schedule's pipelines run as the authenticated user from then on and no call hands ownership back to the previous owner, so confirm with the user first.
@@ -10058,7 +10054,7 @@ Action guidance:
 - trigger_create: Create a new pipeline trigger token on a project so external systems can start pipelines. Provide project_id and a clear description. Requires Maintainer+.
 - trigger_delete: Permanently delete a pipeline trigger token. Destructive and irreversible. The token is invalidated immediately. Confirm project_id and trigger_id before calling.
 - trigger_get: Get one pipeline trigger token by project_id plus trigger_id. Use after a list result or when the trigger_id is already known.
-- trigger_list: List the trigger tokens defined on a project. Use when the prompt asks which trigger tokens exist, or to find a trigger_id or token to run or edit. Requires Maintainer+ to read tokens. Supports order_by, sort, and offset pagination.
+- trigger_list: List the trigger tokens defined on a project. Use when the prompt asks which trigger tokens exist, or to find a trigger_id or token to run or edit. Requires Maintainer+ to read tokens. Supports offset pagination.
 - trigger_run: Trigger a pipeline on a ref using a trigger token. Provide project_id, ref, and token. Optionally pass variables (CI/CD variables) or inputs (pipeline spec inputs).
 - trigger_update: Update a pipeline trigger token's description. Use when renaming or re-labeling an existing token. The token secret is unchanged.
 - update_metadata: Update a pipeline's metadata (its display name) by project_id and pipeline_id. Use to rename a pipeline. Requires Developer+ role and a non-archived pipeline.
@@ -10579,13 +10575,13 @@ Action guidance:
 - member_get: Get one direct project member by project_id plus user_id. Use after a member list, or when the prompt already names a concrete user. Returns only direct members. Use project.member_inherited to include parent-group inheritance.
 - member_import: Import every member of another project into a project, each with the access level it holds there. Needs the Maintainer role on both projects. The source is named by its numeric ID.
 - member_inherited: Get a project member including membership inherited from any parent group. Use when project.member_get returns not-found but the user has access through an ancestor group.
-- members: List the members of a project, including members inherited from parent groups. Filter with query, user_ids, and show_seat_info. Order with order_by/sort. Page with offset pagination.
+- members: List the members of a project, including members inherited from parent groups. Filter with query, user_ids, and show_seat_info. Page with offset pagination.
 - milestone_create: Create a milestone in a project with title and optional description/start/due dates.
 - milestone_delete: Delete a milestone from a project by milestone_iid. Requires Maintainer or Owner role.
 - milestone_get: Get one milestone by project_id and milestone_iid. Use this when a specific milestone is referenced and detailed fields are required.
-- milestone_issues: List the issues assigned to a milestone by milestone_iid, with ordering and pagination.
+- milestone_issues: List the issues assigned to a milestone by milestone_iid, with pagination.
 - milestone_list: List milestones in one project with optional state/search filters and pagination. Use for release planning and progress overviews.
-- milestone_merge_requests: List the merge requests assigned to a milestone by milestone_iid, with ordering and pagination.
+- milestone_merge_requests: List the merge requests assigned to a milestone by milestone_iid, with pagination.
 - milestone_promote: Promote a project milestone to a milestone of the project's group by milestone_iid. GitLab creates the group milestone with the same title, description and dates, moves to it the issues and merge requests of every milestone of that title in the group's own projects, and deletes those project milestones, this one included. It cannot be undone. The project must belong to a group, and the caller needs the Planner role or higher in that group.
 - milestone_update: Update an existing milestone's title, description, dates, or state (close/activate) by milestone_iid.
 - mirror_add: Create a new push (remote) mirror on a project so commits are mirrored to an external Git URL. Requires the Maintainer role, and push mirrors are available on every tier. Supply credentials inline in the URL or via SSH auth. Sends the whole repository to the host in url from then on, so it needs explicit confirmation: pass confirm=true only after the user approves that destination.
@@ -10772,7 +10768,6 @@ Parameter guidance:
 - mirror_get.project_id: scope_project. Source: Project ID or full namespace path that owns the remote mirror. Avoid: Use the project that owns the mirror, not a group path or the remote repository's project.
 - mirror_get_public_key.mirror_id: mirror_id. Source: Numeric remote-mirror id from a prior project.mirror_list response. Avoid: mirror_id is the remote-mirror's own id, not the project id and not the mirror URL.
 - mirror_get_public_key.project_id: scope_project. Source: Project ID or full namespace path that owns the remote mirror. Avoid: Use the project that owns the mirror, not a group path or the remote repository's project.
-- mirror_list.order_by. Source: Column to order results by, such as id. Avoid: Combine order_by with sort.
 - mirror_list.project_id: scope_project. Source: Project ID or full namespace path that owns the remote mirror. Avoid: Use the project that owns the mirror, not a group path or the remote repository's project.
 - pages_access.project_id: scope_project. Source: Project ID or path owning the Pages configuration.
 - pages_domain_create.domain: pages_domain. Source: Fully qualified domain name of the Pages domain.
@@ -12600,7 +12595,7 @@ Action guidance:
 - commit_discussion_create: Open a new discussion thread on a commit. Provide a position to attach an inline comment to a line of the commit's diff or a whole file, or omit it for a general commit discussion. Supports backdating via created_at for admins/owners.
 - commit_discussion_delete_note: Permanently delete a note from a commit discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - commit_discussion_get: Fetch one discussion thread on a commit by its discussion_id, returning every note in the thread. Use this after repository.commit_discussion_list when the target thread is already known.
-- commit_discussion_list: List all discussion threads tied to a commit SHA, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for a commit's review conversation, or before replying to a thread. Supports order_by, sort, and offset pagination.
+- commit_discussion_list: List all discussion threads tied to a commit SHA, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for a commit's review conversation, or before replying to a thread. Supports offset pagination.
 - commit_discussion_note_get: Read one note of a commit discussion thread by commit_sha, discussion_id and note_id. Use this after repository.commit_discussion_note_list or repository.commit_discussion_get when the note is already known, for instance before editing it with repository.commit_discussion_update_note.
 - commit_discussion_note_list: List the notes of one discussion thread on a commit, identified by commit_sha and discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. repository.commit_discussion_get answers the thread with its notes.
 - commit_discussion_update_note: Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. The note keeps the date it was created with.
@@ -12683,7 +12678,6 @@ Parameter guidance:
 - commit_discussion_get.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
 - commit_discussion_get.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
 - commit_discussion_list.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
-- commit_discussion_list.order_by: discussion_list_sort_field. Source: Column requested for ordering threads, such as created_at or updated_at. Avoid: Combine order_by with sort. Do not pass natural-language phrases as the field value.
 - commit_discussion_list.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
 - commit_discussion_note_get.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
 - commit_discussion_note_get.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
@@ -13873,7 +13867,7 @@ Action guidance:
 - discussion_create: Open a new discussion thread on a project snippet with an initial note. Use this to start a threaded conversation rather than a flat comment (use snippet.note_create for a non-threaded note). Supports backdating via created_at for admins/owners.
 - discussion_delete_note: Permanently delete a note from a snippet discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - discussion_get: Fetch one discussion thread on a project snippet by its discussion_id, returning every note in the thread. Use this after snippet.discussion_list when the target thread is already known.
-- discussion_list: List all discussion threads on one project snippet, including system notes and threaded replies. Use this when the prompt asks for a snippet's comment threads or conversation history, or before replying to a thread with snippet.discussion_add_note. Supports order_by, sort, and offset pagination.
+- discussion_list: List all discussion threads on one project snippet, including system notes and threaded replies. Use this when the prompt asks for a snippet's comment threads or conversation history, or before replying to a thread with snippet.discussion_add_note. Supports offset pagination.
 - discussion_note_get: Read one note of a project snippet discussion thread by discussion_id and note_id. Use this after snippet.discussion_note_list or snippet.discussion_get when the note is already known, for instance before editing it with snippet.discussion_update_note.
 - discussion_note_list: List the notes of one discussion thread on a project snippet, identified by discussion_id. GitLab answers every note of the thread the caller can read in one list. Use this to read the replies of a known thread without the thread's own fields. snippet.discussion_get answers the thread with its notes.
 - discussion_update_note: Edit the body of an existing note in a snippet discussion thread. Only the note author can edit a note. Identify the note with discussion_id plus note_id.
@@ -13885,11 +13879,11 @@ Action guidance:
 - emoji_snippet_note_delete: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
 - emoji_snippet_note_get: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
 - emoji_snippet_note_list: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
-- explore: List public snippets visible across the instance. Use order_by/sort and offset pagination to browse public snippets the user does not own.
+- explore: List public snippets visible across the instance. Use offset pagination to browse public snippets the user does not own.
 - file_content: Read the raw content of one file inside a multi-file personal snippet at a given Git ref. Use when the snippet has multiple files and you need a specific one.
 - get: Fetch one personal snippet by its global snippet_id. Use after a snippet list or when the prompt already names a concrete snippet ID. Returns a structured not-found result on 404.
 - list: List snippets owned by the authenticated user. Page through it with page and per_page, since GitLab pages this list by offset only, when the prompt asks for the caller's own snippets.
-- list_all: List every snippet on the instance (admin only). Use created_after/created_before and repository_storage filters, plus order_by/sort and offset pagination, for cross-instance audits.
+- list_all: List every snippet on the instance (admin only). Use created_after/created_before and repository_storage filters, plus offset pagination, for cross-instance audits.
 - note_create: Add a comment (note) to a project snippet. Use when the task asks to comment on, reply to, or annotate an existing snippet.
 - note_delete: Permanently delete a snippet note. Destructive and irreversible. Only the note author or a project Maintainer/Owner can delete a note. System notes cannot be deleted. Requires explicit confirmation.
 - note_get: Get one snippet note by params.note_id. Use when the task references a specific comment or note ID on a snippet.
@@ -13900,7 +13894,7 @@ Action guidance:
 - project_delete: Permanently delete a project snippet by project_id and snippet_id. Destructive. Confirm both identifiers before calling.
 - project_file_content: Read the raw content of one file inside a project snippet at a given Git ref. Provide project_id, snippet_id, ref (usually main) and the file_path that snippet.project_get lists under files. Use when the project snippet has several files and you need a specific one.
 - project_get: Fetch one project snippet by project_id and snippet_id. Use after a project snippet list or when both identifiers are already known.
-- project_list: List snippets belonging to one project. Provide project_id. Use order_by/sort and offset pagination when the prompt scopes snippets to a known project.
+- project_list: List snippets belonging to one project. Provide project_id. Use offset pagination when the prompt scopes snippets to a known project.
 - project_update: Update a project snippet's metadata or files. Pass files[] with action set to create, update, delete, or move and use the file_path from project_get. Use file_name/content only for single-file legacy snippets.
 - project_user_agent_detail: Read the user agent and IP address a project snippet was created from, and whether it was submitted to Akismet, for spam review. Administrator only. Provide project_id and snippet_id. GitLab answers 404 for a snippet it recorded no user agent for.
 - update: Update a personal snippet's metadata or files. Pass files[] with action set to create, update, delete, or move to modify content. Use file_name/content only for single-file legacy snippets.
@@ -13920,7 +13914,6 @@ Parameter guidance:
 - discussion_get.discussion_id: discussion_id. Source: Discussion thread id from a prior snippet.discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
 - discussion_get.project_id: scope_project. Source: Project ID or full namespace path that owns the snippet. Avoid: Use the snippet's parent project here, not a group path or a personal snippet id.
 - discussion_get.snippet_id: snippet_id. Source: Numeric snippet id within the project, usually from a prior snippet.project_list response. Avoid: Use the project snippet id, not a personal snippet id or the discussion id.
-- discussion_list.order_by: discussion_list_sort_field. Source: Column requested for ordering threads, such as created_at or updated_at. Avoid: Combine order_by with sort. Do not pass natural-language phrases as the field value.
 - discussion_list.project_id: scope_project. Source: Project ID or full namespace path that owns the snippet. Avoid: Use the snippet's parent project here, not a group path or a personal snippet id.
 - discussion_list.snippet_id: snippet_id. Source: Numeric snippet id within the project, usually from a prior snippet.project_list response. Avoid: Use the project snippet id, not a personal snippet id or the discussion id.
 - discussion_note_get.discussion_id: discussion_id. Source: Discussion thread id from a prior snippet.discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
@@ -14698,20 +14691,18 @@ Action guidance:
 - gitignore_get: Get one .gitignore template by key for repository bootstrap workflows.
 - gitignore_list: List available .gitignore templates.
 - license_get: Get one license template by key for project README/LICENSE scaffolding.
-- license_list: List available license templates with optional popular filter, ordering, and offset pagination.
+- license_list: List available license templates with optional popular filter and offset pagination.
 - lint: Validate a .gitlab-ci.yml snippet against a project's namespace without committing it. Use when the prompt provides raw CI YAML to check, or to confirm edits before pushing. Pass content with the YAML and project_id for include/component resolution, and set dry_run to simulate pipeline creation.
 - lint_project: Validate the .gitlab-ci.yml already committed to a project at a given ref. Use when the prompt names a project rather than supplying YAML. Pass project_id and optionally content_ref/ref to choose the branch or tag, and dry_run to simulate pipeline creation for that ref.
 - project_template_get: Get one project-scoped template (license, gitignore, Dockerfile, .gitlab-ci.yml) by template_type and key, returning its full rendered content.
-- project_template_list: List the project-scoped templates of a given template_type (licenses, gitignores, dockerfiles, gitlab_ci_ymls), with optional id/type filters, ordering, and offset pagination.
+- project_template_list: List the project-scoped templates of a given template_type (licenses, gitignores, dockerfiles, gitlab_ci_ymls), with optional id/type filters and offset pagination.
 Parameter guidance:
 - dockerfile_get.key: template_key. Source: Template key returned by dockerfile template list output.
 - gitignore_get.key: template_key. Source: Template key returned by gitignore template list output.
 - license_get.fullname: placeholder_fullname. Source: Full name substituted into the rendered license copyright placeholder.
 - license_get.key: template_key. Source: License key returned by license template list output.
 - license_get.project: placeholder_project. Source: Project name substituted into the rendered license content placeholder.
-- license_list.order_by: order_by. Source: Column by which to order results.
 - license_list.popular: popular_filter. Source: Set true to restrict the listing to popular/featured license templates.
-- license_list.sort: sort. Source: Sort direction for ordered results.
 - lint.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - lint.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - lint_project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -14720,9 +14711,7 @@ Parameter guidance:
 - project_template_get.project_id: scope_project. Source: Project ID or path whose template namespace is queried.
 - project_template_get.template_type: template_type. Source: Template family, one of: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests.
 - project_template_list.id: template_id_filter. Source: Optional numeric template id to fetch a single template entry.
-- project_template_list.order_by: order_by. Source: Column by which to order results.
 - project_template_list.project_id: scope_project. Source: Project ID or path whose template namespace is queried.
-- project_template_list.sort: sort. Source: Sort direction for ordered results.
 - project_template_list.template_type: template_type. Source: Template family, one of: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests.
 - project_template_list.type: template_type_filter. Source: Optional secondary filter passed as the 'type' query parameter. Template family, one of: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests.
 
@@ -14900,7 +14889,7 @@ Action guidance:
 - delete_ssh_key_for_user: Delete a specific SSH key from a specific user's account (admin only) by user_id and key_id. Use when the prompt asks to remove another user's key.
 - disable_two_factor: Disable two-factor authentication for a user by user_id (admin only). Use when the prompt asks to clear a user's locked-out 2FA.
 - emails: List the authenticated user's registered email addresses, one page at a time with page and per_page. Use when the prompt asks which emails are on the current account.
-- emails_for_user: List the email addresses registered on a specific user's account by user_id. Use after resolving a user with user.get. Reading another user's emails requires an admin token. Supports offset pagination plus order_by and sort.
+- emails_for_user: List the email addresses registered on a specific user's account by user_id. Use after resolving a user with user.get. Reading another user's emails requires an admin token. Supports offset pagination.
 - event_list_contributions: List the authenticated user's contribution events (pushes, comments, issue and merge request activity) across visible resources, with action/target filters and offset pagination.
 - event_list_project: List the visible activity events for one specific project (pushes, comments, member changes, issue and merge request actions), with action/target filters and offset pagination.
 - follow: Follow a user by user_id as the authenticated user, so their activity shows in the followed users' activity feed. Following a user already followed changes nothing and says so.
@@ -14926,7 +14915,7 @@ Action guidance:
 - modify: Update an existing user's profile fields (email, name, flags, social links) by user_id (admin only). Use when the prompt asks to change a user's account details. Sending password, email, provider or extern_uid replaces what the account signs in or is recovered with, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit that sends none of them asks nothing.
 - namespace_exists: Check whether a namespace path is available before creating a group or project. Optionally scope the check to a parent namespace with parent_id.
 - namespace_get: Get one namespace by numeric ID or full path. Use after a list or search result, or when the prompt already names a concrete namespace.
-- namespace_list: List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, order_by, sort, and pagination when scoping the result set.
+- namespace_list: List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set.
 - namespace_search: Search namespaces by query string across name and path. Use when the user provides a partial namespace name or path fragment.
 - notification_global_get: Read the authenticated user's account-wide (global) notification settings. Use when the prompt asks what notifications a user receives by default, or before changing them with the global update action. Requires read_user token scope.
 - notification_global_update: Update the authenticated user's account-wide (global) notification settings. Set level (disabled, participating, watch, mention, custom), notification_email, and individual event flags when level is custom. Only the fields you pass are changed.
@@ -14949,7 +14938,7 @@ Action guidance:
 - support_pin_get: Read the authenticated user's Support PIN, which GitLab Support asks for to verify the account. GitLab answers not found when the user has none or it expired. Takes no parameters.
 - support_pin_get_for_user: Read a user's Support PIN by user_id (admin only), to check the PIN a user gave GitLab Support. GitLab answers not found when the user has none or it expired.
 - support_pin_revoke_for_user: Revoke a user's Support PIN by user_id before it expires (admin only). Destructive: the PIN stops working at once and the user has to create another.
-- todo_list: List the authenticated user's to-do items. Use filters such as action, state, project_id, group_id, author_id, type, order_by, sort, and pagination to narrow pending or done items.
+- todo_list: List the authenticated user's to-do items. Use filters such as action, state, project_id, group_id, author_id, type, and pagination to narrow pending or done items.
 - todo_mark_all_done: Mark every pending to-do item for the authenticated user as done in one call. Destructive: no action marks an item pending again and the answer does not say which items were pending, so confirm with the user first.
 - todo_mark_done: Mark a single pending to-do item as done by its ID. Find the ID with user.todo_list first.
 - unban: Unban a previously banned user by user_id (admin only). Use when the prompt asks to lift a ban.
@@ -16763,7 +16752,7 @@ Action guidance:
 - delete: Delete an enterprise user from the group's enterprise namespace. Use hard_delete to permanently remove the user instead of soft-deleting. This action is irreversible.
 - disable_2fa: Disable two-factor authentication for an enterprise user by group_id plus user_id. Use when a user is locked out of 2FA and the group administrator must reset it.
 - get: Get one enterprise user by group_id plus user_id. Use after a list result or when the prompt already names a concrete enterprise user.
-- list: List the enterprise users managed by a top-level group's enterprise namespace. Use filters such as username, search, active, blocked, two_factor, created_after/created_before, plus order_by/sort and offset pagination.
+- list: List the enterprise users managed by a top-level group's enterprise namespace. Use filters such as username, search, active, blocked, two_factor, created_after/created_before, plus offset pagination.
 - update: Update an enterprise user's name, email, projects_limit or can_create_group by group_id plus user_id. Provide at least one of them. The email must belong to one of the top-level group's verified domains, and GitLab applies it without asking the user to confirm it.
 Parameter guidance:
 - delete.group_id: scope_group. Source: Group ID or URL-encoded path (e.g. "my-group" or "my-group/sub").
@@ -16841,9 +16830,9 @@ Action params schema: gitlab://tools/gitlab_external_status_check.<action>. A do
 Action guidance:
 - create_project: Create an external status check service for a project, optionally scoping it to protected branches and supplying a shared secret for HMAC verification. Requires the Maintainer role and an Ultimate license. Destructive: from then on GitLab sends each merge request of the project to the host named in external_url, and deleting the check does not recall what was sent, so confirm with the user first.
 - delete_project: Permanently delete a project external status check service. Destructive and irreversible. Confirm project_id and check_id before calling. Requires the Maintainer role and an Ultimate license. GitLab before 19.5 answers a caller without the role with success and deletes nothing, so on those releases confirm the deletion with external_status_check.list_project.
-- list_project: List the external status check services configured for a project, including their HMAC setting and protected-branch scope. Requires the Maintainer role and an Ultimate license. Supports order_by, sort, and offset pagination.
+- list_project: List the external status check services configured for a project, including their HMAC setting and protected-branch scope. Requires the Maintainer role and an Ultimate license. Supports offset pagination.
 - list_project_checks: List a project's external status check services (deprecated path). Prefer external_status_check.list_project. Use this only when matching the legacy endpoint. Requires the Maintainer role and an Ultimate license.
-- list_project_mr_checks: List the external status checks that apply to a specific merge request along with each check's current status. Use merge_request_iid (project-scoped). Requires at least the Reporter role and an Ultimate license. Supports order_by, sort, and offset pagination.
+- list_project_mr_checks: List the external status checks that apply to a specific merge request along with each check's current status. Use merge_request_iid (project-scoped). Requires at least the Reporter role and an Ultimate license. Supports offset pagination.
 - retry_project: Retry a failed external status check for a merge request so the external service is re-invoked. The check must currently be in the failed state. Requires at least the Developer role and an Ultimate license.
 - set_project_mr_status: Set the status (passed, failed or pending) of an external status check for a merge request, identified by external_status_check_id and the full SHA of the merge request's head commit. Typically called by the HMAC-authenticated external service that owns the check. Requires permission to approve the merge request and an Ultimate license.
 - update_project: Update a project external status check service: change its name, external_url, shared secret, or protected-branch scope. Requires the Maintainer role and an Ultimate license. Sending external_url points the check at the host it names, and sending shared_secret replaces a secret that cannot be read back, so either needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An update of the name or the branches asks nothing.
@@ -16954,8 +16943,8 @@ Action guidance:
 - edit: Update settings of an existing Geo site (enabled, name, url, capacities, selective sync). The primary flag cannot be toggled. Recreate the site to change it.
 - get: Fetch one Geo site by its numeric id. Use after listing sites or when the prompt names a concrete site id. Requires admin access.
 - get_status: Fetch the full replication and verification status of one Geo site by id. The site must have reported status at least once. Requires admin access.
-- list: List all configured Geo sites on the instance. Use order_by/sort and offset pagination for large fleets. Requires admin access.
-- list_status: List the full replication and verification status of every Geo site. Use order_by/sort and offset pagination. Status is collected by the primary. Secondaries may show stale data when lagging.
+- list: List all configured Geo sites on the instance. Use offset pagination for large fleets. Requires admin access.
+- list_status: List the full replication and verification status of every Geo site. Use offset pagination. Status is collected by the primary. Secondaries may show stale data when lagging.
 - proxy_graphql: Run a read-only GraphQL query on another Geo site through this one, for what only that site holds, such as its geoNode replication registries. GitLab forwards the document as sent, so a mutation or a subscription is refused here. Requires admin access.
 - repair: Repair the OAuth authentication of a Geo secondary by re-creating its OAuth application. Must be run from the primary site.
 

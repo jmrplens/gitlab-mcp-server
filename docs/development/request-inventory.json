@@ -1837,10 +1837,8 @@
       "method": "GET",
       "path": "/groups/:group_id/access_requests",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2
@@ -1894,10 +1892,8 @@
       "method": "GET",
       "path": "/projects/:project_id/access_requests",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -1947,7 +1943,6 @@
         "expires_before",
         "last_used_after",
         "last_used_before",
-        "order_by",
         "page",
         "per_page",
         "revoked",
@@ -2041,7 +2036,6 @@
         "expires_before",
         "last_used_after",
         "last_used_before",
-        "order_by",
         "page",
         "per_page",
         "revoked",
@@ -2119,7 +2113,6 @@
       "method": "GET",
       "path": "/projects/:project_id/access_tokens",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -2453,10 +2446,8 @@
       "method": "GET",
       "path": "/projects/:project_id/alert_management_alerts/:alert_management_alert_id/metric_images",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":alert_management_alert_id": 1,
@@ -2542,10 +2533,8 @@
       "method": "GET",
       "path": "/applications",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -2982,10 +2971,8 @@
       "method": "GET",
       "path": "/projects/my-project/issues/:issue_id/award_emoji",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":issue_id": 2
@@ -3463,10 +3450,8 @@
       "path": "/groups/:group_id/badges",
       "query": [
         "name",
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 1
@@ -3542,10 +3527,8 @@
       "path": "/projects/:project_id/badges",
       "query": [
         "name",
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -3884,10 +3867,8 @@
       "method": "GET",
       "path": "/projects/:project_id/boards",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -3950,10 +3931,8 @@
       "method": "GET",
       "path": "/projects/:project_id/boards/:board_id/lists",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":board_id": 1,
@@ -4038,11 +4017,9 @@
       "method": "GET",
       "path": "/projects/:project_id/protected_branches",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "search",
-        "sort"
+        "search"
       ],
       "identifiers": {
         ":project_id": 1
@@ -4144,7 +4121,6 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/branches",
       "query": [
-        "order_by",
         "page",
         "page_token",
         "pagination",
@@ -4324,10 +4300,8 @@
       "method": "GET",
       "path": "/broadcast_messages",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -4393,7 +4367,6 @@
       "method": "GET",
       "path": "/bulk_imports",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -4444,7 +4417,6 @@
       "method": "GET",
       "path": "/bulk_imports/:bulk_import_id/entities",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -4480,7 +4452,6 @@
       "method": "GET",
       "path": "/bulk_imports/entities",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -4668,10 +4639,8 @@
       "method": "GET",
       "path": "/projects/:project_id/variables",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 3
@@ -4752,10 +4721,8 @@
       "method": "GET",
       "path": "/templates/gitlab_ci_ymls",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -4788,10 +4755,8 @@
       "method": "GET",
       "path": "/projects/:project_id/cluster_agents",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -4835,10 +4800,8 @@
       "method": "GET",
       "path": "/projects/:project_id/cluster_agents/:cluster_agent_id/tokens",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":cluster_agent_id": 1,
@@ -4966,10 +4929,8 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/commits/abc123/discussions",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -5092,7 +5053,6 @@
         "all",
         "author",
         "first_parent",
-        "order_by",
         "page",
         "page_token",
         "pagination",
@@ -5100,7 +5060,6 @@
         "per_page",
         "ref_name",
         "since",
-        "sort",
         "trailers",
         "until",
         "with_stats"
@@ -5229,10 +5188,8 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/commits/abc/diff",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "unidiff"
       ],
       "identifiers": {
@@ -5254,10 +5211,8 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/commits/abc/refs",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "type"
       ],
       "identifiers": {
@@ -5342,10 +5297,8 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/commits/abc123/comments",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -5862,10 +5815,8 @@
       "method": "GET",
       "path": "/groups/:group_id/registry/repositories",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 3
@@ -5973,10 +5924,8 @@
       "method": "GET",
       "path": "/projects/:project_id/registry/repositories",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "tags",
         "tags_count"
       ],
@@ -6858,11 +6807,9 @@
       "method": "GET",
       "path": "/projects/:project_id/dependencies",
       "query": [
-        "order_by",
         "package_manager",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -6919,11 +6866,9 @@
       "method": "GET",
       "path": "/deploy_keys",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "public",
-        "sort"
+        "public"
       ]
     },
     {
@@ -6943,10 +6888,8 @@
       "method": "GET",
       "path": "/projects/:project_id/deploy_keys",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -7017,10 +6960,8 @@
       "method": "GET",
       "path": "/users/:user_id/project_deploy_keys",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":user_id": 1
@@ -7180,10 +7121,8 @@
       "method": "GET",
       "path": "/groups/:group_id/deploy_tokens",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2
@@ -7230,10 +7169,8 @@
       "method": "GET",
       "path": "/projects/:project_id/deploy_tokens",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -7280,10 +7217,8 @@
       "method": "GET",
       "path": "/templates/dockerfiles",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -7733,11 +7668,9 @@
         "blocked",
         "created_after",
         "created_before",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "two_factor",
         "username"
       ],
@@ -7801,11 +7734,9 @@
       "path": "/projects/:project_id/environments",
       "query": [
         "name",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "states"
       ],
       "identifiers": {
@@ -8341,10 +8272,8 @@
       "method": "GET",
       "path": "/projects/:project_id/error_tracking/client_keys",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -8413,7 +8342,6 @@
         "action",
         "after",
         "before",
-        "order_by",
         "page",
         "per_page",
         "scope",
@@ -8439,7 +8367,6 @@
         "action",
         "after",
         "before",
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -8541,10 +8468,8 @@
       "method": "GET",
       "path": "/projects/:project_id/external_status_checks",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -8612,10 +8537,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/status_checks",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":merge_request_id": 3,
@@ -8639,11 +8562,9 @@
       "method": "GET",
       "path": "/projects/:project_id/feature_flags",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "scope",
-        "sort"
+        "scope"
       ],
       "identifiers": {
         ":project_id": 2
@@ -8924,11 +8845,9 @@
       "method": "GET",
       "path": "/projects/:project_id/feature_flags_user_lists",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "search",
-        "sort"
+        "search"
       ],
       "identifiers": {
         ":project_id": 2
@@ -9554,10 +9473,8 @@
       "method": "GET",
       "path": "/projects/:project_id/freeze_periods",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -9635,10 +9552,8 @@
       "method": "GET",
       "path": "/geo_sites",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -9728,10 +9643,8 @@
       "method": "GET",
       "path": "/geo_sites/status",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -9740,10 +9653,8 @@
       "method": "GET",
       "path": "/templates/gitignores",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -9910,10 +9821,8 @@
       "method": "GET",
       "path": "/groups/:group_id/boards",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2
@@ -9976,10 +9885,8 @@
       "method": "GET",
       "path": "/groups/:group_id/boards/:board_id/lists",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":board_id": 1,
@@ -10169,7 +10076,6 @@
         "created_before",
         "last_used_after",
         "last_used_before",
-        "order_by",
         "page",
         "per_page",
         "revoked",
@@ -10197,10 +10103,8 @@
         "created_before",
         "expires_after",
         "expires_before",
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -10281,10 +10185,8 @@
       "method": "GET",
       "path": "/groups/mygroup/epic_boards",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -10353,11 +10255,9 @@
         "include_ancestor_groups",
         "include_descendant_groups",
         "only_group_labels",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "with_counts"
       ],
       "identifiers": {
@@ -10644,10 +10544,8 @@
       "method": "GET",
       "path": "/groups/:group_id/uploads",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 1
@@ -10746,7 +10644,6 @@
       "method": "GET",
       "path": "/groups/:group_id/billable_members",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "search",
@@ -10782,10 +10679,8 @@
       "method": "GET",
       "path": "/groups/:group_id/billable_members/:billable_member_id/memberships",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":billable_member_id": 1,
@@ -11023,7 +10918,6 @@
         "include_ancestors",
         "include_descendants",
         "include_parent_milestones",
-        "order_by",
         "page",
         "per_page",
         "search",
@@ -11107,10 +11001,8 @@
       "method": "GET",
       "path": "/groups/:group_id/milestones/:milestone_id/issues",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2,
@@ -11123,10 +11015,8 @@
       "method": "GET",
       "path": "/groups/:group_id/milestones/:milestone_id/merge_requests",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2,
@@ -11187,11 +11077,9 @@
       "method": "GET",
       "path": "/groups/mygroup/protected_branches",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "search",
-        "sort"
+        "search"
       ]
     },
     {
@@ -11300,11 +11188,7 @@
       "package": "internal/tools/groupprotectedenvs",
       "kind": "rest",
       "method": "GET",
-      "path": "/groups/mygroup/protected_environments",
-      "query": [
-        "order_by",
-        "sort"
-      ]
+      "path": "/groups/mygroup/protected_environments"
     },
     {
       "package": "internal/tools/groupprotectedenvs",
@@ -11400,11 +11284,9 @@
       "method": "GET",
       "path": "/groups/:group_id/export_relations/status",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "relation",
-        "sort"
+        "relation"
       ],
       "identifiers": {
         ":group_id": 3
@@ -11425,7 +11307,6 @@
       "method": "GET",
       "path": "/groups/mygroup/releases",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "simple",
@@ -11564,8 +11445,6 @@
       "method": "GET",
       "path": "/groups/:group_id",
       "query": [
-        "order_by",
-        "sort",
         "with_custom_attributes",
         "with_projects"
       ],
@@ -11738,10 +11617,8 @@
       "method": "GET",
       "path": "/groups/:group_id/hooks",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 3
@@ -12205,12 +12082,10 @@
       "path": "/groups/:group_id/invited_groups",
       "query": [
         "min_access_level",
-        "order_by",
         "page",
         "per_page",
         "relation",
         "search",
-        "sort",
         "with_custom_attributes"
       ],
       "identifiers": {
@@ -12239,12 +12114,10 @@
       "method": "GET",
       "path": "/groups/:group_id/members/all",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "query",
         "show_seat_info",
-        "sort",
         "user_ids[]"
       ],
       "identifiers": {
@@ -12325,11 +12198,9 @@
         "blocked",
         "created_after",
         "created_before",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "username"
       ],
       "identifiers": {
@@ -12493,11 +12364,9 @@
       "method": "GET",
       "path": "/groups/:group_id/transfer_locations",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "search",
-        "sort"
+        "search"
       ],
       "identifiers": {
         ":group_id": 2
@@ -12702,11 +12571,9 @@
         "blocked",
         "created_after",
         "created_before",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "username"
       ]
     },
@@ -13026,10 +12893,8 @@
       "method": "GET",
       "path": "/group_repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -13069,10 +12934,8 @@
       "method": "GET",
       "path": "/groups/:group_id/repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2
@@ -13106,10 +12969,8 @@
       "method": "GET",
       "path": "/groups/:group_id/variables",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":group_id": 2
@@ -13437,7 +13298,6 @@
       "method": "GET",
       "path": "/users/:user_id/impersonation_tokens",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort",
@@ -13612,10 +13472,8 @@
       "method": "GET",
       "path": "/admin/ci/variables",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -14259,11 +14117,9 @@
       "method": "GET",
       "path": "/groups/:group_id/invitations",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "query",
-        "sort"
+        "query"
       ],
       "identifiers": {
         ":group_id": 2
@@ -14361,11 +14217,9 @@
       "method": "GET",
       "path": "/projects/:project_id/invitations",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "query",
-        "sort"
+        "query"
       ],
       "identifiers": {
         ":project_id": 1
@@ -14461,10 +14315,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/discussions",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":issue_id": 1,
@@ -15063,10 +14915,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/closed_by",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":issue_id": 2,
@@ -15157,10 +15007,8 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/related_merge_requests",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":issue_id": 2,
@@ -15896,10 +15744,8 @@
       "method": "GET",
       "path": "/projects/:project_id/job_token_scope/allowlist",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -15933,10 +15779,8 @@
       "method": "GET",
       "path": "/projects/:project_id/job_token_scope/groups_allowlist",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -15990,11 +15834,9 @@
       "query": [
         "archived",
         "include_ancestor_groups",
-        "order_by",
         "page",
         "per_page",
         "search",
-        "sort",
         "with_counts"
       ],
       "identifiers": {
@@ -16229,11 +16071,9 @@
       "method": "GET",
       "path": "/templates/licenses",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "popular",
-        "sort"
+        "popular"
       ]
     },
     {
@@ -16532,12 +16372,10 @@
       "method": "GET",
       "path": "/projects/:project_id/members/all",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "query",
         "show_seat_info",
-        "sort",
         "user_ids[]"
       ],
       "identifiers": {
@@ -16989,10 +16827,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/closes_issues",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":merge_request_id": 3,
@@ -17005,10 +16841,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/commits",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":merge_request_id": 1,
@@ -17101,10 +16935,8 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/related_issues",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":merge_request_id": 2,
@@ -17220,7 +17052,6 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_trains",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "scope",
@@ -17249,7 +17080,6 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_trains/main",
       "query": [
-        "order_by",
         "page",
         "per_page"
       ],
@@ -17300,7 +17130,6 @@
         "iids[]",
         "include_ancestors",
         "include_parent_milestones",
-        "order_by",
         "page",
         "per_page",
         "search",
@@ -17384,10 +17213,8 @@
       "method": "GET",
       "path": "/projects/:project_id/milestones/:milestone_id/issues",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":milestone_id": 2,
@@ -17400,10 +17227,8 @@
       "method": "GET",
       "path": "/projects/:project_id/milestones/:milestone_id/merge_requests",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":milestone_id": 2,
@@ -18164,10 +17989,6 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/draft_notes",
-      "query": [
-        "order_by",
-        "sort"
-      ],
       "identifiers": {
         ":merge_request_id": 1,
         ":project_id": 1
@@ -18370,12 +18191,10 @@
       "method": "GET",
       "path": "/namespaces",
       "query": [
-        "order_by",
         "owned_only",
         "page",
         "per_page",
         "search",
-        "sort",
         "top_level_only"
       ]
     },
@@ -19754,10 +19573,8 @@
       "method": "GET",
       "path": "/projects/:project_id/pages/domains",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -20063,11 +19880,9 @@
       "method": "GET",
       "path": "/projects/:project_id/pipeline_schedules",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "scope",
-        "sort"
+        "scope"
       ],
       "identifiers": {
         ":project_id": 2
@@ -20143,7 +19958,6 @@
       "method": "GET",
       "path": "/projects/:project_id/pipeline_schedules/:pipeline_schedule_id/pipelines",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "sort"
@@ -20253,10 +20067,8 @@
       "method": "GET",
       "path": "/projects/:project_id/triggers",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -20849,10 +20661,8 @@
       "method": "GET",
       "path": "/projects/myproject/remote_mirrors",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -21281,10 +21091,8 @@
       "method": "GET",
       "path": "/projects/:project_id/approval_rules",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -21562,14 +21370,12 @@
       "method": "GET",
       "path": "/projects/:project_id/groups",
       "query": [
-        "order_by",
         "page",
         "per_page",
         "search",
         "shared_min_access_level",
         "shared_visible_only",
         "skip_groups",
-        "sort",
         "with_shared"
       ],
       "identifiers": {
@@ -21582,10 +21388,8 @@
       "method": "GET",
       "path": "/projects/:project_id/hooks",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -21863,12 +21667,10 @@
       "path": "/projects/:project_id/invited_groups",
       "query": [
         "min_access_level",
-        "order_by",
         "page",
         "per_page",
         "relation",
         "search",
-        "sort",
         "with_custom_attributes"
       ],
       "identifiers": {
@@ -22574,10 +22376,8 @@
       "method": "GET",
       "path": "/project_repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -22614,10 +22414,8 @@
       "method": "GET",
       "path": "/projects/:project_id/repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -22776,10 +22574,8 @@
       "path": "/projects/:project_id/templates/licenses",
       "query": [
         "id",
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "type"
       ],
       "identifiers": {
@@ -22846,10 +22642,8 @@
       "method": "GET",
       "path": "/projects/:project_id/protected_environments",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -22986,10 +22780,8 @@
       "method": "GET",
       "path": "/projects/myproject/packages/protection/rules",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -23034,10 +22826,8 @@
       "method": "GET",
       "path": "/projects/:project_id/releases/:tag_name/assets/links",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1,
@@ -23517,7 +23307,6 @@
       "method": "GET",
       "path": "/projects/:project_id/repository/tree",
       "query": [
-        "order_by",
         "page",
         "page_token",
         "pagination",
@@ -23525,7 +23314,6 @@
         "per_page",
         "recursive",
         "ref",
-        "sort",
         "with_last_commit"
       ],
       "identifiers": {
@@ -24058,10 +23846,8 @@
       "method": "GET",
       "path": "/runner_controllers",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -24158,10 +23944,8 @@
       "method": "GET",
       "path": "/runner_controllers/:runner_controller_id/tokens",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":runner_controller_id": 1
@@ -24215,10 +23999,8 @@
       "method": "GET",
       "path": "/groups/:group_id/runners",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "status",
         "tag_list",
         "type"
@@ -24242,12 +24024,10 @@
       "method": "GET",
       "path": "/projects/:project_id/runners",
       "query": [
-        "order_by",
         "page",
         "paused",
         "per_page",
         "scope",
-        "sort",
         "status",
         "tag_list",
         "type"
@@ -24302,12 +24082,10 @@
       "method": "GET",
       "path": "/runners",
       "query": [
-        "order_by",
         "page",
         "paused",
         "per_page",
         "scope",
-        "sort",
         "status",
         "tag_list",
         "type"
@@ -24649,10 +24427,8 @@
       "method": "GET",
       "path": "/projects/:project_id/secure_files",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -25037,10 +24813,8 @@
       "method": "GET",
       "path": "/projects/:project_id/snippets/:snippet_id/discussions",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2,
@@ -25396,11 +25170,7 @@
       "package": "internal/tools/snippets",
       "kind": "rest",
       "method": "GET",
-      "path": "/projects/p/snippets",
-      "query": [
-        "order_by",
-        "sort"
-      ]
+      "path": "/projects/p/snippets"
     },
     {
       "package": "internal/tools/snippets",
@@ -25417,10 +25187,8 @@
       "method": "GET",
       "path": "/snippets",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -25526,11 +25294,9 @@
       "query": [
         "created_after",
         "created_before",
-        "order_by",
         "page",
         "per_page",
-        "repository_storage",
-        "sort"
+        "repository_storage"
       ]
     },
     {
@@ -25539,10 +25305,8 @@
       "method": "GET",
       "path": "/snippets/public",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -25551,10 +25315,8 @@
       "method": "GET",
       "path": "/snippet_repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -25582,10 +25344,8 @@
       "method": "GET",
       "path": "/snippets/:snippet_id/repository_storage_moves",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":snippet_id": 2
@@ -25799,10 +25559,8 @@
       "method": "GET",
       "path": "/projects/:project_id/protected_tags",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 2
@@ -26211,11 +25969,9 @@
         "action",
         "author_id",
         "group_id",
-        "order_by",
         "page",
         "per_page",
         "project_id",
-        "sort",
         "state",
         "type"
       ]
@@ -26250,12 +26006,10 @@
       "method": "GET",
       "path": "/topics",
       "query": [
-        "order_by",
         "organization_id",
         "page",
         "per_page",
         "search",
-        "sort",
         "without_projects"
       ]
     },
@@ -26321,10 +26075,8 @@
       "method": "GET",
       "path": "/projects/:project_id/uploads",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":project_id": 1
@@ -26520,10 +26272,8 @@
       "method": "GET",
       "path": "/users/:user_id/emails",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ],
       "identifiers": {
         ":user_id": 2
@@ -26716,10 +26466,8 @@
       "path": "/user/activities",
       "query": [
         "from",
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -26799,10 +26547,8 @@
       "method": "GET",
       "path": "/user/keys",
       "query": [
-        "order_by",
         "page",
-        "per_page",
-        "sort"
+        "per_page"
       ]
     },
     {
@@ -27178,7 +26924,6 @@
         "action",
         "after",
         "before",
-        "order_by",
         "page",
         "per_page",
         "scope",
@@ -27287,10 +27032,8 @@
       "method": "GET",
       "path": "/users/:user_id/memberships",
       "query": [
-        "order_by",
         "page",
         "per_page",
-        "sort",
         "type"
       ],
       "identifiers": {

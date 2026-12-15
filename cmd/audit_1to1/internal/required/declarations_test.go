@@ -9,14 +9,15 @@ import (
 )
 
 // TestDeclaredRequiredness_EveryEntryNamesADirectionACategoryAndAReason
-// verifies every declaration answers one of the two directions, under one of
-// the categories this file defines, with a reason a reviewer can check. A
+// verifies every declaration answers one of the three directions, under one
+// of the categories this file defines, with a reason a reviewer can check. A
 // declaration with no reason would excuse a disagreement nobody can judge.
 func TestDeclaredRequiredness_EveryEntryNamesADirectionACategoryAndAReason(t *testing.T) {
-	directions := map[string]bool{DirectionGitLabRequires: true, DirectionGitLabOptional: true}
+	directions := map[string]bool{DirectionGitLabRequires: true, DirectionGitLabOptional: true, DirectionNoRouteDeclares: true}
 	categories := map[string]bool{
 		categoryConditional: true, categoryHandlerDefault: true, categoryOneAlternative: true,
 		categorySoleAttribute: true, categorySDKSendsNull: true, categoryUnusableWithout: true,
+		categoryGraphQLArgument: true,
 	}
 	declared := declaredRequiredness()
 	if len(declared) == 0 {
@@ -26,6 +27,29 @@ func TestDeclaredRequiredness_EveryEntryNamesADirectionACategoryAndAReason(t *te
 		t.Run(key.action+"/"+key.field, func(t *testing.T) {
 			if !directions[answer.Direction] || !categories[answer.Category] || strings.TrimSpace(answer.Reason) == "" {
 				t.Errorf("declaration = %+v, want a known direction and category and a reason", answer)
+			}
+		})
+	}
+}
+
+// TestDeclaredRequiredness_OrderingDeclarations_AnswerAnOrderingFieldWithACitation
+// verifies the pairing the ordering rule depends on: a declaration answers a
+// field no route declares only for an ordering field, the one kind the rule
+// holds, only as a GraphQL argument, and with the file and line of GitLab's
+// source that reads it, which is what issue 1670 asks a kept field to cite.
+func TestDeclaredRequiredness_OrderingDeclarations_AnswerAnOrderingFieldWithACitation(t *testing.T) {
+	for key, answer := range declaredRequiredness() {
+		ordering := answer.Direction == DirectionNoRouteDeclares
+		graphql := answer.Category == categoryGraphQLArgument
+		if !ordering && !graphql {
+			continue
+		}
+		t.Run(key.action+"/"+key.field, func(t *testing.T) {
+			if !ordering || !graphql || !orderingFields[key.field] {
+				t.Errorf("declaration %+v of %s, want direction %s, category %s and an ordering field", answer, key.field, DirectionNoRouteDeclares, categoryGraphQLArgument)
+			}
+			if !strings.Contains(answer.Reason, "ee/app/graphql/") || !strings.Contains(answer.Reason, ".rb:") {
+				t.Errorf("reason = %q, want a file and line of GitLab's GraphQL source", answer.Reason)
 			}
 		})
 	}

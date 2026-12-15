@@ -49,6 +49,11 @@ const (
 	// absence it answers with a result nobody can use, so the handler refuses
 	// the call without it and the schema asks for it.
 	categoryUnusableWithout = "unusable-without"
+	// categoryGraphQLArgument is an ordering field no REST route the action
+	// sends declares because the action sends it as a variable of its GraphQL
+	// query instead, where the argument it fills takes it; the REST request
+	// beside the query only resolves what the query needs.
+	categoryGraphQLArgument = "graphql-argument"
 )
 
 // declaredRequiredness holds every field whose requiredness the schema keeps
@@ -182,6 +187,23 @@ func declaredRequiredness() map[declarationKey]declaration {
 		{action: actionTerraformStateLock, field: "version"}:   {DirectionGitLabRequires, categoryHandlerDefault, reasonLockInfo},
 		{action: actionTerraformStateLock, field: "created"}:   {DirectionGitLabRequires, categoryHandlerDefault, reasonLockInfo},
 		{action: actionTerraformStateLock, field: "path"}:      {DirectionGitLabRequires, categoryHandlerDefault, reasonLockInfo},
+
+		// Ordering the action sends as a GraphQL variable (issue 1670), beside
+		// the GET /projects/:id that resolves the project's full path.
+		{action: "security_finding.list", field: "sort"}: {
+			DirectionNoRouteDeclares, categoryGraphQLArgument,
+			"the handler sends sort as the $sort variable of Pipeline.securityReportFindings, whose argument " +
+				"ee/app/graphql/resolvers/pipeline_security_report_findings_resolver.rb:27 declares as a " +
+				"PipelineSecurityReportFindingSort, severity_desc or severity_asc " +
+				"(ee/app/graphql/types/security/pipeline_security_report_finding_sort_enum.rb:10), the values the schema publishes",
+		},
+		{action: "vulnerability.list", field: "sort"}: {
+			DirectionNoRouteDeclares, categoryGraphQLArgument,
+			"the handler sends sort as the $sort variable of Project.vulnerabilities, whose argument " +
+				"ee/app/graphql/resolvers/vulnerabilities_resolver.rb:66 declares as a VulnerabilitySort, " +
+				"severity_desc, severity_asc, detected_desc or detected_asc (ee/app/graphql/types/vulnerability_sort_enum.rb:8), " +
+				"the values the schema publishes",
+		},
 	}
 }
 
