@@ -167,6 +167,20 @@ func TestHTTPOnlyFlags_SharedVariable_IsTheRowsVariable(t *testing.T) {
 	}
 }
 
+// TestSharedVariable_FlagWithoutARow_NamesNothing covers the name the
+// settings table has no row for: every HTTP mode flag has one today, so only
+// a direct call reaches it, and a stdio run must then be told no variable
+// rather than an empty one being read as a setting.
+func TestSharedVariable_FlagWithoutARow_NamesNothing(t *testing.T) {
+	const name = "no-such-flag"
+	if _, ok := config.SettingForFlag(name); ok {
+		t.Fatalf("-%s has a row in the settings table; pick a name it does not hold", name)
+	}
+	if got := sharedVariable(name); got != "" {
+		t.Errorf("sharedVariable(%q) = %q, want no variable", name, got)
+	}
+}
+
 // TestStdioCounterparts_RefusalsNameAVariable holds every refusal to a flag
 // whose entry names a variable, since a refusal tells the operator to set
 // that variable in the flag's place, and an entry whose row stopped naming
