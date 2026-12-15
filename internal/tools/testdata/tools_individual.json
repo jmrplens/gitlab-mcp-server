@@ -14881,20 +14881,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -15467,20 +15479,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -16002,20 +16026,32 @@
                     "label": {
                       "additionalProperties": false,
                       "properties": {
+                        "archived": {
+                          "type": "boolean"
+                        },
                         "color": {
                           "type": "string"
                         },
                         "description": {
                           "type": "string"
                         },
+                        "id": {
+                          "type": "integer"
+                        },
                         "name": {
+                          "type": "string"
+                        },
+                        "text_color": {
                           "type": "string"
                         }
                       },
                       "required": [
+                        "id",
                         "name",
                         "color",
-                        "description"
+                        "text_color",
+                        "description",
+                        "archived"
                       ],
                       "type": [
                         "null",
@@ -16498,20 +16534,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -16827,20 +16875,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -17100,20 +17160,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -17428,20 +17500,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -17844,20 +17928,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -77791,20 +77887,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -78302,20 +78410,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -78762,20 +78882,32 @@
                     "label": {
                       "additionalProperties": false,
                       "properties": {
+                        "archived": {
+                          "type": "boolean"
+                        },
                         "color": {
                           "type": "string"
                         },
                         "description": {
                           "type": "string"
                         },
+                        "id": {
+                          "type": "integer"
+                        },
                         "name": {
+                          "type": "string"
+                        },
+                        "text_color": {
                           "type": "string"
                         }
                       },
                       "required": [
+                        "id",
                         "name",
                         "color",
-                        "description"
+                        "text_color",
+                        "description",
+                        "archived"
                       ],
                       "type": [
                         "null",
@@ -79183,20 +79315,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -79512,20 +79656,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -79785,20 +79941,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -80113,20 +80281,32 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
               "type": "string"
             },
+            "id": {
+              "type": "integer"
+            },
             "name": {
+              "type": "string"
+            },
+            "text_color": {
               "type": "string"
             }
           },
           "required": [
+            "id",
             "name",
             "color",
-            "description"
+            "text_color",
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -80529,20 +80709,32 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "id": {
+                    "type": "integer"
+                  },
                   "name": {
+                    "type": "string"
+                  },
+                  "text_color": {
                     "type": "string"
                   }
                 },
                 "required": [
+                  "id",
                   "name",
                   "color",
-                  "description"
+                  "text_color",
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
