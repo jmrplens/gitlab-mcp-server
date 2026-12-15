@@ -32,13 +32,13 @@ const (
 type ListPATsInput struct {
 	GroupID        toolutil.StringOrInt `json:"group_id"                  jsonschema:"Group ID or URL-encoded path,required"`
 	Search         string               `json:"search,omitempty"          jsonschema:"Filter tokens by name"`
-	State          string               `json:"state,omitempty"           jsonschema:"Filter by token state: active or inactive"`
+	State          string               `json:"state,omitempty"           jsonschema:"Filter by token state: all, active or inactive. Omitted, GitLab lists every state"`
 	Revoked        *bool                `json:"revoked,omitempty"         jsonschema:"Filter by revoked status"`
 	CreatedAfter   string               `json:"created_after,omitempty"   jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
 	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created on or before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
 	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
-	Sort           string               `json:"sort,omitempty"            jsonschema:"Sort order: 'asc' or 'desc'"`
+	Sort           string               `json:"sort,omitempty"            jsonschema:"Order of the tokens: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc"`
 	toolutil.PaginationInput
 }
 

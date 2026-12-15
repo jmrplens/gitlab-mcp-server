@@ -152,29 +152,33 @@ func assertGroupMilestoneMeta(t *testing.T, spec toolutil.ActionSpec, meta group
 // these two.
 func TestActionSpecs_InputSchemaOverrides_PublishTheTwoStateVocabularies(t *testing.T) {
 	byTool := groupMilestoneSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NotFoundHandler())))
-	want := map[string]toolutil.InputSchemaOverride{
-		"gitlab_group_milestone_list":   toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"active", "closed"}}),
-		"gitlab_group_milestone_update": toolutil.SchemaPropertyOverride("state_event", map[string]any{"enum": []any{"close", "activate"}}),
+	want := map[string][]toolutil.InputSchemaOverride{
+		// The list also publishes all as a state and its sort as the named
+		// orders the route declares (lib/api/milestone_responses.rb:17 at
+		// v19.6.1-ee, issue 1670).
+		"gitlab_group_milestone_list": {
+			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"active", "closed", "all"}}),
+			toolutil.SchemaPropertyOverride("sort", map[string]any{"enum": []any{
+				"due_date_asc", "due_date_desc", "start_date_asc", "start_date_desc", "name_asc", "name_desc",
+				"created_asc", "created_desc", "updated_asc", "updated_desc",
+			}}),
+		},
+		"gitlab_group_milestone_update": {toolutil.SchemaPropertyOverride("state_event", map[string]any{"enum": []any{"close", "activate"}})},
 	}
 
 	for tool, spec := range byTool {
 		t.Run(tool, func(t *testing.T) {
-			expected, constrained := want[tool]
-			if !constrained {
-				if len(spec.InputSchemaOverrides) != 0 {
-					t.Errorf("InputSchemaOverrides = %v, want none", spec.InputSchemaOverrides)
-				}
-				return
-			}
-			if len(spec.InputSchemaOverrides) != 1 {
+			expected := want[tool]
+			if len(spec.InputSchemaOverrides) != len(expected) {
 				t.Fatalf("InputSchemaOverrides = %v, want exactly %v", spec.InputSchemaOverrides, expected)
 			}
-			got := spec.InputSchemaOverrides[0]
-			if got.PropertyPath != expected.PropertyPath {
-				t.Errorf("PropertyPath = %q, want %q", got.PropertyPath, expected.PropertyPath)
-			}
-			if !reflect.DeepEqual(got.Values, expected.Values) {
-				t.Errorf("Values = %v, want %v", got.Values, expected.Values)
+			for i, got := range spec.InputSchemaOverrides {
+				if got.PropertyPath != expected[i].PropertyPath {
+					t.Errorf("PropertyPath = %q, want %q", got.PropertyPath, expected[i].PropertyPath)
+				}
+				if !reflect.DeepEqual(got.Values, expected[i].Values) {
+					t.Errorf("Values = %v, want %v", got.Values, expected[i].Values)
+				}
 			}
 		})
 	}

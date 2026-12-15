@@ -93,6 +93,27 @@ func TestDeploymentList_WithFilters(t *testing.T) {
 	}
 }
 
+// TestDeploymentList_SkippedStatusAndFinishedOrder_AreForwarded verifies the
+// handler forwards skipped, a status GET /projects/:id/deployments declares
+// that client-go has no constant for, and finished_at as order_by, both as
+// the caller wrote them (issue 1670).
+func TestDeploymentList_SkippedStatusAndFinishedOrder_AreForwarded(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if got := q.Get("status"); got != "skipped" {
+			t.Errorf("status = %q, want skipped", got)
+		}
+		if got := q.Get("order_by"); got != "finished_at" {
+			t.Errorf("order_by = %q, want finished_at", got)
+		}
+		testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
+	}))
+
+	if _, err := List(context.Background(), client, ListInput{ProjectID: "42", Status: "skipped", OrderBy: "finished_at"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+}
+
 // TestDeploymentList_MissingProjectID asserts the handler refuses a list with
 // no project before it reaches GitLab, naming the field that is missing.
 //

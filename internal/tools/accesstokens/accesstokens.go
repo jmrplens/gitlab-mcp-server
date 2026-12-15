@@ -258,7 +258,7 @@ func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Out
 // ProjectListInput defines parameters for listing project access tokens.
 type ProjectListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	State     string               `json:"state,omitempty" jsonschema:"Token state filter: active, inactive"`
+	State     string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
 	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -601,7 +601,7 @@ func ProjectRotateSelf(ctx context.Context, client *gitlabclient.Client, input P
 // GroupListInput defines parameters for listing group access tokens.
 type GroupListInput struct {
 	GroupID        toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	State          string               `json:"state,omitempty" jsonschema:"Token state filter: active, inactive"`
+	State          string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
 	Search         string               `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
 	Revoked        *bool                `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
 	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
@@ -940,7 +940,7 @@ func validateAccessTokenScopes(scopes []string) error {
 
 // PersonalListInput defines parameters for listing personal access tokens.
 type PersonalListInput struct {
-	State          string `json:"state,omitempty"  jsonschema:"Token state filter: active, inactive"`
+	State          string `json:"state,omitempty"  jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
 	Search         string `json:"search,omitempty" jsonschema:"Search by token name"`
 	UserID         int64  `json:"user_id,omitempty" jsonschema:"Filter by user ID (admin only)"`
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`

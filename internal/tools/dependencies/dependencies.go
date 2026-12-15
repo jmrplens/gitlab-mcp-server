@@ -18,7 +18,7 @@ import (
 // ListInput defines parameters for listing project dependencies.
 type ListInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"                jsonschema:"Project ID or URL-encoded path,required"`
-	PackageManager string               `json:"package_manager,omitempty" jsonschema:"Filter by package manager (bundler, composer, conan, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, yarn, sbt, setuptools)"`
+	PackageManager string               `json:"package_manager,omitempty" jsonschema:"Filter by package manager (apk, bun, bundler, cargo, composer, conan, conda, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, poetry, pub, sbt, setuptools, yarn)"`
 	toolutil.PaginationInput
 }
 

@@ -25,7 +25,7 @@ const opListMine = "pipelineListMine"
 // cursor into the Link header, so the input offers a page_token and a
 // per_page and no page number.
 type ListMineInput struct {
-	Source        string `json:"source,omitempty"         jsonschema:"Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Child pipelines are left out unless source is parent_pipeline"`
+	Source        string `json:"source,omitempty"         jsonschema:"Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline"`
 	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Return pipelines created after this time (ISO 8601 format, e.g. 2026-01-01T00:00:00Z)"`
 	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Return pipelines created before this time (ISO 8601 format, e.g. 2026-12-31T23:59:59Z)"`
 	OrderBy       string `json:"order_by,omitempty"       jsonschema:"Order by field: created_at, the only order GitLab accepts here and its default"`

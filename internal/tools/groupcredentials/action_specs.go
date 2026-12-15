@@ -90,15 +90,16 @@ func groupCredentialOptions(individualTool, description string) toolutil.ActionS
 	}
 	decorateGroupCredentialMeta(&options, individualTool)
 	if individualTool == "gitlab_list_group_personal_access_tokens" || individualTool == "gitlab_group_credential_list_resource_tokens" {
+		// Both inventories take access_token_params
+		// (lib/api/helpers/personal_access_tokens_helpers.rb:12), whose
+		// state declares all, active and inactive and whose sort documents
+		// eight orders, each a field and a direction in one value, not asc
+		// or desc alone (issue 1670).
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("state", "active", "inactive"),
+			toolutil.SchemaEnumOverride("state", "all", "active", "inactive"),
+			toolutil.SchemaEnumOverride("sort",
+				"created_asc", "created_desc", "expires_asc", "expires_desc", "last_used_asc", "last_used_desc", "name_asc", "name_desc"),
 		}
-	}
-	if individualTool == "gitlab_group_credential_list_resource_tokens" {
-		// The resource token inventory sorts by a field and a direction in one
-		// value (ee/lib/api/manage/groups.rb), not by asc or desc alone.
-		options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("sort",
-			"created_asc", "created_desc", "expires_asc", "expires_desc", "last_used_asc", "last_used_desc", "name_asc", "name_desc"))
 	}
 	return options
 }

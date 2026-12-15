@@ -87,10 +87,16 @@ func projectServiceAccountOptions(actionName, individualTool string) toolutil.Ac
 	if actionName == "service_account_get" {
 		options.Usage = "Get one project service account by its user ID. Needs GitLab 19.4 or later, which is where GitLab mounts the route. On an older instance, read the account from project.service_account_list. " + options.Usage
 	}
+	if actionName == "service_account_list" {
+		// GET /projects/:id/service_accounts orders by id or username
+		// (lib/api/project_service_accounts.rb:92 at v19.6.1-ee, issue 1670).
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
+			toolutil.SchemaEnumOverride("order_by", "id", "username"))
+	}
 	if actionName == "service_account_pat_list" {
 		// https://docs.gitlab.com/api/service_accounts/#list-all-personal-access-tokens-for-a-project-service-account
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("state", "active", "inactive"),
+			toolutil.SchemaEnumOverride("state", "all", "active", "inactive"),
 			// The route sorts by a named order rather than a direction, so
 			// the central sort enum, asc and desc, would refuse every order
 			// it takes and admit two it ignores. The enum is the eight

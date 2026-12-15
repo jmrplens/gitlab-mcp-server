@@ -22,7 +22,7 @@ import (
 // ListInput defines parameters for listing milestones in a GitLab project.
 type ListInput struct {
 	ProjectID               toolutil.StringOrInt `json:"project_id"                         jsonschema:"Project ID or URL-encoded path,required"`
-	State                   string               `json:"state,omitempty"                    jsonschema:"Filter by state (active, closed)"`
+	State                   string               `json:"state,omitempty"                    jsonschema:"Filter by state: active, closed or all, the default"`
 	Title                   string               `json:"title,omitempty"                    jsonschema:"Filter by exact milestone title"`
 	Search                  string               `json:"search,omitempty"                   jsonschema:"Search milestones by title or description"`
 	SearchTitle             string               `json:"search_title,omitempty"             jsonschema:"Search milestones by title only"`
@@ -34,7 +34,7 @@ type ListInput struct {
 	IncludeAncestors        bool                 `json:"include_ancestors,omitempty"        jsonschema:"Include milestones from parent groups"`
 	IncludeParentMilestones bool                 `json:"include_parent_milestones,omitempty" jsonschema:"Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups"`
 	IIDs                    []int64              `json:"iids,omitempty"                     jsonschema:"Filter by milestone IIDs"`
-	Sort                    string               `json:"sort,omitempty"                     jsonschema:"Sort direction (asc, desc)"`
+	Sort                    string               `json:"sort,omitempty"                     jsonschema:"Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc"`
 	toolutil.PaginationInput
 }
 

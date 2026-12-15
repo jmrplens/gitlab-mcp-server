@@ -217,25 +217,44 @@ func runnerOptions(actionName, individualTool string) toolutil.ActionSpecOptions
 // runner list actions (list, list_all, list_project, list_group) and for the
 // runner jobs action. Returns nil for all other actions.
 //
-// The deprecated scope filter accepts a different documented set per endpoint:
-// the admin list_all endpoint also takes the legacy specific/shared type
-// values, the owned and project endpoints take only the status values, and the
-// group endpoint has no scope parameter at all.
+// The deprecated scope filter accepts a different set per endpoint
+// (lib/api/ci/runners.rb at v19.6.1-ee, issue 1670): the admin list_all
+// endpoint (:210) and the project endpoint (:485) take every
+// ::Ci::Runner::AVAILABLE_SCOPES value, the runner types and their legacy
+// specific and shared spellings among them; the owned endpoint (:187) takes
+// only the statuses and refuses a type with 400 although its params declare
+// every scope; and the group endpoint has no scope parameter at all.
 func runnerListInputSchemaOverrides(actionName string) []toolutil.InputSchemaOverride {
 	switch actionName {
 	case "jobs":
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("status", "created", "waiting_for_resource", "preparing", "waiting_for_callback", "pending", "running", "success", "failed", "canceling", "canceled", "skipped", "manual", "scheduled"),
+			// ::Ci::RunnerJobsFinder::ALLOWED_INDEXED_COLUMNS, which
+			// GET /runners/:id/jobs declares for order_by
+			// (lib/api/ci/runners.rb:401 at v19.6.1-ee, issue 1670).
+			toolutil.SchemaEnumOverride("order_by", "id"),
 		}
-	case "list", "list_project":
-		return append(runnerListFilterOverrides(), toolutil.SchemaEnumOverride("scope", "active", "paused", "online", "offline"))
-	case "list_all":
-		return append(runnerListFilterOverrides(), toolutil.SchemaEnumOverride("scope", "specific", "shared", "active", "paused", "online", "offline"))
+	case "list":
+		return append(runnerListFilterOverrides(), toolutil.SchemaEnumOverride("scope", runnerStatusScopes...))
+	case "list_project", "list_all":
+		return append(runnerListFilterOverrides(), toolutil.SchemaEnumOverride("scope", runnerAllScopes...))
 	case "list_group":
 		return runnerListFilterOverrides()
 	default:
 		return nil
 	}
+}
+
+// runnerStatusScopes are the scopes GET /runners takes, the statuses with
+// the deprecated active and paused (::Ci::Runner::AVAILABLE_STATUSES_INCL_DEPRECATED).
+var runnerStatusScopes = []string{"active", "paused", "online", "offline", "stale", "never_contacted"}
+
+// runnerAllScopes are the scopes GET /runners/all and GET
+// /projects/:id/runners take, ::Ci::Runner::AVAILABLE_SCOPES: the legacy type
+// spellings, the runner types and every status.
+var runnerAllScopes = []string{
+	"specific", "shared", "instance_type", "group_type", "project_type",
+	"active", "paused", "online", "offline", "stale", "never_contacted",
 }
 
 // runnerListFilterOverrides returns the type and status enum overrides shared

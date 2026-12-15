@@ -46,7 +46,7 @@ type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Filter branches by name (substring match)"`
 	Regex     string               `json:"regex,omitempty"    jsonschema:"Filter branches whose names match this regular expression"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+	Sort      string               `json:"sort,omitempty"     jsonschema:"Order of the branches, a field and a direction in one value: name_asc, updated_asc or updated_desc. Omitted, GitLab sorts by name"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }

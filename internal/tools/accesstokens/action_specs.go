@@ -211,7 +211,7 @@ func accessTokenOptions(actionName, individualTool string) toolutil.ActionSpecOp
 		options.Usage = fmt.Sprintf("Use for GitLab %s access tokens: this action lists %s-scoped API tokens.", scope, scope)
 		options.Tags = append(options.Tags, scope+"_access_tokens")
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"active", "inactive"}}),
+			toolutil.SchemaEnumOverride("state", "all", "active", "inactive"),
 			// The three token lists sort by a named order rather than a
 			// direction (doc/api/personal_access_tokens.md,
 			// project_access_tokens.md and group_access_tokens.md all document

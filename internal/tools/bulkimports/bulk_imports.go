@@ -253,11 +253,17 @@ type EntitySummary struct {
 // It mirrors gl.ListBulkImportsEntitiesOptions, including the sort of the
 // embedded gl.ListOptions; its keyset fields are not offered, since GitLab
 // pages both entity lists by offset alone, and neither is order_by, which
-// neither route declares (issue 1670).
+// neither route declares (issue 1670). Only GET /bulk_imports/entities, the
+// list without bulk_import_id, declares sort (lib/api/bulk_imports.rb:164
+// at v19.6.1-ee, default desc); GET /bulk_imports/:import_id/entities
+// declares none, and still hands every param it receives to
+// BulkImports::EntitiesFinder (:22), which orders by creation date when
+// sort is set (app/finders/bulk_imports/entities_finder.rb:36), so sort is
+// kept for both.
 type ListEntitiesInput struct {
 	BulkImportID int64  `json:"bulk_import_id,omitempty" jsonschema:"Bulk import ID. If omitted, returns entities across all imports."`
 	Status       string `json:"status,omitempty"          jsonschema:"Filter by entity status: created, started, finished, timeout, failed, canceled"`
-	Sort         string `json:"sort,omitempty"            jsonschema:"Sort direction (asc, desc)"`
+	Sort         string `json:"sort,omitempty"            jsonschema:"Order by creation date, asc or desc. Across all imports GitLab defaults to desc. Within one import it leaves the order unset when sort is omitted"`
 	toolutil.PaginationInput
 }
 

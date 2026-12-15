@@ -31,7 +31,7 @@ type CreateInput struct {
 	Title       string               `json:"title" jsonschema:"Issue title,required"`
 	IID         int64                `json:"iid,omitempty" jsonschema:"Explicit issue IID to assign (requires admin permissions. Normally GitLab assigns the next IID automatically)"`
 	Description string               `json:"description,omitempty" jsonschema:"Issue description (Markdown supported)"`
-	IssueType   string               `json:"issue_type,omitempty" jsonschema:"Issue type (issue, incident, test_case, task)"`
+	IssueType   string               `json:"issue_type,omitempty" jsonschema:"Issue type: issue, incident, test_case, task, requirement or ticket"`
 
 	// Assignment and tracking
 	AssigneeID  int64    `json:"assignee_id,omitempty" jsonschema:"Single user ID to assign (use assignee_ids for multiple)"`
@@ -184,7 +184,7 @@ type ListInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (e.g. thumbsup, or None/Any)"`
 	NotMyReactionEmoji  string               `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with this emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type (issue, incident, test_case, task)"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
@@ -224,7 +224,7 @@ type UpdateInput struct {
 	StartDate    *string              `json:"start_date,omitempty"    jsonschema:"New start date in YYYY-MM-DD format. Pass an empty string to remove the start date. Omit the field to leave it untouched. GitLab reads it from 19.1"`
 	Severity     string               `json:"severity,omitempty"      jsonschema:"New severity of an incident (unknown, low, medium, high, critical). GitLab applies it to incidents only"`
 	Confidential *bool                `json:"confidential,omitempty"  jsonschema:"Update confidential flag"`
-	IssueType    string               `json:"issue_type,omitempty"    jsonschema:"Issue type (issue, incident, test_case, task)"`
+	IssueType    string               `json:"issue_type,omitempty"    jsonschema:"Issue type: issue, incident, test_case, task, requirement or ticket"`
 	// Weight tells null from absence, which a pointer cannot: null removes
 	// the weight, 0 is a weight of its own, and a key left out leaves the
 	// weight as it is (issue 1390).
@@ -269,7 +269,7 @@ type ListGroupInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	NotMyReactionEmoji  string               `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with this emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type (issue, incident, test_case, task)"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`
@@ -970,7 +970,7 @@ type ListAllInput struct {
 	MyReactionEmoji     string               `json:"my_reaction_emoji,omitempty"    jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
 	NotMyReactionEmoji  []string             `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude issues you reacted to with these emoji"`
 	IIDs                []int64              `json:"iids,omitempty"                 jsonschema:"Filter by issue internal IDs"`
-	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type (issue, incident, test_case, task)"`
+	IssueType           string               `json:"issue_type,omitempty"           jsonschema:"Filter by issue type: issue, incident, test_case, task, requirement or ticket"`
 	IterationID         *int64               `json:"iteration_id,omitempty"         tier:"premium" jsonschema:"Filter by iteration ID"`
 	Confidential        *bool                `json:"confidential,omitempty"         jsonschema:"Filter by confidential status"`
 	DueDate             string               `json:"due_date,omitempty"             jsonschema:"Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks"`

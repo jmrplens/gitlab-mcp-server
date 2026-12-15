@@ -103,7 +103,7 @@ var newInventoryRequest = (*gl.Client).NewRequest
 type ListResourceTokensInput struct {
 	GroupID        toolutil.StringOrInt `json:"group_id"                   jsonschema:"Top-level group ID or URL-encoded path,required"`
 	Search         string               `json:"search,omitempty"           jsonschema:"Return tokens whose name contains this text"`
-	State          string               `json:"state,omitempty"            jsonschema:"Return tokens in this state: active or inactive"`
+	State          string               `json:"state,omitempty"            jsonschema:"Return tokens in this state: all, active or inactive. Omitted, GitLab lists every state"`
 	Revoked        *bool                `json:"revoked,omitempty"          jsonschema:"Return only revoked tokens (true) or only tokens not revoked (false)"`
 	CreatedAfter   string               `json:"created_after,omitempty"    jsonschema:"Return tokens created on or after this time (RFC 3339, e.g. 2026-01-15T10:00:00Z)"`
 	CreatedBefore  string               `json:"created_before,omitempty"   jsonschema:"Return tokens created on or before this time (RFC 3339)"`

@@ -313,7 +313,7 @@ type ListPATInput struct {
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked state: true returns only revoked tokens, false only active ones"`
 	UserID         int64  `json:"user_id,omitempty" jsonschema:"Filter by the user ID that owns the token"`
 	Search         string `json:"search,omitempty" jsonschema:"Filter tokens whose name contains this text"`
-	State          string `json:"state,omitempty" jsonschema:"Filter by token state: active or inactive"`
+	State          string `json:"state,omitempty" jsonschema:"Filter by token state: all, active or inactive. Omitted, GitLab lists every state"`
 	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created after this RFC3339 timestamp"`
 	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created before this RFC3339 timestamp"`
 	ExpiresAfter   string `json:"expires_after,omitempty" jsonschema:"Return tokens expiring after this date (YYYY-MM-DD)"`

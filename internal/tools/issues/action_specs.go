@@ -224,6 +224,17 @@ func GroupActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	}
 }
 
+// issueTypes are the values every issues route declares for issue_type:
+// WorkItems::TypesFramework::Provider.unfiltered_base_types_for_issues, the
+// base work item types less epic, key_result and objective (lib/api/issues.rb:113
+// and :133 at v19.6.1-ee, issue 1670).
+var issueTypes = []string{"issue", "incident", "test_case", "task", "requirement", "ticket"}
+
+// issueTypeEnumOverride constrains issue_type to [issueTypes].
+func issueTypeEnumOverride() toolutil.InputSchemaOverride {
+	return toolutil.SchemaEnumOverride("issue_type", issueTypes...)
+}
+
 // issueListEnumOverrides returns the InputSchemaOverrides shared by the three
 // issue list actions (list, list_all, list_group). Each override constrains a
 // fixed-vocabulary filter parameter to a JSON Schema enum so model tool calls
@@ -234,9 +245,7 @@ func issueListEnumOverrides() []toolutil.InputSchemaOverride {
 		toolutil.SchemaPropertyOverride("state", map[string]any{
 			"enum": []any{"opened", "closed", "all"},
 		}),
-		toolutil.SchemaPropertyOverride("issue_type", map[string]any{
-			"enum": []any{"issue", "incident", "test_case", "task"},
-		}),
+		issueTypeEnumOverride(),
 		toolutil.SchemaPropertyOverride("scope", map[string]any{
 			"enum": []any{"created_by_me", "assigned_to_me", "all"},
 		}),
@@ -542,9 +551,7 @@ func issueCreateSpec(name string, route toolutil.ActionRoute, individualTool str
 	}
 	options.IndividualTool.Description = "Create a new issue in a project. Returns: the created issue with IID, state, labels, assignees, milestone, due date, and web URL. See also: gitlab_issue_get, gitlab_issue_list, gitlab_issue_update."
 	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-		toolutil.SchemaPropertyOverride("issue_type", map[string]any{
-			"enum": []any{"issue", "incident", "test_case", "task"},
-		}),
+		issueTypeEnumOverride(),
 		severityEnumOverride(),
 	}
 	return toolutil.NewCreateActionSpec(name, route, options)
@@ -604,9 +611,7 @@ func issueUpdateActionSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 				"description": "State transition. Set to close or reopen when changing issue state.",
 			},
 		},
-		toolutil.SchemaPropertyOverride("issue_type", map[string]any{
-			"enum": []any{"issue", "incident", "test_case", "task"},
-		}),
+		issueTypeEnumOverride(),
 		severityEnumOverride(),
 	}
 	return toolutil.NewUpdateActionSpec(specUpdate, toolutil.RouteAction(client, Update), options)

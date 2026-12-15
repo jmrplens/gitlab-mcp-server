@@ -2217,7 +2217,7 @@ func TestBranchList_KeysetAndOrdering(t *testing.T) {
 		ProjectID:  "42",
 		Search:     "feat",
 		Regex:      "^feat",
-		Sort:       "desc",
+		Sort:       "updated_desc",
 		Pagination: "keyset", PageToken: "tok",
 	})
 	if err != nil {
@@ -2226,7 +2226,7 @@ func TestBranchList_KeysetAndOrdering(t *testing.T) {
 	if strings.Contains(gotQuery, "order_by=") {
 		t.Errorf("query carries order_by, which GET /projects/:id/repository/branches does not declare: %s", gotQuery)
 	}
-	for _, want := range []string{"search=feat", "regex=", "sort=desc", "pagination=keyset", "page_token=tok"} {
+	for _, want := range []string{"search=feat", "regex=", "sort=updated_desc", "pagination=keyset", "page_token=tok"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query missing %q: %s", want, gotQuery)

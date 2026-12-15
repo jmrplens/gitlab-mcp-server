@@ -884,7 +884,7 @@ func TestList_AllFilterParams(t *testing.T) {
 				"include_parent_milestones": "true",
 				"start_date":                "2026-01-01",
 				"end_date":                  "2026-12-31",
-				"sort":                      "asc",
+				"sort":                      "due_date_desc",
 			})
 			if got := r.URL.Query().Get("order_by"); got != "" {
 				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
@@ -907,7 +907,7 @@ func TestList_AllFilterParams(t *testing.T) {
 		ContainingDate:          "2026-06-15",
 		StartDate:               testDateStart,
 		EndDate:                 "2026-12-31",
-		Sort:                    "asc",
+		Sort:                    "due_date_desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

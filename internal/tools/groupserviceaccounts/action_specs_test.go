@@ -361,26 +361,34 @@ func TestActionSpecs_RotateAndGetAlone_CarryAnIndividualToolDescription(t *testi
 // TestActionSpecs_TokenStateEnum_IsPublishedOnThePATListingAlone holds the
 // input-schema override branch. `state` is not one of the parameters the
 // central table gives an enum to, so this override is the only thing telling a
-// model that active and inactive are the two values GitLab accepts; landed on
-// the other eight actions it would constrain a parameter they do not have and
-// leave the listing taking any string.
+// model that all, active and inactive are the values GitLab accepts
+// (access_token_params, lib/api/helpers/personal_access_tokens_helpers.rb:12
+// at v19.6.1-ee); landed on the other actions it would constrain a parameter
+// they do not have and leave the listing taking any string. The account list
+// carries the one other override, its order_by, which GitLab takes as id or
+// username (lib/api/group_service_accounts.rb:94, issue 1670).
 func TestActionSpecs_TokenStateEnum_IsPublishedOnThePATListingAlone(t *testing.T) {
 	byTool := groupServiceAccountMetadataSpecs(t)
 
 	got := toolsWhere(byTool, func(spec toolutil.ActionSpec) bool {
 		return len(spec.InputSchemaOverrides) > 0
 	})
-	want := []string{"gitlab_group_service_account_pat_list"}
+	want := []string{"gitlab_group_service_account_list", "gitlab_group_service_account_pat_list"}
 	if !slices.Equal(got, want) {
 		t.Errorf("tools carrying an input-schema override = %v, want %v", got, want)
 	}
 
-	schema := byTool["gitlab_group_service_account_pat_list"].Route.InputSchema
-	props, _ := schema["properties"].(map[string]any)
-	state, _ := props["state"].(map[string]any)
-	enum, _ := state["enum"].([]any)
-	if !slices.Equal(enum, []any{"active", "inactive"}) {
-		t.Errorf("pat_list state enum = %v, want [active inactive]", enum)
+	enumOf := func(tool, property string) []any {
+		props, _ := byTool[tool].Route.InputSchema["properties"].(map[string]any)
+		field, _ := props[property].(map[string]any)
+		enum, _ := field["enum"].([]any)
+		return enum
+	}
+	if enum := enumOf("gitlab_group_service_account_pat_list", "state"); !slices.Equal(enum, []any{"all", "active", "inactive"}) {
+		t.Errorf("pat_list state enum = %v, want [all active inactive]", enum)
+	}
+	if enum := enumOf("gitlab_group_service_account_list", "order_by"); !slices.Equal(enum, []any{"id", "username"}) {
+		t.Errorf("list order_by enum = %v, want [id username]", enum)
 	}
 }
 

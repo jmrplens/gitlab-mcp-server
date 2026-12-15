@@ -86,6 +86,13 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 				ExampleBinding: `params.project_id:"group/project"`,
 			},
 		}
+		// GET /projects/:id/repository/branches declares these three values
+		// for sort, a field and a direction in one (lib/api/branches.rb:34
+		// at v19.6.1-ee), so the central asc and desc would be refused
+		// (issue 1670).
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("sort", "name_asc", "updated_asc", "updated_desc"),
+		}
 	case "get":
 		options.Usage = "Get one branch by project_id and branch_name. Use when a specific branch is referenced and exact branch protection/default metadata is needed."
 		options.Aliases = []string{"get branch", "show branch details", "lookup branch"}

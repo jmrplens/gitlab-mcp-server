@@ -601,7 +601,8 @@ func TestList_NextPageHeader_PublishesThePaginationBlock(t *testing.T) {
 
 // TestList_Sort_SendsNoOrderBy verifies that List forwards sort to the GitLab
 // API and sends no order_by, which the impersonation tokens route does not
-// declare (issue 1670).
+// declare (issue 1670). The sort is one of the named orders the route
+// documents, a field and a direction in one value.
 //
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts sort reaches the request query and order_by does not.
@@ -609,7 +610,7 @@ func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.AssertRequestMethod(t, r, http.MethodGet)
 		testutil.AssertRequestPath(t, r, pathListTokens)
-		testutil.AssertQueryParam(t, r, "sort", "desc")
+		testutil.AssertQueryParam(t, r, "sort", "last_used_desc")
 		if r.URL.Query().Has("order_by") {
 			t.Errorf("query carries order_by = %q, want it absent", r.URL.Query().Get("order_by"))
 		}
@@ -618,7 +619,7 @@ func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		UserID: 42,
-		Sort:   "desc",
+		Sort:   "last_used_desc",
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)

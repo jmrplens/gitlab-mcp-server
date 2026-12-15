@@ -149,6 +149,10 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		}
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPatternOverride("sha", toolutil.FullCommitSHAPattern),
+			// ALLOWED_SORT_VALUES of lib/api/commit_statuses.rb:10 at
+			// v19.6.1-ee, which the route declares for order_by (:42,
+			// issue 1670).
+			toolutil.SchemaEnumOverride("order_by", "id", "pipeline_id"),
 		}
 		options.IndividualTool.Description = "List the statuses of a commit (CI jobs and external integrations), filtered by ref, stage, name, or pipeline. Returns: status entries with state, name, ref, coverage, pipeline ID, timestamps, and author user object, plus pagination metadata. See also: gitlab_commit_status_set, gitlab_commit_get, gitlab_pipeline_list."
 	case "commit_status_set":
