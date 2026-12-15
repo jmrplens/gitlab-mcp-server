@@ -210,42 +210,10 @@ const (
 	// projects list offers only the gl.ListProjectsOptions fields that route
 	// reads, of the ones client-go sends it with.
 	contributedProjectsUnfiltered = "GET /users/:user_id/contributed_projects declares user_id, order_by, sort, simple, page and per_page and nothing else (gitlab-api-live.json, 19.6.1-ee), and builds ContributedProjectsFinder without params (lib/api/projects.rb); its present_projects reads four more undeclared, statistics, imported and with_programming_language in apply_filters and with_custom_attributes in API::Helpers::CustomAttributes, which the input offers too, so every other gl.ListProjectsOptions field reaches nothing there and a list sent one answered unfiltered (issue 1838)"
-	// mrApprovalRulesOffsetOnly is the reason the approval rules list offers
-	// no ordering or keyset field of the gl.ListOptions it pages with.
-	mrApprovalRulesOffsetOnly = "GET /projects/:id/merge_requests/:merge_request_iid/approval_rules declares only page and per_page (gitlab-api-live.json, 19.4.1-ee); gl.ListOptions ordering and keyset fields are unused plumbing there"
-	// bridgeListOffsetOnly is the reason the bridge list offers no ordering or
-	// keyset field of the gl.ListOptions either of its routes pages with.
-	bridgeListOffsetOnly = "GET /projects/:id/pipelines/:pipeline_id/trigger_jobs and the bridges route it deprecates declare scope, page and per_page and nothing else (gitlab-api-live.json, 19.6.1), and the helper both run pages with offset pagination alone (present_pipeline_trigger_jobs in lib/api/ci/pipelines.rb), so gl.ListOptions ordering and keyset fields reach nothing there"
-	// jobListsOrderedByID is the reason the project and pipeline job lists
-	// offer no ordering field of the gl.ListOptions their gl.ListJobsOptions
-	// embeds.
-	jobListsOrderedByID = "GET /projects/:id/jobs declares scope, ref, page and per_page, and GET /projects/:id/pipelines/:pipeline_id/jobs include_retried, scope, page and per_page, and neither declares order_by or sort (gitlab-api-live.json, 19.6.1-ee); both order the jobs by id, newest first, whatever is sent (user_project.builds.order(id: :desc), lib/api/ci/jobs.rb:67, and Ci::JobsFinder's order_id_desc, app/finders/ci/jobs_finder.rb:20, at v19.5.0-ee), and the keyset pager of the project route keeps that order and answers 405 to any keyset ordering but id (Ci::Build.supported_keyset_orderings, app/models/ci/build.rb:268), so gl.ListOptions ordering fields reach nothing there (issue 1165)"
 	// projectJobsListRetriedUnread is the reason the project job list offers
 	// no include_retried, which gl.ListJobsOptions carries for the pipeline
 	// job list.
 	projectJobsListRetriedUnread = "GET /projects/:id/jobs declares no include_retried (gitlab-api-live.json, 19.6.1-ee) and its handler reads none: it lists user_project.builds, retried jobs among them, filtered by scope and ref alone (lib/api/ci/jobs.rb:54-72 at v19.5.0-ee), so Grape dropped the value and a caller who set it changed nothing; the pipeline job list, which declares it, offers it (issue 1165)"
-	// serviceAccountPATsOffsetOnly is the reason the group and project service
-	// account token lists offer no keyset field of the gl.ListOptions they
-	// page with.
-	serviceAccountPATsOffsetOnly = "GET /groups/:id/service_accounts/:user_id/personal_access_tokens and GET /projects/:id/service_accounts/:user_id/personal_access_tokens page a PersonalAccessToken relation with paginate_with_strategies (lib/api/group_service_accounts.rb and lib/api/project_service_accounts.rb at v19.5.0-ee); the class has no supported_keyset_orderings and is not a Project, so GitLab answers pagination=keyset with 405 and otherwise pages by offset, which reads page and per_page alone and ignores page_token; neither route declares order_by (gitlab-api-live.json, 19.6.1-ee), both hand the token finder their declared params alone, and the finder orders by sort; so gl.ListOptions pagination, page_token and order_by do nothing a caller wants there (issue 1165)"
-	// auditEventsUnordered is the reason the three audit event lists offer no
-	// ordering field of the gl.ListOptions their options struct embeds.
-	auditEventsUnordered = "GET /audit_events, GET /groups/:id/audit_events and GET /projects/:id/audit_events declare created_after, created_before, page and per_page, and the instance route entity_type and entity_id besides, and no order_by or sort (gitlab-api-live.json, 19.6.1-ee); gl.ListOptions ordering fields reach nothing there"
-	// projectIterationsOffsetOnly is the reason the project iteration list
-	// offers no ordering or keyset field of the gl.ListOptions it embeds.
-	projectIterationsOffsetOnly = "GET /projects/:id/iterations declares state, search, in, include_ancestors, include_descendants, updated_before, updated_after, page and per_page (gitlab-api-live.json, 19.6.1-ee); gl.ListOptions ordering and keyset fields reach nothing there"
-	// mrChangesUnordered is the reason the merge request diff list offers no
-	// ordering field of the gl.ListOptions its options struct embeds.
-	mrChangesUnordered = "GET /projects/:id/merge_requests/:merge_request_iid/diffs declares page, per_page and unidiff (gitlab-api-live.json, 19.6.1-ee) and pages the latest diff's files with paginated_diffs(params[:page], params[:per_page]) (lib/api/merge_requests.rb:716-722 at v19.5.0-ee), which reads no order, so gl.ListOptions ordering fields reach nothing there (issue 1530)"
-	// mrDiffVersionsOrderedByID is the reason the merge request diff version
-	// list offers no ordering field of the gl.ListOptions it embeds.
-	mrDiffVersionsOrderedByID = "GET /projects/:id/merge_requests/:merge_request_iid/versions declares page and per_page (gitlab-api-live.json, 19.6.1-ee) and presents paginate(merge_request.merge_request_diffs.order_id_desc) (lib/api/merge_request_diffs.rb:32-35 at v19.5.0-ee), newest first whatever is sent, so gl.ListOptions ordering fields reach nothing there (issue 1530)"
-	// groupIterationsUnordered is the reason the group iteration list offers
-	// no ordering field of the gl.ListOptions it embeds.
-	groupIterationsUnordered = "GET /groups/:id/iterations declares state, search, in, include_ancestors, include_descendants, updated_before, updated_after, page and per_page (gitlab-api-live.json, 19.6.1-ee), and iterations_finder_params hands IterationsFinder no sort, so it orders by due date, title and id whatever is sent (ee/lib/api/iterations.rb:53-73 and ee/app/finders/iterations_finder.rb:116-123 at v19.5.0-ee); gl.ListOptions ordering fields reach nothing there (issue 1600)"
-	// searchOffsetOnly is the reason the searches offer no ordering or keyset
-	// field of the gl.ListOptions gl.SearchOptions embeds.
-	searchOffsetOnly = "GET /search, GET /groups/:id/search and GET /projects/:id/search declare page and per_page and no order_by, sort, pagination or page_token (gitlab-api-live.json, 19.6.1-ee); gl.ListOptions ordering and keyset fields reach nothing there"
 	// searchRefRepositoryScopes is the reason the searches of a scope that
 	// reads no repository offer no ref.
 	searchRefRepositoryScopes = "ref names the branch or tag a blobs, commits or wiki_blobs search reads (search.md, search within a project), and of the three search routes only GET /projects/:id/search declares it (gitlab-api-live.json, 19.6.1-ee); the issues, merge_requests, milestones, notes, projects, snippet_titles and users scopes read no repository"
@@ -253,11 +221,13 @@ const (
 	// approval rule inputs offer no access_level_description.
 	envApprovalRuleDescription = "approval_rules[access_level_description] is declared by none of POST /projects/:id/protected_environments, PUT /projects/:id/protected_environments/:name and their two group routes (gitlab-api-live.json, 19.6.1-ee): it is a field of the approval rule GitLab answers with, which client-go's options carry as well, so GitLab would drop the value"
 	// milestoneBurndownUnpaged is the reason the project milestone burndown
-	// offers none of the gl.ListOptions its options struct embeds.
-	milestoneBurndownUnpaged = "GET /projects/:id/milestones/:milestone_id/burndown_events declares no page, per_page, order_by or sort (gitlab-api-live.json, 19.6.1-ee), and ee/lib/ee/api/milestone_responses.rb presents the whole Burndown without paginate, so every gl.ListOptions field would be sent and ignored"
+	// offers neither paging field of the gl.ListOptions its options struct
+	// embeds.
+	milestoneBurndownUnpaged = "GET /projects/:id/milestones/:milestone_id/burndown_events declares no page or per_page (gitlab-api-live.json, 19.6.1-ee), and ee/lib/ee/api/milestone_responses.rb presents the whole Burndown without paginate, so either field would be sent and ignored"
 	// groupMilestoneBurndownUnpaged is the reason the group milestone burndown
-	// offers none of the gl.ListOptions its options struct embeds.
-	groupMilestoneBurndownUnpaged = "GET /groups/:id/milestones/:milestone_id/burndown_events declares no page, per_page, order_by or sort (gitlab-api-live.json, 19.6.1-ee), and ee/lib/ee/api/group_milestones.rb answers it through milestone_burndown_events_for, which presents the whole Burndown without paginate (ee/lib/ee/api/milestone_responses.rb), so every gl.ListOptions field would be sent and ignored"
+	// offers neither paging field of the gl.ListOptions its options struct
+	// embeds.
+	groupMilestoneBurndownUnpaged = "GET /groups/:id/milestones/:milestone_id/burndown_events declares no page or per_page (gitlab-api-live.json, 19.6.1-ee), and ee/lib/ee/api/group_milestones.rb answers it through milestone_burndown_events_for, which presents the whole Burndown without paginate (ee/lib/ee/api/milestone_responses.rb), so either field would be sent and ignored"
 	// overrideParamUndeclared is the reason the import's override_params input
 	// offers a field client-go's CreateProjectOptions carries.
 	overrideParamUndeclared = "not declared under override_params by POST /projects/import, which takes optional_project_params there (lib/api/project_import.rb, lib/api/helpers/projects_helpers.rb; gitlab-api-live.json, 19.6.1-ee), and import_params is declared_params, so Grape drops the key; client-go's CreateProjectOptions, the type of ImportFileOptions.OverrideParams, carries it for the project create"
@@ -1113,89 +1083,19 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"achievements.CreateInput.avatar": achievementAvatarUpload,
 	"achievements.UpdateInput.avatar": achievementAvatarUpload,
 
-	// SDK options fields the endpoint does not accept (generic ListOptions plumbing).
-	"groupsshcerts.ListInput.order_by": "group SSH certificates list accepts only id+pagination; gl.ListOptions ordering is unused plumbing",
-	"groupsshcerts.ListInput.sort":     "group SSH certificates list accepts only id+pagination; gl.ListOptions ordering is unused plumbing",
-	// The merge request approval rules list pages through a gl.ListOptions the
-	// handler's own raw request encodes, and GET /projects/:id/merge_requests/
-	// :merge_request_iid/approval_rules declares page and per_page and nothing
-	// else of it (gitlab-api-live.json, 19.4.1-ee), so the ordering fields
-	// would reach nothing. Its keyset fields, like every list's, are R-PAGE's
-	// to judge ([keysetListFields]).
-	"mrapprovals.RulesInput.order_by": mrApprovalRulesOffsetOnly,
-	"mrapprovals.RulesInput.sort":     mrApprovalRulesOffsetOnly,
-	// The bridge list pages through a gl.ListJobsOptions on the bridges route
-	// and a gl.ListPipelineTriggerJobsOptions on trigger_jobs, and GitLab
-	// pages both by offset and orders neither.
-	"jobs.BridgeListInput.order_by": bridgeListOffsetOnly,
-	"jobs.BridgeListInput.sort":     bridgeListOffsetOnly,
-	// The project and pipeline job lists page through a gl.ListJobsOptions
-	// and GitLab orders both by id whatever is sent; the project route reads
-	// no include_retried either.
-	"jobs.ListProjectInput.order_by":        jobListsOrderedByID,
-	"jobs.ListProjectInput.sort":            jobListsOrderedByID,
+	// The ordering fields of gl.ListOptions are judged per action by the
+	// required scope and R-PARAM ([orderingListFields]), so no list declares
+	// them here. The project job list reads no include_retried.
 	"jobs.ListProjectInput.include_retried": projectJobsListRetriedUnread,
-	"jobs.ListInput.order_by":               jobListsOrderedByID,
-	"jobs.ListInput.sort":                   jobListsOrderedByID,
-	// The service account token lists page by offset alone: GitLab refuses a
-	// keyset request on both routes with 405, ignores page_token without one,
-	// and declares no order_by, so no order_by is offered.
-	"groupserviceaccounts.ListPATInput.order_by":   serviceAccountPATsOffsetOnly,
-	"projectserviceaccounts.ListPATInput.order_by": serviceAccountPATsOffsetOnly,
-	// The audit event lists build their options in auditevents.buildListOpts, a
-	// helper each handler calls with its input's fields, and GitLab orders
-	// none of the three routes.
-	"auditevents.ListInstanceInput.order_by": auditEventsUnordered,
-	"auditevents.ListInstanceInput.sort":     auditEventsUnordered,
-	"auditevents.ListGroupInput.order_by":    auditEventsUnordered,
-	"auditevents.ListGroupInput.sort":        auditEventsUnordered,
-	"auditevents.ListProjectInput.order_by":  auditEventsUnordered,
-	"auditevents.ListProjectInput.sort":      auditEventsUnordered,
-	// The project iteration list builds its options in a helper of
-	// iterationdata, and GitLab pages that route by offset alone.
-	"projectiterations.ListInput.order_by": projectIterationsOffsetOnly,
-	"projectiterations.ListInput.sort":     projectIterationsOffsetOnly,
-	// The group iteration list builds its options in the same helper, and
-	// GitLab orders that route by due date whatever is sent.
-	"groupiterations.ListInput.order_by": groupIterationsUnordered,
-	"groupiterations.ListInput.sort":     groupIterationsUnordered,
-	// The two merge request diff lists page by offset and order by GitLab's
-	// own choice.
-	"mrchanges.GetInput.order_by":              mrChangesUnordered,
-	"mrchanges.GetInput.sort":                  mrChangesUnordered,
-	"mrchanges.DiffVersionsListInput.order_by": mrDiffVersionsOrderedByID,
-	"mrchanges.DiffVersionsListInput.sort":     mrDiffVersionsOrderedByID,
-	// Every search builds its options in search.searchOpts, directly or
-	// through runScopedSearch, and GitLab pages every search by offset alone.
 	// The code, commit and wiki searches offer ref, since their scopes read a
 	// repository, and the others answer it here.
-	"search.CodeInput.order_by":          searchOffsetOnly,
-	"search.CodeInput.sort":              searchOffsetOnly,
-	"search.CommitsInput.order_by":       searchOffsetOnly,
-	"search.CommitsInput.sort":           searchOffsetOnly,
-	"search.WikiInput.order_by":          searchOffsetOnly,
-	"search.WikiInput.sort":              searchOffsetOnly,
-	"search.IssuesInput.order_by":        searchOffsetOnly,
-	"search.IssuesInput.sort":            searchOffsetOnly,
-	"search.IssuesInput.ref":             searchRefRepositoryScopes,
-	"search.MergeRequestsInput.order_by": searchOffsetOnly,
-	"search.MergeRequestsInput.sort":     searchOffsetOnly,
-	"search.MergeRequestsInput.ref":      searchRefRepositoryScopes,
-	"search.MilestonesInput.order_by":    searchOffsetOnly,
-	"search.MilestonesInput.sort":        searchOffsetOnly,
-	"search.MilestonesInput.ref":         searchRefRepositoryScopes,
-	"search.UsersInput.order_by":         searchOffsetOnly,
-	"search.UsersInput.sort":             searchOffsetOnly,
-	"search.UsersInput.ref":              searchRefRepositoryScopes,
-	"search.NotesInput.order_by":         searchOffsetOnly,
-	"search.NotesInput.sort":             searchOffsetOnly,
-	"search.NotesInput.ref":              searchRefRepositoryScopes,
-	"search.ProjectsInput.order_by":      searchOffsetOnly,
-	"search.ProjectsInput.sort":          searchOffsetOnly,
-	"search.ProjectsInput.ref":           searchRefRepositoryScopes,
-	"search.SnippetsInput.order_by":      searchOffsetOnly,
-	"search.SnippetsInput.sort":          searchOffsetOnly,
-	"search.SnippetsInput.ref":           searchRefRepositoryScopes,
+	"search.IssuesInput.ref":        searchRefRepositoryScopes,
+	"search.MergeRequestsInput.ref": searchRefRepositoryScopes,
+	"search.MilestonesInput.ref":    searchRefRepositoryScopes,
+	"search.UsersInput.ref":         searchRefRepositoryScopes,
+	"search.NotesInput.ref":         searchRefRepositoryScopes,
+	"search.ProjectsInput.ref":      searchRefRepositoryScopes,
+	"search.SnippetsInput.ref":      searchRefRepositoryScopes,
 	// The approval rules of a protected environment are paired with the
 	// input element each rule is built from, and GitLab declares no
 	// description of the access level among their params.
@@ -1203,17 +1103,13 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"protectedenvs.UpdateApprovalRuleInput.access_level_description":      envApprovalRuleDescription,
 	"groupprotectedenvs.ApprovalRuleInput.access_level_description":       envApprovalRuleDescription,
 	"groupprotectedenvs.UpdateApprovalRuleInput.access_level_description": envApprovalRuleDescription,
-	// The project milestone burndown is presented whole: GitLab pages and
-	// orders nothing on that route, so the whole gl.ListOptions is plumbing.
+	// The project milestone burndown is presented whole: GitLab pages nothing
+	// on that route, so the paging fields of gl.ListOptions are plumbing.
 	"milestones.GetBurndownChartEventsInput.per_page": milestoneBurndownUnpaged,
 	"milestones.GetBurndownChartEventsInput.page":     milestoneBurndownUnpaged,
-	"milestones.GetBurndownChartEventsInput.order_by": milestoneBurndownUnpaged,
-	"milestones.GetBurndownChartEventsInput.sort":     milestoneBurndownUnpaged,
 	// The group milestone burndown is answered by the same helper.
 	"groupmilestones.GetBurndownChartEventsInput.per_page": groupMilestoneBurndownUnpaged,
 	"groupmilestones.GetBurndownChartEventsInput.page":     groupMilestoneBurndownUnpaged,
-	"groupmilestones.GetBurndownChartEventsInput.order_by": groupMilestoneBurndownUnpaged,
-	"groupmilestones.GetBurndownChartEventsInput.sort":     groupMilestoneBurndownUnpaged,
 
 	// SDK options fields the route declares and never reads. The deployment
 	// merge request list takes merge_requests_base_params and presents
@@ -1363,6 +1259,56 @@ var keysetListFields = map[string]struct{}{"pagination": {}, "page_token": {}}
 func leftToKeysetCheck(kind, tag string) bool {
 	_, keyset := keysetListFields[tag]
 	return kind == "input" && keyset
+}
+
+// orderingListFields are the two ordering parameters of gl.ListOptions,
+// order_by and sort, which every list option struct of client-go embeds
+// whether or not the route it fills declares either (gitlab.go at v3.65.0).
+//
+// R-INPUT leaves both to the two scopes that ask the question at the
+// action's grain, from the routes the live record says it sends (issue
+// 1670): the required scope reports an ordering field an input offers that
+// no route declares, and R-PARAM one a route declares that no input offers.
+// The rule mirrors [keysetListFields]. Asked here, of an input struct, it
+// took one declaration per field of every list whose route orders by
+// GitLab's own choice. A struct of client-go that declares order_by or sort
+// itself is not this rule's: that field is the route's, and R-INPUT still
+// holds an input to it.
+var orderingListFields = map[string]struct{}{"order_by": {}, "sort": {}}
+
+// leftToOrderingCheck reports whether a missing input field is one R-INPUT
+// leaves to the required scope and R-PARAM: an ordering parameter of an input
+// pair whose SDK struct is gl.ListOptions, or reaches the field only through
+// an embedded gl.ListOptions.
+func leftToOrderingCheck(kind, tag string, pair structPair) bool {
+	if _, ordering := orderingListFields[tag]; !ordering || kind != "input" {
+		return false
+	}
+	return isListOptions(pair.sdkNamed) || orderingFromListOptions(pair.sdkType, tag)
+}
+
+// isListOptions reports whether named is client-go's gl.ListOptions.
+func isListOptions(named *types.Named) bool {
+	return named != nil && named.Obj().Name() == "ListOptions" && shared.IsClientGoObject(named.Obj())
+}
+
+// orderingFromListOptions reports whether st reaches the ordering field tag
+// through an embedded gl.ListOptions and declares no field of that tag itself,
+// which would shadow the embedded one.
+func orderingFromListOptions(st *types.Struct, tag string) bool {
+	fromListOptions := false
+	for i := range st.NumFields() {
+		field := st.Field(i)
+		if field.Embedded() {
+			named, _ := field.Type().(*types.Named)
+			fromListOptions = fromListOptions || isListOptions(named)
+			continue
+		}
+		if shared.TagName(reflect.StructTag(st.Tag(i)), []string{tagKeyURL, tagKeyJSON}) == tag {
+			return false
+		}
+	}
+	return fromListOptions
 }
 
 // gap is one diffed MCP↔SDK struct pair under a package.
@@ -2523,7 +2469,7 @@ func (r *diffRun) diffPair(pkg, kind string, pair structPair) gap {
 			}
 		}
 		if !present {
-			if leftToKeysetCheck(kind, tag) {
+			if leftToKeysetCheck(kind, tag) || leftToOrderingCheck(kind, tag, pair) {
 				continue
 			}
 			// Adjudicated legitimate input omission (deliberate rename, nested-object
