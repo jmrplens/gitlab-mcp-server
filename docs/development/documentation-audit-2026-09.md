@@ -1,19 +1,116 @@
 # Documentation Audit, September 2026
 
 > **Diátaxis type**: Explanation
-> **Audience**: Maintainers planning the 2.8.0 documentation work
+> **Audience**: Maintainers who want to know why the documentation is shaped
+> the way it is; the plan it set for 2.8.0 and the releases after it is
+> complete, as [Outcome](#outcome) records
 
-What the documentation is today, what is wrong with it, what to do about it,
-and in what order. Every claim below names a file and a line. Every claim about
-behaviour was checked against a running binary rather than read off a page: the
-method is at the end, and it is reproducible in about twenty minutes.
+What the documentation was in September 2026, what was wrong with it, what to
+do about it, and in what order. Every claim below names a file and a line as
+they stood then. Every claim about behaviour was checked against a running
+binary rather than read off a page: the method is at the end, and it is
+reproducible in about twenty minutes.
 
-This is an audit and a plan. Six local corrections were applied to the tree,
+This was an audit and a plan. Six local corrections were applied to the tree,
 each in its own commit and each listed in
 [What was corrected in the tree](#what-was-corrected-in-the-tree). Everything
-structural is a plan step, deliberately unexecuted, because several other
-branches are editing documentation at the same time and a reorganisation that
-lands before the reasoning has been read would collide with all of them.
+structural was a plan step, left unexecuted at the time because several other
+branches were editing documentation and a reorganisation that landed before the
+reasoning had been read would have collided with all of them. The steps have
+since been carried out or overtaken by ADR-0025, and [Outcome](#outcome) says
+where the last two landed. The paths below still name `docs/` pages that ADR-0025 later moved to
+the site, since the audit is kept as it was written.
+
+## Outcome
+
+The last two plan steps, 12 and 16, are done, which completes the plan. Their
+work landed in these places:
+
+- **Step 12, icons out of `capabilities/`.** #1385 moved the icons page to
+  the reference section (`site/src/content/docs/reference/icons.mdx` and its
+  Spanish twin), with redirects from `/capabilities/icons/`. The capabilities
+  section now holds the four capabilities and their overview. The "Building a
+  custom MCP client?" section, which the step sent to `guides/`, became a page
+  of its own, `site/src/content/docs/install/custom-client.mdx` and its twin,
+  placed right after client configuration, since ADR-0025 made the site the
+  only home of user pages and `guides/` no longer exists. The icons page keeps
+  a short pointer under the old heading, and the client matrix row links the
+  new page.
+- **Step 16, the executable blocks.** #1865 added the runner, `test/e2e/docs`
+  and `make test-e2e-docs`, which runs every shell block a page marks `run` or
+  `run=background` against an ephemeral GitLab CE, each page in a reader
+  container of its own. #1866 marked the blocks of paths 1, 3 and 5 and of the
+  telemetry page. #2038 added path 2, giving the reader the stdio
+  configuration the pages take as written, and the OAuth starts of path 3,
+  through a loopback forwarder, since an OAuth start refuses a plain-HTTP
+  instance off loopback.
+- **Path 4, telemetry with a collector.** `make test-e2e-collector` runs the
+  server's telemetry into a real OpenTelemetry Collector and holds the worked
+  example in `examples/telemetry`, which the telemetry page imports, to the
+  server.
+
+Two kinds of block stay unmarked, each for a reason that a mark would hide
+rather than fix:
+
+- **The `docker compose` lines of the telemetry page.** They need Docker and
+  a checkout of the repository, and a reader container has neither. The
+  pipeline they start is what `make test-e2e-collector` checks: it runs the
+  committed collector configuration against a stand-in backend and parses
+  `compose.yaml` with `docker compose config`. The Grafana backend itself is
+  not started, as decided on issue 1106.
+- **The bare `gitlab-mcp-server --check`** of Getting Started, the stdio page
+  and the command-line reference. With no `GITLAB_URL` it checks
+  `https://gitlab.com`. Giving the reader a `GITLAB_URL` in its home file
+  would make the block run, but the home file and the team file would then
+  name the same instance, so the marked `--env-file` block would pass even if
+  the flag were ignored, and the `--allow-any-gitlab-url` start would be
+  handed an allow-list it is documented without.
+
+### Every step and defect
+
+Each of the sixteen steps of [the plan](#the-plan-in-execution-order), and
+what settled it. The steps still open on 2026-09-30 were split into issues of
+their own that day, and a step ADR-0025 overtook is marked so: that decision made the
+site the only home of user pages, so a step about reorganising user pages
+inside `docs/` had nothing left to act on.
+
+| Step | What                                       | Settled by                                                                                                           |
+| ---: | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+|    1 | Fix D1                                     | #554, and #1112 for the proxies beyond nginx                                                                         |
+|    2 | Stop asserting unreleased behaviour        | #546, #547, #551 and #554, then #1105 for the stale statements the addendum of 2026-09-28 listed                     |
+|    3 | Fix D2, D3, D4, D7 and D9                  | The defects below                                                                                                    |
+|    4 | The collector half of path 4               | #1106, `examples/telemetry` held to the server by `make test-e2e-collector`                                          |
+|    5 | Retire the per-token server model          | Done on the site before the split, and #1105 for the wording the addendum found; the `docs/` copy went with ADR-0025 |
+|    6 | Re-run the benchmark                       | #547 and #551                                                                                                        |
+|    7 | A stdio page and a first-call check        | #1107, the stdio page and `--check`                                                                                  |
+|    8 | Single-source the variable and flag tables | #1108, generated from `internal/config/settings_table.go`                                                            |
+|    9 | Decide how `docs/` and the site relate     | #1109, as ADR-0025                                                                                                   |
+|   10 | Move the six misfiled pages                | Overtaken by ADR-0025: the user pages moved to the site instead (#1109)                                              |
+|   11 | Split the resource consumption page        | #547 and #551                                                                                                        |
+|   12 | Icons out of `capabilities/`               | #1385, and the custom client page above                                                                              |
+|   13 | Banners on every page                      | Overtaken by ADR-0025: `docs/` keeps contributor pages only, and the banner convention was dropped for them (#1109)  |
+|   14 | Link the section indexes from the README   | Overtaken by ADR-0025: the `docs/` indexes it names no longer hold user pages (#1109)                                |
+|   15 | Reconcile the Spanish site                 | #1110                                                                                                                |
+|   16 | Gate the executable blocks                 | #1111: #1865, #1866 and #2038, above                                                                                 |
+
+The nine defects of [Code defects found](#code-defects-found) are all
+resolved:
+
+- **D1**, the host guards: #554, as its section says.
+- **D2**, the tool-search flag: #554, as its section says.
+- **D3**, the ceilings enforced only on stdio: #546, which applies the
+  bounds of `--max-http-clients`, `--rate-limit-rps` and `--rate-limit-burst`
+  to HTTP mode at startup.
+- **D4**, the probe and the trailing slash: #1826, as its section says.
+- **D5**, the self-updating image: the 2.8.0 tag, the first published image
+  built from a tree without the update check.
+- **D6**, the safe-mode hint: #1497, as its section says.
+- **D7**, the OAuth cache lifetime: #958, after which OAuth mode refuses at
+  startup a value below the minimum, zero and negative values among them.
+- **D8**, `--action-timeout` on stdio: issue 1045, as its section says.
+- **D9**, the SDK's plain-text 403: #554, with D1. `DisableLocalhostProtection`
+  is set, so the SDK's guard is never reached, and the server's own Host guard
+  answers its refusal as JSON-RPC.
 
 ---
 
@@ -611,6 +708,9 @@ unparseable integer refuses startup. These two are the gap. Separately, neither
 ceiling is documented for `--rate-limit-rps` at all, so `--rate-limit-rps=2000`
 is refused on stdio by a bound no page states.
 
+**Resolved by #546**, which applies both bounds, and the burst's, to HTTP mode
+at startup.
+
 ### D4: `--probe` reports a healthy server unhealthy when the target has a trailing slash
 
 | Side | Location                        |
@@ -683,6 +783,8 @@ Same root cause as the hanging Docker quick start in
 tense. Both self-resolve at the 2.8.0 tag, and until then both are wrong for
 every reader.
 
+**Resolved by the 2.8.0 tag**, as expected.
+
 ### D6: a safe-mode hint names the wrong spelling in HTTP mode
 
 | Side | Location                             |
@@ -725,6 +827,9 @@ warning. So `--oauth-cache-ttl=0` and `--oauth-cache-ttl=-5m` start and run at
 15m, which no page describes, while `30s` is correctly refused. Either document
 that non-positive means "the default", or refuse it.
 
+**Resolved by #958**, which refuses it: OAuth mode refuses at startup any value
+below the minimum.
+
 ### D8: `--action-timeout` is accepted and ignored on stdio
 
 | Side | Location                                              |
@@ -765,12 +870,17 @@ answers `Forbidden: invalid Host header "mcp.example.com"` as `text/plain`. Any
 fix for D1 that leaves the SDK guard reachable should also give it a JSON-RPC
 body, by checking the same condition in our own middleware first.
 
+**Resolved with D1 in #554.** The fix leaves the SDK guard unreachable:
+`DisableLocalhostProtection` is set, and the server's own Host guard answers its
+refusal as JSON-RPC.
+
 ---
 
 ## The plan, in execution order
 
 Sizes are rough: **S** is under an hour, **M** is a few hours, **L** is a day or
-more.
+more. Every step is settled now, and
+[Every step and defect](#every-step-and-defect) says by what.
 
 | #  | Step                                                                                                                                                                                                                                                      | Size |
 | -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |

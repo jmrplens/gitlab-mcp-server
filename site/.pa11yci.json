@@ -15,6 +15,7 @@
     "http://localhost:4321/gitlab-mcp-server/tools/overview/",
     "http://localhost:4321/gitlab-mcp-server/capabilities/overview/",
     "http://localhost:4321/gitlab-mcp-server/reference/icons/",
+    "http://localhost:4321/gitlab-mcp-server/install/custom-client/",
     "http://localhost:4321/gitlab-mcp-server/operations/security/",
     "http://localhost:4321/gitlab-mcp-server/examples/usage/",
     "http://localhost:4321/gitlab-mcp-server/es/",
