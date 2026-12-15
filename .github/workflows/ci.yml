@@ -1691,8 +1691,10 @@ jobs:
   cross_platform_tooling:
     name: "🧰 Contributor tooling (${{ matrix.os }})"
     runs-on: ${{ matrix.os }}
-    # The site build and lint on Windows take the larger part of it.
-    timeout-minutes: 45
+    # The site build and lint on Windows take the larger part of it, and
+    # the make steps compile the server and the fine-grained generator,
+    # which takes Windows' runner several minutes more.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -1734,6 +1736,53 @@ jobs:
       - name: Check the per-domain tool reference
         if: env.FRESHNESS == 'checked'
         run: go run ./cmd/gen_tool_reference/ -check
+      # The Makefile from a contributor's own shell (issue 2040): GNU make
+      # 4.2 or later, from PowerShell on Windows and from Homebrew's gmake on
+      # macOS, whose own make is 3.81 and is refused. Each target here is a
+      # line or two of Go commands and the Makefile's helpers, so none of
+      # them needs bash: clean removes with RM_RF and RM_F, a cross build
+      # makes dist with MKDIR_P and takes its target from exported
+      # variables, and gen-action-grants writes the committed table, which
+      # this job does not compare.
+      #
+      # GNU make for Windows runs recipes with the first sh.exe on PATH and
+      # with cmd.exe only when it finds none, and the runner's PATH carries
+      # Git for Windows' sh.exe. So Windows runs make in two steps: the
+      # whole list with every directory that holds an sh.exe taken off PATH
+      # (Git\cmd stays, for git), which is a machine with cmd.exe alone,
+      # then clean, both builds and the header check with the PATH as it is.
+      # Each step first asks the Makefile which shell it found, so a wrong
+      # answer fails here rather than in a helper.
+      - name: Make targets with cmd.exe
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ 'sh.exe')) }) -join ';'
+          if (Get-Command sh -ErrorAction SilentlyContinue) { throw "sh is still on PATH: $((Get-Command sh).Source)" }
+          if (-not (Get-Command make -ErrorAction SilentlyContinue)) { choco install make --no-progress -y }
+          make --version
+          $shell = make -s --eval 'recipe-shell-probe: ; @echo $(RECIPE_SHELL)' recipe-shell-probe
+          if ($LASTEXITCODE -ne 0 -or $shell -ne 'cmd') { throw "make reported the recipe shell as '$shell', want cmd" }
+          make clean build-linux-amd64 build install-tools check-md-tables check-file-headers check-test-file-names
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          make gen-action-grants
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Make targets with Git for Windows' sh
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command sh -ErrorAction SilentlyContinue)) { throw 'no sh.exe on PATH, so this step would repeat the one before' }
+          $shell = make -s --eval 'recipe-shell-probe: ; @echo $(RECIPE_SHELL)' recipe-shell-probe
+          if ($LASTEXITCODE -ne 0 -or $shell -ne 'sh') { throw "make reported the recipe shell as '$shell', want sh" }
+          make clean build-linux-amd64 build check-file-headers
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Make targets with GNU make
+        if: runner.os == 'macOS'
+        run: |
+          command -v gmake >/dev/null || brew install make
+          gmake --version
+          gmake clean build-linux-amd64 build install-tools check-md-tables check-file-headers check-test-file-names
+          gmake gen-action-grants
       - name: Install site dependencies
         run: pnpm install --frozen-lockfile
         working-directory: site
