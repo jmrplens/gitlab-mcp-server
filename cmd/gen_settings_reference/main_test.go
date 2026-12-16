@@ -18,8 +18,9 @@ import (
 
 // TestRun_CommittedPages_AreWhatTheSettingsTableGenerates is the freshness
 // gate: the four committed pages carry the tables and figures the settings
-// table generates, so a row changed without make gen-settings-reference fails
-// here and in make check-settings-reference.
+// table generates, and the committed variable lists are the ones it
+// generates, so a row changed without make gen-settings-reference fails here
+// and in make check-settings-reference.
 func TestRun_CommittedPages_AreWhatTheSettingsTableGenerates(t *testing.T) {
 	freshness.SkipIfDeferred(t)
 	root, err := mcpsurface.ProjectRoot()
@@ -27,13 +28,13 @@ func TestRun_CommittedPages_AreWhatTheSettingsTableGenerates(t *testing.T) {
 		t.Fatalf("finding the repository root: %v", err)
 	}
 	var out bytes.Buffer
-	if err = run(root, sitePages(), true, &out); err != nil {
+	if err = run(root, sitePages(), goFiles(), true, &out); err != nil {
 		t.Fatalf("the committed settings tables are stale; run make gen-settings-reference:\n%v", err)
 	}
 	// Each language carries the environment reference's regions and the
 	// command-line reference's regions once, so the figure follows the
 	// settings table's sections rather than a count written here.
-	want := fmt.Sprintf("checked %d tables on 4 pages", (len(envRegions())+len(cliRegions()))*2)
+	want := fmt.Sprintf("checked %d tables on 4 pages and 1 Go files", (len(envRegions())+len(cliRegions()))*2)
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("the check reported %q, want %q", out.String(), want)
 	}
@@ -67,7 +68,7 @@ func TestRun_WritesAndChecks_TheOwnedTable(t *testing.T) {
 	root, p := stagePage(t, stale)
 	path := filepath.Join(root, "docs", "page.mdx")
 
-	if err := run(root, []page{p}, true, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), regenerateHint) {
+	if err := run(root, []page{p}, nil, true, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), regenerateHint) {
 		t.Fatalf("the check of a stale page returned %v, want an error naming %q", err, regenerateHint)
 	}
 	if got, _ := os.ReadFile(path); string(got) != stale {
@@ -75,24 +76,65 @@ func TestRun_WritesAndChecks_TheOwnedTable(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := run(root, []page{p}, false, &out); err != nil {
+	if err := run(root, []page{p}, nil, false, &out); err != nil {
 		t.Fatalf("writing the page: %v", err)
 	}
 	want := "intro\n\n" + markerComment("only") + "\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\nafter\n"
 	if got, _ := os.ReadFile(path); string(got) != want {
 		t.Errorf("the page reads\n%s\nwant\n%s", got, want)
 	}
-	if out.String() != "gen_settings_reference: wrote 1 tables on 1 pages\n" {
+	if out.String() != "gen_settings_reference: wrote 1 tables on 1 pages and 0 Go files\n" {
 		t.Errorf("the write reported %q", out.String())
 	}
-	if err := run(root, []page{p}, true, &bytes.Buffer{}); err != nil {
+	if err := run(root, []page{p}, nil, true, &bytes.Buffer{}); err != nil {
 		t.Errorf("the check after a write failed: %v", err)
+	}
+}
+
+// TestRun_WritesAndChecks_TheGoFile covers both modes on a generated Go file:
+// the check refuses a stale one, naming it and the command that refreshes
+// it, and leaves it alone; the write replaces it whole and creates the
+// directory of one that is missing; and the check passes afterwards.
+func TestRun_WritesAndChecks_TheGoFile(t *testing.T) {
+	root := t.TempDir()
+	file := goFile{path: "internal/config/lists_gen.go", content: []byte("package config\n")}
+	path := filepath.Join(root, "internal", "config", "lists_gen.go")
+
+	if err := run(root, nil, []goFile{file}, true, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), filepath.Join("internal", "config")) {
+		t.Fatalf("the check of a file that is not there returned %v, want an error naming where it should be", err)
+	}
+	if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
+		t.Fatalf("the check created the file's directory (stat: %v)", err)
+	}
+	var out bytes.Buffer
+	if err := run(root, nil, []goFile{file}, false, &out); err != nil {
+		t.Fatalf("writing the file: %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "package config\n" {
+		t.Errorf("the file reads %q", got)
+	}
+	if out.String() != "gen_settings_reference: wrote 0 tables on 0 pages and 1 Go files\n" {
+		t.Errorf("the write reported %q", out.String())
+	}
+	if err := run(root, nil, []goFile{file}, true, &bytes.Buffer{}); err != nil {
+		t.Errorf("the check after a write failed: %v", err)
+	}
+
+	stale := "package config\n\nvar stale = 1\n"
+	if err := os.WriteFile(path, []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(root, nil, []goFile{file}, true, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), regenerateHint) {
+		t.Errorf("the check of a stale file returned %v, want an error naming %q", err, regenerateHint)
+	}
+	if got, _ := os.ReadFile(path); string(got) != stale {
+		t.Errorf("the check rewrote the file:\n%s", got)
 	}
 }
 
 // TestRun_MissingPage_IsAnError covers a page that is not on disk.
 func TestRun_MissingPage_IsAnError(t *testing.T) {
-	err := run(t.TempDir(), []page{{path: "nowhere.mdx", lang: english}}, true, &bytes.Buffer{})
+	err := run(t.TempDir(), []page{{path: "nowhere.mdx", lang: english}}, nil, true, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "read nowhere.mdx") {
 		t.Errorf("run returned %v, want the read error naming the page", err)
 	}
@@ -102,7 +144,7 @@ func TestRun_MissingPage_IsAnError(t *testing.T) {
 // removed: the run stops naming the page rather than skipping the table.
 func TestRun_PageWithoutItsMarker_NamesThePage(t *testing.T) {
 	root, p := stagePage(t, "| A | B |\n| - | - |\n")
-	err := run(root, []page{p}, false, &bytes.Buffer{})
+	err := run(root, []page{p}, nil, false, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "docs/page.mdx") || !strings.Contains(err.Error(), "no line is the marker of only") || !strings.Contains(err.Error(), markerComment("only")) {
 		t.Errorf("run returned %v, want the missing marker named with its page", err)
 	}

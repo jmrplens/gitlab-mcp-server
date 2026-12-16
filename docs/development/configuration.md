@@ -10,15 +10,18 @@ The user-facing references are the site's [environment variables](https://docs.j
 
 Settings this project defines are read as `GITLAB_MCP_<NAME>` and under no
 other spelling, apart from the three groups below that stay bare. The rule
-for a new setting is that it is added to
-`prefixedNames` in `internal/config/env_name.go` and read through
-`config.Getenv` or `config.TrimmedGetenv` there, never through `os.Getenv`.
-It is also given a row in the settings table, `internal/config/settings_table.go`
-(issue 1108): the row is what the site's variable and flag reference tables are
-generated from (`make gen-settings-reference`), it carries the help text the
-flag is registered with, and the tests of `internal/config` and `cmd/server`
-fail on a name in `prefixedNames`, a flag registered or a variable a reader
-spells as a constant that no row describes.
+for a new setting is that it is given a row in the settings table,
+`internal/config/settings_table.go` (issue 1108), and read through
+`config.Getenv` or `config.TrimmedGetenv`, never through `os.Getenv`.
+The row is what the site's variable and flag reference tables are generated
+from, and what `prefixedNames` and `httpOnlyNames` are generated from
+(`internal/config/env_names_gen.go`, issue 2043): `make gen-settings-reference`
+writes all of them, and `make check-settings-reference` fails on a page or a
+list that is stale. What each list decides is explained in
+`internal/config/env_name.go`, beside the code that reads it. The row also
+carries the help text the flag is registered with, and the tests of
+`internal/config` and `cmd/server` fail on a list not regenerated, a flag
+registered or a variable a reader spells as a constant that no row describes.
 Every variable the server defines follows it but one, `ENV_FILE`, which names
 the dotenv file to load and is read once from the process environment before
 any file is loaded (`internal/config/env_file.go`), so a file this server
@@ -92,7 +95,8 @@ checked in oauth mode only, where the TTL is used.
 A stdio server reads only the variables of the settings it has. The sixteen of
 a setting only HTTP mode has, the listener's plain HTTP opt-in, the pool, the
 stateful session, the drain, the authentication gate with its budgets, the OAuth verifier and its metadata, the
-trusted origins and the discovery bucket, are listed in `config.httpOnlyNames`:
+trusted origins and the discovery bucket, are listed in `config.httpOnlyNames`,
+generated from the rows whose transport is HTTP mode alone:
 `config.Load` reads none of them and leaves their fields zero, the HTTP overlay
 is their one reader, and a stdio run names each one its environment sets in one
 line, at WARN and at INFO under `--transport=auto`, and serves whatever their

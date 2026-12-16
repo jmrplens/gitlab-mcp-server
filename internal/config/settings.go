@@ -20,22 +20,25 @@ import (
 // ([FlagUsage]) and builds its environment-backed flags from the table
 // ([SettingsInCLISection] with [CLIEnvBacked]); a test there holds every
 // registered flag, its type and its default to the row that describes it, in
-// both directions. The variable lists this package reads through,
-// [prefixedNames] and [httpOnlyNames], stay literal lists because the tenancy
-// gate reads [prefixedNames] out of the source, and
-// TestSettingsTable_IsTheVariableListsGetenvReads holds both to the table.
-// cmd/gen_settings_reference writes the site's environment variable and
-// command-line tables, both languages, from it; make
-// check-settings-reference fails when a page is not what the table generates.
+// both directions. cmd/gen_settings_reference writes the site's environment
+// variable and command-line tables, both languages, from it, and the variable
+// lists this package reads through, [prefixedNames] and [httpOnlyNames], into
+// env_names_gen.go (issue 2043). They are generated as literals because the
+// tenancy gate reads [prefixedNames] out of the source. make
+// check-settings-reference fails when a page or the lists are not what the
+// table generates, and TestSettingsTable_IsTheVariableListsGetenvReads holds
+// the compiled lists to the table in the same package, where no gate is
+// deferred.
 //
 // # Adding a setting
 //
 // Add its row to settingsTable in settings_table.go, at the place its
 // environment table lists it, and its flag to [cliLayout] in the section of
 // the command-line reference it belongs to, then run make
-// gen-settings-reference. The tests name whatever else the setting still
-// lacks: a prefixed name not on [prefixedNames], a flag registered without a
-// row, a row whose Spanish text is missing.
+// gen-settings-reference, which puts a GITLAB_MCP_ variable on
+// [prefixedNames] and, when only HTTP mode reads it, on [httpOnlyNames]. The
+// tests name whatever else the setting still lacks: a list not regenerated, a
+// flag registered without a row, a row whose Spanish text is missing.
 
 // Text is a piece of the settings reference in the two languages the
 // documentation site is written in. Both halves are Markdown as a table cell

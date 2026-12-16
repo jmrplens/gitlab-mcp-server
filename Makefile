@@ -1638,14 +1638,16 @@ check-tool-reference:
 # ─── Settings Reference ──────────────────────────────────────────────────────
 
 ## gen-settings-reference: write the environment variable and command-line flag
-## tables of the site's reference pages, in English and Spanish, and the figures
-## that count them, from the settings table in internal/config/settings_table.go.
+## tables of the site's reference pages, in English and Spanish, the figures
+## that count them, and the variable lists internal/config reads through
+## (internal/config/env_names_gen.go), from the settings table in
+## internal/config/settings_table.go.
 gen-settings-reference:
 	go run ./cmd/gen_settings_reference/
 
-## check-settings-reference: fail when a settings table or figure of those pages
-## is not what the settings table generates now. Deferred on a stacked layer in
-## CI like every other committed-artifact gate.
+## check-settings-reference: fail when a settings table or figure of those pages,
+## or the generated variable lists, are not what the settings table generates
+## now. Deferred on a stacked layer in CI like every other committed-artifact gate.
 check-settings-reference:
 	go run ./cmd/gen_settings_reference/ -check
 

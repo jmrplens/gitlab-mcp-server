@@ -3,7 +3,8 @@
 
 // Command gen_settings_reference writes the environment variable and
 // command-line flag tables of the documentation site, in English and Spanish,
-// from the settings table in internal/config (issue 1108).
+// and the variable lists internal/config reads through, from the settings
+// table in internal/config (issues 1108 and 2043).
 //
 // # What it owns
 //
@@ -32,12 +33,27 @@
 // columns of the command-line reference from the flag's registration as the
 // table records it, which cmd/server holds to the registered flags.
 //
+// # The variable lists
+//
+// It also writes one Go file whole, internal/config/env_names_gen.go (issue
+// 2043): the two lists internal/config reads through, prefixedNames (every
+// GITLAB_MCP_ variable a row names, GITLAB_MCP_ENV_FILE aside) and
+// httpOnlyNames (every variable whose row says only HTTP mode reads it), each
+// without the prefix and in name order. The file opens with the copyright and
+// license header and the line Go's tools read as generated, and holds the
+// lists as literals of string constants, the form the tenancy gate (G14 of
+// cmd/audit_tenancy) folds prefixedNames out of by its package and name. What
+// each list decides is explained in internal/config/env_name.go, beside the
+// code that reads it.
+//
 // # Usage
 //
-//	go run ./cmd/gen_settings_reference/          # write the tables
-//	go run ./cmd/gen_settings_reference/ -check   # report the stale pages
+//	go run ./cmd/gen_settings_reference/          # write the tables and the lists
+//	go run ./cmd/gen_settings_reference/ -check   # report the stale pages and files
 //
 // make gen-settings-reference and make check-settings-reference run the two.
 // The check is a freshness gate: CI defers it on a stacked layer, like every
-// gate that compares a committed artifact.
+// gate that compares a committed artifact. internal/config's
+// TestSettingsTable_IsTheVariableListsGetenvReads is not deferred, so a row
+// changed without regenerating the lists still fails in its own layer.
 package main
