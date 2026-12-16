@@ -140,61 +140,66 @@ const (
 // When non-nil is passed to [runWithContext], the server starts in HTTP mode
 // without requiring a GITLAB_TOKEN — each client must provide its own token
 // via PRIVATE-TOKEN header or Authorization: Bearer.
+//
+// A field tagged flag is the destination of the flag of that name, which
+// [bindFlags] registers from the field's type, its preset in
+// [defaultHTTPConfig] and the help text of its row of the settings table.
+// Every tagged field is a flag only HTTP mode reads ([httpOnlyFlags]).
 type httpConfig struct {
-	addr string
+	addr string `flag:"http-addr"`
 	// gitlabURL is the deployment's default instance: the first entry of
 	// gitlabURLs, kept as its own field because every consumer that only
 	// ever handled one instance still reads exactly that.
 	gitlabURL string
 	// gitlabURLs is every instance --gitlab-url published, in order. More
 	// than one turns the GITLAB-URL header into a choice among them.
-	gitlabURLs repeatedFlag
+	gitlabURLs repeatedFlag `flag:"gitlab-url"`
 	// allowAnyGitLabURL lets a deployment publish no instance at all and let
 	// the GITLAB-URL header choose freely. It is the escape hatch for a
 	// single-user local deployment and nothing else — see
 	// [requireInstanceAllowList].
-	allowAnyGitLabURL bool
-	skipTLSVerify     bool
+	allowAnyGitLabURL bool `flag:"allow-any-gitlab-url"`
+	skipTLSVerify     bool `flag:"skip-tls-verify"`
 	// setFlags names the flags the operator passed explicitly, which is what
 	// separates "chose the default" from "did not choose", and therefore
 	// whether the environment may supply the value instead.
 	setFlags              map[string]bool
-	toolSurface           string
-	capabilitySurface     string
-	tier                  string
+	toolSurface           string `flag:"tool-surface"`
+	capabilitySurface     string `flag:"capability-surface"`
+	tier                  string `flag:"tier"`
 	tierSet               bool
-	readOnly              bool
-	safeMode              bool
-	embeddedResources     bool
-	excludeTools          string
-	ignoreScopes          bool
-	maxHTTPClients        int
-	sessionTimeout        time.Duration
-	revalidateInterval    time.Duration
-	poolIdleTimeout       time.Duration
-	actionTimeout         time.Duration
-	drainDelay            time.Duration
-	authMode              string
-	publicURL             string
-	resourceDocumentation string
-	resourcePolicyURI     string
-	resourceTermsURI      string
-	oauthCacheTTL         time.Duration
-	oauthClientUID        string
-	trustedProxyHeader    string
-	trustedProxies        string
-	trustedOrigins        string
-	rateLimitRPS          float64
-	rateLimitBurst        int
-	authFailureLimit      int
-	authFailureWindow     time.Duration
-	authDistinctLimit     int
-	authDistinctWindow    time.Duration
-	metaParamSchema       string
-	httpIdleTimeout       time.Duration
-	stateless             bool
-	jsonResponse          bool
-	maxRequestBodyBytes   int64
+	readOnly              bool          `flag:"read-only"`
+	safeMode              bool          `flag:"safe-mode"`
+	embeddedResources     bool          `flag:"embedded-resources"`
+	excludeTools          string        `flag:"exclude-tools"`
+	ignoreScopes          bool          `flag:"ignore-scopes"`
+	maxHTTPClients        int           `flag:"max-http-clients"`
+	sessionTimeout        time.Duration `flag:"session-timeout"`
+	revalidateInterval    time.Duration `flag:"revalidate-interval"`
+	poolIdleTimeout       time.Duration `flag:"pool-idle-timeout"`
+	actionTimeout         time.Duration `flag:"action-timeout"`
+	drainDelay            time.Duration `flag:"drain-delay"`
+	authMode              string        `flag:"auth-mode"`
+	publicURL             string        `flag:"public-url"`
+	resourceDocumentation string        `flag:"resource-documentation"`
+	resourcePolicyURI     string        `flag:"resource-policy-uri"`
+	resourceTermsURI      string        `flag:"resource-tos-uri"`
+	oauthCacheTTL         time.Duration `flag:"oauth-cache-ttl"`
+	oauthClientUID        string        `flag:"oauth-client-uid"`
+	trustedProxyHeader    string        `flag:"trusted-proxy-header"`
+	trustedProxies        string        `flag:"trusted-proxies"`
+	trustedOrigins        string        `flag:"trusted-origins"`
+	rateLimitRPS          float64       `flag:"rate-limit-rps"`
+	rateLimitBurst        int           `flag:"rate-limit-burst"`
+	authFailureLimit      int           `flag:"auth-failure-limit"`
+	authFailureWindow     time.Duration `flag:"auth-failure-window"`
+	authDistinctLimit     int           `flag:"auth-distinct-token-limit"`
+	authDistinctWindow    time.Duration `flag:"auth-distinct-token-window"`
+	metaParamSchema       string        `flag:"meta-param-schema"`
+	httpIdleTimeout       time.Duration `flag:"http-idle-timeout"`
+	stateless             bool          `flag:"stateless"`
+	jsonResponse          bool          `flag:"json-response"`
+	maxRequestBodyBytes   int64         `flag:"max-request-body-bytes"`
 	// uploadMaxFileSize is the largest local file a tool accepts, which no
 	// flag of this struct holds: --upload-max-file-size writes its variable,
 	// and [applyOverlayUploadLimit] fills this from the overlay.
@@ -203,22 +208,55 @@ type httpConfig struct {
 	// flag of this struct holds either: --language writes its variable, and
 	// [applyOverlayLanguage] fills this from the overlay.
 	language i18n.Language
-	tlsCert  string
-	tlsKey   string
+	tlsCert  string `flag:"tls-cert"`
+	tlsKey   string `flag:"tls-key"`
 	// plaintextHTTP is what the operator said about a plain HTTP listener
 	// off loopback: nothing (served, with a warning), true (served, said at
 	// INFO) or false (the hardened mode, which refuses it). See
 	// [checkPlaintextListener].
-	plaintextHTTP plaintextHTTP
+	plaintextHTTP plaintextHTTP `flag:"allow-plaintext-http"`
 	// discoveryRateLimitRPS and discoveryRateLimitBurst are the bucket each
 	// client address draws on for the discovery documents (RTC-008).
-	discoveryRateLimitRPS   float64
-	discoveryRateLimitBurst int
+	discoveryRateLimitRPS   float64 `flag:"discovery-rate-limit-rps"`
+	discoveryRateLimitBurst int     `flag:"discovery-rate-limit-burst"`
 	// socketMode is the raw --http-socket-mode text; socketModeParsed is
 	// what runHTTP resolved it to, so the octal is rejected at startup with
 	// the flag's name rather than deep inside the listener.
-	socketMode       string
+	socketMode       string `flag:"http-socket-mode"`
 	socketModeParsed os.FileMode
+}
+
+// defaultHTTPConfig returns the HTTP configuration a command line that passes
+// no flag gives, each flag's field at its default: the value [bindFlags]
+// registers the flag with. A default the tenant policy register decides is
+// read through the constant internal/config aliases it by, so the register
+// stays its one source (ADR-0023); TestFlags_AreTheSettingsTable holds every
+// one to the default the settings table documents.
+func defaultHTTPConfig() httpConfig {
+	return httpConfig{
+		addr:                    ":8080",
+		capabilitySurface:       config.DefaultCapabilitySurface,
+		embeddedResources:       true,
+		maxHTTPClients:          config.DefaultMaxHTTPClients,
+		sessionTimeout:          config.DefaultSessionTimeout,
+		revalidateInterval:      config.DefaultRevalidateInterval,
+		poolIdleTimeout:         config.DefaultPoolIdleTimeout,
+		actionTimeout:           config.DefaultActionTimeout,
+		drainDelay:              config.DefaultDrainDelay,
+		authMode:                "legacy",
+		oauthCacheTTL:           config.DefaultOAuthCacheTTL,
+		rateLimitRPS:            config.DefaultHTTPRateLimitRPS,
+		rateLimitBurst:          config.DefaultRateLimitBurst,
+		authFailureLimit:        config.DefaultAuthFailureLimit,
+		authFailureWindow:       config.DefaultAuthFailureWindow,
+		authDistinctLimit:       config.DefaultAuthDistinctTokenLimit,
+		authDistinctWindow:      config.DefaultAuthDistinctWindow,
+		discoveryRateLimitRPS:   config.DefaultDiscoveryRateLimitRPS,
+		discoveryRateLimitBurst: config.DefaultDiscoveryRateLimitBurst,
+		metaParamSchema:         config.DefaultMetaParamSchema,
+		httpIdleTimeout:         defaultHTTPIdleTimeout,
+		stateless:               true,
+	}
 }
 
 // HTTP server timeout defaults. These bound the standard library [http.Server]
@@ -276,95 +314,32 @@ var (
 	baseHTTPWriteTimeout = 60 * time.Second
 )
 
-// registerHTTPFlags registers into hcfg the flags only HTTP mode reads, each
-// with its default and its help text from the settings table, to which
-// TestFlags_AreTheSettingsTable holds every registration. A stdio server
-// parses them too, so that it can name at startup the ones it ignores.
-func registerHTTPFlags(hcfg *httpConfig) {
-	flag.StringVar(&hcfg.addr, "http-addr", ":8080", config.FlagUsage("http-addr"))
-	flag.Var(&hcfg.gitlabURLs, "gitlab-url", config.FlagUsage("gitlab-url"))
-	flag.BoolVar(&hcfg.allowAnyGitLabURL, "allow-any-gitlab-url", false, config.FlagUsage("allow-any-gitlab-url"))
-	flag.BoolVar(&hcfg.skipTLSVerify, "skip-tls-verify", false, config.FlagUsage("skip-tls-verify"))
-	flag.StringVar(&hcfg.toolSurface, "tool-surface", "", config.FlagUsage("tool-surface"))
-	flag.StringVar(&hcfg.capabilitySurface, "capability-surface", config.DefaultCapabilitySurface, config.FlagUsage("capability-surface"))
-	flag.StringVar(&hcfg.tier, "tier", "", config.FlagUsage("tier"))
-	flag.BoolVar(&hcfg.readOnly, "read-only", false, config.FlagUsage("read-only"))
-	flag.BoolVar(&hcfg.safeMode, "safe-mode", false, config.FlagUsage("safe-mode"))
-	flag.BoolVar(&hcfg.embeddedResources, "embedded-resources", true, config.FlagUsage("embedded-resources"))
-	flag.StringVar(&hcfg.excludeTools, "exclude-tools", "", config.FlagUsage("exclude-tools"))
-	flag.BoolVar(&hcfg.ignoreScopes, "ignore-scopes", false, config.FlagUsage("ignore-scopes"))
-	flag.IntVar(&hcfg.maxHTTPClients, "max-http-clients", config.DefaultMaxHTTPClients, config.FlagUsage("max-http-clients"))
-	flag.DurationVar(&hcfg.sessionTimeout, "session-timeout", config.DefaultSessionTimeout, config.FlagUsage("session-timeout"))
-	flag.DurationVar(&hcfg.revalidateInterval, "revalidate-interval", config.DefaultRevalidateInterval,
-		config.FlagUsage("revalidate-interval", serverpool.DefaultMaxCredentialAge.String()))
-	flag.DurationVar(&hcfg.poolIdleTimeout, "pool-idle-timeout", config.DefaultPoolIdleTimeout, config.FlagUsage("pool-idle-timeout"))
-	flag.DurationVar(&hcfg.actionTimeout, "action-timeout", config.DefaultActionTimeout, config.FlagUsage("action-timeout"))
-	flag.DurationVar(&hcfg.drainDelay, "drain-delay", config.DefaultDrainDelay, config.FlagUsage("drain-delay"))
-	flag.StringVar(&hcfg.authMode, "auth-mode", "legacy", config.FlagUsage("auth-mode"))
-	flag.StringVar(&hcfg.publicURL, "public-url", "", config.FlagUsage("public-url"))
-	flag.StringVar(&hcfg.resourceDocumentation, "resource-documentation", "", config.FlagUsage("resource-documentation"))
-	flag.StringVar(&hcfg.resourcePolicyURI, "resource-policy-uri", "", config.FlagUsage("resource-policy-uri"))
-	flag.StringVar(&hcfg.resourceTermsURI, "resource-tos-uri", "", config.FlagUsage("resource-tos-uri"))
-	flag.DurationVar(&hcfg.oauthCacheTTL, "oauth-cache-ttl", config.DefaultOAuthCacheTTL, config.FlagUsage("oauth-cache-ttl"))
-	flag.StringVar(&hcfg.oauthClientUID, "oauth-client-uid", "", config.FlagUsage("oauth-client-uid"))
-	flag.StringVar(&hcfg.trustedProxyHeader, "trusted-proxy-header", "", config.FlagUsage("trusted-proxy-header"))
-	flag.StringVar(&hcfg.trustedProxies, "trusted-proxies", "", config.FlagUsage("trusted-proxies"))
-	flag.StringVar(&hcfg.trustedOrigins, "trusted-origins", "", config.FlagUsage("trusted-origins"))
-	flag.Float64Var(&hcfg.rateLimitRPS, "rate-limit-rps", config.DefaultHTTPRateLimitRPS, config.FlagUsage("rate-limit-rps"))
-	flag.IntVar(&hcfg.rateLimitBurst, "rate-limit-burst", config.DefaultRateLimitBurst, config.FlagUsage("rate-limit-burst"))
-	flag.IntVar(&hcfg.authFailureLimit, "auth-failure-limit", config.DefaultAuthFailureLimit, config.FlagUsage("auth-failure-limit"))
-	flag.DurationVar(&hcfg.authFailureWindow, "auth-failure-window", config.DefaultAuthFailureWindow, config.FlagUsage("auth-failure-window"))
-	flag.IntVar(&hcfg.authDistinctLimit, "auth-distinct-token-limit", config.DefaultAuthDistinctTokenLimit, config.FlagUsage("auth-distinct-token-limit"))
-	flag.DurationVar(&hcfg.authDistinctWindow, "auth-distinct-token-window", config.DefaultAuthDistinctWindow, config.FlagUsage("auth-distinct-token-window"))
-	flag.Float64Var(&hcfg.discoveryRateLimitRPS, "discovery-rate-limit-rps", config.DefaultDiscoveryRateLimitRPS, config.FlagUsage("discovery-rate-limit-rps"))
-	flag.IntVar(&hcfg.discoveryRateLimitBurst, "discovery-rate-limit-burst", config.DefaultDiscoveryRateLimitBurst, config.FlagUsage("discovery-rate-limit-burst"))
-	flag.StringVar(&hcfg.metaParamSchema, "meta-param-schema", config.DefaultMetaParamSchema, config.FlagUsage("meta-param-schema"))
-	flag.DurationVar(&hcfg.httpIdleTimeout, "http-idle-timeout", defaultHTTPIdleTimeout, config.FlagUsage("http-idle-timeout"))
-	flag.BoolVar(&hcfg.stateless, "stateless", true, config.FlagUsage("stateless"))
-	flag.BoolVar(&hcfg.jsonResponse, "json-response", false, config.FlagUsage("json-response"))
-	flag.StringVar(&hcfg.tlsCert, "tls-cert", "", config.FlagUsage("tls-cert"))
-	flag.StringVar(&hcfg.tlsKey, "tls-key", "", config.FlagUsage("tls-key"))
-	flag.Var(&hcfg.plaintextHTTP, "allow-plaintext-http", config.FlagUsage("allow-plaintext-http"))
-	flag.StringVar(&hcfg.socketMode, "http-socket-mode", "", config.FlagUsage("http-socket-mode"))
-	flag.Int64Var(&hcfg.maxRequestBodyBytes, "max-request-body-bytes", 0, config.FlagUsage("max-request-body-bytes"))
-}
-
 // main parses CLI flags, handles one-shot commands such as --help and
 // --tool-search, and dispatches into stdio or HTTP server mode.
 func main() {
-	var showHelp bool
-	var showVersion bool
-	var shutdownPeers bool
-	var probeHealth bool
-	var checkStdio bool
-	var envFile string
-	var useHTTP bool
-	var transport string
-	var toolSearch string
-	var hcfg httpConfig
+	var cli processFlags
+	hcfg := defaultHTTPConfig()
 
-	// Every flag's help text comes from the settings table in internal/config,
-	// the one declaration the reference pages are generated from as well
-	// (issue 1108); TestFlags_AreTheSettingsTable holds each registration here,
-	// its type and its default to the row that describes it.
-	flag.BoolVar(&showHelp, "h", false, config.FlagUsage("h"))
-	flag.BoolVar(&shutdownPeers, "shutdown", false, config.FlagUsage("shutdown"))
-	flag.BoolVar(&probeHealth, "probe", false, config.FlagUsage("probe"))
-	flag.BoolVar(&showVersion, "version", false, config.FlagUsage("version"))
-	flag.BoolVar(&checkStdio, "check", false, config.FlagUsage("check"))
-	flag.StringVar(&envFile, "env-file", "", config.FlagUsage("env-file"))
-	flag.StringVar(&toolSearch, "tool-search", "", config.FlagUsage("tool-search"))
-	flag.BoolVar(&useHTTP, "http", false, config.FlagUsage("http"))
-	flag.StringVar(&transport, "transport", "", config.FlagUsage("transport", os.DevNull))
-	registerHTTPFlags(&hcfg)
+	// Every flag is a row of the settings table in internal/config, the one
+	// declaration the reference pages are generated from as well (issue
+	// 1108), bound to the field it fills by that field's tag (issue 2043,
+	// flag_bindings.go); TestFlags_AreTheSettingsTable holds each
+	// registration, its type and its default to the row that describes it.
+	//
+	// --help registers -h beside it, since its row carries the short
+	// spelling. Go's flag package treats an unregistered --help as a parse
+	// error and prints its own flat alphabetical dump of every flag, which is
+	// both the longer output and the one nobody curated, so both spellings
+	// are registered and give the same curated help.
+	bindFlags(flag.CommandLine, &cli)
+	// A stdio server parses the flags only HTTP mode reads too, so that it
+	// can name at startup the ones it ignores.
+	bindFlags(flag.CommandLine, &hcfg)
 	// Both transports, not just HTTP: a stdio deployment is exactly the case an
 	// operator monitoring their own machine cares about. Off by default for
 	// privacy, and the endpoint, headers, sampling and resource attributes come
 	// from the standard OTEL_* environment the exporters read themselves.
-	telemetryFlag = flag.Bool("telemetry", false, config.FlagUsage("telemetry"))
-	telemetryToolNameFlag = flag.String("telemetry-tool-name", string(telemetry.ToolNameAuto), config.FlagUsage("telemetry-tool-name"))
-	telemetryIdentityFlag = flag.String("telemetry-identity", string(telemetry.DefaultIdentityPolicy), config.FlagUsage("telemetry-identity"))
-	telemetryIdentityRotationFlag = flag.String("telemetry-identity-rotation", "", config.FlagUsage("telemetry-identity-rotation"))
+	registerTelemetryFlags(flag.CommandLine)
 
 	// Settings that used to be reachable only through the environment. See
 	// env_flags.go for why the flag writes the variable rather than being read
@@ -374,33 +349,26 @@ func main() {
 	// warn rather than stop a command line that still passes one.
 	registerRemovedFlags()
 
-	// --help as well as -h. Go's flag package treats an unregistered --help as
-	// a parse error and prints its own flat alphabetical dump of every flag,
-	// which is both the longer output and the one nobody curated. Registering
-	// it means the two spellings give the same curated help, and --help is the
-	// one people actually type.
-	flag.BoolVar(&showHelp, "help", false, config.FlagUsage("help"))
-
 	flag.Parse()
-	if envFile != "" {
+	if cli.envFile != "" {
 		// The flag is the same setting as GITLAB_MCP_ENV_FILE and wins over
 		// it, the way every flag typed on the command line wins over its
 		// variable. Set before anything resolves the variable: the loader
 		// reads it once per process, on its first use.
-		_ = os.Setenv(config.EnvFileVar, envFile)
+		_ = os.Setenv(config.EnvFileVar, cli.envFile)
 	}
 	applyEnvBackedFlags()
 
 	// Before applyLocalFilesystemPolicy, which asks what transport this
 	// process is serving: a caller reached over HTTP has no files here, so an
 	// inferred transport has to be settled before the answer is used.
-	transportChoice, transportErr := resolveTransport(transport, useHTTP, flagWasSet("http"))
+	transportChoice, transportErr := resolveTransport(cli.transport, cli.http, flagWasSet("http"))
 	if transportErr != nil {
 		fmt.Fprintln(os.Stderr, transportErr)
 		exitProcess(2)
 		return
 	}
-	useHTTP = transportChoice.HTTP
+	useHTTP := transportChoice.HTTP
 
 	applyLocalFilesystemPolicy(useHTTP)
 	hcfg.setFlags = make(map[string]bool)
@@ -411,35 +379,35 @@ func main() {
 		}
 	})
 
-	if showHelp {
+	if cli.help {
 		printHelp()
 		return
 	}
 
-	if showVersion {
+	if cli.version {
 		fmt.Printf("gitlab-mcp-server %s (commit: %s)\n", version, commit)
 		return
 	}
 
-	if shutdownPeers {
+	if cli.shutdown {
 		exitProcess(runShutdown())
 		return
 	}
 
-	if probeHealth {
+	if cli.probe {
 		deps := probeDeps{peers: livePeers, stdinIsNull: peerStdinIsNull, workingDir: peerWorkingDir}
 		exitProcess(runProbe(context.Background(), flag.Args(), hcfg.tlsCert, deps, os.Stderr))
 		return
 	}
 
-	if toolSearch != "" {
+	if cli.toolSearch != "" {
 		toolSurface, searchTier, searchErr := toolSearchSettings(&hcfg)
 		if searchErr != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", searchErr)
 			exitProcess(1)
 			return
 		}
-		runToolSearch(toolSearch, toolSurface, searchTier)
+		runToolSearch(cli.toolSearch, toolSurface, searchTier)
 		return
 	}
 
@@ -464,7 +432,7 @@ func main() {
 	// After the dotenv files, which configure a stdio server as much as its
 	// environment does, and before the first-run screen: a person who runs
 	// --check without a token is told that by the check. See check.go.
-	if checkStdio {
+	if cli.check {
 		exitProcess(runCheckCommand(transportChoice, &hcfg, os.Stdout, os.Stderr))
 		return
 	}

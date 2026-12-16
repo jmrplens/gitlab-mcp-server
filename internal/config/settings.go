@@ -17,18 +17,23 @@ import (
 // # Who reads it
 //
 // cmd/server registers every flag with the help text the table gives it
-// ([FlagUsage]) and builds its environment-backed flags from the table
-// ([SettingsInCLISection] with [CLIEnvBacked]); a test there holds every
-// registered flag, its type and its default to the row that describes it, in
-// both directions. cmd/gen_settings_reference writes the site's environment
-// variable and command-line tables, both languages, from it, and the variable
-// lists this package reads through, [prefixedNames] and [httpOnlyNames], into
-// env_names_gen.go (issue 2043). They are generated as literals because the
-// tenancy gate reads [prefixedNames] out of the source. make
-// check-settings-reference fails when a page or the lists are not what the
-// table generates, and TestSettingsTable_IsTheVariableListsGetenvReads holds
-// the compiled lists to the table in the same package, where no gate is
-// deferred.
+// ([FlagUsage]): a flag the server parses into a field is bound to it by the
+// field's struct tag, which names the row's flag, with the value the field
+// is preset to as its default (issue 2043), and the environment-backed flags
+// are built from the table ([SettingsInCLISection] with [CLIEnvBacked]). It
+// derives the flags a stdio run reports as ignored from the rows of the HTTP
+// mode tables ([CLISection.HTTPOnly]). A test there holds every registered
+// flag, its type and its default to the row that describes it, in both
+// directions; the row's FlagDefault is the text the reference prints and is
+// never parsed into the value a flag starts at. cmd/gen_settings_reference
+// writes the site's environment variable and command-line tables, both
+// languages, from it, and the variable lists this package reads through,
+// [prefixedNames] and [httpOnlyNames], into env_names_gen.go (issue 2043).
+// They are generated as literals because the tenancy gate reads
+// [prefixedNames] out of the source. make check-settings-reference fails when
+// a page or the lists are not what the table generates, and
+// TestSettingsTable_IsTheVariableListsGetenvReads holds the compiled lists to
+// the table in the same package, where no gate is deferred.
 //
 // # Adding a setting
 //
@@ -36,9 +41,13 @@ import (
 // environment table lists it, and its flag to [cliLayout] in the section of
 // the command-line reference it belongs to, then run make
 // gen-settings-reference, which puts a GITLAB_MCP_ variable on
-// [prefixedNames] and, when only HTTP mode reads it, on [httpOnlyNames]. The
-// tests name whatever else the setting still lacks: a list not regenerated, a
-// flag registered without a row, a row whose Spanish text is missing.
+// [prefixedNames] and, when only HTTP mode reads it, on [httpOnlyNames]. A
+// flag cmd/server parses into a field also needs that field, tagged
+// flag:"<name>" in the struct cmd/server/flag_bindings.go binds or in
+// httpConfig, with its preset in the struct's constructor when the default is
+// not the zero value. The tests name whatever else the setting still lacks: a
+// list not regenerated, a flag registered without a row, a row whose Spanish
+// text is missing.
 
 // Text is a piece of the settings reference in the two languages the
 // documentation site is written in. Both halves are Markdown as a table cell

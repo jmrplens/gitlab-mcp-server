@@ -25,9 +25,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
 	"log/slog"
 	"maps"
@@ -17411,12 +17408,12 @@ var undocumentedFlags = map[string]string{
 // flag's name cannot find it. Four settings were added in exactly that state
 // before this test existed.
 //
-// The names come from the source rather than from flag.CommandLine, because
-// they are registered in main() and a test cannot call that. Reading the calls
-// is what the audit commands in cmd/ do for the same reason. The flags
-// env_flags.go registers are named by its table instead, which that source
-// read does not see: -allow-private-instances and -description-substitutions
-// were missing from the help until the table was read here too.
+// The names are every flag main registers, read off a fresh flag set after
+// main has run with -version ([registeredFlagNames]); the flags env_flags.go
+// registers are named by its table as well, as they were when the names came
+// from a read of main.go's source that did not see them:
+// -allow-private-instances and -description-substitutions were missing from
+// the help until the table was read here too.
 func TestPrintHelp_DocumentsEveryFlag(t *testing.T) {
 	stdout := captureStdout(t)
 	printHelp()
@@ -17461,51 +17458,46 @@ func TestUndocumentedFlags_StillExist(t *testing.T) {
 	}
 }
 
-// registeredFlagNames reads every flag name main.go registers, from the second
-// argument of each flag.XxxVar call and of flag.Var.
+// registeredFlagNames returns every flag main registers, in name order, but
+// the flags of removed settings: those are registered only so that a command
+// line still passing one starts and is told it does nothing, and the help
+// leaves them out on purpose. main runs with -version on a fresh flag set, so
+// the registrations are the binary's own rather than a reading of its source.
 func registeredFlagNames(t *testing.T) []string {
 	t.Helper()
-
-	file, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
-	if err != nil {
-		t.Fatalf("parsing main.go: %v", err)
+	removed := map[string]bool{}
+	for _, setting := range config.RemovedSettings() {
+		removed[setting.Flag] = true
 	}
-
 	var names []string
-	ast.Inspect(file, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok || len(call.Args) < 2 {
-			return true
+	for name := range mainRegisteredFlags(t) {
+		if !removed[name] {
+			names = append(names, name)
 		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return true
-		}
-		pkg, ok := sel.X.(*ast.Ident)
-		if !ok || pkg.Name != "flag" {
-			return true
-		}
-		if sel.Sel.Name != "Var" && !strings.HasSuffix(sel.Sel.Name, "Var") {
-			return true
-		}
-		lit, ok := call.Args[1].(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
-			return true
-		}
-		name, unquoteErr := strconv.Unquote(lit.Value)
-		if unquoteErr != nil {
-			t.Errorf("a flag name in main.go is not a plain string literal: %s", lit.Value)
-			return true
-		}
-		names = append(names, name)
-		return true
-	})
-
-	if len(names) == 0 {
-		t.Fatal("no flag registrations found in main.go; the reader is looking at the wrong shape")
+	}
+	if len(names) < 60 {
+		t.Fatalf("main registered %d flags; the test is not seeing its registrations", len(names))
 	}
 	slices.Sort(names)
 	return names
+}
+
+// mainRegisteredFlags runs main with -version on a fresh flag set and returns
+// every flag it registered, keyed by name.
+func mainRegisteredFlags(t *testing.T) map[string]*flag.Flag {
+	t.Helper()
+	withFreshFlagSet(t)
+	originalArgs := os.Args
+	os.Args = []string{"gitlab-mcp-server", "-version"}
+	t.Cleanup(func() { os.Args = originalArgs })
+	stdout := captureStdout(t)
+
+	main()
+	_ = stdout()
+
+	registered := map[string]*flag.Flag{}
+	flag.CommandLine.VisitAll(func(f *flag.Flag) { registered[f.Name] = f })
+	return registered
 }
 
 // TestHTTPStartupAttrs_AnnounceTheSessionCeilingOnlyWhereSessionsAreKept holds
@@ -17827,16 +17819,7 @@ func toolAnswer(t *testing.T, session *mcp.ClientSession, tool string, args map[
 // compared here: a default changed in main and not in the row would publish
 // the old one. The usage -h prints is the row's too, with its verbs filled.
 func TestFlags_AreTheSettingsTable(t *testing.T) {
-	withFreshFlagSet(t)
-	originalArgs := os.Args
-	os.Args = []string{"gitlab-mcp-server", "-version"}
-	t.Cleanup(func() { os.Args = originalArgs })
-	captureStdout(t)
-
-	main()
-
-	registered := map[string]*flag.Flag{}
-	flag.CommandLine.VisitAll(func(f *flag.Flag) { registered[f.Name] = f })
+	registered := mainRegisteredFlags(t)
 	if len(registered) < 60 {
 		t.Fatalf("main registered %d flags; the test is not seeing its registrations", len(registered))
 	}
