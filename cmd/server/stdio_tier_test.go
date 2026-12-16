@@ -412,7 +412,7 @@ func newWriteRecordingClient(t *testing.T) (*gitlabclient.Client, *writeRecordin
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/version" {
 			w.Header().Set(hdrContentType, mimeJSON)
-			_ = json.NewEncoder(w).Encode(map[string]string{"version": "16.0.0", "revision": "test"})
+			writeJSON(t, w, map[string]string{"version": "16.0.0", "revision": "test"})
 			return
 		}
 		switch r.Method {
@@ -424,11 +424,11 @@ func newWriteRecordingClient(t *testing.T) (*gitlabclient.Client, *writeRecordin
 			}
 			w.Header().Set(hdrContentType, mimeJSON)
 			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": 1, "iid": 1, "title": "x", "web_url": srvURL(r)})
+			writeJSON(t, w, map[string]any{"id": 1, "iid": 1, "title": "x", "web_url": srvURL(r)})
 			return
 		}
 		w.Header().Set(hdrContentType, mimeJSON)
-		_ = json.NewEncoder(w).Encode([]any{})
+		writeJSON(t, w, []any{})
 	}))
 	t.Cleanup(srv.Close)
 

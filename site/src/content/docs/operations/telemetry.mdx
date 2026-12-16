@@ -214,7 +214,9 @@ what this server sends.
 The receiver binds `0.0.0.0` because the server reaches the collector from
 another container, which never arrives on the image's default of `localhost`.
 The `otlp_http/lgtm` exporter forwards all three signals to the backend by its
-Compose service name. The `debug` exporter writes one line per batch to the
+Compose service name, and groups them into batches itself through its
+`sending_queue`, since the Collector deprecated the `batch` processor in
+0.167.0. The `debug` exporter writes one line per batch to the
 collector's own log, `Traces`, `Metrics` or `Logs` with the number of spans,
 data points or log records it carried, so you can see data moving before you
 open a dashboard.

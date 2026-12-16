@@ -5,7 +5,6 @@
 package prompts
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -68,7 +67,7 @@ func TestAuditProject_Workflow(t *testing.T) {
 
 		mux.HandleFunc(routeProject, func(w http.ResponseWriter, r *http.Request) {
 			project := gl.Project{PathWithNamespace: testProjectPath}
-			data, _ := json.Marshal(project)
+			data := marshalJSON(t, project)
 			respondJSON(w, http.StatusOK, string(data))
 		})
 		mux.HandleFunc(routeLabels, labelsAsGitLabAnswers(t, []*gl.Label{
@@ -83,7 +82,7 @@ func TestAuditProject_Workflow(t *testing.T) {
 					{Title: "v1.0", State: "active"},
 					{Title: "v2.0", State: "active"},
 				}
-				data, _ := json.Marshal(milestones)
+				data := marshalJSON(t, milestones)
 				respondJSON(w, http.StatusOK, string(data))
 			} else {
 				respondJSON(w, http.StatusOK, `[{"title": "v0.9", "state": "closed"}]`)
@@ -130,7 +129,7 @@ func TestAuditProject_Workflow(t *testing.T) {
 
 		mux.HandleFunc(routeProject, func(w http.ResponseWriter, r *http.Request) {
 			project := gl.Project{PathWithNamespace: "group/empty-project"}
-			data, _ := json.Marshal(project)
+			data := marshalJSON(t, project)
 			respondJSON(w, http.StatusOK, string(data))
 		})
 		mux.HandleFunc(routeLabels, func(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +191,7 @@ func TestAuditProject_Full(t *testing.T) {
 				OnlyAllowMergeIfAllDiscussionsAreResolved: true,
 				RemoveSourceBranchAfterMerge:              true,
 			}
-			data, _ := json.Marshal(project)
+			data := marshalJSON(t, project)
 			respondJSON(w, http.StatusOK, string(data))
 		})
 		mux.HandleFunc(routeProtectedBranches, func(w http.ResponseWriter, r *http.Request) {
@@ -203,7 +202,7 @@ func TestAuditProject_Full(t *testing.T) {
 					MergeAccessLevels: []*gl.BranchAccessDescription{{AccessLevel: 30}},
 				},
 			}
-			data, _ := json.Marshal(branches)
+			data := marshalJSON(t, branches)
 			respondJSON(w, http.StatusOK, string(data))
 		})
 		mux.HandleFunc(routeMembersAll, func(w http.ResponseWriter, r *http.Request) {
@@ -211,7 +210,7 @@ func TestAuditProject_Full(t *testing.T) {
 				{Username: "admin", Name: "Admin", State: "active", AccessLevel: 50},
 				{Username: "dev", Name: "Dev", State: "active", AccessLevel: 30},
 			}
-			data, _ := json.Marshal(members)
+			data := marshalJSON(t, members)
 			respondJSON(w, http.StatusOK, string(data))
 		})
 		mux.HandleFunc(routeLabels, func(w http.ResponseWriter, r *http.Request) {

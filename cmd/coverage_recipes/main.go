@@ -90,12 +90,15 @@ func (s *session) run(ctx context.Context, args []string) int {
 // conditions is the conditions subcommand: gobco over one package, as
 // cmd/internal/conditions describes it.
 func (s *session) conditions(ctx context.Context, args []string) int {
-	if len(args) == 0 || len(args) > 2 || args[0] == "" {
+	// gosec 2.30 reports G602 on the indexes of args below although the first
+	// operand of the guard refuses an empty list before any of them is read
+	// (https://github.com/securego/gosec/issues/1877).
+	if len(args) == 0 || len(args) > 2 || args[0] == "" { //nolint:gosec // see above
 		fmt.Fprintf(s.stderr, "%s: conditions takes a package, and build tags after it\n", toolName)
 		return conditions.Refused
 	}
 	return s.measure(ctx, s.Tools, conditions.Request{
-		Dir: s.dir, Package: args[0], Tags: strings.Join(args[1:], ""), Environ: s.environ, Stdout: s.stdout, Stderr: s.stderr,
+		Dir: s.dir, Package: args[0], Tags: strings.Join(args[1:], ""), Environ: s.environ, Stdout: s.stdout, Stderr: s.stderr, //nolint:gosec // see above
 	})
 }
 

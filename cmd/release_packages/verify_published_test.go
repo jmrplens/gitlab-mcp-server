@@ -653,7 +653,10 @@ func TestCheckPypiProvenance_NamesEachDepartureOnce(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			answers := map[string][]json.RawMessage{}
 			if tc.body != nil {
-				encoded, _ := json.Marshal(base64.StdEncoding.EncodeToString(tc.body))
+				encoded, err := json.Marshal(base64.StdEncoding.EncodeToString(tc.body))
+				if err != nil {
+					t.Fatalf("encoding the provenance answer: %v", err)
+				}
 				answers[provenanceURL] = []json.RawMessage{encoded}
 			}
 			registries := &scriptedRegistries{t: t, answers: answers}

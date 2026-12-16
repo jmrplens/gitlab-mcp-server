@@ -5,7 +5,6 @@
 package prompts
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -33,7 +32,7 @@ func TestUserActivityReport_EventBreakdown(t *testing.T) {
 			{ActionName: "pushed to", CreatedAt: &now},
 			{ActionName: "opened", CreatedAt: &now},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/merge_requests", func(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +86,7 @@ func TestTeamOverview_MemberWorkload(t *testing.T) {
 			{ID: 1, Username: "alice", Name: "Alice A", State: "active"},
 			{ID: 2, Username: "bob", Name: "Bob B", State: "active"},
 		}
-		data, _ := json.Marshal(members)
+		data := marshalJSON(t, members)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/groups/mygroup/merge_requests", func(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +108,7 @@ func TestTeamOverview_MemberWorkload(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/proj!2"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -167,7 +166,7 @@ func TestTeamMRDashboard_GroupsByProject(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/beta!20"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -251,7 +250,7 @@ func TestReviewerWorkload_Distribution(t *testing.T) {
 			{ID: 2, Username: "bob", Name: "Bob B", State: "active"},
 			{ID: 3, Username: "charlie", Name: "Charlie C", State: "active"},
 		}
-		data, _ := json.Marshal(members)
+		data := marshalJSON(t, members)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/groups/mygroup/merge_requests", func(w http.ResponseWriter, r *http.Request) {
@@ -269,7 +268,7 @@ func TestReviewerWorkload_Distribution(t *testing.T) {
 				References: &gl.IssueReferences{Full: "group/proj!2"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -398,7 +397,7 @@ func TestUserActivityReport_MultiDayChart_RendersDailyChart(t *testing.T) {
 			{ActionName: "pushed to", CreatedAt: &d1},
 			{ActionName: "opened", CreatedAt: &d2},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/merge_requests", func(w http.ResponseWriter, _ *http.Request) {
@@ -580,7 +579,7 @@ func TestUserActivityReport_TheChartAxis_SeparatesItsDays(t *testing.T) {
 			{ActionName: actionPushedTo, CreatedAt: &older},
 			{ActionName: "opened", CreatedAt: &newer},
 		}
-		data, _ := json.Marshal(events)
+		data := marshalJSON(t, events)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/merge_requests", func(w http.ResponseWriter, _ *http.Request) {
@@ -615,7 +614,7 @@ func TestTeamOverview_TheWorkloadTable_CountsEachMembersOwnMergeRequests(t *test
 			{ID: 2, Username: "bob", Name: "Bob B", State: "active"},
 			{ID: 3, Username: "dana", Name: "Dana D", State: "blocked"},
 		}
-		data, _ := json.Marshal(members)
+		data := marshalJSON(t, members)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/groups/{group}/merge_requests", func(w http.ResponseWriter, r *http.Request) {
@@ -625,7 +624,7 @@ func TestTeamOverview_TheWorkloadTable_CountsEachMembersOwnMergeRequests(t *test
 				Author: &gl.BasicUser{Username: "bob"}, CreatedAt: &created,
 				References: &gl.IssueReferences{Full: "group/proj!9"},
 			}}
-			data, _ := json.Marshal(mrs)
+			data := marshalJSON(t, mrs)
 			respondJSON(w, http.StatusOK, string(data))
 			return
 		}
@@ -653,7 +652,7 @@ func TestTeamOverview_TheWorkloadTable_CountsEachMembersOwnMergeRequests(t *test
 				References: &gl.IssueReferences{Full: "group/proj!4"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -708,7 +707,7 @@ func reviewerWorkloadFixture(t *testing.T, created time.Time) http.Handler {
 			{ID: 2, Username: "bob", Name: "Bob B", State: "active"},
 			{ID: 3, Username: "dave", Name: "Dave D", State: "blocked"},
 		}
-		data, _ := json.Marshal(members)
+		data := marshalJSON(t, members)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/groups/{group}/merge_requests", func(w http.ResponseWriter, _ *http.Request) {
@@ -732,7 +731,7 @@ func reviewerWorkloadFixture(t *testing.T, created time.Time) http.Handler {
 				References: &gl.IssueReferences{Full: "group/proj!3"},
 			},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	return mux

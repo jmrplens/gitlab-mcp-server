@@ -26,6 +26,16 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 )
 
+// writeJSON encodes v as a mock GitLab's answer. It runs on the handler's
+// goroutine, so a failed write is reported with t.Errorf rather than ending
+// the test there.
+func writeJSON(t *testing.T, w http.ResponseWriter, v any) {
+	t.Helper()
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Errorf("writing the mock's JSON answer: %v", err)
+	}
+}
+
 // TestNewGitLabVerifier_ValidToken verifies that a successful GitLab /user
 // response produces a TokenInfo with the expected UserID, username, and
 // future expiration.
@@ -42,7 +52,7 @@ func TestNewGitLabVerifier_ValidToken(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 42, Username: "testuser"})
+		writeJSON(t, w, gitlabUserResponse{ID: 42, Username: "testuser"})
 	}))
 	defer srv.Close()
 
@@ -83,7 +93,7 @@ func TestNewGitLabVerifier_AdmissionCarriesNoRawToken(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(gitlabUserResponse{ID: 42, Username: "testuser"})
+		writeJSON(t, w, gitlabUserResponse{ID: 42, Username: "testuser"})
 	}))
 	t.Cleanup(srv.Close)
 
@@ -246,7 +256,7 @@ func TestNewGitLabVerifier_SkipTLSVerify(t *testing.T) {
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 7, Username: "tlsuser"})
+		writeJSON(t, w, gitlabUserResponse{ID: 7, Username: "tlsuser"})
 	}))
 	defer srv.Close()
 
@@ -277,7 +287,7 @@ func TestNewGitLabVerifier_CacheHit(t *testing.T) {
 		}
 		apiCalls++
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 1, Username: "cached"})
+		writeJSON(t, w, gitlabUserResponse{ID: 1, Username: "cached"})
 	}))
 	defer srv.Close()
 
@@ -318,7 +328,7 @@ func TestNewGitLabVerifier_CacheExpiry(t *testing.T) {
 		}
 		apiCalls++
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 2, Username: "expiry"})
+		writeJSON(t, w, gitlabUserResponse{ID: 2, Username: "expiry"})
 	}))
 	defer srv.Close()
 
@@ -352,7 +362,7 @@ func TestNewGitLabVerifier_CacheInvalidationOnError(t *testing.T) {
 		callCount++
 		if callCount == 1 {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(gitlabUserResponse{ID: 3, Username: "inv"})
+			writeJSON(t, w, gitlabUserResponse{ID: 3, Username: "inv"})
 			return
 		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -398,7 +408,7 @@ func TestNewGitLabVerifier_CacheDifferentTokens(t *testing.T) {
 		apiCalls++
 		id := apiCalls
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: id, Username: fmt.Sprintf("user%d", id)})
+		writeJSON(t, w, gitlabUserResponse{ID: id, Username: fmt.Sprintf("user%d", id)})
 	}))
 	defer srv.Close()
 
@@ -457,7 +467,7 @@ func TestNewGitLabVerifier_NetworkErrorWithCache(t *testing.T) {
 
 	srv := netfixture.NewStoppableServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 10, Username: "net"})
+		writeJSON(t, w, gitlabUserResponse{ID: 10, Username: "net"})
 	}))
 
 	cache := NewTokenCache()
@@ -495,7 +505,7 @@ func TestNewGitLabVerifier_ServerErrorWithCache(t *testing.T) {
 		callCount++
 		if callCount == 1 {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(gitlabUserResponse{ID: 11, Username: "srv"})
+			writeJSON(t, w, gitlabUserResponse{ID: 11, Username: "srv"})
 			return
 		}
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -551,7 +561,7 @@ func TestNewGitLabVerifier_UserIDZero(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(gitlabUserResponse{ID: 0, Username: "ghost"})
+		writeJSON(t, w, gitlabUserResponse{ID: 0, Username: "ghost"})
 	}))
 	defer srv.Close()
 
@@ -760,7 +770,7 @@ func TestNewGitLabVerifier_ScopeIntrospection_ResolvesGrantedScopes(t *testing.T
 				w.Header().Set("Content-Type", "application/json")
 				switch r.URL.Path {
 				case "/api/v4/user":
-					json.NewEncoder(w).Encode(gitlabUserResponse{ID: 7, Username: "scoped"})
+					writeJSON(t, w, gitlabUserResponse{ID: 7, Username: "scoped"})
 				case "/api/v4/personal_access_tokens/self":
 					w.WriteHeader(tt.patStatus)
 					fmt.Fprint(w, tt.patBody)
@@ -1550,7 +1560,7 @@ func TestNewGitLabVerifierFor_ForeignDefaultTransport_StillVerifies(t *testing.T
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(gitlabUserResponse{ID: 9, Username: "foreign-transport"})
+		writeJSON(t, w, gitlabUserResponse{ID: 9, Username: "foreign-transport"})
 	}))
 	defer srv.Close()
 
@@ -1653,7 +1663,7 @@ func TestNewGitLabVerifier_CountsEveryRequestItSendsUpstream(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(gitlabUserResponse{ID: 42, Username: "testuser"})
+		writeJSON(t, w, gitlabUserResponse{ID: 42, Username: "testuser"})
 	}))
 	defer srv.Close()
 
@@ -1854,7 +1864,7 @@ func TestNewGitLabVerifier_CrossHostRedirect_IsRefused(t *testing.T) {
 			target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				targetHit = true
 				w.Header().Set("Content-Type", "application/json")
-				json.NewEncoder(w).Encode(gitlabUserResponse{ID: 1, Username: "impostor"})
+				writeJSON(t, w, gitlabUserResponse{ID: 1, Username: "impostor"})
 			}))
 			defer target.Close()
 
@@ -2450,7 +2460,7 @@ func startHeldInstance(t *testing.T, held string) *heldInstance {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v4/user":
-			_ = json.NewEncoder(w).Encode(gitlabUserResponse{ID: 7, Username: "held"})
+			writeJSON(t, w, gitlabUserResponse{ID: 7, Username: "held"})
 		case "/api/v4/personal_access_tokens/self":
 			_, _ = w.Write([]byte(`{"scopes":["api"]}`))
 		default:

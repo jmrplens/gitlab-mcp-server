@@ -1049,7 +1049,9 @@ func schemaHasPropertyPathFrom(root, schema map[string]any, parts []string) bool
 	if !ok {
 		return false
 	}
-	child, ok := properties[parts[0]].(map[string]any)
+	// gosec 2.30 reports G602 on both indexes below although the guard above
+	// returns on an empty path (https://github.com/securego/gosec/issues/1877).
+	child, ok := properties[parts[0]].(map[string]any) //nolint:gosec // see above
 	if !ok {
 		return false
 	}
@@ -1063,7 +1065,7 @@ func schemaHasPropertyPathFrom(root, schema map[string]any, parts []string) bool
 	if items, hasItems := child["items"].(map[string]any); hasItems {
 		child = resolveSchemaRef(root, items)
 	}
-	return schemaHasPropertyPathFrom(root, child, parts[1:])
+	return schemaHasPropertyPathFrom(root, child, parts[1:]) //nolint:gosec // see above
 }
 
 func resolveSchemaRef(root, schema map[string]any) map[string]any {

@@ -43,7 +43,7 @@ PKGS=./cmd/... ./internal/...
 # Keep in lockstep with MCP_PUBLISHER_VERSION in .github/workflows/release.yml:
 # this one validates the manifest, that one publishes it. check-server-json
 # refuses to run when the two disagree.
-MCP_PUBLISHER_VERSION=v1.8.23
+MCP_PUBLISHER_VERSION=v1.8.33
 # The publisher is installed once per pinned version into a directory named
 # after that version, so a stale binary can never validate with another
 # release, and CI caches that directory by version instead of resolving the
@@ -1807,7 +1807,7 @@ MCPB_CLI_VERSION := 2.1.2
 ## tree would land in go.sum for every job that runs `go mod download`. Keep it
 ## equal to what developers run locally, so `make golangci-lint` means the same
 ## on both sides of a push.
-GOLANGCI_LINT_VERSION := v2.15.0
+GOLANGCI_LINT_VERSION := v2.16.0
 
 ## check-mcpb: validate the Claude Desktop extension manifests: mcpb/manifest.json,
 ## which the universal bundle packs, and the darwin, win32 and linux manifests
@@ -1982,10 +1982,10 @@ gen-nuget: release-packages-tool
 ## token, binary magic and executable bit for all six, plus a real
 ## `dotnet tool install`, a `dnx` run and an MCP initialize handshake for the
 ## container's native platform. The image is pinned by digest because dnx's
-## behaviour is an SDK property (10.0.404 is what was verified); bump the
+## behaviour is an SDK property (10.0.405 is what was verified); bump the
 ## digest deliberately.
 ##   make validate-nuget NUGET_BINARIES=dist
-NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff
+NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:8e275ae10c1e25bad09a33afd15ae38a96fb8c7b7183b3a158a35d58e4dd46da
 validate-nuget: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-nuget-local)"; exit 1; }
 	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
@@ -2032,7 +2032,7 @@ publish-nuget: release-packages-tool
 # Pinned: the CLI has already changed its verb contract under this target
 # once (publish -> update, a new positional gitUrl); bump deliberately after
 # verifying `plugin update --dir` still holds.
-LOBEHUB_MARKET_CLI_VERSION := 0.0.49
+LOBEHUB_MARKET_CLI_VERSION := 0.0.51
 
 publish-lobehub: check-lhm-manifest
 	@command -v node >/dev/null || { echo "ERROR: Node.js >= 22 is required"; exit 1; }

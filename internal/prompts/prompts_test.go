@@ -1599,6 +1599,18 @@ func respondJSON(w http.ResponseWriter, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
+// marshalJSON encodes v as the body of a mock GitLab's answer. It runs on the
+// handler's goroutine, so a failed encoding is reported with t.Errorf rather
+// than ending the test there.
+func marshalJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Errorf("encoding the mock's JSON answer: %v", err)
+	}
+	return data
+}
+
 // newMCPSession creates an in-memory MCP client session connected to a server
 // that has all prompts registered against the given mock GitLab handler.
 func newMCPSession(t *testing.T, handler http.Handler) *mcp.ClientSession {
@@ -3090,7 +3102,7 @@ func TestSummarizeOpenMRs_LongDescription_IsCutOnARuneBoundary(t *testing.T) {
 			Description: description,
 			CreatedAt:   timePtr(t, created),
 		}}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 

@@ -103,7 +103,7 @@ func healthHandler(digest string, draining *atomic.Bool) http.HandlerFunc {
 		}
 		// A client that went away mid-write is not something the handler can
 		// act on.
-		_ = json.NewEncoder(w).Encode(body)
+		_ = json.NewEncoder(w).Encode(body) //nolint:errchkjson // see above
 	}
 }
 

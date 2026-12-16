@@ -71,7 +71,12 @@ func (g *checkGitLab) start(t *testing.T) string {
 				http.NotFound(w, r)
 				return
 			}
-			scopes, _ := json.Marshal(g.scopes)
+			scopes, err := json.Marshal(g.scopes)
+			if err != nil {
+				t.Errorf("encoding the token's scopes: %v", err)
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 			_, _ = w.Write([]byte(`{"id":1,"name":"check","active":true,"scopes":` + string(scopes) + `}`))
 		default:
 			http.NotFound(w, r)

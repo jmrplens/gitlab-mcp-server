@@ -29,7 +29,7 @@ func TestMilestoneProgress_WithMilestones(t *testing.T) {
 			{ID: 1, Title: "v1.0", State: "active", DueDate: &dueDate},
 			{ID: 2, Title: "v2.0", State: "active"},
 		}
-		data, _ := json.Marshal(milestones)
+		data := marshalJSON(t, milestones)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -39,7 +39,7 @@ func TestMilestoneProgress_WithMilestones(t *testing.T) {
 			{IID: 2, Title: "Issue B", State: "opened"},
 			{IID: 3, Title: "Issue C", State: "closed"},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -48,7 +48,7 @@ func TestMilestoneProgress_WithMilestones(t *testing.T) {
 			{IID: 10, Title: "MR A", State: "merged"},
 			{IID: 11, Title: "MR B", State: "opened"},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -94,7 +94,7 @@ func TestMilestoneProgress_SpecificMilestone(t *testing.T) {
 			t.Errorf("expected title filter v1.0, got %q", r.URL.Query().Get("title"))
 		}
 		milestones := []*gl.Milestone{{ID: 1, Title: "v1.0", State: "active"}}
-		data, _ := json.Marshal(milestones)
+		data := marshalJSON(t, milestones)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 	mux.HandleFunc("GET /api/v4/projects/{project}/milestones/{milestone}/issues", func(w http.ResponseWriter, r *http.Request) {
@@ -301,7 +301,7 @@ func TestGroupMilestoneProgress_WithMilestones(t *testing.T) {
 		milestones := []*gl.GroupMilestone{
 			{ID: 10, Title: "Sprint-1", State: "active", DueDate: &dueDate},
 		}
-		data, _ := json.Marshal(milestones)
+		data := marshalJSON(t, milestones)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -310,7 +310,7 @@ func TestGroupMilestoneProgress_WithMilestones(t *testing.T) {
 			{IID: 1, Title: "Issue X", State: "closed"},
 			{IID: 2, Title: "Issue Y", State: "opened"},
 		}
-		data, _ := json.Marshal(issues)
+		data := marshalJSON(t, issues)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -318,7 +318,7 @@ func TestGroupMilestoneProgress_WithMilestones(t *testing.T) {
 		mrs := []*gl.BasicMergeRequest{
 			{IID: 5, Title: "MR1", State: "merged"},
 		}
-		data, _ := json.Marshal(mrs)
+		data := marshalJSON(t, mrs)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
@@ -396,7 +396,7 @@ func TestProjectContributors_WithContributors(t *testing.T) {
 			{Name: "Bob", Email: "bob@example.com", Commits: 20, Additions: 2000, Deletions: 500},
 			{Name: "Charlie", Email: "charlie@example.com", Commits: 5, Additions: 300, Deletions: 100},
 		}
-		data, _ := json.Marshal(contributors)
+		data := marshalJSON(t, contributors)
 		respondJSON(w, http.StatusOK, string(data))
 	})
 
