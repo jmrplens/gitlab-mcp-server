@@ -159,9 +159,11 @@ func TestBindFlags_ShortSpelling_IsBoundToTheSameField(t *testing.T) {
 			fs := freshFlagSet(t)
 			bindFlags(fs, &cli)
 			for _, name := range []string{"help", "h"} {
-				if f := fs.Lookup(name); f == nil || f.Usage != config.FlagUsage(name) {
-					t.Fatalf("-%s is %+v, want it registered with its row's help text", name, f)
-				}
+				t.Run(name, func(t *testing.T) {
+					if f := fs.Lookup(name); f == nil || f.Usage != config.FlagUsage(name) {
+						t.Errorf("-%s is %+v, want it registered with its row's help text", name, f)
+					}
+				})
 			}
 			if err := fs.Parse([]string{spelling}); err != nil {
 				t.Fatalf("parsing %s: %v", spelling, err)
