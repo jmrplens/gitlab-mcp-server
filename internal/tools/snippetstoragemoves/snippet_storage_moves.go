@@ -14,13 +14,11 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// ListInput holds pagination and ordering parameters for listing all snippet
-// storage moves. Offset pagination is supported, mirroring
+// ListInput holds the pagination parameters for listing all snippet storage
+// moves. Offset pagination is supported, mirroring
 // gl.RetrieveAllSnippetStorageMovesOptions (embedded gl.ListOptions), whose
 // keyset fields are not offered since GitLab pages this list by offset alone.
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter."`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter."`
 	toolutil.PaginationInput
 }
 
@@ -29,9 +27,7 @@ type ListInput struct {
 // gl.RetrieveAllSnippetStorageMovesOptions (embedded gl.ListOptions), whose
 // keyset fields are not offered since GitLab pages this list by offset alone.
 type ListForSnippetInput struct {
-	SnippetID int64  `json:"snippet_id"         jsonschema:"Numeric ID of the snippet,required"`
-	OrderBy   string `json:"order_by,omitempty" jsonschema:"Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter."`
-	Sort      string `json:"sort,omitempty"     jsonschema:"Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter."`
+	SnippetID int64 `json:"snippet_id"         jsonschema:"Numeric ID of the snippet,required"`
 	toolutil.PaginationInput
 }
 
@@ -106,9 +102,7 @@ func RetrieveAll(ctx context.Context, client *gitlabclient.Client, in ListInput)
 		return ListOutput{}, err
 	}
 
-	opts := gl.RetrieveAllSnippetStorageMovesOptions{
-		OrderBy: in.OrderBy, Sort: in.Sort,
-	}
+	opts := gl.RetrieveAllSnippetStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
 	moves, resp, err := client.GL().SnippetRepositoryStorageMove.RetrieveAllStorageMoves(opts, gl.WithContext(ctx))
 	if err != nil {
@@ -133,9 +127,7 @@ func RetrieveForSnippet(ctx context.Context, client *gitlabclient.Client, in Lis
 		return ListOutput{}, toolutil.ErrFieldRequired("snippet_id")
 	}
 
-	opts := gl.RetrieveAllSnippetStorageMovesOptions{
-		OrderBy: in.OrderBy, Sort: in.Sort,
-	}
+	opts := gl.RetrieveAllSnippetStorageMovesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
 	moves, resp, err := client.GL().SnippetRepositoryStorageMove.RetrieveAllStorageMovesForSnippet(in.SnippetID, opts, gl.WithContext(ctx))
 	if err != nil {

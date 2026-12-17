@@ -45,7 +45,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			tool:        "gitlab_retrieve_all_snippet_storage_moves",
 			usage:       "List every snippet repository storage move across the whole instance. Use to audit in-flight or completed Gitaly shard migrations of snippet repositories, ordered and paginated, when you do not have a specific snippet in mind.",
 			aliases:     []string{"list all snippet repository storage moves", "audit instance-wide snippet shard migrations", "show every snippet storage move"},
-			description: "List every snippet repository storage move on the instance with ordering and pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.",
+			description: "List every snippet repository storage move on the instance with pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.",
 			related:     []string{actionGetSnippet, actionRetrieveSnippet, actionScheduleAllSnippet},
 		}),
 		// gitlab_retrieve_snippet_storage_moves — list storage moves for one snippet.
@@ -53,7 +53,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			tool:        "gitlab_retrieve_snippet_storage_moves",
 			usage:       "List repository storage moves scoped to one snippet by snippet ID. Use to track the Gitaly shard migration history of a single snippet's repository, ordered and paginated.",
 			aliases:     []string{"list storage moves for a snippet", "track one snippet's shard migrations", "show a snippet's repository storage moves"},
-			description: "List repository storage moves for one snippet with ordering and pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.",
+			description: "List repository storage moves for one snippet with pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.",
 			related:     []string{actionGetSnippetForSnippet, actionRetrieveAllSnippet, actionScheduleSnippet},
 		}),
 		// gitlab_get_snippet_storage_move — fetch a single snippet storage move by ID.

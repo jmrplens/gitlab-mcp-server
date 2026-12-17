@@ -48,8 +48,6 @@ type ListOutput struct {
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Search    string               `json:"search,omitempty" jsonschema:"Search by name"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Order results by field (e.g. created_at, updated_at, name)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -95,12 +93,6 @@ func ListUserLists(ctx context.Context, client *gitlabclient.Client, input ListI
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	if input.Search != "" {
 		opts.Search = input.Search
-	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	lists, resp, err := client.GL().FeatureFlagUserLists.ListFeatureFlagUserLists(

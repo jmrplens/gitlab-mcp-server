@@ -116,13 +116,13 @@ type MigrationSummary struct {
 }
 
 // ListInput defines parameters for listing bulk import migrations. It mirrors
-// gl.ListBulkImportsOptions, including the order_by and sort of the embedded
+// gl.ListBulkImportsOptions, including the sort of the embedded
 // gl.ListOptions; its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// list by offset alone, and neither is order_by, which the route does not
+// declare (issue 1670).
 type ListInput struct {
-	Status  string `json:"status,omitempty"   jsonschema:"Filter by status: created, started, finished, timeout, failed, canceled"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+	Status string `json:"status,omitempty"   jsonschema:"Filter by status: created, started, finished, timeout, failed, canceled"`
+	Sort   string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -137,9 +137,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListBulkImportsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
@@ -253,13 +250,13 @@ type EntitySummary struct {
 // ListEntitiesInput defines parameters for listing bulk import entities.
 // When BulkImportID > 0, entities are scoped to that import; otherwise all
 // entities visible to the caller are returned.
-// It mirrors gl.ListBulkImportsEntitiesOptions, including the order_by and
-// sort of the embedded gl.ListOptions; its keyset fields are not offered,
-// since GitLab pages both entity lists by offset alone.
+// It mirrors gl.ListBulkImportsEntitiesOptions, including the sort of the
+// embedded gl.ListOptions; its keyset fields are not offered, since GitLab
+// pages both entity lists by offset alone, and neither is order_by, which
+// neither route declares (issue 1670).
 type ListEntitiesInput struct {
 	BulkImportID int64  `json:"bulk_import_id,omitempty" jsonschema:"Bulk import ID. If omitted, returns entities across all imports."`
 	Status       string `json:"status,omitempty"          jsonschema:"Filter by entity status: created, started, finished, timeout, failed, canceled"`
-	OrderBy      string `json:"order_by,omitempty"        jsonschema:"Column to order results by (e.g. created_at)"`
 	Sort         string `json:"sort,omitempty"            jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
@@ -278,9 +275,6 @@ func ListEntities(ctx context.Context, client *gitlabclient.Client, input ListEn
 	}
 	opts := &gl.ListBulkImportsEntitiesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}

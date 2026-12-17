@@ -15,27 +15,26 @@ import (
 )
 
 // ListProjectInput defines parameters for listing project merge trains. It
-// mirrors gl.ListMergeTrainsOptions (scope, sort) and the order_by of the
-// embedded gl.ListOptions, with offset pagination through the embedded
-// PaginationInput. Its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// mirrors gl.ListMergeTrainsOptions (scope, sort), with offset pagination
+// through the embedded PaginationInput. Its keyset fields are not offered,
+// since GitLab pages this list by offset alone, and neither is the order_by
+// of the embedded gl.ListOptions, which the route does not declare (issue
+// 1670).
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Scope     string               `json:"scope,omitempty" jsonschema:"Filter by scope: active, complete"`
 	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
 	toolutil.PaginationInput
 }
 
 // ListBranchInput defines parameters for listing MRs in a merge train for a
-// specific branch. It mirrors gl.ListMergeTrainsOptions (scope, sort) and the
-// order_by of the embedded gl.ListOptions, with offset pagination alone.
+// specific branch. It mirrors gl.ListMergeTrainsOptions (scope, sort), with
+// offset pagination alone; the route declares no order_by (issue 1670).
 type ListBranchInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	TargetBranch string               `json:"target_branch" jsonschema:"Target branch name,required"`
 	Scope        string               `json:"scope,omitempty" jsonschema:"Filter by scope: active, complete"`
 	Sort         string               `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
 	toolutil.PaginationInput
 }
 
@@ -173,9 +172,6 @@ func ListProjectMergeTrains(ctx context.Context, client *gitlabclient.Client, in
 	}
 	opts := &gl.ListMergeTrainsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Scope != "" {
 		opts.Scope = new(input.Scope)
 	}
@@ -202,9 +198,6 @@ func ListMergeRequestInMergeTrain(ctx context.Context, client *gitlabclient.Clie
 	}
 	opts := &gl.ListMergeTrainsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Scope != "" {
 		opts.Scope = new(input.Scope)
 	}

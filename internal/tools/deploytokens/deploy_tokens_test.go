@@ -507,12 +507,11 @@ func TestListProject_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListProject_WithKeyset verifies that ListProject forwards keyset
-// pagination and ordering parameters (order_by, sort, pagination, page_token)
-// to the GitLab API query string.
+// TestListProject_SendsNoOrdering verifies that ListProject sends neither
+// order_by nor sort, which the route does not declare (issue 1670).
 // The mock GitLab API at /api/v4/projects/10/deploy_tokens (GET) responds with HTTP OK.
-// It asserts each keyset query parameter is propagated onto the request URL.
-func TestListProject_WithKeyset(t *testing.T) {
+// It asserts neither parameter reaches the request URL.
+func TestListProject_SendsNoOrdering(t *testing.T) {
 	var query string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/projects/10/deploy_tokens" {
@@ -524,8 +523,6 @@ func TestListProject_WithKeyset(t *testing.T) {
 	}))
 	out, err := ListProject(context.Background(), client, ListProjectInput{
 		ProjectID: "10",
-		OrderBy:   "id",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -533,10 +530,10 @@ func TestListProject_WithKeyset(t *testing.T) {
 	if len(out.DeployTokens) != 1 {
 		t.Fatalf("expected 1 token, got %d", len(out.DeployTokens))
 	}
-	for _, want := range []string{"order_by=id", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(query, want) {
-				t.Errorf("query %q missing %q", query, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(query, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", query, unsent)
 			}
 		})
 	}
@@ -619,12 +616,11 @@ func TestListGroup_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListGroup_WithKeyset verifies that ListGroup forwards keyset pagination
-// and ordering parameters (order_by, sort, pagination, page_token) to the
-// GitLab API query string.
+// TestListGroup_SendsNoOrdering verifies that ListGroup sends neither
+// order_by nor sort, which the route does not declare (issue 1670).
 // The mock GitLab API at /api/v4/groups/5/deploy_tokens (GET) responds with HTTP OK.
-// It asserts each keyset query parameter is propagated onto the request URL.
-func TestListGroup_WithKeyset(t *testing.T) {
+// It asserts neither parameter reaches the request URL.
+func TestListGroup_SendsNoOrdering(t *testing.T) {
 	var query string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/5/deploy_tokens" {
@@ -636,8 +632,6 @@ func TestListGroup_WithKeyset(t *testing.T) {
 	}))
 	out, err := ListGroup(context.Background(), client, ListGroupInput{
 		GroupID: "5",
-		OrderBy: "id",
-		Sort:    "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -645,10 +639,10 @@ func TestListGroup_WithKeyset(t *testing.T) {
 	if len(out.DeployTokens) != 1 {
 		t.Fatalf("expected 1 token, got %d", len(out.DeployTokens))
 	}
-	for _, want := range []string{"order_by=id", "sort=asc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(query, want) {
-				t.Errorf("query %q missing %q", query, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(query, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", query, unsent)
 			}
 		})
 	}

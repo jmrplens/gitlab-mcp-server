@@ -15,13 +15,11 @@ import (
 )
 
 // ListInput is the input for listing license templates. It mirrors
-// gl.ListLicenseTemplatesOptions (popular) and the embedded gl.ListOptions
-// (order_by, sort, pagination, page_token, page, per_page) so every SDK filter
-// and pagination knob is available on the MCP surface.
+// gl.ListLicenseTemplatesOptions (popular) and the offset page of the
+// embedded gl.ListOptions. The route declares no order_by or sort, so the
+// input offers neither (issue 1670).
 type ListInput struct {
-	Popular *bool  `json:"popular,omitempty" jsonschema:"Filter by popular licenses"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column by which to order results"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
+	Popular *bool `json:"popular,omitempty" jsonschema:"Filter by popular licenses"`
 	toolutil.PaginationInput
 }
 
@@ -53,12 +51,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListLicenseTemplatesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Popular != nil {
 		opts.Popular = input.Popular
 	}

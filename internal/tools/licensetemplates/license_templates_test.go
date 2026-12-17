@@ -342,35 +342,6 @@ func TestList_WithPagination(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// List: with order_by and sort
-// ---------------------------------------------------------------------------.
-
-// TestList_WithOrdering verifies that List forwards the order_by and sort
-// query parameters.
-func TestList_WithOrdering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if q.Get("order_by") != "name" {
-			t.Errorf("expected order_by=name, got %s", q.Get("order_by"))
-		}
-		if q.Get("sort") != "asc" {
-			t.Errorf("expected sort=asc, got %s", q.Get("sort"))
-		}
-		testutil.RespondJSON(w, http.StatusOK, `[{"key":"mit","name":"MIT License"}]`)
-	}))
-	out, err := List(context.Background(), client, ListInput{
-		OrderBy: "name",
-		Sort:    "asc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if len(out.Licenses) != 1 {
-		t.Fatalf("len = %d, want 1", len(out.Licenses))
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Get — with optional Project and Fullname fields
 // ---------------------------------------------------------------------------.
 
@@ -427,8 +398,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	if specByTool["gitlab_get_license_template"].ParameterGuidance["key"].SemanticRole == "" {
 		t.Fatal("gitlab_get_license_template should define key parameter guidance")
 	}
-	if specByTool["gitlab_list_license_templates"].ParameterGuidance["order_by"].SemanticRole == "" {
-		t.Fatal("gitlab_list_license_templates should define order_by parameter guidance")
+	if specByTool["gitlab_list_license_templates"].ParameterGuidance["popular"].SemanticRole == "" {
+		t.Fatal("gitlab_list_license_templates should define popular parameter guidance")
 	}
 }
 

@@ -3587,3 +3587,114 @@ func TestBuildActionCatalog_TierPruned_CarriesWhatTheTierLeftOut(t *testing.T) {
 		})
 	}
 }
+
+// orderingNoRouteDeclares names, per action, the order_by and sort its input
+// stopped offering because no route the action sends declares them, and
+// nothing GitLab runs for the route reads them from the raw params (issue
+// 1670). Each was read at v19.6.1-ee: the Grape endpoint, its helpers and the
+// finder it hands declared_params to.
+var orderingNoRouteDeclares = map[string][]string{
+	"access.deploy_key_list_all":                   {"order_by", "sort"},
+	"access.deploy_key_list_project":               {"order_by", "sort"},
+	"access.deploy_key_list_user_project":          {"order_by", "sort"},
+	"access.deploy_token_list_group":               {"order_by", "sort"},
+	"access.deploy_token_list_project":             {"order_by", "sort"},
+	"access.invite_list_group":                     {"order_by", "sort"},
+	"access.invite_list_project":                   {"order_by", "sort"},
+	"access.request_list_group":                    {"order_by", "sort"},
+	"access.request_list_project":                  {"order_by", "sort"},
+	"access.token_group_list":                      {"order_by"},
+	"access.token_personal_list":                   {"order_by"},
+	"access.token_project_list":                    {"order_by"},
+	"admin.alert_metric_image_list":                {"order_by", "sort"},
+	"admin.application_list":                       {"order_by", "sort"},
+	"admin.broadcast_message_list":                 {"order_by", "sort"},
+	"admin.bulk_import_entity_list":                {"order_by"},
+	"admin.bulk_import_list":                       {"order_by"},
+	"admin.cluster_agent_list":                     {"order_by", "sort"},
+	"admin.cluster_agent_token_list":               {"order_by", "sort"},
+	"admin.error_tracking_list":                    {"order_by", "sort"},
+	"admin.secure_file_list":                       {"order_by", "sort"},
+	"admin.topic_list":                             {"order_by", "sort"},
+	"ci_variable.group_list":                       {"order_by", "sort"},
+	"ci_variable.instance_list":                    {"order_by", "sort"},
+	"ci_variable.list":                             {"order_by", "sort"},
+	"dependency.list":                              {"order_by", "sort"},
+	"enterprise_user.list":                         {"order_by", "sort"},
+	"environment.freeze_list":                      {"order_by", "sort"},
+	"environment.list":                             {"order_by", "sort"},
+	"environment.protected_list":                   {"order_by", "sort"},
+	"external_status_check.list_project_checks":    {"order_by", "sort"},
+	"external_status_check.list_project_mr_checks": {"order_by", "sort"},
+	"external_status_check.list_project":           {"order_by", "sort"},
+	"feature_flags.feature_flag_list":              {"order_by", "sort"},
+	"feature_flags.ff_user_list_list":              {"order_by", "sort"},
+	"geo.list":                                     {"order_by", "sort"},
+	"geo.list_status":                              {"order_by", "sort"},
+	"job.token_scope_list_groups":                  {"order_by", "sort"},
+	"job.token_scope_list_inbound":                 {"order_by", "sort"},
+	"merge_train.list_branch":                      {"order_by"},
+	"merge_train.list_project":                     {"order_by"},
+	"package.protection_rule_list":                 {"order_by", "sort"},
+	"package.registry_list_group":                  {"order_by", "sort"},
+	"package.registry_list_project":                {"order_by", "sort"},
+	"pipeline.schedule_list":                       {"order_by", "sort"},
+	"pipeline.schedule_list_triggered_pipelines":   {"order_by"},
+	"pipeline.trigger_list":                        {"order_by", "sort"},
+	"runner.controller_list":                       {"order_by", "sort"},
+	"runner.controller_token_list":                 {"order_by", "sort"},
+	"runner.list_all":                              {"order_by", "sort"},
+	"runner.list_group":                            {"order_by", "sort"},
+	"runner.list":                                  {"order_by", "sort"},
+	"runner.list_project":                          {"order_by", "sort"},
+	"storage_move.retrieve_all_group":              {"order_by", "sort"},
+	"storage_move.retrieve_all_project":            {"order_by", "sort"},
+	"storage_move.retrieve_all_snippet":            {"order_by", "sort"},
+	"storage_move.retrieve_group":                  {"order_by", "sort"},
+	"storage_move.retrieve_project":                {"order_by", "sort"},
+	"storage_move.retrieve_snippet":                {"order_by", "sort"},
+	"template.ci_yml_list":                         {"order_by", "sort"},
+	"template.dockerfile_list":                     {"order_by", "sort"},
+	"template.gitignore_list":                      {"order_by", "sort"},
+	"template.license_list":                        {"order_by", "sort"},
+	"template.project_template_list":               {"order_by", "sort"},
+}
+
+// TestBuildActionCatalog_OrderingNoRouteDeclares_IsRefusedBeforeAnyRequest
+// holds every action of orderingNoRouteDeclares to the withdrawal: its served
+// input schema lacks the key, and its handler refuses the key as an unknown
+// field before it sends anything. The catalog is built over clients that
+// cannot reach an instance, so an error naming the unknown field is the
+// decoder's and not a refused request's. An action is looked up in the
+// self-managed and the GitLab.com Ultimate catalogs, and one neither holds
+// fails, so the table cannot keep an action the catalog lost.
+func TestBuildActionCatalog_OrderingNoRouteDeclares_IsRefusedBeforeAnyRequest(t *testing.T) {
+	catalogs := []*actioncatalog.Catalog{
+		mustBuildActionCatalog(t, UnboundClient(false), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true}),
+		mustBuildActionCatalog(t, UnboundClient(true), ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true}),
+	}
+	for _, id := range slices.Sorted(maps.Keys(orderingNoRouteDeclares)) {
+		t.Run(id, func(t *testing.T) {
+			var action actioncatalog.Action
+			found := false
+			for _, catalog := range catalogs {
+				if action, found = catalog.Action(actioncatalog.ActionID(id)); found {
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("no catalog holds %s", id)
+			}
+			props, _ := action.Route.InputSchema["properties"].(map[string]any)
+			for _, key := range orderingNoRouteDeclares[id] {
+				if _, offered := props[key]; offered {
+					t.Errorf("input schema offers %s, which no route of %s declares", key, id)
+				}
+				_, err := action.Route.Handler(t.Context(), map[string]any{key: "x"})
+				if err == nil || !strings.Contains(err.Error(), `unknown field "`+key+`"`) {
+					t.Errorf("Handler(%s) error = %v, want it refused as an unknown field", key, err)
+				}
+			}
+		})
+	}
+}

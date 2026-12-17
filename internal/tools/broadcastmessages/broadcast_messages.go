@@ -60,10 +60,9 @@ func toItem(m *gl.BroadcastMessage) MessageItem {
 
 // ListInput is the input for listing broadcast messages. It mirrors
 // v2.ListBroadcastMessagesOptions (which embeds v2.ListOptions), exposing
-// offset pagination plus order_by/sort ordering controls.
+// offset pagination alone: the route declares no order_by or sort (issue
+// 1670).
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -78,7 +77,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListBroadcastMessagesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	msgs, resp, err := client.GL().BroadcastMessage.ListBroadcastMessages(opts, gl.WithContext(ctx))
 	if err != nil {
@@ -94,21 +92,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Messages:   items,
 		Pagination: toolutil.PaginationFromResponse(resp),
 	}, nil
-}
-
-// applyOrderSort copies non-empty order_by/sort values onto opts. It mirrors
-// the order_by and sort fields embedded in v2.ListBroadcastMessagesOptions via
-// v2.ListOptions.
-func applyOrderSort(opts *gl.ListOptions, orderBy, sort string) {
-	if opts == nil {
-		return
-	}
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
 }
 
 // Get.

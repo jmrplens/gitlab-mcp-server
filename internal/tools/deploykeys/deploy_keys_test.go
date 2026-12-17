@@ -1423,39 +1423,10 @@ func deployKeySpecsByTool(t *testing.T, specs []toolutil.ActionSpec) map[string]
 // Ordering & keyset pagination — forwarded query parameters
 // ---------------------------------------------------------------------------.
 
-// TestListProject_Ordering verifies ListProject forwards order_by and sort to
-// the GitLab API.
-func TestListProject_Ordering(t *testing.T) {
-	var query string
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/projects/1/deploy_keys" {
-			query = r.URL.RawQuery
-			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"title":"k","key":"ssh-rsa A"}]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-
-	_, err := ListProject(context.Background(), client, ListProjectInput{
-		ProjectID: "1",
-		OrderBy:   "created_at",
-		Sort:      "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	for _, want := range []string{"order_by=created_at", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(query, want) {
-				t.Errorf("query %q missing %q", query, want)
-			}
-		})
-	}
-}
-
-// TestListAll_Ordering verifies ListAll forwards order_by, sort, page and
-// per_page to the GitLab API.
-func TestListAll_Ordering(t *testing.T) {
+// TestListAll_SendsNoOrdering verifies that ListAll sends neither order_by
+// nor sort, which its route does not declare, so the input offers neither
+// (issue 1670), while the page and page size still reach the query.
+func TestListAll_SendsNoOrdering(t *testing.T) {
 	var query string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/deploy_keys" {
@@ -1467,45 +1438,13 @@ func TestListAll_Ordering(t *testing.T) {
 	}))
 
 	_, err := ListAll(context.Background(), client, ListAllInput{
-		OrderBy: "title",
-		Sort:    "asc",
 		Page:    2,
 		PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=title", "sort=asc", "page=2", "per_page=5"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(query, want) {
-				t.Errorf("query %q missing %q", query, want)
-			}
-		})
-	}
-}
-
-// TestListUserProject_Ordering verifies ListUserProject forwards order_by and
-// sort to the GitLab API.
-func TestListUserProject_Ordering(t *testing.T) {
-	var query string
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/users/42/project_deploy_keys" {
-			query = r.URL.RawQuery
-			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"title":"k","key":"ssh-rsa A"}]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-
-	_, err := ListUserProject(context.Background(), client, ListUserProjectInput{
-		UserID:  "42",
-		OrderBy: "id",
-		Sort:    "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	for _, want := range []string{"order_by=id", "sort=desc"} {
+	for _, want := range []string{"page=2", "per_page=5"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(query, want) {
 				t.Errorf("query %q missing %q", query, want)

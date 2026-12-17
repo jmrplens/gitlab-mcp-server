@@ -581,39 +581,6 @@ func TestInstanceVariableList_WithPagination(t *testing.T) {
 	}
 }
 
-// TestInstanceVariableList_OrderSort verifies that List forwards the order_by
-// and sort parameters to the GitLab API, mirroring
-// gl.ListInstanceVariablesOptions 1:1.
-// The mock GitLab API at /api/v4/admin/ci/variables (GET) asserts each query
-// parameter and responds with HTTP OK.
-func TestInstanceVariableList_OrderSort(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == pathInstanceVars && r.Method == http.MethodGet {
-			q := r.URL.Query()
-			if q.Get("order_by") != "key" {
-				t.Errorf("order_by = %q, want key", q.Get("order_by"))
-			}
-			if q.Get("sort") != "desc" {
-				t.Errorf("sort = %q, want desc", q.Get("sort"))
-			}
-			testutil.RespondJSON(w, http.StatusOK, `[`+varJSON+`]`)
-			return
-		}
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
-	}))
-
-	out, err := List(context.Background(), client, ListInput{
-		OrderBy: "key",
-		Sort:    "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if len(out.Variables) != 1 {
-		t.Fatalf("expected 1 variable, got %d", len(out.Variables))
-	}
-}
-
 // TestInstanceVariableList_CancelledContext verifies that a canceled context
 // aborts List before it builds a request, so nothing reaches GitLab, and that
 // the abort is reported under this handler's own operation.

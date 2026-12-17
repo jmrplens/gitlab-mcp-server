@@ -127,7 +127,7 @@ type scheduleActionMetaEntry struct {
 // description) per the 1:1 audit R-META requirement.
 var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 	"gitlab_pipeline_schedule_list": {
-		usage:   "List pipeline schedules in a project. Use scope to filter active or inactive schedules, order_by/sort to order them, and page/per_page for large result sets.",
+		usage:   "List pipeline schedules in a project. Use scope to filter active or inactive schedules and page/per_page for large result sets.",
 		aliases: []string{"list pipeline schedules", "show scheduled pipelines", "list cron pipelines"},
 		related: []string{actionScheduleGet, actionScheduleCreate},
 		guidance: map[string]toolutil.ParameterGuidance{

@@ -43,8 +43,6 @@ func configProjectOutput(cp gl.ConfigProject) ConfigProjectOutput {
 type ListAgentsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc."`
 }
 
 // AgentItem holds agent item data for the clusteragents package. It mirrors
@@ -82,12 +80,6 @@ type ListAgentsOutput struct {
 func ListAgents(ctx context.Context, client *gitlabclient.Client, input ListAgentsInput) (ListAgentsOutput, error) {
 	opts := &gl.ListAgentsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	agents, resp, err := client.GL().ClusterAgents.ListAgents(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListAgentsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_cluster_agents", err, http.StatusNotFound,
@@ -168,8 +160,6 @@ type ListAgentTokensInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	AgentID   int64                `json:"agent_id" jsonschema:"Agent ID,required"`
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)."`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc."`
 }
 
 // AgentTokenItem holds agent token item data for the clusteragents package. It
@@ -215,12 +205,6 @@ func ListAgentTokens(ctx context.Context, client *gitlabclient.Client, input Lis
 	}
 	opts := &gl.ListAgentTokensOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	tokens, resp, err := client.GL().ClusterAgents.ListAgentTokens(string(input.ProjectID), input.AgentID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListAgentTokensOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_cluster_agent_tokens", err, http.StatusNotFound,

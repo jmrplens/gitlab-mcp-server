@@ -803,48 +803,6 @@ func TestToOutput_FullSnippetFields_EachValueComesFromItsOwnKey(t *testing.T) {
 	}
 }
 
-// TestRetrieveAll_Ordering verifies that the order_by and sort parameters are
-// forwarded to the GitLab API.
-func TestRetrieveAll_Ordering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.AssertQueryParam(t, r, "order_by", "id")
-		testutil.AssertQueryParam(t, r, "sort", "desc")
-		testutil.RespondJSON(w, http.StatusOK, `[`+storageMoveJSON+`]`)
-	}))
-
-	in := ListInput{
-		OrderBy: "id", Sort: "desc",
-	}
-	out, err := RetrieveAll(context.Background(), client, in)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(out.Moves) != 1 {
-		t.Fatalf("expected 1 move, got %d", len(out.Moves))
-	}
-}
-
-// TestRetrieveForSnippet_Ordering verifies that the order_by and sort
-// parameters are forwarded for the per-snippet listing.
-func TestRetrieveForSnippet_Ordering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.AssertQueryParam(t, r, "order_by", "id")
-		testutil.AssertQueryParam(t, r, "sort", "asc")
-		testutil.RespondJSON(w, http.StatusOK, `[`+storageMoveJSON+`]`)
-	}))
-
-	in := ListForSnippetInput{
-		SnippetID: 55, OrderBy: "id", Sort: "asc",
-	}
-	out, err := RetrieveForSnippet(context.Background(), client, in)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(out.Moves) != 1 {
-		t.Fatalf("expected 1 move, got %d", len(out.Moves))
-	}
-}
-
 // ---------------------------------------------------------------------------
 // The error message, and what a schedule actually sends
 // ---------------------------------------------------------------------------

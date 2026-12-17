@@ -969,66 +969,6 @@ func TestFormatListStatusMarkdown_WithPagination(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Keyset pagination + order_by/sort forwarding (1:1 audit P3)
-// ---------------------------------------------------------------------------
-
-// TestList_Ordering verifies that List forwards order_by and sort to the
-// GitLab Geo sites endpoint.
-func TestList_Ordering(t *testing.T) {
-	var query url.Values
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/geo_sites" {
-			query = r.URL.Query()
-			testutil.RespondJSON(w, http.StatusOK, `[`+geoSiteJSON+`]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-
-	_, err := List(context.Background(), client, ListInput{
-		OrderBy: "id",
-		Sort:    "desc",
-	})
-	if err != nil {
-		t.Fatalf("List() error: %v", err)
-	}
-	if got := query.Get("order_by"); got != "id" {
-		t.Errorf("order_by = %q, want id", got)
-	}
-	if got := query.Get("sort"); got != "desc" {
-		t.Errorf("sort = %q, want desc", got)
-	}
-}
-
-// TestListStatus_Ordering verifies that ListStatus forwards order_by and sort
-// to the Geo statuses endpoint.
-func TestListStatus_Ordering(t *testing.T) {
-	var query url.Values
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v4/geo_sites/status" {
-			query = r.URL.Query()
-			testutil.RespondJSON(w, http.StatusOK, `[`+geoSiteStatusJSON+`]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-
-	_, err := ListStatus(context.Background(), client, ListStatusInput{
-		OrderBy: "geo_node_id",
-		Sort:    "asc",
-	})
-	if err != nil {
-		t.Fatalf("ListStatus() error: %v", err)
-	}
-	if got := query.Get("order_by"); got != "geo_node_id" {
-		t.Errorf("order_by = %q, want geo_node_id", got)
-	}
-	if got := query.Get("sort"); got != "asc" {
-		t.Errorf("sort = %q, want asc", got)
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Full field mirror vs client-go (1:1 audit R-OUTPUT)
 // ---------------------------------------------------------------------------
 

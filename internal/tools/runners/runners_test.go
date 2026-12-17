@@ -1488,8 +1488,7 @@ func TestList_WithAllFilters(t *testing.T) {
 		if r.URL.Path == "/api/v4/runners" && r.Method == http.MethodGet {
 			assertRunnerQuery(t, r.URL.Query(), map[string]string{
 				"paused": "true", "tag_list": "docker,linux", "page": "2", "per_page": "5",
-				"scope": "shared", "order_by": "id", "sort": "desc",
-				"type": "project_type", "status": "online",
+				"scope": "shared", "type": "project_type", "status": "online",
 			})
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
 				testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "0", TotalPages: "0"})
@@ -1505,8 +1504,6 @@ func TestList_WithAllFilters(t *testing.T) {
 		Paused:  &paused,
 		TagList: []string{"docker", "linux"},
 		Scope:   "shared",
-		OrderBy: "id",
-		Sort:    "desc",
 		Page:    2, PerPage: 5,
 	})
 	if err != nil {
@@ -1786,8 +1783,7 @@ func TestListProject_AllFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/projects/42/runners" && r.Method == http.MethodGet {
 			assertRunnerQuery(t, r.URL.Query(), map[string]string{
-				"scope": "active", "paused": "false", "order_by": "id", "sort": "asc",
-				"type": "group_type", "status": "online", "tag_list": "docker,linux",
+				"scope": "active", "paused": "false", "type": "group_type", "status": "online", "tag_list": "docker,linux",
 			})
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
 				testutil.PaginationHeaders{Page: "1", PerPage: "5", Total: "0", TotalPages: "0"})
@@ -1804,8 +1800,6 @@ func TestListProject_AllFilters(t *testing.T) {
 		Paused:    &paused,
 		TagList:   []string{"docker", "linux"},
 		Scope:     "active",
-		OrderBy:   "id",
-		Sort:      "asc",
 		Page:      1, PerPage: 5,
 	})
 	if err != nil {
@@ -1897,7 +1891,7 @@ func TestListGroup_AllFilters(t *testing.T) {
 		if r.URL.Path == "/api/v4/groups/7/runners" && r.Method == http.MethodGet {
 			assertRunnerQuery(t, r.URL.Query(), map[string]string{
 				"type": "instance_type", "status": "offline", "tag_list": "ci,nightly",
-				"order_by": "id", "sort": "desc", "page": "1", "per_page": "5",
+				"page": "1", "per_page": "5",
 			})
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`,
 				testutil.PaginationHeaders{Page: "1", PerPage: "5", Total: "0", TotalPages: "0"})
@@ -1911,8 +1905,6 @@ func TestListGroup_AllFilters(t *testing.T) {
 		Type:    "instance_type",
 		Status:  "offline",
 		TagList: []string{"ci", "nightly"},
-		OrderBy: "id",
-		Sort:    "desc",
 		Page:    1, PerPage: 5,
 	})
 	if err != nil {

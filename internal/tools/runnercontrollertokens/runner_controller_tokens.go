@@ -76,8 +76,6 @@ func toOutput(t *gl.RunnerControllerToken) Output {
 type ListInput struct {
 	ControllerID int64 `json:"controller_id" jsonschema:"Runner controller ID,required"`
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order the result set by (e.g. id, created_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort order: asc or desc"`
 }
 
 // List retrieves all tokens for a runner controller (admin only).
@@ -91,12 +89,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gl.ListRunnerControllerTokensOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	tokens, resp, err := client.GL().RunnerControllerTokens.ListRunnerControllerTokens(input.ControllerID, opts, gl.WithContext(ctx))
 	if err != nil {

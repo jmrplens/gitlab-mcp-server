@@ -81,8 +81,6 @@ func toDetailsOutput(rc *gl.RunnerControllerDetails) DetailsOutput {
 // ListInput defines parameters for listing runner controllers.
 type ListInput struct {
 	toolutil.PaginationInput
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order the result set by (e.g. id, created_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort order: asc or desc"`
 }
 
 // List retrieves all runner controllers (admin only).
@@ -93,12 +91,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gl.ListRunnerControllersOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	controllers, resp, err := client.GL().RunnerControllers.ListRunnerControllers(opts, gl.WithContext(ctx))
 	if err != nil {

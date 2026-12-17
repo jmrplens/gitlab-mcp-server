@@ -31,8 +31,6 @@ const (
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"        jsonschema:"Project ID or URL-encoded path,required"`
 	Scope     string               `json:"scope,omitempty"   jsonschema:"Filter by scope: active or inactive"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -151,12 +149,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gitlab.ListPipelineSchedulesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Scope != "" {
 		scope := gitlab.PipelineScheduleScopeValue(input.Scope)
 		opts.Scope = &scope
@@ -606,7 +598,6 @@ func DeleteVariable(ctx context.Context, client *gitlabclient.Client, input Dele
 type ListTriggeredPipelinesInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"  jsonschema:"Project ID or URL-encoded path,required"`
 	ScheduleID int                  `json:"schedule_id" jsonschema:"Pipeline schedule ID,required"`
-	OrderBy    string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
 	Sort       string               `json:"sort,omitempty"     jsonschema:"Sort direction for triggered pipelines: asc or desc (default asc)"`
 	toolutil.PaginationInput
 }
@@ -647,9 +638,6 @@ func ListTriggeredPipelines(ctx context.Context, client *gitlabclient.Client, in
 
 	opts := &gitlab.ListPipelinesTriggeredByScheduleOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}

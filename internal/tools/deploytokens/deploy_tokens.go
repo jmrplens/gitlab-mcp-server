@@ -74,16 +74,12 @@ type ListAllInput struct{}
 // ListProjectInput represents parameters for listing project deploy tokens.
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
 // ListGroupInput represents parameters for listing group deploy tokens.
 type ListGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -144,16 +140,12 @@ func ListAll(ctx context.Context, client *gitlabclient.Client, _ ListAllInput) (
 	return buildListOutput(tokens, resp), nil
 }
 
-// applyListOrder copies offset pagination plus order_by/sort onto
-// gl.ListOptions. GitLab pages both deploy token lists by offset alone.
-func applyListOrder(opts *gl.ListOptions, page toolutil.PaginationInput, orderBy, sort string) {
+// applyListPage copies offset pagination onto gl.ListOptions. GitLab pages
+// both deploy token lists by offset alone, and neither route declares
+// order_by or sort (lib/api/deploy_tokens.rb at v19.6.1-ee), so the lists
+// offer no ordering (issue 1670).
+func applyListPage(opts *gl.ListOptions, page toolutil.PaginationInput) {
 	toolutil.ApplyListOptions(opts, page, toolutil.KeysetPaginationInput{})
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
 }
 
 // buildListOutput assembles the paginated ListOutput from raw API tokens and response.
@@ -172,7 +164,7 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	}
 
 	opts := &gl.ListProjectDeployTokensOptions{}
-	applyListOrder(&opts.ListOptions, input.PaginationInput, input.OrderBy, input.Sort)
+	applyListPage(&opts.ListOptions, input.PaginationInput)
 
 	tokens, resp, err := client.GL().DeployTokens.ListProjectDeployTokens(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -190,7 +182,7 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	}
 
 	opts := &gl.ListGroupDeployTokensOptions{}
-	applyListOrder(&opts.ListOptions, input.PaginationInput, input.OrderBy, input.Sort)
+	applyListPage(&opts.ListOptions, input.PaginationInput)
 
 	tokens, resp, err := client.GL().DeployTokens.ListGroupDeployTokens(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {

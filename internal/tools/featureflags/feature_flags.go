@@ -134,8 +134,6 @@ type UpdateStrategyInput struct {
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Scope     string               `json:"scope,omitempty" jsonschema:"Filter by scope (enabled or disabled)"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. name, created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -182,12 +180,6 @@ func ListFeatureFlags(ctx context.Context, client *gitlabclient.Client, input Li
 	}
 	opts := &gl.ListProjectFeatureFlagOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Scope != "" {
 		opts.Scope = new(input.Scope)
 	}

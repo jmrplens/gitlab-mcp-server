@@ -24,14 +24,12 @@ const (
 
 // ---------- Input types ----------.
 
-// ListInput holds parameters for listing instance CI/CD variables. The OrderBy
-// and Sort fields mirror the order_by and sort of the SDK's
-// gl.ListInstanceVariablesOptions (its embedded gl.ListOptions); its
-// pagination and page_token are not offered, since GitLab pages this list by
-// offset alone.
+// ListInput holds parameters for listing instance CI/CD variables: the offset
+// page of the SDK's gl.ListInstanceVariablesOptions (its embedded
+// gl.ListOptions). Its pagination and page_token are not offered, since
+// GitLab pages this list by offset alone, and neither are order_by and sort,
+// which the route does not declare (issue 1670).
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column by which to order results"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -125,12 +123,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gl.ListInstanceVariablesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	vars, resp, err := client.GL().InstanceVariables.ListVariables(opts, gl.WithContext(ctx))

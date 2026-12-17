@@ -26,8 +26,6 @@ type ListInput struct {
 	Name      string               `json:"name,omitempty"   jsonschema:"Filter by exact environment name"`
 	Search    string               `json:"search,omitempty" jsonschema:"Search environments by name (fuzzy)"`
 	States    string               `json:"states,omitempty" jsonschema:"Filter by state: available, stopping, stopped"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, name)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort order: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -165,12 +163,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	opts := &gl.ListEnvironmentsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}

@@ -17,16 +17,15 @@ import (
 // List.
 
 // ListInput contains parameters for listing project templates of a given type.
-// It mirrors gl.ListProjectTemplatesOptions (id, type) and the order_by and
-// sort of the embedded gl.ListOptions, with offset pagination. Its keyset
-// fields are not offered, since GitLab pages this list by offset alone.
+// It mirrors gl.ListProjectTemplatesOptions (id, type), with offset
+// pagination. Its keyset fields are not offered, since GitLab pages this list
+// by offset alone, and neither are the order_by and sort of the embedded
+// gl.ListOptions, which the route does not declare (issue 1670).
 type ListInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	TemplateType string               `json:"template_type" jsonschema:"Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests,required"`
 	ID           int64                `json:"id,omitempty" jsonschema:"Filter to a single template by numeric id (maps to gl.ListProjectTemplatesOptions.ID)"`
 	Type         string               `json:"type,omitempty" jsonschema:"Optional secondary template type filter passed as the 'type' query parameter (maps to gl.ListProjectTemplatesOptions.Type)"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Column by which to order results"`
-	Sort         string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -62,12 +61,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Type: optStr(input.Type),
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	// client-go places template_type into the path as given, so it is
 	// escaped here as the one segment the route gives it.
 	templates, resp, err := client.GL().ProjectTemplates.ListTemplates(

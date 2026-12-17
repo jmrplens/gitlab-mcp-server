@@ -83,17 +83,6 @@ type InstanceListOutput struct {
 // Converters
 // ---------------------------------------------------------------------------.
 
-// applyOrdering copies the supplied order_by and sort values onto a
-// gl.ListOptions, leaving each field untouched when its input is empty.
-func applyOrdering(opts *gl.ListOptions, orderBy, sort string) {
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // timeStr formats optional deploy-key timestamps as RFC3339 strings.
 func timeStr(t *time.Time) string {
 	if t == nil {
@@ -206,8 +195,6 @@ func toInstanceOutput(k *gl.InstanceDeployKey) InstanceOutput {
 // ListProjectInput represents parameters for listing project deploy keys.
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, title, created_at)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -248,9 +235,7 @@ type EnableInput struct {
 
 // ListAllInput represents parameters for listing all instance-level deploy keys.
 type ListAllInput struct {
-	Public  *bool  `json:"public,omitempty"   jsonschema:"Filter by public keys"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, title, created_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+	Public *bool `json:"public,omitempty"   jsonschema:"Filter by public keys"`
 	toolutil.PaginationInput
 }
 
@@ -263,9 +248,7 @@ type AddInstanceInput struct {
 
 // ListUserProjectInput represents parameters for listing a user's project deploy keys.
 type ListUserProjectInput struct {
-	UserID  toolutil.StringOrInt `json:"user_id"            jsonschema:"User ID or username,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, title, created_at)"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+	UserID toolutil.StringOrInt `json:"user_id"            jsonschema:"User ID or username,required"`
 	toolutil.PaginationInput
 }
 
@@ -281,7 +264,6 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 
 	opts := &gl.ListProjectDeployKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrdering(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	keys, resp, err := client.GL().DeployKeys.ListProjectDeployKeys(string(input.ProjectID), opts, gl.WithContext(ctx))
@@ -432,7 +414,6 @@ func Enable(ctx context.Context, client *gitlabclient.Client, input EnableInput)
 func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (InstanceListOutput, error) {
 	opts := &gl.ListInstanceDeployKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrdering(&opts.ListOptions, input.OrderBy, input.Sort)
 	if input.Public != nil {
 		opts.Public = input.Public
 	}
@@ -487,7 +468,6 @@ func ListUserProject(ctx context.Context, client *gitlabclient.Client, input Lis
 
 	opts := &gl.ListUserProjectDeployKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrdering(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	keys, resp, err := client.GL().DeployKeys.ListUserProjectDeployKeys(string(input.UserID), opts, gl.WithContext(ctx))

@@ -61,19 +61,17 @@ func TestList_Success(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies that List propagates the order_by, sort and
-// per_page query parameters to the GitLab API.
-// The mock GitLab API at /api/v4/projects/1/freeze_periods (GET) inspects the
-// query string and responds with HTTP OK.
-// It asserts each supplied parameter appears in the outgoing request.
-func TestList_Ordering(t *testing.T) {
+// TestList_SendsNoOrdering verifies that List sends neither order_by nor
+// sort, which its route does not declare, so the input offers neither (issue
+// 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" {
-			t.Errorf("order_by = %q, want id", q.Get("order_by"))
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("sort = %q, want desc", q.Get("sort"))
+		if got := q.Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		if q.Get("per_page") != "50" {
 			t.Errorf("per_page = %q, want 50", q.Get("per_page"))
@@ -85,8 +83,6 @@ func TestList_Ordering(t *testing.T) {
 
 	_, err := List(t.Context(), client, ListInput{
 		ProjectID: "1",
-		OrderBy:   "id",
-		Sort:      "desc",
 		PerPage:   50,
 	})
 	if err != nil {

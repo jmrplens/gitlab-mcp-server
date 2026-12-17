@@ -319,14 +319,14 @@ func TestToOutput_NilUser(t *testing.T) {
 	}
 }
 
-// TestList_PaginationAndSort verifies that List forwards ordering (order_by,
-// sort) and offset pagination (page, per_page) to the enterprise_users query
-// string.
-func TestList_PaginationAndSort(t *testing.T) {
+// TestList_Pagination_SendsNoOrdering verifies that List forwards offset
+// pagination (page, per_page) to the enterprise_users query string and sends
+// neither order_by nor sort, which the route does not declare (issue 1670).
+func TestList_Pagination_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/42/enterprise_users" {
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "desc")
+			testutil.AssertQueryParam(t, r, "order_by", "")
+			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.AssertQueryParam(t, r, "page", "3")
 			testutil.AssertQueryParam(t, r, "per_page", "50")
 			testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"username":"alice"}]`)
@@ -337,8 +337,6 @@ func TestList_PaginationAndSort(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		GroupID: toolutil.StringOrInt("42"),
-		OrderBy: "id",
-		Sort:    "desc",
 		Page:    3,
 		PerPage: 50,
 	})

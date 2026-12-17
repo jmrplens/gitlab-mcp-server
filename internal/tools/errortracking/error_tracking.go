@@ -127,13 +127,12 @@ func CreateSettings(ctx context.Context, client *gitlabclient.Client, input Crea
 // ListClientKeys.
 
 // ListClientKeysInput contains parameters for listing error tracking client keys.
-// It supports offset pagination and the order_by and sort of the embedded
-// gl.ListOptions; its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// It supports the offset pagination of the embedded gl.ListOptions; its
+// keyset fields are not offered, since GitLab pages this list by offset
+// alone, and neither are order_by and sort, which the route does not declare
+// (issue 1670).
 type ListClientKeysInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -157,12 +156,6 @@ type ListClientKeysOutput struct {
 func ListClientKeys(ctx context.Context, client *gitlabclient.Client, input ListClientKeysInput) (ListClientKeysOutput, error) {
 	opts := &gl.ListClientKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	keys, resp, err := client.GL().ErrorTracking.ListClientKeys(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return ListClientKeysOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_error_tracking_client_keys", err, http.StatusForbidden,

@@ -270,8 +270,6 @@ type runnerListRequest struct {
 	Paused  *bool    `json:"paused,omitempty"`
 	TagList []string `json:"tag_list,omitempty"`
 	Scope   string   `json:"scope,omitempty"`
-	OrderBy string   `json:"order_by,omitempty"`
-	Sort    string   `json:"sort,omitempty"`
 	toolutil.PaginationInput
 }
 
@@ -335,18 +333,14 @@ func buildGroupRunnersOptions(req runnerListRequest) *gl.ListGroupsRunnersOption
 	return opts
 }
 
-// applyRunnerListOptions wires order_by/sort plus offset pagination onto the
-// embedded gl.ListOptions shared by every runner list endpoint, all of which
-// GitLab pages by offset alone.
+// applyRunnerListOptions wires offset pagination onto the embedded
+// gl.ListOptions shared by every runner list endpoint, all of which GitLab
+// pages by offset alone. None of the four routes declares order_by or sort,
+// and apply_filter in lib/api/ci/runners.rb (v19.6.1-ee) reads neither, so
+// the listings offer no ordering (issue 1670).
 func applyRunnerListOptions(opts *gl.ListOptions, req runnerListRequest) {
 	if opts == nil {
 		return
-	}
-	if req.OrderBy != "" {
-		opts.OrderBy = req.OrderBy
-	}
-	if req.Sort != "" {
-		opts.Sort = req.Sort
 	}
 	toolutil.ApplyListOptions(opts, req.PaginationInput, toolutil.KeysetPaginationInput{})
 }
@@ -405,8 +399,6 @@ type ListInput struct {
 	Paused  *bool    `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead"`
-	OrderBy string   `json:"order_by,omitempty" jsonschema:"Field to order results by, e.g. id"`
-	Sort    string   `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -622,8 +614,6 @@ type ListProjectInput struct {
 	Paused    *bool                `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList   []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope     string               `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Field to order results by, e.g. id"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -633,8 +623,7 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 		"verify the project exists with project.get - use namespace/project path or numeric ID",
 		runnerListRequest{
 			Type: input.Type, Status: input.Status, Paused: input.Paused, TagList: input.TagList,
-			Scope: input.Scope, OrderBy: input.OrderBy, Sort: input.Sort,
-			PaginationInput: input.PaginationInput,
+			Scope: input.Scope, PaginationInput: input.PaginationInput,
 		},
 		func(scopeID string, req runnerListRequest, opts ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error) {
 			return client.GL().Runners.ListProjectRunners(scopeID, buildProjectRunnersOptions(req), opts...)
@@ -726,8 +715,6 @@ type ListGroupInput struct {
 	Type    string               `json:"type,omitempty"     jsonschema:"Runner type filter: instance_type, group_type, project_type"`
 	Status  string               `json:"status,omitempty"   jsonschema:"Runner status filter: online, offline, stale, never_contacted"`
 	TagList []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Field to order results by, e.g. id"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -737,7 +724,6 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 		"verify the group exists with group.get - use group full_path or numeric ID",
 		runnerListRequest{
 			Type: input.Type, Status: input.Status, TagList: input.TagList,
-			OrderBy: input.OrderBy, Sort: input.Sort,
 			PaginationInput: input.PaginationInput,
 		},
 		func(scopeID string, req runnerListRequest, opts ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error) {
@@ -1054,8 +1040,6 @@ type ListAllInput struct {
 	Paused  *bool    `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: specific, shared, active, paused, online, or offline. Prefer type and status instead"`
-	OrderBy string   `json:"order_by,omitempty" jsonschema:"Field to order results by, e.g. id"`
-	Sort    string   `json:"sort,omitempty"     jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 

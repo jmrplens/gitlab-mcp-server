@@ -19,11 +19,10 @@ import (
 
 // ListInput is the input for listing applications. It mirrors
 // gl.ListApplicationsOptions, which embeds gl.ListOptions, exposing its offset
-// pagination plus order_by/sort; its keyset fields are not offered, since
-// GitLab pages this list by offset alone.
+// pagination alone: its keyset fields are not offered, since GitLab pages this
+// list by offset, and neither are order_by and sort, which the route does not
+// declare (issue 1670).
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Name of the column by which to order results"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort order (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -62,12 +61,6 @@ type ListOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListApplicationsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 
 	apps, resp, err := client.GL().Applications.ListApplications(opts, gl.WithContext(ctx))
 	if err != nil {

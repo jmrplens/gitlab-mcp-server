@@ -339,43 +339,6 @@ func TestListClientKeys_WithPagination(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ListClientKeys — keyset pagination branch (order_by/sort/page_token/pagination)
-// ---------------------------------------------------------------------------.
-
-// TestListClientKeys_WithOrdering verifies that ListClientKeys forwards the
-// ordering parameters (order_by, sort) onto the underlying gl.ListOptions and
-// through to the GitLab API query string.
-// The mock GitLab API at /api/v4/projects/1/error_tracking/client_keys (GET) responds with HTTP OK.
-// It asserts each ordering query parameter is forwarded exactly as supplied.
-func TestListClientKeys_WithOrdering(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/projects/1/error_tracking/client_keys" && r.Method == http.MethodGet {
-			q := r.URL.Query()
-			if got := q.Get("order_by"); got != "id" {
-				t.Errorf("order_by query = %q, want id", got)
-			}
-			if got := q.Get("sort"); got != "asc" {
-				t.Errorf("sort query = %q, want asc", got)
-			}
-			testutil.RespondJSON(w, http.StatusOK, `[`+covKeyJSON+`]`)
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	out, err := ListClientKeys(t.Context(), client, ListClientKeysInput{
-		ProjectID: "1",
-		OrderBy:   "id",
-		Sort:      "asc",
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(out.Keys) != 1 {
-		t.Fatalf("expected 1 key, got %d", len(out.Keys))
-	}
-}
-
-// ---------------------------------------------------------------------------
 // The Markdown formatters are asserted whole in markdown_test.go.
 
 // ---------------------------------------------------------------------------

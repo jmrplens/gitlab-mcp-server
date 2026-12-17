@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -750,30 +749,6 @@ func TestListInboundAllowlist_WithPagination(t *testing.T) {
 	}
 }
 
-// TestListInboundAllowlist_Ordering verifies ListInboundAllowlist forwards the
-// order_by/sort query parameters to the API.
-func TestListInboundAllowlist_Ordering(t *testing.T) {
-	var gotQuery url.Values
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.Query()
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
-	_, err := ListInboundAllowlist(context.Background(), client, ListInboundAllowlistInput{
-		ProjectID: "42",
-		OrderBy:   "id",
-		Sort:      "desc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if got := gotQuery.Get("order_by"); got != "id" {
-		t.Errorf("order_by = %q, want id", got)
-	}
-	if got := gotQuery.Get("sort"); got != "desc" {
-		t.Errorf("sort = %q, want desc", got)
-	}
-}
-
 // TestListInboundAllowlist_Empty checks that an allowlist with nothing on it
 // is published as an empty array rather than as null. A length of zero cannot
 // tell those apart, and the difference reaches the caller: a model reading
@@ -860,30 +835,6 @@ func TestListGroupAllowlist_WithPagination(t *testing.T) {
 	}
 	if out.Pagination.NextPage != 2 {
 		t.Errorf("NextPage = %d, want 2", out.Pagination.NextPage)
-	}
-}
-
-// TestListGroupAllowlist_Ordering verifies ListGroupAllowlist forwards the
-// order_by/sort query parameters to the API.
-func TestListGroupAllowlist_Ordering(t *testing.T) {
-	var gotQuery url.Values
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.Query()
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
-	_, err := ListGroupAllowlist(context.Background(), client, ListGroupAllowlistInput{
-		ProjectID: "42",
-		OrderBy:   "id",
-		Sort:      "asc",
-	})
-	if err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	if got := gotQuery.Get("order_by"); got != "id" {
-		t.Errorf("order_by = %q, want id", got)
-	}
-	if got := gotQuery.Get("sort"); got != "asc" {
-		t.Errorf("sort = %q, want asc", got)
 	}
 }
 

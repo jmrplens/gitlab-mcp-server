@@ -348,15 +348,14 @@ func TestListUserLists_WithSearch(t *testing.T) {
 	}
 }
 
-// TestListUserLists_Ordering verifies that ListUserLists forwards order_by,
-// sort and offset pagination parameters to the GitLab API query string.
-func TestListUserLists_Ordering(t *testing.T) {
+// TestListUserLists_SendsNoOrdering verifies that ListUserLists sends
+// neither order_by nor sort, which its route does not declare, so the input
+// offers neither (issue 1670).
+func TestListUserLists_SendsNoOrdering(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/projects/42/feature_flags_user_lists", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		for key, want := range map[string]string{
-			"order_by": "updated_at",
-			"sort":     "desc",
 			"per_page": "50",
 		} {
 			t.Run(key, func(t *testing.T) {
@@ -371,8 +370,6 @@ func TestListUserLists_Ordering(t *testing.T) {
 
 	out, err := ListUserLists(context.Background(), client, ListInput{
 		ProjectID: "42",
-		OrderBy:   "updated_at",
-		Sort:      "desc",
 		PerPage:   50,
 	})
 	if err != nil {

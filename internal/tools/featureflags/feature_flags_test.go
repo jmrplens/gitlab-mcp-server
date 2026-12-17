@@ -97,16 +97,16 @@ func TestListFeatureFlags_Success(t *testing.T) {
 	}
 }
 
-// TestListFeatureFlags_OrderingAndKeyset verifies that ListFeatureFlags forwards
-// order_by and sort as query parameters, and that top-level flag scopes are
-// surfaced on the output (including a null scope entry that must be skipped).
-// It asserts the request query string and the mapped Output.Scopes.
-func TestListFeatureFlags_Ordering(t *testing.T) {
+// TestListFeatureFlags_SendsNoOrdering verifies that ListFeatureFlags sends
+// neither order_by nor sort, which its route does not declare (issue 1670),
+// and that top-level flag scopes are mapped onto the output with a null
+// scope skipped.
+func TestListFeatureFlags_SendsNoOrdering(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/projects/1/feature_flags", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "name" || q.Get("sort") != "asc" {
-			t.Errorf("order_by/sort = %q/%q, want name/asc", q.Get("order_by"), q.Get("sort"))
+		if q.Get("order_by") != "" || q.Get("sort") != "" {
+			t.Errorf("order_by/sort = %q/%q, want neither: the route declares no ordering", q.Get("order_by"), q.Get("sort"))
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[`+scopedFeatureFlagJSON+`]`, testutil.PaginationHeaders{
 			Page: "1", NextPage: "", TotalPages: "1", PerPage: "20", Total: "1",
@@ -116,8 +116,6 @@ func TestListFeatureFlags_Ordering(t *testing.T) {
 
 	out, err := ListFeatureFlags(context.Background(), client, ListInput{
 		ProjectID: "1",
-		OrderBy:   "name",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

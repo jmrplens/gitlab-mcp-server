@@ -465,34 +465,6 @@ func TestList_WithPagination(t *testing.T) {
 	}
 }
 
-// TestList_WithSort verifies that List forwards order_by/sort to the GitLab
-// API. The mock GitLab API at /api/v4/applications (GET) asserts each query
-// value and responds with HTTP OK.
-func TestList_WithSort(t *testing.T) {
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/v4/applications" && r.Method == http.MethodGet {
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "desc")
-			testutil.RespondJSON(w, http.StatusOK, `[
-				{"id": 7, "application_id": "app-7", "application_name": "Keyset", "secret": "s", "callback_url": "http://cb", "confidential": false, "scopes": ["api"]}
-			]`)
-			return
-		}
-		http.NotFound(w, r)
-	})
-	client := testutil.NewTestClient(t, handler)
-	out, err := List(t.Context(), client, ListInput{
-		OrderBy: "id",
-		Sort:    "desc",
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(out.Applications) != 1 {
-		t.Fatalf("expected 1 app, got %d", len(out.Applications))
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Create — with confidential flag
 // ---------------------------------------------------------------------------.
