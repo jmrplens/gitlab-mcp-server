@@ -282,6 +282,98 @@ type MergeRequestOutput struct {
 	}
 }
 
+// TestPublishedTypes_ASharedShapeEmbeddingAnother_NamesTheInnerShapeOnEveryPath
+// verifies that a shared shape embedded inside another shared shape is named
+// as an embed however the domain package reaches it.
+//
+// A shared shape is flattened within its own package, which promotes the
+// fields of what it embeds and used to drop their names: a domain type
+// declared as toolutil.CompositeOutput, or embedding it, named no
+// toolutil.BaseOutput, while a type embedding toolutil.BaseOutput directly
+// did, so the type grain recorded a site for the inner shape on one path
+// only. An unexported embed stands for the exported shapes it embeds, the
+// hints type stays out, and a field typed with the alias keeps the shape it
+// is declared as now that the shape's embeds make the walk flatten it again.
+func TestPublishedTypes_ASharedShapeEmbeddingAnother_NamesTheInnerShapeOnEveryPath(t *testing.T) {
+	root := writePackage(t, "sample", `package sample
+
+import "example.com/toolutil"
+
+type AliasOutput = toolutil.CompositeOutput
+
+type WrapOutput struct {
+	toolutil.CompositeOutput
+	Kind string `+"`json:\"kind\"`"+`
+}
+
+type DirectOutput struct {
+	toolutil.BaseOutput
+	Kind string `+"`json:\"kind\"`"+`
+}
+
+type HolderOutput struct {
+	Item AliasOutput `+"`json:\"item\"`"+`
+}
+`)
+	writeShared(t, root, `package toolutil
+
+type HintableOutput struct {
+	NextSteps []string `+"`json:\"next_steps,omitempty\"`"+`
+}
+
+type BaseOutput struct {
+	ID int64 `+"`json:\"id\"`"+`
+}
+
+type StampOutput struct {
+	Stamp string `+"`json:\"stamp\"`"+`
+}
+
+type stamped struct {
+	StampOutput
+}
+
+type CompositeOutput struct {
+	HintableOutput
+	BaseOutput
+	stamped
+	Name string `+"`json:\"name\"`"+`
+}
+`)
+
+	types := publishedTypes(root)
+
+	byName := make(map[string]publishedType, len(types))
+	for _, published := range types {
+		byName[published.Name] = published
+	}
+	inner := []string{"toolutil.BaseOutput", "toolutil.StampOutput"}
+	for _, tc := range []struct {
+		name string
+		want []string
+	}{
+		{name: "AliasOutput", want: inner},
+		{name: "WrapOutput", want: append([]string{"toolutil.CompositeOutput"}, inner...)},
+		{name: "DirectOutput", want: []string{"toolutil.BaseOutput"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := byName[tc.name]
+			if !ok {
+				t.Fatalf("publishedTypes() published no %s: %+v", tc.name, types)
+			}
+			if !reflect.DeepEqual(got.Embeds, tc.want) {
+				t.Errorf("%s.Embeds = %v, want %v", tc.name, got.Embeds, tc.want)
+			}
+		})
+	}
+	t.Run("HolderOutput", func(t *testing.T) {
+		want := nestedType{Name: "AliasOutput", Fields: []string{"id", "name", "stamp"}, Shapes: []string{"toolutil.CompositeOutput"}}
+		if got := byName["HolderOutput"].Nested["item"]; !reflect.DeepEqual(got, want) {
+			t.Errorf("HolderOutput.Nested[item] = %+v, want %+v", got, want)
+		}
+	})
+}
+
 // TestPublishedTypes_TwoPackages_AreOrderedByPackageThenType verifies the
 // order the walk publishes its types in.
 //

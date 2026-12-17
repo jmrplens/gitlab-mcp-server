@@ -553,6 +553,13 @@ func sharedShapes(dir, prefix string) (shapes map[string]declaredStruct, nested 
 		}
 		whole := flatten(candidate, byName, parsed.scalars, map[string]bool{})
 		whole.Name = key
+		// The flattened shape keeps the shapes it embeds, under the names a
+		// domain package reads them by, since flattening promotes their fields
+		// and drops their names: without them a domain type declared as a
+		// shape that embeds another, or embedding one, recorded no site for
+		// the inner shape, while a type embedding that inner shape directly
+		// did (see [embeddedStructs]).
+		whole.Embeds = sharedEmbeds(candidate, byName, prefix, map[string]bool{})
 		for tag, typeName := range whole.FieldTypes {
 			if localStruct(typeName) {
 				whole.FieldTypes[tag] = prefix + typeName
@@ -587,6 +594,38 @@ func sharedShapes(dir, prefix string) (shapes map[string]declaredStruct, nested 
 		}
 	}
 	return shapes, nested
+}
+
+// sharedEmbeds names the exported structs a shared shape embeds, in source
+// order and keyed under prefix, the way a domain package names them. An
+// unexported embed is no shape another package can name, so the exported
+// structs it embeds stand in its place, and an embed the package does not
+// declare as a struct, the hints type among them, is left out, as
+// [embeddedStructs] leaves it out. The embeds of an exported embed are not
+// listed, since its own shape lists them.
+func sharedEmbeds(candidate declaredStruct, byName map[string]declaredStruct, prefix string, walking map[string]bool) []string {
+	if walking[candidate.Name] {
+		return nil
+	}
+	walking[candidate.Name] = true
+	defer delete(walking, candidate.Name)
+	var out []string
+	for _, name := range candidate.Embeds {
+		embedded, ok := byName[name]
+		if !ok {
+			continue
+		}
+		found := []string{prefix + name}
+		if !ast.IsExported(name) {
+			found = sharedEmbeds(embedded, byName, prefix, walking)
+		}
+		for _, key := range found {
+			if !slices.Contains(out, key) {
+				out = append(out, key)
+			}
+		}
+	}
+	return out
 }
 
 // declaredStruct is one struct as parsed, before the top-level output types
@@ -628,9 +667,14 @@ func flatten(candidate declaredStruct, byName map[string]declaredStruct, scalars
 	walking[candidate.Name] = true
 	defer delete(walking, candidate.Name)
 
+	// The shapes a resolved type stands for are carried, since a shared shape
+	// keeps the names of what it embeds (see [sharedEmbeds]) and so reaches
+	// this walk again from a domain package, where a nested type is named by
+	// them (see [nestedTypes]).
 	whole := declaredStruct{
 		Name: candidate.Name, Fields: slices.Clone(candidate.Fields),
 		FieldTypes: maps.Clone(candidate.FieldTypes), FieldShapes: map[string]goShape{},
+		Shapes: candidate.Shapes,
 	}
 	maps.Copy(whole.FieldShapes, candidate.FieldShapes)
 	seen := make(map[string]bool, len(whole.Fields))
