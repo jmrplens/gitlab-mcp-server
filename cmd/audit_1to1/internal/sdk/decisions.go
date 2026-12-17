@@ -127,20 +127,26 @@ func staleAwaitingPinDeclarations(declaredBy map[string]declaration, fields map[
 		}
 		field, ok := fields[name]
 		if !ok {
-			stale = append(stale, "service "+name+" (declared AWAITING_SCHEMA_PIN with no field to wait for)")
+			stale = append(stale, staleService(name, "declared AWAITING_SCHEMA_PIN with no field to wait for"))
 			continue
 		}
 		if served(field) {
-			stale = append(stale, "service "+name+" (the pinned gitlab.com schema now serves "+field+")")
+			stale = append(stale, staleService(name, "the pinned gitlab.com schema now serves "+field))
 		}
 	}
 	for name := range fields {
 		if declaredBy[name].Category != awaitingSchemaPin {
-			stale = append(stale, "service "+name+" (waits for a field and is not declared AWAITING_SCHEMA_PIN)")
+			stale = append(stale, staleService(name, "waits for a field and is not declared AWAITING_SCHEMA_PIN"))
 		}
 	}
 	sort.Strings(stale)
 	return stale
+}
+
+// staleService words one stale service declaration the way the scope's
+// findings name it: the service, then why its declaration no longer holds.
+func staleService(name, reason string) string {
+	return "service " + name + " (" + reason + ")"
 }
 
 // schemaServes returns whether a schema declares the field given as
