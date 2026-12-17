@@ -2162,6 +2162,96 @@ func TestDiffPair_TheKeysetFieldsOfListOptions_AreLeftToRPAGE(t *testing.T) {
 	})
 }
 
+// TestDiffPair_TheOrderingFieldsOfListOptions_AreLeftToTheRouteScopes
+// verifies that R-INPUT asks nothing about the order_by and sort an SDK
+// struct reaches only through an embedded gl.ListOptions (issue 1670).
+// client-go embeds ListOptions in every list option struct, whether or not
+// the route declares either field, so whether an action offers them is
+// decided by the routes it sends: the required scope reports one offered that
+// no route declares, and R-PARAM one a route declares that is not offered.
+// A struct of client-go's that declares the field itself keeps it an R-INPUT
+// question, as does an embed of a ListOptions that is not client-go's, and a
+// per-field declaration the rule answers is reported stale.
+func TestDiffPair_TheOrderingFieldsOfListOptions_AreLeftToTheRouteScopes(t *testing.T) {
+	clientGo := types.NewPackage(shared.ClientGoPkgPath+"/v3", "v3")
+	other := types.NewPackage("example.com/other", "other")
+	listFields := makeStructWithTags(
+		taggedField{name: "Page", tag: `url:"page,omitempty" json:"page,omitempty"`, goType: tInt},
+		taggedField{name: "OrderBy", tag: `url:"order_by,omitempty" json:"order_by,omitempty"`, goType: tString},
+		taggedField{name: "Sort", tag: `url:"sort,omitempty" json:"sort,omitempty"`, goType: tString},
+	)
+	clientGoListOptions := namedStruct(clientGo, "ListOptions", listFields)
+	otherListOptions := namedStruct(other, "ListOptions", listFields)
+	embedding := func(embed *types.Named, own ...taggedField) *types.Struct {
+		vars := []*types.Var{types.NewField(token.NoPos, nil, "ListOptions", embed, true)}
+		tags := []string{`url:"" json:"-"`}
+		for _, f := range own {
+			vars = append(vars, types.NewField(token.NoPos, nil, f.name, f.goType, false))
+			tags = append(tags, f.tag)
+		}
+		return types.NewStruct(vars, tags)
+	}
+	ownOrderBy := taggedField{name: "OrderBy", tag: `url:"order_by,omitempty" json:"order_by,omitempty"`, goType: types.NewPointer(tString)}
+	input := makeStruct(structField{"Page", "page", tInt})
+	cases := []struct {
+		name     string
+		sdkType  *types.Struct
+		sdkNamed *types.Named
+		want     []string
+	}{
+		{name: "an embedded client-go ListOptions leaves both out", sdkType: embedding(clientGoListOptions), want: nil},
+		{name: "the struct's own order_by stays an R-INPUT question", sdkType: embedding(clientGoListOptions, ownOrderBy), want: []string{"order_by"}},
+		{name: "a ListOptions of another package is not client-go's", sdkType: embedding(otherListOptions), want: []string{"order_by", "sort"}},
+		{name: "a pair with ListOptions itself leaves both out", sdkType: listFields, sdkNamed: clientGoListOptions, want: nil},
+		{name: "a flat struct with the fields keeps them", sdkType: listFields, want: []string{"order_by", "sort"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newDiffRun().diffPair("fixturepkg", "input", structPair{
+				mcpName: "ListInput", mcpType: input,
+				sdkName: "v3.ListThingsOptions", sdkType: tc.sdkType, sdkNamed: tc.sdkNamed, sdkURLTags: true,
+			})
+			var tags []string
+			for _, field := range g.MissingFields {
+				tags = append(tags, field.Tag)
+			}
+			if !reflect.DeepEqual(tags, tc.want) {
+				t.Errorf("missing fields = %v, want %v", tags, tc.want)
+			}
+		})
+	}
+
+	t.Run("a per-field declaration the rule answers is stale", func(t *testing.T) {
+		declare(t, acceptedMissingInputs, "fixturepkg.ListInput.order_by", "ordering fixture")
+		run := newDiffRun()
+		run.diffPair("fixturepkg", "input", structPair{
+			mcpName: "ListInput", mcpType: input,
+			sdkName: "v3.ListThingsOptions", sdkType: embedding(clientGoListOptions), sdkURLTags: true,
+		})
+		stale := false
+		for _, entry := range run.staleDeclarations([]*declarationTable{acceptedMissingInputs}) {
+			stale = stale || entry.Key == "fixturepkg.ListInput.order_by"
+		}
+		if !stale {
+			t.Error("fixturepkg.ListInput.order_by not reported stale, want stale")
+		}
+	})
+
+	t.Run("an output pair is not an R-INPUT question", func(t *testing.T) {
+		g := newDiffRun().diffPair("fixturepkg", "output", structPair{
+			mcpName: "Output", mcpType: input,
+			sdkName: "v3.ListThingsOptions", sdkType: embedding(clientGoListOptions), sdkURLTags: true,
+		})
+		var tags []string
+		for _, field := range g.MissingFields {
+			tags = append(tags, field.Tag)
+		}
+		if want := []string{"order_by", "sort"}; !reflect.DeepEqual(tags, want) {
+			t.Errorf("missing fields = %v, want %v", tags, want)
+		}
+	})
+}
+
 // TestDisjointPhantomInput_TheOverlapEvidence_ComesFromTheSameInputStruct
 // verifies what the phantom rule accepts as evidence. A disjoint pairing is
 // dropped only because the SAME MCP input struct has another pairing that does
