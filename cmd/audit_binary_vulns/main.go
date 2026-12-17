@@ -83,6 +83,10 @@ func audit(ctx context.Context, cfg auditConfig) (report, error) {
 	if err != nil {
 		return report{}, err
 	}
+	release, err := readReleaseVersion(cfg.dir)
+	if err != nil {
+		return report{}, err
+	}
 	outDir, err := os.MkdirTemp("", toolName+"-")
 	if err != nil {
 		return report{}, err
@@ -101,5 +105,5 @@ func audit(ctx context.Context, cfg auditConfig) (report, error) {
 		}
 		scans = append(scans, scanned{binary: bin, result: result})
 	}
-	return judge(scans, cfg.declared), nil
+	return judge(scans, cfg.declared, release), nil
 }

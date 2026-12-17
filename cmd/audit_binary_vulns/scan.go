@@ -33,10 +33,33 @@ type scanResult struct {
 	dbModified string
 	goVersion  string
 	modules    int
-	findings   []finding
+	// main is the module the binary was built from, as its build information
+	// records it, or the zero value when the scan named none.
+	main     module
+	findings []finding
 	// summaries holds the one-line summary of every advisory the run printed,
 	// by id, which is how a finding is described without a second lookup.
 	summaries map[string]string
+	// ranges holds the SEMVER ranges every advisory the run printed gives for
+	// each module it names, by id and then by module path, which is how a
+	// finding against the main module is judged again at the version the
+	// release stamps.
+	ranges map[string]map[string][]osvRange
+}
+
+// module is one module a binary's build information names.
+type module struct {
+	Path    string `json:"path"`
+	Version string `json:"version"`
+}
+
+// osvAffected is one entry of an advisory's affected list, reduced to the
+// module it names and the version ranges it gives.
+type osvAffected struct {
+	Package struct {
+		Name string `json:"name"`
+	} `json:"package"`
+	Ranges []osvRange `json:"ranges"`
 }
 
 // scanMessage is one object of govulncheck's JSON stream, reduced to the
@@ -48,12 +71,15 @@ type scanMessage struct {
 		DBLastModified string `json:"db_last_modified"`
 	} `json:"config"`
 	SBOM *struct {
-		GoVersion string            `json:"go_version"`
-		Modules   []json.RawMessage `json:"modules"`
+		GoVersion string   `json:"go_version"`
+		Modules   []module `json:"modules"`
+		// Roots is the main module's path when the scan is of a binary.
+		Roots []string `json:"roots"`
 	} `json:"SBOM"`
 	OSV *struct {
-		ID      string `json:"id"`
-		Summary string `json:"summary"`
+		ID       string        `json:"id"`
+		Summary  string        `json:"summary"`
+		Affected []osvAffected `json:"affected"`
 	} `json:"osv"`
 	Finding *struct {
 		OSV          string `json:"osv"`
@@ -89,7 +115,7 @@ func scanBinary(ctx context.Context, db, path string) (scanResult, error) {
 // found nothing would otherwise look the same, and only one of them is a
 // binary somebody checked.
 func parseScan(r io.Reader) (scanResult, error) {
-	result := scanResult{summaries: map[string]string{}}
+	result := scanResult{summaries: map[string]string{}, ranges: map[string]map[string][]osvRange{}}
 	sawConfig, sawSBOM := false, false
 	decoder := json.NewDecoder(r)
 	for {
@@ -110,9 +136,11 @@ func parseScan(r io.Reader) (scanResult, error) {
 			sawSBOM = true
 			result.goVersion = msg.SBOM.GoVersion
 			result.modules = len(msg.SBOM.Modules)
+			result.main = mainModule(msg.SBOM.Roots, msg.SBOM.Modules)
 		}
 		if msg.OSV != nil {
 			result.summaries[msg.OSV.ID] = msg.OSV.Summary
+			result.ranges[msg.OSV.ID] = rangesByModule(msg.OSV.Affected)
 		}
 		if msg.Finding != nil {
 			f := finding{osv: msg.Finding.OSV, fixed: msg.Finding.FixedVersion}
