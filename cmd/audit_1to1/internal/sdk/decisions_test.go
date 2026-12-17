@@ -10,11 +10,13 @@
 package sdk
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 )
 
 // minReasonLength is the shortest a reason can be and still say why. It is a
@@ -30,7 +32,7 @@ const minReasonLength = 40
 // holds the request to the pinned SDK, and only from there.
 func TestDeclaredServices_Entries_CarryAKnownCategoryAndEvidence(t *testing.T) {
 	known := map[string]bool{
-		coveredGraphQL: true, supersededUpstream: true, unwrappedTracked: true,
+		coveredGraphQL: true, supersededUpstream: true, unwrappedTracked: true, awaitingSchemaPin: true,
 	}
 	for service, declared := range declaredServices {
 		t.Run(service, func(t *testing.T) {
@@ -67,6 +69,69 @@ func TestDeclaredServices_TheAccessor_ReturnsEveryDeclarationAsACopy(t *testing.
 	got["GeoNodes"] = ServiceDeclaration{Category: "written by a caller"}
 	if again := DeclaredServices(); again["GeoNodes"].Category != supersededUpstream {
 		t.Errorf("a caller's write reached the table: GeoNodes = %+v", again["GeoNodes"])
+	}
+}
+
+// TestStaleAwaitingPinDeclarations_Cases_NameEveryWayTheWaitStopsHolding
+// verifies an AWAITING_SCHEMA_PIN declaration goes stale when the pin serves
+// its field, that one with no field and a field with no such declaration are
+// both reported, and that a declaration still waiting is not.
+func TestStaleAwaitingPinDeclarations_Cases_NameEveryWayTheWaitStopsHolding(t *testing.T) {
+	declaredBy := map[string]declaration{
+		"Waiting":   {awaitingSchemaPin, "the pin lacks its field"},
+		"Arrived":   {awaitingSchemaPin, "the pin serves its field now"},
+		"Fieldless": {awaitingSchemaPin, "names no field"},
+		"Other":     {supersededUpstream, "another category entirely"},
+	}
+	fields := map[string]string{
+		"Waiting": "Organization.notYet",
+		"Arrived": "Organization.here",
+		"Other":   "Query.something",
+	}
+	served := func(field string) bool { return field == "Organization.here" }
+	want := []string{
+		"service Arrived (the pinned gitlab.com schema now serves Organization.here)",
+		"service Fieldless (declared AWAITING_SCHEMA_PIN with no field to wait for)",
+		"service Other (waits for a field and is not declared AWAITING_SCHEMA_PIN)",
+	}
+	if got := staleAwaitingPinDeclarations(declaredBy, fields, served); !slices.Equal(got, want) {
+		t.Errorf("staleAwaitingPinDeclarations = %v, want %v", got, want)
+	}
+}
+
+// TestAwaitingPinDeclarations_TheTable_WaitsOnTheCommittedPin verifies the
+// committed table holds against the committed gitlab.com pin: every
+// AWAITING_SCHEMA_PIN declaration names a field the pin does not serve yet.
+func TestAwaitingPinDeclarations_TheTable_WaitsOnTheCommittedPin(t *testing.T) {
+	schema, err := graphqlschema.Schema()
+	if err != nil {
+		t.Fatalf("load the pinned schema: %v", err)
+	}
+	if stale := staleAwaitingPinDeclarations(declaredServices, awaitingPinFields, schemaServes(schema)); len(stale) != 0 {
+		t.Errorf("stale AWAITING_SCHEMA_PIN declarations: %v", stale)
+	}
+}
+
+// TestSchemaServes_Fields_AreReadOffTheTypeTheyName verifies the predicate
+// finds a field the pin declares, and answers false for a field its type
+// lacks, a type the schema lacks and a name without a type.
+func TestSchemaServes_Fields_AreReadOffTheTypeTheyName(t *testing.T) {
+	schema, err := graphqlschema.Schema()
+	if err != nil {
+		t.Fatalf("load the pinned schema: %v", err)
+	}
+	served := schemaServes(schema)
+	for field, want := range map[string]bool{
+		"Query.project":           true,
+		"Query.noSuchField":       false,
+		"NoSuchType.project":      false,
+		"projectWithoutTypeOrDot": false,
+	} {
+		t.Run(field, func(t *testing.T) {
+			if got := served(field); got != want {
+				t.Errorf("schemaServes(%q) = %t, want %t", field, got, want)
+			}
+		})
 	}
 }
 

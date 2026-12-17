@@ -85,6 +85,87 @@ func TestJudgeRelease_SortsEveryRefusalByTheDeclarations(t *testing.T) {
 	}
 }
 
+// TestJudgeRelease_AnInlineDocument_IsAnsweredByItsOperationOnly verifies a
+// declaration of a document written inline answers the one whose operation
+// it names, leaves another inline document of the same package refused, and
+// is stale when no refused document holds that operation.
+func TestJudgeRelease_AnInlineDocument_IsAnsweredByItsOperationOnly(t *testing.T) {
+	schema := cmdutil.Must(graphqlschema.Load([]byte(narrowRelease)))
+	sdk := sdkRead{documents: []graphqldocs.Document{
+		document(graphqldocs.SDKImportPath, "", "query GetLater { later }"),
+		document(graphqldocs.SDKImportPath, "", "query GetOther { other }"),
+	}}
+	declarations := []releaseDeclaration{
+		{Package: graphqldocs.SDKImportPath, Document: "an inline document", Operation: "GetLater", Reason: "no action sends it"},
+		{Package: graphqldocs.SDKImportPath, Document: "an inline document", Operation: "GetGone", Reason: "an operation that is not there"},
+	}
+
+	verdict := judgeRelease(schema, nil, sdk, declarations)
+
+	if len(verdict.declared) != 1 || operationName(verdict.declared[0].Document.Text) != "GetLater" {
+		t.Errorf("declared = %+v, want the GetLater document alone", verdict.declared)
+	}
+	if len(verdict.refused) != 1 || operationName(verdict.refused[0].Document.Text) != "GetOther" {
+		t.Errorf("refused = %+v, want the GetOther document, which no declaration names", verdict.refused)
+	}
+	if len(verdict.stale) != 1 || verdict.stale[0].Operation != "GetGone" {
+		t.Errorf("stale = %+v, want the declaration of an operation no document holds", verdict.stale)
+	}
+}
+
+// TestReleaseDeclarations_Entries_NameTheirDocumentAndSayWhy verifies every
+// declaration of the committed table carries a reason, and that one of a
+// document written inline names its operation, without which it would answer
+// every inline document of its package.
+func TestReleaseDeclarations_Entries_NameTheirDocumentAndSayWhy(t *testing.T) {
+	for _, declared := range releaseDeclarations() {
+		t.Run(declared.Package+" "+declared.Document+" "+declared.Operation, func(t *testing.T) {
+			if strings.TrimSpace(declared.Reason) == "" {
+				t.Error("the declaration gives no reason")
+			}
+			if declared.Document == "an inline document" && declared.Operation == "" {
+				t.Error("the declaration of an inline document names no operation")
+			}
+		})
+	}
+}
+
+// TestDocumentLabel_Shapes_NameTheOperationOfAnInlineDocument verifies the
+// report names a declared document by its label, adds the operation of one
+// written inline, and falls back to the label when the text names none.
+func TestDocumentLabel_Shapes_NameTheOperationOfAnInlineDocument(t *testing.T) {
+	for _, testCase := range []struct {
+		name     string
+		document graphqldocs.Document
+		want     string
+	}{
+		{name: "a named document", document: document("fixture/ok", "accepted", "query Accepted { ok }"), want: "accepted"},
+		{name: "an inline operation", document: document("fixture/ok", "", "query GetLater { later }"), want: "an inline document (GetLater)"},
+		{name: "an anonymous inline query", document: document("fixture/ok", "", "query { ok }"), want: "an inline document"},
+		{name: "text that does not parse", document: document("fixture/ok", "", "query {"), want: "an inline document"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := documentLabel(testCase.document); got != testCase.want {
+				t.Errorf("documentLabel() = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestReportRelease_AStaleInlineDeclaration_NamesItsOperation verifies the
+// stale line of a declaration of an inline document says which operation it
+// waited for.
+func TestReportRelease_AStaleInlineDeclaration_NamesItsOperation(t *testing.T) {
+	verdict := releaseVerdict{stale: []releaseDeclaration{{Package: "fixture/sdk", Document: "an inline document", Operation: "GetGone"}}}
+	var out, errOut bytes.Buffer
+
+	reportRelease(verdict, fixtureReleaseSource, []string{"/repo"}, &out, &errOut)
+
+	if want := "the release declaration for fixture/sdk an inline document (GetGone) answers nothing"; !strings.Contains(errOut.String(), want) {
+		t.Errorf("the report does not contain %q:\n%s", want, errOut.String())
+	}
+}
+
 // TestJudgeRelease_EverythingAccepted_Passes verifies the clean pass, and that
 // a client-go module with no document to send refuses nothing rather than
 // reporting an audit of nothing.
@@ -144,7 +225,7 @@ func TestReportRelease_SaysWhatFailedAndWhatPassed(t *testing.T) {
 		{
 			name: "the summary", stream: out.String(),
 			want: "GitLab 19.5.0-ee accepts 1 of 3 document(s) of this repository and 2 of 2 of client-go's, and refuses 1 " +
-				"declared to need GitLab.com (gitLabDotComOnly); 1 types of GitLab 19.5.0-ee (883b289c40e), from the fixture",
+				"declared in cmd/audit_graphql_documents/release.go (gitLabDotComOnly); 1 types of GitLab 19.5.0-ee (883b289c40e), from the fixture",
 		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -163,6 +244,7 @@ func TestRun_TheReleasePass_FailsADocumentOnlyThePinAccepts(t *testing.T) {
 	stubRelease(t, "type Query {\n  vulnerability(id: VulnerabilityID!): Vulnerability\n}\n\n"+
 		"scalar VulnerabilityID\n\ntype Vulnerability {\n  id: ID!\n  title: String\n}\n")
 	stubSDK(t, func(string) ([]graphqldocs.Document, error) { return nil, nil })
+	stubReleaseTable(t, nil)
 
 	t.Run("a field only the pin has", func(t *testing.T) {
 		var out, errOut bytes.Buffer
@@ -184,8 +266,9 @@ func TestRun_TheReleasePass_FailsADocumentOnlyThePinAccepts(t *testing.T) {
 		if strings.Contains(errOut.String(), "refuses") {
 			t.Errorf("the release refused a document it has every field of:\n%s", errOut.String())
 		}
-		// The real table is empty from the 19.6 pin on, so nothing in it can
-		// be stale against a fixture, and the run passes on the document.
+		// The table is stubbed empty with the client-go documents, so nothing
+		// in it can be stale against a fixture, and the run passes on the
+		// document.
 		if status != 0 {
 			t.Errorf("exit status %d, want 0: the release accepts the document and no declaration is stale.\nstderr:\n%s", status, errOut.String())
 		}
@@ -223,8 +306,9 @@ var orbitSelfManagedMutations = map[string]string{
 }
 
 // TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_FollowTheInstanceClass
-// holds what the empty table says to the catalog: the 19.6 release schema
-// accepts the Orbit documents, which no longer need a declaration. Every
+// holds what the table, which declares no document of this repository, says
+// to the catalog: the 19.6 release schema accepts the Orbit documents, which
+// no longer need a declaration. Every
 // Orbit action but the three administrator writes is still declared
 // GitLabDotComOnly, because a schema carrying the fields is not an instance
 // serving the Knowledge Graph. The three are SelfManagedOnly, the instance
@@ -232,8 +316,10 @@ var orbitSelfManagedMutations = map[string]string{
 // carries each one's mutation, so the pass that accepts their documents is
 // the one that judges what such an instance is sent.
 func TestReleaseDeclarations_TheOrbitDocumentsTheReleaseAccepts_FollowTheInstanceClass(t *testing.T) {
-	if declared := releaseDeclarations(); len(declared) != 0 {
-		t.Errorf("releaseDeclarations() = %d entries, want none: the release pin accepts every document", len(declared))
+	for _, declared := range releaseDeclarations() {
+		if declared.Package != graphqldocs.SDKImportPath {
+			t.Errorf("releaseDeclarations() declares %s %s, want no document of this repository: the release pin accepts every one", declared.Package, declared.Document)
+		}
 	}
 	specs := orbit.ActionSpecs(nil)
 	if len(specs) == 0 {
@@ -302,6 +388,15 @@ func stubSDK(t *testing.T, read func(string) ([]graphqldocs.Document, error)) {
 	original := readSDKDocuments
 	readSDKDocuments = read
 	t.Cleanup(func() { readSDKDocuments = original })
+}
+
+// stubReleaseTable hands the release pass declarations of its own for one
+// test.
+func stubReleaseTable(t *testing.T, declarations []releaseDeclaration) {
+	t.Helper()
+	original := releaseTable
+	releaseTable = func() []releaseDeclaration { return declarations }
+	t.Cleanup(func() { releaseTable = original })
 }
 
 // labels names a list of refusals by their documents.

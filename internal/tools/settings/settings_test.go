@@ -552,6 +552,58 @@ func TestUpdate_Request_CarriesTheCallersSettingsAsTheBody(t *testing.T) {
 	}
 }
 
+// TestUpdate_SettingsClientGoV3680Models_AreSentInTheBody verifies that a
+// patch naming settings client-go v3.68.0 began to model is sent whole rather
+// than refused as unmodeled: before that release every one of them was named
+// in the refusal and nothing reached GitLab. The values differ from each other,
+// and one is an explicit zero, which turns a limit off and must not be dropped
+// on its way into the options struct.
+func TestUpdate_SettingsClientGoV3680Models_AreSentInTheBody(t *testing.T) {
+	var sent map[string]any
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/application/settings" || r.Method != http.MethodPut {
+			http.NotFound(w, r)
+			return
+		}
+		if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+			t.Errorf("decode request body: %v", err)
+			http.Error(w, "decode request body", http.StatusInternalServerError)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, settingsJSON)
+	}))
+
+	want := []struct {
+		key   string
+		value any
+	}{
+		{"group_api_limit", float64(400)},
+		{"job_cancel_limit_per_user_project", float64(0)},
+		{"notes_create_limit_allowlist_raw", "alice,bob"},
+		{"projects_api_limit", float64(2000)},
+		{"work_item_update_limit", float64(150)},
+	}
+	patch := make(map[string]any, len(want))
+	for _, tt := range want {
+		patch[tt.key] = tt.value
+	}
+	if _, err := Update(t.Context(), client, UpdateInput{Settings: patch}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+
+	for _, tt := range want {
+		t.Run(tt.key, func(t *testing.T) {
+			got, ok := sent[tt.key]
+			if !ok {
+				t.Fatalf("request body has no %q; GitLab was sent %v", tt.key, sent)
+			}
+			if got != tt.value {
+				t.Errorf("request body[%q] = %v, want %v", tt.key, got, tt.value)
+			}
+		})
+	}
+}
+
 // TestGet_SettingsMap_IsWhatGitLabSent verifies that Get answers with the
 // object the instance sent and with nothing else: a false and a zero survive as
 // themselves, a key GitLab sent that client-go's Settings struct does not model
@@ -829,8 +881,7 @@ func TestFormatGetMarkdown_EveryCuratedKey_RendersUnderTheCategoryThatOwnsIt(t *
 // the exchange said the change had not been made, and the model reported the
 // instance reconfigured. Measured against the pinned live record (19.6.1), the
 // PUT route declares 762 top-level params and the options struct of client-go
-// v3.56.1 models 450 of them, the two o11y_provisioner ones among them since
-// v3.51.0.
+// v3.68.0 models 520 of them, sixty-nine of which v3.68.0 added.
 func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.T) {
 	var asked atomic.Bool
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -871,7 +922,7 @@ func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.
 // cannot send than a reader needs to see, that the count still covers all of
 // them, and that a patch sitting exactly on the bound is spelled out whole.
 //
-// 312 of GitLab's settable params are outside the client's options today, so
+// 242 of GitLab's settable params are outside the client's options today, so
 // "all of them" is a wall of names a model pays tokens to read before learning
 // the one thing it has to do, which is drop them. The bound case is here
 // because a cap written with the wrong comparison passes every test that only

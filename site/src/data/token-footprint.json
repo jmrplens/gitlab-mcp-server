@@ -20,18 +20,18 @@
   "individual": {
     "free": {
       "visible_tools": 1144,
-      "tool_schema_tokens": 715604,
-      "reduction_factor_vs_dynamic": 392
+      "tool_schema_tokens": 717039,
+      "reduction_factor_vs_dynamic": 393
     },
     "premium": {
       "visible_tools": 1503,
-      "tool_schema_tokens": 930964,
-      "reduction_factor_vs_dynamic": 510
+      "tool_schema_tokens": 932701,
+      "reduction_factor_vs_dynamic": 511
     },
     "ultimate": {
       "visible_tools": 1609,
-      "tool_schema_tokens": 996390,
-      "reduction_factor_vs_dynamic": 546
+      "tool_schema_tokens": 998127,
+      "reduction_factor_vs_dynamic": 547
     }
   }
 }

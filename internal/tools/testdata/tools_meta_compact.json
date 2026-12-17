@@ -11878,6 +11878,13 @@
         "create": {
           "additionalProperties": true,
           "properties": {
+            "ai_settings_attributes": {
+              "additionalProperties": true,
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "auto_devops_enabled": {
               "type": [
                 "null",
@@ -11924,6 +11931,12 @@
                 "never_on"
               ],
               "type": "string"
+            },
+            "duo_remote_flows_availability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "emails_disabled": {
               "type": [
@@ -17693,6 +17706,25 @@
         "update": {
           "additionalProperties": true,
           "properties": {
+            "ai_audit_events_storage_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "ai_governance_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "ai_settings_attributes": {
+              "additionalProperties": true,
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "allow_merge_on_skipped_pipeline": {
               "type": [
                 "null",
@@ -17718,6 +17750,12 @@
               ]
             },
             "auto_devops_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "built_in_project_templates_enabled": {
               "type": [
                 "null",
                 "boolean"
@@ -17764,6 +17802,12 @@
               "type": "string"
             },
             "duo_features_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "duo_remote_flows_availability": {
               "type": [
                 "null",
                 "boolean"
@@ -17825,6 +17869,24 @@
                 "boolean"
               ]
             },
+            "lock_ai_audit_events_storage_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_ai_governance_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_built_in_project_templates_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "lock_duo_features_enabled": {
               "type": [
                 "null",
@@ -17832,6 +17894,12 @@
               ]
             },
             "lock_math_rendering_limits_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "lock_require_sha_for_merge": {
               "type": [
                 "null",
                 "boolean"
@@ -17909,7 +17977,19 @@
                 "boolean"
               ]
             },
+            "require_sha_for_merge": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "require_two_factor_authentication": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_access_tokens_expiration_enforced": {
               "type": [
                 "null",
                 "boolean"

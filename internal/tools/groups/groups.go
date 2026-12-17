@@ -1081,6 +1081,74 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 	return out
 }
 
+// AISettingsAttributesInput is the ai_settings_attributes object of a group
+// create and update, the AI settings ee/lib/ee/api/helpers/groups_helpers.rb
+// declares as one hash and client-go's GroupAISettingsAttributesOptions
+// models. GitLab keeps the object only where GitLab Duo is available to the
+// group (Ai::DuoSettings::GroupParams#duo_settings_available_for?): on
+// Premium or Ultimate, or on a Free namespace with a GitLab Credits add-on,
+// so the field that holds it carries no tier tag, as duo_features_enabled
+// does not (issue 1240). The keys apply on different tiers and deployments,
+// which each description states, since a tier tag prunes only the
+// properties at the top of an input schema.
+type AISettingsAttributesInput struct {
+	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform"`
+	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform"`
+	IncludeRecommendedAllowed           *bool  `json:"include_recommended_allowed,omitempty"             jsonschema:"Include the recommended domains in the network access allowlist of GitLab Duo Agent Platform"`
+	PromptInjectionProtectionLevel      string `json:"prompt_injection_protection_level,omitempty"       jsonschema:"Prompt injection protection level (no_checks, log_only, interrupt)"`
+	AICatalogRestrictedToGroupHierarchy *bool  `json:"ai_catalog_restricted_to_group_hierarchy,omitempty" jsonschema:"Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only"`
+	DuoAgentPlatformEnabled             *bool  `json:"duo_agent_platform_enabled,omitempty"              jsonschema:"Enable GitLab Duo Agent Platform features. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
+	DuoWorkflowMCPEnabled               *bool  `json:"duo_workflow_mcp_enabled,omitempty"                jsonschema:"Enable MCP support for GitLab Duo Agent Platform. Premium and Ultimate, or GitLab Credits on a Free namespace on GitLab.com"`
+	AIUsageDataCollectionEnabled        *bool  `json:"ai_usage_data_collection_enabled,omitempty"        jsonschema:"Enable AI usage data collection for this group. GitLab.com only"`
+	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"   jsonschema:"Allow file attachments in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	FoundationalAgentsDefaultEnabled    *bool  `json:"foundational_agents_default_enabled,omitempty"     jsonschema:"Enable new foundational agents by default. GitLab.com only"`
+	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"                         jsonschema:"Fail the flows that run on GitLab Runner when the execution environment sandbox is unavailable. Top-level groups on GitLab.com only"`
+	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"                      jsonschema:"Allow web search in GitLab Duo Chat. Top-level groups on GitLab.com only"`
+	MinimumAccessLevelEnableOnProjects  *int   `json:"minimum_access_level_enable_on_projects,omitempty" jsonschema:"Minimum access level to enable GitLab Duo Agent Platform on projects (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecute           *int   `json:"minimum_access_level_execute,omitempty"            jsonschema:"Minimum access level to use GitLab Duo Agent Platform features (10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelExecuteAsync      *int   `json:"minimum_access_level_execute_async,omitempty"      jsonschema:"Minimum access level to run GitLab Duo Agent Platform features in CI/CD (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+	MinimumAccessLevelManage            *int   `json:"minimum_access_level_manage,omitempty"             jsonschema:"Minimum access level to manage GitLab Duo Agent Platform (30=Developer, 40=Maintainer, 50=Owner). Needs the dap_group_customizable_permissions feature flag"`
+}
+
+// toOptions converts the input into the SDK options shape, returning nil when
+// the object was not supplied, so the request carries no ai_settings_attributes
+// at all rather than an empty hash.
+func (a *AISettingsAttributesInput) toOptions() *gl.GroupAISettingsAttributesOptions {
+	if a == nil {
+		return nil
+	}
+	opts := &gl.GroupAISettingsAttributesOptions{
+		AllowAllUnixSockets:                 a.AllowAllUnixSockets,
+		AllowProjectExtension:               a.AllowProjectExtension,
+		IncludeRecommendedAllowed:           a.IncludeRecommendedAllowed,
+		AICatalogRestrictedToGroupHierarchy: a.AICatalogRestrictedToGroupHierarchy,
+		DuoAgentPlatformEnabled:             a.DuoAgentPlatformEnabled,
+		DuoWorkflowMCPEnabled:               a.DuoWorkflowMCPEnabled,
+		AIUsageDataCollectionEnabled:        a.AIUsageDataCollectionEnabled,
+		DuoWorkflowFileAttachmentsEnabled:   a.DuoWorkflowFileAttachmentsEnabled,
+		FoundationalAgentsDefaultEnabled:    a.FoundationalAgentsDefaultEnabled,
+		RequireSandbox:                      a.RequireSandbox,
+		WebSearchEnabled:                    a.WebSearchEnabled,
+		MinimumAccessLevelEnableOnProjects:  accessLevelOption(a.MinimumAccessLevelEnableOnProjects),
+		MinimumAccessLevelExecute:           accessLevelOption(a.MinimumAccessLevelExecute),
+		MinimumAccessLevelExecuteAsync:      accessLevelOption(a.MinimumAccessLevelExecuteAsync),
+		MinimumAccessLevelManage:            accessLevelOption(a.MinimumAccessLevelManage),
+	}
+	if a.PromptInjectionProtectionLevel != "" {
+		opts.PromptInjectionProtectionLevel = new(gl.PromptInjectionProtectionLevelValue(a.PromptInjectionProtectionLevel))
+	}
+	return opts
+}
+
+// accessLevelOption converts an optional integer access level into the SDK's
+// typed pointer, keeping an absent level absent.
+func accessLevelOption(level *int) *gl.AccessLevelValue {
+	if level == nil {
+		return nil
+	}
+	return new(gl.AccessLevelValue(*level))
+}
+
 // CreateInput defines parameters for creating a group.
 //
 // It offers what POST /groups declares, and not eight settings client-go's
@@ -1121,6 +1189,8 @@ type CreateInput struct {
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
 	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
+	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
+	DuoRemoteFlowsAvailability      *bool                          `json:"duo_remote_flows_availability,omitempty"      tier:"premium" jsonschema:"Enable GitLab Duo remote flows for this group (Premium/Ultimate)"`
 
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
@@ -1181,6 +1251,19 @@ type UpdateInput struct {
 	UniqueProjectDownloadLimitAllowlist         []string `json:"unique_project_download_limit_allowlist,omitempty" tier:"ultimate"             jsonschema:"Usernames excluded from the unique project download limit (Ultimate). Pass [] to exclude nobody. Omit the field to leave the list untouched"`
 	UniqueProjectDownloadLimitAlertlist         []int64  `json:"unique_project_download_limit_alertlist,omitempty" tier:"ultimate"             jsonschema:"User IDs notified when the unique project download limit is exceeded (Ultimate). Pass [] to empty the list, after which GitLab notifies the group's owners. Omit the field to leave the list untouched"`
 	AutoBanUserOnExcessiveProjectsDownload      *bool    `json:"auto_ban_user_on_excessive_projects_download,omitempty" tier:"ultimate"        jsonschema:"Automatically ban users who exceed the unique project download limit (Ultimate)"`
+
+	RequireSHAForMerge     *bool `json:"require_sha_for_merge,omitempty"      jsonschema:"Require a valid commit SHA on every call that merges a merge request of this group"`
+	LockRequireSHAForMerge *bool `json:"lock_require_sha_for_merge,omitempty" jsonschema:"Enforce the require_sha_for_merge setting for every descendant group"`
+
+	AISettingsAttributes                  *AISettingsAttributesInput `json:"ai_settings_attributes,omitempty"                    jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
+	BuiltInProjectTemplatesEnabled        *bool                      `json:"built_in_project_templates_enabled,omitempty"        tier:"premium" jsonschema:"Offer the built-in project templates when users create projects in the group (Premium/Ultimate)"`
+	LockBuiltInProjectTemplatesEnabled    *bool                      `json:"lock_built_in_project_templates_enabled,omitempty"   tier:"premium" jsonschema:"Enforce the built_in_project_templates_enabled setting for every subgroup (Premium/Ultimate)"`
+	ServiceAccessTokensExpirationEnforced *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" tier:"premium" jsonschema:"Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)"`
+	DuoRemoteFlowsAvailability            *bool                      `json:"duo_remote_flows_availability,omitempty"             tier:"premium" jsonschema:"Enable GitLab Duo remote flows for this group (Premium/Ultimate)"`
+	AIAuditEventsStorageEnabled           *bool                      `json:"ai_audit_events_storage_enabled,omitempty"           tier:"premium" jsonschema:"Store the AI audit events of the group (Premium/Ultimate)"`
+	LockAIAuditEventsStorageEnabled       *bool                      `json:"lock_ai_audit_events_storage_enabled,omitempty"      tier:"premium" jsonschema:"Enforce the AI audit events storage setting for every subgroup and project (Premium/Ultimate)"`
+	AIGovernanceEnabled                   *bool                      `json:"ai_governance_enabled,omitempty"                     tier:"premium" jsonschema:"Turn AI Governance on for the group, its subgroups and its projects (Premium/Ultimate)"`
+	LockAIGovernanceEnabled               *bool                      `json:"lock_ai_governance_enabled,omitempty"                tier:"premium" jsonschema:"Enforce the AI Governance setting for every subgroup and project (Premium/Ultimate)"`
 
 	// RemoveAvatar sends avatar as an empty value, which PUT /groups/:id
 	// answers by removing the group's avatar (lib/api/groups.rb). A new
@@ -1349,6 +1432,8 @@ func applyCreateGroupExtras(input CreateInput, opts *gl.CreateGroupOptions) {
 	opts.SharedRunnersMinutesLimit = input.SharedRunnersMinutesLimit
 	opts.TwoFactorGracePeriod = input.TwoFactorGracePeriod
 	opts.DefaultBranchProtectionDefaults = input.DefaultBranchProtectionDefaults.toOptions()
+	opts.AISettingsAttributes = input.AISettingsAttributes.toOptions()
+	opts.DuoRemoteFlowsAvailability = input.DuoRemoteFlowsAvailability
 	if input.DuoAvailability != "" {
 		opts.DuoAvailability = new(gl.DuoAvailabilityValue(input.DuoAvailability))
 	}
@@ -1461,6 +1546,17 @@ func applyUpdateGroupPointers(input UpdateInput, opts *gl.UpdateGroupOptions) {
 	opts.UniqueProjectDownloadLimitIntervalInSeconds = input.UniqueProjectDownloadLimitIntervalInSeconds
 	opts.AutoBanUserOnExcessiveProjectsDownload = input.AutoBanUserOnExcessiveProjectsDownload
 	opts.DefaultBranchProtectionDefaults = input.DefaultBranchProtectionDefaults.toOptions()
+	opts.RequireSHAForMerge = input.RequireSHAForMerge
+	opts.LockRequireSHAForMerge = input.LockRequireSHAForMerge
+	opts.AISettingsAttributes = input.AISettingsAttributes.toOptions()
+	opts.BuiltInProjectTemplatesEnabled = input.BuiltInProjectTemplatesEnabled
+	opts.LockBuiltInProjectTemplatesEnabled = input.LockBuiltInProjectTemplatesEnabled
+	opts.ServiceAccessTokensExpirationEnforced = input.ServiceAccessTokensExpirationEnforced
+	opts.DuoRemoteFlowsAvailability = input.DuoRemoteFlowsAvailability
+	opts.AIAuditEventsStorageEnabled = input.AIAuditEventsStorageEnabled
+	opts.LockAIAuditEventsStorageEnabled = input.LockAIAuditEventsStorageEnabled
+	opts.AIGovernanceEnabled = input.AIGovernanceEnabled
+	opts.LockAIGovernanceEnabled = input.LockAIGovernanceEnabled
 	// Presence decides, never emptiness: [] empties either list, which GitLab
 	// stores (measured on 19.5.0-ee, issue 1306).
 	if input.UniqueProjectDownloadLimitAllowlist != nil {

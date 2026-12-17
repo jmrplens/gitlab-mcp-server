@@ -6820,6 +6820,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 
 **Parameters:**
 
+- `ai_settings_attributes` (object): AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere
 - `auto_devops_enabled` (boolean): Enable Auto DevOps for projects in this group
 - `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more
 - `crm_enabled` (boolean): Enable Customer Relations Management (CRM) for the group
@@ -6828,6 +6829,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `default_branch_protection_defaults` (object): Default branch protection settings object
 - `description` (string): Group description
 - `duo_availability` (string): GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project
+- `duo_remote_flows_availability` (boolean): Enable GitLab Duo remote flows for this group (Premium/Ultimate)
 - `emails_disabled` (boolean): Deprecated: disable email notifications. Prefer emails_enabled
 - `emails_enabled` (boolean): Enable email notifications
 - `enabled_git_access_protocol` (string): Allowed Git access protocol (ssh, http, all)
@@ -8689,11 +8691,15 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 
 **Parameters:**
 
+- `ai_audit_events_storage_enabled` (boolean): Store the AI audit events of the group (Premium/Ultimate)
+- `ai_governance_enabled` (boolean): Turn AI Governance on for the group, its subgroups and its projects (Premium/Ultimate)
+- `ai_settings_attributes` (object): AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merging when the pipeline is skipped
 - `allow_personal_snippets` (boolean): Allow members to create personal snippets
 - `allowed_email_domains_list` (string): Comma-separated list of email domains allowed for members (Premium/Ultimate). Pass an empty string to allow every domain again. Omit the field to leave it untouched
 - `auto_ban_user_on_excessive_projects_download` (boolean): Automatically ban users who exceed the unique project download limit (Ultimate)
 - `auto_devops_enabled` (boolean): Enable Auto DevOps for projects in this group
+- `built_in_project_templates_enabled` (boolean): Offer the built-in project templates when users create projects in the group (Premium/Ultimate)
 - `crm_enabled` (boolean): Enable Customer Relations Management (CRM) for the group
 - `default_branch` (string): Default branch name for new projects. Pass an empty string to remove it, so new projects fall back to the instance default. Omit the field to leave it untouched
 - `default_branch_protection` (integer): Deprecated: default branch protection level (0=none,1=partial,2=full,3=initial push,4=fully protected). Prefer default_branch_protection_defaults
@@ -8701,6 +8707,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `description` (string): Group description. Pass an empty string to remove it. Omit the field to leave it untouched
 - `duo_availability` (string): GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project
 - `duo_features_enabled` (boolean): Enable GitLab Duo features. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect
+- `duo_remote_flows_availability` (boolean): Enable GitLab Duo remote flows for this group (Premium/Ultimate)
 - `emails_disabled` (boolean): Deprecated: disable email notifications. Prefer emails_enabled
 - `emails_enabled` (boolean): Enable email notifications
 - `enabled_git_access_protocol` (string): Allowed Git access protocol (ssh, http, all)
@@ -8710,8 +8717,12 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `ip_restriction_ranges` (string): Comma-separated list of IP addresses or subnet masks allowed to access the group. Premium and Ultimate only. Pass an empty string to remove the restriction. Omit the field to leave it untouched
 - `lfs_enabled` (boolean): Enable Git LFS
+- `lock_ai_audit_events_storage_enabled` (boolean): Enforce the AI audit events storage setting for every subgroup and project (Premium/Ultimate)
+- `lock_ai_governance_enabled` (boolean): Enforce the AI Governance setting for every subgroup and project (Premium/Ultimate)
+- `lock_built_in_project_templates_enabled` (boolean): Enforce the built_in_project_templates_enabled setting for every subgroup (Premium/Ultimate)
 - `lock_duo_features_enabled` (boolean): Prevent subgroups from changing the Duo features setting. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect
 - `lock_math_rendering_limits_enabled` (boolean): Prevent subgroups from changing the math rendering limits setting
+- `lock_require_sha_for_merge` (boolean): Enforce the require_sha_for_merge setting for every descendant group
 - `math_rendering_limits_enabled` (boolean): Enable math rendering limits
 - `max_artifacts_size` (integer): Maximum job artifacts size in MB (administrators only)
 - `membership_lock` (boolean): Prevent members from being added to projects in this group
@@ -8725,7 +8736,9 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `project_creation_level` (string): Who can create projects (noone, maintainer, developer)
 - `remove_avatar` (boolean): Remove the group's avatar. To replace it instead, use group.upload_avatar
 - `request_access_enabled` (boolean): Allow users to request access
+- `require_sha_for_merge` (boolean): Require a valid commit SHA on every call that merges a merge request of this group
 - `require_two_factor_authentication` (boolean): Require two-factor authentication for members
+- `service_access_tokens_expiration_enforced` (boolean): Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)
 - `share_with_group_lock` (boolean): Prevent sharing projects in this group with other groups
 - `shared_runners_minutes_limit` (integer): Shared runner compute-minutes limit (administrators only)
 - `shared_runners_setting` (string): Shared runners setting (enabled, disabled_and_overridable, disabled_and_unoverridable)

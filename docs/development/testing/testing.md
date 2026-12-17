@@ -20,10 +20,10 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,254 |
-| Unit test functions                                   | 24,206 |
+| Total test functions                                  | 26,266 |
+| Unit test functions                                   | 24,218 |
 | E2E test functions                                    |  2,048 |
-| cmd test functions                                    |  6,397 |
+| cmd test functions                                    |  6,404 |
 | Test files (internal/)                                |    974 |
 | Test files (cmd/)                                     |    546 |
 | Test files (test/e2e/)                                |    528 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,497 | 55.2% |
 | `TestFunc` (no underscore)             |    963 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,794 | 41.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,806 | 41.1% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,501 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            473 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,835 |        673 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (205) |         12,840 |        673 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,048 |        528 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,397 |        546 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,254** |  **2,048** |                                                                                                 |
+| cmd packages            |          6,404 |        546 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,266** |  **2,048** |                                                                                                 |
 
 ### Core Packages
 
@@ -101,7 +101,7 @@
 | ----------------- | ----: | -------: | ----: |
 | projects          |   575 |    99.9% |    68 |
 | mergerequests     |   390 |    99.3% |    37 |
-| groups            |   369 |    99.8% |    44 |
+| groups            |   373 |    99.8% |    44 |
 | users             |   353 |    99.6% |    62 |
 | issues            |   330 |    99.3% |    27 |
 | dynamic           |   329 |    99.9% |     2 |
@@ -219,7 +219,7 @@
 | groupprotectedenvs       |         37 |          3 |   100.0% |         5 |
 | grouprelationsexport     |         35 |          4 |    98.0% |         3 |
 | groupreleases            |         25 |          3 |   100.0% |         1 |
-| groups                   |        369 |         17 |    99.8% |        44 |
+| groups                   |        373 |         17 |    99.8% |        44 |
 | groupsaml                |         47 |          4 |    98.0% |         9 |
 | groupscim                |         31 |          3 |   100.0% |         4 |
 | groupserviceaccounts     |         38 |          2 |   100.0% |         9 |
@@ -306,7 +306,7 @@
 | securityfindings         |         32 |          1 |   100.0% |         1 |
 | securityscanprofiles     |         26 |          1 |   100.0% |         3 |
 | securitysettings         |         43 |          3 |   100.0% |         3 |
-| settings                 |         41 |          1 |   100.0% |         2 |
+| settings                 |         42 |          1 |   100.0% |         2 |
 | sidekiq                  |         28 |          3 |    96.8% |         8 |
 | snippetdiscussions       |         51 |          3 |    98.4% |         8 |
 | snippetnotes             |         56 |          2 |   100.0% |         5 |
@@ -337,7 +337,7 @@
 | workitems                |        149 |          6 |   100.0% |         6 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,835** |    **673** |          | **1,623** |
+| **Total**                | **12,840** |    **673** |          | **1,623** |
 
 </details>
 
