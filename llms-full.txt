@@ -21049,7 +21049,7 @@ List the statuses of a commit (CI jobs and external integrations), filtered by r
 
 - `all` (boolean): Return all statuses including retries
 - `name` (string): Status name filter
-- `order_by` (string): Order by id (the default) or pipeline_id. With pipeline_id, statuses of one pipeline are also ordered by id in the sort direction
+- `order_by` (string): Order by id (the default) or pipeline_id. With pipeline_id, GitLab 19.6 or later also orders the statuses of one pipeline by id in the sort direction. An older instance leaves their order unstable, so a page can repeat or skip one
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `pipeline_id` (integer): Pipeline ID filter
@@ -30433,7 +30433,7 @@ List the impersonation tokens of a user. Returns: each token's id, name, active 
 
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc
+- `sort` (string): Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it
 - `state` (string): Filter by state: all, active, or inactive
 - `user_id` (integer) (required): GitLab user ID
 
@@ -36830,7 +36830,7 @@ List tags for a container registry repository.
 
 **Parameters:**
 
-- `order_by` (string): Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it
+- `order_by` (string): Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it. GitLab 19.6 or later reads order_by, and an older instance ignores it and orders by name
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.

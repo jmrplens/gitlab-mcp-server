@@ -58004,7 +58004,7 @@
           "additionalProperties": false,
           "properties": {
             "order_by": {
-              "description": "Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it",
+              "description": "Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it. GitLab 19.6 or later reads order_by, and an older instance ignores it and orders by name",
               "enum": [
                 "name",
                 "published_at"
@@ -75066,7 +75066,7 @@
               "type": "string"
             },
             "order_by": {
-              "description": "Order by id (the default) or pipeline_id. With pipeline_id, statuses of one pipeline are also ordered by id in the sort direction",
+              "description": "Order by id (the default) or pipeline_id. With pipeline_id, GitLab 19.6 or later also orders the statuses of one pipeline by id in the sort direction. An older instance leaves their order unstable, so a page can repeat or skip one",
               "enum": [
                 "id",
                 "pipeline_id"
@@ -85142,7 +85142,7 @@
               "type": "integer"
             },
             "sort": {
-              "description": "Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc",
+              "description": "Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it",
               "enum": [
                 "created_asc",
                 "created_desc",
