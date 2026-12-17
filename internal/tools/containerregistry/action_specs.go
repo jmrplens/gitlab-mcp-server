@@ -221,6 +221,14 @@ func applyRegistryDiscovery(options *toolutil.ActionSpecOptions, individualTool 
 	case toolRegistryListTags:
 		options.Aliases = []string{"list image tags", "container registry tags", "show image tags", "browse registry tags"}
 		options.RelatedActions = []string{"package.registry_tag_get", actionRegistryTagRuleList, actionRegistryGet}
+		// The route orders tags only under keyset pagination, where it
+		// refuses any order_by outside TAGS_ORDER_BY_VALUES and any sort
+		// outside TAGS_SORT_VALUES with 400; by offset it lists them as the
+		// registry returns them and refuses published_at
+		// (lib/api/project_container_repositories.rb:13, :14 and :122 to
+		// :137 at v19.6.1-ee, issue 1670).
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
+			toolutil.SchemaEnumOverride("order_by", "name", "published_at"))
 	case toolRegistryTagProtList:
 		options.Aliases = []string{"list tag protection rules", "immutable tag rules", "protected image tags", "container tag protection"}
 		options.RelatedActions = []string{actionRegistryTagRuleCreate, actionRegistryRuleList, actionRegistryTagList, actionProjectGet}

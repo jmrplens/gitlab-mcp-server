@@ -479,6 +479,15 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 	}
 }
 
+// mergeRequestListOrderByOverride constrains the order_by of the three merge
+// request lists to Helpers::MergeRequestsHelpers.sort_options, which each of
+// their routes declares (lib/api/helpers/merge_requests_helpers.rb:54 and
+// :147 at v19.6.1-ee, issue 1670).
+func mergeRequestListOrderByOverride() toolutil.InputSchemaOverride {
+	return toolutil.SchemaEnumOverride("order_by",
+		"created_at", "updated_at", "title", "merged_at", "label_priority", "milestone_due", "popularity", "priority")
+}
+
 // mergeRequestOptions returns the base [toolutil.ActionSpecOptions]
 // for a merge request action with action-specific Usage, natural-language
 // Aliases, canonical RelatedActions, and the "Returns: … See also: …"
@@ -507,25 +516,16 @@ func mergeRequestOptions(actionName, individualTool string) toolutil.ActionSpecO
 	// full parameter schemas) it was refused before reaching GitLab; the
 	// dynamic surface and the default opaque meta schema passed it through
 	// (issue 1172).
-	case "list":
+	//
+	// The three listings take the same overrides, order_by included since
+	// their routes declare one sort_options list (issue 1670). Spelling them
+	// once says they agree on purpose, where identical blocks left a reader
+	// comparing seven lines by eye to find out.
+	case "list", "list_global", "list_group":
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"opened", "closed", "locked", "merged", "all"}}),
 			toolutil.SchemaPropertyOverride("scope", map[string]any{"enum": []any{"created_by_me", "assigned_to_me", "reviews_for_me", "all"}}),
-			toolutil.SchemaPropertyOverride("order_by", map[string]any{"enum": []any{"created_at", "updated_at", "title"}}),
-			toolutil.SchemaPropertyOverride("wip", map[string]any{"enum": []any{"yes", "no"}}),
-			toolutil.SchemaPropertyOverride("view", map[string]any{"enum": []any{"simple"}}),
-			toolutil.SchemaApproverIDsOverride("approver_ids"),
-			toolutil.SchemaApproverIDsOverride("approved_by_ids"),
-		}
-	// The global and group listings take the same overrides, and their enums
-	// differ from the project listing's in one value: neither accepts title as
-	// an order_by. Spelling them once says they agree on purpose, where two
-	// identical blocks left a reader comparing seven lines by eye to find out.
-	case "list_global", "list_group":
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"opened", "closed", "locked", "merged", "all"}}),
-			toolutil.SchemaPropertyOverride("scope", map[string]any{"enum": []any{"created_by_me", "assigned_to_me", "reviews_for_me", "all"}}),
-			toolutil.SchemaPropertyOverride("order_by", map[string]any{"enum": []any{"created_at", "updated_at"}}),
+			mergeRequestListOrderByOverride(),
 			toolutil.SchemaPropertyOverride("wip", map[string]any{"enum": []any{"yes", "no"}}),
 			toolutil.SchemaPropertyOverride("view", map[string]any{"enum": []any{"simple"}}),
 			toolutil.SchemaApproverIDsOverride("approver_ids"),

@@ -725,8 +725,8 @@ func TestListPATs_WithRevokedFilter(t *testing.T) {
 }
 
 // TestListPATs_WithDateFiltersAndSort verifies that ListPATs forwards the
-// created/last-used date filters and sort to the GitLab API, and no order_by,
-// which the route does not declare (issue 1670).
+// created/last-used date filters, the all state and a named sort order to the
+// GitLab API, and no order_by, which the route does not declare (issue 1670).
 func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/manage/personal_access_tokens" {
@@ -735,7 +735,8 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 			testutil.AssertQueryParam(t, r, "last_used_after", "2026-02-01")
 			testutil.AssertQueryParam(t, r, "last_used_before", "2026-11-30")
 			testutil.AssertQueryParam(t, r, "order_by", "")
-			testutil.AssertQueryParam(t, r, "sort", "desc")
+			testutil.AssertQueryParam(t, r, "sort", "last_used_desc")
+			testutil.AssertQueryParam(t, r, "state", "all")
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
 			return
 		}
@@ -744,11 +745,12 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 
 	_, err := ListPATs(context.Background(), client, ListPATsInput{
 		GroupID:        toolutil.StringOrInt("mygroup"),
+		State:          "all",
 		CreatedAfter:   "2026-01-01",
 		CreatedBefore:  "2026-12-31",
 		LastUsedAfter:  "2026-02-01",
 		LastUsedBefore: "2026-11-30",
-		Sort:           "desc",
+		Sort:           "last_used_desc",
 	})
 	if err != nil {
 		t.Fatalf("ListPATs() error: %v", err)

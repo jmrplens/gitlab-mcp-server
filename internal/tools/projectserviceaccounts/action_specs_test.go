@@ -86,6 +86,8 @@ func TestActionSpecs_Rotations_AreDestructive(t *testing.T) {
 // of the five per-action additions to exactly the actions it is written for:
 // the token_id guidance on the two that take one, the email caution on the two
 // that accept an email, the state enum on the one list that filters by it, the
+// order_by enum on the account list, whose route orders by id or username
+// (lib/api/project_service_accounts.rb:92 at v19.6.1-ee, issue 1670), the
 // expiry caution on the two that set one, and the GitLab version note on the
 // one action whose route GitLab mounts only from 19.4. Each is a name compared with a
 // literal, so a misspelling attaches the advice to the wrong action in silence,
@@ -105,13 +107,14 @@ func TestActionSpecs_ConditionalMetadataReachesOnlyTheActionsThatNeedIt(t *testi
 		expiryCaution bool
 		versionNote   bool
 		stateEnum     string
+		orderByEnum   string
 	}{
-		{name: "service_account_list"},
+		{name: "service_account_list", orderByEnum: "id,username"},
 		{name: "service_account_get", versionNote: true},
 		{name: "service_account_create", emailCaution: true},
 		{name: "service_account_update", emailCaution: true},
 		{name: "service_account_delete"},
-		{name: "service_account_pat_list", stateEnum: "active,inactive"},
+		{name: "service_account_pat_list", stateEnum: "all,active,inactive"},
 		{name: "service_account_pat_create", expiryCaution: true},
 		{name: "service_account_pat_rotate", tokenGuidance: true, expiryCaution: true},
 		{name: "service_account_pat_revoke", tokenGuidance: true},
@@ -135,6 +138,9 @@ func TestActionSpecs_ConditionalMetadataReachesOnlyTheActionsThatNeedIt(t *testi
 			}
 			if got := strings.Join(schemaEnumValues(spec, "state"), ","); got != tt.stateEnum {
 				t.Errorf("state enum = %q, want %q", got, tt.stateEnum)
+			}
+			if got := strings.Join(schemaEnumValues(spec, "order_by"), ","); got != tt.orderByEnum {
+				t.Errorf("order_by enum = %q, want %q", got, tt.orderByEnum)
 			}
 		})
 	}

@@ -65,8 +65,16 @@ func userTokenOptions(individualTool string) toolutil.ActionSpecOptions {
 	}
 	switch individualTool {
 	case "gitlab_list_impersonation_tokens":
+		// The route takes access_token_params, whose sort is a field and a
+		// direction in one value, never asc or desc
+		// (lib/api/helpers/personal_access_tokens_helpers.rb:32 at
+		// v19.6.1-ee, issue 1670). Without this override the central sort
+		// enum would publish asc and desc, which GitLab's finder ignores.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("state", "all", "active", "inactive"),
+			toolutil.SchemaEnumOverride("sort",
+				"created_asc", "created_desc", "expires_asc", "expires_desc",
+				"last_used_asc", "last_used_desc", "name_asc", "name_desc"),
 		}
 	case "gitlab_create_impersonation_token", "gitlab_create_personal_access_token":
 		options.InputSchemaOverrides = tokengrantdata.SchemaOverrides()

@@ -152,6 +152,18 @@ type packageActionMeta struct {
 	description string
 }
 
+// packageTypeValues are the values the project and group package lists
+// declare for package_type, Packages::Package.package_types.keys
+// (lib/api/project_packages.rb:48 and lib/api/group_packages.rb:66 at
+// v19.6.1-ee, issue 1670).
+var packageTypeValues = []any{
+	"cargo", "composer", "conan", "debian", "generic", "golang", "helm", "maven", "ml_model",
+	"npm", "nuget", "pypi", "rpm", "rubygems", "swift", "terraform_module",
+}
+
+// packageTypeDescription states [packageTypeValues] for the served schema.
+const packageTypeDescription = "Filter by package type: cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift or terraform_module."
+
 // packageActionMetadata provides per-action discovery metadata for each
 // Generic Package Registry action so that no action falls back to a generic
 // Usage, toolname-only Aliases, or empty RelatedActions (1:1 audit R-META).
@@ -275,8 +287,8 @@ func packageOptions(actionName, individualTool string) toolutil.ActionSpecOption
 				schemaDescription: "Filter by status: default, hidden, processing, error, pending_destruction, or deprecated.",
 			}),
 			toolutil.SchemaPropertyOverride("package_type", map[string]any{
-				schemaEnum:        []any{"composer", "conan", "generic", "golang", "helm", "maven", "npm", "nuget", "pypi", "terraform_module"},
-				schemaDescription: "Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.",
+				schemaEnum:        packageTypeValues,
+				schemaDescription: packageTypeDescription,
 			}),
 		}
 	}
@@ -302,8 +314,8 @@ func packageOptions(actionName, individualTool string) toolutil.ActionSpecOption
 				schemaDescription: "Filter by status: default, hidden, processing, error, pending_destruction, or deprecated.",
 			}),
 			toolutil.SchemaPropertyOverride("package_type", map[string]any{
-				schemaEnum:        []any{"composer", "conan", "generic", "golang", "helm", "maven", "npm", "nuget", "pypi", "terraform_module"},
-				schemaDescription: "Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.",
+				schemaEnum:        packageTypeValues,
+				schemaDescription: packageTypeDescription,
 			}),
 		}
 	}

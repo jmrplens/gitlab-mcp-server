@@ -21,7 +21,7 @@ type ListInput struct {
 	ProjectID     toolutil.StringOrInt `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	Scope         string               `json:"scope,omitempty"         jsonschema:"Filter by scope (running, pending, finished, branches, tags)"`
 	Status        string               `json:"status,omitempty"        jsonschema:"Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled)"`
-	Source        string               `json:"source,omitempty"        jsonschema:"Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide)"`
+	Source        string               `json:"source,omitempty"        jsonschema:"Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide)"`
 	Ref           string               `json:"ref,omitempty"           jsonschema:"Filter by branch or tag name"`
 	SHA           string               `json:"sha,omitempty"           jsonschema:"Filter by commit SHA"`
 	Name          string               `json:"name,omitempty"          jsonschema:"Filter by pipeline name"`

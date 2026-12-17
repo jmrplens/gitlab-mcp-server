@@ -68,9 +68,14 @@ const (
 	// background transfer leaves when it fails, which the transfer hints send a
 	// model to find.
 	todoActionAccepted = "lib/api/todos.rb validates action against Todo.action_names (app/models/todo.rb and ee/app/models/ee/todo.rb), which holds it although doc/api/todos.md does not list it; client-go's TodoAction has no constant for it"
-	// projectCreationOwner: the constant exists upstream, the value is documented nowhere.
-	projectCreationOwner = "doc/api/groups.md lists administrator, noone, maintainer and developer for project_creation_level; owner is declared by client-go but documented for neither create nor update"
-	reviewerStrategyDAP  = "doc/api/projects.md documents reviewer_assignment_strategy as disabled or code_owners on input; dap_powered can only be read back from projects configured before GitLab 19.4"
+	// The route-declared values below are what each route takes at
+	// v19.6.1-ee, published by issue 1670 where the input had offered only
+	// what client-go names; they last until client-go declares the constant.
+	tokenStateAll         = "lib/api/helpers/personal_access_tokens_helpers.rb:12 declares state with values all, active and inactive for every token list at v19.6.1-ee; client-go's AccessTokenState has no constant for all" //nolint:gosec // a source citation, not a credential
+	dependencyManagerList = "ee/lib/api/dependencies.rb:38 declares package_manager with values: ::Sbom::DependenciesFinder::FILTER_PACKAGE_MANAGERS_VALUES at v19.6.1-ee, which hold it; client-go's DependencyPackageManagerValue has no constant for it"
+	pipelineSourceKeys    = "lib/api/ci/user_pipelines.rb:31 declares source with values: ::Ci::Pipeline.sources.keys at v19.6.1-ee, which hold it; client-go's PipelineSource has no constant for it"
+	todoActionRouteValue  = "lib/api/todos.rb:54 declares action with values: Todo.action_names at v19.6.1-ee, which hold it; client-go's TodoAction has no constant for it"
+	reviewerStrategyDAP   = "doc/api/projects.md documents reviewer_assignment_strategy as disabled or code_owners on input; dap_powered can only be read back from projects configured before GitLab 19.4"
 )
 
 // acceptedEnumGaps adjudicates the enum values the rule would otherwise
@@ -212,8 +217,6 @@ func buildAcceptedEnumGaps() map[string]string {
 		"commits.SetStatusInput.state":                                     "doc/api/commits.md#set-the-pipeline-status-of-a-commit lists pending, running, success, failed, canceled and skipped; BuildStateValue is the full job status set, which includes states a status cannot be set to",
 		"deployments.CreateInput.status=created":                           deploymentCreated,
 		"deployments.UpdateInput.status=created":                           deploymentCreated,
-		"groups.CreateInput.project_creation_level=owner":                  projectCreationOwner,
-		"groups.UpdateInput.project_creation_level=owner":                  projectCreationOwner,
 		"groups.UpdateInput.shared_runners_setting=disabled_with_override": "doc/api/groups.md#options-for-shared_runners_setting marks disabled_with_override deprecated in favor of disabled_and_overridable, which is offered",
 		"projects.UpdateInput.reviewer_assignment_strategy=dap_powered":    reviewerStrategyDAP,
 
@@ -235,6 +238,23 @@ func buildAcceptedEnumGaps() map[string]string {
 		"todos.ListInput.action=ssh_key_expired":               todoActionAccepted,
 		"todos.ListInput.action=ssh_key_expiring_soon":         todoActionAccepted,
 		"todos.ListInput.action=transfer_failed":               todoActionAccepted,
+		"todos.ListInput.action=orbit_access_granted":          todoActionRouteValue,
+		"todos.ListInput.action=review_approved":               todoActionRouteValue,
+		"todos.ListInput.action=review_changes_requested":      todoActionRouteValue,
+
+		// --- Values the route declares and client-go has no constant for (extras) ---
+		"accesstokens.GroupListInput.state=all":                                tokenStateAll,
+		"dependencies.ListInput.package_manager=apk":                           dependencyManagerList,
+		"dependencies.ListInput.package_manager=bun":                           dependencyManagerList,
+		"dependencies.ListInput.package_manager=cargo":                         dependencyManagerList,
+		"dependencies.ListInput.package_manager=conda":                         dependencyManagerList,
+		"dependencies.ListInput.package_manager=poetry":                        dependencyManagerList,
+		"dependencies.ListInput.package_manager=pub":                           dependencyManagerList,
+		"pipelines.ListMineInput.source=container_registry_push":               pipelineSourceKeys,
+		"pipelines.ListMineInput.source=dependency_management_security_update": pipelineSourceKeys,
+		"pipelines.ListMineInput.source=duo_workflow":                          pipelineSourceKeys,
+		"pipelines.ListMineInput.source=pipeline_execution_policy_schedule":    pipelineSourceKeys,
+		"pipelines.ListMineInput.source=unknown":                               pipelineSourceKeys,
 
 		// --- Event filter values the model holds and the page omits (extras) ---
 		"events.ListContributionEventsInput.action=transferred": eventFilterAccepted,

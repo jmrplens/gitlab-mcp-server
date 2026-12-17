@@ -150,8 +150,16 @@ func milestoneOptionsForAction(actionName, individualTool string) toolutil.Actio
 		options.Aliases = []string{"list milestones", "show project milestones", "find milestones"}
 		options.RelatedActions = []string{actionMilestoneGet, actionMilestoneIssues, actionMilestoneMergeRequests}
 		options.IndividualTool.Description = "List milestones in one project with state/title/search filters, ancestor inclusion, ordering, and pagination. Returns: matching milestones with state, dates, expiry, web URL, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_create, gitlab_milestone_issues."
+		// GET /projects/:id/milestones declares these values for state and
+		// sort (the list_params of lib/api/milestone_responses.rb:17 at
+		// v19.6.1-ee). The sort is a field and a direction in one value, so
+		// the central asc and desc would refuse every order the route
+		// takes (issue 1670).
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"active", "closed"}}),
+			toolutil.SchemaEnumOverride("state", "active", "closed", "all"),
+			toolutil.SchemaEnumOverride("sort",
+				"due_date_asc", "due_date_desc", "start_date_asc", "start_date_desc",
+				"name_asc", "name_desc", "created_asc", "created_desc", "updated_asc", "updated_desc"),
 		}
 	case "milestone_get":
 		options.Usage = "Get one milestone by project_id and milestone_iid. Use this when a specific milestone is referenced and detailed fields are required."

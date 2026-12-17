@@ -1949,22 +1949,27 @@ func TestList_IncludeParentMilestones(t *testing.T) {
 	}
 }
 
-// TestList_Sort_SendsNoOrderBy verifies List forwards sort and no order_by,
-// which GET /projects/:id/milestones does not declare (issue 1670).
+// TestList_Sort_SendsNoOrderBy verifies List forwards a named sort order and
+// the all state, and no order_by, which GET /projects/:id/milestones does not
+// declare (issue 1670).
 func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if got := q.Get("order_by"); got != "" {
 			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if got := q.Get("sort"); got != "asc" {
-			t.Errorf("sort = %q, want asc", got)
+		if got := q.Get("sort"); got != "start_date_desc" {
+			t.Errorf("sort = %q, want start_date_desc", got)
+		}
+		if got := q.Get("state"); got != "all" {
+			t.Errorf("state = %q, want all", got)
 		}
 		testutil.RespondJSON(w, http.StatusOK, covMilestoneListJSON)
 	}))
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
-		Sort:      "asc",
+		State:     "all",
+		Sort:      "start_date_desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

@@ -106,7 +106,7 @@ func groupServiceAccountOptions(actionName, individualTool string) toolutil.Acti
 	}
 	if individualTool == "gitlab_group_service_account_pat_list" {
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("state", "active", "inactive"),
+			toolutil.SchemaEnumOverride("state", "all", "active", "inactive"),
 			// The route sorts by a named order rather than a direction, so
 			// the central sort enum, asc and desc, would refuse every order
 			// it takes and admit two it ignores. The enum is the eight
@@ -123,6 +123,12 @@ func groupServiceAccountOptions(actionName, individualTool string) toolutil.Acti
 				"created_asc", "created_desc", "expires_asc", "expires_desc",
 				"last_used_asc", "last_used_desc", "name_asc", "name_desc"),
 		}
+	}
+	if individualTool == "gitlab_group_service_account_list" {
+		// GET /groups/:id/service_accounts orders by id or username
+		// (lib/api/group_service_accounts.rb:94 at v19.6.1-ee, issue 1670).
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
+			toolutil.SchemaEnumOverride("order_by", "id", "username"))
 	}
 	if individualTool == "gitlab_group_service_account_pat_revoke" || individualTool == "gitlab_group_service_account_pat_rotate" {
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

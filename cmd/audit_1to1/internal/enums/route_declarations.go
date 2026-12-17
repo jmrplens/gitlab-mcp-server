@@ -8,7 +8,9 @@ import "slices"
 // The categories a route declaration comes in.
 const (
 	// categoryTracked is a difference that is a defect of the published
-	// enum, tracked by an open issue whose fix removes the declaration.
+	// enum, tracked by an open issue whose fix removes the declaration. The
+	// committed table holds none since issue 1670 corrected the last of them;
+	// the category stays for what a re-pin of the live record brings.
 	categoryTracked = "tracked"
 	// categoryDeliberate is a value GitLab takes that the input leaves out on
 	// purpose, with the reason why; never a value GitLab refuses.
@@ -18,13 +20,6 @@ const (
 	// route is a lookup the handler makes with values of its own.
 	categoryNotSent = "not-sent"
 )
-
-// issueRouteEnums is the issue that publishes each list's values as its route
-// takes them (issue 1670): the ordering fields and the other published enums
-// the first record with Grape's values: showed differing, the values GitLab
-// takes that the inputs never offered and the one value an input offers that
-// GitLab refuses. Every tracked declaration names it.
-const issueRouteEnums = 1670
 
 // valueKey names what a route declaration answers: one field of an action
 // when whole is set, or one value of it otherwise, the empty string being a
@@ -60,8 +55,6 @@ type routeTables struct {
 
 // Reasons shared by several declarations.
 const (
-	reasonOrdering = "the route declares its own ordering values and the input publishes others; the ordering fields of every list are adjudicated together"
-	reasonStateAll = "the route also takes all, which the input does not offer; leaving state out lists every state anyway, so the gap is a value a model cannot name rather than a list it cannot get"
 	// reasonDashedScope: lib/api/helpers/issues_helpers.rb and
 	// merge_requests_helpers.rb keep the dashed spellings beside the
 	// underscored ones for clients written before the rename, and both
@@ -71,26 +64,36 @@ const (
 	// parameters field (issue 1508), and GitLab reads it as no filter, which
 	// leaving the field out already is.
 	reasonEmptyDueDate = "GitLab reads an empty due_date as no filter, which leaving the field out already is, and an empty string in an enum is refused by clients that map the schema onto Gemini's parameters field (issue 1508)"
-	reasonIssueType    = "GitLab 19.6 takes requirement and ticket as issue types, which the input does not offer"
 	reasonIterStarted  = "the route documents started as deprecated in favor of current, which the input offers"
 	reasonRunnerStatus = "the route documents active and paused as deprecated statuses, replaced by the paused parameter"
-	reasonRunnerScope  = "the route takes the runner types and the never_contacted and stale statuses as scopes, which the input does not offer; scope itself is deprecated in favor of type and status, and shared and specific are deprecated spellings of instance_type and project_type"
-	reasonPipelineSrc  = "GitLab 19.6 takes container_registry_push, dependency_management_security_update, duo_workflow, pipeline_execution_policy_schedule and unknown as sources, none of which the input offers"
-	reasonPackageType  = "GitLab 19.6 takes cargo, debian, ml_model, rpm, rubygems and swift as package types, which the input does not offer"
-	reasonHookTrigger  = "the route tests confidential note, deployment, feature flag and vulnerability events (and the group route resource deploy token events), which the input does not offer"
-	reasonCreationLvl  = "GitLab 19.6 takes owner as a project creation level, which the input does not offer"
+	// reasonRunnerType: GET /runners declares every scope, and then refuses
+	// a runner type with a 400 (lib/api/ci/runners.rb:187 at v19.6.1-ee),
+	// since it lists only the caller's own runners.
+	reasonRunnerType = "GET /runners declares the runner types as scopes and refuses each of them with a 400 (lib/api/ci/runners.rb:187 at v19.6.1-ee), since it lists the caller's own runners; the type filter is offered as type"
+	// reasonUntestableHook: TestHooks::BaseService answers a trigger whose
+	// data the project or group service does not build with "Testing not
+	// available for this hook" (app/services/test_hooks/base_service.rb:17
+	// and project_service.rb:17 at v19.6.1-ee), which the route returns as
+	// a 422.
+	reasonUntestableHook = "GitLab builds no test data for this trigger and answers \"Testing not available for this hook\" with a 422 (app/services/test_hooks/base_service.rb:17 and project_service.rb:17 at v19.6.1-ee), so offering it offers a refusal"
+	// reasonGroupDeployToken: lib/api/group_hooks.rb declares the project
+	// hook triggers, and a group hook has no resource deploy token trigger
+	// (ee/app/models/hooks/group_hook.rb:16 at v19.6.1-ee), so the service
+	// finds no trigger key and refuses it.
+	reasonGroupDeployToken = "a group hook has no resource deploy token trigger (ee/app/models/hooks/group_hook.rb:16 at v19.6.1-ee), so GitLab finds no trigger key and answers \"Testing not available for this hook\" with a 422"
+	// reasonContributedSimilarity: see projectContributedOrderByOverride in
+	// internal/tools/projects (issue 1838).
+	reasonContributedSimilarity = "the route orders by similarity only beside a search, which it never filters by; GitLab.com answered order_by=similarity alone with a 500 and beside a search left the list unordered (issue 1838)"
 )
 
 // declaredRouteEnums is the table of known differences between a published
 // enum and its routes' values. An entry that answers no difference is
 // reported stale and fails the gate, so the table shrinks as the fixes land.
+// It holds no tracked entry since issue 1670 published every ordering field
+// and every other enum as its route takes it: what is left is a value GitLab
+// takes that an input leaves out on purpose.
 func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	table := map[valueKey]routeEnumDeclaration{}
-	tracked := func(reason, field string, actions ...string) {
-		for _, action := range actions {
-			table[valueKey{action: action, field: field, whole: true}] = routeEnumDeclaration{Category: categoryTracked, Issue: issueRouteEnums, Reason: reason}
-		}
-	}
 	deliberate := func(reason, field string, values []string, actions ...string) {
 		for _, action := range actions {
 			for _, value := range values {
@@ -99,34 +102,10 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		}
 	}
 
-	// issueLists are the four actions that list issues, which three
+	// issueLists are the four actions that list issues, which two
 	// declarations name together.
 	issueLists := []string{"group.issues", "issue.list", "issue.list_all", "issue.list_group"}
-
-	// The ordering fields.
-	tracked(reasonOrdering, "sort", "branch.list", "group.group_milestone_list", "project.milestone_list")
-	tracked(reasonOrdering, "order_by",
-		"environment.deployment_list", "group.projects",
-		"merge_request.list", "merge_request.list_global", "merge_request.list_group",
-		"project.list", "project.list_forks", "project.list_user_contributed", "project.list_user_projects", "project.list_user_starred")
-
-	// The other published enums.
-	tracked(reasonStateAll, "state",
-		"access.token_group_list", "access.token_personal_list", "access.token_project_list",
-		"group.credential_list_pats", "group.credential_list_resource_tokens",
-		"group.service_account_pat_list", "project.service_account_pat_list",
-		"group.group_milestone_list", "project.milestone_list")
-	tracked(reasonIssueType, "issue_type", append([]string{"issue.create", "issue.update"}, issueLists...)...)
-	tracked(reasonPipelineSrc, "source", "pipeline.latest", "pipeline.list", "pipeline.list_mine")
-	tracked(reasonPackageType, "package_type", "package.list", "package.group_list")
-	tracked(reasonRunnerScope, "scope", "runner.list", "runner.list_all", "runner.list_project")
-	tracked(reasonHookTrigger, "trigger", "group.hook_test")
-	tracked(reasonHookTrigger, "event", "project.hook_test")
-	tracked(reasonCreationLvl, "project_creation_level", "group.create", "group.update")
-	tracked("the route takes apk, bun, cargo, conda, poetry and pub as package managers, which the input does not offer", "package_manager", "dependency.list")
-	tracked("the route takes skipped as a deployment status, which the input does not offer", "status", "environment.deployment_list")
-	tracked("GitLab 19.6 filters to-do items by review_approved, review_changes_requested and orbit_access_granted, which the input does not offer", "action", "user.todo_list")
-	tracked("the input offers internal, which POST /organizations refuses with a 400: an organization is private or public", "visibility", "group.organization_create")
+	untestableHooks := []string{"confidential_note_events", "deployment_events", "feature_flag_events"}
 
 	// What the inputs leave out on purpose.
 	dashedScopeActions := slices.Concat([]string{"environment.deployment_merge_requests"}, issueLists, []string{
@@ -137,6 +116,11 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonEmptyDueDate, "due_date", []string{""}, issueLists...)
 	deliberate(reasonRunnerStatus, "status", []string{"active", "paused"}, "runner.list", "runner.list_all", "runner.list_group", "runner.list_project")
 	deliberate(reasonIterStarted, "state", []string{"started"}, "issue.iteration_list_group", "issue.iteration_list_project")
+	deliberate(reasonRunnerType, "scope", []string{"specific", "shared", "instance_type", "group_type", "project_type"}, "runner.list")
+	deliberate(reasonUntestableHook, "event", untestableHooks, "project.hook_test")
+	deliberate(reasonUntestableHook, "trigger", untestableHooks, "group.hook_test")
+	deliberate(reasonGroupDeployToken, "trigger", []string{"resource_deploy_token_events"}, "group.hook_test")
+	deliberate(reasonContributedSimilarity, "order_by", []string{"similarity"}, "project.list_user_contributed")
 	return table
 }
 

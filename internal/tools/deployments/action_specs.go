@@ -82,15 +82,19 @@ func deploymentOptionsForAction(actionName, individualTool string) toolutil.Acti
 		options.Aliases = []string{"list deployments", "show deployment history", "find deployments"}
 		options.RelatedActions = []string{actionDeploymentGet, actionEnvironmentList, actionPipelineGet}
 		options.IndividualTool.Description = "List deployments in a project with environment, status, and date filters plus offset pagination. Returns: matching deployments with ref, sha, status, user, environment, and deployable (CI job) objects, and pagination metadata. See also: gitlab_deployment_get, gitlab_environment_list, gitlab_pipeline_get."
-		// doc/api/deployments.md "List project deployments": the status
-		// filter also takes blocked, which client-go's DeploymentStatusValue
-		// has no constant for; the handler forwards the string as is.
+		// GET /projects/:id/deployments declares Deployment.statuses.keys
+		// for status (lib/api/deployments.rb:69 at v19.6.1-ee), blocked and
+		// skipped among them, which client-go's DeploymentStatusValue has no
+		// constant for; the handler forwards the string as is. order_by is
+		// DeploymentsFinder::ALLOWED_SORT_VALUES (lib/api/deployments.rb:37,
+		// app/finders/deployments_finder.rb:28), which no longer holds ref
+		// (issue 1670).
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("status", map[string]any{
-				"enum": []any{"created", "running", "success", "failed", "canceled", "blocked"},
+				"enum": []any{"created", "running", "success", "failed", "canceled", "skipped", "blocked"},
 			}),
 			toolutil.SchemaPropertyOverride("order_by", map[string]any{
-				"enum": []any{"id", "iid", "created_at", "updated_at", "finished_at", "ref"},
+				"enum": []any{"id", "iid", "created_at", "updated_at", "finished_at"},
 			}),
 		}
 	case "deployment_get":

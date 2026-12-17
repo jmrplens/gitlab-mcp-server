@@ -254,7 +254,7 @@ type ListInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	PackageName        string               `json:"package_name,omitempty" jsonschema:"Filter by package name"`
 	PackageVersion     string               `json:"package_version,omitempty" jsonschema:"Filter by package version"`
-	PackageType        string               `json:"package_type,omitempty" jsonschema:"Filter by type (generic, npm, maven, etc.)"`
+	PackageType        string               `json:"package_type,omitempty" jsonschema:"Filter by package type (cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift, terraform_module)"`
 	OrderBy            string               `json:"order_by,omitempty" jsonschema:"Order by: name, created_at, version, type"`
 	Sort               string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	IncludeVersionless bool                 `json:"include_versionless,omitempty" jsonschema:"Include versionless packages"`
@@ -472,7 +472,7 @@ type GroupListInput struct {
 	ExcludeSubgroups   bool                 `json:"exclude_subgroups,omitempty" jsonschema:"Exclude packages from subgroups (only return packages from the group's direct projects)"`
 	PackageName        string               `json:"package_name,omitempty" jsonschema:"Filter by package name"`
 	PackageVersion     string               `json:"package_version,omitempty" jsonschema:"Return only the packages with this version. A versionless package never matches one, so include_versionless has no effect beside it"`
-	PackageType        string               `json:"package_type,omitempty" jsonschema:"Filter by type (generic, npm, maven, etc.)"`
+	PackageType        string               `json:"package_type,omitempty" jsonschema:"Filter by package type (cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift, terraform_module)"`
 	OrderBy            string               `json:"order_by,omitempty" jsonschema:"Order by: name, created_at, version, type, project_path"`
 	Sort               string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	IncludeVersionless bool                 `json:"include_versionless,omitempty" jsonschema:"Include versionless packages"`

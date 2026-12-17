@@ -151,7 +151,7 @@ type CreateInput struct {
 	Name        string       `json:"name"                  jsonschema:"Name of the organization,required"`
 	Path        string       `json:"path"                  jsonschema:"Path of the organization, unique on the instance,required"`
 	Description string       `json:"description,omitempty" jsonschema:"Description of the organization"`
-	Visibility  string       `json:"visibility,omitempty"  jsonschema:"Visibility of the organization, such as private or public"`
+	Visibility  string       `json:"visibility,omitempty"  jsonschema:"Visibility of the organization: private or public. GitLab refuses internal"`
 	Avatar      *AvatarInput `json:"avatar,omitempty"      jsonschema:"Avatar image to upload with the organization, from a local file or base64 content"`
 }
 

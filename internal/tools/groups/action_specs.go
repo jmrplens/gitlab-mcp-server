@@ -531,10 +531,13 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 			}),
 		)
 	case "gitlab_group_projects":
+		// GET /groups/:id/projects declares star_count beside the other
+		// fields (lib/api/groups.rb:593 at v19.6.1-ee) and orders by it in
+		// handle_star_count_order (:240, issue 1670).
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaPropertyOverride("order_by", map[string]any{
-				"enum": []any{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity"},
+				"enum": []any{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count"},
 			}),
 		)
 	case "gitlab_group_shared_projects_list":
@@ -561,12 +564,13 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 // (present only on UpdateInput) is appended.
 func groupCreateUpdateEnumOverrides(includeUpdateOnly bool) []toolutil.InputSchemaOverride {
 	overrides := []toolutil.InputSchemaOverride{
-		// doc/api/groups.md "Create a group" lists administrator (users with
-		// Admin Mode enabled) beside noone, maintainer and developer; the same
-		// validator serves update. client-go also declares owner, which the
-		// doc does not list for either endpoint.
+		// The values create and update declare,
+		// ::Gitlab::Access.project_creation_string_values
+		// (lib/api/helpers/groups_helpers.rb:18 at v19.6.1-ee): owner among
+		// them, which client-go also declares and doc/api/groups.md does not
+		// list (issue 1670).
 		toolutil.SchemaPropertyOverride("project_creation_level", map[string]any{
-			"enum": []any{"noone", "maintainer", "developer", "administrator"},
+			"enum": []any{"noone", "owner", "maintainer", "developer", "administrator"},
 		}),
 		toolutil.SchemaPropertyOverride("subgroup_creation_level", map[string]any{
 			"enum": []any{"owner", "maintainer"},
@@ -918,13 +922,21 @@ func applyGroupHookSubOpMetadata(individualTool string, options *toolutil.Action
 		options.Usage = "Trigger a test event for a group webhook by hook_id and trigger event type (push_events, pipeline_events, etc.). Use to verify webhook delivery. Requires Owner role."
 		options.Aliases = []string{"test group webhook", "trigger group hook test", "send test event to group webhook", "fire test event for group hook"}
 		options.IndividualTool.Description = "Trigger a test event for a GitLab group webhook. Returns: a success confirmation. See also: gitlab_group_hook_get, gitlab_group_hook_resend_event."
-		// The event names GitLab accepts on POST /groups/:id/hooks/:hook_id/test/:trigger.
+		// The event names GitLab can test on POST
+		// /groups/:id/hooks/:hook_id/test/:trigger. The route declares every
+		// ProjectHook trigger (lib/api/hooks/trigger_test.rb:30 at
+		// v19.6.1-ee); TestHooks::BaseService refuses one the group hook does
+		// not have, resource_deploy_token_events
+		// (ee/app/models/hooks/group_hook.rb:16), and one
+		// TestHooks::ProjectService builds no data for, confidential_note_events,
+		// deployment_events and feature_flag_events
+		// (app/services/test_hooks/base_service.rb:17, issue 1670).
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaEnumOverride("trigger",
 				"push_events", "tag_push_events", "issues_events", "confidential_issues_events", "note_events",
 				"merge_requests_events", "job_events", "pipeline_events", "wiki_page_events", "releases_events",
-				"milestone_events", "emoji_events", "resource_access_token_events"),
+				"milestone_events", "emoji_events", "resource_access_token_events", "vulnerability_events"),
 		)
 	case toolGroupHookResend:
 		options.Usage = "Resend a specific previously-delivered group hook event by hook_id and hook_event_id. Use to retry a failed webhook delivery. Requires Owner role."

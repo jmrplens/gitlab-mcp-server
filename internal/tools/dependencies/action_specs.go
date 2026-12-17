@@ -81,10 +81,13 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 			ValueSource:    "Project ID or path containing dependencies.",
 			ExampleBinding: `params.project_id:"group/project"`,
 		}
+		// The values GET /projects/:id/dependencies declares for
+		// package_manager, Sbom::DependenciesFinder::FILTER_PACKAGE_MANAGERS_VALUES
+		// (ee/lib/api/dependencies.rb:38 at v19.6.1-ee, issue 1670).
 		overrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("package_manager",
-				"bundler", "composer", "conan", "go", "gradle", "maven", "npm",
-				"nuget", "pip", "pipenv", "pnpm", "yarn", "sbt", "setuptools"),
+				"apk", "bun", "bundler", "cargo", "composer", "conan", "conda", "go", "gradle", "maven",
+				"npm", "nuget", "pip", "pipenv", "pnpm", "poetry", "pub", "sbt", "setuptools", "yarn"),
 		}
 	case "export_create":
 		aliases = []string{"create dependency export", "sbom export create", "dependency export create"}

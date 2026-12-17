@@ -395,10 +395,7 @@ func projectOptionsForAction(actionName, individualTool string, extraTags ...str
 			},
 		}
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("order_by", map[string]any{
-				"enum":        []any{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count"},
-				"description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
-			}),
+			projectListOrderByOverride,
 			toolutil.SchemaPropertyOverride("sort", map[string]any{"enum": []any{"asc", "desc"}}),
 		}
 	}
@@ -840,13 +837,18 @@ var projectActionMeta = map[string]projectActionMetaEntry{
 	},
 }
 
-// projectListOrderByOverride is the shared order_by enum for project list
-// endpoints that proxy the full ListProjectsOptions parameter set.
-// "similarity" is only meaningful when a search query is also provided;
-// "star_count" is valid on all project list calls.
+// projectListOrderByOverride is the shared order_by enum of the project
+// lists: the values every one of their routes declares (lib/api/projects.rb:179
+// at v19.6.1-ee, issue 1670). similarity orders only beside a search, and the
+// four statistics sizes only for an administrator: present_projects hands
+// any other caller the route's default, created_at
+// (verify_statistics_order_by_projects!, lib/api/projects.rb:82).
 var projectListOrderByOverride = toolutil.SchemaPropertyOverride("order_by", map[string]any{
-	"enum":        []any{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count"},
-	"description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
+	"enum": []any{
+		"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count",
+		"repository_size", "storage_size", "packages_size", "wiki_size",
+	},
+	"description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
 })
 
 // projectContributedOrderByOverride is the order_by enum of the contributed
@@ -856,8 +858,11 @@ var projectListOrderByOverride = toolutil.SchemaPropertyOverride("order_by", map
 // GitLab.com answered order_by=similarity alone with a 500, and beside a
 // search left the list unordered, on 18 November 2026.
 var projectContributedOrderByOverride = toolutil.SchemaPropertyOverride("order_by", map[string]any{
-	"enum":        []any{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "star_count"},
-	"description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, or star_count.",
+	"enum": []any{
+		"id", "name", "path", "created_at", "updated_at", "last_activity_at", "star_count",
+		"repository_size", "storage_size", "packages_size", "wiki_size",
+	},
+	"description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
 })
 
 // projectSettingsEnumOverrides are the input-schema enum constraints shared by
@@ -907,11 +912,18 @@ var projectUpdateEnumOverrides = slices.Concat(projectSettingsEnumOverrides, []t
 })
 
 // projectHookTestEventOverride pins the webhook test trigger to the event names
-// GitLab accepts on POST /projects/:id/hooks/:hook_id/test/:trigger.
+// GitLab can test on POST /projects/:id/hooks/:hook_id/test/:trigger: the
+// route declares every ProjectHook trigger (lib/api/hooks/trigger_test.rb:30
+// at v19.6.1-ee), and TestHooks::ProjectService builds test data for these
+// (app/services/test_hooks/project_service.rb:17); for the other three,
+// confidential_note_events, deployment_events and feature_flag_events, it
+// builds none and TestHooks::BaseService answers "Testing not available for
+// this hook" (app/services/test_hooks/base_service.rb:17, issue 1670).
 var projectHookTestEventOverride = toolutil.SchemaEnumOverride("event",
 	"push_events", "tag_push_events", "issues_events", "confidential_issues_events", "note_events",
 	"merge_requests_events", "job_events", "pipeline_events", "wiki_page_events", "releases_events",
-	"milestone_events", "emoji_events", "resource_access_token_events", "resource_deploy_token_events")
+	"milestone_events", "emoji_events", "resource_access_token_events", "resource_deploy_token_events",
+	"vulnerability_events")
 
 // projectApprovalRuleTypeOverride pins rule_type to the values the approval
 // rules API documents for POST /projects/:id/approval_rules. report_approver is

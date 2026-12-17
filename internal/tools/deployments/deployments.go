@@ -28,10 +28,10 @@ const (
 // ListInput contains parameters for listing project deployments.
 type ListInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"                jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy        string               `json:"order_by,omitempty"        jsonschema:"Order by id or iid or created_at or updated_at or finished_at or ref (default: id)"`
+	OrderBy        string               `json:"order_by,omitempty"        jsonschema:"Order by id or iid or created_at or updated_at or finished_at (default: id)"`
 	Sort           string               `json:"sort,omitempty"            jsonschema:"Sort order: asc or desc (default: asc)"`
 	Environment    string               `json:"environment,omitempty"     jsonschema:"Filter by environment name"`
-	Status         string               `json:"status,omitempty"          jsonschema:"Filter by status: created or running or success or failed or canceled"`
+	Status         string               `json:"status,omitempty"          jsonschema:"Filter by status: created or running or success or failed or canceled or skipped or blocked"`
 	UpdatedAfter   string               `json:"updated_after,omitempty"   jsonschema:"Return deployments updated after this RFC3339 timestamp (GitLab < 14 only)"`
 	UpdatedBefore  string               `json:"updated_before,omitempty"  jsonschema:"Return deployments updated before this RFC3339 timestamp (GitLab < 14 only)"`
 	FinishedAfter  string               `json:"finished_after,omitempty"  jsonschema:"Return deployments finished after this RFC3339 timestamp (GitLab 14+ only)"`

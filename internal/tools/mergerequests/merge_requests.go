@@ -151,7 +151,7 @@ type ListInput struct {
 	NotMyReactionEmoji     string                     `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)"`
 	NotReviewerID          int64                      `json:"not_reviewer_id,omitempty"       jsonschema:"Exclude MRs with this user ID as a reviewer"`
 	NotReviewerUsername    string                     `json:"not_reviewer_username,omitempty" jsonschema:"Exclude MRs with this username as a reviewer"`
-	OrderBy                string                     `json:"order_by,omitempty"      jsonschema:"Order by field (created_at, updated_at, title)"`
+	OrderBy                string                     `json:"order_by,omitempty"      jsonschema:"Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)"`
 	Sort                   string                     `json:"sort,omitempty"          jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
@@ -1462,7 +1462,7 @@ type ListGlobalInput struct {
 	NotMyReactionEmoji     string                     `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)"`
 	NotReviewerID          int64                      `json:"not_reviewer_id,omitempty"       jsonschema:"Exclude MRs with this user ID as a reviewer"`
 	NotReviewerUsername    string                     `json:"not_reviewer_username,omitempty" jsonschema:"Exclude MRs with this username as a reviewer"`
-	OrderBy                string                     `json:"order_by,omitempty"        jsonschema:"Order by field (created_at, updated_at)"`
+	OrderBy                string                     `json:"order_by,omitempty"        jsonschema:"Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)"`
 	Sort                   string                     `json:"sort,omitempty"            jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
@@ -1729,7 +1729,7 @@ type ListGroupInput struct {
 	NotMyReactionEmoji     string                     `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)"`
 	NotReviewerID          int64                      `json:"not_reviewer_id,omitempty"       jsonschema:"Exclude MRs with this user ID as a reviewer"`
 	NotReviewerUsername    string                     `json:"not_reviewer_username,omitempty" jsonschema:"Exclude MRs with this username as a reviewer"`
-	OrderBy                string                     `json:"order_by,omitempty"          jsonschema:"Order by field (created_at, updated_at)"`
+	OrderBy                string                     `json:"order_by,omitempty"          jsonschema:"Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)"`
 	Sort                   string                     `json:"sort,omitempty"              jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }

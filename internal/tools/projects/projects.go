@@ -507,7 +507,7 @@ type ListInput struct {
 	Search                   string `json:"search,omitempty"     jsonschema:"Search query for project name"`
 	Visibility               string `json:"visibility,omitempty" jsonschema:"Filter by visibility (private, internal, public)"`
 	Archived                 *bool  `json:"archived,omitempty"   jsonschema:"Filter by archived status (true=only archived, false=only active)"`
-	OrderBy                  string `json:"order_by,omitempty"   jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at)"`
+	OrderBy                  string `json:"order_by,omitempty"   jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count, or for an administrator repository_size, storage_size, packages_size, wiki_size)"`
 	Sort                     string `json:"sort,omitempty"       jsonschema:"Sort direction (asc, desc)"`
 	Topic                    string `json:"topic,omitempty"      jsonschema:"Filter by topic name"`
 	Simple                   bool   `json:"simple,omitempty"     jsonschema:"Return only limited fields (faster for large result sets)"`
@@ -2104,7 +2104,7 @@ type ListForksInput struct {
 	Owned      bool                 `json:"owned,omitempty" jsonschema:"Limit to forks owned by the current user"`
 	Search     string               `json:"search,omitempty" jsonschema:"Search query for fork name"`
 	Visibility string               `json:"visibility,omitempty" jsonschema:"Filter by visibility (private, internal, public)"`
-	OrderBy    string               `json:"order_by,omitempty" jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at)"`
+	OrderBy    string               `json:"order_by,omitempty" jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count, or for an administrator repository_size, storage_size, packages_size, wiki_size)"`
 	Sort       string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 
 	// Additional filters (additive 1:1 SDK parity with ListProjectsOptions)
@@ -2746,7 +2746,7 @@ func DeleteHook(ctx context.Context, client *gitlabclient.Client, input DeleteHo
 type TriggerTestHookInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID to test,required"`
-	Event     string               `json:"event" jsonschema:"Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or resource_deploy_token_events,required"`
+	Event     string               `json:"event" jsonschema:"Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, or vulnerability_events,required"`
 }
 
 // TriggerTestHookOutput holds the result of triggering a test webhook.
@@ -2767,7 +2767,7 @@ func TriggerTestHook(ctx context.Context, client *gitlabclient.Client, input Tri
 		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: hook_id is required. Use project.hook_list to find webhook IDs for the project")
 	}
 	if input.Event == "" {
-		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: event is required. Valid events: push_events, tag_push_events, merge_requests_events, note_events, issues_events, job_events, pipeline_events, wiki_page_events, releases_events, emoji_events")
+		return TriggerTestHookOutput{}, errors.New("projectTriggerTestHook: event is required. Valid events: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, vulnerability_events")
 	}
 	_, err := client.GL().Projects.TriggerTestProjectHook(string(input.ProjectID), input.HookID, gl.ProjectHookEvent(input.Event), gl.WithContext(ctx))
 	if err != nil {
@@ -3251,7 +3251,7 @@ func ListInvitedGroups(ctx context.Context, client *gitlabclient.Client, input L
 // read on with page and per_page.
 type ListUserContributedProjectsInput struct {
 	UserID                  toolutil.StringOrInt `json:"user_id"                             jsonschema:"User ID or username,required"`
-	OrderBy                 string               `json:"order_by,omitempty"                  jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at)"`
+	OrderBy                 string               `json:"order_by,omitempty"                  jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at, star_count, or for an administrator repository_size, storage_size, packages_size, wiki_size)"`
 	Sort                    string               `json:"sort,omitempty"                      jsonschema:"Sort direction (asc, desc)"`
 	Simple                  bool                 `json:"simple,omitempty"                    jsonschema:"Return only limited fields (faster)"`
 	Statistics              bool                 `json:"statistics,omitempty"                jsonschema:"Include project statistics in response"`
@@ -3323,7 +3323,7 @@ type userProjectFilterInput struct {
 	Search                   string            `json:"search,omitempty"             jsonschema:"Search query for project name"`
 	Visibility               string            `json:"visibility,omitempty"         jsonschema:"Filter by visibility (private, internal, public)"`
 	Archived                 *bool             `json:"archived,omitempty"           jsonschema:"Filter by archived status (true=only archived, false=only active)"`
-	OrderBy                  string            `json:"order_by,omitempty"           jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at)"`
+	OrderBy                  string            `json:"order_by,omitempty"           jsonschema:"Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count, or for an administrator repository_size, storage_size, packages_size, wiki_size)"`
 	Sort                     string            `json:"sort,omitempty"               jsonschema:"Sort direction (asc, desc)"`
 	Simple                   bool              `json:"simple,omitempty"             jsonschema:"Return only limited fields (faster)"`
 	Owned                    bool              `json:"owned,omitempty"              jsonschema:"Limit to projects explicitly owned by the current user"`

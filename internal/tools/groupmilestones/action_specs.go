@@ -115,6 +115,19 @@ func decorateGroupMilestoneMeta(options *toolutil.ActionSpecOptions, individualT
 	options.InputSchemaOverrides = append(options.InputSchemaOverrides, meta.inputSchemaOverrides...)
 }
 
+// milestoneStates and milestoneSorts are the values GET /groups/:id/milestones
+// declares for state and sort (the list_params of
+// lib/api/milestone_responses.rb:17 at v19.6.1-ee). The sort is a field and a
+// direction in one value, so the central asc and desc would refuse every
+// order the route takes (issue 1670).
+var (
+	milestoneStates = []string{"active", "closed", "all"}
+	milestoneSorts  = []string{
+		"due_date_asc", "due_date_desc", "start_date_asc", "start_date_desc",
+		"name_asc", "name_desc", "created_asc", "created_desc", "updated_asc", "updated_desc",
+	}
+)
+
 // groupMilestoneActionMetaEntry is the discovery metadata for one group
 // milestone action.
 type groupMilestoneActionMetaEntry struct {
@@ -134,7 +147,8 @@ var groupMilestoneActionMeta = map[string]groupMilestoneActionMetaEntry{
 		related:     []string{actionGet, actionCreate, actionProjectMilestoneList},
 		description: "List milestones in a group with filtering and pagination. Returns: matching group milestones with state, dates, expiry, and pagination metadata. See also: gitlab_group_milestone_get, gitlab_group_milestone_create, gitlab_milestone_list.",
 		inputSchemaOverrides: []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"active", "closed"}}),
+			toolutil.SchemaEnumOverride("state", milestoneStates...),
+			toolutil.SchemaEnumOverride("sort", milestoneSorts...),
 		},
 	},
 	"gitlab_group_milestone_get": {

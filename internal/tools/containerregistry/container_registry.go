@@ -266,8 +266,8 @@ func DeleteRepository(ctx context.Context, client *gitlabclient.Client, input De
 type ListTagsInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	RepositoryID int64                `json:"repository_id" jsonschema:"Registry repository ID,required"`
-	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Column to order results by (keyset pagination)"`
-	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+	OrderBy      string               `json:"order_by,omitempty" jsonschema:"Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it. GitLab 19.6 or later reads order_by, and an older instance ignores it and orders by name"`
+	Sort         string               `json:"sort,omitempty"     jsonschema:"Sort direction, asc (the default) or desc. GitLab applies it only with pagination set to keyset"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }

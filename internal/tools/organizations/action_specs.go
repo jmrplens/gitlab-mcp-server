@@ -113,6 +113,12 @@ var metadata = map[string]specMeta{
 		aliases:     []string{"create organization", "new gitlab organization", "add organization", "set up organization"},
 		related:     []string{actionUserList, actionUserAdd, actionDelete},
 		description: "Create a GitLab organization (GitLab.com only). Returns: the organization's id, uuid, name, path, description, visibility, web URL and timestamps. See also: gitlab_group_organization_user_list, gitlab_group_organization_delete.",
+		// POST /organizations declares private and public for visibility
+		// (lib/api/organizations.rb:29 at v19.6.1-ee) and refuses internal,
+		// which the central visibility enum offers (issue 1670).
+		overrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("visibility", "private", "public"),
+		},
 	},
 	nameDelete: {
 		usage:       "Soft-delete an organization by its ID. Destructive: an administrator can restore it with admin.organization_restore. Only an owner of the organization can delete it, and the default organization (ID 1) cannot be deleted.",

@@ -99,14 +99,17 @@ func pipelineIDGuidance() map[string]toolutil.ParameterGuidance {
 }
 
 // pipelineSourceValues are the pipeline sources a list or latest lookup can
-// filter by: the CI_PIPELINE_SOURCE vocabulary GitLab documents at
-// https://docs.gitlab.com/ci/jobs/job_rules/#ci_pipeline_source-predefined-variable
-// (the page the pipelines API links its source parameter to), matching the
-// gl.PipelineSource constants in client-go, in documentation order.
+// filter by: the values GET /projects/:id/pipelines and GET
+// /projects/:id/pipelines/latest declare for source, ::Ci::Pipeline.sources.keys
+// (lib/api/ci/pipelines.rb:69 at v19.6.1-ee), in alphabetical order. They are
+// more than the CI_PIPELINE_SOURCE vocabulary the documentation lists and the
+// gl.PipelineSource constants client-go carries (issue 1670).
 var pipelineSourceValues = []string{
-	"api", "chat", "external", "external_pull_request_event", "merge_request_event",
-	"ondemand_dast_scan", "ondemand_dast_validation", "parent_pipeline", "pipeline", "push",
-	"schedule", "security_orchestration_policy", "trigger", "web", "webide",
+	"api", "chat", "container_registry_push", "dependency_management_security_update",
+	"duo_workflow", "external", "external_pull_request_event", "merge_request_event",
+	"ondemand_dast_scan", "ondemand_dast_validation", "parent_pipeline", "pipeline",
+	"pipeline_execution_policy_schedule", "push", "schedule", "security_orchestration_policy",
+	"trigger", "unknown", "web", "webide",
 }
 
 // pipelineStatusValues are the statuses a list or latest lookup can filter

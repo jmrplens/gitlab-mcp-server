@@ -302,7 +302,13 @@ func TestActionSpecs_ProjectGetAndListGuidance(t *testing.T) {
 	if !strings.Contains(listSpec.Usage, "last_activity_at") || strings.Contains(listSpec.Usage, "last_activity_after as an order_by") && !strings.Contains(listSpec.Usage, "Do not use") {
 		t.Fatalf("list Usage = %q, want last_activity_at ordering guidance", listSpec.Usage)
 	}
-	if got := projectSchemaPropertyEnum(t, listSpec.Route.InputSchema, "order_by"); !sameProjectStringSet(got, []string{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count"}) {
+	// The route's values (lib/api/projects.rb:179 at v19.6.1-ee), the four
+	// statistics sizes included, which GitLab applies to an administrator
+	// alone (issue 1670).
+	if got := projectSchemaPropertyEnum(t, listSpec.Route.InputSchema, "order_by"); !sameProjectStringSet(got, []string{
+		"id", "name", "path", "created_at", "updated_at", "last_activity_at", "similarity", "star_count",
+		"repository_size", "storage_size", "packages_size", "wiki_size",
+	}) {
 		t.Fatalf("order_by enum = %v, want accepted project ordering fields", got)
 	}
 	if got := projectSchemaPropertyEnum(t, listSpec.Route.InputSchema, "sort"); !sameProjectStringSet(got, []string{"asc", "desc"}) {
@@ -322,7 +328,10 @@ func TestActionSpecs_ListUserContributed_OffersNoSimilarityOrdering(t *testing.T
 	specs := ActionSpecs(client, false)
 
 	contributed := projectActionSpecByTool(t, specs, "gitlab_project_list_user_contributed").Route.InputSchema
-	if got := projectSchemaPropertyEnum(t, contributed, "order_by"); !sameProjectStringSet(got, []string{"id", "name", "path", "created_at", "updated_at", "last_activity_at", "star_count"}) {
+	if got := projectSchemaPropertyEnum(t, contributed, "order_by"); !sameProjectStringSet(got, []string{
+		"id", "name", "path", "created_at", "updated_at", "last_activity_at", "star_count",
+		"repository_size", "storage_size", "packages_size", "wiki_size",
+	}) {
 		t.Errorf("contributed order_by enum = %v, want every project ordering field but similarity", got)
 	}
 	props, _ := contributed["properties"].(map[string]any)
