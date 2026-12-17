@@ -241,7 +241,6 @@ type UnshareInput struct {
 type ListBillableMembersInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Search  string               `json:"search,omitempty" jsonschema:"Filter billable members by name or username"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order billable members by (e.g. id, name, username, last_activity_on)"`
 	Sort    string               `json:"sort,omitempty" jsonschema:"Sort order (e.g. name_asc, name_desc, last_activity_on_asc, last_activity_on_desc)"`
 	toolutil.PaginationInput
 }
@@ -251,8 +250,6 @@ type ListBillableMembersInput struct {
 type ListBillableMemberMembershipsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	UserID  int64                `json:"user_id" jsonschema:"User ID of the billable member,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order memberships by (e.g. id, name)"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction: asc or desc"`
 	toolutil.PaginationInput
 }
 
@@ -604,9 +601,6 @@ func ListBillableMembers(ctx context.Context, client *gitlabclient.Client, input
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = new(input.Sort)
 	}
@@ -643,12 +637,6 @@ func ListBillableMemberMemberships(ctx context.Context, client *gitlabclient.Cli
 	}
 	opts := &gl.ListMembershipsForBillableGroupMemberOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	memberships, resp, err := client.GL().Groups.ListMembershipsForBillableGroupMember(
 		string(input.GroupID), input.UserID, opts, gl.WithContext(ctx),
 	)

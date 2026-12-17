@@ -162,8 +162,6 @@ func groupBoardRefusal(operation string, err error, permissionHint, notFoundHint
 // ListGroupBoardsInput represents input for listing group issue boards.
 type ListGroupBoardsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or path,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -174,12 +172,6 @@ func ListGroupBoards(ctx context.Context, client *gitlabclient.Client, input Lis
 	}
 	opts := &gl.ListGroupIssueBoardsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	boards, resp, err := client.GL().GroupIssueBoards.ListGroupIssueBoards(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -375,8 +367,6 @@ func DeleteGroupBoard(ctx context.Context, client *gitlabclient.Client, input De
 type ListGroupBoardListsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or path,required"`
 	BoardID int64                `json:"board_id" jsonschema:"Board ID,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -390,12 +380,6 @@ func ListGroupBoardLists(ctx context.Context, client *gitlabclient.Client, input
 	}
 	opts := &gl.ListGroupIssueBoardListsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	lists, resp, err := client.GL().GroupIssueBoards.ListGroupIssueBoardLists(string(input.GroupID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {

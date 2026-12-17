@@ -267,8 +267,9 @@ func TestDecorateGroupMemberMeta_UnknownTool(t *testing.T) {
 // The pair is what toolutil injects into any string sort carrying no enum of
 // its own, and this endpoint accepts neither value, so without the override
 // the server would advertise two values GitLab rejects while refusing the ten
-// it accepts. The sibling memberships action is asserted alongside because its
-// sort really is the plain direction pair: the override belongs to one action
+// it accepts. The sibling memberships action is asserted alongside because it
+// offers no sort at all: its route declares only the pagination and orders
+// the memberships itself (issue 1670), so the override belongs to one action
 // and a test that only looked at that one could not say so.
 //
 // GitLab API docs: https://docs.gitlab.com/api/members/#list-all-billable-members-of-a-group
@@ -290,10 +291,11 @@ func TestActionSpecs_BillableMembersSortEnum(t *testing.T) {
 	})
 
 	t.Run(toolBillableMemberMemberships, func(t *testing.T) {
-		served := servedEnum(t, byTool[toolBillableMemberMemberships].Route.InputSchema, "sort")
-		slices.Sort(served)
-		if !slices.Equal(served, []string{"asc", "desc"}) {
-			t.Errorf("served sort enum = %v, want the plain direction pair this endpoint really takes", served)
+		props, _ := byTool[toolBillableMemberMemberships].Route.InputSchema["properties"].(map[string]any)
+		_, offersOrderBy := props["order_by"]
+		_, offersSort := props["sort"]
+		if offersOrderBy || offersSort {
+			t.Errorf("input schema offers order_by %t, sort %t; GET /groups/:id/billable_members/:user_id/memberships declares neither", offersOrderBy, offersSort)
 		}
 	})
 }

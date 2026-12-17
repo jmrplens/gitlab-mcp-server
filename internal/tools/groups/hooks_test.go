@@ -1064,25 +1064,24 @@ func TestHookToOutput_NilCustomHeaderElement(t *testing.T) {
 	}
 }
 
-// TestListHooks_AuditParams verifies order_by/sort reach the hooks list
-// request.
-func TestListHooks_AuditParams(t *testing.T) {
+// TestListHooks_SendsNoOrdering verifies no order_by or sort reaches the
+// hooks list request, since GET /groups/:id/hooks declares neither (issue
+// 1670).
+func TestListHooks_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v4/groups/99/hooks" {
 			http.NotFound(w, r)
 			return
 		}
 		q := r.URL.Query()
-		if q.Get("order_by") != "id" || q.Get("sort") != "asc" {
-			t.Errorf("order_by/sort missing: %s", r.URL.RawQuery)
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("want no order_by or sort: %s", r.URL.RawQuery)
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
 
 	_, err := ListHooks(context.Background(), client, ListHooksInput{
 		GroupID: "99",
-		OrderBy: "id",
-		Sort:    "asc",
 	})
 	if err != nil {
 		t.Fatalf("ListHooks() unexpected error: %v", err)

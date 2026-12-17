@@ -123,17 +123,6 @@ func convertBoardList(l *gl.BoardList) BoardListOutput {
 	}
 }
 
-// applyOrderSort copies the order_by/sort parameters onto a
-// gl.ListOptions, setting only the values the caller supplied.
-func applyOrderSort(opts *gl.ListOptions, orderBy, sort string) {
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Refusals
 // ---------------------------------------------------------------------------.
@@ -218,14 +207,12 @@ func boardRefusal(operation string, err error, permissionHint, notFoundHint stri
 // Board CRUD handlers
 // ---------------------------------------------------------------------------.
 
-// ListBoardsInput represents input for listing project issue boards.
-// OrderBy, Sort and the offset pagination map onto the embedded
-// gl.ListOptions; its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// ListBoardsInput represents input for listing project issue boards. The
+// offset pagination maps onto the embedded gl.ListOptions; its order_by and
+// sort are not offered, since the route declares neither (issue 1670), nor
+// are its keyset fields, since GitLab pages this list by offset alone.
 type ListBoardsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -236,7 +223,6 @@ func ListBoards(ctx context.Context, client *gitlabclient.Client, input ListBoar
 	}
 	opts := &gl.ListIssueBoardsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	boards, resp, err := client.GL().Boards.ListIssueBoards(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -409,15 +395,13 @@ func DeleteBoard(ctx context.Context, client *gitlabclient.Client, input DeleteB
 // Board List CRUD handlers
 // ---------------------------------------------------------------------------.
 
-// ListBoardListsInput represents input for listing board lists.
-// OrderBy, Sort and the offset pagination map onto the embedded
-// gl.ListOptions; its keyset fields are not offered, since GitLab pages this
-// list by offset alone.
+// ListBoardListsInput represents input for listing board lists. The offset
+// pagination maps onto the embedded gl.ListOptions; its order_by and sort are
+// not offered, since the route declares neither (issue 1670), nor are its
+// keyset fields, since GitLab pages this list by offset alone.
 type ListBoardListsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or path,required"`
 	BoardID   int64                `json:"board_id"           jsonschema:"Board ID,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -431,7 +415,6 @@ func ListBoardLists(ctx context.Context, client *gitlabclient.Client, input List
 	}
 	opts := &gl.GetIssueBoardListsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	lists, resp, err := client.GL().Boards.GetIssueBoardLists(string(input.ProjectID), input.BoardID, opts, gl.WithContext(ctx))
 	if err != nil {

@@ -877,16 +877,16 @@ func TestNoteWrites_TheBodyTheBackdateAndTheThread_ReachGitLab(t *testing.T) {
 	}
 }
 
-// TestList_OrderingAndPaging_ReachTheQueryAndThePageComesBack asserts the two
-// halves of a page: the six parameters the caller's ordering and paging turn
-// into, and the pagination block GitLab's headers turn into. Neither was read.
-// order_by and sort are both strings the same request carries, so exchanging
-// them would have sent order_by=desc; the block came from the response and a
-// zero one would have told a model there is no second page.
-func TestList_OrderingAndPaging_ReachTheQueryAndThePageComesBack(t *testing.T) {
+// TestList_Paging_ReachesTheQueryAndThePageComesBack asserts the two halves of
+// a page: the parameters the caller's paging turns into, with no order_by or
+// sort, which GET /projects/:id/repository/commits/:commit_id/discussions does
+// not declare (issue 1670), and the pagination block GitLab's headers turn
+// into. The block came from the response, and a zero one would have told a
+// model there is no second page.
+func TestList_Paging_ReachesTheQueryAndThePageComesBack(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		testutil.AssertQueryParam(t, r, "order_by", "created_at")
-		testutil.AssertQueryParam(t, r, "sort", "desc")
+		testutil.AssertQueryParam(t, r, "order_by", "")
+		testutil.AssertQueryParam(t, r, "sort", "")
 		testutil.AssertQueryParam(t, r, "page", "3")
 		testutil.AssertQueryParam(t, r, "per_page", "7")
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{
@@ -897,8 +897,6 @@ func TestList_OrderingAndPaging_ReachTheQueryAndThePageComesBack(t *testing.T) {
 	out, err := List(t.Context(), client, ListInput{
 		ProjectID: testProjectID,
 		CommitSHA: testCommitSHA,
-		OrderBy:   "created_at",
-		Sort:      "desc",
 		Page:      3,
 		PerPage:   7,
 	})

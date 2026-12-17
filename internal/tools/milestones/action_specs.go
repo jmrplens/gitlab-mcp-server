@@ -185,15 +185,15 @@ func milestoneOptionsForAction(actionName, individualTool string) toolutil.Actio
 		options.RelatedActions = []string{actionMilestoneGet, actionMilestoneUpdate, actionMilestoneList}
 		options.IndividualTool.Description = "Delete a milestone permanently from a project by milestone IID. Returns: a success confirmation naming the milestone and project. See also: gitlab_milestone_get, gitlab_milestone_update, gitlab_milestone_list."
 	case "milestone_issues":
-		options.Usage = "List the issues assigned to a milestone by milestone_iid, with ordering and pagination."
+		options.Usage = "List the issues assigned to a milestone by milestone_iid, with pagination."
 		options.Aliases = []string{"list milestone issues", "issues in milestone", "show milestone issues"}
 		options.RelatedActions = []string{actionMilestoneGet, actionMilestoneMergeRequests, actionIssueList, actionMilestoneBurndown}
-		options.IndividualTool.Description = "List issues assigned to a single milestone with ordering and pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list."
+		options.IndividualTool.Description = "List issues assigned to a single milestone with pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list."
 	case "milestone_merge_requests":
-		options.Usage = "List the merge requests assigned to a milestone by milestone_iid, with ordering and pagination."
+		options.Usage = "List the merge requests assigned to a milestone by milestone_iid, with pagination."
 		options.Aliases = []string{"list milestone merge requests", "MRs in milestone", "show milestone merge requests"}
 		options.RelatedActions = []string{actionMilestoneGet, actionMilestoneIssues, actionMergeRequestList}
-		options.IndividualTool.Description = "List merge requests assigned to a single milestone with ordering and pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list."
+		options.IndividualTool.Description = "List merge requests assigned to a single milestone with pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list."
 	case "milestone_promote":
 		options.Usage = "Promote a project milestone to a milestone of the project's group by milestone_iid. GitLab creates the group milestone with the same title, description and dates, moves to it the issues and merge requests of every milestone of that title in the group's own projects, and deletes those project milestones, this one included. It cannot be undone. The project must belong to a group, and the caller needs the Planner role or higher in that group."
 		options.Aliases = []string{"promote milestone", "promote milestone to group", "make group milestone", "convert project milestone to group milestone"}

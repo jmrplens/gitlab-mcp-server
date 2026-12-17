@@ -122,11 +122,6 @@ var mirrorActionMeta = map[string]toolutil.ActionMetaEntry{
 		Related: []string{actionMirrorGet, actionMirrorAdd, actionPullMirrorGet},
 		Guidance: map[string]toolutil.ParameterGuidance{
 			"project_id": projectIDGuidance,
-			"order_by": {
-				ValueSource:      "Column to order results by, such as id.",
-				ExampleBinding:   `params.order_by:"id"`,
-				CommonConfusions: []string{"Combine order_by with sort."},
-			},
 		},
 		Description: "List a project's push (remote) mirrors. Returns: each mirror with id, enabled state, redacted URL, last-update status, and pagination metadata. See also: gitlab_get_project_mirror, gitlab_add_project_mirror, gitlab_project_pull_mirror_get.",
 	},

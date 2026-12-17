@@ -115,16 +115,14 @@ func TestList(t *testing.T) {
 			wantCount: 0,
 		},
 		{
-			name: "forwards order_by and sort query params",
+			name: "sends no order_by or sort, which the route does not declare",
 			input: ListInput{
 				GroupID: "mygroup",
-				OrderBy: "name",
-				Sort:    "desc",
 			},
 			handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				q := r.URL.Query()
-				if q.Get("order_by") != "name" || q.Get("sort") != "desc" {
-					t.Errorf("query = %q, missing order_by/sort params", r.URL.RawQuery)
+				if q.Has("order_by") || q.Has("sort") {
+					t.Errorf("query = %q, want no order_by or sort", r.URL.RawQuery)
 				}
 				testutil.RespondJSON(w, http.StatusOK, `[`+fullEnvJSON+`]`)
 			}),

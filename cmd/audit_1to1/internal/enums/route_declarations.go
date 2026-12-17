@@ -141,13 +141,9 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 }
 
 // declaredNotSent is the table of routes an action sends whose param of a
-// field's name is not what the field fills.
+// field's name is not what the field fills. It is empty since the milestone
+// issues and merge requests actions stopped offering a sort their routes do
+// not declare (issue 1670).
 func declaredNotSent() map[routeKey]string {
-	const milestoneLookup = "the handler resolves the milestone by its iid on the milestone list, sending no sort there, and sends sort to the milestone's issues or merge requests, whose route declares none (issue 1670)"
-	return map[routeKey]string{
-		{action: "group.group_milestone_issues", field: "sort", route: "GET /groups/:id/milestones"}:         milestoneLookup,
-		{action: "group.group_milestone_merge_requests", field: "sort", route: "GET /groups/:id/milestones"}: milestoneLookup,
-		{action: "project.milestone_issues", field: "sort", route: "GET /projects/:id/milestones"}:           milestoneLookup,
-		{action: "project.milestone_merge_requests", field: "sort", route: "GET /projects/:id/milestones"}:   milestoneLookup,
-	}
+	return map[routeKey]string{}
 }

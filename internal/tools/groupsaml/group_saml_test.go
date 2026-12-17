@@ -317,14 +317,15 @@ func TestSAMLUsersList_AllFilters(t *testing.T) {
 		Blocked:       &blocked,
 		CreatedAfter:  "2026-01-01T00:00:00Z",
 		CreatedBefore: "2026-12-31T23:59:59Z",
-		OrderBy:       "created_at",
-		Sort:          "desc",
 		Page:          2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	for _, want := range []string{"search=jane", "username=jdoe", "active=true", "blocked=false", "created_after=", "created_before=", "page=2", "per_page=5", "order_by=created_at", "sort=desc"} {
+	if strings.Contains(query, "order_by=") || strings.Contains(query, "sort=") {
+		t.Errorf("query %q carries order_by or sort, which the route does not declare", query)
+	}
+	for _, want := range []string{"search=jane", "username=jdoe", "active=true", "blocked=false", "created_after=", "created_before=", "page=2", "per_page=5"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(query, want) {
 				t.Errorf("query %q missing %q", query, want)

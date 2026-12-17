@@ -339,9 +339,8 @@ func TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute(t *testi
 // none, every entry has a reason, and a not-sent entry names a route.
 func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
 	tables := routeDeclarations()
-	if len(tables.values) == 0 || len(tables.notSent) == 0 {
-		t.Fatalf("the committed tables hold %d value and %d not-sent declarations, want both populated",
-			len(tables.values), len(tables.notSent))
+	if len(tables.values) == 0 {
+		t.Fatal("the committed tables hold no value declarations")
 	}
 	for key, answer := range tables.values {
 		t.Run(key.String(), func(t *testing.T) {

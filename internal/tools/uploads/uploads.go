@@ -122,8 +122,6 @@ func Upload(ctx context.Context, req *mcp.CallToolRequest, client *gitlabclient.
 // pages the uploads list by offset alone (page and per_page).
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -168,7 +166,7 @@ func uploadedByOutput(u *gl.User) *UploadedByOutput {
 	}
 }
 
-// listQueryParameters renders the offset and ordering parameters as a
+// listQueryParameters renders the offset pagination parameters as a
 // gl.RequestOptionFunc. The ListProjectMarkdownUploads SDK method has no options
 // struct, so pagination is applied via query parameters mirrored from a
 // gl.ListMarkdownUploadsOptions wired with toolutil.ApplyListOptions.
@@ -182,12 +180,6 @@ func listQueryParameters(input ListInput) gl.RequestOptionFunc {
 	}
 	if opts.PerPage > 0 {
 		q.Set("per_page", strconv.FormatInt(opts.PerPage, 10))
-	}
-	if input.OrderBy != "" {
-		q.Set("order_by", input.OrderBy)
-	}
-	if input.Sort != "" {
-		q.Set("sort", input.Sort)
 	}
 	return gl.WithKeysetPaginationParameters("?" + q.Encode())
 }

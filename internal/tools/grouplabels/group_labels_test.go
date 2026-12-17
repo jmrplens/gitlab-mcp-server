@@ -680,17 +680,19 @@ func TestList_WithPaginationParams(t *testing.T) {
 	}
 }
 
-// TestList_WithSort verifies that order_by, sort, and the archived filter are
-// forwarded to the GitLab API.
-func TestList_WithSort(t *testing.T) {
+// TestList_Archived_SendsNoOrdering verifies that the archived filter is
+// forwarded to the GitLab API and no order_by or sort is, since GET
+// /groups/:id/labels declares neither (issue 1670).
+func TestList_Archived_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != pathGroupLabels {
 			http.NotFound(w, r)
 			return
 		}
 		q := r.URL.Query()
-		assertQueryParam(t, q, "order_by", "name")
-		assertQueryParam(t, q, "sort", "desc")
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("query carries order_by or sort, which the route does not declare: %s", r.URL.RawQuery)
+		}
 		assertQueryParam(t, q, "archived", "true")
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
@@ -698,8 +700,6 @@ func TestList_WithSort(t *testing.T) {
 	archived := true
 	_, err := List(context.Background(), client, ListInput{
 		GroupID:  "10",
-		OrderBy:  "name",
-		Sort:     "desc",
 		Archived: &archived,
 	})
 	if err != nil {

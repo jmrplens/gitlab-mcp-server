@@ -688,9 +688,10 @@ func TestList_UploadedByAbsent(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies that the order_by and sort parameters are
-// forwarded to the GitLab API query string.
-func TestList_Ordering(t *testing.T) {
+// TestList_SendsNoOrdering verifies that no order_by or sort reaches the
+// GitLab API query string, since GET /groups/:id/uploads declares neither
+// (issue 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	var gotQuery string
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -702,16 +703,14 @@ func TestList_Ordering(t *testing.T) {
 	}))
 	_, err := List(t.Context(), client, ListInput{
 		GroupID: "5",
-		OrderBy: "created_at",
-		Sort:    "desc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc"} {
-		t.Run(want, func(t *testing.T) {
-			if !strings.Contains(gotQuery, want) {
-				t.Errorf("query %q missing %q", gotQuery, want)
+	for _, unsent := range []string{"order_by=", "sort="} {
+		t.Run(unsent, func(t *testing.T) {
+			if strings.Contains(gotQuery, unsent) {
+				t.Errorf("query %q carries %s, which the route does not declare", gotQuery, unsent)
 			}
 		})
 	}

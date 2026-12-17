@@ -77,10 +77,6 @@ type UpdateInput struct {
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	TagName   string               `json:"tag_name" jsonschema:"Tag name of the release,required"`
-	// OrderBy names the column used to order results.
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	// Sort selects the sort direction for ordered results.
-	Sort string `json:"sort,omitempty" jsonschema:"Sort direction (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -323,9 +319,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.ProjectID == "" {
 		return ListOutput{}, errors.New("List: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
-	opts := &gl.ListReleaseLinksOptions{
-		OrderBy: input.OrderBy, Sort: input.Sort,
-	}
+	opts := &gl.ListReleaseLinksOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	links, resp, err := client.GL().ReleaseLinks.ListReleaseLinks(string(input.ProjectID), input.TagName, opts, gl.WithContext(ctx))
 	if err != nil {

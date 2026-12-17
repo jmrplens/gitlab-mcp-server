@@ -614,12 +614,13 @@ func TestList_MilestoneWithoutDates(t *testing.T) {
 	}
 }
 
-// TestList_Ordering verifies that order_by and sort are forwarded to the
-// GitLab API.
-func TestList_Ordering(t *testing.T) {
+// TestList_Sort_SendsNoOrderBy verifies that sort is forwarded to the GitLab
+// API and order_by is not, since GET /groups/:id/releases declares only sort
+// (issue 1670).
+func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathGroupReleases {
-			testutil.AssertQueryParam(t, r, "order_by", "released_at")
+			testutil.AssertQueryParam(t, r, "order_by", "")
 			testutil.AssertQueryParam(t, r, "sort", "desc")
 			testutil.RespondJSON(w, http.StatusOK, `[{"tag_name":"v1.0.0","name":"R"}]`)
 			return
@@ -629,7 +630,6 @@ func TestList_Ordering(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		GroupID: "mygroup",
-		OrderBy: "released_at",
 		Sort:    "desc",
 	})
 	if err != nil {

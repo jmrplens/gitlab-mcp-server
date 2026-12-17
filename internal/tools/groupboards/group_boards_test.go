@@ -1671,10 +1671,11 @@ func TestFormatListBoardListsMarkdown_ScopeOfEachColumnKind(t *testing.T) {
 // Keyset/order_by/sort and nil-shape coverage
 // ---------------------------------------------------------------------------.
 
-// TestListGroupBoards_OrderBySort verifies that order_by, sort, page and
-// per_page are forwarded as GitLab query parameters.
+// TestListGroupBoards_Pagination_SendsNoOrdering verifies that page and
+// per_page are forwarded as GitLab query parameters and no order_by or sort
+// is, since GET /groups/:id/boards declares neither (issue 1670).
 // It asserts the underlying request carries the expected query string.
-func TestListGroupBoards_OrderBySort(t *testing.T) {
+func TestListGroupBoards_Pagination_SendsNoOrdering(t *testing.T) {
 	mux := http.NewServeMux()
 	var gotQuery string
 	mux.HandleFunc("/api/v4/groups/42/boards", func(w http.ResponseWriter, r *http.Request) {
@@ -1684,12 +1685,15 @@ func TestListGroupBoards_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := ListGroupBoards(context.Background(), client, ListGroupBoardsInput{
-		GroupID: toolutil.StringOrInt("42"), OrderBy: "created_at", Sort: "desc", Page: 2, PerPage: 5,
+		GroupID: toolutil.StringOrInt("42"), Page: 2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=created_at", "sort=desc", "page=2", "per_page=5"} {
+	if strings.Contains(gotQuery, "order_by=") || strings.Contains(gotQuery, "sort=") {
+		t.Errorf("query %q carries order_by or sort", gotQuery)
+	}
+	for _, want := range []string{"page=2", "per_page=5"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)
@@ -1698,10 +1702,11 @@ func TestListGroupBoards_OrderBySort(t *testing.T) {
 	}
 }
 
-// TestListGroupBoardLists_OrderBySort verifies that order_by, sort, page and
-// per_page are forwarded for the board-list list endpoint.
+// TestListGroupBoardLists_Pagination_SendsNoOrdering verifies that page and
+// per_page are forwarded for the board-list list endpoint and no order_by or
+// sort is, since the route declares neither (issue 1670).
 // It asserts the underlying request carries the expected query string.
-func TestListGroupBoardLists_OrderBySort(t *testing.T) {
+func TestListGroupBoardLists_Pagination_SendsNoOrdering(t *testing.T) {
 	mux := http.NewServeMux()
 	var gotQuery string
 	mux.HandleFunc("/api/v4/groups/42/boards/1/lists", func(w http.ResponseWriter, r *http.Request) {
@@ -1711,12 +1716,15 @@ func TestListGroupBoardLists_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, mux)
 
 	_, err := ListGroupBoardLists(context.Background(), client, ListGroupBoardListsInput{
-		GroupID: toolutil.StringOrInt("42"), BoardID: 1, OrderBy: "position", Sort: "asc", Page: 3, PerPage: 10,
+		GroupID: toolutil.StringOrInt("42"), BoardID: 1, Page: 3, PerPage: 10,
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	for _, want := range []string{"order_by=position", "sort=asc", "page=3", "per_page=10"} {
+	if strings.Contains(gotQuery, "order_by=") || strings.Contains(gotQuery, "sort=") {
+		t.Errorf("query %q carries order_by or sort", gotQuery)
+	}
+	for _, want := range []string{"page=3", "per_page=10"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(gotQuery, want) {
 				t.Errorf("query %q missing %q", gotQuery, want)

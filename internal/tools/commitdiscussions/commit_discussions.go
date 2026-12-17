@@ -19,15 +19,12 @@ import (
 
 // ListInput defines parameters for listing commit discussions. It mirrors
 // gl.ListCommitDiscussionsOptions (which embeds gl.ListOptions), exposing
-// its order_by and sort beside offset pagination (1:1 audit P3). It offers no
-// keyset pagination, since GitLab pages this list by offset alone.
+// its offset pagination (1:1 audit P3). It offers no order_by or sort, which
+// the route does not declare (issue 1670), and no keyset pagination, since
+// GitLab pages this list by offset alone.
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	CommitSHA string               `json:"commit_sha" jsonschema:"Commit SHA,required"`
-	// OrderBy names the column used to order results.
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	// Sort selects the sort direction for ordered results.
-	Sort string `json:"sort,omitempty" jsonschema:"Sort direction (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -131,9 +128,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err := ctx.Err(); err != nil {
 		return ListOutput{}, err
 	}
-	opts := &gl.ListCommitDiscussionsOptions{
-		OrderBy: input.OrderBy, Sort: input.Sort,
-	}
+	opts := &gl.ListCommitDiscussionsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	discussions, resp, err := client.GL().Discussions.ListCommitDiscussions(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx))

@@ -266,8 +266,6 @@ type GetInput struct {
 	GroupID              toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	WithCustomAttributes bool                 `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response"`
 	WithProjects         *bool                `json:"with_projects,omitempty"          jsonschema:"Include the group's projects in the response (deprecated. Prefer group.projects)"`
-	OrderBy              string               `json:"order_by,omitempty"               jsonschema:"Order embedded projects by field (only applies with with_projects)"`
-	Sort                 string               `json:"sort,omitempty"                   jsonschema:"Sort direction for embedded projects (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -277,8 +275,6 @@ type MembersListInput struct {
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
 	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
-	OrderBy      string               `json:"order_by,omitempty"       jsonschema:"Order members by field (id, name, username, access_level, last_activity_on)"`
-	Sort         string               `json:"sort,omitempty"           jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -861,12 +857,6 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 
 	opts := &gl.GetGroupOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.WithCustomAttributes {
 		opts.WithCustomAttributes = new(true)
 	}
@@ -891,12 +881,6 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 func membersListOptions(input MembersListInput) *gl.ListGroupMembersOptions {
 	opts := &gl.ListGroupMembersOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Query != "" {
 		opts.Query = new(input.Query)
 	}
@@ -1869,8 +1853,6 @@ type InvitedListInput struct {
 	MinAccessLevel       int                  `json:"min_access_level,omitempty" jsonschema:"Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
 	Relation             []string             `json:"relation,omitempty"       jsonschema:"Filter by relation (direct, inherited)"`
 	WithCustomAttributes bool                 `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response"`
-	OrderBy              string               `json:"order_by,omitempty"       jsonschema:"Column to order invited groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored"`
-	Sort                 string               `json:"sort,omitempty"           jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -1880,12 +1862,6 @@ type InvitedListInput struct {
 func invitedListOptions(input InvitedListInput) *gl.ListInvitedGroupsOptions {
 	opts := &gl.ListInvitedGroupsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}
@@ -1930,8 +1906,6 @@ func InvitedList(ctx context.Context, client *gitlabclient.Client, input Invited
 type TransferLocationsListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id"         jsonschema:"Group ID or URL-encoded path,required"`
 	Search  string               `json:"search,omitempty" jsonschema:"Filter candidate parent groups by name or path"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order candidate parent groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -1963,12 +1937,6 @@ func TransferLocationsList(ctx context.Context, client *gitlabclient.Client, inp
 
 	opts := &gl.ListTransferLocationsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}

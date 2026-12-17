@@ -1149,17 +1149,18 @@ func TestTagListProtected_Pagination(t *testing.T) {
 	}
 }
 
-// TestTagListProtected_OrderingParams verifies that the order_by and sort
-// parameters are forwarded onto the request query.
-func TestTagListProtected_OrderingParams(t *testing.T) {
+// TestTagListProtected_SendsNoOrdering verifies that no order_by or sort is
+// put on the request query, since GET /projects/:id/protected_tags declares
+// neither (issue 1670).
+func TestTagListProtected_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathProtectedTags {
 			q := r.URL.Query()
-			if got := q.Get("order_by"); got != "name" {
-				t.Errorf("query param order_by = %q, want %q", got, "name")
+			if got := q.Get("order_by"); got != "" {
+				t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 			}
-			if got := q.Get("sort"); got != "desc" {
-				t.Errorf("query param sort = %q, want %q", got, "desc")
+			if got := q.Get("sort"); got != "" {
+				t.Errorf("sort = %q, want none: the route declares no sort", got)
 			}
 			testutil.RespondJSON(w, http.StatusOK, `[{"name":"v*","create_access_levels":[]}]`)
 			return
@@ -1169,8 +1170,6 @@ func TestTagListProtected_OrderingParams(t *testing.T) {
 
 	out, err := ListProtectedTags(context.Background(), client, ListProtectedTagsInput{
 		ProjectID: "42",
-		OrderBy:   "name",
-		Sort:      "desc",
 	})
 	if err != nil {
 		t.Fatalf("ListProtectedTags() unexpected error: %v", err)

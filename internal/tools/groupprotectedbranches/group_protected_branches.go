@@ -101,8 +101,6 @@ type BranchPermissionInput struct {
 type ListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Search  string               `json:"search,omitempty"   jsonschema:"Search by branch name"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. name)"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -180,12 +178,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.Search = new(input.Search)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	branches, resp, err := client.GL().GroupProtectedBranches.ListProtectedBranches(string(input.GroupID), opts, gl.WithContext(ctx))
 	if err != nil {

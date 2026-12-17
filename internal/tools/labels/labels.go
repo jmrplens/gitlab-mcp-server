@@ -74,8 +74,6 @@ type ListInput struct {
 	WithCounts            bool                 `json:"with_counts,omitempty"            jsonschema:"Include issue and merge request counts"`
 	IncludeAncestorGroups bool                 `json:"include_ancestor_groups,omitempty" jsonschema:"Include labels from ancestor groups"`
 	Archived              *bool                `json:"archived,omitempty"               jsonschema:"Filter by archived state: true returns only archived labels, false only active labels. Omit for both"`
-	OrderBy               string               `json:"order_by,omitempty"               jsonschema:"Column to order results by (e.g. name, created_at, updated_at)"`
-	Sort                  string               `json:"sort,omitempty"                   jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -103,12 +101,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := labeldata.NewProjectListOptions(input.Page, input.PerPage, input.Search, input.WithCounts, input.IncludeAncestorGroups)
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	opts.Archived = input.Archived
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)

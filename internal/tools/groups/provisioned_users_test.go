@@ -51,8 +51,6 @@ func TestListProvisionedUsers_FiltersAndOutput(t *testing.T) {
 		Blocked:       &blocked,
 		CreatedAfter:  "2024-01-02T15:04:05Z",
 		CreatedBefore: "2024-12-31T23:59:59Z",
-		OrderBy:       "created_at",
-		Sort:          "desc",
 		Page:          2,
 		PerPage:       25,
 	})
@@ -67,8 +65,6 @@ func TestListProvisionedUsers_FiltersAndOutput(t *testing.T) {
 		"blocked":        "false",
 		"created_after":  "2024-01-02T15:04:05Z",
 		"created_before": "2024-12-31T23:59:59Z",
-		"order_by":       "created_at",
-		"sort":           "desc",
 		"page":           "2",
 		"per_page":       "25",
 	} {

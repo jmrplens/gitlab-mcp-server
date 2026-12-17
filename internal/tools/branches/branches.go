@@ -40,12 +40,12 @@ type Output struct {
 
 // ListInput defines parameters for listing branches. It mirrors
 // gl.ListBranchesOptions, including the regex filter and keyset pagination via
-// the embedded gl.ListOptions (order_by, sort, pagination, page_token).
+// the embedded gl.ListOptions (sort, pagination, page_token); the route
+// declares no order_by (issue 1670).
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Filter branches by name (substring match)"`
 	Regex     string               `json:"regex,omitempty"    jsonschema:"Filter branches whose names match this regular expression"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. name, updated)"`
 	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
@@ -97,14 +97,12 @@ type UnprotectInput struct {
 }
 
 // ProtectedListInput defines parameters for listing protected branches. It
-// mirrors gl.ListProtectedBranchesOptions, including the search filter and
-// the order_by and sort of the embedded gl.ListOptions. GitLab pages the
+// mirrors gl.ListProtectedBranchesOptions, including the search filter; the
+// route declares no order_by or sort (issue 1670). GitLab pages the
 // protected branch list by offset alone.
 type ProtectedListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search    string               `json:"search,omitempty"   jsonschema:"Filter protected branches by name (substring match)"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. name)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -258,12 +256,6 @@ func ProtectedList(ctx context.Context, client *gitlabclient.Client, input Prote
 		opts.Search = new(input.Search)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	branches, resp, err := client.GL().ProtectedBranches.ListProtectedBranches(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
@@ -351,9 +343,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.Regex = new(input.Regex)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}

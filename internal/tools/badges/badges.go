@@ -16,20 +16,6 @@ import (
 // hintVerifyGroupBadgeID is the 404 hint shared by group badge tools.
 const hintVerifyGroupBadgeID = "verify badge_id with group.badge_list"
 
-// applyOrderSort copies the order_by and sort fields onto a gl.ListOptions,
-// setting only the values the caller supplied.
-func applyOrderSort(opts *gl.ListOptions, orderBy, sort string) {
-	if opts == nil {
-		return
-	}
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // BadgeItem represents a badge in output.
 type BadgeItem struct {
 	ID               int64  `json:"id"`
@@ -70,14 +56,13 @@ func groupBadgeToItem(b *gl.GroupBadge) BadgeItem {
 // Project Badges.
 
 // ListProjectInput is the input for listing project badges. Name maps onto
-// gl.ListProjectBadgesOptions; OrderBy, Sort and the offset pagination map
-// onto the embedded gl.ListOptions, whose keyset fields are not offered since
-// GitLab pages this list by offset alone.
+// gl.ListProjectBadgesOptions and the offset pagination onto the embedded
+// gl.ListOptions, whose order_by and sort are not offered since the route
+// declares neither (issue 1670), nor its keyset fields, since GitLab pages
+// this list by offset alone.
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Name      string               `json:"name,omitempty"     jsonschema:"Filter by badge name"`
-	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, name)"`
-	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -102,7 +87,6 @@ func mapBadges[T any](badges []T, conv func(T) BadgeItem) []BadgeItem {
 func ListProject(ctx context.Context, client *gitlabclient.Client, input ListProjectInput) (ListProjectOutput, error) {
 	opts := &gl.ListProjectBadgesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}
@@ -274,14 +258,13 @@ func PreviewProject(ctx context.Context, client *gitlabclient.Client, input Prev
 // Group Badges.
 
 // ListGroupInput is the input for listing group badges. Name maps onto
-// gl.ListGroupBadgesOptions; OrderBy, Sort and the offset pagination map onto
-// the embedded gl.ListOptions, whose keyset fields are not offered since
-// GitLab pages this list by offset alone.
+// gl.ListGroupBadgesOptions and the offset pagination onto the embedded
+// gl.ListOptions, whose order_by and sort are not offered since the route
+// declares neither (issue 1670), nor its keyset fields, since GitLab pages
+// this list by offset alone.
 type ListGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Name    string               `json:"name,omitempty"     jsonschema:"Filter by badge name"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, name)"`
-	Sort    string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -296,7 +279,6 @@ type ListGroupOutput struct {
 func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroupInput) (ListGroupOutput, error) {
 	opts := &gl.ListGroupBadgesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}

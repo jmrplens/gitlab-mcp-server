@@ -1227,8 +1227,6 @@ func TestList_PaginationParams(t *testing.T) {
 		checks := map[string]string{
 			"pagination": "",
 			"page_token": "",
-			"order_by":   "created_at",
-			"sort":       "desc",
 			"per_page":   "50",
 			"page":       "2",
 		}
@@ -1247,8 +1245,6 @@ func TestList_PaginationParams(t *testing.T) {
 
 	out, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
-		OrderBy:   "created_at",
-		Sort:      "desc",
 		Page:      2, PerPage: 50,
 	})
 	if err != nil {

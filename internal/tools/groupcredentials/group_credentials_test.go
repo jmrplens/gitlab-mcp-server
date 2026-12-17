@@ -724,17 +724,17 @@ func TestListPATs_WithRevokedFilter(t *testing.T) {
 	}
 }
 
-// TestListPATs_WithDateFiltersAndOrdering verifies that ListPATs forwards the
-// created/last-used date filters, order_by and sort query parameters to the
-// GitLab API.
-func TestListPATs_WithDateFiltersAndOrdering(t *testing.T) {
+// TestListPATs_WithDateFiltersAndSort verifies that ListPATs forwards the
+// created/last-used date filters and sort to the GitLab API, and no order_by,
+// which the route does not declare (issue 1670).
+func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/manage/personal_access_tokens" {
 			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01")
 			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31")
 			testutil.AssertQueryParam(t, r, "last_used_after", "2026-02-01")
 			testutil.AssertQueryParam(t, r, "last_used_before", "2026-11-30")
-			testutil.AssertQueryParam(t, r, "order_by", "created_at")
+			testutil.AssertQueryParam(t, r, "order_by", "")
 			testutil.AssertQueryParam(t, r, "sort", "desc")
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
 			return
@@ -748,7 +748,6 @@ func TestListPATs_WithDateFiltersAndOrdering(t *testing.T) {
 		CreatedBefore:  "2026-12-31",
 		LastUsedAfter:  "2026-02-01",
 		LastUsedBefore: "2026-11-30",
-		OrderBy:        "created_at",
 		Sort:           "desc",
 	})
 	if err != nil {
@@ -784,18 +783,18 @@ func TestListSSHKeys_InvalidDate_IsRefused(t *testing.T) {
 	}
 }
 
-// TestListSSHKeys_WithDateFiltersAndOrdering verifies that ListSSHKeys forwards
-// the created/expires date filters, order_by and sort query parameters to the
-// GitLab API.
-func TestListSSHKeys_WithDateFiltersAndOrdering(t *testing.T) {
+// TestListSSHKeys_WithDateFilters_SendsNoOrdering verifies that ListSSHKeys
+// forwards the created/expires date filters to the GitLab API and no order_by
+// or sort, which the route does not declare (issue 1670).
+func TestListSSHKeys_WithDateFilters_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/manage/ssh_keys" {
 			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01")
 			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31")
 			testutil.AssertQueryParam(t, r, "expires_after", "2026-03-01")
 			testutil.AssertQueryParam(t, r, "expires_before", "2026-10-31")
-			testutil.AssertQueryParam(t, r, "order_by", "id")
-			testutil.AssertQueryParam(t, r, "sort", "asc")
+			testutil.AssertQueryParam(t, r, "order_by", "")
+			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
 			return
 		}
@@ -808,8 +807,6 @@ func TestListSSHKeys_WithDateFiltersAndOrdering(t *testing.T) {
 		CreatedBefore: "2026-12-31",
 		ExpiresAfter:  "2026-03-01",
 		ExpiresBefore: "2026-10-31",
-		OrderBy:       "id",
-		Sort:          "asc",
 	})
 	if err != nil {
 		t.Fatalf("ListSSHKeys() error: %v", err)

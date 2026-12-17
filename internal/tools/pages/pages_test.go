@@ -264,16 +264,17 @@ func TestListDomains_Success(t *testing.T) {
 	}
 }
 
-// TestListDomains_Ordering verifies ListDomains forwards the order_by/sort
-// query parameters and the page and per_page of its input to the GitLab API.
-func TestListDomains_Ordering(t *testing.T) {
+// TestListDomains_Pagination_SendsNoOrdering verifies ListDomains forwards the
+// page and per_page of its input to the GitLab API and no order_by or sort,
+// which GET /projects/:id/pages/domains does not declare (issue 1670).
+func TestListDomains_Pagination_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "domain" {
-			t.Errorf("order_by = %q, want domain", q.Get("order_by"))
+		if got := q.Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if q.Get("sort") != "asc" {
-			t.Errorf("sort = %q, want asc", q.Get("sort"))
+		if got := q.Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		if q.Get("page") != "2" {
 			t.Errorf("page = %q, want 2", q.Get("page"))
@@ -286,8 +287,6 @@ func TestListDomains_Ordering(t *testing.T) {
 
 	_, err := ListDomains(context.Background(), client, ListDomainsInput{
 		ProjectID: "42",
-		OrderBy:   "domain",
-		Sort:      "asc",
 		Page:      2,
 		PerPage:   50,
 	})

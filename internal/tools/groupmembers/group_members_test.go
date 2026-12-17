@@ -1582,8 +1582,8 @@ func TestListBillableMembers_Success(t *testing.T) {
 		if got := r.URL.Query().Get("sort"); got != "name_asc" {
 			t.Errorf("sort = %q, want name_asc", got)
 		}
-		if got := r.URL.Query().Get("order_by"); got != "last_activity_on" {
-			t.Errorf("order_by = %q, want last_activity_on", got)
+		if got := r.URL.Query().Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK,
 			`[{"id":10,"username":"dev","name":"Developer","state":"active","avatar_url":"https://gl/a.png","web_url":"https://gl/dev","email":"dev@x.io","last_activity_on":"2026-06-01","membership_type":"group_member","removable":true,"created_at":"2026-01-01T00:00:00Z","is_last_owner":false,"last_login_at":"2026-06-20T08:00:00Z"}]`,
@@ -1591,7 +1591,7 @@ func TestListBillableMembers_Success(t *testing.T) {
 	})
 	client := testutil.NewTestClient(t, mux)
 
-	out, err := ListBillableMembers(t.Context(), client, ListBillableMembersInput{GroupID: "5", Search: "dev", Sort: "name_asc", OrderBy: "last_activity_on"})
+	out, err := ListBillableMembers(t.Context(), client, ListBillableMembersInput{GroupID: "5", Search: "dev", Sort: "name_asc"})
 	if err != nil {
 		t.Fatalf("ListBillableMembers error: %v", err)
 	}
@@ -1683,11 +1683,11 @@ func TestBillableLists_Page_ReachesTheQuery(t *testing.T) {
 func TestListBillableMemberMemberships_Success(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v4/groups/5/billable_members/10/memberships", func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Query().Get("order_by"); got != "id" {
-			t.Errorf("order_by = %q, want id", got)
+		if got := r.URL.Query().Get("order_by"); got != "" {
+			t.Errorf("order_by = %q, want none: the route declares no order_by", got)
 		}
-		if got := r.URL.Query().Get("sort"); got != "desc" {
-			t.Errorf("sort = %q, want desc", got)
+		if got := r.URL.Query().Get("sort"); got != "" {
+			t.Errorf("sort = %q, want none: the route declares no sort", got)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK,
 			`[{"id":99,"source_id":7,"source_full_name":"Org / Team","source_members_url":"https://gl/groups/team/-/group_members","created_at":"2026-01-01T00:00:00Z","expires_at":"2026-12-31","access_level":{"integer_value":30,"string_value":"Developer"}}]`,
@@ -1695,7 +1695,7 @@ func TestListBillableMemberMemberships_Success(t *testing.T) {
 	})
 	client := testutil.NewTestClient(t, mux)
 
-	out, err := ListBillableMemberMemberships(t.Context(), client, ListBillableMemberMembershipsInput{GroupID: "5", UserID: 10, OrderBy: "id", Sort: "desc"})
+	out, err := ListBillableMemberMemberships(t.Context(), client, ListBillableMemberMembershipsInput{GroupID: "5", UserID: 10})
 	if err != nil {
 		t.Fatalf("ListBillableMemberMemberships error: %v", err)
 	}
