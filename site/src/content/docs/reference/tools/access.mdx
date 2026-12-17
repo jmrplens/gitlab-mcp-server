@@ -258,17 +258,15 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Deploy Key: Read at instance (offered only to administrators) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, title, created_at)                                                               |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `public`   | `boolean`                | no        | Filter by public keys                                                                                                 |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter  | Type      | Mandatory | Description                                                                                                           |
+| ---------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `public`   | `boolean` | no        | Filter by public keys                                                                                                 |
 
 ### `access.deploy_key_list_project`
 
-> List a project's SSH deploy keys with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: [`access.deploy_key_get`](#accessdeploy_key_get), [`access.deploy_key_add`](#accessdeploy_key_add), [`access.deploy_key_enable`](#accessdeploy_key_enable).
+> List a project's SSH deploy keys with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: [`access.deploy_key_get`](#accessdeploy_key_get), [`access.deploy_key_add`](#accessdeploy_key_add), [`access.deploy_key_enable`](#accessdeploy_key_enable).
 
 - **Meta-tool**: `gitlab_access`, action `deploy_key_list_project`
 - **Individual tool**: `gitlab_deploy_key_list_project`
@@ -277,17 +275,15 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Deploy Key: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or path                                                                                                    |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. id, title, created_at)                                                               |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or path                                                                                                    |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.deploy_key_list_user_project`
 
-> List the deploy keys across a user's projects (admin only) with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: [`access.deploy_key_list_project`](#accessdeploy_key_list_project), [`access.deploy_key_get`](#accessdeploy_key_get), [`user.get`](/gitlab-mcp-server/reference/tools/user/#userget).
+> List the deploy keys across a user's projects (admin only) with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: [`access.deploy_key_list_project`](#accessdeploy_key_list_project), [`access.deploy_key_get`](#accessdeploy_key_get), [`user.get`](/gitlab-mcp-server/reference/tools/user/#userget).
 
 - **Meta-tool**: `gitlab_access`, action `deploy_key_list_user_project`
 - **Individual tool**: `gitlab_deploy_key_list_user_project`
@@ -296,13 +292,11 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Deploy Key: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `user_id`  | `string/integer`         | yes       | User ID or username                                                                                                   |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id, title, created_at)                                                               |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort direction (asc, desc)                                                                                            |
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `user_id`  | `string/integer` | yes       | User ID or username                                                                                                   |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.deploy_key_update`
 
@@ -448,13 +442,11 @@ No parameters.
 - **Fine-grained token**: Deploy Token: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | yes       | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.deploy_token_list_project`
 
@@ -467,13 +459,11 @@ No parameters.
 - **Fine-grained token**: Deploy Token: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `order_by`   | `string`                 | no        | Column to order results by                                                                                            |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.invite_delete_group`
 
@@ -540,14 +530,12 @@ No parameters.
 - **Fine-grained token**: Invitation: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | yes       | Group ID or URL-encoded path                                                                                          |
-| `order_by` | `string`                 | no        | Column to order results by                                                                                            |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`    | `string`                 | no        | Filter invitations by email or name                                                                                   |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or URL-encoded path                                                                                          |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `query`    | `string`         | no        | Filter invitations by email or name                                                                                   |
 
 ### `access.invite_list_project`
 
@@ -560,14 +548,12 @@ No parameters.
 - **Fine-grained token**: Invitation: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or URL-encoded path                                                                                        |
-| `order_by`   | `string`                 | no        | Column to order results by                                                                                            |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `query`      | `string`                 | no        | Filter invitations by email or name                                                                                   |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort order: 'asc' or 'desc'                                                                                           |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or URL-encoded path                                                                                        |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `query`      | `string`         | no        | Filter invitations by email or name                                                                                   |
 
 ### `access.invite_project`
 
@@ -659,13 +645,11 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 - **Fine-grained token**: Access Request: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter  | Type                     | Mandatory | Description                                                                                                           |
-| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer`         | yes       | Group ID or path                                                                                                      |
-| `order_by` | `string`                 | no        | Column to order results by (e.g. id)                                                                                  |
-| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`     | `string` (`asc`, `desc`) | no        | Sort order: asc or desc                                                                                               |
+| Parameter  | Type             | Mandatory | Description                                                                                                           |
+| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | yes       | Group ID or path                                                                                                      |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.request_list_project`
 
@@ -678,13 +662,11 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 - **Fine-grained token**: Access Request: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: read-only, idempotent
 
-| Parameter    | Type                     | Mandatory | Description                                                                                                           |
-| ------------ | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`         | yes       | Project ID or path                                                                                                    |
-| `order_by`   | `string`                 | no        | Column to order results by (e.g. id)                                                                                  |
-| `page`       | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`asc`, `desc`) | no        | Sort order: asc or desc                                                                                               |
+| Parameter    | Type             | Mandatory | Description                                                                                                           |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | yes       | Project ID or path                                                                                                    |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 
 ### `access.request_project`
 
@@ -774,13 +756,12 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 | `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire on or before this date (YYYY-MM-DD)                                                         |
 | `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
 | `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                           |
-| `order_by`         | `string`                                                                                                                            | no        | Column to order results by (e.g. created_at, expires_at, last_used_at)                                                |
 | `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status: true to return only revoked tokens, false for non-revoked                                   |
 | `search`           | `string`                                                                                                                            | no        | Filter tokens by name (partial match)                                                                                 |
 | `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
-| `state`            | `string` (`active`, `inactive`)                                                                                                     | no        | Token state filter: active, inactive                                                                                  |
+| `state`            | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Token state filter: all, active or inactive. Omitted, GitLab lists every state                                        |
 
 ### `access.token_group_revoke`
 
@@ -865,13 +846,12 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 | `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire on or before this date (YYYY-MM-DD)                                                         |
 | `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
 | `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                           |
-| `order_by`         | `string`                                                                                                                            | no        | Column to order results by (e.g. created_at, expires_at, last_used_at)                                                |
 | `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status: true to return only revoked tokens, false for non-revoked                                   |
 | `search`           | `string`                                                                                                                            | no        | Search by token name                                                                                                  |
 | `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
-| `state`            | `string` (`active`, `inactive`)                                                                                                     | no        | Token state filter: active, inactive                                                                                  |
+| `state`            | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Token state filter: all, active or inactive. Omitted, GitLab lists every state                                        |
 | `user_id`          | `integer`                                                                                                                           | no        | Filter by user ID (admin only)                                                                                        |
 
 ### `access.token_personal_revoke`
@@ -1000,11 +980,10 @@ No parameters.
 | Parameter    | Type                                                                                                                                | Mandatory | Description                                                                                                           |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `project_id` | `string/integer`                                                                                                                    | yes       | Project ID or URL-encoded path                                                                                        |
-| `order_by`   | `string`                                                                                                                            | no        | Column to order results by (e.g. created_at, expires_at, last_used_at)                                                |
 | `page`       | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`   | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`       | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
-| `state`      | `string` (`active`, `inactive`)                                                                                                     | no        | Token state filter: active, inactive                                                                                  |
+| `state`      | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Token state filter: all, active or inactive. Omitted, GitLab lists every state                                        |
 
 ### `access.token_project_revoke`
 

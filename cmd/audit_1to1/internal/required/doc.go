@@ -55,12 +55,25 @@
 // Neither is a finding, and both are listed so a reader sees what was not
 // asked.
 //
+// The ordering pair is the exception (issue 1670). An `order_by` or a `sort`
+// no route of the action declares is not unplaced but a finding of its own
+// direction, no-route-declares, naming the routes the action sends: GitLab
+// drops a param its route does not declare without refusing it, so a caller
+// who asked for an order is answered in the route's own and never told.
+// R-INPUT leaves the ordering fields of client-go's ListOptions to this rule
+// and to R-PARAM, which reports one a route declares and no input offers. A
+// field kept because GitLab reads it elsewhere is answered by a declaration
+// citing where, as the two sent as a GraphQL variable beside the REST request
+// that resolves the project are. An action that sends no REST request at all
+// is not judged, its ordering included.
+//
 // # What it gates
 //
 // A field the schema leaves optional and GitLab requires (a call the surface
 // accepts and GitLab refuses) and a field the schema requires and GitLab
 // leaves optional (a call GitLab would serve that the surface refuses before
-// sending it), unless a declaration answers it with a category and a reason;
+// sending it), and an ordering field no route declares, unless a declaration
+// answers it with a category and a reason;
 // and a declaration, alias or Workhorse body that answers nothing, so the
 // tables cannot outlive what they answer. It reads the committed request
 // record, so in CI it runs beside R-GRANT under the FRESHNESS deferral.

@@ -64,10 +64,8 @@ List pending access requests for a group. Returns: access requests with id, user
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or path
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -77,11 +75,9 @@ List pending access requests for a project. Returns: access requests with id, us
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1713,11 +1709,9 @@ List a project's issue boards with pagination. Returns: each board with its proj
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1769,11 +1763,9 @@ List the lists (columns) in an issue board with pagination. Returns: each list w
 **Parameters:**
 
 - `board_id` (integer) (required): Board ID
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1898,7 +1890,6 @@ List repository branches in one project with optional search/regex filtering, or
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. name, updated)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
@@ -1906,7 +1897,7 @@ List repository branches in one project with optional search/regex filtering, or
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `regex` (string): Filter branches whose names match this regular expression
 - `search` (string): Filter branches by name (substring match)
-- `sort` (string): Sort direction (asc, desc)
+- `sort` (string): Order of the branches, a field and a direction in one value: name_asc, updated_asc or updated_desc. Omitted, GitLab sorts by name
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2111,15 +2102,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_ci_variable_list
 
-List a project's CI/CD variables with order_by, sort, and offset pagination. Returns: each variable's key, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_ci_variable_get, gitlab_ci_variable_create, gitlab_ci_variable_update.
+List a project's CI/CD variables with offset pagination. Returns: each variable's key, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_ci_variable_get, gitlab_ci_variable_create, gitlab_ci_variable_update.
 
 **Parameters:**
 
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2181,12 +2170,10 @@ List the comments on a commit. Returns: comment entries with note text, author u
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2217,12 +2204,10 @@ Get the file diffs of a single commit, optionally in unified-diff format. Return
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA hash to get diffs for
-- `sort` (string): Sort order: 'asc' or 'desc'
 - `unidiff` (boolean): Return diffs in unified diff format
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -2273,7 +2258,6 @@ List repository commits for a project, optionally filtered by ref_name, since/un
 - `all` (boolean): Retrieve every commit from the whole repository (across all branches)
 - `author` (string): Filter by commit author name or email
 - `first_parent` (boolean): Follow only the first parent commit upon seeing a merge commit
-- `order_by` (string): For keyset pagination, the column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
@@ -2282,7 +2266,6 @@ List repository commits for a project, optionally filtered by ref_name, since/un
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref_name` (string): Branch name, tag, or commit SHA to list commits from (default: default branch)
 - `since` (string): Return commits after this date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)
-- `sort` (string): Sort order for keyset pagination: 'asc' or 'desc'
 - `trailers` (boolean): Parse and include Git trailers for every commit
 - `until` (string): Return commits before this date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)
 - `with_stats` (boolean): Include commit stats (additions, deletions, total)
@@ -2308,12 +2291,10 @@ List branches and tags that reference (contain) a commit, optionally filtered by
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA to look up
-- `sort` (string): Sort order: 'asc' or 'desc'
 - `type` (string): Filter by ref type: branch, tag, or all (default: all)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -2380,14 +2361,14 @@ List the statuses of a commit (CI jobs and external integrations), filtered by r
 
 - `all` (boolean): Return all statuses including retries
 - `name` (string): Status name filter
-- `order_by` (string): Column to order results by
+- `order_by` (string): Order by id (the default) or pipeline_id. With pipeline_id, GitLab 19.6 or later also orders the statuses of one pipeline by id in the sort direction. An older instance leaves their order unstable, so a page can repeat or skip one
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `pipeline_id` (integer): Pipeline ID filter
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref` (string): Branch or tag name filter
 - `sha` (string) (required): Full commit SHA, 40 hex characters or 64 in a SHA-256 repository. GitLab lists the statuses of the pipelines that ran on exactly this SHA, so a branch name or an abbreviated SHA lists none
-- `sort` (string): Sort order: 'asc' or 'desc'
+- `sort` (string): Sort order: 'asc' (the default) or 'desc'
 - `stage` (string): Stage name filter
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -3782,38 +3763,32 @@ List ALL instance-level SSH deploy keys in one call (admin only). Use this inste
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, title, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `public` (boolean): Filter by public keys
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_deploy_key_list_project
 
-List a project's SSH deploy keys with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable.
+List a project's SSH deploy keys with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, title, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_deploy_key_list_user_project
 
-List the deploy keys across a user's projects (admin only) with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user.
+List the deploy keys across a user's projects (admin only) with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, title, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 - `user_id` (string or integer) (required): User ID or username
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -3918,10 +3893,8 @@ List deploy tokens owned by a group. Returns: deploy tokens with id, name, usern
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -3931,11 +3904,9 @@ List deploy tokens owned by a project. Returns: deploy tokens with id, name, use
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -4002,12 +3973,12 @@ List deployments in a project with environment, status, and date filters plus of
 - `environment` (string): Filter by environment name
 - `finished_after` (string): Return deployments finished after this RFC3339 timestamp (GitLab 14+ only)
 - `finished_before` (string): Return deployments finished before this RFC3339 timestamp (GitLab 14+ only)
-- `order_by` (string): Order by id or iid or created_at or updated_at or finished_at or ref (default: id)
+- `order_by` (string): Order by id or iid or created_at or updated_at or finished_at (default: id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sort` (string): Sort order: asc or desc (default: asc)
-- `status` (string): Filter by status: created or running or success or failed or canceled
+- `status` (string): Filter by status: created or running or success or failed or canceled or skipped or blocked
 - `updated_after` (string): Return deployments updated after this RFC3339 timestamp (GitLab < 14 only)
 - `updated_before` (string): Return deployments updated before this RFC3339 timestamp (GitLab < 14 only)
 
@@ -4605,12 +4576,10 @@ List environments for a GitLab project. Supports filtering by name, search term,
 **Parameters:**
 
 - `name` (string): Filter by exact environment name
-- `order_by` (string): Column to order results by (e.g. id, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search environments by name (fuzzy)
-- `sort` (string): Sort order: asc or desc
 - `states` (string): Filter by state: available, stopping, stopped
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -5165,16 +5134,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_feature_flag_list
 
-List feature flags in a project with optional scope filter, ordering, and pagination. Returns: matching feature flags with active state, version, scopes, strategies, and pagination metadata. See also: gitlab_feature_flag_get, gitlab_feature_flag_create.
+List feature flags in a project with optional scope filter and pagination. Returns: matching feature flags with active state, version, scopes, strategies, and pagination metadata. See also: gitlab_feature_flag_get, gitlab_feature_flag_create.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. name, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
 - `scope` (string): Filter by scope (enabled or disabled)
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -5253,16 +5220,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_ff_user_list_list
 
-List feature flag user lists for a project with search, ordering, and offset pagination. Returns: each list's id, iid, project_id, name, user_xids, created_at, updated_at, plus pagination metadata. See also: gitlab_ff_user_list_get, gitlab_ff_user_list_create.
+List feature flag user lists for a project with search and offset pagination. Returns: each list's id, iid, project_id, name, user_xids, created_at, updated_at, plus pagination metadata. See also: gitlab_ff_user_list_get, gitlab_ff_user_list_create.
 
 **Parameters:**
 
-- `order_by` (string): Order results by field (e.g. created_at, updated_at, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
 - `search` (string): Search by name
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6356,10 +6321,8 @@ List user activities (admin). Returns: username and last-activity date per user.
 **Parameters:**
 
 - `from` (string): Only activities after this date (YYYY-MM-DD)
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6379,10 +6342,8 @@ List a user's memberships. Returns: source ID, name, type, and access level per 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 - `type` (string): Membership type filter: Project (project memberships) or Namespace (group memberships).
 - `user_id` (integer) (required): The ID of the user
 
@@ -6460,13 +6421,12 @@ List all access tokens for a GitLab group. Filter by state (active, inactive).
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
 - `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
-- `order_by` (string): Column to order results by (e.g. created_at, expires_at, last_used_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
 - `search` (string): Filter tokens by name (partial match)
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
-- `state` (string): Token state filter: active, inactive
+- `state` (string): Token state filter: all, active or inactive. Omitted, GitLab lists every state
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6710,10 +6670,8 @@ List all issue boards in a group with pagination. Returns: each board with its g
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6766,10 +6724,8 @@ List the lists (columns) of a group issue board with pagination. Returns: each l
 
 - `board_id` (integer) (required): Board ID
 - `group_id` (string or integer) (required): Group ID or path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6842,7 +6798,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 - `organization_id` (integer): Organization ID to create the group in (GitLab.com multi-organization. Defaults to the default organization)
 - `parent_id` (integer): Parent group ID (creates a subgroup)
 - `path` (string) (required): Group URL path
-- `project_creation_level` (string): Who can create projects (noone, maintainer, developer)
+- `project_creation_level` (string): Who can create projects (noone, owner, maintainer, developer, administrator)
 - `request_access_enabled` (boolean): Allow users to request access
 - `require_two_factor_authentication` (boolean): Require two-factor authentication for members
 - `share_with_group_lock` (boolean): Prevent sharing projects in this group with other groups
@@ -6872,7 +6828,7 @@ List the group and project access tokens under a GitLab.com group's credentials 
 - `revoked` (boolean): Return only revoked tokens (true) or only tokens not revoked (false)
 - `search` (string): Return tokens whose name contains this text
 - `sort` (string): Order of the tokens, such as created_asc, created_desc, expires_asc, last_used_desc or name_asc
-- `state` (string): Return tokens in this state: active or inactive
+- `state` (string): Return tokens in this state: all, active or inactive. Omitted, GitLab lists every state
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6980,10 +6936,8 @@ List all epic boards in a group with pagination (Premium/Ultimate). Returns: eac
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7019,10 +6973,8 @@ Get one GitLab group by ID or path. Returns: group metadata, visibility, parent 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Order embedded projects by field (only applies with with_projects)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction for embedded projects (asc, desc)
 - `with_custom_attributes` (boolean): Include custom attributes in the response
 - `with_projects` (boolean): Include the group's projects in the response (deprecated. Prefer group.projects)
 
@@ -7193,10 +7145,8 @@ List the webhooks on a GitLab group. Returns: hooks with URL, enabled events, an
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Order hooks by field (id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7248,7 +7198,7 @@ Trigger a test event for a GitLab group webhook. Returns: a success confirmation
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `hook_id` (integer) (required): Webhook ID
-- `trigger` (string) (required): Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, or resource_access_token_events
+- `trigger` (string) (required): Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or vulnerability_events (which tests on the group's first project with a vulnerability)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -7288,11 +7238,9 @@ List a group's pending invitations. Returns: pending invitations with invite ema
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string): Filter invitations by email or name
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7318,12 +7266,10 @@ List groups invited to a GitLab group. Returns: the invited groups with path and
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `min_access_level` (integer): Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Column to order invited groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `relation` (array of strings): Filter by relation (direct, inherited)
 - `search` (string): Filter invited groups by name or path
-- `sort` (string): Sort direction (asc, desc)
 - `with_custom_attributes` (boolean): Include custom attributes in the response
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -7388,11 +7334,9 @@ List labels in a group with filtering and pagination. Returns: matching labels w
 - `include_ancestor_groups` (boolean): Include labels from ancestor groups
 - `include_descendant_groups` (boolean): Include labels from descendant groups
 - `only_group_labels` (boolean): Only return group-level labels (exclude project labels)
-- `order_by` (string): Column to order results by (e.g. name, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter labels by keyword search
-- `sort` (string): Sort direction (asc, desc)
 - `with_counts` (boolean): Include issue and merge request counts
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -7583,11 +7527,9 @@ List the users provisioned for a GitLab group via SAML/SCIM (Premium/Ultimate). 
 - `created_after` (string): Return users created after this RFC3339 timestamp (e.g. 2024-01-02T15:04:05Z)
 - `created_before` (string): Return users created before this RFC3339 timestamp (e.g. 2024-12-31T23:59:59Z)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order provisioned users by (e.g. id, name, username, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Search provisioned users by name, username, or email
-- `sort` (string): Sort direction: asc or desc
 - `username` (string): Filter provisioned users by exact username
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -7773,12 +7715,10 @@ List the members of a GitLab group (direct and inherited). Returns: members with
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Order members by field (id, name, username, access_level, last_activity_on)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string): Filter members by name or username
 - `show_seat_info` (boolean): Include seat information for each member (Premium/Ultimate)
-- `sort` (string): Sort direction (asc, desc)
 - `user_ids` (array of integers): Filter the result to the given user IDs
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -7839,10 +7779,8 @@ List issues assigned to a group milestone. Returns: assigned issues with IID, pr
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `milestone_iid` (integer) (required): Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs
-- `order_by` (string): Order results by field (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7859,14 +7797,13 @@ List milestones in a group with filtering and pagination. Returns: matching grou
 - `include_ancestors` (boolean): Include milestones from ancestor groups
 - `include_descendants` (boolean): Include milestones from descendant groups and their projects. A project's milestone carries its project_id and no group_id
 - `include_parent_milestones` (boolean): Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups
-- `order_by` (string): Order results by field (e.g. created_at, updated_at, due_date, title)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Search milestones by title or description
 - `search_title` (string): Search milestones by title only
-- `sort` (string): Sort direction (asc, desc)
+- `sort` (string): Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc
 - `start_date` (string): Return milestones with a start date on or after this date (YYYY-MM-DD)
-- `state` (string): Filter by state (active, closed)
+- `state` (string): Filter by state: active, closed or all, the default
 - `title` (string): Filter by exact milestone title
 - `updated_after` (string): Return milestones updated after date (YYYY-MM-DD)
 - `updated_before` (string): Return milestones updated before date (YYYY-MM-DD)
@@ -7881,10 +7818,8 @@ List merge requests assigned to a group milestone. Returns: assigned merge reque
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `milestone_iid` (integer) (required): Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs
-- `order_by` (string): Order results by field (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7914,7 +7849,7 @@ Create a GitLab organization (GitLab.com only). Returns: the organization's id, 
 - `description` (string): Description of the organization
 - `name` (string) (required): Name of the organization
 - `path` (string) (required): Path of the organization, unique on the instance
-- `visibility` (string): Visibility of the organization, such as private or public
+- `visibility` (string): Visibility of the organization: private or public. GitLab refuses internal
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -8026,7 +7961,7 @@ List the projects in a GitLab group. Returns: compact project rows with names an
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `include_subgroups` (boolean): Include projects in subgroups
 - `min_access_level` (integer): Limit to projects where the caller has at least this access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity)
+- `order_by` (string): Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count)
 - `owned` (boolean): Limit to projects owned by current user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -8062,11 +7997,9 @@ List group-level protected branches with search and offset pagination. Returns: 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by (e.g. name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Search by branch name
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -8131,15 +8064,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_protected_environment_list
 
-List group-level protected environments with order_by/sort and offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_group_protected_environment_get, gitlab_group_protected_environment_protect, gitlab_group_get.
+List group-level protected environments with offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_group_protected_environment_get, gitlab_group_protected_environment_protect, gitlab_group_get.
 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -8204,7 +8135,6 @@ List releases across all projects in a group with ordering and offset pagination
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Order releases by a column (e.g. released_at, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `simple` (boolean): Return only limited fields for each release
@@ -8326,11 +8256,9 @@ List SAML SSO-provisioned users of a top-level GitLab group, with offset paginat
 - `created_after` (string): Return users created after the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)
 - `created_before` (string): Return users created before the specified time. Format: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ)
 - `group_id` (string) (required): Top-level group ID or URL-encoded path
-- `order_by` (string): Column to order results by (e.g. id, name, username, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter SAML users by name, username, or public email
-- `sort` (string): Sort order: 'asc' or 'desc'
 - `username` (string): Filter by an exact username
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -8442,7 +8370,7 @@ List personal access tokens for a group service account.
 - `search` (string): Filter tokens whose name contains this text
 - `service_account_id` (integer) (required): Service account user ID
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
-- `state` (string): Filter by token state: active or inactive
+- `state` (string): Filter by token state: all, active or inactive. Omitted, GitLab lists every state
 - `user_id` (integer): Filter by the user ID that owns the token
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -8619,11 +8547,9 @@ List candidate parent groups for transferring a GitLab group. Returns: eligible 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order candidate parent groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter candidate parent groups by name or path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -8733,7 +8659,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 - `path` (string): Group URL path
 - `prevent_forking_outside_group` (boolean): Prevent forking projects outside the group (Premium/Ultimate)
 - `prevent_sharing_groups_outside_hierarchy` (boolean): Prevent inviting groups outside this group's hierarchy
-- `project_creation_level` (string): Who can create projects (noone, maintainer, developer)
+- `project_creation_level` (string): Who can create projects (noone, owner, maintainer, developer, administrator)
 - `remove_avatar` (boolean): Remove the group's avatar. To replace it instead, use group.upload_avatar
 - `request_access_enabled` (boolean): Allow users to request access
 - `require_sha_for_merge` (boolean): Require a valid commit SHA on every call that merges a merge request of this group
@@ -8816,15 +8742,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_group_variable_list
 
-List a group's CI/CD variables with order_by, sort, and offset pagination. Returns: each variable's key, value, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_group_variable_get, gitlab_group_variable_create, gitlab_group_variable_update.
+List a group's CI/CD variables with offset pagination. Returns: each variable's key, value, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_group_variable_get, gitlab_group_variable_create, gitlab_group_variable_update.
 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9125,14 +9049,12 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_instance_variable_list
 
-List instance-level CI/CD variables with order_by, sort, and offset pagination (admin-only). Returns: each variable's key, value (raw even when masked, because masking redacts CI job logs, not this API), type, protected/masked/raw flags, description, and pagination metadata. See also: gitlab_instance_variable_get, gitlab_instance_variable_create, gitlab_instance_variable_update, gitlab_instance_variable_delete.
+List instance-level CI/CD variables with offset pagination (admin-only). Returns: each variable's key, value (raw even when masked, because masking redacts CI job logs, not this API), type, protected/masked/raw flags, description, and pagination metadata. See also: gitlab_instance_variable_get, gitlab_instance_variable_create, gitlab_instance_variable_update, gitlab_instance_variable_delete.
 
 **Parameters:**
 
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9222,7 +9144,7 @@ Create a new issue in a project. Returns: the created issue with IID, state, lab
 - `due_date` (string): Due date in YYYY-MM-DD format
 - `epic_id` (integer): Epic ID to associate the issue with
 - `iid` (integer): Explicit issue IID to assign (requires admin permissions. Normally GitLab assigns the next IID automatically)
-- `issue_type` (string): Issue type (issue, incident, test_case, task)
+- `issue_type` (string): Issue type: issue, incident, test_case, task, requirement or ticket
 - `labels` (array of strings): Label names to apply
 - `merge_request_to_resolve_discussions_of` (integer): MR IID whose unresolved discussions become issues
 - `milestone` (string): Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the issue without a milestone when no milestone has that title. Mutually exclusive with milestone_id
@@ -9340,11 +9262,9 @@ List all emoji reactions on an issue. Returns: each award with its emoji name, t
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue IID (project-scoped internal ID)
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9524,11 +9444,9 @@ List iteration events for an issue (Premium/Ultimate). Returns: iteration events
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9551,11 +9469,9 @@ List label events for an issue. Returns: label events with action, the label obj
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9625,7 +9541,7 @@ List issues in one project with filtering and pagination. Returns: matching issu
 - `due_date` (string): Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type (issue, incident, test_case, task)
+- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -9670,7 +9586,7 @@ List issues across projects that are not archived: only the ones the caller crea
 - `due_date` (string): Filter by due date keyword, not a date: 0 (no due date), any, overdue, today, tomorrow, week, month or next_month_and_previous_two_weeks
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type (issue, incident, test_case, task)
+- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -9714,7 +9630,7 @@ List issues across a group. Returns: matching issues from the group's projects t
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `iids` (array of integers): Filter by issue internal IDs
 - `in` (string): Fields the search query applies to (title, description, or title,description)
-- `issue_type` (string): Filter by issue type (issue, incident, test_case, task)
+- `issue_type` (string): Filter by issue type: issue, incident, test_case, task, requirement or ticket
 - `iteration_id` (integer): Filter by iteration ID
 - `labels` (array of strings): Label names to filter by
 - `milestone` (string): Milestone title to filter by
@@ -9814,11 +9730,9 @@ List milestone events for an issue. Returns: milestone events with action, the m
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9842,11 +9756,9 @@ List MRs that close this issue on merge. Returns: related merge requests with st
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -9857,11 +9769,9 @@ List MRs related to this issue. Returns: related merge requests with state, auth
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -10291,11 +10201,9 @@ List all emoji reactions on an issue note (comment). Returns: each award with it
 
 - `issue_iid` (integer) (required): Issue IID (project-scoped internal ID)
 - `note_id` (integer) (required): Note ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -10409,11 +10317,9 @@ List state events for an issue. Returns: state events with the state value, the 
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -10489,7 +10395,7 @@ Update a GitLab issue. Supports changing title, description, state (close/reopen
 - `due_date` (string): New due date in YYYY-MM-DD format. Pass an empty string to remove the due date. Omit the field to leave it untouched
 - `epic_id` (integer): Epic ID to associate. Pass 0 to take the issue out of its epic. Omit the field to leave it untouched
 - `issue_iid` (integer) (required): Issue IID (project-scoped internal ID, not 'issue_id')
-- `issue_type` (string): Issue type (issue, incident, test_case, task)
+- `issue_type` (string): Issue type: issue, incident, test_case, task, requirement or ticket
 - `labels` (array of strings): Label names that replace all labels on the issue. Pass [] to remove every label. Omit the field to leave them untouched
 - `milestone` (string): Title of a project or ancestor-group milestone to assign, matched exactly (case-sensitive). GitLab leaves the milestone unchanged when no milestone has that title. Use milestone_id 0 to unset. Mutually exclusive with milestone_id
 - `milestone_id` (integer): New milestone ID (0 to unset. Omit to leave unchanged). Mutually exclusive with milestone
@@ -10534,11 +10440,9 @@ List weight events for an issue (Premium/Ultimate). Returns: weight events with 
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11173,12 +11077,10 @@ List labels in a project with optional search, counts, ancestor-group inclusion,
 
 - `archived` (boolean): Filter by archived state: true returns only archived labels, false only active labels. Omit for both
 - `include_ancestor_groups` (boolean): Include labels from ancestor groups
-- `order_by` (string): Column to order results by (e.g. name, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Filter labels by keyword search
-- `sort` (string): Sort direction (asc, desc)
 - `with_counts` (boolean): Include issue and merge request counts
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -11243,11 +11145,9 @@ List alert metric images. Returns: an array of metric images with id, filename, 
 **Parameters:**
 
 - `alert_iid` (integer) (required): Alert IID
-- `order_by` (string): Column to order results by (e.g. created_at, id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11257,10 +11157,8 @@ List instance OAuth applications. Returns: an array of applications with id, app
 
 **Parameters:**
 
-- `order_by` (string): Name of the column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11284,7 +11182,6 @@ List the billable members of a group (Premium/Ultimate). Returns: each member's 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order billable members by (e.g. id, name, username, last_activity_on)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter billable members by name or username
@@ -11299,10 +11196,8 @@ List the memberships of a billable group member (Premium/Ultimate). Returns: eac
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order memberships by (e.g. id, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc
 - `user_id` (integer) (required): User ID of the billable member
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -11325,10 +11220,8 @@ List instance broadcast messages. Returns: an array of broadcast messages with i
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11339,10 +11232,9 @@ List bulk import entities. Returns: an array of migrated entities with id, sourc
 **Parameters:**
 
 - `bulk_import_id` (integer): Bulk import ID. If omitted, returns entities across all imports.
-- `order_by` (string): Column to order results by (e.g. created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
+- `sort` (string): Order by creation date, asc or desc. Across all imports GitLab defaults to desc. Within one import it leaves the order unset when sort is omitted
 - `status` (string): Filter by entity status: created, started, finished, timeout, failed, canceled
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -11364,7 +11256,6 @@ List bulk imports. Returns: an array of bulk imports with id, status, source_typ
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `sort` (string): Sort direction (asc, desc)
@@ -11394,10 +11285,8 @@ List the GitLab-provided CI/CD pipeline YAML templates. Returns: available templ
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, name, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11408,11 +11297,9 @@ List cluster agent tokens. Returns: an array of agent tokens with id, name, and 
 **Parameters:**
 
 - `agent_id` (integer) (required): Agent ID
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11422,26 +11309,22 @@ List project cluster agents. Returns: an array of agents with id, name, and crea
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_commit_discussions
 
-List discussion threads on a commit with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_get_commit_discussion, gitlab_create_commit_discussion, gitlab_commit_get.
+List discussion threads on a commit with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_get_commit_discussion, gitlab_create_commit_discussion, gitlab_commit_get.
 
 **Parameters:**
 
 - `commit_sha` (string) (required): Commit SHA
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11533,10 +11416,8 @@ List available Dockerfile templates with pagination and sorting. Returns: matchi
 
 **Parameters:**
 
-- `order_by` (string): Order results by a field supported by the templates endpoint (e.g. key, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11557,10 +11438,8 @@ List the email addresses registered to a specific user account. Returns: each em
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction for ordered results: asc or desc
 - `user_id` (integer) (required): GitLab user ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -11576,11 +11455,9 @@ List enterprise users for a top-level group with filtering and pagination. Retur
 - `created_after` (string): Filter users created after this date (ISO 8601)
 - `created_before` (string): Filter users created before this date (ISO 8601)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Search by name or username or email
-- `sort` (string): Sort order: asc or desc
 - `two_factor` (string): Filter by 2FA status: enabled or disabled
 - `username` (string): Filter by exact username
 
@@ -11605,11 +11482,9 @@ List error-tracking client keys. Returns: an array of client keys with id, publi
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11631,11 +11506,9 @@ List deploy freeze periods for a GitLab project.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11645,23 +11518,19 @@ List all Geo sites. Returns: each site with id, name, url, primary/enabled flags
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_gitignore_templates
 
-List available .gitignore templates with order_by, sort, and offset pagination. Returns: each template's key and name, plus pagination metadata. See also: gitlab_get_gitignore_template, gitlab_file_create.
+List available .gitignore templates with offset pagination. Returns: each template's key and name, plus pagination metadata. See also: gitlab_get_gitignore_template, gitlab_file_create.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, name, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11712,10 +11581,8 @@ List badges for a group, including inherited group badges. Returns: badges (id, 
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `name` (string): Filter by badge name
-- `order_by` (string): Column to order results by (e.g. id, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11727,10 +11594,8 @@ List label events for a group epic (Premium/Ultimate). Returns: label events wit
 
 - `epic_id` (integer) (required): Numeric ID of the epic (the id of a group.epic_list result whose id differs from its work_item_id), not its IID nor its work item ID
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11766,10 +11631,8 @@ List all Markdown uploads in a group. Returns: each upload's id, filename, size,
 **Parameters:**
 
 - `group_id` (string or integer) (required): The ID or URL-encoded path of the group
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11794,7 +11657,7 @@ List packages across a group and its descendant projects with optional filters a
 - `include_versionless` (boolean): Include versionless packages
 - `order_by` (string): Order by group package registry field: created_at, name, version, type, or project_path.
 - `package_name` (string): Filter by package name
-- `package_type` (string): Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.
+- `package_type` (string): Filter by package type: cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift or terraform_module.
 - `package_version` (string): Return only the packages with this version. A versionless package never matches one, so include_versionless has no effect beside it
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -11814,13 +11677,12 @@ List the enterprise personal access tokens under a GitLab.com group's credential
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
 - `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status
 - `search` (string): Filter tokens by name
-- `sort` (string): Sort order: 'asc' or 'desc'
-- `state` (string): Filter by token state: active or inactive
+- `sort` (string): Order of the tokens: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc
+- `state` (string): Filter by token state: all, active or inactive. Omitted, GitLab lists every state
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11831,11 +11693,9 @@ List the status of a group's relations export, optionally filtered by relation. 
 **Parameters:**
 
 - `group_id` (string or integer) (required): The ID or URL-encoded path of the group
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `relation` (string): Filter by relation type (for example labels, milestones, badges)
-- `sort` (string): Sort order for results: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11872,10 +11732,8 @@ List the enterprise SSH keys under a GitLab.com group's credentials inventory (U
 - `expires_after` (string): Return keys expiring on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return keys expiring on or before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11885,10 +11743,9 @@ List the impersonation tokens of a user. Returns: each token's id, name, active 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: 'asc' or 'desc'
+- `sort` (string): Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it
 - `state` (string): Filter by state: all, active, or inactive
 - `user_id` (integer) (required): GitLab user ID
 
@@ -11929,16 +11786,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_issue_discussions
 
-List discussion threads on an issue with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_issue_discussion, gitlab_create_issue_discussion, gitlab_issue_get, gitlab_issue_note_list.
+List discussion threads on an issue with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_issue_discussion, gitlab_create_issue_discussion, gitlab_issue_get, gitlab_issue_note_list.
 
 **Parameters:**
 
 - `issue_iid` (integer) (required): Issue internal ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11948,11 +11803,9 @@ List groups on a project's CI/CD job token allowlist. Returns: allowlisted group
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11962,25 +11815,21 @@ List projects on a project's CI/CD job token inbound allowlist. Returns: allowli
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_license_templates
 
-List available license templates with an optional popular filter, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: gitlab_get_license_template, gitlab_file_create.
+List available license templates with an optional popular filter and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: gitlab_get_license_template, gitlab_file_create.
 
 **Parameters:**
 
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `popular` (boolean): Filter by popular licenses
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11990,7 +11839,6 @@ List the merge requests on a merge train for a target branch. Returns: merge tra
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -12019,11 +11867,9 @@ List package protection rules for a project. Returns: each rule's id, project id
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12061,11 +11907,9 @@ List badges for a project, including inherited group badges. Returns: badges (id
 **Parameters:**
 
 - `name` (string): Filter by badge name
-- `order_by` (string): Column to order results by (e.g. id, name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12075,12 +11919,10 @@ List dependencies for a GitLab project. Supports filtering by package manager. R
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
-- `package_manager` (string): Filter by package manager (bundler, composer, conan, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, yarn, sbt, setuptools)
+- `package_manager` (string): Filter by package manager (apk, bun, bundler, cargo, composer, conan, conda, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, poetry, pub, sbt, setuptools, yarn)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12090,11 +11932,9 @@ List a project's external status check services. Returns: each check with id, na
 
 **Parameters:**
 
-- `order_by` (string): Column to order by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12119,7 +11959,6 @@ List all merge trains in a project. Returns: merge train entries with the merge 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -12134,11 +11973,9 @@ List a project's push (remote) mirrors. Returns: each mirror with id, enabled st
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12149,11 +11986,9 @@ List the external status checks for a merge request and their status. Returns: e
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request internal ID
-- `order_by` (string): Column to order by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12173,26 +12008,22 @@ List a project's external status check services (deprecated endpoint). Returns: 
 
 **Parameters:**
 
-- `order_by` (string): Column to order by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_project_templates
 
-List project templates of a given template_type with optional id/type filters, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: gitlab_get_project_template, gitlab_project_create.
+List project templates of a given template_type with optional id/type filters and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: gitlab_get_project_template, gitlab_project_create.
 
 **Parameters:**
 
 - `id` (integer): Filter to a single template by numeric id (maps to gl.ListProjectTemplatesOptions.ID)
-- `order_by` (string): Column by which to order results
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 - `template_type` (string) (required): Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests
 - `type` (string): Optional secondary template type filter passed as the 'type' query parameter (maps to gl.ListProjectTemplatesOptions.Type)
 
@@ -12240,11 +12071,9 @@ List project secure files. Returns: an array of secure files with id, name, chec
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12285,16 +12114,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_snippet_discussions
 
-List discussion threads on a project snippet with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_snippet_discussion, gitlab_create_snippet_discussion, gitlab_project_snippet_get, gitlab_snippet_note_list.
+List discussion threads on a project snippet with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_snippet_discussion, gitlab_create_snippet_discussion, gitlab_project_snippet_get, gitlab_snippet_note_list.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `snippet_id` (integer) (required): Snippet ID
-- `sort` (string): Sort direction (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12304,10 +12131,8 @@ List the current user's SSH keys. Returns: key summaries with ID, title, fingerp
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12317,10 +12142,8 @@ List a specific user's SSH keys by ID or username. Returns: key summaries with I
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 - `user_id` (string or integer) (required): The ID or username of the user
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -12331,10 +12154,8 @@ List replication status for all Geo sites. Returns: per-site health, replication
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12367,12 +12188,10 @@ List instance project topics. Returns: an array of topics with id, name, title, 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `organization_id` (integer): Return the topics of the organization with this ID. Omitted, GitLab lists the topics of the organization it resolves for the request
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter topics by search query
-- `sort` (string): Sort order: 'asc' or 'desc'
 - `without_projects` (boolean): Return only the topics no project is assigned to
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -12386,7 +12205,6 @@ List a user's contribution events by ID or username. Returns: event entries with
 - `action` (string): Filter by event action, one of created, updated, closed, reopened, pushed, commented, merged, joined, left, destroyed, expired, approved, transferred. Any other value is refused before the request, since GitLab would ignore it and answer every event.
 - `after` (string): Only events after this date (YYYY-MM-DD)
 - `before` (string): Only events before this date (YYYY-MM-DD)
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `scope` (string): Include all events across a user's projects (e.g. 'all')
@@ -12643,16 +12461,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_milestone_issues
 
-List issues assigned to a single milestone with ordering and pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list.
+List issues assigned to a single milestone with pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list.
 
 **Parameters:**
 
 - `milestone_iid` (integer) (required): Milestone IID (project-scoped). Use project.milestone_list to find IIDs
-- `order_by` (string): Order results by field (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12667,15 +12483,14 @@ List milestones in one project with state/title/search filters, ancestor inclusi
 - `iids` (array of integers): Filter by milestone IIDs
 - `include_ancestors` (boolean): Include milestones from parent groups
 - `include_parent_milestones` (boolean): Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups
-- `order_by` (string): Order results by field (e.g. created_at, updated_at, due_date, title)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search milestones by title or description
 - `search_title` (string): Search milestones by title only
-- `sort` (string): Sort direction (asc, desc)
+- `sort` (string): Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc
 - `start_date` (string): Return milestones with a start date on or after this date (YYYY-MM-DD)
-- `state` (string): Filter by state (active, closed)
+- `state` (string): Filter by state: active, closed or all, the default
 - `title` (string): Filter by exact milestone title
 - `updated_after` (string): Return milestones updated after date (YYYY-MM-DD)
 - `updated_before` (string): Return milestones updated before date (YYYY-MM-DD)
@@ -12684,16 +12499,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_milestone_merge_requests
 
-List merge requests assigned to a single milestone with ordering and pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list.
+List merge requests assigned to a single milestone with pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list.
 
 **Parameters:**
 
 - `milestone_iid` (integer) (required): Milestone IID (project-scoped). Use project.milestone_list to find IIDs
-- `order_by` (string): Order results by field (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12985,11 +12798,9 @@ List the commits that make up a merge request. Returns: commit SHAs, titles, aut
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
-- `order_by` (string): Column to order results by (e.g. created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13172,16 +12983,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_mr_discussion_list
 
-List discussion threads on a merge request with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_mr_discussion_get, gitlab_mr_discussion_create, gitlab_mr_get, gitlab_mr_notes_list.
+List discussion threads on a merge request with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_mr_discussion_get, gitlab_mr_discussion_create, gitlab_mr_get, gitlab_mr_notes_list.
 
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc or desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13317,11 +13126,9 @@ List pending draft notes on a merge request. Returns: each draft note with autho
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request internal ID
-- `order_by` (string): Order by: id (default)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort: asc or desc (default)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13411,11 +13218,9 @@ List all emoji reactions on a merge request. Returns: each award with its emoji 
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13440,11 +13245,9 @@ List issues that will be closed when the merge request is merged. Returns: issue
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
-- `order_by` (string): Column to order results by (e.g. created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13467,11 +13270,9 @@ List label events for a merge request. Returns: label events with action, the la
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13539,7 +13340,7 @@ List merge requests in one project with filtering and pagination. Returns: match
 - `not_my_reaction_emoji` (string): Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)
 - `not_reviewer_id` (integer): Exclude MRs with this user ID as a reviewer
 - `not_reviewer_username` (string): Exclude MRs with this username as a reviewer
-- `order_by` (string): Order by field (created_at, updated_at, title)
+- `order_by` (string): Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -13597,7 +13398,7 @@ List merge requests across projects: only the ones the caller created when scope
 - `not_my_reaction_emoji` (string): Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)
 - `not_reviewer_id` (integer): Exclude MRs with this user ID as a reviewer
 - `not_reviewer_username` (string): Exclude MRs with this username as a reviewer
-- `order_by` (string): Order by field (created_at, updated_at)
+- `order_by` (string): Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `reviewer_id` (string or integer): Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one
@@ -13655,7 +13456,7 @@ List merge requests across a group and its projects. Returns: visible MRs with p
 - `not_my_reaction_emoji` (string): Exclude MRs the caller reacted to with this emoji (e.g. thumbsup)
 - `not_reviewer_id` (integer): Exclude MRs with this user ID as a reviewer
 - `not_reviewer_username` (string): Exclude MRs with this username as a reviewer
-- `order_by` (string): Order by field (created_at, updated_at)
+- `order_by` (string): Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `reviewer_id` (string or integer): Filter by reviewer: a user ID, None for merge requests with no reviewer, or Any for those with one
@@ -13725,11 +13526,9 @@ List milestone events for a merge request. Returns: milestone events with action
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13810,11 +13609,9 @@ List all emoji reactions on a merge request note (comment). Returns: each award 
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
 - `note_id` (integer) (required): Note ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -13915,11 +13712,9 @@ List issues related to a merge request. Returns: issues with state, labels, assi
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request IID (project-scoped, not 'merge_request_id')
-- `order_by` (string): Column to order results by (e.g. created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -14008,11 +13803,9 @@ List state events for a merge request. Returns: state events with the state valu
 **Parameters:**
 
 - `merge_request_iid` (integer) (required): Merge request internal ID
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -14151,12 +13944,10 @@ List namespaces visible to the authenticated user. Returns: matching namespaces 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `owned_only` (boolean): If true return only namespaces owned by the authenticated user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter namespaces by search term
-- `sort` (string): Sort direction (asc, desc)
 - `top_level_only` (boolean): If true return only top-level namespaces
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -15079,7 +14870,7 @@ List packages in a project with optional filters and ordering. Returns: matching
 - `include_versionless` (boolean): Include versionless packages
 - `order_by` (string): Order by package registry field: created_at, name, version, or type.
 - `package_name` (string): Filter by package name
-- `package_type` (string): Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.
+- `package_type` (string): Filter by package type: cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift or terraform_module.
 - `package_version` (string): Filter by package version
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -15384,11 +15175,9 @@ List the custom Pages domains for a project with pagination. Returns: matching d
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15499,13 +15288,12 @@ List personal access tokens. Filter by state, search by name, or filter by user 
 - `expires_before` (string): Return tokens that expire on or before this date (YYYY-MM-DD)
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
 - `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
-- `order_by` (string): Column to order results by (e.g. created_at, expires_at, last_used_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
 - `search` (string): Search by token name
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
-- `state` (string): Token state filter: active, inactive
+- `state` (string): Token state filter: all, active or inactive. Omitted, GitLab lists every state
 - `user_id` (integer): Filter by user ID (admin only)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -15632,7 +15420,7 @@ Get the latest pipeline of a ref (the default branch when ref is omitted): the o
 - `scope` (string): Filter by scope (running, pending, finished, branches, tags). Applies to the list fallback.
 - `sha` (string): Filter by commit SHA. Applies to the list fallback.
 - `sort` (string): Sort direction (asc, desc). Applies to the list fallback.
-- `source` (string): Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Applies to the list fallback.
+- `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Applies to the list fallback.
 - `status` (string): Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled). Applies to the list fallback.
 - `updated_after` (string): Return pipelines updated after date (ISO 8601 format). Applies to the list fallback.
 - `updated_before` (string): Return pipelines updated before date (ISO 8601 format). Applies to the list fallback.
@@ -15658,7 +15446,7 @@ List project pipelines with filters and pagination. Returns: pipeline IDs, refs,
 - `scope` (string): Filter by scope (running, pending, finished, branches, tags)
 - `sha` (string): Filter by commit SHA
 - `sort` (string): Sort direction (asc, desc)
-- `source` (string): Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide)
+- `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide)
 - `status` (string): Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled)
 - `updated_after` (string): Return pipelines updated after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)
 - `updated_before` (string): Return pipelines updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)
@@ -15679,7 +15467,7 @@ List the pipelines the authenticated user triggered across projects, newest firs
 - `page_token` (string): Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100
 - `sort` (string): Sort direction: desc, the only direction GitLab accepts here and its default
-- `source` (string): Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Child pipelines are left out unless source is parent_pipeline
+- `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15793,12 +15581,10 @@ List pipeline schedules in a project. Returns: schedules with description, ref, 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `scope` (string): Filter by scope: active or inactive
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15808,7 +15594,6 @@ List pipelines triggered by a schedule. Returns: triggered pipelines with status
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -15930,11 +15715,9 @@ List a project's pipeline trigger tokens. Returns: trigger tokens with id, descr
 
 **Parameters:**
 
-- `order_by` (string): Field by which to order results (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort order: asc or desc. Defaults to the API ordering.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -16062,12 +15845,11 @@ List all access tokens for a GitLab project. Filter by state (active, inactive).
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. created_at, expires_at, last_used_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
-- `state` (string): Token state filter: active, inactive
+- `state` (string): Token state filter: all, active or inactive. Omitted, GitLab lists every state
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -16207,11 +15989,9 @@ List a project's approval rules. Returns: rules with name, approvals_required, e
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -16663,7 +16443,6 @@ List a project's visible activity events. Returns: each event with action_name, 
 - `action` (string): Filter by event action, one of created, updated, closed, reopened, pushed, commented, merged, joined, left, destroyed, expired, approved, transferred. Any other value is refused before the request, since GitLab would ignore it and answer every event.
 - `after` (string): Return events after this date (YYYY-MM-DD)
 - `before` (string): Return events before this date (YYYY-MM-DD)
-- `order_by` (string): Column by which to order results (id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -16899,11 +16678,9 @@ List a project's webhooks. Returns: webhooks with URL, enabled events, and SSL s
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -16941,7 +16718,7 @@ Trigger a test event for a project webhook. Returns: a confirmation that the tes
 
 **Parameters:**
 
-- `event` (string) (required): Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or resource_deploy_token_events
+- `event` (string) (required): Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, or vulnerability_events
 - `hook_id` (integer) (required): Webhook ID to test
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
@@ -17035,12 +16812,10 @@ List a project's pending invitations. Returns: pending invitations with invite e
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter invitations by email or name
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -17097,7 +16872,7 @@ List projects accessible to the user with filtering and pagination. Returns: pro
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
 - `membership` (boolean): Limit to projects where current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.
+- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
 - `owned` (boolean): Limit to projects explicitly owned by the current user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
@@ -17140,7 +16915,7 @@ List a project's forks. Returns: forked projects with namespace, visibility, and
 - `last_activity_before` (string): Return forks with last activity before date (ISO 8601 format)
 - `membership` (boolean): Limit to forks where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.
+- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
 - `owned` (boolean): Limit to forks owned by the current user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
@@ -17172,7 +16947,6 @@ List a project's associated groups. Returns: groups with id, full_path, and full
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -17180,7 +16954,6 @@ List a project's associated groups. Returns: groups with id, full_path, and full
 - `shared_min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `shared_visible_only` (boolean): Only show shared groups visible to the current user
 - `skip_groups` (array of integers): Array of group IDs to exclude
-- `sort` (string): Sort direction (asc, desc)
 - `with_shared` (boolean): Include shared groups (default true)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -17192,13 +16965,11 @@ List groups invited to a project. Returns: invited groups with id, full_path, an
 **Parameters:**
 
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `relation` (array of strings): Filter by group relation to the project (e.g. direct, inherited)
 - `search` (string): Search by group name
-- `sort` (string): Sort direction (asc, desc)
 - `with_custom_attributes` (boolean): Include custom attributes in the response (admin only)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -17209,12 +16980,10 @@ List a project's starrers. Returns: users with their starred_since date, plus pa
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search by name or username
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -17235,7 +17004,7 @@ List projects a user contributed to, by offset pages only, since GitLab does not
 **Parameters:**
 
 - `imported` (boolean): Limit to projects imported from an external source by the current user
-- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, or star_count.
+- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `simple` (boolean): Return only limited fields (faster)
@@ -17265,7 +17034,7 @@ List a user's owned projects. Returns: projects with namespace, visibility, and 
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
 - `membership` (boolean): Limit to projects where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.
+- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
 - `owned` (boolean): Limit to projects explicitly owned by the current user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
@@ -17309,7 +17078,7 @@ List projects a user starred. Returns: projects with namespace, visibility, and 
 - `last_activity_before` (string): Return projects with last activity before date (ISO 8601 format)
 - `membership` (boolean): Limit to projects where the current user is a member
 - `min_access_level` (integer): Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
-- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.
+- `order_by` (string): Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).
 - `owned` (boolean): Limit to projects explicitly owned by the current user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
@@ -17341,12 +17110,10 @@ List a project's users. Returns: users with id, username, name, and state, plus 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Search by name or username
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -17441,17 +17208,15 @@ Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
 #### gitlab_project_members_list
 
-List a project's members (direct plus inherited from parent groups). Returns: each member's id, username, name, state, access level, member role, created_by, seat usage, and web URL. Supports query/user_ids/show_seat_info filtering, order_by/sort, and offset pagination. See also: gitlab_project_member_get, gitlab_project_member_add, gitlab_project_get.
+List a project's members (direct plus inherited from parent groups). Returns: each member's id, username, name, state, access level, member role, created_by, seat usage, and web URL. Supports query/user_ids/show_seat_info filtering and offset pagination. See also: gitlab_project_member_get, gitlab_project_member_add, gitlab_project_get.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, name, username, access_level)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter members by name or username
 - `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member
-- `sort` (string): Sort direction (asc, desc)
 - `user_ids` (array of integers): Filter the results to only the listed user IDs
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -17670,7 +17435,7 @@ List personal access tokens for a GitLab project service account. Returns: pagin
 - `search` (string): Search token names
 - `service_account_id` (integer) (required): Service account user ID
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
-- `state` (string): Token state filter: active or inactive
+- `state` (string): Token state filter: all, active or inactive. Omitted, GitLab lists every state
 - `user_id` (integer): Filter by user ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -17811,11 +17576,9 @@ List a project's snippets. Returns: snippets with title, visibility, author, fil
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18124,11 +17887,9 @@ List all Markdown uploads in a project. Returns: each upload's id, filename, siz
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort order: 'asc' or 'desc'
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18164,16 +17925,14 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_protected_branches_list
 
-List protected branches and wildcard rules for a project with optional search, ordering, and offset pagination. Returns: protected rules with push/merge/unprotect access-level arrays and pagination metadata. See also: gitlab_protected_branch_get, gitlab_branch_protect, gitlab_protected_branch_update.
+List protected branches and wildcard rules for a project with optional search and offset pagination. Returns: protected rules with push/merge/unprotect access-level arrays and pagination metadata. See also: gitlab_protected_branch_get, gitlab_branch_protect, gitlab_protected_branch_update.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. name)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `search` (string): Filter protected branches by name (substring match)
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18190,15 +17949,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_protected_environment_list
 
-List protected environments in a project with order_by/sort and offset pagination. Returns: protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_protected_environment_get, gitlab_protected_environment_protect, gitlab_environment_list.
+List protected environments in a project with offset pagination. Returns: protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_protected_environment_get, gitlab_protected_environment_protect, gitlab_environment_list.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18360,10 +18117,8 @@ List container registry image repositories across a group. Returns: each reposit
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or path
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18373,11 +18128,9 @@ List container registry image repositories in a project. Returns: each repositor
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
-- `sort` (string): Sort direction (asc, desc)
 - `tags` (boolean): Include tags in response
 - `tags_count` (boolean): Include tags count in response
 
@@ -18389,14 +18142,14 @@ List tags for a container registry repository.
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (keyset pagination)
+- `order_by` (string): Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it. GitLab 19.6 or later reads order_by, and an older instance ignores it and orders by name
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or path
 - `repository_id` (integer) (required): Registry repository ID
-- `sort` (string): Sort direction (asc, desc)
+- `sort` (string): Sort direction, asc (the default) or desc. GitLab applies it only with pagination set to keyset
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -18646,11 +18399,9 @@ List asset links for a release with offset pagination. Returns: matching links (
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc or desc)
 - `tag_name` (string) (required): Tag name of the release
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -19000,7 +18751,6 @@ List repository tree items. Returns: paths, object IDs, entry types (blob/tree/c
 
 **Parameters:**
 
-- `order_by` (string): Column to order keyset-paginated results by: 'id', 'name', 'path', or 'type' (only used with pagination='keyset')
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
@@ -19009,7 +18759,6 @@ List repository tree items. Returns: paths, object IDs, entry types (blob/tree/c
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `recursive` (boolean): List files recursively through subdirectories. Cannot be combined with with_last_commit
 - `ref` (string): Branch name, tag, or commit SHA (default: default branch)
-- `sort` (string): Sort direction for keyset pagination: 'asc' or 'desc' (only used with pagination='keyset')
 - `with_last_commit` (boolean): Include, as last_commit, the most recent commit that changed each entry (GitLab 19.3 or later, and an older instance ignores it). Cannot be combined with recursive
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -19047,10 +18796,8 @@ List all group repository storage moves across the instance. Returns: storage mo
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19060,23 +18807,19 @@ List all project repository storage moves on the instance. Returns: each move's 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_retrieve_all_snippet_storage_moves
 
-List every snippet repository storage move on the instance with ordering and pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.
+List every snippet repository storage move on the instance with pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.
 
 **Parameters:**
 
-- `order_by` (string): Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19087,10 +18830,8 @@ List repository storage moves for a single group. Returns: the group's storage m
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19100,25 +18841,21 @@ List repository storage moves for a single project. Returns: each move's id, sta
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction: asc or desc.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_retrieve_snippet_storage_moves
 
-List repository storage moves for one snippet with ordering and pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.
+List repository storage moves for one snippet with pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.
 
 **Parameters:**
 
-- `order_by` (string): Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `snippet_id` (integer) (required): Numeric ID of the snippet
-- `sort` (string): Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19227,10 +18964,8 @@ List registered runner controllers (admin-only, experimental API) with offset pa
 
 **Parameters:**
 
-- `order_by` (string): Column to order the result set by (e.g. id, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19317,10 +19052,8 @@ List runner controller tokens for a controller (admin-only). Returns: each token
 **Parameters:**
 
 - `controller_id` (integer) (required): Runner controller ID
-- `order_by` (string): Column to order the result set by (e.g. id, created_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort order: asc or desc
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19422,13 +19155,13 @@ List jobs processed by a runner, with status/order/sort filters and pagination. 
 
 **Parameters:**
 
-- `order_by` (string): Order by field: id (default)
+- `order_by` (string): Order by field: id, the only one GitLab takes. GitLab applies sort only when order_by is sent
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `runner_id` (integer) (required): Runner ID
-- `sort` (string): Sort direction: asc, desc
+- `sort` (string): Sort direction: asc or desc (the default), with order_by set
 - `status` (string): Job status filter: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -19439,12 +19172,10 @@ List runners owned by the authenticated user, with type/status/tag/scope filters
 
 **Parameters:**
 
-- `order_by` (string): Field to order results by, e.g. id
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `paused` (boolean): Filter by paused state
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `scope` (string): Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead
-- `sort` (string): Sort direction: asc or desc
+- `scope` (string): Deprecated runner scope filter: active, paused, online, offline, stale or never_contacted. GitLab refuses a runner type here. Prefer type and status instead
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
@@ -19457,12 +19188,10 @@ List every runner on the instance (admin token required), with type/status/tag/s
 
 **Parameters:**
 
-- `order_by` (string): Field to order results by, e.g. id
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `paused` (boolean): Filter by paused state
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `scope` (string): Deprecated runner scope filter: specific, shared, active, paused, online, or offline. Prefer type and status instead
-- `sort` (string): Sort direction: asc or desc
+- `scope` (string): Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
@@ -19476,10 +19205,8 @@ List runners available in a group (specific and shared), with type/status/tag fi
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `order_by` (string): Field to order results by, e.g. id
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction: asc or desc
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
@@ -19502,13 +19229,11 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 
 **Parameters:**
 
-- `order_by` (string): Field to order results by, e.g. id
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `paused` (boolean): Filter by paused state
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scope` (string): Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead
-- `sort` (string): Sort direction: asc or desc
+- `scope` (string): Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
@@ -20222,12 +19947,10 @@ List all emoji reactions on a project snippet. Returns: each award with its emoj
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `snippet_id` (integer) (required): Snippet ID
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20237,10 +19960,8 @@ List public snippets across the instance. Returns: public snippets with author, 
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20272,10 +19993,8 @@ List snippets owned by the authenticated user. Returns: snippets with title, vis
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20287,11 +20006,9 @@ List all snippets on the instance (admin). Returns: snippets with author, visibi
 
 - `created_after` (string): Filter snippets created after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC
 - `created_before` (string): Filter snippets created before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC
-- `order_by` (string): Column to order results by (e.g. id, created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `repository_storage` (string): Filter by repository storage name (admin only)
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20368,12 +20085,10 @@ List all emoji reactions on a project snippet note (comment). Returns: each awar
 **Parameters:**
 
 - `note_id` (integer) (required): Note ID
-- `order_by` (string): Column to order results by (e.g. created_at, updated_at, id).
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `snippet_id` (integer) (required): Snippet ID
-- `sort` (string): Sort order: 'asc' or 'desc'.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20569,11 +20284,9 @@ List protected tags in one project with offset pagination. Returns: protected ta
 
 **Parameters:**
 
-- `order_by` (string): Column to order results by
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `sort` (string): Sort direction (asc, desc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20625,11 +20338,9 @@ List the authenticated user's to-do items with optional filtering and pagination
 - `action` (string): Filter by action, for example assigned, mentioned, review_requested, build_failed or transfer_failed (a project or group transfer GitLab failed in the background)
 - `author_id` (integer): Filter by author user ID
 - `group_id` (integer): Filter by group ID
-- `order_by` (string): Order results by field (e.g. id, created_at). Combine with sort.
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (integer): Filter by project ID
-- `sort` (string): Sort direction: asc or desc.
 - `state` (string): Filter by state: pending or done (default: pending)
 - `type` (string): Filter by target type, for example Issue, MergeRequest, Commit, Epic, Project or Namespace (a group)
 
@@ -21194,7 +20905,6 @@ List the current user's contribution events. Returns: each event with action_nam
 - `action` (string): Filter by event action, one of created, updated, closed, reopened, pushed, commented, merged, joined, left, destroyed, expired, approved, transferred. Any other value is refused before the request, since GitLab would ignore it and answer every event.
 - `after` (string): Return events after this date (YYYY-MM-DD)
 - `before` (string): Return events before this date (YYYY-MM-DD)
-- `order_by` (string): Column by which to order results (id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `scope` (string): Include events from all projects (all) or only user's projects

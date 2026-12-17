@@ -28,7 +28,19 @@ const (
 	// the action runs and the schema requires: a call GitLab would serve
 	// that the surface refuses before sending it.
 	DirectionGitLabOptional = "gitlab-optional"
+	// DirectionNoRouteDeclares is an ordering field the input offers that no
+	// route the action sends declares (issue 1670): GitLab drops a param its
+	// route does not declare without refusing it, so the list comes back in
+	// the route's own order and the caller is not told. Unlike the other two
+	// it is not about requiredness, which is why the field is held to it
+	// rather than listed as unplaced.
+	DirectionNoRouteDeclares = "no-route-declares"
 )
+
+// orderingFields are the input fields held to DirectionNoRouteDeclares: the
+// ordering pair client-go's ListOptions carries, which R-INPUT leaves to this
+// scope and to R-PARAM by this one rule rather than an entry per field.
+var orderingFields = map[string]bool{"order_by": true, "sort": true}
 
 // Report is the output of this scope.
 type Report struct {
@@ -392,6 +404,10 @@ func judgeAction(id string, schema map[string]any, action actionrequests.RecordA
 			}
 		}
 		if len(on) == 0 {
+			if orderingFields[field] {
+				verdict.findings = append(verdict.findings, Finding{Action: id, Field: field, Direction: DirectionNoRouteDeclares, Routes: sentRoutes(routeNames)})
+				continue
+			}
 			verdict.unplaced = append(verdict.unplaced, field)
 			continue
 		}
@@ -492,6 +508,14 @@ func schemaRequired(schema map[string]any) map[string]bool {
 		}
 	}
 	return names
+}
+
+// sentRoutes returns the routes of the record an action's REST requests
+// name, sorted and once each: a field no route declares is reported with all
+// of them, since those are where a reader looks for it. routeNames holds an
+// empty name for a request that is not one.
+func sentRoutes(routeNames []string) []string {
+	return uniqueSorted(slices.DeleteFunc(slices.Clone(routeNames), func(name string) bool { return name == "" }))
 }
 
 // uniqueSorted returns names sorted with repeats removed.

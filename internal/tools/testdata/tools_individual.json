@@ -1146,10 +1146,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -1160,14 +1156,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -1301,10 +1289,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -1322,14 +1306,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -15799,10 +15775,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -15820,14 +15792,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -17017,10 +16981,6 @@
           "description": "Board ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -17038,14 +16998,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -19345,10 +19297,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. name, updated)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -19384,10 +19332,11 @@
           "type": "string"
         },
         "sort": {
-          "description": "Sort direction (asc, desc)",
+          "description": "Order of the branches, a field and a direction in one value: name_asc, updated_asc or updated_desc. Omitted, GitLab sorts by name",
           "enum": [
-            "asc",
-            "desc"
+            "name_asc",
+            "updated_asc",
+            "updated_desc"
           ],
           "type": "string"
         }
@@ -21708,14 +21657,10 @@
   },
   {
     "name": "gitlab_ci_variable_list",
-    "description": "List a project's CI/CD variables with order_by, sort, and offset pagination. Returns: each variable's key, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_ci_variable_get, gitlab_ci_variable_create, gitlab_ci_variable_update.",
+    "description": "List a project's CI/CD variables with offset pagination. Returns: each variable's key, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_ci_variable_get, gitlab_ci_variable_create, gitlab_ci_variable_update.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -21733,14 +21678,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -22400,10 +22337,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -22424,14 +22357,6 @@
         },
         "sha": {
           "description": "Commit SHA",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -22911,10 +22836,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -22935,14 +22856,6 @@
         },
         "sha": {
           "description": "Commit SHA hash to get diffs for",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "unidiff": {
@@ -24054,10 +23967,6 @@
           "description": "Follow only the first parent commit upon seeing a merge commit",
           "type": "boolean"
         },
-        "order_by": {
-          "description": "For keyset pagination, the column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -24094,14 +24003,6 @@
         },
         "since": {
           "description": "Return commits after this date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order for keyset pagination: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "trailers": {
@@ -24579,10 +24480,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -24603,14 +24500,6 @@
         },
         "sha": {
           "description": "Commit SHA to look up",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "type": {
@@ -25325,7 +25214,11 @@
           "type": "string"
         },
         "order_by": {
-          "description": "Column to order results by",
+          "description": "Order by id (the default) or pipeline_id. With pipeline_id, GitLab 19.6 or later also orders the statuses of one pipeline by id in the sort direction. An older instance leaves their order unstable, so a page can repeat or skip one",
+          "enum": [
+            "id",
+            "pipeline_id"
+          ],
           "type": "string"
         },
         "page": {
@@ -25360,7 +25253,7 @@
           "type": "string"
         },
         "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
+          "description": "Sort order: 'asc' (the default) or 'desc'",
           "enum": [
             "asc",
             "desc"
@@ -38919,10 +38812,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, title, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -38940,14 +38829,6 @@
             "null",
             "boolean"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -39148,14 +39029,10 @@
   },
   {
     "name": "gitlab_deploy_key_list_project",
-    "description": "List a project's SSH deploy keys with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable.",
+    "description": "List a project's SSH deploy keys with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_get, gitlab_deploy_key_add, gitlab_deploy_key_enable.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, title, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -39173,14 +39050,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -39388,14 +39257,10 @@
   },
   {
     "name": "gitlab_deploy_key_list_user_project",
-    "description": "List the deploy keys across a user's projects (admin only) with ordering and pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user.",
+    "description": "List the deploy keys across a user's projects (admin only) with pagination. Returns: deploy keys with id, title, fingerprint, can_push, expiry, and pagination metadata. See also: gitlab_deploy_key_list_project, gitlab_deploy_key_get, gitlab_get_user.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, title, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -39406,14 +39271,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_id": {
           "description": "User ID or username",
@@ -40438,10 +40295,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -40452,14 +40305,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -40597,10 +40442,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -40618,14 +40459,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -42069,14 +41902,13 @@
           "type": "string"
         },
         "order_by": {
-          "description": "Order by id or iid or created_at or updated_at or finished_at or ref (default: id)",
+          "description": "Order by id or iid or created_at or updated_at or finished_at (default: id)",
           "enum": [
             "id",
             "iid",
             "created_at",
             "updated_at",
-            "finished_at",
-            "ref"
+            "finished_at"
           ],
           "type": "string"
         },
@@ -42107,13 +41939,14 @@
           "type": "string"
         },
         "status": {
-          "description": "Filter by status: created or running or success or failed or canceled",
+          "description": "Filter by status: created or running or success or failed or canceled or skipped or blocked",
           "enum": [
             "created",
             "running",
             "success",
             "failed",
             "canceled",
+            "skipped",
             "blocked"
           ],
           "type": "string"
@@ -49364,10 +49197,6 @@
           "description": "Filter by exact environment name",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -49388,14 +49217,6 @@
         },
         "search": {
           "description": "Search environments by name (fuzzy)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "states": {
@@ -59517,14 +59338,10 @@
   },
   {
     "name": "gitlab_feature_flag_list",
-    "description": "List feature flags in a project with optional scope filter, ordering, and pagination. Returns: matching feature flags with active state, version, scopes, strategies, and pagination metadata. See also: gitlab_feature_flag_get, gitlab_feature_flag_create.",
+    "description": "List feature flags in a project with optional scope filter and pagination. Returns: matching feature flags with active state, version, scopes, strategies, and pagination metadata. See also: gitlab_feature_flag_get, gitlab_feature_flag_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. name, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -59548,14 +59365,6 @@
           "enum": [
             "enabled",
             "disabled"
-          ],
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
           ],
           "type": "string"
         }
@@ -60452,14 +60261,10 @@
   },
   {
     "name": "gitlab_ff_user_list_list",
-    "description": "List feature flag user lists for a project with search, ordering, and offset pagination. Returns: each list's id, iid, project_id, name, user_xids, created_at, updated_at, plus pagination metadata. See also: gitlab_ff_user_list_get, gitlab_ff_user_list_create.",
+    "description": "List feature flag user lists for a project with search and offset pagination. Returns: each list's id, iid, project_id, name, user_xids, created_at, updated_at, plus pagination metadata. See also: gitlab_ff_user_list_get, gitlab_ff_user_list_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -60480,14 +60285,6 @@
         },
         "search": {
           "description": "Search by name",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -73883,10 +73680,6 @@
           "description": "Only activities after this date (YYYY-MM-DD)",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -73897,14 +73690,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -74048,10 +73833,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -74062,14 +73843,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "type": {
           "description": "Membership type filter: Project (project memberships) or Namespace (group memberships).",
@@ -75480,10 +75253,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, expires_at, last_used_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -75521,8 +75290,9 @@
           "type": "string"
         },
         "state": {
-          "description": "Token state filter: active, inactive",
+          "description": "Token state filter: all, active or inactive. Omitted, GitLab lists every state",
           "enum": [
+            "all",
             "active",
             "inactive"
           ],
@@ -78772,10 +78542,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -78786,14 +78552,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -79915,10 +79673,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -79929,14 +79683,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -81463,9 +81209,10 @@
           "type": "string"
         },
         "project_creation_level": {
-          "description": "Who can create projects (noone, maintainer, developer)",
+          "description": "Who can create projects (noone, owner, maintainer, developer, administrator)",
           "enum": [
             "noone",
+            "owner",
             "maintainer",
             "developer",
             "administrator"
@@ -82958,10 +82705,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -82972,14 +82715,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -83496,10 +83231,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Order embedded projects by field (only applies with with_projects)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -83510,14 +83241,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction for embedded projects (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "with_custom_attributes": {
           "description": "Include custom attributes in the response",
@@ -86093,10 +85816,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Order hooks by field (id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -86107,14 +85826,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -86611,7 +86322,7 @@
           "type": "integer"
         },
         "trigger": {
-          "description": "Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, or resource_access_token_events",
+          "description": "Event type to test: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or vulnerability_events (which tests on the group's first project with a vulnerability)",
           "enum": [
             "push_events",
             "tag_push_events",
@@ -86625,7 +86336,8 @@
             "releases_events",
             "milestone_events",
             "emoji_events",
-            "resource_access_token_events"
+            "resource_access_token_events",
+            "vulnerability_events"
           ],
           "type": "string"
         }
@@ -86836,10 +86548,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -86853,14 +86561,6 @@
         },
         "query": {
           "description": "Filter invitations by email or name",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -87078,10 +86778,6 @@
           "description": "Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order invited groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -87105,14 +86801,6 @@
         },
         "search": {
           "description": "Filter invited groups by name or path",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "with_custom_attributes": {
@@ -88106,10 +87794,6 @@
           "description": "Only return group-level labels (exclude project labels)",
           "type": "boolean"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. name, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -88123,14 +87807,6 @@
         },
         "search": {
           "description": "Filter labels by keyword search",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "with_counts": {
@@ -89998,10 +89674,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order provisioned users by (e.g. id, name, username, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -90015,14 +89687,6 @@
         },
         "search": {
           "description": "Search provisioned users by name, username, or email",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "username": {
@@ -94584,17 +94248,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Order members by field (id, name, username, access_level, last_activity_on)",
-          "enum": [
-            "id",
-            "name",
-            "username",
-            "access_level",
-            "last_activity_on"
-          ],
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -94616,14 +94269,6 @@
             "null",
             "boolean"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_ids": {
           "description": "Filter the result to the given user IDs",
@@ -95549,10 +95194,6 @@
           "description": "Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -95563,14 +95204,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -95844,10 +95477,6 @@
           "description": "Deprecated (GitLab 16.7): use include_ancestors instead. Include milestones from parent groups",
           "type": "boolean"
         },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at, due_date, title)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -95868,10 +95497,18 @@
           "type": "string"
         },
         "sort": {
-          "description": "Sort direction (asc, desc)",
+          "description": "Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc",
           "enum": [
-            "asc",
-            "desc"
+            "due_date_asc",
+            "due_date_desc",
+            "start_date_asc",
+            "start_date_desc",
+            "name_asc",
+            "name_desc",
+            "created_asc",
+            "created_desc",
+            "updated_asc",
+            "updated_desc"
           ],
           "type": "string"
         },
@@ -95881,10 +95518,11 @@
           "type": "string"
         },
         "state": {
-          "description": "Filter by state (active, closed)",
+          "description": "Filter by state: active, closed or all, the default",
           "enum": [
             "active",
-            "closed"
+            "closed",
+            "all"
           ],
           "type": "string"
         },
@@ -96063,10 +95701,6 @@
           "description": "Milestone IID (group-scoped). Use group.group_milestone_list to find IIDs",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -96077,14 +95711,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -96545,10 +96171,9 @@
           "type": "string"
         },
         "visibility": {
-          "description": "Visibility of the organization, such as private or public",
+          "description": "Visibility of the organization: private or public. GitLab refuses internal",
           "enum": [
             "private",
-            "internal",
             "public"
           ],
           "type": "string"
@@ -97323,7 +96948,7 @@
           "type": "integer"
         },
         "order_by": {
-          "description": "Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity)",
+          "description": "Order by field (id, name, path, created_at, updated_at, last_activity_at, similarity, star_count)",
           "enum": [
             "id",
             "name",
@@ -97331,7 +96956,8 @@
             "created_at",
             "updated_at",
             "last_activity_at",
-            "similarity"
+            "similarity",
+            "star_count"
           ],
           "type": "string"
         },
@@ -97768,10 +97394,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -97785,14 +97407,6 @@
         },
         "search": {
           "description": "Search by branch name",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -99038,7 +98652,7 @@
   },
   {
     "name": "gitlab_group_protected_environment_list",
-    "description": "List group-level protected environments with order_by/sort and offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_group_protected_environment_get, gitlab_group_protected_environment_protect, gitlab_group_get.",
+    "description": "List group-level protected environments with offset pagination. Returns: group protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_group_protected_environment_get, gitlab_group_protected_environment_protect, gitlab_group_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -99048,10 +98662,6 @@
             "string",
             "integer"
           ]
-        },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -99063,14 +98673,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -100196,10 +99798,6 @@
             "string",
             "integer"
           ]
-        },
-        "order_by": {
-          "description": "Order releases by a column (e.g. released_at, created_at)",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -102135,10 +101733,6 @@
           "description": "Top-level group ID or URL-encoded path",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name, username, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -102152,14 +101746,6 @@
         },
         "search": {
           "description": "Filter SAML users by name, username, or public email",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "username": {
@@ -103456,6 +103042,10 @@
         },
         "order_by": {
           "description": "Order by id or username",
+          "enum": [
+            "id",
+            "username"
+          ],
           "type": "string"
         },
         "page": {
@@ -103850,8 +103440,9 @@
           "type": "string"
         },
         "state": {
-          "description": "Filter by token state: active or inactive",
+          "description": "Filter by token state: all, active or inactive. Omitted, GitLab lists every state",
           "enum": [
+            "all",
             "active",
             "inactive"
           ],
@@ -107188,10 +106779,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order candidate parent groups by. The GitLab API documents no ordering for this endpoint, so the value is forwarded unchanged and may be ignored",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -107205,14 +106792,6 @@
         },
         "search": {
           "description": "Filter candidate parent groups by name or path",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -109802,9 +109381,10 @@
           ]
         },
         "project_creation_level": {
-          "description": "Who can create projects (noone, maintainer, developer)",
+          "description": "Who can create projects (noone, owner, maintainer, developer, administrator)",
           "enum": [
             "noone",
+            "owner",
             "maintainer",
             "developer",
             "administrator"
@@ -112094,7 +111674,7 @@
   },
   {
     "name": "gitlab_group_variable_list",
-    "description": "List a group's CI/CD variables with order_by, sort, and offset pagination. Returns: each variable's key, value, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_group_variable_get, gitlab_group_variable_create, gitlab_group_variable_update.",
+    "description": "List a group's CI/CD variables with offset pagination. Returns: each variable's key, value, type, protected/masked/hidden/raw flags, environment scope, description, and pagination metadata. See also: gitlab_group_variable_get, gitlab_group_variable_create, gitlab_group_variable_update.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -112104,10 +111684,6 @@
             "string",
             "integer"
           ]
-        },
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -112119,14 +111695,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -115641,14 +115209,10 @@
   },
   {
     "name": "gitlab_instance_variable_list",
-    "description": "List instance-level CI/CD variables with order_by, sort, and offset pagination (admin-only). Returns: each variable's key, value (raw even when masked, because masking redacts CI job logs, not this API), type, protected/masked/raw flags, description, and pagination metadata. See also: gitlab_instance_variable_get, gitlab_instance_variable_create, gitlab_instance_variable_update, gitlab_instance_variable_delete.",
+    "description": "List instance-level CI/CD variables with offset pagination (admin-only). Returns: each variable's key, value (raw even when masked, because masking redacts CI job logs, not this API), type, protected/masked/raw flags, description, and pagination metadata. See also: gitlab_instance_variable_get, gitlab_instance_variable_create, gitlab_instance_variable_update, gitlab_instance_variable_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -115659,14 +115223,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -119950,12 +119506,14 @@
           "type": "integer"
         },
         "issue_type": {
-          "description": "Issue type (issue, incident, test_case, task)",
+          "description": "Issue type: issue, incident, test_case, task, requirement or ticket",
           "enum": [
             "issue",
             "incident",
             "test_case",
-            "task"
+            "task",
+            "requirement",
+            "ticket"
           ],
           "type": "string"
         },
@@ -122469,10 +122027,6 @@
           "description": "Issue IID (project-scoped internal ID)",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -122490,14 +122044,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -127747,10 +127293,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -127768,14 +127310,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -128143,10 +127677,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -128164,14 +127694,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -130750,12 +130272,14 @@
           "type": "string"
         },
         "issue_type": {
-          "description": "Filter by issue type (issue, incident, test_case, task)",
+          "description": "Filter by issue type: issue, incident, test_case, task, requirement or ticket",
           "enum": [
             "issue",
             "incident",
             "test_case",
-            "task"
+            "task",
+            "requirement",
+            "ticket"
           ],
           "type": "string"
         },
@@ -131810,12 +131334,14 @@
           "type": "string"
         },
         "issue_type": {
-          "description": "Filter by issue type (issue, incident, test_case, task)",
+          "description": "Filter by issue type: issue, incident, test_case, task, requirement or ticket",
           "enum": [
             "issue",
             "incident",
             "test_case",
-            "task"
+            "task",
+            "requirement",
+            "ticket"
           ],
           "type": "string"
         },
@@ -132875,12 +132401,14 @@
           "type": "string"
         },
         "issue_type": {
-          "description": "Filter by issue type (issue, incident, test_case, task)",
+          "description": "Filter by issue type: issue, incident, test_case, task, requirement or ticket",
           "enum": [
             "issue",
             "incident",
             "test_case",
-            "task"
+            "task",
+            "requirement",
+            "ticket"
           ],
           "type": "string"
         },
@@ -134386,10 +133914,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -134407,14 +133931,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -135419,10 +134935,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -135440,14 +134952,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -136165,10 +135669,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -136186,14 +135686,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -146521,10 +146013,6 @@
           "description": "Note ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -146542,14 +146030,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -149084,10 +148564,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -149105,14 +148581,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -151076,12 +150544,14 @@
           "type": "integer"
         },
         "issue_type": {
-          "description": "Issue type (issue, incident, test_case, task)",
+          "description": "Issue type: issue, incident, test_case, task, requirement or ticket",
           "enum": [
             "issue",
             "incident",
             "test_case",
-            "task"
+            "task",
+            "requirement",
+            "ticket"
           ],
           "type": "string"
         },
@@ -152088,10 +151558,6 @@
           "description": "Issue internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -152109,14 +151575,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -166955,10 +166413,6 @@
           "description": "Include labels from ancestor groups",
           "type": "boolean"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. name, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -166979,14 +166433,6 @@
         },
         "search": {
           "description": "Filter labels by keyword search",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "with_counts": {
@@ -167537,10 +166983,6 @@
           "description": "Alert IID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -167558,14 +167000,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -167691,10 +167125,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Name of the column by which to order results",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -167705,14 +167135,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -168044,10 +167466,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order billable members by (e.g. id, name, username, last_activity_on)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -168230,10 +167648,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order memberships by (e.g. id, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -168244,14 +167658,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_id": {
           "description": "User ID of the billable member",
@@ -168954,10 +168360,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -168968,14 +168370,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -169115,10 +168509,6 @@
           "description": "Bulk import ID. If omitted, returns entities across all imports.",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -169131,7 +168521,7 @@
           "type": "integer"
         },
         "sort": {
-          "description": "Sort direction (asc, desc)",
+          "description": "Order by creation date, asc or desc. Across all imports GitLab defaults to desc. Within one import it leaves the order unset when sort is omitted",
           "enum": [
             "asc",
             "desc"
@@ -169525,10 +168915,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -169858,10 +169244,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -169872,14 +169254,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -169981,10 +169355,6 @@
           "description": "Agent ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -170002,14 +169372,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -170143,10 +169505,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -170164,14 +169522,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -170319,16 +169669,12 @@
   },
   {
     "name": "gitlab_list_commit_discussions",
-    "description": "List discussion threads on a commit with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_get_commit_discussion, gitlab_create_commit_discussion, gitlab_commit_get.",
+    "description": "List discussion threads on a commit with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_get_commit_discussion, gitlab_create_commit_discussion, gitlab_commit_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "commit_sha": {
           "description": "Commit SHA",
-          "type": "string"
-        },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
           "type": "string"
         },
         "page": {
@@ -170348,14 +169694,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -172388,10 +171726,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Order results by a field supported by the templates endpoint (e.g. key, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -172402,14 +171736,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -172617,10 +171943,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -172631,14 +171953,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction for ordered results: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_id": {
           "description": "GitLab user ID",
@@ -172786,10 +172100,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -172803,14 +172113,6 @@
         },
         "search": {
           "description": "Search by name or username or email",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "two_factor": {
@@ -173513,10 +172815,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -173534,14 +172832,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -173858,10 +173148,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -173879,14 +173165,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -174010,10 +173288,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -174024,14 +173298,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -174241,14 +173507,10 @@
   },
   {
     "name": "gitlab_list_gitignore_templates",
-    "description": "List available .gitignore templates with order_by, sort, and offset pagination. Returns: each template's key and name, plus pagination metadata. See also: gitlab_get_gitignore_template, gitlab_file_create.",
+    "description": "List available .gitignore templates with offset pagination. Returns: each template's key and name, plus pagination metadata. See also: gitlab_get_gitignore_template, gitlab_file_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -174259,14 +173521,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -174869,10 +174123,6 @@
           "description": "Filter by badge name",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -174883,14 +174133,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -175018,10 +174260,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -175032,14 +174270,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -175559,10 +174789,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -175573,14 +174799,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -176126,17 +175344,23 @@
           "type": "string"
         },
         "package_type": {
-          "description": "Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.",
+          "description": "Filter by package type: cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift or terraform_module.",
           "enum": [
+            "cargo",
             "composer",
             "conan",
+            "debian",
             "generic",
             "golang",
             "helm",
             "maven",
+            "ml_model",
             "npm",
             "nuget",
             "pypi",
+            "rpm",
+            "rubygems",
+            "swift",
             "terraform_module"
           ],
           "type": "string"
@@ -176449,10 +175673,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -176466,14 +175686,6 @@
         },
         "relation": {
           "description": "Filter by relation type (for example labels, milestones, badges)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order for results: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -176831,10 +176043,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -176847,10 +176055,16 @@
           "type": "integer"
         },
         "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
+          "description": "Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it",
           "enum": [
-            "asc",
-            "desc"
+            "created_asc",
+            "created_desc",
+            "expires_asc",
+            "expires_desc",
+            "last_used_asc",
+            "last_used_desc",
+            "name_asc",
+            "name_desc"
           ],
           "type": "string"
         },
@@ -177842,17 +177056,13 @@
   },
   {
     "name": "gitlab_list_issue_discussions",
-    "description": "List discussion threads on an issue with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_issue_discussion, gitlab_create_issue_discussion, gitlab_issue_get, gitlab_issue_note_list.",
+    "description": "List discussion threads on an issue with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_issue_discussion, gitlab_create_issue_discussion, gitlab_issue_get, gitlab_issue_note_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "issue_iid": {
           "description": "Issue internal ID",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -177871,14 +177081,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -178381,10 +177583,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -178402,14 +177600,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -178514,10 +177704,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -178535,14 +177721,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -178821,14 +177999,10 @@
   },
   {
     "name": "gitlab_list_license_templates",
-    "description": "List available license templates with an optional popular filter, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: gitlab_get_license_template, gitlab_file_create.",
+    "description": "List available license templates with an optional popular filter and offset pagination. Returns: each template's key, name, nickname, featured flag, source/HTML URLs, description, conditions, permissions, limitations, and content, with pagination metadata. See also: gitlab_get_license_template, gitlab_file_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -178846,14 +178020,6 @@
             "null",
             "boolean"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -178997,10 +178163,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -179680,10 +178842,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -179701,14 +178859,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -180205,10 +179355,6 @@
           "description": "Filter by badge name",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -180226,14 +179372,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -180350,16 +179488,16 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "package_manager": {
-          "description": "Filter by package manager (bundler, composer, conan, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, yarn, sbt, setuptools)",
+          "description": "Filter by package manager (apk, bun, bundler, cargo, composer, conan, conda, go, gradle, maven, npm, nuget, pip, pipenv, pnpm, poetry, pub, sbt, setuptools, yarn)",
           "enum": [
+            "apk",
+            "bun",
             "bundler",
+            "cargo",
             "composer",
             "conan",
+            "conda",
             "go",
             "gradle",
             "maven",
@@ -180368,9 +179506,11 @@
             "pip",
             "pipenv",
             "pnpm",
-            "yarn",
+            "poetry",
+            "pub",
             "sbt",
-            "setuptools"
+            "setuptools",
+            "yarn"
           ],
           "type": "string"
         },
@@ -180391,14 +179531,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -180563,10 +179695,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -180584,14 +179712,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -180925,10 +180045,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -181366,10 +180482,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -181387,14 +180499,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -181560,10 +180664,6 @@
           "description": "Merge request internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -181581,14 +180681,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -181782,10 +180874,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -181803,14 +180891,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -181970,17 +181050,13 @@
   },
   {
     "name": "gitlab_list_project_templates",
-    "description": "List project templates of a given template_type with optional id/type filters, order_by/sort, and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: gitlab_get_project_template, gitlab_project_create.",
+    "description": "List project templates of a given template_type with optional id/type filters and offset pagination. Returns: each template's key, name, nickname, popularity, and source/HTML URLs. See also: gitlab_get_project_template, gitlab_project_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "description": "Filter to a single template by numeric id (maps to gl.ListProjectTemplatesOptions.ID)",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Column by which to order results",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -181999,14 +181075,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "template_type": {
           "description": "Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests",
@@ -182587,10 +181655,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -182608,14 +181672,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -183613,14 +182669,10 @@
   },
   {
     "name": "gitlab_list_snippet_discussions",
-    "description": "List discussion threads on a project snippet with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_snippet_discussion, gitlab_create_snippet_discussion, gitlab_project_snippet_get, gitlab_snippet_note_list.",
+    "description": "List discussion threads on a project snippet with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state) and pagination metadata. See also: gitlab_get_snippet_discussion, gitlab_create_snippet_discussion, gitlab_project_snippet_get, gitlab_snippet_note_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -183642,14 +182694,6 @@
         "snippet_id": {
           "description": "Snippet ID",
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -184152,10 +183196,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -184166,14 +183206,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -184287,10 +183319,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -184301,14 +183329,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_id": {
           "description": "The ID or username of the user",
@@ -184432,10 +183452,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -184446,14 +183462,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -185831,10 +184839,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "organization_id": {
           "description": "Return the topics of the organization with this ID. Omitted, GitLab lists the topics of the organization it resolves for the request",
           "type": "integer"
@@ -185852,14 +184856,6 @@
         },
         "search": {
           "description": "Filter topics by search query",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "without_projects": {
@@ -186006,10 +185002,6 @@
         },
         "before": {
           "description": "Only events before this date (YYYY-MM-DD)",
-          "type": "string"
-        },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
           "type": "string"
         },
         "page": {
@@ -189997,17 +188989,13 @@
   },
   {
     "name": "gitlab_milestone_issues",
-    "description": "List issues assigned to a single milestone with ordering and pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list.",
+    "description": "List issues assigned to a single milestone with pagination. Returns: assigned issues with IID, project, title, state, labels, author, assignees, confidentiality, weight, due date, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_merge_requests, gitlab_issue_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "milestone_iid": {
           "description": "Milestone IID (project-scoped). Use project.milestone_list to find IIDs",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at)",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -190026,14 +189014,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -190296,10 +189276,6 @@
           "description": "Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups",
           "type": "boolean"
         },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at, due_date, title)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -190327,10 +189303,18 @@
           "type": "string"
         },
         "sort": {
-          "description": "Sort direction (asc, desc)",
+          "description": "Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc",
           "enum": [
-            "asc",
-            "desc"
+            "due_date_asc",
+            "due_date_desc",
+            "start_date_asc",
+            "start_date_desc",
+            "name_asc",
+            "name_desc",
+            "created_asc",
+            "created_desc",
+            "updated_asc",
+            "updated_desc"
           ],
           "type": "string"
         },
@@ -190340,10 +189324,11 @@
           "type": "string"
         },
         "state": {
-          "description": "Filter by state (active, closed)",
+          "description": "Filter by state: active, closed or all, the default",
           "enum": [
             "active",
-            "closed"
+            "closed",
+            "all"
           ],
           "type": "string"
         },
@@ -190508,17 +189493,13 @@
   },
   {
     "name": "gitlab_milestone_merge_requests",
-    "description": "List merge requests assigned to a single milestone with ordering and pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list.",
+    "description": "List merge requests assigned to a single milestone with pagination. Returns: assigned merge requests with IID, project, title, state, draft flag, merge status, source/target branches, labels, author, assignees, reviewers, web URL, timestamps, and pagination metadata. See also: gitlab_milestone_get, gitlab_milestone_issues, gitlab_mr_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "milestone_iid": {
           "description": "Milestone IID (project-scoped). Use project.milestone_list to find IIDs",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Order results by field (e.g. created_at, updated_at)",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -190537,14 +189518,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -198283,10 +197256,6 @@
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -198304,14 +197273,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -206324,17 +205285,13 @@
   },
   {
     "name": "gitlab_mr_discussion_list",
-    "description": "List discussion threads on a merge request with ordering and offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_mr_discussion_get, gitlab_mr_discussion_create, gitlab_mr_get, gitlab_mr_notes_list.",
+    "description": "List discussion threads on a merge request with offset pagination. Returns: discussion threads with their notes (author, body, system flag, resolvable state, diff position) and pagination metadata. See also: gitlab_mr_discussion_get, gitlab_mr_discussion_create, gitlab_mr_get, gitlab_mr_notes_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -206353,14 +205310,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -209491,10 +208440,6 @@
           "description": "Merge request internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Order by: id (default)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -209512,14 +208457,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort: asc or desc (default)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -210503,10 +209440,6 @@
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -210524,14 +209457,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -211713,10 +210638,6 @@
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -211734,14 +210655,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -212398,10 +211311,6 @@
           "description": "Merge request internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -212419,14 +211328,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -214342,11 +213243,16 @@
           "type": "string"
         },
         "order_by": {
-          "description": "Order by field (created_at, updated_at, title)",
+          "description": "Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)",
           "enum": [
             "created_at",
             "updated_at",
-            "title"
+            "title",
+            "merged_at",
+            "label_priority",
+            "milestone_due",
+            "popularity",
+            "priority"
           ],
           "type": "string"
         },
@@ -215688,10 +214594,16 @@
           "type": "string"
         },
         "order_by": {
-          "description": "Order by field (created_at, updated_at)",
+          "description": "Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)",
           "enum": [
             "created_at",
-            "updated_at"
+            "updated_at",
+            "title",
+            "merged_at",
+            "label_priority",
+            "milestone_due",
+            "popularity",
+            "priority"
           ],
           "type": "string"
         },
@@ -217030,10 +215942,16 @@
           "type": "string"
         },
         "order_by": {
-          "description": "Order by field (created_at, updated_at)",
+          "description": "Order by field (created_at, updated_at, title, merged_at, label_priority, milestone_due, popularity, priority)",
           "enum": [
             "created_at",
-            "updated_at"
+            "updated_at",
+            "title",
+            "merged_at",
+            "label_priority",
+            "milestone_due",
+            "popularity",
+            "priority"
           ],
           "type": "string"
         },
@@ -219460,10 +218378,6 @@
           "description": "Merge request internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -219481,14 +218395,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -220486,10 +219392,6 @@
           "description": "Note ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -220507,14 +219409,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -222421,10 +221315,6 @@
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -222442,14 +221332,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -223535,10 +222417,6 @@
           "description": "Merge request internal ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -223556,14 +222434,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -227778,10 +226648,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "owned_only": {
           "description": "If true return only namespaces owned by the authenticated user",
           "type": "boolean"
@@ -227799,14 +226665,6 @@
         },
         "search": {
           "description": "Filter namespaces by search term",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "top_level_only": {
@@ -233816,17 +232674,23 @@
           "type": "string"
         },
         "package_type": {
-          "description": "Filter by package type: composer, conan, generic, golang, helm, maven, npm, nuget, pypi, or terraform_module.",
+          "description": "Filter by package type: cargo, composer, conan, debian, generic, golang, helm, maven, ml_model, npm, nuget, pypi, rpm, rubygems, swift or terraform_module.",
           "enum": [
+            "cargo",
             "composer",
             "conan",
+            "debian",
             "generic",
             "golang",
             "helm",
             "maven",
+            "ml_model",
             "npm",
             "nuget",
             "pypi",
+            "rpm",
+            "rubygems",
+            "swift",
             "terraform_module"
           ],
           "type": "string"
@@ -236179,10 +235043,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -236200,14 +235060,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -237314,10 +236166,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, expires_at, last_used_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -237355,8 +236203,9 @@
           "type": "string"
         },
         "state": {
-          "description": "Token state filter: active, inactive",
+          "description": "Token state filter: all, active or inactive. Omitted, GitLab lists every state",
           "enum": [
+            "all",
             "active",
             "inactive"
           ],
@@ -239055,10 +237904,13 @@
           "type": "string"
         },
         "source": {
-          "description": "Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Applies to the list fallback.",
+          "description": "Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Applies to the list fallback.",
           "enum": [
             "api",
             "chat",
+            "container_registry_push",
+            "dependency_management_security_update",
+            "duo_workflow",
             "external",
             "external_pull_request_event",
             "merge_request_event",
@@ -239066,10 +237918,12 @@
             "ondemand_dast_validation",
             "parent_pipeline",
             "pipeline",
+            "pipeline_execution_policy_schedule",
             "push",
             "schedule",
             "security_orchestration_policy",
             "trigger",
+            "unknown",
             "web",
             "webide"
           ],
@@ -239402,10 +238256,13 @@
           "type": "string"
         },
         "source": {
-          "description": "Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide)",
+          "description": "Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide)",
           "enum": [
             "api",
             "chat",
+            "container_registry_push",
+            "dependency_management_security_update",
+            "duo_workflow",
             "external",
             "external_pull_request_event",
             "merge_request_event",
@@ -239413,10 +238270,12 @@
             "ondemand_dast_validation",
             "parent_pipeline",
             "pipeline",
+            "pipeline_execution_policy_schedule",
             "push",
             "schedule",
             "security_orchestration_policy",
             "trigger",
+            "unknown",
             "web",
             "webide"
           ],
@@ -239765,10 +238624,13 @@
           "type": "string"
         },
         "source": {
-          "description": "Filter by pipeline source (api, chat, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, push, schedule, security_orchestration_policy, trigger, web, webide). Child pipelines are left out unless source is parent_pipeline",
+          "description": "Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline",
           "enum": [
             "api",
             "chat",
+            "container_registry_push",
+            "dependency_management_security_update",
+            "duo_workflow",
             "external",
             "external_pull_request_event",
             "merge_request_event",
@@ -239776,10 +238638,12 @@
             "ondemand_dast_validation",
             "parent_pipeline",
             "pipeline",
+            "pipeline_execution_policy_schedule",
             "push",
             "schedule",
             "security_orchestration_policy",
             "trigger",
+            "unknown",
             "web",
             "webide"
           ],
@@ -241103,10 +239967,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -241130,14 +239990,6 @@
           "enum": [
             "active",
             "inactive"
-          ],
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
           ],
           "type": "string"
         }
@@ -241401,10 +240253,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -243610,10 +242458,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field by which to order results (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -243631,14 +242475,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: asc or desc. Defaults to the API ordering.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -245235,10 +244071,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, expires_at, last_used_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -245272,8 +244104,9 @@
           "type": "string"
         },
         "state": {
-          "description": "Token state filter: active, inactive",
+          "description": "Token state filter: all, active or inactive. Omitted, GitLab lists every state",
           "enum": [
+            "all",
             "active",
             "inactive"
           ],
@@ -247111,10 +245944,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -247132,14 +245961,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -255167,10 +253988,6 @@
           "description": "Return events before this date (YYYY-MM-DD)",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column by which to order results (id)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -259408,10 +258225,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -259429,14 +258242,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -259854,7 +258659,7 @@
       "additionalProperties": false,
       "properties": {
         "event": {
-          "description": "Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, or resource_deploy_token_events",
+          "description": "Event type to trigger: push_events, tag_push_events, issues_events, confidential_issues_events, note_events, merge_requests_events, job_events, pipeline_events, wiki_page_events, releases_events, milestone_events, emoji_events, resource_access_token_events, resource_deploy_token_events, or vulnerability_events",
           "enum": [
             "push_events",
             "tag_push_events",
@@ -259869,7 +258674,8 @@
             "milestone_events",
             "emoji_events",
             "resource_access_token_events",
-            "resource_deploy_token_events"
+            "resource_deploy_token_events",
+            "vulnerability_events"
           ],
           "type": "string"
         },
@@ -261152,10 +259958,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -261176,14 +259978,6 @@
         },
         "query": {
           "description": "Filter invitations by email or name",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -261583,7 +260377,7 @@
           "type": "integer"
         },
         "order_by": {
-          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
+          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
           "enum": [
             "id",
             "name",
@@ -261592,7 +260386,11 @@
             "updated_at",
             "last_activity_at",
             "similarity",
-            "star_count"
+            "star_count",
+            "repository_size",
+            "storage_size",
+            "packages_size",
+            "wiki_size"
           ],
           "type": "string"
         },
@@ -263128,7 +261926,7 @@
           "type": "integer"
         },
         "order_by": {
-          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
+          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
           "enum": [
             "id",
             "name",
@@ -263137,7 +261935,11 @@
             "updated_at",
             "last_activity_at",
             "similarity",
-            "star_count"
+            "star_count",
+            "repository_size",
+            "storage_size",
+            "packages_size",
+            "wiki_size"
           ],
           "type": "string"
         },
@@ -264610,10 +263412,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -264656,14 +263454,6 @@
             "null",
             "array"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "with_shared": {
           "description": "Include shared groups (default true)",
@@ -264789,10 +263579,6 @@
           "description": "Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -264823,14 +263609,6 @@
         },
         "search": {
           "description": "Search by group name",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "with_custom_attributes": {
@@ -264953,10 +263731,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -264977,14 +263751,6 @@
         },
         "search": {
           "description": "Search by name or username",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -265197,7 +263963,7 @@
           "type": "boolean"
         },
         "order_by": {
-          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, or star_count.",
+          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
           "enum": [
             "id",
             "name",
@@ -265205,7 +263971,11 @@
             "created_at",
             "updated_at",
             "last_activity_at",
-            "star_count"
+            "star_count",
+            "repository_size",
+            "storage_size",
+            "packages_size",
+            "wiki_size"
           ],
           "type": "string"
         },
@@ -266670,7 +265440,7 @@
           "type": "integer"
         },
         "order_by": {
-          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
+          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
           "enum": [
             "id",
             "name",
@@ -266679,7 +265449,11 @@
             "updated_at",
             "last_activity_at",
             "similarity",
-            "star_count"
+            "star_count",
+            "repository_size",
+            "storage_size",
+            "packages_size",
+            "wiki_size"
           ],
           "type": "string"
         },
@@ -268225,7 +266999,7 @@
           "type": "integer"
         },
         "order_by": {
-          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search query), or star_count.",
+          "description": "Order projects by id, name, path, created_at, updated_at, last_activity_at, similarity (requires search), star_count, or, for an administrator, repository_size, storage_size, packages_size or wiki_size (GitLab orders anyone else by created_at).",
           "enum": [
             "id",
             "name",
@@ -268234,7 +267008,11 @@
             "updated_at",
             "last_activity_at",
             "similarity",
-            "star_count"
+            "star_count",
+            "repository_size",
+            "storage_size",
+            "packages_size",
+            "wiki_size"
           ],
           "type": "string"
         },
@@ -269707,10 +268485,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -269731,14 +268505,6 @@
         },
         "search": {
           "description": "Search by name or username",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -272760,14 +271526,10 @@
   },
   {
     "name": "gitlab_project_members_list",
-    "description": "List a project's members (direct plus inherited from parent groups). Returns: each member's id, username, name, state, access level, member role, created_by, seat usage, and web URL. Supports query/user_ids/show_seat_info filtering, order_by/sort, and offset pagination. See also: gitlab_project_member_get, gitlab_project_member_add, gitlab_project_get.",
+    "description": "List a project's members (direct plus inherited from parent groups). Returns: each member's id, username, name, state, access level, member role, created_by, seat usage, and web URL. Supports query/user_ids/show_seat_info filtering and offset pagination. See also: gitlab_project_member_get, gitlab_project_member_add, gitlab_project_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, name, username, access_level)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -272793,14 +271555,6 @@
         "show_seat_info": {
           "description": "Include seat usage information (is_using_seat) for each member",
           "type": "boolean"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "user_ids": {
           "description": "Filter the results to only the listed user IDs",
@@ -275522,6 +274276,10 @@
       "properties": {
         "order_by": {
           "description": "Order by id or username",
+          "enum": [
+            "id",
+            "username"
+          ],
           "type": "string"
         },
         "page": {
@@ -275929,8 +274687,9 @@
           "type": "string"
         },
         "state": {
-          "description": "Token state filter: active or inactive",
+          "description": "Token state filter: all, active or inactive. Omitted, GitLab lists every state",
           "enum": [
+            "all",
             "active",
             "inactive"
           ],
@@ -277232,10 +275991,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -277253,14 +276008,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -285689,10 +284436,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -285710,14 +284453,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -286430,14 +285165,10 @@
   },
   {
     "name": "gitlab_protected_branches_list",
-    "description": "List protected branches and wildcard rules for a project with optional search, ordering, and offset pagination. Returns: protected rules with push/merge/unprotect access-level arrays and pagination metadata. See also: gitlab_protected_branch_get, gitlab_branch_protect, gitlab_protected_branch_update.",
+    "description": "List protected branches and wildcard rules for a project with optional search and offset pagination. Returns: protected rules with push/merge/unprotect access-level arrays and pagination metadata. See also: gitlab_protected_branch_get, gitlab_branch_protect, gitlab_protected_branch_update.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. name)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -286458,14 +285189,6 @@
         },
         "search": {
           "description": "Filter protected branches by name (substring match)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -286839,14 +285562,10 @@
   },
   {
     "name": "gitlab_protected_environment_list",
-    "description": "List protected environments in a project with order_by/sort and offset pagination. Returns: protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_protected_environment_get, gitlab_protected_environment_protect, gitlab_environment_list.",
+    "description": "List protected environments in a project with offset pagination. Returns: protected environments with their deploy access levels, required approval count, approval rules, and pagination metadata. See also: gitlab_protected_environment_get, gitlab_protected_environment_protect, gitlab_environment_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -286864,14 +285583,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -288563,10 +287274,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -288577,14 +287284,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -288776,10 +287475,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -288797,14 +287492,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "tags": {
           "description": "Include tags in response",
@@ -289005,7 +287692,11 @@
       "additionalProperties": false,
       "properties": {
         "order_by": {
-          "description": "Column to order results by (keyset pagination)",
+          "description": "Order tags by name (the default) or published_at. GitLab orders tags only with pagination set to keyset, and refuses published_at without it. GitLab 19.6 or later reads order_by, and an older instance ignores it and orders by name",
+          "enum": [
+            "name",
+            "published_at"
+          ],
           "type": "string"
         },
         "page": {
@@ -289039,7 +287730,7 @@
           "type": "integer"
         },
         "sort": {
-          "description": "Sort direction (asc, desc)",
+          "description": "Sort direction, asc (the default) or desc. GitLab applies it only with pagination set to keyset",
           "enum": [
             "asc",
             "desc"
@@ -292070,10 +290761,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -292091,14 +290778,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc or desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "tag_name": {
           "description": "Tag name of the release",
@@ -295921,10 +294600,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order keyset-paginated results by: 'id', 'name', 'path', or 'type' (only used with pagination='keyset')",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -295961,14 +294636,6 @@
         },
         "ref": {
           "description": "Branch name, tag, or commit SHA (default: default branch)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction for keyset pagination: 'asc' or 'desc' (only used with pagination='keyset')",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         },
         "with_last_commit": {
@@ -296857,10 +295524,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -296871,14 +295534,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -297022,10 +295677,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -297036,14 +295687,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -297199,14 +295842,10 @@
   },
   {
     "name": "gitlab_retrieve_all_snippet_storage_moves",
-    "description": "List every snippet repository storage move on the instance with ordering and pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.",
+    "description": "List every snippet repository storage move on the instance with pagination. Returns: storage moves with state, source and destination storage shards, the associated snippet, and pagination metadata. See also: gitlab_get_snippet_storage_move, gitlab_retrieve_snippet_storage_moves, gitlab_schedule_all_snippet_storage_moves.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -297217,14 +295856,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -297405,10 +296036,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -297419,14 +296046,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -297573,10 +296192,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -297594,14 +296209,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -297760,14 +296367,10 @@
   },
   {
     "name": "gitlab_retrieve_snippet_storage_moves",
-    "description": "List repository storage moves for one snippet with ordering and pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.",
+    "description": "List repository storage moves for one snippet with pagination. Returns: storage moves scoped to the snippet with state, source and destination storage shards, and pagination metadata. See also: gitlab_get_snippet_storage_move_for_snippet, gitlab_retrieve_all_snippet_storage_moves, gitlab_schedule_snippet_storage_move.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field to order results by (for example 'id'). Maps to the GitLab order_by query parameter.",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -297782,14 +296385,6 @@
         "snippet_id": {
           "description": "Numeric ID of the snippet",
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: 'asc' or 'desc'. Maps to the GitLab sort query parameter.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -298892,10 +297487,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order the result set by (e.g. id, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -298906,14 +297497,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -299465,10 +298048,6 @@
           "description": "Runner controller ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order the result set by (e.g. id, created_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -299479,14 +298058,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -300365,7 +298936,10 @@
       "additionalProperties": false,
       "properties": {
         "order_by": {
-          "description": "Order by field: id (default)",
+          "description": "Order by field: id, the only one GitLab takes. GitLab applies sort only when order_by is sent",
+          "enum": [
+            "id"
+          ],
           "type": "string"
         },
         "page": {
@@ -300392,7 +298966,7 @@
           "type": "integer"
         },
         "sort": {
-          "description": "Sort direction: asc, desc",
+          "description": "Sort direction: asc or desc (the default), with order_by set",
           "enum": [
             "asc",
             "desc"
@@ -300923,10 +299497,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field to order results by, e.g. id",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -300946,20 +299516,14 @@
           "type": "integer"
         },
         "scope": {
-          "description": "Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead",
+          "description": "Deprecated runner scope filter: active, paused, online, offline, stale or never_contacted. GitLab refuses a runner type here. Prefer type and status instead",
           "enum": [
             "active",
             "paused",
             "online",
-            "offline"
-          ],
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
+            "offline",
+            "stale",
+            "never_contacted"
           ],
           "type": "string"
         },
@@ -301182,10 +299746,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field to order results by, e.g. id",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -301205,22 +299765,19 @@
           "type": "integer"
         },
         "scope": {
-          "description": "Deprecated runner scope filter: specific, shared, active, paused, online, or offline. Prefer type and status instead",
+          "description": "Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead",
           "enum": [
             "specific",
             "shared",
+            "instance_type",
+            "group_type",
+            "project_type",
             "active",
             "paused",
             "online",
-            "offline"
-          ],
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
+            "offline",
+            "stale",
+            "never_contacted"
           ],
           "type": "string"
         },
@@ -301450,10 +300007,6 @@
             "integer"
           ]
         },
-        "order_by": {
-          "description": "Field to order results by, e.g. id",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -301464,14 +300017,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "status": {
           "description": "Runner status filter: online, offline, stale, or never_contacted.",
@@ -301791,10 +300336,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Field to order results by, e.g. id",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -301821,20 +300362,19 @@
           ]
         },
         "scope": {
-          "description": "Deprecated runner scope filter: active, paused, online, or offline. Prefer type and status instead",
+          "description": "Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead",
           "enum": [
+            "specific",
+            "shared",
+            "instance_type",
+            "group_type",
+            "project_type",
             "active",
             "paused",
             "online",
-            "offline"
-          ],
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc",
-          "enum": [
-            "asc",
-            "desc"
+            "offline",
+            "stale",
+            "never_contacted"
           ],
           "type": "string"
         },
@@ -310662,10 +309202,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -310687,14 +309223,6 @@
         "snippet_id": {
           "description": "Snippet ID",
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -310860,10 +309388,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -310874,14 +309398,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -311326,10 +309842,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -311340,14 +309852,6 @@
           "maximum": 100,
           "minimum": 1,
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "type": "object"
@@ -311576,10 +310080,6 @@
           "format": "date-time",
           "type": "string"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. id, created_at, updated_at)",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -311593,14 +310093,6 @@
         },
         "repository_storage": {
           "description": "Filter by repository storage name (admin only)",
-          "type": "string"
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
           "type": "string"
         }
       },
@@ -312571,10 +311063,6 @@
           "description": "Note ID",
           "type": "integer"
         },
-        "order_by": {
-          "description": "Column to order results by (e.g. created_at, updated_at, id).",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -312596,14 +311084,6 @@
         "snippet_id": {
           "description": "Snippet ID",
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort order: 'asc' or 'desc'.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -315877,10 +314357,6 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "order_by": {
-          "description": "Column to order results by",
-          "type": "string"
-        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -315898,14 +314374,6 @@
             "string",
             "integer"
           ]
-        },
-        "sort": {
-          "description": "Sort direction (asc, desc)",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         }
       },
       "required": [
@@ -316324,7 +314792,10 @@
             "duo_pro_access_granted",
             "duo_enterprise_access_granted",
             "duo_core_access_granted",
-            "duo_workflow_input_required"
+            "duo_workflow_input_required",
+            "review_approved",
+            "review_changes_requested",
+            "orbit_access_granted"
           ],
           "type": "string"
         },
@@ -316335,10 +314806,6 @@
         "group_id": {
           "description": "Filter by group ID",
           "type": "integer"
-        },
-        "order_by": {
-          "description": "Order results by field (e.g. id, created_at). Combine with sort.",
-          "type": "string"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -316354,14 +314821,6 @@
         "project_id": {
           "description": "Filter by project ID",
           "type": "integer"
-        },
-        "sort": {
-          "description": "Sort direction: asc or desc.",
-          "enum": [
-            "asc",
-            "desc"
-          ],
-          "type": "string"
         },
         "state": {
           "description": "Filter by state: pending or done (default: pending)",
@@ -322627,10 +321086,6 @@
         },
         "before": {
           "description": "Return events before this date (YYYY-MM-DD)",
-          "type": "string"
-        },
-        "order_by": {
-          "description": "Column by which to order results (id)",
           "type": "string"
         },
         "page": {

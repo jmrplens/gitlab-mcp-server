@@ -167,6 +167,76 @@ func TestJudgeAction_AFieldOnTwoRoutes_NamesBothOnce(t *testing.T) {
 	}
 }
 
+// TestJudgeAction_AnOrderingFieldNoRouteDeclares_IsAFinding verifies the
+// rule of issue 1670: an order_by or a sort that no route the action sends
+// declares is a finding naming every route it sends, GraphQL requests left
+// out, rather than an unplaced name; one a route declares is judged as any
+// other field; and any other field no route carries stays unplaced.
+func TestJudgeAction_AnOrderingFieldNoRouteDeclares_IsAFinding(t *testing.T) {
+	routes := fixtureRoutes()
+	routes["GET /projects/:id/sorted"] = liveRoute("GET", "/projects/:id/sorted", map[string]apilive.Param{"id": {}, "sort": {}})
+	schema := schemaOf([]string{"project_id"}, "project_id", "search", "order_by", "sort", "confirm")
+	action := actionrequests.RecordAction{
+		ID:       "link.list",
+		Requests: []actionrequests.RecordRequest{rest("GET /projects/:id/links"), graphql(), rest("GET /projects/:id/links")},
+		Paths:    [][]int{{0, 1, 2}},
+	}
+	verdict := judgeAction("link.list", schema, action, routes, rules{})
+	want := []Finding{
+		{Action: "link.list", Field: "order_by", Direction: DirectionNoRouteDeclares, Routes: []string{"GET /projects/:id/links"}},
+		{Action: "link.list", Field: "sort", Direction: DirectionNoRouteDeclares, Routes: []string{"GET /projects/:id/links"}},
+	}
+	if !reflect.DeepEqual(verdict.findings, want) || !slices.Equal(verdict.unplaced, []string{"confirm"}) {
+		t.Errorf("findings = %+v, unplaced %v\nwant %+v and confirm unplaced", verdict.findings, verdict.unplaced, want)
+	}
+
+	sorted := actionrequests.RecordAction{ID: "link.sorted", Requests: []actionrequests.RecordRequest{rest("GET /projects/:id/sorted")}, Paths: [][]int{{0}}}
+	verdict = judgeAction("link.sorted", schemaOf([]string{"project_id"}, "project_id", "sort"), sorted, routes, rules{})
+	if verdict.findings != nil || verdict.unplaced != nil || verdict.judged != 2 {
+		t.Errorf("a declared sort: verdict = %+v, want both fields judged and nothing found", verdict)
+	}
+}
+
+// TestJudgeAll_AnOrderingDeclaration_AnswersOrGoesStale verifies the ordering
+// rule fails the gate on an undeclared sort, that a declaration in its
+// direction answers one (the GraphQL variable of issue 1670), and that a
+// declaration for an ordering field a route does declare answers nothing.
+func TestJudgeAll_AnOrderingDeclaration_AnswersOrGoesStale(t *testing.T) {
+	routes := fixtureRoutes()
+	routes["GET /projects/:id/sorted"] = liveRoute("GET", "/projects/:id/sorted", map[string]apilive.Param{"id": {}, "sort": {}})
+	schemas := map[string]map[string]any{
+		"finding.list": schemaOf([]string{"project_id"}, "project_id", "sort"),
+		"link.list":    schemaOf([]string{"project_id"}, "project_id", "order_by"),
+		"link.sorted":  schemaOf([]string{"project_id"}, "project_id", "sort"),
+	}
+	record := actionrequests.Record{Actions: []actionrequests.RecordAction{
+		{ID: "finding.list", Requests: []actionrequests.RecordRequest{rest("GET /projects/:id/links"), graphql()}, Paths: [][]int{{0, 1}}},
+		{ID: "link.list", Requests: []actionrequests.RecordRequest{rest("GET /projects/:id/links")}, Paths: [][]int{{0}}},
+		{ID: "link.sorted", Requests: []actionrequests.RecordRequest{rest("GET /projects/:id/sorted")}, Paths: [][]int{{0}}},
+	}}
+	declared := map[declarationKey]declaration{
+		{action: "finding.list", field: "sort"}: {Direction: DirectionNoRouteDeclares, Category: categoryGraphQLArgument, Reason: "a GraphQL variable"},
+		{action: "link.sorted", field: "sort"}:  {Direction: DirectionNoRouteDeclares, Category: categoryGraphQLArgument, Reason: "the route declares it"},
+	}
+	report := judgeAll(schemas, record, routes, tables{declared: declared})
+
+	wantFindings := []Finding{{Action: "link.list", Field: "order_by", Direction: DirectionNoRouteDeclares, Routes: []string{"GET /projects/:id/links"}}}
+	if !reflect.DeepEqual(report.Findings, wantFindings) {
+		t.Errorf("findings = %+v\nwant %+v", report.Findings, wantFindings)
+	}
+	wantDeclared := []Finding{{
+		Action: "finding.list", Field: "sort", Direction: DirectionNoRouteDeclares, Routes: []string{"GET /projects/:id/links"},
+		Category: categoryGraphQLArgument, Reason: "a GraphQL variable",
+	}}
+	if !reflect.DeepEqual(report.Declared, wantDeclared) {
+		t.Errorf("declared = %+v\nwant %+v", report.Declared, wantDeclared)
+	}
+	wantStale := []string{"link.sorted sort (no-route-declares, graphql-argument): answers no disagreement"}
+	if !slices.Equal(report.Stale, wantStale) || report.Unplaced != nil || report.Summary.clean() {
+		t.Errorf("stale = %q, unplaced %+v, clean %t; want %q, nothing unplaced and a failing gate", report.Stale, report.Unplaced, report.Summary.clean(), wantStale)
+	}
+}
+
 // TestJudgeAll_DeclarationsAndAliasesAnswerOrGoStale assembles a report over
 // six actions and holds every part of it: a disagreement a declaration
 // answers in its direction is declared, one a declaration answers in the
