@@ -19,9 +19,7 @@ import (
 // user. GET /users/:user_id/keys resolves the user by ID or by username, so
 // user_id takes either.
 type ListSSHKeysForUserInput struct {
-	UserID  toolutil.StringOrInt `json:"user_id" jsonschema:"The ID or username of the user,required"`
-	OrderBy string               `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort    string               `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
+	UserID toolutil.StringOrInt `json:"user_id" jsonschema:"The ID or username of the user,required"`
 	toolutil.PaginationInput
 }
 
@@ -36,7 +34,6 @@ func ListSSHKeysForUser(ctx context.Context, client *gitlabclient.Client, input 
 
 	opts := &gl.ListSSHKeysForUserOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	keys, resp, err := client.GL().Users.ListSSHKeysForUser(input.UserID.String(), opts, gl.WithContext(ctx))
 	if err != nil {

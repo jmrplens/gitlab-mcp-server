@@ -171,20 +171,6 @@ func snippetVisibility(value string) *gl.VisibilityValue {
 	return &visibility
 }
 
-// applyOrderSort copies the order_by and sort fields onto a gl.ListOptions,
-// setting only the values the caller supplied.
-func applyOrderSort(opts *gl.ListOptions, orderBy, sort string) {
-	if opts == nil {
-		return
-	}
-	if orderBy != "" {
-		opts.OrderBy = orderBy
-	}
-	if sort != "" {
-		opts.Sort = sort
-	}
-}
-
 // createSnippetFiles creates snippet files for the snippets package.
 func createSnippetFiles(files []CreateFileInput) *[]*gl.CreateSnippetFileOptions {
 	if len(files) == 0 {
@@ -332,13 +318,12 @@ func authorUsername(a *SnippetAuthorOutput) string {
 // Personal Snippet Handlers (SnippetsService)
 // ---------------------------------------------------------------------------.
 
-// ListInput carries pagination and ordering for the authenticated user's
-// snippets. OrderBy, Sort and the offset pagination map onto the embedded
-// gl.ListOptions; its keyset fields are not offered, since GitLab pages the
-// snippet lists by offset alone.
+// ListInput carries pagination for the authenticated user's snippets. The
+// offset pagination maps onto the embedded gl.ListOptions; its keyset fields
+// are not offered, since GitLab pages the snippet lists by offset alone, and
+// neither are order_by and sort, which no snippet list route declares
+// (issue 1670).
 type ListInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -346,7 +331,6 @@ type ListInput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ListSnippets(opts, gl.WithContext(ctx))
 	if err != nil {
@@ -358,16 +342,14 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	return out, nil
 }
 
-// ListAllInput carries admin-only snippet listing filters, ordering, and
-// pagination. CreatedAfter/CreatedBefore/RepositoryStorage mirror
-// gl.ListAllSnippetsOptions, while OrderBy/Sort/pagination/page_token map onto
-// the embedded gl.ListOptions.
+// ListAllInput carries admin-only snippet listing filters and pagination.
+// CreatedAfter/CreatedBefore/RepositoryStorage mirror
+// gl.ListAllSnippetsOptions, while the offset pagination maps onto the
+// embedded gl.ListOptions.
 type ListAllInput struct {
 	CreatedAfter      string `json:"created_after,omitempty"      jsonschema:"Filter snippets created after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC"`
 	CreatedBefore     string `json:"created_before,omitempty"     jsonschema:"Filter snippets created before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC"`
 	RepositoryStorage string `json:"repository_storage,omitempty" tier:"premium" jsonschema:"Filter by repository storage name (admin only)"`
-	OrderBy           string `json:"order_by,omitempty"           jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort              string `json:"sort,omitempty"               jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -375,7 +357,6 @@ type ListAllInput struct {
 func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (ListOutput, error) {
 	opts := &gl.ListAllSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	if input.RepositoryStorage != "" {
 		opts.RepositoryStorage = new(input.RepositoryStorage)
 	}
@@ -609,11 +590,9 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	return nil
 }
 
-// ExploreInput carries pagination and ordering for public snippet discovery.
-// OrderBy/Sort/pagination/page_token map onto the embedded gl.ListOptions.
+// ExploreInput carries pagination for public snippet discovery. The offset
+// pagination maps onto the embedded gl.ListOptions.
 type ExploreInput struct {
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort    string `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -621,7 +600,6 @@ type ExploreInput struct {
 func Explore(ctx context.Context, client *gitlabclient.Client, input ExploreInput) (ListOutput, error) {
 	opts := &gl.ExploreSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().Snippets.ExploreSnippets(opts, gl.WithContext(ctx))
 	if err != nil {

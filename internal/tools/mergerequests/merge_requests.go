@@ -1217,8 +1217,6 @@ func Unapprove(ctx context.Context, client *gitlabclient.Client, input ApproveIn
 type CommitsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	OrderBy   string               `json:"order_by,omitempty"    jsonschema:"Column to order results by (e.g. created_at)"`
-	Sort      string               `json:"sort,omitempty"        jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -1229,25 +1227,16 @@ type CommitsOutput struct {
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
-// mrItemListOptions captures the offset pagination and order_by/sort
-// parameters for the per-MR list helpers (commits, issues-closed,
-// related-issues), which GitLab pages by offset alone. applyTo wires the
-// values onto a [gl.ListOptions] via ApplyListOptions, then sets OrderBy/Sort
-// when supplied so an explicit value always wins.
+// mrItemListOptions captures the offset pagination of the per-MR list helpers
+// (commits, issues-closed, related-issues), which GitLab pages by offset
+// alone and whose routes declare no order_by or sort (issue 1670). applyTo
+// wires it onto a [gl.ListOptions] via ApplyListOptions.
 type mrItemListOptions struct {
 	pagination toolutil.PaginationInput
-	orderBy    string
-	sort       string
 }
 
 func (o mrItemListOptions) applyTo(opts *gl.ListOptions) {
 	toolutil.ApplyListOptions(opts, o.pagination, toolutil.KeysetPaginationInput{})
-	if o.orderBy != "" {
-		opts.OrderBy = o.orderBy
-	}
-	if o.sort != "" {
-		opts.Sort = o.sort
-	}
 }
 
 type mergeRequestItemsListArgs struct {
@@ -1288,10 +1277,7 @@ func listMergeRequestItems[T, O, R any](ctx context.Context, args mergeRequestIt
 func Commits(ctx context.Context, client *gitlabclient.Client, input CommitsInput) (CommitsOutput, error) {
 	return listMergeRequestItems(ctx, mergeRequestItemsListArgs{
 		projectID: input.ProjectID, mrIID: input.MRIID, operation: "mrCommits",
-		listOpts: mrItemListOptions{
-			pagination: input.PaginationInput,
-			orderBy:    input.OrderBy, sort: input.Sort,
-		},
+		listOpts:          mrItemListOptions{pagination: input.PaginationInput},
 		missingProjectMsg: "mrCommits: project_id is required. Use project.list to find the ID first, then pass it as project_id",
 		notFoundHint:      "verify project_id and merge_request_iid (project-scoped IID, not global merge_request_id) with merge_request.get",
 	},
@@ -2023,8 +2009,6 @@ func CreatePipeline(ctx context.Context, client *gitlabclient.Client, input Crea
 type IssuesClosedInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	OrderBy   string               `json:"order_by,omitempty"    jsonschema:"Column to order results by (e.g. created_at)"`
-	Sort      string               `json:"sort,omitempty"        jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -2095,10 +2079,7 @@ func splitReferencedIssues(list []*gl.Issue, captured *gitlabclient.ResponseCapt
 func IssuesClosed(ctx context.Context, client *gitlabclient.Client, input IssuesClosedInput) (IssuesClosedOutput, error) {
 	return listMergeRequestIssues(ctx, mergeRequestItemsListArgs{
 		projectID: input.ProjectID, mrIID: input.MRIID, operation: "mrIssuesClosed",
-		listOpts: mrItemListOptions{
-			pagination: input.PaginationInput,
-			orderBy:    input.OrderBy, sort: input.Sort,
-		},
+		listOpts:          mrItemListOptions{pagination: input.PaginationInput},
 		missingProjectMsg: "mrIssuesClosed: project_id is required",
 		notFoundHint:      "verify project_id and merge_request_iid with merge_request.get - only issues referenced via 'Closes #N' in MR description/commits are returned",
 	},
@@ -2458,8 +2439,6 @@ func GetTimeStats(ctx context.Context, client *gitlabclient.Client, input GetInp
 type RelatedIssuesInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	OrderBy   string               `json:"order_by,omitempty"    jsonschema:"Column to order results by (e.g. created_at)"`
-	Sort      string               `json:"sort,omitempty"        jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -2480,10 +2459,7 @@ type RelatedIssuesOutput struct {
 func RelatedIssues(ctx context.Context, client *gitlabclient.Client, input RelatedIssuesInput) (RelatedIssuesOutput, error) {
 	return listMergeRequestRelatedIssues(ctx, mergeRequestItemsListArgs{
 		projectID: input.ProjectID, mrIID: input.MRIID, operation: "mrRelatedIssues",
-		listOpts: mrItemListOptions{
-			pagination: input.PaginationInput,
-			orderBy:    input.OrderBy, sort: input.Sort,
-		},
+		listOpts:          mrItemListOptions{pagination: input.PaginationInput},
 		missingProjectMsg: "mrRelatedIssues: project_id is required. Use project.list to find the ID first, then pass it as project_id",
 		notFoundHint:      "verify project_id and merge_request_iid with merge_request.get - only issues referenced in MR description/commits/notes are returned",
 	},

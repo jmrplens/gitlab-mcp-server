@@ -22,8 +22,6 @@ type ListInput struct {
 	Search       string `json:"search,omitempty" jsonschema:"Filter namespaces by search term"`
 	OwnedOnly    bool   `json:"owned_only,omitempty" jsonschema:"If true return only namespaces owned by the authenticated user"`
 	TopLevelOnly bool   `json:"top_level_only,omitempty" jsonschema:"If true return only top-level namespaces"`
-	OrderBy      string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort         string `json:"sort,omitempty" jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -103,12 +101,6 @@ type ExistsOutput struct {
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	opts := &gl.ListNamespacesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}

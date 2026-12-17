@@ -76,12 +76,13 @@ func TestDraftNoteList_Success(t *testing.T) {
 	}
 }
 
-// TestDraftNoteList_WithSorting verifies DraftNoteList when with sorting.
-func TestDraftNoteList_WithSorting(t *testing.T) {
+// TestDraftNoteList_SendsNoOrdering verifies DraftNoteList sends no order_by
+// or sort, which the draft notes route does not declare (issue 1670).
+func TestDraftNoteList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == pathDraftNotes {
-			if r.URL.Query().Get("order_by") != "id" || r.URL.Query().Get("sort") != "asc" {
-				t.Errorf("expected order_by=id&sort=asc, got %s", r.URL.RawQuery)
+			if q := r.URL.Query(); q.Has("order_by") || q.Has("sort") {
+				t.Errorf("query %s carries order_by or sort, want neither", r.URL.RawQuery)
 			}
 			testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "0", TotalPages: "0"})
 			return
@@ -92,8 +93,6 @@ func TestDraftNoteList_WithSorting(t *testing.T) {
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42",
 		MRIID:     1,
-		OrderBy:   "id",
-		Sort:      "asc",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

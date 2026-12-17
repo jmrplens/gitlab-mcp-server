@@ -44,7 +44,7 @@ type namespaceActionMetaEntry struct {
 // (R-META).
 var namespaceActionMeta = map[string]namespaceActionMetaEntry{
 	"gitlab_namespace_list": {
-		usage:       "List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, order_by, sort, and pagination when scoping the result set.",
+		usage:       "List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set.",
 		aliases:     []string{"list namespaces", "show namespaces", "list groups and user namespaces"},
 		related:     []string{actionNamespaceGet, actionNamespaceSearch, actionGroupList, "project.list"},
 		description: "List namespaces visible to the authenticated user. Returns: matching namespaces with id, name, path, kind, plan, seat usage, and pagination metadata. See also: gitlab_namespace_get, gitlab_namespace_search, gitlab_group_list.",

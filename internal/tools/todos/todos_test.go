@@ -648,23 +648,17 @@ func TestMilestoneOut_NilDates(t *testing.T) {
 	}
 }
 
-// TestList_OrderBySort verifies that order_by and sort are forwarded as query
-// parameters on the list request.
-func TestList_OrderBySort(t *testing.T) {
+// TestList_SendsNoOrdering verifies that no order_by or sort reaches the list
+// request, since the todos route declares neither (issue 1670).
+func TestList_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if q.Get("order_by") != "created_at" {
-			t.Errorf("expected order_by=created_at, got %q", q.Get("order_by"))
-		}
-		if q.Get("sort") != "desc" {
-			t.Errorf("expected sort=desc, got %q", q.Get("sort"))
+		if q.Has("order_by") || q.Has("sort") {
+			t.Errorf("query = %q, want neither order_by nor sort", r.URL.RawQuery)
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[]`, testutil.PaginationHeaders{Page: "1", Total: "0", TotalPages: "1", PerPage: "20"})
 	}))
-	_, err := List(context.Background(), client, ListInput{
-		OrderBy: "created_at",
-		Sort:    "desc",
-	})
+	_, err := List(context.Background(), client, ListInput{})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}

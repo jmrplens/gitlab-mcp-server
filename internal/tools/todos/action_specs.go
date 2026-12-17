@@ -82,7 +82,7 @@ type todoActionMetaEntry struct {
 // (1:1 audit R-META).
 var todoActionMeta = map[string]todoActionMetaEntry{
 	"gitlab_todo_list": {
-		usage:       "List the authenticated user's to-do items. Use filters such as action, state, project_id, group_id, author_id, type, order_by, sort, and pagination to narrow pending or done items.",
+		usage:       "List the authenticated user's to-do items. Use filters such as action, state, project_id, group_id, author_id, type, and pagination to narrow pending or done items.",
 		aliases:     []string{"list todos", "show my to-do items", "list pending todos", "my todo list"},
 		related:     []string{actionMarkDone, actionMarkAllDone},
 		description: "List the authenticated user's to-do items with optional filtering and pagination. Returns: to-do items with action, target object, project, author, state, and pagination metadata. See also: gitlab_todo_mark_done, gitlab_todo_mark_all_done.",

@@ -81,10 +81,9 @@ type RevokeOutput struct {
 // filter), exposing offset pagination; its keyset fields are not offered,
 // since GitLab pages this list by offset alone.
 type ListInput struct {
-	UserID  int64  `json:"user_id" jsonschema:"GitLab user ID,required"`
-	State   string `json:"state,omitempty" jsonschema:"Filter by state: all, active, or inactive"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
+	UserID int64  `json:"user_id" jsonschema:"GitLab user ID,required"`
+	State  string `json:"state,omitempty" jsonschema:"Filter by state: all, active, or inactive"`
+	Sort   string `json:"sort,omitempty" jsonschema:"Sort order: 'asc' or 'desc'"`
 	toolutil.PaginationInput
 }
 
@@ -170,9 +169,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		opts.State = new(input.State)
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}

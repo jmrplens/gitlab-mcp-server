@@ -21,10 +21,6 @@ import (
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	SnippetID int64                `json:"snippet_id" jsonschema:"Snippet ID,required"`
-	// OrderBy names the column used to order results.
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. created_at, updated_at)"`
-	// Sort selects the sort direction for ordered results.
-	Sort string `json:"sort,omitempty" jsonschema:"Sort direction (asc or desc)"`
 	toolutil.PaginationInput
 }
 
@@ -105,9 +101,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err := toolutil.RequireProjectItem(ctx, "snippet_discussion_list", input.ProjectID, "snippet_id", input.SnippetID); err != nil {
 		return ListOutput{}, err
 	}
-	opts := &gl.ListSnippetDiscussionsOptions{
-		OrderBy: input.OrderBy, Sort: input.Sort,
-	}
+	opts := &gl.ListSnippetDiscussionsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	discussions, resp, err := client.GL().Discussions.ListSnippetDiscussions(string(input.ProjectID), input.SnippetID, opts, gl.WithContext(ctx))

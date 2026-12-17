@@ -364,10 +364,17 @@ func assertRefusedWith(t *testing.T, err error, want string) {
 }
 
 // assertQuery fails the test if any expected query parameter is missing or
-// does not match the value observed on the inbound request.
+// does not match the value observed on the inbound request. An empty expected
+// value means the parameter must be absent.
 func assertQuery(t *testing.T, r *http.Request, want map[string]string) {
 	t.Helper()
 	for key, value := range want {
+		if value == "" {
+			if r.URL.Query().Has(key) {
+				t.Errorf("query carries %q = %q, want it absent", key, r.URL.Query().Get(key))
+			}
+			continue
+		}
 		if got := r.URL.Query().Get(key); got != value {
 			t.Errorf("query %q = %q, want %q", key, got, value)
 		}
@@ -406,16 +413,15 @@ func TestListForUser_TableDriven(t *testing.T) {
 			},
 		},
 		{
-			name: "passes order_by and sort parameters to API",
+			// The route declares neither order_by nor sort (issue 1670).
+			name: "sends no order_by or sort",
 			input: ListForUserInput{
-				UserID:  42,
-				OrderBy: "id",
-				Sort:    "desc",
+				UserID: 42,
 			},
 			mockStatus: http.StatusOK,
 			mockBody:   `[{"id":3,"email":"keyset@example.com"}]`,
 			wantQuery: map[string]string{
-				"order_by": "id", "sort": "desc",
+				"order_by": "", "sort": "",
 			},
 			validate: func(t *testing.T, out ListOutput) {
 				t.Helper()

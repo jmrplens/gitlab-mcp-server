@@ -101,9 +101,7 @@ type UserActivitiesOutput struct {
 
 // GetUserActivitiesInput holds parameters for listing user activities (admin only).
 type GetUserActivitiesInput struct {
-	From    string `json:"from,omitempty" jsonschema:"Only activities after this date (YYYY-MM-DD)"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
+	From string `json:"from,omitempty" jsonschema:"Only activities after this date (YYYY-MM-DD)"`
 	toolutil.PaginationInput
 }
 
@@ -122,7 +120,6 @@ func GetUserActivities(ctx context.Context, client *gitlabclient.Client, input G
 	}
 	opts := &gl.GetUserActivitiesOptions{From: from}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 
 	activities, resp, err := client.GL().Users.GetUserActivities(opts, gl.WithContext(ctx))
 	if err != nil {
@@ -160,10 +157,8 @@ type UserMembershipsOutput struct {
 
 // GetUserMembershipsInput holds parameters for listing a user's memberships.
 type GetUserMembershipsInput struct {
-	UserID  int64  `json:"user_id" jsonschema:"The ID of the user,required"`
-	Type    string `json:"type,omitempty" jsonschema:"Filter by membership type: Project or Namespace"`
-	OrderBy string `json:"order_by,omitempty" jsonschema:"Column to order results by (e.g. id)"`
-	Sort    string `json:"sort,omitempty" jsonschema:"Sort order: asc or desc"`
+	UserID int64  `json:"user_id" jsonschema:"The ID of the user,required"`
+	Type   string `json:"type,omitempty" jsonschema:"Filter by membership type: Project or Namespace"`
 	toolutil.PaginationInput
 }
 
@@ -178,7 +173,6 @@ func GetUserMemberships(ctx context.Context, client *gitlabclient.Client, input 
 
 	opts := &gl.GetUserMembershipOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	if input.Type != "" {
 		opts.Type = new(input.Type)
 	}

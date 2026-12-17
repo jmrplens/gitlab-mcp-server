@@ -19,13 +19,12 @@ import (
 // Project Snippet Handlers (ProjectSnippetsService)
 // ---------------------------------------------------------------------------.
 
-// ProjectListInput selects a project snippet page. OrderBy, Sort and the
-// offset pagination map onto the embedded gl.ListOptions; its keyset fields
-// are not offered, since GitLab pages this list by offset alone.
+// ProjectListInput selects a project snippet page. The offset pagination maps
+// onto the embedded gl.ListOptions; its keyset fields are not offered, since
+// GitLab pages this list by offset alone, and neither are order_by and sort,
+// which the route does not declare (issue 1670).
 type ProjectListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or path,required"`
-	OrderBy   string               `json:"order_by,omitempty"  jsonschema:"Column to order results by (e.g. id, created_at, updated_at)"`
-	Sort      string               `json:"sort,omitempty"      jsonschema:"Sort direction (asc, desc)"`
 	toolutil.PaginationInput
 }
 
@@ -36,7 +35,6 @@ func ProjectList(ctx context.Context, client *gitlabclient.Client, input Project
 	}
 	opts := &gl.ListProjectSnippetsOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	applyOrderSort(&opts.ListOptions, input.OrderBy, input.Sort)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	snippets, resp, err := client.GL().ProjectSnippets.ListSnippets(
 		string(input.ProjectID), opts, gl.WithContext(ctx),

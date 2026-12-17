@@ -1055,38 +1055,34 @@ func TestToProjectEventOutput_EmptySubObjects(t *testing.T) {
 	}
 }
 
-// TestListProjectEvents_OrderBy verifies that the order_by parameter is
-// forwarded as a query parameter.
-func TestListProjectEvents_OrderBy(t *testing.T) {
+// TestListProjectEvents_SendsNoOrderBy verifies that no order_by reaches the
+// query, since the project events route declares only sort (issue 1670).
+func TestListProjectEvents_SendsNoOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if q.Get("order_by") != "id" {
-			t.Errorf("expected order_by=id, got %q", q.Get("order_by"))
+		if q := r.URL.Query(); q.Has("order_by") {
+			t.Errorf("query carries order_by = %q, want it absent", q.Get("order_by"))
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
 	_, err := ListProjectEvents(t.Context(), client, ListProjectEventsInput{
 		ProjectID: "42",
-		OrderBy:   "id",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-// TestListCurrentUserContributionEvents_OrderBy verifies order_by forwarding
-// for the contribution-events endpoint.
-func TestListCurrentUserContributionEvents_OrderBy(t *testing.T) {
+// TestListCurrentUserContributionEvents_SendsNoOrderBy verifies that no
+// order_by reaches the contribution-events query, since the route declares
+// only sort (issue 1670).
+func TestListCurrentUserContributionEvents_SendsNoOrderBy(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		q := r.URL.Query()
-		if q.Get("order_by") != "id" {
-			t.Errorf("expected order_by=id, got %q", q.Get("order_by"))
+		if q := r.URL.Query(); q.Has("order_by") {
+			t.Errorf("query carries order_by = %q, want it absent", q.Get("order_by"))
 		}
 		testutil.RespondJSON(w, http.StatusOK, `[]`)
 	}))
-	_, err := ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{
-		OrderBy: "id",
-	})
+	_, err := ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

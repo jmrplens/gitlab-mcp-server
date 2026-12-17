@@ -24,8 +24,6 @@ type ListInput struct {
 	GroupID   int64  `json:"group_id,omitempty"   jsonschema:"Filter by group ID"`
 	State     string `json:"state,omitempty"      jsonschema:"Filter by state: pending or done (default: pending)"`
 	Type      string `json:"type,omitempty"       jsonschema:"Filter by target type, for example Issue, MergeRequest, Commit, Epic, Project or Namespace (a group)"`
-	OrderBy   string `json:"order_by,omitempty"   jsonschema:"Order results by field (e.g. id, created_at). Combine with sort."`
-	Sort      string `json:"sort,omitempty"       jsonschema:"Sort direction: asc or desc."`
 }
 
 // MarkDoneInput defines parameters for marking a single to-do item as done.
@@ -157,12 +155,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 
 	opts := &gl.ListTodosOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	if input.OrderBy != "" {
-		opts.OrderBy = input.OrderBy
-	}
-	if input.Sort != "" {
-		opts.Sort = input.Sort
-	}
 	if input.Action != "" {
 		action := gl.TodoAction(input.Action)
 		opts.Action = &action
