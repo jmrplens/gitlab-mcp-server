@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,497 | 55.2% |
+| `TestFunc_Scenario` (2-part)           | 14,496 | 55.2% |
 | `TestFunc` (no underscore)             |    963 |  3.7% |
-| `TestFunc_Scenario_Expected` (3+ part) | 10,806 | 41.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 10,807 | 41.1% |
 
 ## Test Distribution
 
