@@ -1084,9 +1084,13 @@ func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
 // AISettingsAttributesInput is the ai_settings_attributes object of a group
 // create and update, the AI settings ee/lib/ee/api/helpers/groups_helpers.rb
 // declares as one hash and client-go's GroupAISettingsAttributesOptions
-// models. GitLab Duo features must be on for the group. The keys apply on
-// different tiers and deployments, which each description states, since a
-// tier tag prunes only the properties at the top of an input schema.
+// models. GitLab keeps the object only where GitLab Duo is available to the
+// group (Ai::DuoSettings::GroupParams#duo_settings_available_for?): on
+// Premium or Ultimate, or on a Free namespace with a GitLab Credits add-on,
+// so the field that holds it carries no tier tag, as duo_features_enabled
+// does not (issue 1240). The keys apply on different tiers and deployments,
+// which each description states, since a tier tag prunes only the
+// properties at the top of an input schema.
 type AISettingsAttributesInput struct {
 	AllowAllUnixSockets                 *bool  `json:"allow_all_unix_sockets,omitempty"                  jsonschema:"Allow all Unix sockets for network access of GitLab Duo Agent Platform"`
 	AllowProjectExtension               *bool  `json:"allow_project_extension,omitempty"                 jsonschema:"Allow projects to extend the network access domain allowlist of GitLab Duo Agent Platform"`
@@ -1185,7 +1189,7 @@ type CreateInput struct {
 	SubGroupCreationLevel           string                         `json:"subgroup_creation_level,omitempty"            jsonschema:"Who can create subgroups (owner, maintainer)"`
 	TwoFactorGracePeriod            *int64                         `json:"two_factor_grace_period,omitempty"            jsonschema:"Grace period in hours before two-factor authentication is enforced"`
 	WikiAccessLevel                 string                         `json:"wiki_access_level,omitempty"                  tier:"premium" jsonschema:"Wiki access level (disabled, private, enabled)"`
-	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             tier:"premium" jsonschema:"AI settings of the group. GitLab Duo features must be on"`
+	AISettingsAttributes            *AISettingsAttributesInput     `json:"ai_settings_attributes,omitempty"             jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
 	DuoRemoteFlowsAvailability      *bool                          `json:"duo_remote_flows_availability,omitempty"      tier:"premium" jsonschema:"Enable GitLab Duo remote flows for this group (Premium/Ultimate)"`
 
 	// Avatar is uploaded with the create, which GitLab takes only as a
@@ -1251,7 +1255,7 @@ type UpdateInput struct {
 	RequireSHAForMerge     *bool `json:"require_sha_for_merge,omitempty"      jsonschema:"Require a valid commit SHA on every call that merges a merge request of this group"`
 	LockRequireSHAForMerge *bool `json:"lock_require_sha_for_merge,omitempty" jsonschema:"Enforce the require_sha_for_merge setting for every descendant group"`
 
-	AISettingsAttributes                  *AISettingsAttributesInput `json:"ai_settings_attributes,omitempty"                    tier:"premium" jsonschema:"AI settings of the group. GitLab Duo features must be on"`
+	AISettingsAttributes                  *AISettingsAttributesInput `json:"ai_settings_attributes,omitempty"                    jsonschema:"AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere"`
 	BuiltInProjectTemplatesEnabled        *bool                      `json:"built_in_project_templates_enabled,omitempty"        tier:"premium" jsonschema:"Offer the built-in project templates when users create projects in the group (Premium/Ultimate)"`
 	LockBuiltInProjectTemplatesEnabled    *bool                      `json:"lock_built_in_project_templates_enabled,omitempty"   tier:"premium" jsonschema:"Enforce the built_in_project_templates_enabled setting for every subgroup (Premium/Ultimate)"`
 	ServiceAccessTokensExpirationEnforced *bool                      `json:"service_access_tokens_expiration_enforced,omitempty" tier:"premium" jsonschema:"Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)"`

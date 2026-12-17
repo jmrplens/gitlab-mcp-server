@@ -21044,7 +21044,7 @@
           "properties": {
             "ai_settings_attributes": {
               "additionalProperties": false,
-              "description": "AI settings of the group. GitLab Duo features must be on",
+              "description": "AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere",
               "properties": {
                 "ai_catalog_restricted_to_group_hierarchy": {
                   "description": "Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only",
@@ -32190,7 +32190,7 @@
             },
             "ai_settings_attributes": {
               "additionalProperties": false,
-              "description": "AI settings of the group. GitLab Duo features must be on",
+              "description": "AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere",
               "properties": {
                 "ai_catalog_restricted_to_group_hierarchy": {
                   "description": "Confine the AI Catalog to items in this top-level group hierarchy. Top-level groups only. Premium and Ultimate only",

@@ -25519,7 +25519,7 @@ Create a GitLab group or subgroup. Returns: created group metadata including ID,
 
 **Parameters:**
 
-- `ai_settings_attributes` (object): AI settings of the group. GitLab Duo features must be on
+- `ai_settings_attributes` (object): AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere
 - `auto_devops_enabled` (boolean): Enable Auto DevOps for projects in this group
 - `avatar` (object): Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more
 - `crm_enabled` (boolean): Enable Customer Relations Management (CRM) for the group
@@ -27392,7 +27392,7 @@ Update a GitLab group's settings. Returns: the updated group metadata. See also:
 
 - `ai_audit_events_storage_enabled` (boolean): Store the AI audit events of the group (Premium/Ultimate)
 - `ai_governance_enabled` (boolean): Turn AI Governance on for the group, its subgroups and its projects (Premium/Ultimate)
-- `ai_settings_attributes` (object): AI settings of the group. GitLab Duo features must be on
+- `ai_settings_attributes` (object): AI settings of the group. GitLab keeps them only where GitLab Duo is available to the group, on Premium or Ultimate or with GitLab Credits on a Free namespace, and drops them elsewhere
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merging when the pipeline is skipped
 - `allow_personal_snippets` (boolean): Allow members to create personal snippets
 - `allowed_email_domains_list` (string): Comma-separated list of email domains allowed for members (Premium/Ultimate). Pass an empty string to allow every domain again. Omit the field to leave it untouched
