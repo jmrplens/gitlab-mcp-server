@@ -713,7 +713,7 @@ type StatusesInput struct {
 	Name       string               `json:"name,omitempty"       jsonschema:"Status name filter"`
 	PipelineID int64                `json:"pipeline_id,omitempty" jsonschema:"Pipeline ID filter"`
 	All        bool                 `json:"all,omitempty"        jsonschema:"Return all statuses including retries"`
-	OrderBy    string               `json:"order_by,omitempty"   jsonschema:"Order by id (the default) or pipeline_id. With pipeline_id, statuses of one pipeline are also ordered by id in the sort direction"`
+	OrderBy    string               `json:"order_by,omitempty"   jsonschema:"Order by id (the default) or pipeline_id. With pipeline_id, GitLab 19.6 or later also orders the statuses of one pipeline by id in the sort direction. An older instance leaves their order unstable, so a page can repeat or skip one"`
 	Sort       string               `json:"sort,omitempty"       jsonschema:"Sort order: 'asc' (the default) or 'desc'"`
 	toolutil.PaginationInput
 }

@@ -83,7 +83,7 @@ type RevokeOutput struct {
 type ListInput struct {
 	UserID int64  `json:"user_id" jsonschema:"GitLab user ID,required"`
 	State  string `json:"state,omitempty" jsonschema:"Filter by state: all, active, or inactive"`
-	Sort   string `json:"sort,omitempty" jsonschema:"Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc"`
+	Sort   string `json:"sort,omitempty" jsonschema:"Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it"`
 	toolutil.PaginationInput
 }
 
