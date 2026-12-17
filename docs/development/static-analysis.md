@@ -309,6 +309,16 @@ An entry's `ldflags` are not passed, and neither are those of its `overrides`:
 they carry GoReleaser templates and set two strings, strip the symbol table and
 name the Linux loader, none of which changes which modules a binary links.
 
+An advisory against this repository's own module is judged at the version in
+`VERSION`, the one the release tag stamps and every scanner reads from a
+published binary, rather than at the version the build stamped. A build of an
+untagged commit, as on every pull request and push to main, carries a
+pseudo-version (`v3.0.0-<time>-<commit>`) that sorts below every release, so
+the project's own published advisories, `GO-2026-7144` and `GO-2026-7145`
+among them, would otherwise fail every run although the tree is past their
+fixes. One whose ranges still cover the `VERSION` version stays a finding, and
+an advisory against any other module is judged as govulncheck reports it.
+
 A finding fails the run unless
 [`cmd/audit_binary_vulns/declarations.go`](../../cmd/audit_binary_vulns/declarations.go)
 accepts it, keyed by the advisory id and the module, with a category and a

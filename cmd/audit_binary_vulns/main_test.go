@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -86,6 +87,106 @@ func TestRun_ADeclaredAdvisoryPasses(t *testing.T) {
 	}
 }
 
+// untaggedCheckout commits the files of dir in a repository of their own with
+// no tag, which is what CI checks out: the go command then stamps the main
+// module of every binary built there with a pseudo-version below every
+// release, v0.0.0-<time>-<commit> for this fixture. git runs isolated from the
+// machine's and the user's configuration, under an identity of its own.
+func untaggedCheckout(t *testing.T, dir string) {
+	t.Helper()
+
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init", "--quiet"},
+		{"add", "--all"},
+		{"commit", "--quiet", "--no-gpg-sign", "--message", "fixture"},
+	} {
+		cmd := exec.CommandContext(context.Background(), "git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_CONFIG_GLOBAL="+global, "GIT_CONFIG_NOSYSTEM=1",
+			"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+			"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+}
+
+// TestRun_TheMainModule_IsJudgedAtVERSION drives the case a published
+// advisory against this project creates in CI: the binary is built from an
+// untagged commit, its main module carries a pseudo-version every advisory
+// against the module matches, and the release built from the same tree is
+// tagged with VERSION.
+//
+// An advisory fixed at VERSION is cleared and the run passes; the same
+// advisory fixed after VERSION fails it; and an advisory against the standard
+// library, a module the binary links rather than builds, fails the run beside
+// a cleared one, so judging the main module at VERSION excuses nothing else.
+func TestRun_TheMainModule_IsJudgedAtVERSION(t *testing.T) {
+	t.Parallel()
+
+	dir, config := fixtureRelease(t)
+	untaggedCheckout(t, dir)
+	fixedAtVersion := fixtureAdvisory{id: "GO-2099-0011", module: fixtureModulePath, summary: "A fixture advisory fixed at VERSION", fixed: fixtureVersion}
+	fixedAfter := fixtureAdvisory{id: "GO-2099-0012", module: fixtureModulePath, summary: "A fixture advisory fixed after VERSION", fixed: "1.3.0"}
+
+	for _, tc := range []struct {
+		name       string
+		db         []fixtureAdvisory
+		wantCode   int
+		want, lack []string
+	}{
+		{
+			name:     "fixed at VERSION",
+			db:       []fixtureAdvisory{fixedAtVersion},
+			wantCode: 0,
+			want: []string{
+				"cleared " + fixedAtVersion.id + " " + fixtureModulePath + "@v0.0.0-",
+				"(fixed in v" + fixtureVersion + ") in " + hostTarget.String() + ": the module this tree builds, which its release stamps v" + fixtureVersion,
+				"no advisory affects a module the 1 binaries link",
+			},
+			lack: []string{"FINDING"},
+		},
+		{
+			name:     "fixed after VERSION",
+			db:       []fixtureAdvisory{fixedAfter},
+			wantCode: 1,
+			want:     []string{"FINDING " + fixedAfter.id + " " + fixtureModulePath + "@v0.0.0-", "(fixed in v1.3.0)", fixedAfter.summary},
+			lack:     []string{"cleared"},
+		},
+		{
+			name:     "a dependency beside a cleared advisory",
+			db:       []fixtureAdvisory{fixedAtVersion, everyStdlib},
+			wantCode: 1,
+			want:     []string{"cleared " + fixedAtVersion.id, "FINDING " + everyStdlib.id + " stdlib@", "FAILED: 1 undeclared findings"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+			code := run(context.Background(), auditConfig{dir: dir, config: config, db: writeVulnDB(t, tc.db...)}, &stdout, &stderr)
+			if code != tc.wantCode {
+				t.Fatalf("exit %d, want %d\nstdout:\n%s\nstderr:\n%s", code, tc.wantCode, stdout.String(), stderr.String())
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(stdout.String(), want) {
+					t.Errorf("the report lacks %q:\n%s", want, stdout.String())
+				}
+			}
+			for _, lack := range tc.lack {
+				if strings.Contains(stdout.String(), lack) {
+					t.Errorf("the report carries %q:\n%s", lack, stdout.String())
+				}
+			}
+		})
+	}
+}
+
 // TestRun_ARunThatCannotBeMade_FailsOnStderr covers each step failing: the
 // configuration, the build and the scan. A gate that could not check the
 // release must not read as one that passed.
@@ -93,13 +194,19 @@ func TestRun_ARunThatCannotBeMade_FailsOnStderr(t *testing.T) {
 	t.Parallel()
 
 	dir, config := fixtureRelease(t)
+	// A directory holding VERSION and no module, which builds nothing.
+	noModule := t.TempDir()
+	if err := os.WriteFile(filepath.Join(noModule, versionFile), []byte(fixtureVersion+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name string
 		cfg  auditConfig
 		want string
 	}{
 		{name: "configuration", cfg: auditConfig{dir: dir, config: filepath.Join(dir, "absent.yml")}, want: "absent.yml"},
-		{name: "build", cfg: auditConfig{dir: t.TempDir(), config: config}, want: "building fixture"},
+		{name: "release version", cfg: auditConfig{dir: t.TempDir(), config: config}, want: "reading the release version"},
+		{name: "build", cfg: auditConfig{dir: noModule, config: config}, want: "building fixture"},
 		{name: "scan", cfg: auditConfig{dir: dir, config: config, db: "file://" + filepath.ToSlash(filepath.Join(t.TempDir(), "absent"))}, want: "govulncheck on"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

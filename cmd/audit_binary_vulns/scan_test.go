@@ -16,9 +16,11 @@ import (
 	"time"
 )
 
-// fixtureAdvisory is one entry of the database the tests write.
+// fixtureAdvisory is one entry of the database the tests write. It affects
+// every version of its module up to fixed, or every version when fixed is
+// empty.
 type fixtureAdvisory struct {
-	id, module, summary string
+	id, module, summary, fixed string
 }
 
 // The two advisories every fixture database holds: one against the standard
@@ -49,6 +51,10 @@ func writeVulnDB(t *testing.T, advisories ...fixtureAdvisory) string {
 	files := map[string]any{"index/db.json": map[string]string{"modified": modified}}
 	for _, a := range advisories {
 		modules = append(modules, module{Path: a.module, Vulns: []vuln{{ID: a.id, Modified: modified}}})
+		events := []any{map[string]string{"introduced": "0"}}
+		if a.fixed != "" {
+			events = append(events, map[string]string{"fixed": a.fixed})
+		}
 		files["ID/"+a.id+".json"] = map[string]any{
 			"schema_version": "1.3.1",
 			"id":             a.id,
@@ -58,7 +64,7 @@ func writeVulnDB(t *testing.T, advisories ...fixtureAdvisory) string {
 			"details":        a.summary + ".",
 			"affected": []any{map[string]any{
 				"package": map[string]string{"name": a.module, "ecosystem": "Go"},
-				"ranges":  []any{map[string]any{"type": "SEMVER", "events": []any{map[string]string{"introduced": "0"}}}},
+				"ranges":  []any{map[string]any{"type": "SEMVER", "events": events}},
 				"ecosystem_specific": map[string]any{
 					"imports": []any{map[string]string{"path": "fmt"}},
 				},
@@ -151,8 +157,8 @@ func TestParseScan_ReadsEachKindOfMessage(t *testing.T) {
 
 	stream := `{"config":{"db":"https://vuln.go.dev","db_last_modified":"2026-09-30T00:00:00Z"}}
 {"progress":{"message":"Scanning your binary for known vulnerabilities..."}}
-{"SBOM":{"go_version":"go1.27.1","modules":[{"path":"stdlib","version":"v1.27.1"},{"path":"golang.org/x/crypto","version":"v0.57.0"}]}}
-{"osv":{"id":"GO-2026-5932","summary":"openpgp is unmaintained"}}
+{"SBOM":{"go_version":"go1.27.1","modules":[{"path":"stdlib","version":"v1.27.1"},{"path":"golang.org/x/crypto","version":"v0.57.0"},{"path":"example.com/server","version":"v0.0.0-20261217002124-39023c64553a"}],"roots":["example.com/server"]}}
+{"osv":{"id":"GO-2026-5932","summary":"openpgp is unmaintained","affected":[{"package":{"name":"golang.org/x/crypto","ecosystem":"Go"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"0.59.0"}]}]}]}}
 {"finding":{"osv":"GO-2026-5932","trace":[{"module":"golang.org/x/crypto","version":"v0.57.0"}]}}
 {"finding":{"osv":"GO-2099-0003","fixed_version":"v1.2.3"}}
 `
@@ -160,8 +166,14 @@ func TestParseScan_ReadsEachKindOfMessage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseScan: %v", err)
 	}
-	if result.db != "https://vuln.go.dev" || result.dbModified != "2026-09-30T00:00:00Z" || result.goVersion != "go1.27.1" || result.modules != 2 {
+	if result.db != "https://vuln.go.dev" || result.dbModified != "2026-09-30T00:00:00Z" || result.goVersion != "go1.27.1" || result.modules != 3 {
 		t.Errorf("result = %+v, want the configuration and the module list read", result)
+	}
+	if want := (module{Path: "example.com/server", Version: "v0.0.0-20261217002124-39023c64553a"}); result.main != want {
+		t.Errorf("main = %+v, want %+v, the module the only root names", result.main, want)
+	}
+	if got := result.ranges["GO-2026-5932"]["golang.org/x/crypto"]; len(got) != 1 || len(got[0].Events) != 2 || got[0].Events[1].Fixed != "0.59.0" {
+		t.Errorf("ranges = %+v, want the advisory's one range for golang.org/x/crypto, fixed in 0.59.0", result.ranges)
 	}
 	if result.summaries["GO-2026-5932"] != "openpgp is unmaintained" {
 		t.Errorf("summaries = %v, want the advisory's summary", result.summaries)

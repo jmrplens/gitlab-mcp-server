@@ -20,15 +20,24 @@ import (
 // what keeps these builds to a second or two.
 var hostTarget = target{goos: runtime.GOOS, goarch: runtime.GOARCH}
 
+// fixtureModulePath is the path of the module writeFixtureModule writes, and
+// fixtureVersion the version its VERSION file names.
+const (
+	fixtureModulePath = "example.com/fixture"
+	fixtureVersion    = "1.2.0"
+)
+
 // writeFixtureModule writes a module with one main package and no
-// dependencies, and returns its directory.
+// dependencies, and the VERSION file a release of it is tagged from, and
+// returns its directory.
 func writeFixtureModule(t *testing.T) string {
 	t.Helper()
 
 	dir := t.TempDir()
 	files := map[string]string{
-		"go.mod":  "module example.com/fixture\n\ngo 1.27\n",
-		"main.go": "package main\n\nfunc main() {}\n",
+		"go.mod":    "module " + fixtureModulePath + "\n\ngo 1.27\n",
+		"main.go":   "package main\n\nfunc main() {}\n",
+		versionFile: fixtureVersion + "\n",
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {

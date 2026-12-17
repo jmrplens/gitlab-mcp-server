@@ -63,6 +63,20 @@
 // across the binaries by advisory and module, so one advisory against a module
 // every binary links is one finding naming every target.
 //
+// A finding against the module the binaries are built from, this repository's
+// own, is judged at the version the release built from the tree is tagged
+// with: the content of the VERSION file at the root, with a "v" in front,
+// which is what the go command stamps on a build of the release tag and so
+// what every scanner reads from a published binary. The version the build
+// itself stamped is not the one judged, because a build of an untagged commit,
+// as on every pull request and push to main, carries a pseudo-version such as
+// v3.0.0-20261217002124-39023c64553a, which sorts below every release of the
+// major version and so matches every advisory this project has published
+// against itself, fixed or not. The advisory's ranges are read the way
+// govulncheck reads them: one that affects the VERSION version stays a
+// finding, and one that does not is printed as cleared and passes. A finding
+// against any other module is judged exactly as govulncheck reported it.
+//
 // A finding passes only when the declaration table in declarations.go accepts
 // it, keyed by the advisory and the module, with a category and a reason. The
 // table is empty and is meant to stay so. A declaration that matches no
@@ -73,7 +87,8 @@
 // # Exit codes
 //
 // 0 when every finding is declared and every declaration matched; 1 when a
-// finding is undeclared, a declaration is stale or malformed, or the build or
-// the scan could not be done; 2 for arguments that do not parse. The database
-// is vuln.go.dev unless -db names another, which is how the tests run offline.
+// finding is undeclared, a declaration is stale or malformed, VERSION cannot
+// be read as a semantic version, or the build or the scan could not be done;
+// 2 for arguments that do not parse. The database is vuln.go.dev unless -db
+// names another, which is how the tests run offline.
 package main
