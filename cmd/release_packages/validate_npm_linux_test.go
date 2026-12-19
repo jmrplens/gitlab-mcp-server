@@ -22,6 +22,20 @@ import (
 	"testing"
 )
 
+// writeScript writes an executable shell script, for the stand-in npm and
+// npx these Linux cases need: npm runs the launcher through sh -c, which
+// the script reproduces. A stand-in that runs on every system is written by
+// writeStandIn.
+func writeScript(t *testing.T, file, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeExecutable(file, []byte("#!/bin/sh\n"+body)); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // copyExecutable copies this test binary to file, so a process running it
 // is told apart by its executable.
 func copyExecutable(t *testing.T, file string) {

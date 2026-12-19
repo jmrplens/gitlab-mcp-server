@@ -31,6 +31,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 )
 
 // fakeServerEnv makes this test binary answer as a stand-in MCP server: its
@@ -80,6 +82,12 @@ func outputOf(cmd *exec.Cmd) ([]byte, error) {
 // it, before any test runs.
 func init() {
 	startCmd = startApartFromWrites
+	// A copy written by writeStandIn learns its part from the spec beside
+	// it, which sets one of the two variables below or names what to print.
+	spec, isStandIn := standin.Load()
+	if valueName := os.Getenv(fakeProgramEnv); valueName != "" {
+		os.Exit(fakeProgram(valueName, os.Args[1:], os.Stdout, os.Stderr))
+	}
 	if mode := os.Getenv(fakeServerEnv); mode != "" {
 		// A stubborn server answers like ok and outlives its parent, the
 		// launcher before 3.1.0.
@@ -92,6 +100,9 @@ func init() {
 			os.Exit(fakeHTTPServer(addr))
 		}
 		os.Exit(fakeServer(mode, os.Stdin, os.Stdout))
+	}
+	if isStandIn {
+		os.Exit(spec.Play(standin.Name(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
 }
 
@@ -307,12 +318,8 @@ func TestHandshake_AProgramThatCannotStart_IsAProblem(t *testing.T) {
 func TestRunProgram_StartedOrNot_ReturnsTheCombinedOutputAndTheError(t *testing.T) {
 	t.Parallel()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in program is a shell script")
-	}
 	dir := t.TempDir()
-	program := filepath.Join(t.TempDir(), "program")
-	writeScript(t, program, "echo \"out ${PWD##*/} $RUN_PROGRAM_VALUE\"\necho err >&2\nexit 3\n")
+	program := writeStandIn(t, t.TempDir(), "program", standin.Spec{Env: map[string]string{fakeProgramEnv: "RUN_PROGRAM_VALUE"}})
 	out, err := runProgram(dir, []string{"RUN_PROGRAM_VALUE=set"}, program)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 3 {
 		t.Errorf("runProgram error = %v, want exit status 3", err)
@@ -368,27 +375,57 @@ func standInBinary(p releasePlatform, fill string) []byte {
 	return slices.Concat(data, []byte(strings.Repeat(p.key+" "+fill+"\n", 128)))
 }
 
-// writeScript writes an executable shell script, for a stand-in of a
-// program the install tier starts.
-func writeScript(t *testing.T, file, body string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeExecutable(file, []byte("#!/bin/sh\n"+body)); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// standInServer is a shell script that runs this test binary as the
-// stand-in MCP server answering ok.
-func standInServer(t *testing.T) string {
+// writeStandIn makes this test binary a stand-in named name in dir, playing
+// spec, and returns its path: name with .exe on Windows. The copy is written
+// under executableWrites, as every executable these tests run is.
+func writeStandIn(t *testing.T, dir, name string, spec standin.Spec) string {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fakeServerEnv + "=ok exec \"" + self + "\" \"$@\"\n"
+	data, err := os.ReadFile(self) //#nosec G304 -- the running test binary
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	path := standin.Path(dir, name)
+	if err = writeExecutable(path, data); err != nil {
+		t.Fatal(err)
+	}
+	if err = standin.WriteSpec(path, spec); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// standInServer is the Spec of a stand-in that runs as the stand-in MCP
+// server answering ok.
+func standInServer() standin.Spec {
+	return standin.Spec{Env: map[string]string{fakeServerEnv: "ok"}}
+}
+
+// fakeProgramEnv makes this test binary answer as the program the runners
+// are tested with: it prints "out", the base name of its working directory
+// and the value of the variable fakeProgramEnv names on stdout, "err" on
+// stderr, and exits with its first argument, or 3 without one.
+const fakeProgramEnv = "RELEASE_PACKAGES_FAKE_PROGRAM"
+
+// fakeProgram is the program fakeProgramEnv selects.
+func fakeProgram(valueName string, args []string, stdout, stderr io.Writer) int {
+	dir, _ := os.Getwd()
+	fmt.Fprintf(stdout, "out %s %s\n", filepath.Base(dir), os.Getenv(valueName))
+	fmt.Fprintln(stderr, "err")
+	if len(args) == 0 {
+		return 3
+	}
+	code, err := strconv.Atoi(args[0])
+	if err != nil {
+		return 125
+	}
+	return code
 }
 
 // testFloor is the size floor the validators are held to over stand-ins.

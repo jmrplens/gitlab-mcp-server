@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/orbitrecord"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 )
 
@@ -1170,33 +1170,59 @@ type orbitRecipe struct {
 	makeBin, shell, root, stubs string
 }
 
-// orbitGoStandIn stands in for go, which every Orbit recipe starts: go run
-// ./cmd/orbit_fixtures/ setup or wait-indexer, go test of the live suite, go
-// run ./cmd/gen_orbit_record/. It appends to $ORBIT_STUB_LOG, one NAME=value
-// line each, the settings the command it stands in for reads: the namespace
-// always, the instance, the mirror flag and the visibility for setup, and the
-// instance and the timeout for the wait.
-const orbitGoStandIn = `#!/bin/sh
-printf 'ORBIT_FIXTURES_NAMESPACE=%s\n' "$ORBIT_FIXTURES_NAMESPACE" >> "$ORBIT_STUB_LOG"
-mirror=false
-for arg; do [ "$arg" = "-mirror-cli" ] && mirror=true; done
-case " $* " in
-  *" setup "*)
-    printf 'ORBIT_FIXTURES_GITLAB_URL=%s\nORBIT_FIXTURES_MIRROR=%s\nORBIT_FIXTURES_VISIBILITY=%s\n' \
-      "$ORBIT_FIXTURES_GITLAB_URL" "$mirror" "$ORBIT_FIXTURES_VISIBILITY" >> "$ORBIT_STUB_LOG" ;;
-  *" wait-indexer "*)
-    printf 'ORBIT_FIXTURES_GITLAB_URL=%s\nORBIT_FIXTURES_INDEXER_TIMEOUT=%s\n' \
-      "$ORBIT_FIXTURES_GITLAB_URL" "$ORBIT_FIXTURES_INDEXER_TIMEOUT" >> "$ORBIT_STUB_LOG" ;;
-esac
-`
+// orbitGoStandInEnv makes this test binary stand in for go, which every
+// Orbit recipe starts: go run ./cmd/orbit_fixtures/ setup or wait-indexer,
+// go test of the live suite, go run ./cmd/gen_orbit_record/.
+const orbitGoStandInEnv = "GEN_ORBIT_RECORD_GO_STANDIN"
+
+// TestMain plays the stand-in go when a rendered recipe started this binary
+// as one, and runs the tests otherwise.
+func TestMain(m *testing.M) {
+	if _, ok := standin.Load(); ok && os.Getenv(orbitGoStandInEnv) != "" {
+		os.Exit(orbitGoStandIn(os.Args[1:], os.Getenv("ORBIT_STUB_LOG")))
+	}
+	os.Exit(m.Run())
+}
+
+// orbitGoStandIn appends to log, one NAME=value line each, the settings the
+// command go was asked to run reads: the namespace always, the instance, the
+// mirror flag and the visibility for setup, and the instance and the timeout
+// for the wait.
+func orbitGoStandIn(args []string, log string) int {
+	lines := []string{"ORBIT_FIXTURES_NAMESPACE=" + os.Getenv("ORBIT_FIXTURES_NAMESPACE")}
+	switch {
+	case slices.Contains(args, "setup"):
+		lines = append(lines,
+			"ORBIT_FIXTURES_GITLAB_URL="+os.Getenv("ORBIT_FIXTURES_GITLAB_URL"),
+			"ORBIT_FIXTURES_MIRROR="+strconv.FormatBool(slices.Contains(args, "-mirror-cli")),
+			"ORBIT_FIXTURES_VISIBILITY="+os.Getenv("ORBIT_FIXTURES_VISIBILITY"))
+	case slices.Contains(args, "wait-indexer"):
+		lines = append(lines,
+			"ORBIT_FIXTURES_GITLAB_URL="+os.Getenv("ORBIT_FIXTURES_GITLAB_URL"),
+			"ORBIT_FIXTURES_INDEXER_TIMEOUT="+os.Getenv("ORBIT_FIXTURES_INDEXER_TIMEOUT"))
+	}
+	file, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //#nosec G302,G304,G703 -- the log a test named, in its own temporary directory
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "stand-in go:", err)
+		return 125
+	}
+	_, err = file.WriteString(strings.Join(lines, "\n") + "\n")
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "stand-in go:", err)
+		return 125
+	}
+	return 0
+}
 
 // newOrbitRecipe finds the tools the recipes need, skipping the test where
-// one is missing, and writes the stand-ins.
+// one is missing, and writes the stand-in go: this test binary, so the
+// recipes run against it on Windows, under the sh Git for Windows puts on
+// the PATH, as they do on Linux and macOS.
 func newOrbitRecipe(t *testing.T) orbitRecipe {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("the recipes are shell and the stand-ins shell scripts, which Windows does not start as programs")
-	}
 	var recipe orbitRecipe
 	var err error
 	if recipe.makeBin, err = exec.LookPath("make"); err != nil {
@@ -1209,10 +1235,7 @@ func newOrbitRecipe(t *testing.T) orbitRecipe {
 		t.Fatalf("resolving the repository root: %v", err)
 	}
 	recipe.stubs = t.TempDir()
-	//#nosec G306 -- the stand-in is a script the rendered recipe must execute
-	if err = os.WriteFile(filepath.Join(recipe.stubs, "go"), []byte(orbitGoStandIn), 0o700); err != nil {
-		t.Fatalf("writing the stand-in go: %v", err)
-	}
+	standin.Write(t, recipe.stubs, "go", standin.Spec{Env: map[string]string{orbitGoStandInEnv: "1"}})
 	return recipe
 }
 
@@ -1273,12 +1296,14 @@ func (r orbitRecipe) run(t *testing.T, recipe string, environ []string, dotEnv s
 
 // recipeLines splits what make -n printed into the recipe lines make would
 // hand a shell one at a time: a line ending in a backslash goes on into the
-// next, as it does in the Makefile.
+// next, as it does in the Makefile. On Windows make ends what it prints with
+// CRLF, and a carriage return left after the backslash would end the line
+// there.
 func recipeLines(rendered string) []string {
 	var lines []string
 	var current strings.Builder
 	for line := range strings.Lines(rendered) {
-		line = strings.TrimSuffix(line, "\n")
+		line = strings.TrimRight(line, "\r\n")
 		current.WriteString(line)
 		if strings.HasSuffix(line, `\`) {
 			current.WriteString("\n")

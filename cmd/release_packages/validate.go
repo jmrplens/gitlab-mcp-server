@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,6 +45,12 @@ type validation struct {
 	// npx and dotnet are the programs a handshake starts the installed
 	// package through, fields so a test can stand in for them.
 	npx, dotnet string
+	// pythons are the Python interpreters validate-pypi tries, in order, and
+	// python is the first that answered as Python 3, or pythonErr why none
+	// did, resolved once.
+	pythons   [][]string
+	python    []string
+	pythonErr error
 
 	problems []string
 }
@@ -51,7 +58,10 @@ type validation struct {
 // newValidation returns a run named name over the repository at root,
 // holding the packages to version.
 func newValidation(name, root, version string, minBinary int, stdout, stderr io.Writer) *validation {
-	return &validation{name: name, root: root, version: version, stdout: stdout, stderr: stderr, minBinary: minBinary, run: runProgram, npx: "npx", dotnet: "dotnet"}
+	return &validation{
+		name: name, root: root, version: version, stdout: stdout, stderr: stderr, minBinary: minBinary,
+		run: runProgram, npx: "npx", dotnet: "dotnet", pythons: pythonCandidates(runtime.GOOS),
+	}
 }
 
 // failf records one problem and says it at once.

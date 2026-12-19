@@ -13,6 +13,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -200,6 +201,9 @@ func TestValidatePypi_Twine_RunsWhenInstalledAndItsRefusalIsAProblem(t *testing.
 			var ran []string
 			v := newValidation("validate-pypi", t.TempDir(), "9.8.7", 1, &stdout, &stderr)
 			v.run = func(_ string, _ []string, name string, args ...string) ([]byte, error) {
+				if args[0] == "--version" {
+					return []byte("Python 3.13.1\n"), nil
+				}
 				ran = append(ran, strings.Join(args, " "))
 				if args[0] == "-c" && !tc.installed || args[0] == "-m" && tc.refuses {
 					return []byte("refused"), errors.New("exit 1")
@@ -220,6 +224,108 @@ func TestValidatePypi_Twine_RunsWhenInstalledAndItsRefusalIsAProblem(t *testing.
 	}
 }
 
+// TestPythonCandidates_NameTheInterpretersEachSystemShips verifies the
+// order the interpreter is looked for in: python3, then python, and on
+// Windows the py launcher python.org's installer ships, which has no
+// python3.exe.
+func TestPythonCandidates_NameTheInterpretersEachSystemShips(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		goos string
+		want [][]string
+	}{
+		{goos: "linux", want: [][]string{{"python3"}, {"python"}}},
+		{goos: "darwin", want: [][]string{{"python3"}, {"python"}}},
+		{goos: "windows", want: [][]string{{"python3"}, {"python"}, {"py", "-3"}}},
+	} {
+		t.Run(tc.goos, func(t *testing.T) {
+			t.Parallel()
+
+			if got := pythonCandidates(tc.goos); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("pythonCandidates(%s) = %q, want %q", tc.goos, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestPythonCommand_TheFirstPython3_IsResolvedOnceAndUsedThroughout runs
+// validate-pypi's interpreter lookup against stand-ins of Windows' three
+// commands: a python3 that is the Store's alias and fails, a python that is
+// Python 2, and the py launcher, which answers Python 3 and is the one
+// twine then runs with. None answering is a problem naming all three.
+func TestPythonCommand_TheFirstPython3_IsResolvedOnceAndUsedThroughout(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		answers  map[string]string
+		want     string
+		problem  string
+		versions int
+	}{
+		{
+			name:     "py -3 after a Store alias and a Python 2",
+			answers:  map[string]string{"python": "Python 2.7.18", "py -3": "Python 3.13.1"},
+			want:     "py -3 -m twine check --strict w.whl",
+			versions: 3,
+		},
+		{name: "python3 first", answers: map[string]string{"python3": "Python 3.12.0\n", "py -3": "Python 3.13.1"}, want: "python3 -m twine check --strict w.whl", versions: 1},
+		{name: "none", answers: map[string]string{"python": "Python 2.7.18"}, problem: "no Python 3 interpreter answered --version: tried python3, python, py -3", versions: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+			var ran []string
+			versions := 0
+			v := newValidation("validate-pypi", t.TempDir(), "9.8.7", 1, &stdout, &stderr)
+			v.pythons = pythonCandidates("windows")
+			v.run = interpreterStandIns(tc.answers, &versions, &ran)
+			v.twineCheck([]string{"w.whl"})
+			v.pypiHandshake("validate_pypi.go")
+			if versions != tc.versions {
+				t.Errorf("asked %d interpreters for their version, want %d: the lookup runs once", versions, tc.versions)
+			}
+			if tc.problem != "" {
+				wantProblem(t, v.problems, "handshake: "+tc.problem)
+				if !strings.Contains(stdout.String(), "twine: "+tc.problem) {
+					t.Errorf("stdout %q, want twine skipped with %q", stdout.String(), tc.problem)
+				}
+				return
+			}
+			if len(ran) == 0 || ran[len(ran)-1] != tc.want {
+				t.Errorf("ran %q, want twine last run as %q", ran, tc.want)
+			}
+			wantProblem(t, v.problems, "handshake: "+strings.TrimSuffix(tc.want, " -m twine check --strict w.whl")+" -m venv failed")
+		})
+	}
+}
+
+// interpreterStandIns stands in for the interpreter commands: a command
+// answers --version with its entry in answers, counted in versions, and
+// fails as Windows does for one it cannot start when it has none; a venv
+// fails, so the handshake stops there; every other command is recorded in
+// ran and succeeds.
+func interpreterStandIns(answers map[string]string, versions *int, ran *[]string) func(string, []string, string, ...string) ([]byte, error) {
+	return func(dir string, _ []string, name string, args ...string) ([]byte, error) {
+		command := strings.Join(append([]string{name}, args...), " ")
+		if args[len(args)-1] == "--version" {
+			*versions++
+			answer, ok := answers[strings.TrimSuffix(command, " --version")]
+			if !ok {
+				return nil, errors.New("exit 9009")
+			}
+			return []byte(answer), nil
+		}
+		if strings.HasSuffix(command, "-m venv "+filepath.Join(dir, "venv")) {
+			return []byte("no ensurepip"), errors.New("exit 1")
+		}
+		*ran = append(*ran, command)
+		return nil, nil
+	}
+}
+
 // TestValidatePypi_Install_DrivesBothConsoleScripts runs the install tier
 // against a stand-in python3 and pip: the virtual environment is made, the
 // wheel for this host installed, and both console scripts, the stand-in
@@ -227,9 +333,6 @@ func TestValidatePypi_Twine_RunsWhenInstalledAndItsRefusalIsAProblem(t *testing.
 func TestValidatePypi_Install_DrivesBothConsoleScripts(t *testing.T) {
 	t.Parallel()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in console scripts are shell scripts")
-	}
 	if _, ok := hostPlatform(); !ok {
 		t.Skip("no release platform for this host")
 	}
@@ -272,9 +375,6 @@ func TestValidatePypi_Install_DrivesBothConsoleScripts(t *testing.T) {
 func TestValidatePypi_Install_ARelativeWheelhouse_IsFoundFromTheTemporaryDirectory(t *testing.T) {
 	t.Parallel()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in console scripts are shell scripts")
-	}
 	var stdout, stderr bytes.Buffer
 	v := newValidation("validate-pypi", ".", "9.8.7", testFloor, &stdout, &stderr)
 	v.run = standInPython(t, "")
@@ -287,21 +387,28 @@ func TestValidatePypi_Install_ARelativeWheelhouse_IsFoundFromTheTemporaryDirecto
 }
 
 // standInPython stands in for python3 and the virtual environment's pip:
-// twine is not installed, venv makes the scripts directory, and pip lays out
-// both console scripts as the stand-in server once it can open the wheel it
-// was given, resolved from the directory it runs in as pip resolves it.
-// fail names the step that fails instead, venv or pip.
+// python3 answers as Python 3, twine is not installed, venv makes the
+// scripts directory this system's venv makes, and pip lays out both console
+// scripts as the stand-in server once it can open the wheel it was given,
+// resolved from the directory it runs in as pip resolves it. fail names the
+// step that fails instead, venv or pip.
 func standInPython(t *testing.T, fail string) func(string, []string, string, ...string) ([]byte, error) {
 	t.Helper()
 	return func(dir string, _ []string, name string, args ...string) ([]byte, error) {
 		switch {
+		case args[0] == "--version":
+			return []byte("Python 3.13.1\n"), nil
 		case args[0] == "-c":
 			return nil, errors.New("no twine")
 		case args[0] == "-m" && args[1] == "venv":
 			if fail == "venv" {
 				return []byte("no ensurepip"), errors.New("exit 1")
 			}
-			return nil, os.MkdirAll(filepath.Join(args[2], "bin"), 0o750)
+			scripts := "bin"
+			if runtime.GOOS == "windows" {
+				scripts = "Scripts"
+			}
+			return nil, os.MkdirAll(filepath.Join(args[2], scripts), 0o750)
 		case filepath.Base(name) == "pip":
 			if fail == "pip" {
 				return []byte("no matching distribution"), errors.New("exit 1")
@@ -314,7 +421,7 @@ func standInPython(t *testing.T, fail string) func(string, []string, string, ...
 				return []byte("ERROR: Invalid wheel filename or file not found"), err
 			}
 			for _, command := range []string{binaryName, pypiDist} {
-				writeScript(t, filepath.Join(filepath.Dir(name), command), standInServer(t))
+				writeStandIn(t, filepath.Dir(name), command, standInServer())
 			}
 			return nil, nil
 		}

@@ -14,16 +14,16 @@ package main
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"go/ast"
 	"go/token"
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 )
 
 // fakeRasterizer returns deterministic, cheap-to-compare bytes for (svg,
@@ -257,11 +257,8 @@ func TestRequireTools_ReportsMissingByName(t *testing.T) {
 // it does not, the refusal names the absent one alone, so a caller is told
 // what to install rather than what it already has.
 func TestRequireTools_NamesOnlyWhatIsMissing(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tool is a POSIX shell script")
-	}
 	bin := t.TempDir()
-	writeFakeTool(t, bin, "present-tool", "exit 0\n")
+	writeFakeTool(t, bin, "present-tool", standin.Spec{})
 	t.Setenv("PATH", bin)
 
 	if err := requireTools("present-tool"); err != nil {
@@ -727,15 +724,20 @@ func TestRun_CheckModeAcceptsCommittedAssets(t *testing.T) {
 	}
 }
 
-// writeFakeTool writes an executable shell script named name into dir whose
-// body is script, so a test can stand in for rsvg-convert or cwebp on PATH
-// without the real tool.
-func writeFakeTool(t *testing.T, dir, name, script string) {
+// TestMain plays a fake tool when a test started this binary as one, and
+// runs the tests otherwise.
+func TestMain(m *testing.M) {
+	standin.Main()
+	os.Exit(m.Run())
+}
+
+// writeFakeTool puts a fake tool named name into dir that does what spec
+// says, so a test can stand in for rsvg-convert or cwebp on PATH without the
+// real tool. The fake is this test binary, so it runs on Windows as it does
+// everywhere else.
+func writeFakeTool(t *testing.T, dir, name string, spec standin.Spec) {
 	t.Helper()
-	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755); err != nil { //nolint:gosec // the fake tool must be executable
-		t.Fatalf("write fake %s: %v", name, err)
-	}
+	standin.Write(t, dir, name, spec)
 }
 
 // TestRasterize_CwebpUnusable_ReturnsCwebpError exercises the two cwebp
@@ -744,23 +746,20 @@ func writeFakeTool(t *testing.T, dir, name, script string) {
 // that exits non-zero the run fails and carries the tool's stderr. Neither
 // case needs the real tools installed.
 func TestRasterize_CwebpUnusable_ReturnsCwebpError(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tools are POSIX shell scripts")
-	}
 	tests := []struct {
 		name    string
-		cwebp   string
+		cwebp   *standin.Spec
 		wantErr []string
 	}{
-		{name: "cwebp not on PATH", cwebp: "", wantErr: []string{"cwebp", "not found"}},
-		{name: "cwebp exits non-zero", cwebp: "echo 'bad png' >&2\nexit 3\n", wantErr: []string{"cwebp: exit status 3", "bad png"}},
+		{name: "cwebp not on PATH", wantErr: []string{"cwebp", "not found"}},
+		{name: "cwebp exits non-zero", cwebp: &standin.Spec{Stderr: "bad png\n", Exit: 3}, wantErr: []string{"cwebp: exit status 3", "bad png"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			bin := t.TempDir()
-			writeFakeTool(t, bin, "rsvg-convert", "cat >/dev/null\nexit 0\n")
-			if tt.cwebp != "" {
-				writeFakeTool(t, bin, "cwebp", tt.cwebp)
+			writeFakeTool(t, bin, "rsvg-convert", standin.Spec{Record: t.TempDir()})
+			if tt.cwebp != nil {
+				writeFakeTool(t, bin, "cwebp", *tt.cwebp)
 			}
 			t.Setenv("PATH", bin)
 
@@ -803,24 +802,16 @@ func TestRepoRoot_RemovedWorkingDirectory_ReturnsError(t *testing.T) {
 	}
 }
 
-// recordingTools puts fake rsvg-convert and cwebp scripts on a private PATH
-// and returns the directory each one writes its arguments and its standard
-// input into, so what rasterize sends them can be read back without librsvg or
+// recordingTools puts fake rsvg-convert and cwebp on a private PATH and
+// returns the directory each one writes its arguments and its standard input
+// into, so what rasterize sends them can be read back without librsvg or
 // libwebp installed.
 func recordingTools(t *testing.T) string {
 	t.Helper()
 	bin, rec := t.TempDir(), t.TempDir()
-	record := func(tool, output string) string {
-		return fmt.Sprintf("printf '%%s\\n' \"$@\" >'%s'\ncat >'%s'\nprintf '%s'\n",
-			filepath.Join(rec, tool+".args"), filepath.Join(rec, tool+".stdin"), output)
-	}
-	writeFakeTool(t, bin, "rsvg-convert", record("rsvg", "FAKEPNG"))
-	writeFakeTool(t, bin, "cwebp", record("cwebp", "FAKEWEBP"))
-	// Prepended rather than substituted: the scripts read their standard
-	// input with cat, which a PATH holding nothing but this directory could
-	// not resolve, and the redirection would then leave an empty file behind
-	// rather than fail. The fakes still win, being first.
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	writeFakeTool(t, bin, "rsvg-convert", standin.Spec{Stdout: "FAKEPNG", Record: rec, RecordAs: "rsvg"})
+	writeFakeTool(t, bin, "cwebp", standin.Spec{Stdout: "FAKEWEBP", Record: rec, RecordAs: "cwebp"})
+	t.Setenv("PATH", bin)
 	return rec
 }
 
@@ -843,9 +834,6 @@ func readRecord(t *testing.T, dir, name string) string {
 // reaching cwebp's standard input that makes the second stage encode the
 // first's output rather than the markup.
 func TestRasterize_SendsEachToolWhatItsOutputDependsOn(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tools are POSIX shell scripts")
-	}
 	rec := recordingTools(t)
 
 	webp, err := rasterize(`<svg fill="currentColor"><path stroke="currentColor"/></svg>`, colorDark)
@@ -875,12 +863,9 @@ func TestRasterize_SendsEachToolWhatItsOutputDependsOn(t *testing.T) {
 // above can only skip. The message has to carry rsvg-convert's own complaint,
 // since that is all a maintainer is told about an icon it refused.
 func TestRasterize_RsvgConvertExitsNonZero_ReportsItsStderr(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tools are POSIX shell scripts")
-	}
 	bin := t.TempDir()
-	writeFakeTool(t, bin, "rsvg-convert", "echo 'bad svg' >&2\nexit 5\n")
-	writeFakeTool(t, bin, "cwebp", "exit 0\n")
+	writeFakeTool(t, bin, "rsvg-convert", standin.Spec{Stderr: "bad svg\n", Exit: 5})
+	writeFakeTool(t, bin, "cwebp", standin.Spec{})
 	t.Setenv("PATH", bin)
 
 	_, err := rasterize("<svg></svg>", colorLight)
@@ -954,9 +939,6 @@ func TestRunMain_WithoutTheExternalTools_ExitsOneNamingThem(t *testing.T) {
 // only correct apart, and the last markup rsvg-convert received says the brand
 // mark is read after icons.go rather than instead of it.
 func TestRunMain_GeneratesEveryAssetAndExitsZero(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tools are POSIX shell scripts")
-	}
 	rec := recordingTools(t)
 	root := writeFakeRepo(t)
 	t.Chdir(root)
@@ -984,9 +966,6 @@ func TestRunMain_GeneratesEveryAssetAndExitsZero(t *testing.T) {
 // reports the assets that are missing and creates no file, which is what lets
 // CI run it against a checkout it must not modify.
 func TestRunMain_CheckMode_ExitsOneAndWritesNothing(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the fake tools are POSIX shell scripts")
-	}
 	recordingTools(t)
 	root := writeFakeRepo(t)
 	t.Chdir(root)

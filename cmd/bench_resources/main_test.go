@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 )
 
 // setArgs installs a command line on a flag set of its own, so the test
@@ -545,6 +547,9 @@ var standinPath string
 // child. Linking the real server for that would cost a minute per run to
 // learn nothing about the harness.
 func TestMain(m *testing.M) {
+	// A copy of this binary standing in for sysctl or uname plays its part
+	// and exits here, before the server stand-in is built.
+	standin.Main()
 	os.Exit(runWithStandin(m))
 }
 

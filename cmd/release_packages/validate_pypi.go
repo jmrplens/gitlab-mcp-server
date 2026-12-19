@@ -28,6 +28,10 @@ const (
 	pypiHandshakeLimit = 60 * time.Second
 )
 
+// pypiHandshakeFailure reports an error that stopped the handshake before
+// the wheel was installed.
+const pypiHandshakeFailure = "handshake: %v"
+
 // pypiTokenPattern is the MCP Registry ownership token on its own boundary,
 // which is how the registry's matcher reads the description.
 var pypiTokenPattern = regexp.MustCompile(`(^|\s)` + regexp.QuoteMeta(mcpNameToken) + `(\s|$)`)
@@ -313,18 +317,63 @@ func (v *validation) checkWheelLicensing(name, distInfo string, files map[string
 	}
 }
 
-// twineCheck runs twine check --strict over the wheels when the python3 on
-// PATH can import twine: the reading PyPI's upload path makes of the
+// pythonCandidates are the commands validate-pypi tries for a Python 3
+// interpreter on goos, in order. python3 comes first, as on Linux and
+// macOS; python next, the name python.org's Windows installer gives the
+// interpreter, which ships no python3.exe; and on Windows the py launcher
+// that installer also ships. The Microsoft Store's python3 alias only opens
+// the Store, which the version check tells apart from an interpreter.
+func pythonCandidates(goos string) [][]string {
+	candidates := [][]string{{"python3"}, {"python"}}
+	if goos == "windows" {
+		candidates = append(candidates, []string{"py", "-3"})
+	}
+	return candidates
+}
+
+// pythonCommand resolves the Python 3 interpreter once, the first candidate
+// whose --version answers Python 3, and runs every later step with it: twine
+// and the virtual environment then use the same interpreter. With none, the
+// error names every command it tried.
+func (v *validation) pythonCommand() ([]string, error) {
+	if v.python != nil || v.pythonErr != nil {
+		return v.python, v.pythonErr
+	}
+	var tried []string
+	for _, candidate := range v.pythons {
+		out, err := v.run("", nil, candidate[0], append(slices.Clone(candidate[1:]), "--version")...)
+		if err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "Python 3.") {
+			v.python = candidate
+			return candidate, nil
+		}
+		tried = append(tried, strings.Join(candidate, " "))
+	}
+	v.pythonErr = fmt.Errorf("no Python 3 interpreter answered --version: tried %s", strings.Join(tried, ", "))
+	return nil, v.pythonErr
+}
+
+// runPython runs the resolved interpreter with args.
+func (v *validation) runPython(dir string, python []string, args ...string) ([]byte, error) {
+	return v.run(dir, nil, python[0], slices.Concat(python[1:], args)...)
+}
+
+// twineCheck runs twine check --strict over the wheels when the Python 3
+// on PATH can import twine: the reading PyPI's upload path makes of the
 // metadata, so a field it would refuse fails here rather than after a file
-// name is burned. Where twine is not installed it says so and moves on;
-// scripts/publish-pypi.sh runs the same check with the twine its
+// name is burned. Where Python or twine is not installed it says so and
+// moves on; scripts/publish-pypi.sh runs the same check with the twine its
 // hash-pinned requirements install before it uploads.
 func (v *validation) twineCheck(wheels []string) {
-	if _, err := v.run("", nil, "python3", "-c", "import twine"); err != nil {
+	python, err := v.pythonCommand()
+	if err != nil {
+		fmt.Fprintf(v.stdout, "twine: %v, skipping twine check (scripts/publish-pypi.sh runs its own)\n", err)
+		return
+	}
+	if _, err = v.runPython("", python, "-c", "import twine"); err != nil {
 		fmt.Fprintln(v.stdout, "twine: not installed here, skipping twine check (scripts/publish-pypi.sh runs its own)")
 		return
 	}
-	out, err := v.run("", nil, "python3", append([]string{"-m", "twine", "check", "--strict"}, wheels...)...)
+	out, err := v.runPython("", python, append([]string{"-m", "twine", "check", "--strict"}, wheels...)...)
 	if err != nil {
 		v.failf("twine check --strict refused the wheels:\n%s", out)
 		return
@@ -340,18 +389,23 @@ func (v *validation) twineCheck(wheels []string) {
 func (v *validation) pypiHandshake(wheel string) {
 	wheel, err := filepath.Abs(wheel)
 	if err != nil {
-		v.failf("handshake: %v", err)
+		v.failf(pypiHandshakeFailure, err)
 		return
 	}
 	tmp, err := os.MkdirTemp("", "pypi-validate-")
 	if err != nil {
-		v.failf("handshake: %v", err)
+		v.failf(pypiHandshakeFailure, err)
 		return
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
+	python, err := v.pythonCommand()
+	if err != nil {
+		v.failf(pypiHandshakeFailure, err)
+		return
+	}
 	venv := filepath.Join(tmp, "venv")
-	if out, venvErr := v.run(tmp, nil, "python3", "-m", "venv", venv); venvErr != nil {
-		v.failf("handshake: python3 -m venv failed: %v\n%s", venvErr, out)
+	if out, venvErr := v.runPython(tmp, python, "-m", "venv", venv); venvErr != nil {
+		v.failf("handshake: %s -m venv failed: %v\n%s", strings.Join(python, " "), venvErr, out)
 		return
 	}
 	bin := filepath.Join(venv, "bin")
