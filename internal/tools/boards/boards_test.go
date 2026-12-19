@@ -542,7 +542,7 @@ const boardListWithMetricJSON = `{
 func boardListWithMetricOutput() BoardListOutput {
 	return BoardListOutput{
 		ID:             100,
-		Label:          &LabelOutput{Name: "To Do", Color: "#F0AD4E", Description: "todo"},
+		Label:          &LabelOutput{ID: 20, Name: "To Do", Color: "#F0AD4E", Description: "todo"},
 		Position:       3,
 		MaxIssueCount:  10,
 		MaxIssueWeight: 50,

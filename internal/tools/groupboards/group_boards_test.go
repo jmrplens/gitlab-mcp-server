@@ -1931,7 +1931,7 @@ const wholeGroupBoardJSON = `{
 	"lists": [{
 		"id": 31, "position": 5, "max_issue_count": 6, "max_issue_weight": 7,
 		"limit_metric": "all_metrics",
-		"label": {"id": 41, "name": "Doing", "color": "#5bc0de", "description": "in progress"},
+		"label": {"id": 41, "name": "Doing", "color": "#5bc0de", "text_color": "#1F1E24", "description": "in progress", "archived": true},
 		"assignee": {"id": 51, "name": "Grace", "username": "grace"},
 		"milestone": {
 			"id": 61, "iid": 8, "group_id": 62, "title": "sprint-9", "description": "ninth",
@@ -1988,7 +1988,7 @@ func wholeBoardListOutput() BoardListOutput {
 			StartDate: "2026-06-01", DueDate: "2026-07-02",
 			CreatedAt: "2026-05-03T04:05:06Z", UpdatedAt: "2026-05-07T08:09:10Z",
 		},
-		Label:          &LabelOutput{Name: "Doing", Color: "#5bc0de", Description: "in progress"},
+		Label:          &LabelOutput{ID: 41, Name: "Doing", Color: "#5bc0de", TextColor: "#1F1E24", Description: "in progress", Archived: true},
 		LimitMetric:    "all_metrics",
 		MaxIssueCount:  6,
 		MaxIssueWeight: 7,

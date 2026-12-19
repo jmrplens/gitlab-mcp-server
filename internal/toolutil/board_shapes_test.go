@@ -66,16 +66,21 @@ func TestNewBoardListStatusOutput_NilAndPopulated_MirrorsEveryKey(t *testing.T) 
 	}
 }
 
-// TestNewBoardLabelOutput pins the documented board-list label conversion:
-// nil-on-nil plus the name/color/description mirror.
+// TestNewBoardLabelOutput pins the board-list label conversion: nil-on-nil,
+// and every key the LabelBasic entity sends that gl.Label models, the id,
+// text_color and archived flag the board pages leave out among them.
 func TestNewBoardLabelOutput(t *testing.T) {
 	if got := NewBoardLabelOutput(nil); got != nil {
 		t.Fatalf("NewBoardLabelOutput(nil) = %+v, want nil", got)
 	}
 
-	got := NewBoardLabelOutput(&gl.Label{Name: "bug", Color: "#ff0000", Description: "defects"})
-	if got == nil || got.Name != "bug" || got.Color != "#ff0000" || got.Description != "defects" {
-		t.Errorf("NewBoardLabelOutput = %+v, want {bug #ff0000 defects}", got)
+	got := NewBoardLabelOutput(&gl.Label{
+		ID: 7, Name: "bug", Color: "#ff0000", TextColor: "#FFFFFF",
+		Description: "defects", Archived: true, OpenIssuesCount: 3,
+	})
+	want := &BoardLabelOutput{ID: 7, Name: "bug", Color: "#ff0000", TextColor: "#FFFFFF", Description: "defects", Archived: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("NewBoardLabelOutput = %+v, want %+v", got, want)
 	}
 }
 

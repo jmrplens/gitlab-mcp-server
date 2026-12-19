@@ -84,23 +84,30 @@ func NewBoardListStatusOutput(s *gl.BoardListStatus) *WorkItemStatusOutput {
 	}
 }
 
-// BoardLabelOutput is the documented board-list label object. Every
-// documented board-list response shows the list's `label` object with only
-// name, color, and description; gl.Label's remaining fields are not part of
-// the documented board-list label shape.
+// BoardLabelOutput is a board list's `label` as GitLab sends it, the
+// LabelBasic entity of lib/api/entities/label_basic.rb. The board pages print
+// only its name, color and description, but the entity exposes the label's
+// id, text_color and archived flag on every list as well (issue 2021); its
+// description_html is a key gl.Label does not model.
 type BoardLabelOutput struct {
+	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Color       string `json:"color"`
+	TextColor   string `json:"text_color"`
 	Description string `json:"description"`
+	Archived    bool   `json:"archived"`
 }
 
-// NewBoardLabelOutput converts a gl.Label into the documented board-list
-// label subset, returning nil when the SDK value is nil.
+// NewBoardLabelOutput converts a gl.Label into a board list's label,
+// returning nil when the SDK value is nil.
 func NewBoardLabelOutput(l *gl.Label) *BoardLabelOutput {
 	if l == nil {
 		return nil
 	}
-	return &BoardLabelOutput{Name: l.Name, Color: l.Color, Description: l.Description}
+	return &BoardLabelOutput{
+		ID: l.ID, Name: l.Name, Color: l.Color, TextColor: l.TextColor,
+		Description: l.Description, Archived: l.Archived,
+	}
 }
 
 // BoardLabelDetailsOutput is the documented board `labels[]` entry. The
