@@ -1,6 +1,34 @@
 # Copyright (c) 2026 José M. Requena Plens
 # SPDX-License-Identifier: MIT
 
+# This file needs GNU make 4.2 or later: it reads files with $(file <), which
+# older releases leave empty without a word, and macOS ships 3.81. Stopping
+# here names the version instead of letting VERSION and the Go toolchain come
+# out empty further down. On macOS, brew install make provides it as gmake.
+ifneq ($(filter 3.% 4.0 4.0.% 4.1 4.1.%,$(MAKE_VERSION)),)
+$(error GNU make $(MAKE_VERSION) is too old: this Makefile needs GNU make 4.2 or later (on macOS, brew install make and run gmake))
+endif
+
+# The directory this Makefile is in, taken before anything else is read, so
+# go.mod and VERSION are read beside it whichever directory make runs in:
+# `make -f path/Makefile` from another directory is a real use, and the tests
+# of cmd/internal/recipe run it that way.
+MAKEFILE_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+
+# The shell make runs every recipe line and every $(shell) with. GNU make for
+# Windows takes the first sh.exe on PATH, which Git for Windows puts there,
+# and cmd.exe only when it finds none, so the syntax of a helper below
+# follows the shell make chose rather than the system it runs on. cmd.exe
+# expands %OS% and sh leaves it as written; elsewhere it is always sh.
+ifeq ($(OS),Windows_NT)
+RECIPE_SHELL := $(if $(filter Windows_NT,$(shell echo %OS%)),cmd,sh)
+else
+RECIPE_SHELL := sh
+endif
+# That shell's null device: NUL for cmd.exe, which knows no /dev/null, and
+# /dev/null for sh, Git for Windows' included.
+NULL_DEVICE := $(if $(filter cmd,$(RECIPE_SHELL)),NUL,/dev/null)
+
 .PHONY: build build-all build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 build-darwin-amd64 build-darwin-arm64 \
 	run brand brand-check brand-rasters ensure-mcp-publisher mcp-publisher-version test test-short test-race coverage-conditions coverage-conditions-tree coverage-mutants test-pkg test-integration test-e2e test-e2e-harness test-e2e-http test-e2e-cloudflare-tunnel test-e2e-stdio test-e2e-collector ensure-gotestsum test-e2e-docker test-e2e-docker-enterprise test-e2e-gitlab-com \
 	e2e-server-binary e2e-docs-server-binary test-e2e-ce test-e2e-ee test-e2e-gitlab test-e2e-docs e2e-clean-orphans \
@@ -74,7 +102,18 @@ GO_ANALYSIS_TAGS=e2e,collectore2e,httpe2e,orbitlive,stdioe2e
 # `check-md-escaping` gated all three, which is two gates disagreeing about
 # what the rule is.
 MD_ESCAPING_ARGS=-contexts all,card,bool-time -fail-unresolved-in internal/toolutil
-PROJECT_GO_VERSION := $(shell awk '/^go / {print $$2; exit}' go.mod)
+# The go directive of go.mod, read with make's own functions rather than awk,
+# which a Windows shell does not have: every line of the file that starts with
+# "go " is marked, and the first marked word is the version. An empty result
+# stops the run, since GOTOOLCHAIN=go would then name no toolchain at all.
+define newline
+
+
+endef
+PROJECT_GO_VERSION := $(firstword $(patsubst GO_DIRECTIVE=%,%,$(filter GO_DIRECTIVE=%,$(subst $(newline)go ,$(newline)GO_DIRECTIVE=,$(newline)$(file < $(MAKEFILE_DIR)go.mod)))))
+ifeq ($(PROJECT_GO_VERSION),)
+$(error could not read the go directive of $(MAKEFILE_DIR)go.mod)
+endif
 GO_TOOLCHAIN ?= go$(PROJECT_GO_VERSION)
 export GOTOOLCHAIN := $(GO_TOOLCHAIN)
 
@@ -187,7 +226,9 @@ E2E_SUPPORT_FRESHNESS ?= checked
 
 # The revision the e2e run records on its run line, so a recorded baseline
 # says which tree produced it. Overridable for a run of a tree git cannot see.
-E2E_COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null)
+# Exported, so make expands it for every recipe it starts, and git's complaint
+# goes to the null device of the shell that expansion runs in.
+E2E_COMMIT ?= $(shell git rev-parse HEAD 2>$(NULL_DEVICE))
 export E2E_COMMIT
 
 # Where the unit suite records the requests it issues, one shard per test
@@ -264,8 +305,11 @@ E2E_DOCKER_GITLAB_URL ?= http://localhost:8929
 export E2E_GITLAB_EXTERNAL_URL = $(E2E_DOCKER_GITLAB_URL)
 
 # Read version from VERSION file (single source of truth)
-VERSION := $(strip $(file < VERSION))
-COMMIT  := $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+VERSION := $(strip $(file < $(MAKEFILE_DIR)VERSION))
+# No shell operator, so the line reads the same under cmd.exe: a checkout git
+# will not answer for gives an empty result, and the commit is then none. git's
+# complaint about it goes to NULL_DEVICE.
+COMMIT  := $(or $(shell git rev-parse --short HEAD 2>$(NULL_DEVICE)),none)
 
 LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 
@@ -282,14 +326,19 @@ LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 # that carried each space through $(abspath) as a | turned every | the path
 # already held into a space as well. A recipe asks the shell instead: cd and
 # pwd for the absolute path a validate target mounts, test -e for the calls
-# directory audit-1to1-grants-report reads.
+# directory audit-1to1-grants-report reads. The extension follows the system
+# and the helpers follow RECIPE_SHELL: written for cmd.exe, they were handed
+# to Git for Windows' sh on any machine whose PATH carries it, and failed.
 ifeq ($(OS),Windows_NT)
   BINARY_EXT=.exe
+else
+  BINARY_EXT=
+endif
+ifeq ($(RECIPE_SHELL),cmd)
   MKDIR_P=if not exist "$(subst /,\,$1)" mkdir "$(subst /,\,$1)"
   RM_RF=if exist "$(subst /,\,$1)" rmdir /s /q "$(subst /,\,$1)"
   RM_F=if exist "$(subst /,\,$1)" del /q "$(subst /,\,$1)"
 else
-  BINARY_EXT=
   MKDIR_P=mkdir -p "$1"
   RM_RF=rm -rf "$1"
   RM_F=rm -f "$1"
@@ -302,7 +351,14 @@ endif
 # itself. Nothing is stamped into it, as nothing is by `go run`, so a checkout
 # git will not answer for builds too. It keeps its paths whatever GOFLAGS says,
 # since the commands find go by the toolchain root their binary records.
+# cmd.exe has no exec and reads a path only with Windows separators, so there
+# the program is named with backslashes inside quotes; Git for Windows' sh
+# takes the same line as Linux and macOS.
+ifeq ($(RECIPE_SHELL),cmd)
+RUN_BUILT=go build -buildvcs=false -trimpath=false -o dist/tools/$1$(BINARY_EXT) ./cmd/$1 && "dist\tools\$1$(BINARY_EXT)"
+else
 RUN_BUILT=go build -buildvcs=false -trimpath=false -o dist/tools/$1$(BINARY_EXT) ./cmd/$1 && exec dist/tools/$1$(BINARY_EXT)
+endif
 
 # Analysis output directory
 ANALYSIS_DIR=dist/analysis
@@ -316,29 +372,19 @@ build:
 
 build-all: build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 build-darwin-amd64 build-darwin-arm64
 
-build-linux-amd64:
+# Each cross build sets its target through variables make exports to that
+# recipe alone rather than a VAR=value prefix, which cmd.exe does not read.
+CROSS_BUILDS=build-linux-amd64 build-linux-arm64 build-windows-amd64 build-windows-arm64 build-darwin-amd64 build-darwin-arm64
+$(CROSS_BUILDS): export CGO_ENABLED=0
+$(filter %-amd64,$(CROSS_BUILDS)): export GOARCH=amd64
+$(filter %-arm64,$(CROSS_BUILDS)): export GOARCH=arm64
+$(filter build-linux-%,$(CROSS_BUILDS)): export GOOS=linux
+$(filter build-windows-%,$(CROSS_BUILDS)): export GOOS=windows
+$(filter build-darwin-%,$(CROSS_BUILDS)): export GOOS=darwin
+$(filter build-windows-%,$(CROSS_BUILDS)): CROSS_EXT=.exe
+$(CROSS_BUILDS):
 	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-linux-amd64 $(CMD_PATH)
-
-build-linux-arm64:
-	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-linux-arm64 $(CMD_PATH)
-
-build-windows-amd64:
-	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-windows-amd64.exe $(CMD_PATH)
-
-build-windows-arm64:
-	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-windows-arm64.exe $(CMD_PATH)
-
-build-darwin-amd64:
-	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-darwin-amd64 $(CMD_PATH)
-
-build-darwin-arm64:
-	$(call MKDIR_P,dist)
-	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-darwin-arm64 $(CMD_PATH)
+	go build -trimpath -buildmode=pie -ldflags="$(LDFLAGS)" -o dist/$(BINARY_NAME)-$(patsubst build-%,%,$@)$(CROSS_EXT) $(CMD_PATH)
 
 run:
 	go run $(CMD_PATH)
@@ -1031,7 +1077,7 @@ modeleval-probe:
 # process, can tell a held figure from no figure; make reports any failure as
 # its own, with status 2, naming the recipe's in the line it prints.
 coverage-conditions:
-	@test -n "$(PKG)" || { echo "usage: make coverage-conditions PKG=./cmd/gen_llms [TAGS=e2e]"; exit 2; }
+	$(if $(PKG),,$(error usage: make coverage-conditions PKG=./cmd/gen_llms [TAGS=e2e]))
 	@$(call RUN_BUILT,coverage_recipes) conditions $(PKG) $(TAGS)
 
 # Where coverage-conditions-tree leaves each package's record and raw output,
@@ -1053,7 +1099,7 @@ CONDITIONS_MODE ?= condition
 # says how long each run behind them took, on how many cores and with how
 # many packages at a time.
 coverage-conditions-tree:
-	@mkdir -p "$(CONDITIONS_RECORDS)"
+	@$(call MKDIR_P,$(CONDITIONS_RECORDS))
 	@bash -o pipefail -c 'go run ./cmd/measure_conditions tree -records "$(CONDITIONS_RECORDS)" -parallel "$(CONDITIONS_PARALLEL)" -mode "$(CONDITIONS_MODE)" -commit "$$(git rev-parse HEAD)" | tee "$(CONDITIONS_RECORDS)/summary.md"'
 
 ## coverage-mutants: mutation-test PKG with gremlins, INVERT_LOGICAL on so `&&`/`||` independence is checked. The gate on a changed package is Lived 0 and Not covered 0.
@@ -1185,7 +1231,7 @@ MUTANT_BUDGET ?= 300
 MUTANT_BUDGET_FLOOR ?= 10
 MUTANT_DEADLINE_MAX ?= 3600
 coverage-mutants:
-	@test -n "$(PKG)" || { echo "usage: make coverage-mutants PKG=./cmd/gen_llms"; exit 2; }
+	$(if $(PKG),,$(error usage: make coverage-mutants PKG=./cmd/gen_llms))
 	@$(call RUN_BUILT,coverage_recipes) mutants $(PKG) $(MUTANT_BUDGET) $(MUTANT_BUDGET_FLOOR) $(MUTANT_DEADLINE_MAX)
 
 ## coverage: run tests and generate HTML coverage report
@@ -1245,7 +1291,7 @@ REPRODUCE_DIR=dist/reproduce
 ## A release before 3.2.0 is not covered: it publishes no THIRD_PARTY_NOTICES, which the fetch requires, and names no ELF loader, so its Linux binaries carry whichever one its build host offered.
 ##   make check-reproducible TAG=v3.3.0 SHORT_COMMIT=f8813193
 check-reproducible:
-	@test -n "$(TAG)" || { echo "usage: make check-reproducible TAG=vX.Y.Z [REF=<commit>] [PUBLISHED=<dir>] [SHORT_COMMIT=<hash>]" >&2; exit 2; }
+	$(if $(TAG),,$(error usage: make check-reproducible TAG=vX.Y.Z [REF=<commit>] [PUBLISHED=<dir>] [SHORT_COMMIT=<hash>]))
 	@set -eu; published="$(PUBLISHED)"; \
 	if [ -z "$$published" ]; then \
 		published="$(REPRODUCE_DIR)/$(TAG)"; rm -rf "$$published"; \
@@ -1473,7 +1519,7 @@ analyze:
 	run_check "[8/40] case loops without subtests" go run ./cmd/audit_test_subtests --check; \
 	run_check "[9/40] supply-chain policy" go run ./cmd/audit_supply_chain; \
 	run_check "[10/40] Markdown escaping" go run ./cmd/audit_md_escaping --check $(MD_ESCAPING_ARGS); \
-	run_check "[11/40] published action IDs" go run ./cmd/audit_action_ids/ -check -json ''; \
+	run_check "[11/40] published action IDs" go run ./cmd/audit_action_ids/ -check -json=; \
 	run_check "[12/40] pinned GraphQL schemas, gitlab.com's and the release's" $(MAKE) --no-print-directory check-graphql-schema; \
 	run_check "[13/40] GraphQL documents" go run ./cmd/audit_graphql_documents/; \
 	run_check "[14/40] request paths (R-PATH)" go run ./cmd/audit_1to1/ -scope=paths -check-endpoints -gaps-only; \
@@ -1856,12 +1902,20 @@ mcpb:
 ## for this machine, and RELEASE_PACKAGES_LINUX for Linux on this machine's
 ## architecture, which the validation containers mount and run. The release
 ## jobs take the same command as an artifact built once per run instead.
-RELEASE_PACKAGES_BIN=dist/tools/release_packages
+## RELEASE_PACKAGES_RUN is how a recipe names RELEASE_PACKAGES_BIN as the
+## program to run: with Windows separators inside quotes for cmd.exe, as
+## RUN_BUILT does, and as it is for sh.
+RELEASE_PACKAGES_BIN=dist/tools/release_packages$(BINARY_EXT)
 RELEASE_PACKAGES_LINUX=dist/tools/linux/release_packages
+ifeq ($(RECIPE_SHELL),cmd)
+RELEASE_PACKAGES_RUN="$(subst /,\,$(RELEASE_PACKAGES_BIN))"
+else
+RELEASE_PACKAGES_RUN=$(RELEASE_PACKAGES_BIN)
+endif
 
 ## release-packages-tool: build cmd/release_packages into RELEASE_PACKAGES_BIN.
 release-packages-tool:
-	go build -o $(RELEASE_PACKAGES_BIN) ./cmd/release_packages
+	go build -o "$(RELEASE_PACKAGES_BIN)" ./cmd/release_packages
 
 ## release-packages-tool-linux: build cmd/release_packages for Linux into
 ## RELEASE_PACKAGES_LINUX, statically linked, for the validation containers.
@@ -1873,13 +1927,13 @@ release-packages-tool-linux:
 ## (gitlab-mcp-server-linux-amd64, ...). Version defaults to VERSION.
 ##   make gen-npm NPM_BINARIES=dist
 gen-npm: release-packages-tool
-	@test -n "$(NPM_BINARIES)" || { echo "ERROR: set NPM_BINARIES=<dir of release binaries>"; exit 1; }
-	$(RELEASE_PACKAGES_BIN) npm --binaries "$(NPM_BINARIES)" --version "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(NPM_BINARIES),,$(error set NPM_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) npm --binaries "$(NPM_BINARIES)" --version "$(VERSION)"
 
 ## sync-npm-version: rewrite npm/gitlab-mcp-server/package.json version + pins to VERSION.
 ## Run by the release version-stamp; safe to run anytime, needs no binaries.
 sync-npm-version:
-	go run ./cmd/release_packages/ npm --sync-only --version "$$(tr -d '[:space:]' < VERSION)"
+	go run ./cmd/release_packages/ npm --sync-only --version "$(VERSION)"
 
 ## validate-npm: build the npm packages and validate them inside a clean
 ## node:26 container, so the check never installs anything on the host. Runs
@@ -1888,8 +1942,8 @@ sync-npm-version:
 ##   make validate-npm NPM_BINARIES=dist
 validate-npm: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-npm-local)"; exit 1; }
-	@test -n "$(NPM_BINARIES)" || { echo "ERROR: set NPM_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
+	$(if $(NPM_BINARIES),,$(error set NPM_BINARIES=<dir of release binaries>))
+	@VER="$(VERSION)"; \
 	BINARIES=$$(CDPATH= cd -- "$(NPM_BINARIES)" && pwd) || exit 1; \
 	docker run --rm \
 		-v "$(CURDIR):/work" -v "$$BINARIES:/binaries:ro" \
@@ -1900,30 +1954,28 @@ validate-npm: release-packages-tool-linux
 ## validate-npm-local: same validation without Docker, for a disposable
 ## machine. Builds packages from NPM_BINARIES, then validates.
 validate-npm-local: release-packages-tool
-	@command -v npm >/dev/null || { echo "ERROR: npm is required"; exit 1; }
-	@test -n "$(NPM_BINARIES)" || { echo "ERROR: set NPM_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
-	$(RELEASE_PACKAGES_BIN) npm --binaries "$(NPM_BINARIES)" --version "$$VER" && \
-	$(RELEASE_PACKAGES_BIN) validate-npm --version "$$VER"
+	$(if $(NPM_BINARIES),,$(error set NPM_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) npm --binaries "$(NPM_BINARIES)" --version "$(VERSION)"
+	$(RELEASE_PACKAGES_RUN) validate-npm --version "$(VERSION)"
 
 ## publish-npm-dry: assemble and validate the npm publish set without publishing.
 publish-npm-dry: release-packages-tool
-	@test -n "$(NPM_BINARIES)" || { echo "ERROR: set NPM_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-npm.sh "$(NPM_BINARIES)" "$$(tr -d '[:space:]' < VERSION)" --dry-run
+	$(if $(NPM_BINARIES),,$(error set NPM_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-npm.sh "$(NPM_BINARIES)" "$(VERSION)" --dry-run
 
 ## publish-npm: assemble and publish the npm distribution (platform packages, then launcher).
 ## Auth via npm login or NPM_TOKEN. See docs/development/release-process.md.
 publish-npm: release-packages-tool
-	@test -n "$(NPM_BINARIES)" || { echo "ERROR: set NPM_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-npm.sh "$(NPM_BINARIES)" "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(NPM_BINARIES),,$(error set NPM_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-npm.sh "$(NPM_BINARIES)" "$(VERSION)"
 
 ## gen-pypi: assemble the PyPI wheelhouse (six platform wheels) from release
 ## binaries. The wheels carry the native binary in .data/scripts, the uv/ruff
 ## model: the installer puts it on the scripts path as the command itself.
 ##   make gen-pypi PYPI_BINARIES=dist
 gen-pypi: release-packages-tool
-	@test -n "$(PYPI_BINARIES)" || { echo "ERROR: set PYPI_BINARIES=<dir of release binaries>"; exit 1; }
-	$(RELEASE_PACKAGES_BIN) pypi --binaries "$(PYPI_BINARIES)" --version "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(PYPI_BINARIES),,$(error set PYPI_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) pypi --binaries "$(PYPI_BINARIES)" --version "$(VERSION)"
 
 ## validate-pypi: build the wheels and validate them inside a clean
 ## python:3.14-slim container: RECORD hashes, metadata, ownership token,
@@ -1932,8 +1984,8 @@ gen-pypi: release-packages-tool
 ##   make validate-pypi PYPI_BINARIES=dist
 validate-pypi: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-pypi-local)"; exit 1; }
-	@test -n "$(PYPI_BINARIES)" || { echo "ERROR: set PYPI_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
+	$(if $(PYPI_BINARIES),,$(error set PYPI_BINARIES=<dir of release binaries>))
+	@VER="$(VERSION)"; \
 	BINARIES=$$(CDPATH= cd -- "$(PYPI_BINARIES)" && pwd) || exit 1; \
 	docker run --rm \
 		-v "$(CURDIR):/work" -v "$$BINARIES:/binaries:ro" \
@@ -1942,21 +1994,21 @@ validate-pypi: release-packages-tool-linux
 			$(RELEASE_PACKAGES_LINUX) validate-pypi --version '"$$VER"
 
 ## validate-pypi-local: same validation without Docker, for a disposable
-## machine with python3, whose venv and pip the install check drives. Builds
-## wheels from PYPI_BINARIES, then validates.
+## machine with Python 3, whose venv and pip the install check drives. Builds
+## wheels from PYPI_BINARIES, then validates. The command finds the
+## interpreter itself (python3, python, or py -3 on Windows) and names the
+## ones it tried when none answers, so the recipe does not look for python3.
 validate-pypi-local: release-packages-tool
-	@command -v python3 >/dev/null || { echo "ERROR: Python 3 is required for the install check"; exit 1; }
-	@test -n "$(PYPI_BINARIES)" || { echo "ERROR: set PYPI_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
-	$(RELEASE_PACKAGES_BIN) pypi --binaries "$(PYPI_BINARIES)" --version "$$VER" && \
-	$(RELEASE_PACKAGES_BIN) validate-pypi --version "$$VER"
+	$(if $(PYPI_BINARIES),,$(error set PYPI_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) pypi --binaries "$(PYPI_BINARIES)" --version "$(VERSION)"
+	$(RELEASE_PACKAGES_RUN) validate-pypi --version "$(VERSION)"
 
 ## publish-pypi-dry: assemble and validate the PyPI wheelhouse, install twine
 ## from the hash-pinned .github/requirements/pypi-publish.txt and run its
 ## check, without uploading.
 publish-pypi-dry: release-packages-tool
-	@test -n "$(PYPI_BINARIES)" || { echo "ERROR: set PYPI_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-pypi.sh "$(PYPI_BINARIES)" "$$(tr -d '[:space:]' < VERSION)" --dry-run
+	$(if $(PYPI_BINARIES),,$(error set PYPI_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-pypi.sh "$(PYPI_BINARIES)" "$(VERSION)" --dry-run
 
 ## publish-pypi: assemble, validate and publish the PyPI wheels out of band.
 ## Auth via PYPI_TOKEN, and no attestation is made. The release workflow runs
@@ -1964,8 +2016,8 @@ publish-pypi-dry: release-packages-tool
 ## from the job's identity and attests each wheel; this target is for
 ## bootstrap/manual publishes.
 publish-pypi: release-packages-tool
-	@test -n "$(PYPI_BINARIES)" || { echo "ERROR: set PYPI_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-pypi.sh "$(PYPI_BINARIES)" "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(PYPI_BINARIES),,$(error set PYPI_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-pypi.sh "$(PYPI_BINARIES)" "$(VERSION)"
 
 ## gen-nuget: assemble the NuGet distribution (a pointer package plus six
 ## runtime-identifier packages) from release binaries. The .NET 10 tool
@@ -1974,8 +2026,8 @@ publish-pypi: release-packages-tool
 ## needed to pack.
 ##   make gen-nuget NUGET_BINARIES=dist
 gen-nuget: release-packages-tool
-	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
-	$(RELEASE_PACKAGES_BIN) nuget --binaries "$(NUGET_BINARIES)" --version "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) nuget --binaries "$(NUGET_BINARIES)" --version "$(VERSION)"
 
 ## validate-nuget: build the packages and validate them inside a clean .NET
 ## SDK container: OPC layout, nuspec metadata, tool manifests, ownership
@@ -1988,8 +2040,8 @@ gen-nuget: release-packages-tool
 NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:8e275ae10c1e25bad09a33afd15ae38a96fb8c7b7183b3a158a35d58e4dd46da
 validate-nuget: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-nuget-local)"; exit 1; }
-	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
+	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
+	@VER="$(VERSION)"; \
 	BINARIES=$$(CDPATH= cd -- "$(NUGET_BINARIES)" && pwd) || exit 1; \
 	docker run --rm \
 		-v "$(CURDIR):/work" -v "$$BINARIES:/binaries:ro" \
@@ -2002,24 +2054,22 @@ validate-nuget: release-packages-tool-linux
 ## machine (the .NET 10 SDK must be on PATH). Builds the packages from
 ## NUGET_BINARIES, then validates.
 validate-nuget-local: release-packages-tool
-	@command -v dotnet >/dev/null || { echo "ERROR: the .NET 10 SDK is required (or use validate-nuget)"; exit 1; }
-	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
-	$(RELEASE_PACKAGES_BIN) nuget --binaries "$(NUGET_BINARIES)" --version "$$VER" && \
-	$(RELEASE_PACKAGES_BIN) validate-nuget --version "$$VER"
+	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
+	$(RELEASE_PACKAGES_RUN) nuget --binaries "$(NUGET_BINARIES)" --version "$(VERSION)"
+	$(RELEASE_PACKAGES_RUN) validate-nuget --version "$(VERSION)"
 
 ## publish-nuget-dry: assemble and validate the NuGet packages without pushing.
 publish-nuget-dry: release-packages-tool
-	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-nuget.sh "$(NUGET_BINARIES)" "$$(tr -d '[:space:]' < VERSION)" --dry-run
+	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-nuget.sh "$(NUGET_BINARIES)" "$(VERSION)" --dry-run
 
 ## publish-nuget: assemble, validate and push the NuGet packages out of band.
 ## Auth via NUGET_API_KEY (an API key from nuget.org). The release workflow
 ## pushes under the nuget.org trusted publishing policy instead, with a
 ## one-hour key minted from its OIDC identity; this is the only tokened path.
 publish-nuget: release-packages-tool
-	@test -n "$(NUGET_BINARIES)" || { echo "ERROR: set NUGET_BINARIES=<dir of release binaries>"; exit 1; }
-	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-nuget.sh "$(NUGET_BINARIES)" "$$(tr -d '[:space:]' < VERSION)"
+	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
+	RELEASE_PACKAGES=$(RELEASE_PACKAGES_BIN) scripts/publish-nuget.sh "$(NUGET_BINARIES)" "$(VERSION)"
 
 ## publish-lobehub: push the current version of the existing LobeHub listing.
 ## Reads lhm.plugin.json (version kept in sync by `release_packages stamp`
@@ -2039,7 +2089,7 @@ publish-lobehub: check-lhm-manifest
 	@NODE_MAJOR=$$(node -v | sed 's/^v\([0-9]*\).*/\1/'); \
 	if [ "$$NODE_MAJOR" -lt 22 ]; then echo "ERROR: Node.js >= 22 is required (found $$(node -v))"; exit 1; fi
 	@command -v jq >/dev/null || { echo "ERROR: jq is required"; exit 1; }
-	@VER=$$(tr -d '[:space:]' < VERSION); \
+	@VER="$(VERSION)"; \
 	MVER=$$(jq -r '.version' lhm.plugin.json); \
 	if [ "$$VER" != "$$MVER" ]; then \
 		echo "ERROR: VERSION ($$VER) != lhm.plugin.json version ($$MVER); run a release stamp first"; exit 1; \
@@ -2339,7 +2389,7 @@ audit-1to1-grants:
 ## to each action's request count. It reports and gates on nothing audit-1to1-grants does
 ## not.
 audit-1to1-grants-report:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	if test -e "$(E2E_CALLS_DIR)"; then set -- -e2e-calls "$(E2E_CALLS_DIR)"; fi; \
 	go run ./cmd/audit_1to1/ -scope=grants "$$@" -output plan/1to1-grants.json
 	@echo "R-GRANT report written to plan/1to1-grants.json"
@@ -2361,7 +2411,7 @@ audit-1to1-required:
 ## the ones a way of the action could not be read for, written to plan/1to1-required.json.
 ## It gates on nothing audit-1to1-required does not.
 audit-1to1-required-report:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_1to1/ -scope=required -output plan/1to1-required.json
 	@echo "R-REQUIRED report written to plan/1to1-required.json"
 
@@ -2383,7 +2433,7 @@ audit-1to1-params:
 ## options could not be read, written to plan/1to1-params.json. It gates on nothing
 ## audit-1to1-params does not.
 audit-1to1-params-report:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_1to1/ -scope=params -output plan/1to1-params.json
 	@echo "R-PARAM report written to plan/1to1-params.json"
 
@@ -2408,7 +2458,7 @@ audit-1to1-routes:
 ## written to plan/1to1-routes.json: the work list a triage reads. It gates on nothing
 ## audit-1to1-routes does not.
 audit-1to1-routes-report:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_1to1/ -scope=routes -output plan/1to1-routes.json
 	@echo "R-ROUTE report written to plan/1to1-routes.json"
 
@@ -2774,7 +2824,7 @@ audit-action-ids:
 ## and breaks the day the hint is fixed, and a helper table entry that
 ## describes no call. CI gate.
 check-action-ids:
-	go run ./cmd/audit_action_ids/ -check -json ''
+	go run ./cmd/audit_action_ids/ -check -json=
 
 ## audit-i18n: report every text shown to a person directly that bypasses the
 ## message catalog (internal/i18n, issue 1547): a render of i18n.T or i18n.New
@@ -2972,14 +3022,12 @@ check-api-live:
 # command, both in the command's own build and in the program it loads: the
 # command builds the catalog through internal/tools, which compiles the table
 # in, so a table that no longer compiles after a change to a finegrained type
-# would otherwise stop the very run that regenerates it. The overlay is a JSON
-# file naming the two absolute paths, written to a temporary file and removed
-# when the recipe ends.
+# would otherwise stop the very run that regenerates it. The overlay is the
+# committed cmd/gen_action_grants/overlay.json, whose two paths the go command
+# resolves from the directory it runs in, the repository root here, so the
+# recipe is one line any shell runs.
 define action_grants
-	@overlay="$$(mktemp)"; trap 'rm -f "$$overlay"' EXIT; \
-	printf '{"Replace":{"%s":"%s"}}\n' "$(CURDIR)/internal/tools/actiongrants/table_gen.go" \
-		"$(CURDIR)/cmd/gen_action_grants/table_stub.go.txt" > "$$overlay"; \
-	go run -overlay "$$overlay" ./cmd/gen_action_grants/ $(1)
+	@go run -overlay cmd/gen_action_grants/overlay.json ./cmd/gen_action_grants/ $(1)
 endef
 
 ## gen-action-grants: derive what every catalog action sends from its handlers,
@@ -3052,7 +3100,7 @@ audit-graphql-shapes:
 ## shape check above and so on every run. The record is deliberately not
 ## committed and not freshness-gated: a schema re-pin would churn it every time.
 audit-graphql-sent:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_graphql_shapes/ -report plan/graphql-sent.json
 
 ## check-graphql-sdk-shapes: the questions check-graphql-shapes asks (the
@@ -3081,7 +3129,7 @@ check-graphql-sdk-shapes:
 ## record written to plan/graphql-sdk-sent.json: what was reached and from
 ## where, what was not, and every finding with the declaration answering it.
 audit-graphql-sdk-sent:
-	@mkdir -p plan
+	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_graphql_shapes/ -sdk -v -report plan/graphql-sdk-sent.json
 
 ## check-graphql-documents-live: judge every document against a schema fetched

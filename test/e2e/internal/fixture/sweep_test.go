@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -739,13 +740,18 @@ type cleanOrphansRecipe struct {
 // newCleanOrphansRecipe finds the tools the recipe needs, skipping the test
 // where one is missing, and writes the stand-in go. It says which floor it was
 // handed and what it was asked to run, and does nothing else: no GitLab is
-// reached and nothing is swept.
+// reached and nothing is swept. The Makefile needs GNU make 4.2 or later,
+// which is not the make macOS ships.
 func newCleanOrphansRecipe(t *testing.T) cleanOrphansRecipe {
 	t.Helper()
 	var recipe cleanOrphansRecipe
 	var err error
 	if recipe.makeBin, err = exec.LookPath("make"); err != nil {
 		t.Skipf("make is not installed here, so the recipe cannot be rendered: %v", err)
+	}
+	version, err := exec.CommandContext(t.Context(), recipe.makeBin, "--version").Output() //#nosec G204 -- make from the PATH
+	if err != nil || !gnuMakeAtLeast42(string(version)) {
+		t.Skipf("the make here is not GNU make 4.2 or later, which the Makefile needs: %q (%v)", version, err)
 	}
 	// make runs a recipe line with sh, and this recipe hands its body to bash.
 	if recipe.shell, err = exec.LookPath("sh"); err != nil {
@@ -764,6 +770,21 @@ func newCleanOrphansRecipe(t *testing.T) cleanOrphansRecipe {
 		t.Fatalf("writing the stand-in go: %v", err)
 	}
 	return recipe
+}
+
+// gnuMakeAtLeast42 reports whether the first line make --version prints names
+// GNU make 4.2 or later.
+func gnuMakeAtLeast42(version string) bool {
+	first, _, _ := strings.Cut(version, "\n")
+	number, ok := strings.CutPrefix(first, "GNU Make ")
+	if !ok {
+		return false
+	}
+	majorText, rest, _ := strings.Cut(number, ".")
+	minorText, _, _ := strings.Cut(rest, ".")
+	major, majorErr := strconv.Atoi(majorText)
+	minor, minorErr := strconv.Atoi(strings.TrimSpace(minorText))
+	return majorErr == nil && minorErr == nil && (major > 4 || major == 4 && minor >= 2)
 }
 
 // render asks make for the recipe it would run under environ, with the floor
