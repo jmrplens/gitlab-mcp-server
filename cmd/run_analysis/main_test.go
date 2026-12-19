@@ -128,7 +128,7 @@ func TestAnalysisSteps_Settings_ReachTheirSteps(t *testing.T) {
 	}{
 		{3, "golangci-lint run", "golangci-lint run --build-tags e2e ./a/... ./b/..."},
 		{5, "govulncheck", "govulncheck -tags e2e ./a/... ./b/..."},
-		{10, "Markdown escaping", "go run ./cmd/audit_md_escaping --check -x y"},
+		{10, "Markdown escaping", "go run ./cmd/audit_md_escaping -check -x y"},
 		{12, "pinned GraphQL schemas, gitlab.com's and the release's", "gmake --no-print-directory check-graphql-schema"},
 		{23, "tenant policy declared once", "go run ./cmd/audit_tenancy/ -check"},
 		{24, "recorded Orbit answers", "go run ./cmd/gen_orbit_record/ -check"},
