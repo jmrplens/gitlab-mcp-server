@@ -850,7 +850,7 @@ func startHeldServer(t *testing.T, gitlab *holdingGitLab, maxClients int) (*http
 		ToolSurface: config.ToolSurfaceDynamic, CapabilitySurface: config.CapabilitySurfaceFull,
 		MaxHTTPClients: maxClients,
 	}
-	binding, pool := newShapedServerPool(t.Context(), cfg)
+	binding, pool := newTestShapedServerPool(t, t.Context(), cfg)
 	t.Cleanup(pool.Close)
 	mux := http.NewServeMux()
 	registerLegacyMCPHandlers(t.Context(), cfg, pool, binding, mux)

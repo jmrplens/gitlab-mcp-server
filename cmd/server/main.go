@@ -1638,11 +1638,16 @@ func runStdio(ctx context.Context) error {
 	go func() {
 		stdioStartupGate(serveCtx)
 		startupErr = prepareStdioCatalog(serveCtx, client, cfg, serverCfg, shell, identity)
+		// Logged before the channel is closed: where serving has already
+		// ended, the close is what lets runStdio return, and the line would
+		// otherwise be written after it, while telemetry is being shut down.
+		if startupErr != nil {
+			slog.ErrorContext(serveCtx, "the tool catalog could not be built", "error", startupErr)
+		}
 		// Closed BEFORE serving is cancelled, so the main goroutine always
 		// finds the outcome recorded when serveStdio returns because of it.
 		close(startupDone)
 		if startupErr != nil {
-			slog.ErrorContext(serveCtx, "the tool catalog could not be built", "error", startupErr)
 			stopServing()
 		}
 	}()

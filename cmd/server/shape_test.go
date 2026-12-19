@@ -908,6 +908,16 @@ func shapedPoolGitLab(t *testing.T) string {
 	return srv.URL
 }
 
+// newTestShapedServerPool is [newShapedServerPool] for a test: the catalog
+// registration an entry starts runs on a goroutine the pool's close does not
+// wait for, so the test waits for it before it ends
+// ([settleShapeRegistrations]). The caller still closes the pool.
+func newTestShapedServerPool(t *testing.T, ctx context.Context, cfg *config.Config, extra ...serverpool.Option) (poolBinding, *serverpool.ServerPool) {
+	t.Helper()
+	t.Cleanup(func() { settleShapeRegistrations(t) })
+	return newShapedServerPool(ctx, cfg, extra...)
+}
+
 // TestAdoptPooledEntry_AShapeAlreadyForgotten_RefusesTheEntry covers the answer
 // the pool's insert callback gives for an entry built on a shape whose
 // registration has since failed.
@@ -924,7 +934,7 @@ func shapedPoolGitLab(t *testing.T) string {
 // pooled entry has its per-credential state filed.
 func TestAdoptPooledEntry_AShapeAlreadyForgotten_RefusesTheEntry(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
-	_, pool := newShapedServerPool(t.Context(), &config.Config{
+	_, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -962,7 +972,7 @@ func TestAdoptPooledEntry_AShapeAlreadyForgotten_RefusesTheEntry(t *testing.T) {
 func TestAdoptPooledEntry_AShapeAlreadyForgotten_NamesTheCredentialByItsHandle(t *testing.T) {
 	stderr, recorder := captureBothLogLegs(t)
 	gitlab := shapedPoolGitLab(t)
-	_, pool := newShapedServerPool(t.Context(), &config.Config{
+	_, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1000,7 +1010,7 @@ func TestAdoptPooledEntry_AShapeAlreadyForgotten_NamesTheCredentialByItsHandle(t
 // it.
 func TestNewShapedServerPool_EvictingAnEntry_EndsWhatThatCredentialOwned(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
-	binding, pool := newShapedServerPool(t.Context(), &config.Config{
+	binding, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1128,7 +1138,7 @@ func captureLogAttrs(t *testing.T) func(message string) (map[string]slog.Value, 
 func TestNewShapedServerPool_HandsThePoolItsIdleTimeoutAndRevalidationIntervalApart(t *testing.T) {
 	const idle, revalidate = 7 * time.Minute, 13 * time.Minute
 	logged := captureLogAttrs(t)
-	_, pool := newShapedServerPool(t.Context(), &config.Config{
+	_, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:          "https://gitlab.example.com",
 		Tier:               edition.Free,
 		TierExplicit:       true,
@@ -1176,7 +1186,7 @@ func TestNewShapedServerPool_HandsThePoolItsIdleTimeoutAndRevalidationIntervalAp
 // measurement under the wrong network.transport as well.
 func TestNewShapedServerPool_TeachesTheSubscribeMethodStatefulHTTPServes(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
-	_, pool := newShapedServerPool(t.Context(), &config.Config{
+	_, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1214,7 +1224,7 @@ func TestNewShapedServerPool_TeachesTheSubscribeMethodStatefulHTTPServes(t *test
 func TestNewShapedServerPool_TheSessionTableFollowsTheTransport(t *testing.T) {
 	for _, stateless := range []bool{false, true} {
 		t.Run(fmt.Sprintf("stateless=%t", stateless), func(t *testing.T) {
-			binding, pool := newShapedServerPool(t.Context(), &config.Config{
+			binding, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 				GitLabURL:         "https://gitlab.example.com",
 				Tier:              edition.Free,
 				TierExplicit:      true,
@@ -1242,7 +1252,7 @@ func TestNewShapedServerPool_TheSessionTableFollowsTheTransport(t *testing.T) {
 // server which entries are busy, and an idle one must go first.
 func TestNewShapedServerPool_SizePressure_TakesAnIdleEntryBeforeABusyOne(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
-	binding, pool := newShapedServerPool(t.Context(), &config.Config{
+	binding, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1299,7 +1309,7 @@ func TestNewShapedServerPool_SizePressure_TakesAnIdleEntryBeforeABusyOne(t *test
 func TestNewShapedServerPool_AfterShutdownBuildsNothing(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
 	lifetime, shutDown := context.WithCancel(t.Context())
-	_, pool := newShapedServerPool(lifetime, &config.Config{
+	_, pool := newTestShapedServerPool(t, lifetime, &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1331,7 +1341,7 @@ func TestNewShapedServerPool_AfterShutdownBuildsNothing(t *testing.T) {
 // lockout whose incumbency is free to hold, which is why the issue forbids it.
 func TestNewShapedServerPool_SizePressure_TellsTheSubscriberItsEntryWasEvicted(t *testing.T) {
 	gitlab := shapedPoolGitLab(t)
-	binding, pool := newShapedServerPool(t.Context(), &config.Config{
+	binding, pool := newTestShapedServerPool(t, t.Context(), &config.Config{
 		GitLabURL:         gitlab,
 		Tier:              edition.Free,
 		TierExplicit:      true,
@@ -1425,7 +1435,7 @@ func provisionalTierServer(t *testing.T, gitlab string, stateless bool) (*httpte
 		ToolSurface: config.ToolSurfaceMeta, CapabilitySurface: config.CapabilitySurfaceFull,
 		MaxHTTPClients: config.DefaultMaxHTTPClients, SessionTimeout: config.DefaultSessionTimeout,
 	}
-	binding, pool := newShapedServerPool(t.Context(), cfg, serverpool.WithTierRetry(20*time.Millisecond))
+	binding, pool := newTestShapedServerPool(t, t.Context(), cfg, serverpool.WithTierRetry(20*time.Millisecond))
 	t.Cleanup(pool.Close)
 	mux := http.NewServeMux()
 	registerLegacyMCPHandlers(t.Context(), cfg, pool, binding, mux)

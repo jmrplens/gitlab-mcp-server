@@ -511,8 +511,7 @@ func startDiscoveryTestServer(t *testing.T, cfg *config.Config) string {
 		t.Fatalf("listen: %v", err)
 	}
 	addr := listener.Addr().String()
-	errCh := make(chan error, 1)
-	go func() { errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout) }()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 	t.Cleanup(func() {
 		cancel()
@@ -808,8 +807,7 @@ func startDiscoveryBenchServer(b *testing.B, cfg *config.Config) string {
 		b.Fatalf("listen: %v", err)
 	}
 	base := "http://" + listener.Addr().String()
-	errCh := make(chan error, 1)
-	go func() { errCh <- serveHTTPOn(ctx, cfg, listener.Addr().String(), listener, defaultHTTPIdleTimeout) }()
+	errCh := serveHTTPInBackground(b, ctx, cfg, listener)
 	b.Cleanup(func() {
 		cancel()
 		<-errCh
