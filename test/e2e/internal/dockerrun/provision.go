@@ -240,29 +240,37 @@ func (p *provisioning) licensePlan(ctx context.Context) string {
 	return jsonField(answer.body, "plan")
 }
 
-// waitForLicense waits up to two minutes for the instance to report a
+// licenseTimeout is how long an instance is given to report a licensed plan,
+// the questions included and not only the pauses between them, and
+// licenseInterval how often it is asked. The wait used to be twelve pauses of
+// ten seconds and whatever the questions took; an instance that answers each
+// with a 502 until it is ready had a little over three minutes of it.
+const (
+	licenseTimeout  = 4 * time.Minute
+	licenseInterval = 10 * time.Second
+)
+
+// waitForLicense waits up to licenseTimeout for the instance to report a
 // licensed plan.
 func (p *provisioning) waitForLicense(ctx context.Context, reason string) bool {
-	for attempt := 1; attempt <= 12; attempt++ {
+	return p.o.waitUntil(ctx, licenseTimeout, licenseInterval, func(ctx context.Context, elapsed time.Duration) bool {
 		if plan := p.licensePlan(ctx); plan != "" {
 			fmt.Fprintf(p.o.stdout, "    Enterprise license active (plan: %s)\n", plan)
 			return true
 		}
-		fmt.Fprintf(p.o.stdout, "    Waiting for Enterprise license from %s (%d/12), retrying in 10s...\n", reason, attempt)
-		if p.o.sleep(ctx, 10*time.Second) != nil {
-			return false
-		}
-	}
-	return false
+		fmt.Fprintf(p.o.stdout, "    Waiting for Enterprise license from %s (%ds of %ds), asked every %ds...\n",
+			reason, int(elapsed.Seconds()), int(licenseTimeout.Seconds()), int(licenseInterval.Seconds()))
+		return false
+	}) == nil
 }
 
 // activateLicense makes sure a licensed instance holds its license: it
 // installs a legacy key, or checks that the activation code the container
 // was started with was applied and caches the license it produced.
 func (p *provisioning) activateLicense(ctx context.Context) error {
-	license := p.o.resolveEnterpriseLicense()
-	if license.key == "" && license.activationCode == "" {
-		return fmt.Errorf("GITLAB_ENTERPRISE=true requires ENTERPRISE_LICENSE, GITLAB_ACTIVATION_CODE, or %s", p.o.licenseCacheDisplay())
+	license := p.o.resolveEnterpriseLicense(p.cfg.runtime)
+	if license == (enterpriseLicense{}) {
+		return p.o.missingLicense(p.cfg.runtime)
 	}
 	if license.key == "" {
 		fmt.Fprintln(p.o.stdout, "    Verifying Enterprise activation code applied during installation")
@@ -365,18 +373,19 @@ func (p *provisioning) stopPackageMetadataSync(ctx context.Context) error {
 }
 
 // purlTypesSetting returns the package_metadata_purl_types an application
-// settings document holds, as its JSON, null when the document leaves it out,
-// and nothing when the body is not a JSON object.
+// settings document holds, as JSON with no space in it, so an empty list reads
+// the same however the instance wrote it, null when the document leaves it
+// out, and nothing when the body is not a JSON object.
 func purlTypesSetting(body []byte) string {
 	var settings map[string]json.RawMessage
 	if json.Unmarshal(body, &settings) != nil {
 		return "nothing"
 	}
-	value := bytes.TrimSpace(settings["package_metadata_purl_types"])
-	if len(value) == 0 {
-		return "null"
+	var value bytes.Buffer
+	if json.Compact(&value, settings["package_metadata_purl_types"]) != nil {
+		return "null" // A setting the document leaves out is no JSON at all.
 	}
-	return string(value)
+	return value.String()
 }
 
 // applyRootSettings turns off default branch protection so scenarios can push
@@ -580,7 +589,8 @@ func (p *provisioning) warmGraphQL(ctx context.Context) {
 }
 
 // writeEnvFile writes test/e2e/.env.docker afresh with the run's credentials
-// and the fixture's addresses inside the compose network.
+// and the fixture's addresses inside the compose network, for its owner alone
+// whatever mode the one an earlier run left has.
 func (p *provisioning) writeEnvFile() error {
 	fmt.Fprintf(p.o.stdout, "  [4/8] Writing %s...\n", envDockerDisplay)
 	lines := []string{
@@ -593,10 +603,7 @@ func (p *provisioning) writeEnvFile() error {
 		"E2E_GITLAB_INTERNAL_URL=http://gitlab-e2e",
 		"E2E_ROOT_TOKEN=" + p.rootToken,
 	}
-	if err := os.MkdirAll(filepath.Dir(p.envFile), 0o750); err != nil {
-		return err
-	}
-	return os.WriteFile(p.envFile, []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+	return writePrivateFile(p.envFile, strings.Join(lines, "\n")+"\n")
 }
 
 // appendEnv adds lines to the env file, warning when it cannot.
@@ -715,8 +722,7 @@ func (p *provisioning) seedRegistry(ctx context.Context) {
 func (p *provisioning) seedMigrations(ctx context.Context) {
 	fmt.Fprintln(p.o.stdout, "  [7/8] Seeding a pending schema migration for db_migration_mark coverage...")
 	version := strings.Join(strings.Fields(p.o.railsRunner(ctx, p.cfg, rubyNewestPostMigration).stdout), "")
-	if numericVersion.MatchString(version) && p.o.composeExec(ctx, p.cfg, "gitlab-psql", "-c", fmt.Sprintf(sqlDeleteMigration, version)).ok &&
-		p.o.appendEnv("E2E_DB_MIGRATION_VERSION="+version) {
+	if numericVersion.MatchString(version) && p.seedPendingMigration(ctx, version) {
 		fmt.Fprintf(p.o.stdout, "      Removed schema_migrations row %s; the mark test restores it\n", version)
 	} else {
 		fmt.Fprintln(p.o.stdout, "      WARNING: could not seed a pending migration; db_migration_mark happy path will skip")
@@ -729,6 +735,29 @@ func (p *provisioning) seedMigrations(ctx context.Context) {
 	} else {
 		fmt.Fprintln(p.o.stdout, "      WARNING: could not seed a batched background migration; its by-ID scenario will skip")
 	}
+}
+
+// restoreTimeout bounds the statement that puts a deleted migration row back.
+const restoreTimeout = time.Minute
+
+// seedPendingMigration deletes one migration's row and exports its version,
+// and reports whether it did both. The scenario puts the row back, so when it
+// will never learn the version the row is put back here: a stack kept after
+// the run would otherwise hold a migration that looks pending for good. It is
+// put back after a delete that failed as well, since one cut short may have
+// been committed, and on a context the run's end does not cancel.
+func (p *provisioning) seedPendingMigration(ctx context.Context, version string) bool {
+	if p.o.composeExec(ctx, p.cfg, "gitlab-psql", "-c", fmt.Sprintf(sqlDeleteMigration, version)).ok &&
+		p.o.appendEnv("E2E_DB_MIGRATION_VERSION="+version) {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restoreTimeout)
+	defer cancel()
+	if result := p.o.composeExec(ctx, p.cfg, "gitlab-psql", "-c", fmt.Sprintf(sqlRestoreMigration, version)); !result.ok {
+		fmt.Fprintf(p.o.stderr, "WARN: could not put schema_migrations row %s back, so this instance may report that migration as pending (output: %s)\n",
+			version, orUnknown([]byte(result.all)))
+	}
+	return false
 }
 
 // seedPendingUsers seeds users pending approval, so the approve and reject

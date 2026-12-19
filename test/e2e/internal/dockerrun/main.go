@@ -267,6 +267,9 @@ type runConfig struct {
 	gitlabImage  string
 	runnerImage  string
 	licenseCache string
+	// stamps are the stamps of the passes the run has stamped so far, by the
+	// name each takes once the run is known to be complete.
+	stamps []string
 }
 
 // envDockerFile is the file provisioning writes the run's credentials and
@@ -351,11 +354,25 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	// whether or not this run writes them: make e2e-support-coverage merges
 	// every profile the report directory holds, so one an earlier run left
 	// under this run's names would be folded in as this run's, and a stamp it
-	// left would vouch for this run's profile.
+	// left would vouch for this run's profile. The final pass's reports go
+	// with them, whether or not this run makes one: a stream an earlier run
+	// left under those names would read to the skip gate as this run's final
+	// pass, and the gate reads a stream that is not there as a final pass that
+	// never ran, which is the answer a run that made none must get. A run that
+	// cannot remove one stops here, before it has started anything, rather
+	// than after a boot that takes minutes.
+	stale := []string{
+		cfg.reportPath(cfg.finalName, "-junit.xml"),
+		cfg.reportPath(cfg.finalName, "-log.json"),
+		cfg.reportPath(cfg.finalName, "-output.txt"),
+	}
 	for _, stem := range []string{cfg.reportName, cfg.finalName} {
 		for _, suffix := range []string{coverProfileSuffix, stampSuffix, stampSuffix + pendingSuffix} {
-			removeFile(cfg.reportPath(stem, suffix))
+			stale = append(stale, cfg.reportPath(stem, suffix))
 		}
+	}
+	if !o.removeStale(stale...) {
+		return 1
 	}
 
 	o.set("E2E_GITLAB_EXTERNAL_URL", o.getOr("E2E_GITLAB_EXTERNAL_URL", cfg.gitlabURL))
@@ -374,8 +391,10 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 		status = o.teardown(ctx, cfg, runStatus, status)
 	}()
 
+	// An interrupt ends this one, unlike the teardown's: the teardown follows
+	// it, and takes down whatever it left.
 	fmt.Fprintln(o.stdout, "=== Cleaning up previous containers (if any) ===")
-	o.composeDown(context.WithoutCancel(ctx), cfg, false)
+	o.composeDown(ctx, cfg, false)
 
 	// After the cleanup, so a container of the previous stack no longer holds
 	// the image a pull replaces, and before compose starts anything, so what
@@ -389,7 +408,7 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	}
 
 	fmt.Fprintln(o.stdout, "=== Waiting for GitLab readiness ===")
-	if err := o.waitForGitLab(ctx, cfg.gitlabURL, 600*time.Second); err != nil {
+	if err := o.waitForGitLab(ctx, cfg.gitlabURL, bootTimeout); err != nil {
 		fmt.Fprintf(o.stdout, "ERROR: %v\n", err)
 		return 1
 	}
@@ -432,8 +451,8 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 		return failed
 	}
 
-	if cfg.complete && cfg.coverPkg != "" {
-		o.stampCompleteRun(ctx, cfg.coverPkg, cfg.reportPath(cfg.reportName, stampSuffix))
+	if cfg.complete {
+		o.stampPass(ctx, cfg, cfg.reportName)
 	}
 	runStatus = o.testPass(ctx, cfg, cfg.reportName, tested, nil, cfg.goTestArgs)
 	if cfg.final != nil {
@@ -456,8 +475,20 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 
 	// The stamps of a complete run's profiles take their own names only now,
 	// when the run's status says it was complete.
-	keepCompleteRunStamps(runStatus, cfg.reportPath(cfg.reportName, stampSuffix), cfg.reportPath(cfg.finalName, stampSuffix))
+	o.keepCompleteRunStamps(runStatus, cfg.stamps...)
 	return runStatus
+}
+
+// stampPass stamps the sources one pass of a complete run measures, when the
+// run measures any, and notes the stamp for the end of the run when it was
+// written whole.
+func (o *orchestrator) stampPass(ctx context.Context, cfg *runConfig, stem string) {
+	if cfg.coverPkg == "" {
+		return
+	}
+	if stamp := cfg.reportPath(stem, stampSuffix); o.stampCompleteRun(ctx, cfg.coverPkg, stamp) {
+		cfg.stamps = append(cfg.stamps, stamp)
+	}
 }
 
 // admitCompleteRun prepares a run asked to be complete, and refuses it,
@@ -499,13 +530,11 @@ func (o *orchestrator) admitCompleteRun() bool {
 // with the main pass's stream, where the probe is the declared skip.
 func (o *orchestrator) runFinalPass(ctx context.Context, cfg *runConfig, tested string) int {
 	fmt.Fprintf(o.stdout, "=== Final pass: %s alone, after every other test, on the same stack (%s) ===\n", cfg.final.Test, cfg.runtime)
-	if err := o.waitForGitLab(ctx, cfg.gitlabURL, 120*time.Second); err != nil {
+	if err := o.waitForGitLab(ctx, cfg.gitlabURL, finalPassTimeout); err != nil {
 		fmt.Fprintf(o.stderr, "ERROR: GitLab no longer answers its readiness probe, so the final pass does not run %s; the skip gate fails the run for the skip it leaves unproven\n", cfg.final.Test)
 		return 0
 	}
-	if cfg.coverPkg != "" {
-		o.stampCompleteRun(ctx, cfg.coverPkg, cfg.reportPath(cfg.finalName, stampSuffix))
-	}
+	o.stampPass(ctx, cfg, cfg.finalName)
 	return o.testPass(ctx, cfg, cfg.finalName, tested,
 		map[string]string{cfg.final.Switch: "true", callsDirVariable: ""},
 		[]string{"-timeout", "1800s", "-run", "^" + cfg.final.Test + "$", "./test/e2e/gitlab/" + cfg.final.Package + "/"})
@@ -534,9 +563,8 @@ func (o *orchestrator) startStack(ctx context.Context, cfg *runConfig) int {
 	}
 	up = append(up, "up", "-d")
 	fmt.Fprintf(o.stdout, "=== Starting %s ===\n", starting)
-	code := ""
+	code := o.activationCode(cfg.runtime)
 	if cfg.runtime == "ee" {
-		code = o.activationCode()
 		switch {
 		case code != "":
 			fmt.Fprintln(o.stdout, "    Passing Enterprise activation code to GitLab EE container")
@@ -562,18 +590,28 @@ func withVar(vars map[string]string, key, value string) map[string]string {
 	return copied
 }
 
-// composeDown takes the stack down with its volumes. Every down names the
-// Bitbucket profile, whatever this run starts: a container an earlier run
-// started under the profile is not an orphan to a down that does not name
-// it, and would be left running beside the new stack. It returns compose's
-// status, and reports what compose writes only when asked to.
+// downTimeout bounds each removal of the stack.
+const downTimeout = 10 * time.Minute
+
+// composeDown takes the stack down with its volumes, giving it downTimeout of
+// its own whatever ran before it. Every down names the Bitbucket profile,
+// whatever this run starts: a container an earlier run started under the
+// profile is not an orphan to a down that does not name it, and would be left
+// running beside the new stack. It returns compose's status, and reports what
+// compose writes only when asked to, and a down that ran out of its time
+// always.
 func (o *orchestrator) composeDown(ctx context.Context, cfg *runConfig, report bool) int {
+	ctx, cancel := context.WithTimeout(ctx, downTimeout)
+	defer cancel()
 	args := append(append([]string{}, cfg.compose...), "--profile", "bitbucket", "down", "-v", "--remove-orphans")
 	c := command{name: "docker", args: args, env: o.environ()}
 	if report {
 		c.stdout, c.stderr = o.stdout, o.stderr
 	}
 	status, err := o.exec.run(ctx, c)
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		fmt.Fprintf(o.stderr, "WARN: docker compose down did not end within %s; containers or volumes of the stack may be left\n", downTimeout)
+	}
 	if err != nil {
 		return 1
 	}
@@ -585,10 +623,10 @@ func (o *orchestrator) composeDown(ctx context.Context, cfg *runConfig, report b
 // tests' when they failed, the teardown's when they passed, and the status a
 // run that never reached its tests ended with otherwise. It runs on a
 // context the run's end does not cancel, since a run that was interrupted
-// still tears down.
+// still tears down, and each of its two steps bounds itself, so a copy that
+// hangs leaves the removal all of its time.
 func (o *orchestrator) teardown(runCtx context.Context, cfg *runConfig, runStatus, exitStatus int) int {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(runCtx), 10*time.Minute)
-	defer cancel()
+	ctx := context.WithoutCancel(runCtx)
 	// First, while the gitlab service still holds it: the down below deletes
 	// the volume the exceptions log is on.
 	fmt.Fprintln(o.stdout, "=== Saving GitLab's exceptions log ===")
@@ -615,21 +653,13 @@ func (o *orchestrator) teardown(runCtx context.Context, cfg *runConfig, runStatu
 // callsDirVariable is where the suite records its calls.
 const callsDirVariable = "GITLAB_MCP_TEST_E2E_CALLS_DIR"
 
-// prepareReports makes the report directory, removes the final pass's
-// reports an earlier run left, and clears the calls and coverage directories,
-// refusing a relative one. It returns the status a refusal ends the run with.
+// prepareReports makes the report directory and clears the calls and coverage
+// directories, refusing a relative one. It returns the status a refusal ends
+// the run with.
 func (o *orchestrator) prepareReports(cfg *runConfig) int {
 	if err := os.MkdirAll(cfg.reportDir, 0o750); err != nil { // #nosec G703 -- the report directory the caller named.
 		fmt.Fprintf(o.stderr, "ERROR: creating %s: %v\n", cfg.reportDir, err)
 		return 1
-	}
-	// The final pass's reports, whether or not this run makes one: a stream
-	// an earlier run left under those names would read to the skip gate as
-	// this run's final pass, and the gate reads a stream that is not there as
-	// a final pass that never ran, which is the answer a run that made none
-	// must get.
-	for _, suffix := range []string{"-junit.xml", "-log.json", "-output.txt"} {
-		removeFile(cfg.reportPath(cfg.finalName, suffix))
 	}
 	// Cleared here rather than in the Makefile because CI runs this command
 	// directly, so a target that cleared them would leave the records of
@@ -721,15 +751,4 @@ func (o *orchestrator) provisionWithRetries(ctx context.Context, cfg *runConfig)
 			return waitErr
 		}
 	}
-}
-
-// removeFile removes a file that may not be there.
-func removeFile(path string) {
-	_ = os.Remove(path) // #nosec G703 -- a report or stamp the run itself names.
-}
-
-// nonEmptyFile reports whether a file holds anything but whitespace.
-func nonEmptyFile(path string) bool {
-	content, err := os.ReadFile(path) // #nosec G304,G703 -- a path the run was configured with.
-	return err == nil && strings.TrimSpace(string(content)) != ""
 }

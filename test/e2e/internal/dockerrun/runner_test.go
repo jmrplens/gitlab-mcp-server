@@ -92,9 +92,10 @@ func TestRegisterRunner_Container_IsRegisteredOnTheStacksNetwork(t *testing.T) {
 }
 
 // TestRegisterRunner_Failures_AreReportedOrTolerated holds each step's
-// failure to what the run does about it: a missing container and a failed
-// pull or restart are tolerated, a GitLab the container cannot reach and a
-// refused registration are not.
+// failure to what the run does about it: a missing container, a compose that
+// cannot name it and a failed pull or restart are tolerated, each said for
+// what it is, and a GitLab the container cannot reach and a refused
+// registration are not.
 func TestRegisterRunner_Failures_AreReportedOrTolerated(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"token":"glrt-e2e"}`))
@@ -102,8 +103,10 @@ func TestRegisterRunner_Failures_AreReportedOrTolerated(t *testing.T) {
 	defer server.Close()
 	cases := []struct {
 		name, failing, wantErr, wantOut string
+		noContainer                     bool
 	}{
-		{name: "no container", failing: "ps -q gitlab-runner", wantOut: "gitlab-runner container not found"},
+		{name: "no container", noContainer: true, wantOut: "gitlab-runner container not found"},
+		{name: "container query failed", failing: "ps -q gitlab-runner", wantOut: "docker compose could not say which container the gitlab-runner service runs in"},
 		{name: "unreachable", failing: "sh -c", wantErr: "is not reachable from gitlab-runner after 2 attempts"},
 		{name: "register refused", failing: "gitlab-runner register", wantErr: "gitlab-runner register failed"},
 		{name: "pull failed", failing: "docker pull alpine", wantOut: "failed to pre-pull alpine:latest"},
@@ -111,7 +114,11 @@ func TestRegisterRunner_Failures_AreReportedOrTolerated(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			to := newTestOrchestrator(t, runnerDocker(tc.failing))
+			docker := runnerDocker(tc.failing)
+			if tc.noContainer {
+				docker = nil // Every command succeeds and names nothing.
+			}
+			to := newTestOrchestrator(t, docker)
 			to.set("E2E_RUNNER_INTERNAL_ATTEMPTS", "2")
 			writeFile(t, to.envDockerFile(), "GITLAB_TOKEN=glpat-e2e\n")
 			cfg := to.testConfig(t)
@@ -120,8 +127,8 @@ func TestRegisterRunner_Failures_AreReportedOrTolerated(t *testing.T) {
 			if tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
 				t.Fatalf("registerRunner = %v, want %q", err, tc.wantErr)
 			}
-			if tc.wantOut != "" && !strings.Contains(to.out.String(), tc.wantOut) {
-				t.Fatalf("stdout = %q, want %q", to.out.String(), tc.wantOut)
+			if printed := to.out.String() + to.errOut.String(); tc.wantOut != "" && !strings.Contains(printed, tc.wantOut) {
+				t.Fatalf("printed %q, want %q", printed, tc.wantOut)
 			}
 		})
 	}

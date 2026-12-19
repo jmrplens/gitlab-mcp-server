@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 // usageExport is the head of GitLab's license usage export as a licensed
@@ -48,14 +50,17 @@ func TestLicenseKeyFromExport_Rows_GiveTheKeyOrNothing(t *testing.T) {
 }
 
 // TestPurlTypesSetting_Settings_ReportTheValueAsJSON holds the read-back of
-// the package metadata setting to its JSON, null when left out, and nothing
-// when the body is not an object.
+// the package metadata setting to its JSON however it is spaced, null when
+// left out, and nothing when the body is not an object.
 func TestPurlTypesSetting_Settings_ReportTheValueAsJSON(t *testing.T) {
 	cases := []struct {
 		name, body, want string
 	}{
 		{name: "empty list", body: `{"package_metadata_purl_types":[]}`, want: "[]"},
+		{name: "empty list with a space", body: `{"package_metadata_purl_types":[ ]}`, want: "[]"},
 		{name: "list", body: `{"package_metadata_purl_types":[1,2]}`, want: "[1,2]"},
+		{name: "list over lines", body: "{\"package_metadata_purl_types\": [\n  1,\n  2\n]}", want: "[1,2]"},
+		{name: "null", body: `{"package_metadata_purl_types": null}`, want: "null"},
 		{name: "left out", body: `{"other":1}`, want: "null"},
 		{name: "not an object", body: `[]`, want: "nothing"},
 		{name: "not JSON", body: `<html>`, want: "nothing"},
@@ -214,6 +219,167 @@ func TestProvisionGitLab_EEWithLegacyKey_InstallsIt(t *testing.T) {
 	}
 	if !strings.Contains(to.out.String(), "docker CLI not found; skipping registry image seeding") {
 		t.Fatalf("stdout does not say the seeds were skipped:\n%s", to.out)
+	}
+}
+
+// TestProvisionGitLab_EEWithWrappedOrMistypedCode_MatchesTheContainer holds
+// provisioning to the code the container was started with: one read through
+// its quotes is the code GitLab activated with and not a legacy key to
+// install, and one that is no code was never handed over, so nothing waits for
+// the activation it cannot bring.
+func TestProvisionGitLab_EEWithWrappedOrMistypedCode_MatchesTheContainer(t *testing.T) {
+	provision := func(t *testing.T, stub *stubInstance, key, value string) (*testOrchestrator, error) {
+		t.Helper()
+		to := newTestOrchestrator(t, seedDocker)
+		to.http = &http.Client{Transport: handlerTransport{stub}}
+		to.lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+		to.set(key, value)
+		cfg, _ := to.resolve([]string{"ee", "./x/"})
+		cfg.gitlabURL = "http://gitlab.invalid"
+		return to, to.provisionGitLab(context.Background(), cfg)
+	}
+	t.Run("quoted", func(t *testing.T) {
+		stub := &stubInstance{licensePlan: "ultimate", export: usageExport}
+		to, err := provision(t, stub, "ENTERPRISE_LICENSE", " '"+activation+"' ")
+		if err != nil {
+			t.Fatalf("provisionGitLab: %v", err)
+		}
+		if to.cachedLicense() == "" || slices.Contains(stub.seen(), "POST /api/v4/license") {
+			t.Fatalf("the code was not read as one:\n%s", to.out)
+		}
+	})
+	t.Run("mistyped", func(t *testing.T) {
+		to, err := provision(t, &stubInstance{}, "GITLAB_ACTIVATION_CODE", "mistyped")
+		if err == nil || !strings.Contains(err.Error(), "requires ENTERPRISE_LICENSE, GITLAB_ACTIVATION_CODE") || len(to.slept) != 0 {
+			t.Fatalf("provisionGitLab = %v after %d waits, want the refusal at once", err, len(to.slept))
+		}
+	})
+}
+
+// TestWaitForLicense_InstanceThatHangs_IsGivenUpOnTime holds the wait for an
+// activation to the time it names, whether the instance refuses each question
+// or holds it: the questions are part of it, each with its own retries.
+func TestWaitForLicense_InstanceThatHangs_IsGivenUpOnTime(t *testing.T) {
+	for name, transport := range map[string]http.RoundTripper{"refuses": refusingTransport{}, "hangs": silentTransport{}} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				to := newTestOrchestrator(t, nil)
+				to.onTheBubblesClock(transport)
+				p := &provisioning{o: to.orchestrator, cfg: to.testConfig(t), base: "http://gitlab.invalid", rootToken: "t"}
+				start := time.Now()
+				if p.waitForLicense(context.Background(), "activation code") {
+					t.Fatal("an instance that answered nothing is licensed")
+				}
+				if took := time.Since(start); took != licenseTimeout {
+					t.Fatalf("the wait took %v, want %v", took, licenseTimeout)
+				}
+				assertLines(t, to.out.String(), []string{"Waiting for Enterprise license from activation code ("}, nil)
+			})
+		})
+	}
+}
+
+// TestWaitForLicense_PlanThatComes_EndsTheWait holds the wait to ending the
+// first time the instance reports a plan.
+func TestWaitForLicense_PlanThatComes_EndsTheWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		unlicensed, licensed, start := &stubInstance{}, &stubInstance{licensePlan: "ultimate"}, time.Now()
+		to := newTestOrchestrator(t, nil)
+		to.onTheBubblesClock(handlerTransport{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if time.Since(start) < 25*time.Second {
+				unlicensed.ServeHTTP(w, r)
+				return
+			}
+			licensed.ServeHTTP(w, r)
+		})})
+		p := &provisioning{o: to.orchestrator, cfg: to.testConfig(t), base: "http://gitlab.invalid", rootToken: "t"}
+		if !p.waitForLicense(context.Background(), "activation code") {
+			t.Fatal("a licensed instance was given up")
+		}
+		assertLines(t, to.out.String(), []string{"(20s of 240s), asked every 10s...", "Enterprise license active (plan: ultimate)"}, []string{"(30s of"})
+	})
+}
+
+// TestWriteEnvFile_FileOthersCouldRead_IsTheOwnersAlone holds the file the
+// run's tokens are written to, to its owner, when one an earlier
+// orchestrator left is readable by everyone.
+func TestWriteEnvFile_FileOthersCouldRead_IsTheOwnersAlone(t *testing.T) {
+	to := newTestOrchestrator(t, nil)
+	path := to.envDockerFile()
+	writeFile(t, path, "GITLAB_TOKEN=old\n")
+	if err := os.Chmod(path, 0o644); err != nil { // #nosec G302 -- the readable file is the case.
+		t.Fatal(err)
+	}
+	p := &provisioning{o: to.orchestrator, cfg: to.testConfig(t), envFile: path, pat: "glpat-new"}
+	if err := p.writeEnvFile(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 && os.PathSeparator == '/' {
+		t.Fatalf("mode = %v, want the owner alone", mode)
+	}
+	content, _ := os.ReadFile(path)
+	assertLines(t, string(content), []string{"GITLAB_TOKEN=glpat-new\n"}, []string{"old"})
+}
+
+// TestSeedMigrations_VersionNobodyLearns_PutsTheRowBack holds the migration
+// row deleted for the mark scenario to being put back when the scenario will
+// never learn its version, on a context the run's end does not cancel, and a
+// row that could not be put back to being said.
+func TestSeedMigrations_VersionNobodyLearns_PutsTheRowBack(t *testing.T) {
+	const restore = "gitlab-psql -c INSERT INTO schema_migrations (version) VALUES ('20261201000000') ON CONFLICT DO NOTHING"
+	cases := []struct {
+		name         string
+		envHeld      bool
+		failing      string
+		wantsRestore bool
+		warned       string
+	}{
+		{name: "exported"},
+		{name: "env file that cannot be written", envHeld: true, wantsRestore: true},
+		{name: "delete that failed", failing: "DELETE FROM", wantsRestore: true},
+		{name: "row that cannot be put back", envHeld: true, failing: "INSERT INTO", wantsRestore: true, warned: "could not put schema_migrations row 20261201000000 back"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, func(c command) fakeAnswer {
+				if tc.failing != "" && strings.Contains(commandLine(c), tc.failing) {
+					return fakeAnswer{stderr: "psql: refused\n", status: 1}
+				}
+				return seedDocker(c)
+			})
+			if tc.envHeld {
+				holdPath(t, to.envDockerFile())
+			} else {
+				writeFile(t, to.envDockerFile(), "E2E_MODE=docker\n")
+			}
+			var restoredOn error
+			fake := to.exec
+			to.exec = runnerFunc(func(ctx context.Context, c command) (int, error) {
+				if strings.Contains(commandLine(c), restore) {
+					restoredOn = ctx.Err()
+				}
+				return fake.run(ctx, c)
+			})
+			interrupted, cancel := context.WithCancel(context.Background())
+			cancel()
+			p := &provisioning{o: to.orchestrator, cfg: to.testConfig(t)}
+			p.seedMigrations(interrupted)
+
+			restored := slices.ContainsFunc(to.runner.lines(), func(l string) bool { return strings.HasSuffix(l, restore) })
+			if restored != tc.wantsRestore || restoredOn != nil {
+				t.Fatalf("restored = %v on a context that says %v, want %v", restored, restoredOn, tc.wantsRestore)
+			}
+			if said := strings.Contains(to.out.String(), "WARNING: could not seed a pending migration"); said != tc.wantsRestore {
+				t.Fatalf("stdout = %q", to.out)
+			}
+			if tc.warned != "" {
+				assertLines(t, to.errOut.String(), []string{tc.warned, "psql: refused"}, nil)
+			}
+		})
 	}
 }
 

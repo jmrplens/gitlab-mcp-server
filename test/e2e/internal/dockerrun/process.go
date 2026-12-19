@@ -43,6 +43,13 @@ type command struct {
 	grace time.Duration
 }
 
+// heldOutputDelay is how long the output of a program with no grace is read
+// after the program is gone, when something it started still holds it open. The
+// docker CLI runs compose and buildx as programs of their own, so killing it
+// at a deadline can leave one behind with the pipe open, and reading until
+// that one ends too would make the deadline none at all.
+const heldOutputDelay = 5 * time.Second
+
 // commandRunner starts programs. run returns the status the program exited
 // with, and an error only when it could not be started at all.
 type commandRunner interface {
@@ -55,10 +62,11 @@ type execRunner struct{}
 // run starts the command and waits for it. A context that ends interrupts
 // the program, which a test pass needs to run its exit hooks, and kills it
 // once its grace has run out. A program that exits while something it
-// started still holds its output open is given the same grace, and then
-// reported with its own status and a warning rather than as one that could
-// not be started. A program that exits 0 after the interrupt fails, with a
-// line that says it was interrupted.
+// started still holds its output open is given the same grace, or
+// heldOutputDelay when it has none, and then reported with its own status and
+// a warning rather than as one that could not be started. A program that
+// exits 0 after the interrupt fails, with a line that says it was
+// interrupted.
 func (execRunner) run(ctx context.Context, c command) (int, error) {
 	cmd := exec.CommandContext(ctx, c.name, c.args...) // #nosec G204 -- the programs are this orchestrator's own steps, named in its source.
 	cmd.Dir = c.dir
@@ -66,6 +74,7 @@ func (execRunner) run(ctx context.Context, c command) (int, error) {
 	cmd.Stdin = c.stdin
 	cmd.Stdout = c.stdout
 	cmd.Stderr = c.stderr
+	cmd.WaitDelay = heldOutputDelay
 	if c.grace > 0 {
 		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 		cmd.WaitDelay = c.grace
@@ -77,11 +86,11 @@ func (execRunner) run(ctx context.Context, c command) (int, error) {
 		return 0, nil
 	case errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil:
 		// The program exited, and a process it started still held its
-		// output open when the grace ran out. The program's own status
-		// stands: it was started, and it ended.
+		// output open when the wait for it ran out. The program's own
+		// status stands: it was started, and it ended.
 		if c.stderr != nil {
 			fmt.Fprintf(c.stderr, "WARN: %s exited, and a process it started still held its output open %s later\n",
-				c.name, c.grace)
+				c.name, cmd.WaitDelay)
 		}
 		return cmd.ProcessState.ExitCode(), nil
 	case errors.As(err, &exitErr) && exitErr.ExitCode() >= 0:

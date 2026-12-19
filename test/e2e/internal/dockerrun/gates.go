@@ -22,8 +22,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -122,17 +124,23 @@ func (o *orchestrator) gateSkips(ctx context.Context, edition, results, output, 
 // stamp's name with .pending after it, which keepCompleteRunStamps changes
 // once the run is known to be complete. A pass it cannot stamp is said so and
 // left without a stamp, which does not fail the run: only the record needs
-// the stamp, and it refuses a profile that has none.
-func (o *orchestrator) stampCompleteRun(ctx context.Context, packages, stamp string) {
+// the stamp, and it refuses a profile that has none. It reports whether the
+// pass was stamped, since what a failed stamp left behind is not always
+// removed and must never be given the stamp's name.
+func (o *orchestrator) stampCompleteRun(ctx context.Context, packages, stamp string) bool {
 	pending := stamp + pendingSuffix
 	status, err := o.exec.run(ctx, command{
 		name: "go", args: []string{"run", "./cmd/merge_coverage/", "-packages", packages, "-stamp", pending},
 		dir: o.root, env: o.environ(), stdout: o.stdout, stderr: o.stderr,
 	})
 	if err != nil || status != 0 {
-		removeFile(pending)
 		fmt.Fprintln(o.stderr, "WARNING: the sources this pass measures could not be stamped, so make e2e-support-coverage-record will refuse its profile")
+		if removeErr := removeFile(pending); removeErr != nil {
+			fmt.Fprintf(o.stderr, "WARNING: the unfinished stamp could not be removed: %v\n", removeErr)
+		}
+		return false
 	}
+	return true
 }
 
 // keepCompleteRunStamps gives each pending stamp of a run the stamp's own
@@ -140,16 +148,22 @@ func (o *orchestrator) stampCompleteRun(ctx context.Context, packages, stamp str
 // main pass passed, and on ce its final pass, and the gate held every skip to
 // a declaration, and removes it otherwise. A stamp beside a run profile
 // therefore says a complete run wrote the profile from the sources it lists.
-func keepCompleteRunStamps(status int, stamps ...string) {
+// One it could neither name nor remove is said so and does not fail the run:
+// nothing reads a pending stamp, and the record refuses a profile with none.
+func (o *orchestrator) keepCompleteRunStamps(status int, stamps ...string) {
 	for _, stamp := range stamps {
 		pending := stamp + pendingSuffix
-		if _, err := os.Stat(pending); err != nil { // #nosec G703 -- a stamp the run itself names.
+		if _, err := os.Stat(pending); errors.Is(err, fs.ErrNotExist) { // #nosec G703 -- a stamp the run itself names.
 			continue
 		}
-		if status == 0 {
-			_ = os.Rename(pending, stamp) // #nosec G703 -- a stamp the run itself names.
-		} else {
-			removeFile(pending)
+		if status != 0 {
+			if err := removeFile(pending); err != nil {
+				fmt.Fprintf(o.stderr, "WARNING: the stamp of a run that was not complete could not be removed: %v\n", err)
+			}
+			continue
+		}
+		if err := os.Rename(pending, stamp); err != nil { // #nosec G703 -- a stamp the run itself names.
+			fmt.Fprintf(o.stderr, "WARNING: a complete run's stamp could not be given its name, so make e2e-support-coverage-record will refuse the profile beside it: %v\n", err)
 		}
 	}
 }

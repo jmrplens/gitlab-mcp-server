@@ -110,6 +110,7 @@ Desktop.ini
 
 # E2E Docker ephemeral mode (written by the orchestrator, test/e2e/internal/dockerrun)
 .env.docker
+.env.docker.tmp.*
 test/e2e/.enterprise-license*
 
 # Astro Starlight

@@ -69,6 +69,39 @@ func TestSaveGitLabExceptions_Unreadable_WarnsAndLeavesNothing(t *testing.T) {
 	}
 }
 
+// TestSaveGitLabExceptions_EarlierFileThatStays_IsNamed holds a file an
+// earlier run left under this run's name, and that cannot be removed, to being
+// named as not this run's: beside "none saved" alone it would be read as the
+// log of the run that has just failed.
+func TestSaveGitLabExceptions_EarlierFileThatStays_IsNamed(t *testing.T) {
+	for name, fails := range map[string]bool{"log unreadable": true, "log read and not renamed over it": false} {
+		t.Run(name, func(t *testing.T) {
+			to := newTestOrchestrator(t, exceptionsDocker(fails))
+			destination := filepath.Join(t.TempDir(), "e2e-ce-gitlab-exceptions.json")
+			holdPath(t, destination)
+			to.saveGitLabExceptions(context.Background(), to.testConfig(t), destination)
+			assertPaths(t, false, destination+".part")
+			assertLines(t, to.errOut.String(), []string{
+				"WARN: could not read GitLab's exceptions log from the gitlab service; none saved\n",
+				"WARN: " + destination + " is there and is not this run's exceptions log; it could not be removed: ",
+			}, []string{destination + ".part"})
+		})
+	}
+}
+
+// TestSaveGitLabExceptions_PartThatCannotBeWritten_AsksNothing holds a log
+// with nowhere to be copied to, to the warning before docker is asked.
+func TestSaveGitLabExceptions_PartThatCannotBeWritten_AsksNothing(t *testing.T) {
+	to := newTestOrchestrator(t, exceptionsDocker(false))
+	destination := filepath.Join(t.TempDir(), "e2e-ce-gitlab-exceptions.json")
+	holdPath(t, destination+".part")
+	to.saveGitLabExceptions(context.Background(), to.testConfig(t), destination)
+	if len(to.runner.calls) != 0 {
+		t.Fatalf("calls = %q, want none", to.runner.lines())
+	}
+	assertLines(t, to.errOut.String(), []string{"none saved", destination + ".part is there"}, nil)
+}
+
 // TestSaveGitLabExceptions_DestinationThatCannotBeMade_AsksNothing holds a
 // report directory that cannot be made to a warning before docker is asked.
 func TestSaveGitLabExceptions_DestinationThatCannotBeMade_AsksNothing(t *testing.T) {

@@ -22,6 +22,7 @@ import (
 	"io"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 // rubyRootToken mints a personal access token for root, for an instance that
@@ -101,6 +102,10 @@ puts "E2E_ZOEKT_NODE_ID=#{node.id}"
 // digits alone.
 const sqlDeleteMigration = "DELETE FROM schema_migrations WHERE version='%s'"
 
+// sqlRestoreMigration puts that row back, and changes nothing when it is
+// there, so it can follow a delete nobody knows the outcome of.
+const sqlRestoreMigration = "INSERT INTO schema_migrations (version) VALUES ('%s') ON CONFLICT DO NOTHING"
+
 // numericVersion is what a migration version may be before it is put into
 // SQL.
 var numericVersion = regexp.MustCompile(`^\d+$`)
@@ -113,11 +118,34 @@ type execResult struct {
 	ok          bool
 }
 
+// sharedOutput collects what a program writes to both of its streams, in the
+// order it arrives. exec copies two streams that are not one writer on a
+// goroutine each, so the builder they meet in is locked.
+type sharedOutput struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+// Write adds what one stream was sent.
+func (s *sharedOutput) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.text.Write(p)
+}
+
+// String is everything both streams were sent.
+func (s *sharedOutput) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.text.String()
+}
+
 // composeExec runs a command in the gitlab service and returns what it wrote
 // and whether it exited 0.
 func (o *orchestrator) composeExec(ctx context.Context, cfg *runConfig, args ...string) execResult {
 	full := append(append(append([]string{}, cfg.compose...), "exec", "-T", "gitlab"), args...)
-	var stdout, all strings.Builder
+	var stdout strings.Builder
+	var all sharedOutput
 	status, err := o.exec.run(ctx, command{
 		name: "docker", args: full, env: o.environ(),
 		stdout: io.MultiWriter(&stdout, &all), stderr: &all,
@@ -175,5 +203,5 @@ func (o *orchestrator) bootstrapRootToken(ctx context.Context, cfg *runConfig, n
 		fmt.Fprintf(o.stderr, "    Rails bootstrap failed: %s\n", clip([]byte(result.all), 300))
 		return ""
 	}
-	return printedValue(result.all, "E2E_ROOT_TOKEN", anyValue)
+	return printedValue(result.stdout, "E2E_ROOT_TOKEN", anyValue)
 }

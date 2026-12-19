@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,28 @@ func TestComposeExec_Output_KeepsStdoutApartFromEverything(t *testing.T) {
 	want := "docker " + strings.Join(cfg.compose, " ") + " exec -T gitlab gitlab-rails runner puts 1"
 	if got := to.runner.lines()[0]; got != want {
 		t.Fatalf("command = %q, want %q", got, want)
+	}
+}
+
+// TestComposeExec_RealProgram_WritesBothStreamsAtOnce holds the writer both
+// streams of a program meet in to being written by the two goroutines exec
+// copies them on, every line of each kept. The race detector is what fails
+// this when the writer is not locked.
+func TestComposeExec_RealProgram_WritesBothStreamsAtOnce(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh on this host")
+	}
+	to := newTestOrchestrator(t, nil)
+	to.exec = runnerFunc(func(ctx context.Context, c command) (int, error) {
+		c.name, c.args = "sh", []string{"-c", "for i in 1 2 3 4 5 6 7 8 9; do echo out; echo err >&2; done"}
+		return execRunner{}.run(ctx, c)
+	})
+	result := to.composeExec(context.Background(), to.testConfig(t), "any")
+	if got := strings.Count(result.stdout, "out\n"); got != 9 || strings.Contains(result.stdout, "err") {
+		t.Fatalf("stdout = %q, want nine lines and nothing of stderr", result.stdout)
+	}
+	if strings.Count(result.all, "out\n") != 9 || strings.Count(result.all, "err\n") != 9 {
+		t.Fatalf("all = %q, want nine lines of each stream", result.all)
 	}
 }
 

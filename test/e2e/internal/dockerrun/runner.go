@@ -39,13 +39,17 @@ sed -i "s|^  \[runners\.docker\]$|&\n  pull_policy = [\"if-not-present\"]|" /etc
 `
 
 // runnerReadinessProbe asks GitLab's readiness probe from inside the runner
-// container, with whichever of curl and wget the image carries.
+// container, with whichever of curl and wget the image carries. Each makes one
+// try with a limit on it: the wait counts attempts, so an attempt with no end
+// of its own would be a wait with none. curl's 30 seconds cover the whole
+// try, and wget's bound the lookup, the connection and each silence of the
+// answer, one at a time.
 const runnerReadinessProbe = `
 url="$1"
 if command -v curl >/dev/null 2>&1; then
-    curl -sf "${url}/-/readiness?all=1" >/dev/null
+    curl -sf --max-time 30 "${url}/-/readiness?all=1" >/dev/null
 elif command -v wget >/dev/null 2>&1; then
-    wget -q --spider "${url}/-/readiness?all=1"
+    wget -q -t 1 -T 30 --spider "${url}/-/readiness?all=1"
 else
     exit 2
 fi
@@ -53,7 +57,8 @@ fi
 
 // registerRunner creates an instance runner through the API and registers the
 // compose stack's runner container with its token. A stack without a runner
-// container is said so and is not a failure.
+// container, or a compose that cannot say which it is, is said so and is not a
+// failure.
 func (o *orchestrator) registerRunner(ctx context.Context, cfg *runConfig) error {
 	base := strings.TrimSuffix(cfg.gitlabURL, "/")
 	values, _ := godotenv.Read(o.envDockerFile())
@@ -92,8 +97,11 @@ func (o *orchestrator) registerRunner(ctx context.Context, cfg *runConfig) error
 	fmt.Fprintln(o.stdout, "    Runner authentication token obtained")
 
 	fmt.Fprintln(o.stdout, "  [3/3] Configuring runner container...")
-	container, _, _ := o.output(ctx, command{name: "docker", args: append(append([]string{}, cfg.compose...), "ps", "-q", "gitlab-runner")})
-	container = strings.TrimSpace(container)
+	container, ok := o.runnerContainer(ctx, cfg)
+	if !ok {
+		fmt.Fprintln(o.stderr, "WARN: docker compose could not say which container the gitlab-runner service runs in. Skipping runner registration.")
+		return nil
+	}
 	if container == "" {
 		fmt.Fprintln(o.stdout, "  WARN: gitlab-runner container not found. Skipping runner registration.")
 		return nil
@@ -142,6 +150,13 @@ func (o *orchestrator) registerRunner(ctx context.Context, cfg *runConfig) error
 	fmt.Fprintln(o.stdout)
 	fmt.Fprintln(o.stdout, "=== Runner registration complete ===")
 	return nil
+}
+
+// runnerContainer returns the container the stack's runner service runs in,
+// empty when it runs in none, and whether compose could say.
+func (o *orchestrator) runnerContainer(ctx context.Context, cfg *runConfig) (string, bool) {
+	container, status, err := o.output(ctx, command{name: "docker", args: append(append([]string{}, cfg.compose...), "ps", "-q", "gitlab-runner")})
+	return strings.TrimSpace(container), err == nil && status == 0
 }
 
 // rootHeader authenticates as root and returns the header that names the
