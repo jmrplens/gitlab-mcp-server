@@ -92,14 +92,21 @@ func exportCommit(ctx context.Context, dir, ref, dest string) error {
 // is left out: the repository tracks some (the agent and skill links under
 // .claude), building ./cmd/server reads none of them, and os.Symlink fails on
 // a Windows machine without Developer Mode or elevation, which would stop
-// the proof at the first one.
+// the proof at the first one. Every write goes through an [os.Root] opened on
+// dest, so a link already there cannot lead one outside either.
 func extractTar(r io.Reader, dest string) error {
 	if err := os.MkdirAll(dest, 0o750); err != nil {
 		return err
 	}
+	root, err := os.OpenRoot(dest)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
 	reader := tar.NewReader(r)
 	for {
-		header, err := reader.Next()
+		var header *tar.Header
+		header, err = reader.Next()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
@@ -110,12 +117,11 @@ func extractTar(r io.Reader, dest string) error {
 		if !filepath.IsLocal(name) {
 			return fmt.Errorf("the archive names %q, which is outside the tree", header.Name)
 		}
-		target := filepath.Join(dest, name)
 		switch header.Typeflag {
 		case tar.TypeDir:
-			err = os.MkdirAll(target, 0o750)
+			err = root.MkdirAll(name, 0o750)
 		case tar.TypeReg:
-			err = writeEntry(target, reader, header.FileInfo().Mode().Perm())
+			err = writeEntry(root, name, reader, header.FileInfo().Mode().Perm())
 		}
 		if err != nil {
 			return err
@@ -123,12 +129,12 @@ func extractTar(r io.Reader, dest string) error {
 	}
 }
 
-// writeEntry writes one file of the archive.
-func writeEntry(target string, r io.Reader, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+// writeEntry writes the file of the archive called name below root.
+func writeEntry(root *os.Root, name string, r io.Reader, mode os.FileMode) error {
+	if err := root.MkdirAll(filepath.Dir(name), 0o750); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode|0o600) //#nosec G302,G304 -- a file of the archive, below the directory this command created
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode|0o600)
 	if err != nil {
 		return err
 	}

@@ -129,31 +129,66 @@ func TestRunMain_CompareBaseTree_BuildsTheTreeGiven(t *testing.T) {
 	}
 }
 
+// tarOf builds a tar stream of entries, each regular file holding "data".
+func tarOf(t *testing.T, entries ...*tar.Header) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	for _, h := range entries {
+		if err := w.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+		if h.Typeflag == tar.TypeReg {
+			if _, err := w.Write([]byte("data")); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return &buf
+}
+
+// TestExtractTar_ALinkAlreadyInTheTree_LeadsNoWriteOutside checks that an
+// entry below a symbolic link the destination already holds is refused when
+// the link points outside it, for a file and for a directory, and that
+// nothing is written on the other side.
+func TestExtractTar_ALinkAlreadyInTheTree_LeadsNoWriteOutside(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		entry *tar.Header
+	}{
+		{name: "a file", entry: &tar.Header{Name: "out/file.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4}},
+		{name: "a directory", entry: &tar.Header{Name: "out/dir/", Typeflag: tar.TypeDir, Mode: 0o755}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dest, outside := t.TempDir(), t.TempDir()
+			if err := os.Symlink(outside, filepath.Join(dest, "out")); err != nil {
+				t.Skipf("this system does not let the test create a symbolic link: %v", err)
+			}
+			if err := extractTar(tarOf(t, tc.entry), dest); err == nil {
+				t.Errorf("extractTar of %s through a link that leaves the tree = nil, want it refused", tc.entry.Name)
+			}
+			written, err := os.ReadDir(outside)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(written) != 0 {
+				t.Errorf("the directory outside the tree holds %v, want nothing", written)
+			}
+		})
+	}
+}
+
 // TestExtractTar_AnEntryOutsideTheTree_IsRefused checks that a name that
 // climbs out of the destination is refused rather than written, that
 // directories and files inside it are written, and that a symbolic link is
 // left out rather than created.
 func TestExtractTar_AnEntryOutsideTheTree_IsRefused(t *testing.T) {
-	archive := func(entries ...*tar.Header) *bytes.Buffer {
-		var buf bytes.Buffer
-		w := tar.NewWriter(&buf)
-		for _, h := range entries {
-			if err := w.WriteHeader(h); err != nil {
-				t.Fatal(err)
-			}
-			if h.Typeflag == tar.TypeReg {
-				if _, err := w.Write([]byte("data")); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		if err := w.Close(); err != nil {
-			t.Fatal(err)
-		}
-		return &buf
-	}
 	dest := t.TempDir()
-	good := archive(
+	good := tarOf(
+		t,
 		&tar.Header{Name: "a/", Typeflag: tar.TypeDir, Mode: 0o755},
 		&tar.Header{Name: "a/b.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4},
 		&tar.Header{Name: "a/link.txt", Typeflag: tar.TypeSymlink, Linkname: "b.txt", Mode: 0o777},
@@ -167,7 +202,7 @@ func TestExtractTar_AnEntryOutsideTheTree_IsRefused(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dest, "a", "link.txt")); !os.IsNotExist(err) {
 		t.Errorf("the symbolic link a/link.txt was written (Lstat: %v), want it left out", err)
 	}
-	bad := archive(&tar.Header{Name: "../escape.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4})
+	bad := tarOf(t, &tar.Header{Name: "../escape.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4})
 	if err := extractTar(bad, dest); err == nil || !strings.Contains(err.Error(), "outside the tree") {
 		t.Errorf("extractTar of ../escape.txt = %v, want it refused", err)
 	}
