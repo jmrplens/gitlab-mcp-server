@@ -28,6 +28,10 @@ const (
 	pypiHandshakeLimit = 60 * time.Second
 )
 
+// pypiHandshakeFailure reports an error that stopped the handshake before
+// the wheel was installed.
+const pypiHandshakeFailure = "handshake: %v"
+
 // pypiTokenPattern is the MCP Registry ownership token on its own boundary,
 // which is how the registry's matcher reads the description.
 var pypiTokenPattern = regexp.MustCompile(`(^|\s)` + regexp.QuoteMeta(mcpNameToken) + `(\s|$)`)
@@ -385,18 +389,18 @@ func (v *validation) twineCheck(wheels []string) {
 func (v *validation) pypiHandshake(wheel string) {
 	wheel, err := filepath.Abs(wheel)
 	if err != nil {
-		v.failf("handshake: %v", err)
+		v.failf(pypiHandshakeFailure, err)
 		return
 	}
 	tmp, err := os.MkdirTemp("", "pypi-validate-")
 	if err != nil {
-		v.failf("handshake: %v", err)
+		v.failf(pypiHandshakeFailure, err)
 		return
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	python, err := v.pythonCommand()
 	if err != nil {
-		v.failf("handshake: %v", err)
+		v.failf(pypiHandshakeFailure, err)
 		return
 	}
 	venv := filepath.Join(tmp, "venv")

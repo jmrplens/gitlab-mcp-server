@@ -6,12 +6,14 @@ package standin
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 // echoEnv names, in a stand-in's Env, the variable whose value the stand-in
@@ -139,11 +141,40 @@ func TestLoad_ABrokenSpec_EndsTheStandInWith125(t *testing.T) {
 }
 
 // TestPlay_ARecordThatCannotBeWritten_EndsWith125 verifies that a stand-in
-// that cannot write its record says so and ends with 125.
+// that cannot write its record says which half failed and ends with 125: its
+// arguments when the directory is absent, its standard input when that
+// cannot be read or a directory holds the name of its file.
 func TestPlay_ARecordThatCannotBeWritten_EndsWith125(t *testing.T) {
-	var stdout, stderr strings.Builder
-	spec := Spec{Record: filepath.Join(t.TempDir(), "absent"), Stdout: "never"}
-	if code := spec.Play("tool", nil, strings.NewReader(""), &stdout, &stderr); code != 125 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "recording its arguments") {
-		t.Errorf("Play printed %q and %q and returned %d, want nothing, the reason and 125", stdout.String(), stderr.String(), code)
+	taken := t.TempDir()
+	if err := os.Mkdir(filepath.Join(taken, "tool.stdin"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name   string
+		record string
+		stdin  io.Reader
+		reason string
+	}{
+		{name: "no directory", record: filepath.Join(t.TempDir(), "absent"), stdin: strings.NewReader(""), reason: "recording its arguments"},
+		{name: "the input's name is taken", record: taken, stdin: strings.NewReader("in"), reason: "recording its standard input"},
+		{name: "the input cannot be read", record: t.TempDir(), stdin: iotest.ErrReader(errors.New("no input")), reason: "recording its standard input: no input"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			spec := Spec{Record: tc.record, Stdout: "never"}
+			if code := spec.Play("tool", nil, tc.stdin, &stdout, &stderr); code != 125 || stdout.Len() != 0 || !strings.Contains(stderr.String(), tc.reason) {
+				t.Errorf("Play printed %q and %q and returned %d, want nothing, %q and 125", stdout.String(), stderr.String(), code, tc.reason)
+			}
+		})
+	}
+}
+
+// TestWriteSpec_ADirectoryThatIsAbsent_IsReported verifies that a spec that
+// cannot be written beside its binary is an error naming the binary, since a
+// copy with no spec would run as the tests.
+func TestWriteSpec_ADirectoryThatIsAbsent_IsReported(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "absent", "tool")
+	if err := WriteSpec(binary, Spec{}); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), binary) {
+		t.Errorf("WriteSpec(%q) = %v, want an error naming it and wrapping os.ErrNotExist", binary, err)
 	}
 }
