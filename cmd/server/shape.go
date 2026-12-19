@@ -434,9 +434,9 @@ func adoptPooledEntry(
 // it running after the server that started it has shut down, which costs a
 // process nothing, since the registration finishes on its own. A test binary
 // is the one place that outliving matters, because the next test may replace
-// a catalog hook this registration is about to read, so the goroutine is
-// counted in [shapeRegistrationsRunning] from before it starts until it has
-// finished.
+// a catalog hook this registration is about to read, or the default logger it
+// is about to write to, so the goroutine is counted in
+// [shapeRegistrationsRunning] from before it starts until it has finished.
 func startShapeRegistration(ctx context.Context, shape *serverShape, onFailure func(*mcp.Server)) {
 	shell := shape.shell
 	shapeRegistrationsRunning.Add(1)
@@ -455,10 +455,11 @@ func startShapeRegistration(ctx context.Context, shape *serverShape, onFailure f
 
 // shapeRegistrationsRunning counts the registrations [startShapeRegistration]
 // has started that have not finished. The server never reads it. A test that
-// replaces a catalog hook waits for it to reach zero first, so a registration
-// an earlier test's server left running cannot read the hook while it is being
-// replaced. It is an atomic rather than a scan of the goroutine list because
-// the race detector orders the registration's reads before the replacement
-// only through a synchronizing operation, which a load of the count that
-// observes the registration's final decrement is.
+// starts a server waits for it to reach zero before it ends, so its
+// registration cannot log through the default logger a later test installs,
+// and one that replaces a catalog hook waits first, so no registration reads
+// the hook while it is being replaced. It is an atomic rather than a scan of
+// the goroutine list because the race detector orders the registration's reads
+// before the replacement only through a synchronizing operation, which a load
+// of the count that observes the registration's final decrement is.
 var shapeRegistrationsRunning atomic.Int64

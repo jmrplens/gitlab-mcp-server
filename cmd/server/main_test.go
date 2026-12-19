@@ -919,10 +919,7 @@ func TestServeHTTPOn_WithATLSPair_ServesHTTPS(t *testing.T) {
 		t.Fatalf("listen: %v", err)
 	}
 	addr := listener.Addr().String()
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	roots := x509.NewCertPool()
 	roots.AddCert(cert)
@@ -1025,6 +1022,7 @@ func TestRun_GitLabPingFailure_StartsDegraded(t *testing.T) {
 	t.Setenv("GITLAB_URL", srv.URL)
 	t.Setenv("GITLAB_TOKEN", testToken)
 	t.Setenv("GITLAB_MCP_SKIP_TLS_VERIFY", "true")
+	awaitStdioStartup(t)
 
 	done := make(chan error, 1)
 	go func() { done <- run(nil) }()
@@ -1033,7 +1031,7 @@ func TestRun_GitLabPingFailure_StartsDegraded(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), "ping") {
 			t.Fatalf("run() aborted on ping failure instead of starting degraded: %v", err)
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(testCatalogBuildTimeout):
 		t.Fatal("run() did not return; expected stdio serve to end on closed stdin")
 	}
 }
@@ -1149,9 +1147,10 @@ func TestRunWithContext_SuccessStdio(t *testing.T) {
 	t.Setenv("GITLAB_URL", srv.URL)
 	t.Setenv("GITLAB_TOKEN", testToken)
 	t.Setenv("GITLAB_MCP_TOOL_SURFACE", config.ToolSurfaceIndividual)
+	awaitStdioStartup(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel() // cancel immediately so stdio exits immediately
+	cancel() // cancel immediately so serving ends at once
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- runWithContext(ctx, nil) }()
@@ -1161,7 +1160,7 @@ func TestRunWithContext_SuccessStdio(t *testing.T) {
 		if err != nil {
 			t.Errorf("runWithContext() = %v, want nil: a cancelled context is an ordinary shutdown", err)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testCatalogBuildTimeout):
 		t.Fatal("runWithContext() did not return after its context was cancelled")
 	}
 }
@@ -1231,8 +1230,9 @@ func TestRunWithContext_PingFailure_StartsInDegradedMode(t *testing.T) {
 	t.Setenv("GITLAB_URL", srv.URL)
 	t.Setenv("GITLAB_TOKEN", testToken)
 	t.Setenv("GITLAB_MCP_SKIP_TLS_VERIFY", "true")
+	awaitStdioStartup(t)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testCatalogBuildTimeout)
 	defer cancel()
 
 	// stdin is already at EOF here, so the session ends as soon as it starts.
@@ -4091,24 +4091,57 @@ func TestListRegisteredTools_ErrorPaths(t *testing.T) {
 	})
 }
 
-// settleShapeRegistrations waits until no shape registration is running. A
-// registration runs on a goroutine nothing waits for, and one an earlier
-// test's HTTP server started can still be running after that test ended: a
-// request refused before the readiness gate leaves it behind, which is how
-// TestRegisterOAuthMCPHandlers_RefusesPastTheProcessHeldCeiling followed by
-// TestCreateServer_ARegistrationFailure_IsReturned raced on buildDynamicCatalog
-// under -race. Loading the count is what orders that registration's reads
-// before whatever the caller does next; waiting for its goroutine to vanish
-// would not.
-func settleShapeRegistrations(t *testing.T) {
-	t.Helper()
+// settleShapeRegistrations waits until no shape registration is running. The
+// server never waits for the goroutine a registration runs on, so a test whose
+// request is answered before the readiness gate (a refusal, a handshake) ends
+// while the catalog is still being built. Left running, that registration
+// races a later test that replaces a catalog hook it reads, and writes
+// "registered dynamic toolset" into the default logger a later test has
+// installed, which is how a test of the startup lines counted one too many.
+//
+// [serveHTTPInBackground] and [newTestShapedServerPool] therefore wait here
+// before the test that started the server ends, and [replaceRegistrationHook]
+// before it touches a hook. Loading the count is what orders a registration's
+// reads before whatever the caller does next; waiting for its goroutine to
+// vanish would not.
+func settleShapeRegistrations(tb testing.TB) {
+	tb.Helper()
 	deadline := time.Now().Add(testCatalogBuildTimeout)
 	for shapeRegistrationsRunning.Load() > 0 {
 		if time.Now().After(deadline) {
-			t.Fatalf("a shape registration was still running after %s", testCatalogBuildTimeout)
+			tb.Fatalf("a shape registration was still running after %s", testCatalogBuildTimeout)
 		}
 		time.Sleep(time.Millisecond)
 	}
+}
+
+// serveHTTPInBackground runs [serveHTTPOn] over listener on a goroutine and
+// returns the channel its result arrives on. The caller still stops the server
+// through ctx and reads the channel; what this adds is the wait for the
+// catalog registrations the server started, which outlive its shutdown. It
+// runs after every cleanup the caller registers later, so a server stopped in
+// a cleanup of its own is down by then.
+func serveHTTPInBackground(tb testing.TB, ctx context.Context, cfg *config.Config, listener net.Listener) <-chan error {
+	tb.Helper()
+	tb.Cleanup(func() { settleShapeRegistrations(tb) })
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- serveHTTPOn(ctx, cfg, listener.Addr().String(), listener, defaultHTTPIdleTimeout)
+	}()
+	return errCh
+}
+
+// awaitStdioStartup makes every stdio run the test starts wait for its whole
+// startup before it returns. A client that leaves at once ends serving while
+// the catalog is still being built, which no cancellation cuts short, and
+// [runStdio] gives up on it after stdioStartupDrainTimeout. A cold individual
+// surface takes longer than that under the race detector, and what is left
+// running logs into whichever default logger the next test installs.
+func awaitStdioStartup(t *testing.T) {
+	t.Helper()
+	original := stdioStartupDrainTimeout
+	stdioStartupDrainTimeout = testCatalogBuildTimeout
+	t.Cleanup(func() { stdioStartupDrainTimeout = original })
 }
 
 // replaceRegistrationHook sets *hook to replacement for the rest of the test
@@ -4482,7 +4515,20 @@ func awaitResponse(t *testing.T, lines <-chan string, id int) string {
 // operator asked for has to leave with a clean status, not as a failed unit.
 // The startup is held until the signal and then fails, so the only thing
 // separating the two answers is whether the signal is what ended serving.
+//
+// The failure is still logged, and by the time runStdio returns: its caller
+// shuts telemetry down next, so a line the startup wrote afterwards would be
+// lost there. The logger takes its time over that line, so a return that did
+// not wait for it is seen.
 func TestRunStdio_ASignalDuringStartup_IsAStopRatherThanAFailure(t *testing.T) {
+	const failure = "the tool catalog could not be built"
+	var mu sync.Mutex
+	var messages []string
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slowLineHandler{
+		threshold: slog.LevelDebug, mu: &mu, messages: &messages, slow: failure,
+	}))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	gitlab := newMockGitLabServer(t)
 	t.Setenv("GITLAB_URL", gitlab.URL)
 	t.Setenv("GITLAB_TOKEN", testToken)
@@ -4506,6 +4552,27 @@ func TestRunStdio_ASignalDuringStartup_IsAStopRatherThanAFailure(t *testing.T) {
 	case <-time.After(testHTTPLivenessTimeout):
 		t.Fatal("runStdio did not return after the signal")
 	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Contains(messages, failure) {
+		t.Errorf("runStdio returned before its startup logged %q; logged so far: %q", failure, messages)
+	}
+}
+
+// slowLineHandler is a [levelCapturingHandler] that holds one message before
+// recording it, so code that returns without waiting for the goroutine
+// logging it is caught every time rather than when the scheduler allows.
+type slowLineHandler struct {
+	levelCapturingHandler
+	slow string
+}
+
+// Handle records the message, after a pause when it is the slow one.
+func (h slowLineHandler) Handle(ctx context.Context, record slog.Record) error {
+	if record.Message == h.slow {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return h.levelCapturingHandler.Handle(ctx, record)
 }
 
 // TestServeHTTP_APooledCatalogThatCannotBeBuilt_IsEvicted covers the same
@@ -6285,10 +6352,7 @@ func TestServeHTTP_RequestWithToken(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -6349,10 +6413,7 @@ func TestServeHTTP_UnknownPath_Is404NotAChallenge(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	tests := []struct {
@@ -6440,10 +6501,7 @@ func TestServeHTTP_CrossOriginProtection_RejectsCrossSitePost(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -6509,10 +6567,7 @@ func TestServeHTTP_RequestWithTokenAndGitLabURLHeader(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -6585,10 +6640,7 @@ func TestServeHTTP_NoInstanceAndNoHeader_IsRefused(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -6652,10 +6704,7 @@ func TestServeHTTP_InvalidGitLabURLHeader(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -6712,10 +6761,7 @@ func TestServeHTTP_MissingToken(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -7500,10 +7546,7 @@ func oauthAddr(t *testing.T, ctx context.Context, cfg *config.Config) (string, <
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh) //nolint:contextcheck // test helper: uses its own probe deadline
 	return addr, errCh
 }
@@ -9161,10 +9204,7 @@ func TestServeHTTP_ShutdownDuringServerCardBuild_DrainsCleanly(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	// Fire the card request without waiting for it — it is the build we
@@ -9392,10 +9432,7 @@ func TestServeHTTP_ServerCardEndpoint_ReturnsToolList(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	waitForHTTPServerReady(t, addr, errCh)
 
@@ -9497,10 +9534,7 @@ func TestServeHTTP_DiscoveryCard_IsServedFromTheReservedPath(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	body, status, header := getDiscoveryCard(t, addr)
@@ -9750,10 +9784,7 @@ func TestServeHTTP_DiscoveryCardCannotBeRendered_AnswersUnavailable(t *testing.T
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	body, status, header := getDiscoveryCard(t, addr)
@@ -9847,10 +9878,7 @@ func TestServeHTTP_ServerCardEndpoint_CORSAndCapabilities(t *testing.T) {
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	cardURL := "http://" + addr + "/.well-known/mcp/server-card.json"
@@ -10391,10 +10419,7 @@ func startStatelessServeHTTP(t *testing.T, cfg *config.Config) (string, func()) 
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	return addr, func() {
@@ -10901,8 +10926,7 @@ func TestServeHTTP_DrainDelay_AnswersDrainingBeforeTheListenerCloses(t *testing.
 		t.Fatalf("listen: %v", err)
 	}
 	addr := listener.Addr().String()
-	errCh := make(chan error, 1)
-	go func() { errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout) }()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	cancel()
@@ -14954,6 +14978,7 @@ func TestRunStdio_HandsTheToolLayerItsSettings(t *testing.T) {
 	t.Setenv("GITLAB_MCP_UPLOAD_MAX_FILE_SIZE", "3145728")
 	t.Setenv("GITLAB_MCP_EMBEDDED_RESOURCES", "false")
 	closedStdin(t)
+	awaitStdioStartup(t)
 
 	if err := runStdio(t.Context()); err != nil {
 		t.Fatalf("runStdio() = %v, want a clean stop when the client closes its pipe", err)
@@ -15072,6 +15097,7 @@ func TestRunWithContext_Stdio_NamesTheConfiguredInstanceOnTheClientMetric(t *tes
 	t.Setenv("GITLAB_MCP_TOOL_SURFACE", config.ToolSurfaceDynamic)
 	t.Setenv("GITLAB_MCP_TELEMETRY", "false")
 	client := pipedStdin(t)
+	awaitStdioStartup(t)
 
 	done := make(chan error, 1)
 	go func() { done <- runWithContext(t.Context(), nil) }()
@@ -15083,7 +15109,7 @@ func TestRunWithContext_Stdio_NamesTheConfiguredInstanceOnTheClientMetric(t *tes
 		if runErr != nil {
 			t.Errorf("runWithContext() = %v, want a clean stop when the client closes its pipe", runErr)
 		}
-	case <-time.After(testHTTPLivenessTimeout):
+	case <-time.After(testCatalogBuildTimeout):
 		t.Fatal("runWithContext did not return after the client closed its pipe")
 	}
 
@@ -15225,6 +15251,7 @@ func TestMain_StdioMode_StartsAndStopsWithTheClient(t *testing.T) {
 	// what a client exiting does, and it is also what keeps this test from
 	// reading the test runner's own stdin.
 	closedStdin(t)
+	awaitStdioStartup(t)
 	originalLogger := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(originalLogger) })
 
@@ -15236,7 +15263,7 @@ func TestMain_StdioMode_StartsAndStopsWithTheClient(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(testHTTPLivenessTimeout):
+	case <-time.After(testCatalogBuildTimeout):
 		t.Fatal("main did not return after the client closed its end of the pipe")
 	}
 }
@@ -16639,10 +16666,7 @@ func TestServeHTTPOn_RequestInFlightAtShutdown_ExhaustedDrainBudgetIsNotAFailure
 	}
 	addr := listener.Addr().String()
 
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, statelessTestConfig(gitlab.URL, true), addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, statelessTestConfig(gitlab.URL, true), listener)
 	waitForHTTPServerReady(t, addr, errCh)
 
 	warm := postStatelessJSONRPC(t, addr, `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)

@@ -504,7 +504,7 @@ func startSessionsServerWith(t *testing.T, wrap func(http.Handler) http.Handler)
 		ToolSurface: config.ToolSurfaceDynamic, CapabilitySurface: config.CapabilitySurfaceFull,
 		MaxHTTPClients: config.DefaultMaxHTTPClients, SessionTimeout: config.DefaultSessionTimeout,
 	}
-	binding, pool := newShapedServerPool(t.Context(), cfg)
+	binding, pool := newTestShapedServerPool(t, t.Context(), cfg)
 	t.Cleanup(pool.Close)
 	mux := http.NewServeMux()
 	registerLegacyMCPHandlers(t.Context(), cfg, pool, binding, mux)

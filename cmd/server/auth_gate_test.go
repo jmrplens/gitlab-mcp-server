@@ -3893,10 +3893,7 @@ func startServeHTTPSWithHTTP2(t *testing.T, cfg *config.Config) (baseURL string,
 		t.Fatalf("listen: %v", err)
 	}
 	addr := listener.Addr().String()
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- serveHTTPOn(ctx, cfg, addr, listener, defaultHTTPIdleTimeout)
-	}()
+	errCh := serveHTTPInBackground(t, ctx, cfg, listener)
 
 	roots := x509.NewCertPool()
 	roots.AddCert(cert)
