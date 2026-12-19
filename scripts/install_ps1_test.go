@@ -53,6 +53,7 @@ exit 0
 var ps1Variables = []string{
 	"VERSION", "INSTALL_DIR", "REPO", "REQUIRE_SIGNATURE", "ALLOW_UNVERIFIED",
 	"FETCH_ATTEMPTS", "FETCH_RETRY_DELAY", "RELEASE_BASE_URL", "RELEASE_LATEST_URL", "NO_MODIFY_PATH",
+	"PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432",
 }
 
 // ansiEscape matches the color sequences a host may still write.
@@ -97,15 +98,23 @@ func ps1GH(config string, args []string) int {
 }
 
 // ps1Tree is one scratch machine for install.ps1: the release, the PATH the
-// stand-ins go on and the target directory.
+// stand-ins go on, the target directory, and the architecture the release
+// holds a binary for, which is the one the installer is told the processor
+// has.
 type ps1Tree struct {
-	work, releaseDir, bin, installDir, asset, wrapper string
-	payload                                           string
-	release                                           *fixtureRelease
+	work, releaseDir, bin, installDir, arch, asset, wrapper string
+	payload                                                 string
+	release                                                 *fixtureRelease
 }
 
-// newPS1Tree writes the release binary and the wrapper.
+// newPS1Tree is newPS1TreeFor for the architecture the tests are built for.
 func newPS1Tree(t *testing.T) *ps1Tree {
+	t.Helper()
+	return newPS1TreeFor(t, releaseArch(runtime.GOARCH))
+}
+
+// newPS1TreeFor writes the release binary for arch and the wrapper.
+func newPS1TreeFor(t *testing.T, arch string) *ps1Tree {
 	t.Helper()
 	requireTool(t, "pwsh")
 	work := t.TempDir()
@@ -114,7 +123,8 @@ func newPS1Tree(t *testing.T) *ps1Tree {
 		releaseDir: filepath.Join(work, "release"),
 		bin:        filepath.Join(work, "bin"),
 		installDir: filepath.Join(work, "target"),
-		asset:      "gitlab-mcp-server-windows-" + releaseArch(runtime.GOARCH) + ".exe",
+		arch:       arch,
+		asset:      "gitlab-mcp-server-windows-" + arch + ".exe",
 		wrapper:    filepath.Join(work, "run.ps1"),
 		payload:    "MZ" + strings.Repeat("fixture windows binary", 32),
 	}
@@ -158,15 +168,19 @@ func (p *ps1Tree) fakeGH(t *testing.T, authExit, verifyExit int) {
 // env is the environment install.ps1 runs with: this process's, with the
 // installer's own variables taken out, env laid over it, a value of
 // installUnset leaving the variable out, and a PATH that holds the
-// stand-ins and the system directory alone.
+// stand-ins and the system directory alone. The processor is the tree's
+// rather than the machine's: an amd64 toolchain on ARM64 Windows would
+// otherwise write the amd64 asset for an installer that asks for the arm64
+// one.
 func (p *ps1Tree) env(env map[string]string) []string {
 	set := map[string]string{
-		"PATH":              p.bin + string(os.PathListSeparator) + filepath.Join(os.Getenv("SystemRoot"), "System32"),
-		"INSTALL_DIR":       p.installDir,
-		"RELEASE_BASE_URL":  p.release.server.URL,
-		"FETCH_RETRY_DELAY": "0",
-		"NO_MODIFY_PATH":    "1",
-		"NO_COLOR":          "1",
+		"PATH":                   p.bin + string(os.PathListSeparator) + filepath.Join(os.Getenv("SystemRoot"), "System32"),
+		"INSTALL_DIR":            p.installDir,
+		"RELEASE_BASE_URL":       p.release.server.URL,
+		"FETCH_RETRY_DELAY":      "0",
+		"NO_MODIFY_PATH":         "1",
+		"NO_COLOR":               "1",
+		"PROCESSOR_ARCHITECTURE": strings.ToUpper(p.arch),
 	}
 	for name, value := range env {
 		if value == installUnset {
@@ -242,6 +256,51 @@ func assertPS1NotSaid(t *testing.T, res result, s string) {
 	t.Helper()
 	if strings.Contains(res.output(), s) {
 		t.Errorf("the installer says %q: %s", s, res.output())
+	}
+}
+
+// TestInstallPS1_Processor_DecidesTheAsset verifies which binary the
+// installer asks for: the one PROCESSOR_ARCHITECTURE names, unless
+// PROCESSOR_ARCHITEW6432 names the system's own, as it does for a 32-bit
+// PowerShell. The release of each case holds that one binary alone, so an
+// installer that asked for the other would find it missing.
+func TestInstallPS1_Processor_DecidesTheAsset(t *testing.T) {
+	for _, tc := range []struct {
+		name, arch string
+		env        map[string]string
+	}{
+		{name: "AMD64", arch: "amd64", env: map[string]string{"PROCESSOR_ARCHITECTURE": "AMD64"}},
+		{name: "ARM64", arch: "arm64", env: map[string]string{"PROCESSOR_ARCHITECTURE": "ARM64"}},
+		{name: "a 32-bit PowerShell on AMD64", arch: "amd64", env: map[string]string{"PROCESSOR_ARCHITECTURE": "x86", "PROCESSOR_ARCHITEW6432": "AMD64"}},
+		{name: "a 32-bit PowerShell on ARM64", arch: "arm64", env: map[string]string{"PROCESSOR_ARCHITECTURE": "x86", "PROCESSOR_ARCHITEW6432": "ARM64"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := newPS1TreeFor(t, tc.arch)
+			tree.writeChecksums(t, "")
+			assertPS1Ends(t, tree.run(t, tc.env), 0)
+			tree.assertInstalled(t)
+		})
+	}
+}
+
+// TestInstallPS1_ProcessorWithoutABuild_IsRefused verifies that a processor
+// no binary is published for is named before anything is downloaded.
+func TestInstallPS1_ProcessorWithoutABuild_IsRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name, processor, said string
+	}{
+		{name: "32-bit Windows", processor: "x86", said: "no 32-bit build is published"},
+		{name: "one the installer does not know", processor: "IA64", said: "unsupported architecture 'IA64'"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := newPS1Tree(t)
+			tree.writeChecksums(t, "")
+			assertPS1Ends(t, tree.run(t, map[string]string{"PROCESSOR_ARCHITECTURE": tc.processor}), -1, tc.said)
+			if got := tree.release.count("/" + tree.asset); got != 0 {
+				t.Errorf("the binary was asked for %d times, want none", got)
+			}
+			tree.assertNotInstalled(t)
+		})
 	}
 }
 

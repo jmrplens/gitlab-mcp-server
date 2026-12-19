@@ -44,6 +44,15 @@
 // every step, where it fails it instead, so a runner image that drops one
 // turns the job red rather than leaving those cases unrun.
 //
+// make coverage-conditions PKG=./scripts has nothing to measure and fails:
+// gobco counts the conditions of a package's own code, which this one has
+// none of, and runs the tests in a copy of the module that cannot pass them.
+// gobco copies a file without its execute bit, so the scripts a test runs
+// directly do not start, and the recipe leaves out of its copy the test
+// files this system does not build, which TestHarness_EveryTestFile_IsBuiltOnTheSystemsItDeclares
+// then reports as declared and missing. That test is right to: a declaration
+// whose file is gone is the mistake it is there to catch, on any system.
+//
 // bash32_test.go reads the text of every shell script of the repository
 // instead of running one, for the two spellings bash 3.2 stops at and a later
 // bash accepts, so a script that breaks on macOS fails on Linux as well.
