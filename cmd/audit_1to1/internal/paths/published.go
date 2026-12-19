@@ -91,12 +91,29 @@ type publishedType struct {
 	// results would hold a package that owns none of the four creation routes
 	// to every answer the four owners already give about them.
 	Borrowed bool
+	// Embeds names, in source order and each once, the struct types this one
+	// embeds under no json name, as the package names them (EnterpriseApprovalState,
+	// or mrapprovals.EnterpriseApprovalState from another package), through as
+	// many levels as the embeds go and with the hints type left out. Their
+	// fields are among Fields, which is what lets the type grain hold an
+	// embedded type where it is embedded (see [typeSites.record]): a type only
+	// ever embedded is never a response of its own, and was judged nowhere.
+	Embeds []string
+	// Shapes names the shared shapes the type is declared as or from, nearest
+	// first (`type LabelOutput = toolutil.BoardLabelOutput` is
+	// toolutil.BoardLabelOutput), and is empty for a type declared as a
+	// struct. The structs scope names the type a converter fills, which for
+	// such a type is the shape, so the judge reads the type's sites under the
+	// shape's name as well (see [newEntityIndex]).
+	Shapes []string
 }
 
 // nestedType is one output type reached through a field of another.
 type nestedType struct {
 	Name   string
 	Fields []string
+	// Shapes is [publishedType.Shapes] for the nested type.
+	Shapes []string
 }
 
 // toolsDir is where the domain packages live.
@@ -254,6 +271,7 @@ func publishedTypesIn(dir, pkg string, shared map[string]declaredStruct, sharedN
 			return
 		}
 		resolved.Name = local
+		resolved.Shapes = append([]string{target}, resolved.Shapes...)
 		byName[local] = resolved
 		found = append(found, resolved)
 		if (nested[target] || sharedNested[target]) && !parsed.returned[local] {
@@ -283,6 +301,8 @@ func publishedTypesIn(dir, pkg string, shared map[string]declaredStruct, sharedN
 			Inner:   !strings.HasSuffix(candidate.Name, outputSuffix) || nested[candidate.Name],
 			Payload: parsed.enveloped[candidate.Name],
 			Wraps:   structsOnly(parsed.wraps[candidate.Name], byName),
+			Embeds:  embeddedStructs(candidate, byName, map[string]bool{}),
+			Shapes:  candidate.Shapes,
 		}
 		published.Nested = nestedTypes(whole, byName, scalars)
 		out = append(out, published)
@@ -350,6 +370,11 @@ type parsedPackage struct {
 	// aliases maps every type it declares as, or from, a shared shape to that
 	// shape's key.
 	aliases map[string]string
+	// local maps every type it declares as, or from, a type named by a bare
+	// identifier (`type NoteUserOutput = UserBasicOutput`) to that name,
+	// which [sharedShapes] resolves when the package declares it as a struct.
+	// Each is among the scalars too, as every such type was before.
+	local map[string]string
 	// qualified maps every type it declares as, or from, a type another
 	// package declares, the shared one aside, to that type's qualified name
 	// (labeldata.Output). Each is among the scalars too, since nothing here
@@ -376,7 +401,7 @@ func parsePackage(dir string) parsedPackage {
 	parsed := parsedPackage{
 		nested: map[string]bool{}, enveloped: map[string]bool{}, wraps: map[string][]string{},
 		alternatives: map[string][]string{},
-		scalars:      map[string]bool{}, aliases: map[string]string{}, qualified: map[string]string{},
+		scalars:      map[string]bool{}, aliases: map[string]string{}, qualified: map[string]string{}, local: map[string]string{},
 		returned: map[string]bool{}, borrowed: map[string]bool{},
 		named: map[string]goShape{}, decoders: map[string]bool{}, encoders: map[string]bool{},
 	}
@@ -508,6 +533,18 @@ func sharedShapes(dir, prefix string) (shapes map[string]declaredStruct, nested 
 	// embeds it, as most do, would carry the next steps into every package
 	// naming it.
 	delete(byName, strings.TrimPrefix(hintsType, sharedPrefix))
+	// A type the package declares as, or from, one of its own structs
+	// (`type NoteUserOutput = UserBasicOutput`) is that struct under another
+	// name, and a field typed with it nests the struct: without it a note's
+	// author resolved to nothing, and the type grain never held the user a
+	// note carries against the one GitLab's note sends.
+	localStruct := func(name string) bool {
+		if _, isStruct := byName[name]; isStruct {
+			return true
+		}
+		_, isStruct := byName[parsed.local[name]]
+		return isStruct
+	}
 	shapes = make(map[string]declaredStruct, len(parsed.structs))
 	for _, candidate := range parsed.structs {
 		key := prefix + candidate.Name
@@ -516,8 +553,15 @@ func sharedShapes(dir, prefix string) (shapes map[string]declaredStruct, nested 
 		}
 		whole := flatten(candidate, byName, parsed.scalars, map[string]bool{})
 		whole.Name = key
+		// The flattened shape keeps the shapes it embeds, under the names a
+		// domain package reads them by, since flattening promotes their fields
+		// and drops their names: without them a domain type declared as a
+		// shape that embeds another, or embedding one, recorded no site for
+		// the inner shape, while a type embedding that inner shape directly
+		// did (see [embeddedStructs]).
+		whole.Embeds = sharedEmbeds(candidate, byName, prefix, map[string]bool{})
 		for tag, typeName := range whole.FieldTypes {
-			if _, local := byName[typeName]; local {
+			if localStruct(typeName) {
 				whole.FieldTypes[tag] = prefix + typeName
 			}
 		}
@@ -532,15 +576,56 @@ func sharedShapes(dir, prefix string) (shapes map[string]declaredStruct, nested 
 		}
 		shapes[key] = whole
 	}
+	for _, alias := range slices.Sorted(maps.Keys(parsed.local)) {
+		target, isStruct := shapes[prefix+parsed.local[alias]]
+		if !ast.IsExported(alias) || !isStruct {
+			continue
+		}
+		target.Shapes = append([]string{target.Name}, target.Shapes...)
+		target.Name = prefix + alias
+		shapes[target.Name] = target
+	}
 	// Only the package's own shapes are named, since what one package nests
 	// of another's says nothing about how a third uses it.
 	nested = map[string]bool{}
 	for name := range parsed.nested {
-		if _, local := byName[name]; local {
+		if localStruct(name) {
 			nested[prefix+name] = true
 		}
 	}
 	return shapes, nested
+}
+
+// sharedEmbeds names the exported structs a shared shape embeds, in source
+// order and keyed under prefix, the way a domain package names them. An
+// unexported embed is no shape another package can name, so the exported
+// structs it embeds stand in its place, and an embed the package does not
+// declare as a struct, the hints type among them, is left out, as
+// [embeddedStructs] leaves it out. The embeds of an exported embed are not
+// listed, since its own shape lists them.
+func sharedEmbeds(candidate declaredStruct, byName map[string]declaredStruct, prefix string, walking map[string]bool) []string {
+	if walking[candidate.Name] {
+		return nil
+	}
+	walking[candidate.Name] = true
+	defer delete(walking, candidate.Name)
+	var out []string
+	for _, name := range candidate.Embeds {
+		embedded, ok := byName[name]
+		if !ok {
+			continue
+		}
+		found := []string{prefix + name}
+		if !ast.IsExported(name) {
+			found = sharedEmbeds(embedded, byName, prefix, walking)
+		}
+		for _, key := range found {
+			if !slices.Contains(out, key) {
+				out = append(out, key)
+			}
+		}
+	}
+	return out
 }
 
 // declaredStruct is one struct as parsed, before the top-level output types
@@ -558,6 +643,9 @@ type declaredStruct struct {
 	// Embeds names the locally declared types embedded under no json name,
 	// whose fields encoding/json promotes into this struct's.
 	Embeds []string
+	// Shapes names the shared shapes the struct was resolved from, nearest
+	// first, for a type declared as or from one (see [publishedType.Shapes]).
+	Shapes []string
 }
 
 // flatten returns a struct with the fields its embeds promote into it, the
@@ -579,9 +667,14 @@ func flatten(candidate declaredStruct, byName map[string]declaredStruct, scalars
 	walking[candidate.Name] = true
 	defer delete(walking, candidate.Name)
 
+	// The shapes a resolved type stands for are carried, since a shared shape
+	// keeps the names of what it embeds (see [sharedEmbeds]) and so reaches
+	// this walk again from a domain package, where a nested type is named by
+	// them (see [nestedTypes]).
 	whole := declaredStruct{
 		Name: candidate.Name, Fields: slices.Clone(candidate.Fields),
 		FieldTypes: maps.Clone(candidate.FieldTypes), FieldShapes: map[string]goShape{},
+		Shapes: candidate.Shapes,
 	}
 	maps.Copy(whole.FieldShapes, candidate.FieldShapes)
 	seen := make(map[string]bool, len(whole.Fields))
@@ -641,7 +734,37 @@ func nestedTypes(candidate declaredStruct, byName map[string]declaredStruct, sca
 		if out == nil {
 			out = map[string]nestedType{}
 		}
-		out[tag] = nestedType{Name: target.Name, Fields: target.Fields}
+		out[tag] = nestedType{Name: target.Name, Fields: target.Fields, Shapes: target.Shapes}
+	}
+	return out
+}
+
+// embeddedStructs names the struct types a struct embeds under no json name,
+// as the package names them, in source order, each once, and through as many
+// levels as the embeds go: the embeds of an embed come right after it. The
+// hints type and a type the package cannot resolve to a struct are left out,
+// since neither is a shape GitLab's answer fills. A struct embedding itself
+// through a pointer is cut where it repeats, as [flatten] cuts it.
+func embeddedStructs(candidate declaredStruct, byName map[string]declaredStruct, walking map[string]bool) []string {
+	if walking[candidate.Name] {
+		return nil
+	}
+	walking[candidate.Name] = true
+	defer delete(walking, candidate.Name)
+	var out []string
+	for _, name := range candidate.Embeds {
+		embedded, ok := byName[name]
+		if name == hintsType || !ok {
+			continue
+		}
+		for _, found := range append([]string{name}, embeddedStructs(embedded, byName, walking)...) {
+			// A type on the path being walked embeds itself through a
+			// cycle, which encoding/json does not promote and which is no
+			// embed to judge.
+			if !walking[found] && !slices.Contains(out, found) {
+				out = append(out, found)
+			}
+		}
 	}
 	return out
 }
@@ -674,15 +797,7 @@ func structsIn(file *ast.File, parsed *parsedPackage) []declaredStruct {
 		case *ast.TypeSpec:
 			structType, isStruct := typed.Type.(*ast.StructType)
 			if !isStruct {
-				parsed.named[typed.Name.Name] = shapeOf(typed.Type, "")
-				if target := namedType(typed.Type); strings.HasPrefix(target, sharedPrefix) {
-					parsed.aliases[typed.Name.Name] = target
-				} else {
-					parsed.scalars[typed.Name.Name] = true
-					if qualified := qualifiedName(typed.Type); qualified != "" {
-						parsed.qualified[typed.Name.Name] = qualified
-					}
-				}
+				noteNamedType(typed, parsed)
 				return false
 			}
 			declared := jsonTags(structType)
@@ -710,6 +825,26 @@ func structsIn(file *ast.File, parsed *parsedPackage) []declaredStruct {
 		}
 	})
 	return found
+}
+
+// noteNamedType records a type declared as something other than a struct: an
+// alias of a shared type, or a scalar, with the type of another package it is
+// declared as and the local type it names bare, which is how an alias such as
+// `type NoteUserOutput = UserBasicOutput` is resolved to the struct it is.
+func noteNamedType(typed *ast.TypeSpec, parsed *parsedPackage) {
+	name := typed.Name.Name
+	parsed.named[name] = shapeOf(typed.Type, "")
+	if target := namedType(typed.Type); strings.HasPrefix(target, sharedPrefix) {
+		parsed.aliases[name] = target
+		return
+	}
+	parsed.scalars[name] = true
+	if qualified := qualifiedName(typed.Type); qualified != "" {
+		parsed.qualified[name] = qualified
+	}
+	if ident, bare := typed.Type.(*ast.Ident); bare {
+		parsed.local[name] = ident.Name
+	}
 }
 
 // noteNamedTypes records, for one struct, the types it names that the package

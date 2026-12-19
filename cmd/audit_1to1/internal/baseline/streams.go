@@ -141,7 +141,16 @@ func decode(content []byte, report any, names ...string) ([]int, error) {
 // tagged is a field of a struct pair, by its JSON tag.
 type tagged struct {
 	Tag string `json:"tag"`
+	// Unjudged marks a missing output field GitLab's record could not judge,
+	// which [structsStreams] refuses rather than reads.
+	Unjudged bool `json:"unjudged"`
 }
+
+// errUnjudged opens the error [structsStreams] returns for the missing output
+// fields nothing judged.
+const errUnjudged = "the structs scope leaves %d missing output fields unjudged, which no baseline holds (issue 2021): " +
+	"teach the type grain of cmd/audit_1to1/internal/paths to hold the type against the routes it is filled from, publish " +
+	"the field if GitLab sends it, or declare why it is absent; unjudged: %s"
 
 // structsReport is what the structs scope's report holds of its streams.
 type structsReport struct {
@@ -166,6 +175,12 @@ type structsReport struct {
 // the package, the MCP struct and the client-go struct of the pair and the
 // field's tag; a type mismatch adds whether the pair is an input or an output
 // and the two types, since a mismatch is its two types.
+//
+// A missing output field the record could not judge is an error rather than
+// a key. Whether GitLab sends it is unknown, so a baseline holding it would
+// accept a finding nothing shows to be real and miss one that is; every such
+// field was judged, published or declared in issue 2021, and a new one fails
+// here, in make check-audit-1to1-baseline, until it is too.
 func structsStreams(content []byte) ([]stream, error) {
 	var report structsReport
 	counted, err := decode(content, &report, "missing_input_fields", "missing_output_fields", "extra_output_fields", "type_mismatches")
@@ -176,6 +191,7 @@ func structsStreams(content []byte) ([]stream, error) {
 	outputs := stream{name: StructsMissingOutputs, counted: counted[1]}
 	extras := stream{name: StructsExtraOutputs, counted: counted[2]}
 	mismatches := stream{name: StructsTypeMismatches, counted: counted[3]}
+	var unjudged []string
 	for _, pkg := range report.Packages {
 		for _, gap := range pkg.Gaps {
 			missing := &outputs
@@ -184,6 +200,9 @@ func structsStreams(content []byte) ([]stream, error) {
 			}
 			for _, field := range gap.MissingFields {
 				missing.add(pkg.Package, gap.MCPType, gap.SDKType, field.Tag)
+				if field.Unjudged && gap.Kind != "input" {
+					unjudged = append(unjudged, strings.Join([]string{pkg.Package, gap.MCPType, gap.SDKType, field.Tag}, keySeparator))
+				}
 			}
 			for _, field := range gap.ExtraFields {
 				extras.add(pkg.Package, gap.MCPType, gap.SDKType, field.Tag)
@@ -192,6 +211,9 @@ func structsStreams(content []byte) ([]stream, error) {
 				mismatches.add(pkg.Package, gap.Kind, gap.MCPType, gap.SDKType, mismatch.Tag, mismatch.MCPType, mismatch.SDKType)
 			}
 		}
+	}
+	if len(unjudged) > 0 {
+		return nil, fmt.Errorf(errUnjudged, len(unjudged), strings.Join(keySet(unjudged), "; "))
 	}
 	return []stream{inputs, outputs, extras, mismatches}, nil
 }

@@ -115,15 +115,6 @@ const reasonEventTargetURL = "no events route sends it: lib/api/entities/event.r
 	"so it is a link this server adds to what the event names, and it is empty for a target type the builder has no " +
 	"path segment for. A user's contribution events (internal/tools/users) are linked by EnrichContributionEventURLs as well."
 
-// reasonGroupDatadogProperties answers properties on the group Datadog item.
-const reasonGroupDatadogProperties = "lib/api/integrations/integratable_operations.rb mounts both routes this type is filled " +
-	"from. PUT /groups/:id/integrations/datadog is described with `success Entities::IntegrationBasic` and presents " +
-	"`with: Entities::Integration`, which is IntegrationBasic plus properties (lib/api/entities/integration.rb). The GET " +
-	"is mounted once for every integration as /groups/:id/integrations/:slug and annotated Entities::Integration, and " +
-	"client-go's GetGroupDatadogIntegration spells the slug as the literal datadog, which the join does not match to the " +
-	"placeholder, so the one route of the pair it reads is the PUT under its annotation. Both responses carry properties, " +
-	"which holds the Datadog settings group_integrations.md lists under \"Set up Datadog\"."
-
 // reasonPipelineNamePresented answers name on the pipeline list row.
 const reasonPipelineNamePresented = "lib/api/ci/pipelines.rb describes GET /projects/:id/pipelines with " +
 	"`model: Entities::Ci::PipelineBasic` and presents `with: Entities::Ci::PipelineBasicWithMetadata`, which is " +
@@ -197,10 +188,8 @@ var declaredShapeFields = []shapeDeclaration{
 	{Package: usersPkg, Type: "Output", Field: "current_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
 	{Package: usersPkg, Type: "Output", Field: "last_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
 
-	// The pipeline name the project list sends and the group Datadog
-	// configuration both of its routes send.
+	// The pipeline name the project list sends.
 	{Package: toolsDir + "/pipelines", Type: "Output", Field: "name", Category: categoryAnnotationNotPresented, Reason: reasonPipelineNamePresented},
-	{Package: toolsDir + "/integrations", Type: "GroupDatadogItem", Field: "properties", Category: categoryAnnotationNotPresented, Reason: reasonGroupDatadogProperties},
 
 	// label_details on the two types whose lists pass with_labels_details to
 	// the presenter, and on the deployment merge request list, which shares
@@ -212,6 +201,7 @@ var declaredShapeFields = []shapeDeclaration{
 	// The link this server builds to what an event names.
 	{Package: toolsDir + "/events", Type: "ContributionEventOutput", Field: "target_url", Category: categoryServerDerived, Reason: reasonEventTargetURL},
 	{Package: toolsDir + "/events", Type: "ProjectEventOutput", Field: "target_url", Category: categoryServerDerived, Reason: reasonEventTargetURL},
+	{Package: toolsDir + "/users", Type: "ContributionEventOutput", Field: "target_url", Category: categoryServerDerived, Reason: reasonEventTargetURL},
 
 	// Values this server echoes or derives rather than reads off a key.
 	{Package: groupAnalyticsPkg, Type: "IssuesCountOutput", Field: "group_path", Category: categoryServerDerived, Reason: reasonAnalyticsGroupPath},

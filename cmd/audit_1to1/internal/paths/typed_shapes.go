@@ -141,9 +141,16 @@ type TypedShapeCheck struct {
 	// answer they read ([capturedPairings]). Their findings name
 	// capturedSDKType in place of a struct, since none models what they read.
 	Captured []string `json:"captured,omitempty"`
+	// Requested names, as "package.Type", sorted, the types among Compared
+	// that no converter or projection pairs and that a handler fills from the
+	// routes it requests itself or from another package's converter, judged
+	// against those routes ([requestedPairings]).
+	Requested []string `json:"requested,omitempty"`
 	// UnusedScopeDeclarations names, sorted, what no longer holds of the scope
-	// declarations and the captured pairings ([scopeDeclarationProblems]),
-	// each a sentence. They are stale declarations like UnusedDeclarations.
+	// declarations, the captured pairings ([scopeDeclarationProblems]), the
+	// presented entities ([presentedDeclarationProblems]) and the requested
+	// pairings ([requestedPairingProblems]), each a sentence. They are stale
+	// declarations like UnusedDeclarations.
 	UnusedScopeDeclarations []string `json:"unused_scope_declarations,omitempty"`
 	// Envelopes names, as "package.Type", sorted, the output types that carry
 	// no pairing because they are this server's packaging around payloads that
@@ -259,6 +266,11 @@ type typeJoin struct {
 	projected    map[[2]string][]structs.ProjectionPairing
 	sdkFields    map[string]map[string]bool
 	sdkNested    map[string]map[string]map[string]bool
+	// requested names the types a requested pairing pairs, and
+	// projectionRoutes is methodRoutes with the routes those pairings request
+	// under their keys, which is what a projection is described from.
+	requested        map[[2]string]bool
+	projectionRoutes map[string][]sdkRoute
 	// sites collects, for [EntityJudge], every place a type was held against
 	// what the record says, and is nil when nothing asks for them.
 	sites *typeSites
@@ -291,6 +303,8 @@ func judgeTypes(root string, index *operationIndex, conditions *conditionIndex, 
 		sdkNested:    sdkNestedByType(pairings.Outputs, pairings.Projections),
 	}
 	join.projected = withCaptured(join.projected, join.sdkTypes)
+	join.requested = withRequested(join.projected, join.sdkTypes)
+	join.projectionRoutes = requestedMethodRoutes(join.methodRoutes)
 
 	check := TypedShapeCheck{Ran: true}
 	outcomes := map[[2]string]typeOutcome{}
@@ -311,11 +325,16 @@ func judgeTypes(root string, index *operationIndex, conditions *conditionIndex, 
 	sortFindings(check.Nested)
 	sortUnsurfaced(check.Unsurfaced)
 	sortUnsurfaced(check.NestedUnsurfaced)
-	for _, names := range [][]string{check.Skipped.NoPairing, check.Skipped.NoRoute, check.Skipped.NoSchema, check.Envelopes, check.Projections, check.Captured} {
+	for _, names := range [][]string{check.Skipped.NoPairing, check.Skipped.NoRoute, check.Skipped.NoSchema, check.Envelopes, check.Projections, check.Captured, check.Requested} {
 		sort.Strings(names)
 	}
 	check.Unpublished, check.Nested, check.UnusedDeclarations = classifyShapeFindings(check.Unpublished, check.Nested)
-	check.UnusedScopeDeclarations = scopeDeclarationProblems(scopedEntities, capturedPairings, join.methodRoutes, index, published)
+	check.UnusedScopeDeclarations = slices.Concat(
+		scopeDeclarationProblems(scopedEntities, capturedPairings, join.methodRoutes, index, published),
+		presentedDeclarationProblems(presentedEntities, join.methodRoutes, index),
+		requestedPairingProblems(requestedPairings, join, published),
+	)
+	sort.Strings(check.UnusedScopeDeclarations)
 	return check, sites
 }
 
@@ -418,7 +437,7 @@ func countEnvelope(c *TypedShapeCheck, candidate publishedType, outcomes map[[2]
 func (join typeJoin) compare(c *TypedShapeCheck, candidate publishedType, named string, paired []string, projections []structs.ProjectionPairing) typeOutcome {
 	var described describedResponses
 	if len(projections) > 0 {
-		described = describedProjections(projections, join.routes, join.methodRoutes, join.index)
+		described = describedProjections(projections, join.routes, join.projectionRoutes, join.index)
 	} else {
 		described = describedRoutes(paired, join.routes, join.index)
 	}
@@ -443,9 +462,12 @@ func (join typeJoin) compare(c *TypedShapeCheck, candidate publishedType, named 
 	if candidate.Inner {
 		c.ComparedInner++
 	}
-	if isCaptured(projections) {
+	switch {
+	case isCaptured(projections):
 		c.Captured = append(c.Captured, named)
-	} else if len(projections) > 0 {
+	case join.requested[[2]string{shortPackage(candidate.Package), candidate.Name}]:
+		c.Requested = append(c.Requested, named)
+	case len(projections) > 0:
 		c.Projections = append(c.Projections, named)
 	}
 	c.Unpublished = append(c.Unpublished, unpublishedAtTypeGrain(candidate, paired, described)...)
@@ -683,15 +705,20 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 	for _, list := range lists {
 		for _, route := range list {
 			described.Routed = true
-			// Only an exact match: a loose one accepts a literal segment of
-			// ours where GitLab has a placeholder, which is evidence about a
-			// fixture value in the inventory and would be a guess here. It is
-			// also right on its own terms for this join: a client-go route is a
-			// template, so its placeholders are already placeholders, and there
-			// is no fixture value in one for a loose match to be evidence about.
-			answer, quality, _ := index.lookup(route.Method, route.Path)
-			if quality != matchExact {
+			// A route the record annotates with no entity answers with the one
+			// its handler presents, when presentedEntities reads it, or with
+			// none of a struct's keys.
+			var answersNothing bool
+			route, answersNothing = presentedRoute(route)
+			answer, exact := index.routeAnswer(route)
+			if !exact {
 				dropped[route.operation()] = true
+				continue
+			}
+			if answersNothing && answer.Entity == "" {
+				// Searched: the handler presents no entity, so the route sends
+				// none of the keys a struct declares.
+				described.searched(seen, route.operation())
 				continue
 			}
 			// A route GitLab annotates with no entity answers with the one a
@@ -707,10 +734,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				dropped[route.operation()] = true
 				continue
 			}
-			if name := route.operation(); !seen[name] {
-				seen[name] = true
-				described.Operations = append(described.Operations, name)
-			}
+			described.searched(seen, route.operation())
 			if byDeclaration {
 				declared = append(declared, answer)
 				continue
@@ -731,6 +755,34 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 	}
 	sort.Strings(described.Dropped)
 	return described
+}
+
+// routeAnswer is what the record mounts at a client-go route, and whether it
+// is held exact enough to describe the route. Only an exact match is, or a
+// loose one the record supports. A loose match accepts a literal segment of
+// ours where GitLab has a placeholder, which is evidence about a fixture value
+// in the inventory and would be a guess here: a client-go route is a template,
+// so its placeholders are already placeholders, and there is no fixture value
+// in one for a loose match to be evidence about. A literal the record declares
+// among the values that placeholder takes is the exception, since GitLab then
+// says itself that the route it mounts there is the one the literal reaches.
+func (index *operationIndex) routeAnswer(route sdkRoute) (operation, bool) {
+	answer, quality, literal := index.lookup(route.Method, route.Path)
+	if quality == matchLoose {
+		if valued, ok := index.valuedLiteral(route.Method, route.Path, literal); ok {
+			return valued, true
+		}
+	}
+	return answer, quality == matchExact
+}
+
+// searched lists an operation among the ones searched, once.
+func (d *describedResponses) searched(seen map[string]bool, name string) {
+	if seen[name] {
+		return
+	}
+	seen[name] = true
+	d.Operations = append(d.Operations, name)
 }
 
 // absorb adds what one searched response says: the component it named, when

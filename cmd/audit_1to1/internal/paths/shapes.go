@@ -634,6 +634,36 @@ func (index *operationIndex) lookup(method, path string) (operation, matchQualit
 	return operation{}, matchNone, ""
 }
 
+// valuedLiteral finds the route a loose match met when the literal segment
+// that needed a placeholder is one of the values the record declares that
+// placeholder takes: GET /groups/:id/integrations/datadog is
+// GET /groups/:id/integrations/:slug, whose slug the record lists datadog
+// among. It answers with that route's own operation rather than with the
+// union of its shape, and false when no route declares the literal a value of
+// the placeholder at its position.
+func (index *operationIndex) valuedLiteral(method, path, literal string) (operation, bool) {
+	route, ok := index.routes.Match(method, path)
+	if !ok || literal == "" {
+		return operation{}, false
+	}
+	requested := strings.Split(strings.Trim(path, "/"), "/")
+	for _, spelling := range apilive.ExpandOptional(apilive.NormalizePath(route.Path)) {
+		written := strings.Split(strings.Trim(spelling, "/"), "/")
+		if len(written) != len(requested) {
+			continue
+		}
+		for i, segment := range requested {
+			name, placeholder := strings.CutPrefix(written[i], ":")
+			if segment != literal || !placeholder || !slices.Contains(route.Params[name].Values, literal) {
+				continue
+			}
+			found, indexed := index.byPath[method+" "+spelling]
+			return found, indexed
+		}
+	}
+	return operation{}, false
+}
+
 // pathShape reduces a path to its segments with every placeholder collapsed, so
 // two spellings of the same endpoint meet.
 func pathShape(path string) string {

@@ -407,3 +407,77 @@ func TestTypeSite_StructsKey_NamesTheTypeWhereItIsDeclared(t *testing.T) {
 		})
 	}
 }
+
+// TestEntityJudge_AnEmbeddedType_IsJudgedWhereItIsEmbedded verifies the site
+// an embed gives the type it embeds (issue 2021). StateOutput is filled from
+// the approvals answer and only ever embedded in ConfigOutput, so before the
+// embed was a site it was held nowhere and every field it left out was
+// unjudged. It is held against the response ConfigOutput is held against,
+// with what ConfigOutput publishes as published, and a finding about it is
+// the finding about ConfigOutput, which is the type the grain compares: the
+// declaration on ConfigOutput answers user_can_approve for StateOutput too.
+func TestEntityJudge_AnEmbeddedType_IsJudgedWhereItIsEmbedded(t *testing.T) {
+	stubTypeGrainInputs(t, approvalPairing, nil, approvalRoutes)
+	declaredUnsurfaced = []sentDeclaration{{
+		Package: "internal/tools/mrapprovals", Type: "ConfigOutput", Entity: approvalEntity, Field: "user_can_approve",
+		Category: categoryReadForItsOwnUse, Reason: "the planted declaration",
+	}}
+	stubEntityJudgeInputs(t, map[string]response{
+		"GET /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approvals": approvalsAnswer,
+		"POST /api/v4/projects/{id}/merge_requests/{merge_request_iid}/approve":  approvalsAnswer,
+	}, []publishedType{
+		{Package: "internal/tools/mrapprovals", Name: "ConfigOutput", Fields: []string{"approved", "approved_by"}, Embeds: []string{"StateOutput"}},
+		{Package: "internal/tools/mrapprovals", Name: "StateOutput", Fields: []string{"approved"}, Inner: true},
+	})
+
+	judge, err := EntityJudge("")
+	if err != nil {
+		t.Fatalf("EntityJudge() error = %v", err)
+	}
+
+	cases := []struct {
+		name string
+		tag  string
+		want structs.EntityJudgment
+	}{
+		{name: "a field the embedding type publishes", tag: "approved_by", want: structs.EntityJudgment{Verdict: structs.EntityPublished}},
+		{name: "a field the response does not send", tag: "approvals_before_merge", want: structs.EntityJudgment{Verdict: structs.EntityNotSent}},
+		{
+			name: "a field the declaration on the embedding type answers", tag: "user_can_approve",
+			want: structs.EntityJudgment{Verdict: structs.EntityDeclared, Entity: approvalEntity, Category: categoryReadForItsOwnUse},
+		},
+		{name: "a field the response sends and nothing answers", tag: "user_has_approved", want: structs.EntityJudgment{Verdict: structs.EntitySent, Entity: approvalEntity}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := judge("mrapprovals", "StateOutput", testCase.tag); !reflect.DeepEqual(got, testCase.want) {
+				t.Errorf("judge() = %+v, want %+v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestEntityIndex_ASiteOfATypeDeclaredAsAShape_AnswersForTheShape verifies
+// the second name a site is indexed under. The structs scope names the type a
+// converter fills, which for a type declared as a shared shape is the shape:
+// a board list's label is boards.LabelOutput, declared as
+// toolutil.BoardLabelOutput, and the structs scope asks about the second. A
+// site skipped at the top carries its shapes as well, so the shape stays
+// unjudged while one of its names was held against nothing.
+func TestEntityIndex_ASiteOfATypeDeclaredAsAShape_AnswersForTheShape(t *testing.T) {
+	held := typeSite{
+		Package: "internal/tools/boards", Type: "LabelOutput", Shapes: []string{"toolutil.BoardLabelOutput"},
+		Sent: map[string]bool{"color": true}, Published: map[string]bool{"color": true},
+	}
+	skipped := typeSite{Package: "internal/tools/groupboards", Type: "LabelOutput", Skipped: true, Shapes: []string{"toolutil.BoardLabelOutput"}}
+
+	if got := newEntityIndex(typeSites{held}, nil).judge("toolutil", "BoardLabelOutput", "color"); got.Verdict != structs.EntityPublished {
+		t.Errorf("judge() through the shape = %+v, want published", got)
+	}
+	if got := newEntityIndex(typeSites{held}, nil).judge("boards", "LabelOutput", "id"); got.Verdict != structs.EntityNotSent {
+		t.Errorf("judge() under the type's own name = %+v, want not sent", got)
+	}
+	if got := newEntityIndex(typeSites{held, skipped}, nil).judge("toolutil", "BoardLabelOutput", "id"); got.Verdict != structs.EntityUnjudged {
+		t.Errorf("judge() with a skipped site of the shape = %+v, want unjudged", got)
+	}
+}

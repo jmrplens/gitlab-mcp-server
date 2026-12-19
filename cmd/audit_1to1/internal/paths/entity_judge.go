@@ -46,6 +46,18 @@ type typeSite struct {
 	// nothing sent or published, and says only that what the type's own routes
 	// send was never asked.
 	Skipped bool
+	// Shapes names the shared shapes the type is declared as or from (see
+	// [publishedType.Shapes]). The structs scope names the type the converter
+	// fills, which for a type declared as a shape is the shape, so the site is
+	// indexed under each of those names too: a board list's label is
+	// boards.LabelOutput, declared as toolutil.BoardLabelOutput, and the
+	// structs scope asks about the second.
+	Shapes []string
+	// Via names, for a site of an embedded type, the type compared that embeds
+	// it, which is what the findings about the site name: the embedded type
+	// publishes nothing of its own to a caller, and what the embedding type
+	// publishes, the embedded type's fields among it, is Published.
+	Via string
 }
 
 // typeSites is every site of a run, in the order the type grain met them.
@@ -56,18 +68,34 @@ type typeSites []typeSite
 // alone: the nested site usually renders the smaller entity, and a field the
 // type's own route sends would come back not sent and leave the list.
 func (s *typeSites) skip(candidate publishedType) {
-	*s = append(*s, typeSite{Package: candidate.Package, Type: candidate.Name, Skipped: true})
+	*s = append(*s, typeSite{Package: candidate.Package, Type: candidate.Name, Skipped: true, Shapes: candidate.Shapes})
 }
 
-// record adds the sites one compared type was held at: its own response, and
-// the object under each property the record describes one for, which is the
-// set [unpublishedNested] compares and no other.
+// record adds the sites one compared type was held at: its own response, the
+// same response for every type it embeds, and the object under each property
+// the record describes one for, which is the set [unpublishedNested] compares
+// and no other.
+//
+// An embedded type is held where it is embedded, since that is the response
+// its converter fills it for: mrapprovals.EnterpriseApprovalState is filled
+// from an approvals answer and only ever embedded in the two outputs built
+// from one, so it had no site of its own and every field of
+// MergeRequestApprovals it leaves out stayed unjudged, the four the outputs
+// embedding it publish beside it among them.
 func (s *typeSites) record(candidate publishedType, described describedResponses) {
+	published := fieldSet(candidate.Fields)
 	*s = append(*s, typeSite{
 		Package: candidate.Package, Type: candidate.Name,
-		Sent: described.Known, Published: fieldSet(candidate.Fields),
-		EntityOf: described.EntityOf, Dropped: described.Dropped,
+		Sent: described.Known, Published: published,
+		EntityOf: described.EntityOf, Dropped: described.Dropped, Shapes: candidate.Shapes,
 	})
+	for _, embedded := range candidate.Embeds {
+		*s = append(*s, typeSite{
+			Package: candidate.Package, Type: embedded,
+			Sent: described.Known, Published: published,
+			EntityOf: described.EntityOf, Dropped: described.Dropped, Via: candidate.Name,
+		})
+	}
 	for _, tag := range sortedKeys(candidate.Nested) {
 		sent := described.Nested[tag]
 		if len(sent) == 0 {
@@ -77,7 +105,7 @@ func (s *typeSites) record(candidate publishedType, described describedResponses
 		*s = append(*s, typeSite{
 			Package: candidate.Package, Type: child.Name, Under: tag,
 			Sent: sent, Published: fieldSet(child.Fields),
-			EntityOf: described.NestedEntityOf[tag], Dropped: described.Dropped,
+			EntityOf: described.NestedEntityOf[tag], Dropped: described.Dropped, Shapes: child.Shapes,
 		})
 	}
 }
@@ -120,13 +148,29 @@ type findingKey struct {
 	pkg, mcpType, under, field, entity string
 }
 
-// newEntityIndex indexes the sites by the type the structs scope names and the
+// findingKey names the type-grain finding a site gives a field, which for a
+// site of an embedded type is the finding about the type embedding it: the
+// grain compares that type, and its findings name it.
+func (site typeSite) findingKey(tag string) findingKey {
+	compared := site.Type
+	if site.Via != "" {
+		compared = site.Via
+	}
+	return findingKey{site.Package, compared, site.Under, tag, site.EntityOf[tag]}
+}
+
+// newEntityIndex indexes the sites by the type the structs scope names, and by
+// every shared shape the type is declared as or from, and the
 // findings by the site, field and entity they are about.
 func newEntityIndex(sites typeSites, findings []UnsurfacedField) entityIndex {
 	index := entityIndex{sites: map[[2]string][]typeSite{}, findings: map[findingKey]UnsurfacedField{}}
 	for _, site := range sites {
 		key := site.structsKey()
 		index.sites[key] = append(index.sites[key], site)
+		for _, shape := range site.Shapes {
+			pkg, name, _ := strings.Cut(shape, ".")
+			index.sites[[2]string{pkg, name}] = append(index.sites[[2]string{pkg, name}], site)
+		}
 	}
 	for _, finding := range findings {
 		index.findings[findingKey{finding.Package, finding.Type, finding.Under, finding.Field, finding.Entity}] = finding
@@ -171,7 +215,7 @@ func (index entityIndex) judge(pkg, mcpType, tag string) structs.EntityJudgment 
 			best = stronger(best, structs.EntityJudgment{Verdict: structs.EntityPublished})
 			continue
 		}
-		finding := index.findings[findingKey{site.Package, site.Type, site.Under, tag, site.EntityOf[tag]}]
+		finding := index.findings[site.findingKey(tag)]
 		if finding.declared() {
 			best = stronger(best, structs.EntityJudgment{Verdict: structs.EntityDeclared, Entity: finding.Entity, Category: finding.Category})
 			continue
