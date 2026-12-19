@@ -218,9 +218,10 @@ func TestExecRunner_OutputHeldOpenPastTheGrace_KeepsTheProgramsStatus(t *testing
 		t.Skip("no sh on this host")
 	}
 	var stdout, stderr bytes.Buffer
+	t.Cleanup(func() { endLeftChild(t, &stdout) })
 	status, err := execRunner{}.run(context.Background(), command{
-		name: "sh", args: []string{"-c", "sleep 2 & exit 0"},
-		stdout: &stdout, stderr: &stderr, grace: 100 * time.Millisecond,
+		name: "sh", args: []string{"-c", "sleep 20 & echo ready $!; exit 0"},
+		stdout: &stdout, stderr: &stderr, grace: 500 * time.Millisecond,
 	})
 	if status != 0 || err != nil {
 		t.Fatalf("run = (%d, %v), want (0, nil)", status, err)
@@ -231,23 +232,47 @@ func TestExecRunner_OutputHeldOpenPastTheGrace_KeepsTheProgramsStatus(t *testing
 }
 
 // TestExecRunner_KilledWithAChildLeft_IsNotHeldByIt holds a program with no
-// grace that is killed at its deadline to ending there, when a process it
-// started lives on with its output open: the docker CLI runs compose as one,
-// and a deadline that waited for it would be none.
+// grace that is killed when its context ends to ending there, when a process
+// it started lives on with its output open: the docker CLI runs compose as
+// one, and a deadline that waited for it would be none. The context ends once
+// the program has named that process, so the test can always end it.
 func TestExecRunner_KilledWithAChildLeft_IsNotHeldByIt(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh on this host")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var stdout bytes.Buffer
+	t.Cleanup(func() { endLeftChild(t, &stdout) })
 	start := time.Now()
-	status, err := execRunner{}.run(ctx, command{name: "sh", args: []string{"-c", "sleep 20; echo late"}, stdout: &stdout})
+	status, err := execRunner{}.run(ctx, command{
+		name: "sh", args: []string{"-c", "sleep 20 & echo ready $!; wait; echo late"},
+		stdout: io.MultiWriter(&stdout, &cancelOnReady{cancel: cancel}),
+	})
 	if status == 0 || err != nil {
 		t.Fatalf("run = (%d, %v), want a failing status and no error", status, err)
 	}
 	if took := time.Since(start); took > heldOutputDelay+10*time.Second {
-		t.Fatalf("a program killed after 200ms held the run for %v", took)
+		t.Fatalf("a program killed once it was ready held the run for %v", took)
+	}
+}
+
+// endLeftChild kills the one process a test's shell left running, which the
+// shell named as "ready <pid>" on its standard output, and fails the test
+// when it cannot: a child that outlived the test would hold the host's
+// processes for as long as it sleeps. The kill is a shell's as well, since
+// the number is one that shell gave.
+func endLeftChild(t *testing.T, stdout *bytes.Buffer) {
+	t.Helper()
+	_, rest, _ := strings.Cut(stdout.String(), "ready ")
+	pid, _, _ := strings.Cut(rest, "\n")
+	if !digits.MatchString(pid) {
+		t.Errorf("the shell named no child to end: %q", stdout.String())
+		return
+	}
+	// Not the test's context, which has ended by the time a cleanup runs.
+	if out, err := exec.CommandContext(context.Background(), "sh", "-c", "kill -9 "+pid).CombinedOutput(); err != nil { // #nosec G204 -- digits alone, printed by this test's own shell.
+		t.Errorf("the child %s the shell left could not be ended: %v: %s", pid, err, out)
 	}
 }
 

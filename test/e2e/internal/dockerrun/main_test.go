@@ -355,6 +355,7 @@ func TestRun_FailingPasses_DecideTheStatusAndDropTheStamps(t *testing.T) {
 		{name: "gate could not judge", gate: 2, want: 2, wantFinalPassEvent: true},
 		{name: "unready before the final pass", gate: 1, want: 1, finalPassUnready: true},
 		{name: "passed with half a stamp", stampStatus: 1, want: 0, wantFinalPassEvent: true},
+		{name: "passed with half a stamp that stays", stampStatus: 1, stampHeld: true, want: 0, wantFinalPassEvent: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -364,12 +365,13 @@ func TestRun_FailingPasses_DecideTheStatusAndDropTheStamps(t *testing.T) {
 }
 
 // passesCase is one complete run: what its tests, its skip gate and its stamp
-// answer, whether GitLab is gone by the final pass, and what the run makes of
-// them.
+// answer, whether what the stamp wrote cannot be removed, whether GitLab is
+// gone by the final pass, and what the run makes of them.
 type passesCase struct {
 	name               string
 	tests, gate, want  int
 	stampStatus        int
+	stampHeld          bool
 	stamped            bool
 	finalPassUnready   bool
 	wantFinalPassEvent bool
@@ -389,7 +391,12 @@ func (tc passesCase) hold(t *testing.T) {
 	to.runner.answer = func(c command) fakeAnswer {
 		a := fakes.answer(c)
 		if c.name == "go" && c.args[0] == "run" {
-			writeFile(t, c.args[len(c.args)-1], "stamp\n")
+			pending := c.args[len(c.args)-1]
+			if tc.stampHeld {
+				holdPath(t, pending)
+			} else {
+				writeFile(t, pending, "stamp\n")
+			}
 			a.status = tc.stampStatus
 		}
 		return a
