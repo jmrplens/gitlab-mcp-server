@@ -111,6 +111,7 @@ PLATFORM_TAGS=(
   win_amd64
   win_arm64
 )
+# never empty: one wheel for each of the six tags above
 WHEELS=()
 for tag in "${PLATFORM_TAGS[@]}"; do
   WHEELS+=("$WHEELHOUSE/$DIST-$VERSION-py3-none-$tag.whl")
@@ -205,8 +206,10 @@ if [ "$ASSEMBLE" = 1 ]; then
   fi
   TOOL="$(cd "$(dirname "$RELEASE_PACKAGES")" && pwd)/$(basename "$RELEASE_PACKAGES")"
   BINARIES_ABS="$(cd "$BINARIES" && pwd)"
-  (cd "$ROOT" && "$TOOL" pypi --binaries "$BINARIES_ABS" --version "$VERSION" --out "$WHEELHOUSE")
-  (cd "$ROOT" && "$TOOL" validate-pypi --wheels "$WHEELHOUSE" --version "$VERSION")
+  # || exit, since set -e in bash before 4.0 does not stop at a subshell that
+  # fails, and wheels that did not validate would be uploaded.
+  (cd "$ROOT" && "$TOOL" pypi --binaries "$BINARIES_ABS" --version "$VERSION" --out "$WHEELHOUSE") || exit
+  (cd "$ROOT" && "$TOOL" validate-pypi --wheels "$WHEELHOUSE" --version "$VERSION") || exit
 fi
 assert_wheelhouse
 

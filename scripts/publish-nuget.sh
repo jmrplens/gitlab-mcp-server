@@ -65,6 +65,7 @@ if ! command -v dotnet >/dev/null 2>&1; then
 fi
 
 # The seven packages, runtime packages first and the pointer last.
+# never empty: the pointer package is added whatever RIDS holds
 packages=()
 for rid in "${RIDS[@]}"; do
   packages+=("$OUT/$PKG_ID.$rid.$VERSION.nupkg")
@@ -102,8 +103,10 @@ if [ "$ASSEMBLE" -eq 1 ]; then
   TOOL="$(cd "$(dirname "$RELEASE_PACKAGES")" && pwd)/$(basename "$RELEASE_PACKAGES")"
   BINARIES_ABS="$(cd "$BINARIES_DIR" && pwd)"
   OUT_ABS="$(mkdir -p "$OUT" && cd "$OUT" && pwd)"
-  (cd "$ROOT" && "$TOOL" nuget --binaries "$BINARIES_ABS" --version "$VERSION" --out "$OUT_ABS")
-  (cd "$ROOT" && "$TOOL" validate-nuget --packages "$OUT_ABS" --version "$VERSION")
+  # || exit, since set -e in bash before 4.0 does not stop at a subshell that
+  # fails, and packages that did not validate would be pushed.
+  (cd "$ROOT" && "$TOOL" nuget --binaries "$BINARIES_ABS" --version "$VERSION" --out "$OUT_ABS") || exit
+  (cd "$ROOT" && "$TOOL" validate-nuget --packages "$OUT_ABS" --version "$VERSION") || exit
 else
   echo "Publishing the NuGet distribution already assembled in $OUT"
   assert_assembled

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
+//go:build unix
 
 // smoke_test_image_sh_test.go tests scripts/smoke-test-image.sh against a
 // stand-in docker.

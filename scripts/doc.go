@@ -14,6 +14,8 @@
 // item 15 of issue 1114, case for case:
 //
 //   - install_sh_test.go: scripts/install.sh, the curl | sh installer;
+//   - install_ps1_test.go: scripts/install.ps1, the Windows installer, which
+//     had no behavioral test before issue 2040;
 //   - fetch_release_assets_sh_test.go: scripts/fetch-release-assets.sh;
 //   - publish_npm_sh_test.go, publish_nuget_sh_test.go and
 //     publish_pypi_sh_test.go: the three registry wrappers;
@@ -25,19 +27,31 @@
 //     the Claude Desktop bundle;
 //   - npm_launcher_test.go: npm/gitlab-mcp-server/cli.js, the npm launcher,
 //     whose suite cannot be named after the file as the others are, since
-//     Go reads a name ending in _js_test.go as built for GOOS=js alone
-//     (TestHarness_EveryTestFile_IsBuiltOnLinux fails on any such name).
+//     Go reads a name ending in _js_test.go as built for GOOS=js alone.
 //
-// Every test file is built on Linux alone: the shells, coreutils and tools
-// the programs drive are what an ubuntu runner carries, and CI runs this
-// package in the supply-chain job, which runs on one. A tool a case needs
-// that the machine lacks skips the case, except where CI is set, as GitHub
-// sets it on every step, where it fails it instead, so a runner image that
-// drops one turns the job red rather than leaving those cases unrun.
+// Each test file is built on the operating systems its program runs on, and
+// harness_test.go declares them: the installer and the npm launcher on every
+// system they ship for, the bash scripts on Linux and macOS (bash 3.2 and
+// the BSD tools there), and the bundle's Linux launcher and the Playwright
+// script on Linux alone. TestHarness_EveryTestFile_IsBuiltOnTheSystemsItDeclares
+// holds every file's build constraint and name to its declaration, on each
+// system and architecture, and TestHarness_SuitesThisSystemLeavesOut_SayWhy
+// skips once for each suite the running system does not build, with the
+// reason, so go test ./scripts/ never reports "no test files" in silence.
+// A tool a case needs that the machine lacks skips the case, except where CI
+// is set, as GitHub sets it on every step, where it fails it instead, so a
+// runner image that drops one turns the job red rather than leaving those
+// cases unrun.
+//
+// bash32_test.go reads the text of every shell script of the repository
+// instead of running one, for the two spellings bash 3.2 stops at and a later
+// bash accepts, so a script that breaks on macOS fails on Linux as well.
 //
 // Where a stand-in has to record what it was handed (its arguments, its
 // environment, what it read on its standard input) or keep state between
 // calls, it is this package's test binary itself: TestMain runs the role a
 // small /bin/sh wrapper names instead of the tests, so no stand-in needs an
-// interpreter the machine may not have.
+// interpreter the machine may not have. On Windows, where nothing runs that
+// wrapper, the stand-in is a copy of the test binary under the tool's own
+// name with a file beside it naming the role.
 package scripts

@@ -78,7 +78,9 @@ for pair in "$@"; do
     continue
   fi
 
-  if ! printf '%s' "$output" | grep -q "^gitlab-mcp-server ${VERSION}\b"; then
+  # A version followed by anything but a word character, written out
+  # because \b is a GNU extension BSD grep does not read the same way.
+  if ! printf '%s' "$output" | grep -Eq "^gitlab-mcp-server ${VERSION}([^[:alnum:]_]|\$)"; then
     echo "FAIL: ${image} (${platform}) started but printed:" >&2
     printf '%s\n' "$output" >&2
     echo "      expected a line beginning 'gitlab-mcp-server ${VERSION}'" >&2

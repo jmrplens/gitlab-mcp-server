@@ -1,11 +1,14 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-//go:build linux
+//go:build unix
 
 // fetch_release_assets_sh_test.go tests how scripts/fetch-release-assets.sh
 // fetches and verifies the release's assets, the Claude Desktop bundles
-// above all.
+// above all. The release jobs run it on ubuntu and a contributor runs it
+// through make check-reproducible, on Linux or macOS, so it runs on both
+// here: with bash 3.2 and BSD tools on macOS, and shasum where sha256sum is
+// missing.
 //
 // A release publishes one bundle per operating system
 // (gitlab-mcp-server-darwin.mcpb, -windows.mcpb and -linux.mcpb) beside the
@@ -155,9 +158,10 @@ func fetchSum(body, name string) string {
 // newFetchTree writes a release whose every asset verifies.
 func newFetchTree(t *testing.T) *fetchTree {
 	t.Helper()
-	for _, tool := range []string{"bash", "sha256sum", "tar", "jq"} {
+	for _, tool := range []string{"bash", "tar", "jq"} {
 		requireTool(t, tool)
 	}
+	requireSHA256(t)
 	work := t.TempDir()
 	tree := &fetchTree{
 		work:    work,
