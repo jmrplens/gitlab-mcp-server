@@ -38,10 +38,11 @@
 // system and architecture, and TestHarness_SuitesThisSystemLeavesOut_SayWhy
 // skips once for each suite the running system does not build, with the
 // reason, so go test ./scripts/ never reports "no test files" in silence.
-// A tool a case needs that the machine lacks skips the case, except where CI
-// is set, as GitHub sets it on every step, where it fails it instead, so a
-// runner image that drops one turns the job red rather than leaving those
-// cases unrun.
+// CI runs the package on Linux in the supply-chain job and on macOS and
+// Windows in the contributor tooling job. A tool a case needs that the
+// machine lacks skips the case, except where CI is set, as GitHub sets it on
+// every step, where it fails it instead, so a runner image that drops one
+// turns the job red rather than leaving those cases unrun.
 //
 // bash32_test.go reads the text of every shell script of the repository
 // instead of running one, for the two spellings bash 3.2 stops at and a later
