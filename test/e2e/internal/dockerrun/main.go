@@ -392,7 +392,8 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	}()
 
 	// An interrupt ends this one, unlike the teardown's: the teardown follows
-	// it, and takes down whatever it left.
+	// it, and takes down whatever it left, unless E2E_KEEP_STACK=true has the
+	// teardown leave the stack as it finds it.
 	fmt.Fprintln(o.stdout, "=== Cleaning up previous containers (if any) ===")
 	o.composeDown(ctx, cfg, false)
 

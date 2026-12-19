@@ -300,6 +300,22 @@ func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 	}
 }
 
+// TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing holds a refresh
+// whose context has ended to saying it was interrupted: docker's failure then
+// says nothing about the image, which may well be there.
+func TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing(t *testing.T) {
+	to := newTestOrchestrator(t, func(command) fakeAnswer { return fakeAnswer{status: 1} })
+	interrupted, cancel := context.WithCancel(context.Background())
+	cancel()
+	to.refreshImage(interrupted, ceReference)
+	if to.out.Len() != 0 {
+		t.Errorf("stdout = %q, want nothing", to.out)
+	}
+	if want := "WARN: " + ceReference + ": interrupted (context canceled) before docker could say whether there is a local image\n"; to.errOut.String() != want {
+		t.Errorf("stderr = %q, want %q", to.errOut, want)
+	}
+}
+
 // assertOutput checks that every stdout line was printed and that stderr
 // holds the text given, or nothing when none is given.
 func assertOutput(t *testing.T, to *testOrchestrator, stdout []string, stderr string) {

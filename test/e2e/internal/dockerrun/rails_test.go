@@ -104,3 +104,28 @@ func TestBootstrapRootToken_NoDocker_MintsNothing(t *testing.T) {
 		t.Fatalf("bootstrapRootToken without docker = %q after %d calls", got, len(to.runner.calls))
 	}
 }
+
+// TestBootstrapRootToken_BothStreams_ReadsTheTokenFromStdoutAlone holds the
+// minted token to the one the snippet printed: a line of the same shape on
+// standard error, where Rails writes its warnings, is never taken for it.
+func TestBootstrapRootToken_BothStreams_ReadsTheTokenFromStdoutAlone(t *testing.T) {
+	cases := []struct {
+		name, stdout, stderr, want string
+	}{
+		{name: "one on each", stdout: "E2E_ROOT_TOKEN=glpat-root\n", stderr: "E2E_ROOT_TOKEN=not-the-token\n", want: "glpat-root"},
+		{name: "on stderr only", stderr: "E2E_ROOT_TOKEN=not-the-token\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, func(c command) fakeAnswer {
+				if strings.Contains(commandLine(c), "gitlab-rails runner") {
+					return fakeAnswer{stdout: tc.stdout, stderr: tc.stderr}
+				}
+				return fakeAnswer{stdout: "abc\n"}
+			})
+			if got := to.bootstrapRootToken(context.Background(), to.testConfig(t), "x"); got != tc.want {
+				t.Fatalf("bootstrapRootToken = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

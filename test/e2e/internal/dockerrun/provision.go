@@ -606,14 +606,15 @@ func (p *provisioning) writeEnvFile() error {
 	return writePrivateFile(p.envFile, strings.Join(lines, "\n")+"\n")
 }
 
-// appendEnv adds lines to the env file, warning when it cannot.
+// appendEnv adds lines to the env file provisioning wrote, warning when it
+// cannot. It replaces the file with a longer one rather than writing to its
+// end, so an append that fails leaves the file as it was: a line of it that
+// stayed would name a seed the caller, told of the failure, takes back.
 func (o *orchestrator) appendEnv(lines ...string) bool {
-	file, err := os.OpenFile(o.envDockerFile(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) // #nosec G304 -- the run's own env file.
+	path := o.envDockerFile()
+	content, err := os.ReadFile(path) // #nosec G304 -- the run's own env file.
 	if err == nil {
-		_, err = file.WriteString(strings.Join(lines, "\n") + "\n")
-		if closeErr := file.Close(); err == nil {
-			err = closeErr
-		}
+		err = writePrivateFile(path, string(content)+strings.Join(lines, "\n")+"\n")
 	}
 	if err != nil {
 		fmt.Fprintf(o.stderr, "WARN: could not write %s: %v\n", envDockerDisplay, err)

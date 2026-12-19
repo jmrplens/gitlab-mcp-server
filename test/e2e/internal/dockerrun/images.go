@@ -117,6 +117,10 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string) {
 		return
 	}
 	localID, ok := o.inspect(ctx, "{{.Id}}", reference)
+	if !ok && ctx.Err() != nil {
+		fmt.Fprintf(o.stderr, "WARN: %s: interrupted (%v) before docker could say whether there is a local image\n", reference, ctx.Err())
+		return
+	}
 	if !ok {
 		fmt.Fprintf(o.stdout, "    %s: no local image; compose pulls it\n", reference)
 		return

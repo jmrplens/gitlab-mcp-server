@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -323,6 +325,49 @@ func TestWriteEnvFile_FileOthersCouldRead_IsTheOwnersAlone(t *testing.T) {
 	}
 	content, _ := os.ReadFile(path)
 	assertLines(t, string(content), []string{"GITLAB_TOKEN=glpat-new\n"}, []string{"old"})
+}
+
+// appendRootVariable names the root of the orchestrator the test below runs
+// again in a child process, where the size of every file it writes is
+// limited.
+const appendRootVariable = "DOCKERRUN_TEST_APPEND_ROOT"
+
+// TestAppendEnv_WriteCutShort_LeavesTheFileAsItWas holds an append that fails
+// part way to leaving the env file as it was, with nothing beside it: a
+// complete line it left would name a seed whose caller has already been told
+// the append failed, and has taken the seed back. The write is cut short by
+// the file size limit of a child process, after the first line and inside
+// the second.
+func TestAppendEnv_WriteCutShort_LeavesTheFileAsItWas(t *testing.T) {
+	if root := os.Getenv(appendRootVariable); root != "" {
+		to := newTestOrchestrator(t, nil)
+		to.root = root
+		if to.appendEnv("E2E_DB_MIGRATION_VERSION=20261201000000", "E2E_LONG="+strings.Repeat("x", 8<<20)) {
+			t.Fatal("appendEnv reported a write cut short as done")
+		}
+		assertLines(t, to.errOut.String(), []string{"WARN: could not write " + envDockerDisplay + ": "}, nil)
+		return
+	}
+	if _, err := exec.LookPath("sh"); err != nil || os.PathSeparator != '/' {
+		t.Skip("no file size limit to set on this host")
+	}
+	to := newTestOrchestrator(t, nil)
+	path := to.envDockerFile()
+	writeFile(t, path, "E2E_MODE=docker\n")
+	// 2 or 4 MiB, as the shell counts a block: short of the second line, and
+	// past the coverage data a test binary built with -cover writes as it
+	// ends, which the limit holds as well.
+	child := exec.CommandContext(t.Context(), "sh", "-c", `ulimit -f 4096 && exec "$0" "$@"`, os.Args[0], "-test.run=^"+t.Name()+"$") // #nosec G204,G702 -- this test binary.
+	child.Env = append(os.Environ(), appendRootVariable+"="+to.root)
+	if out, err := child.CombinedOutput(); err != nil {
+		t.Errorf("the append under a file size limit: %v\n%s", err, out)
+	}
+	if content, _ := os.ReadFile(path); string(content) != "E2E_MODE=docker\n" {
+		t.Errorf("the env file holds %d bytes, beginning %.80q, want it as it was", len(content), content)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
+		t.Errorf("the env file's directory holds %v, want the file alone", entries)
+	}
 }
 
 // TestSeedMigrations_VersionNobodyLearns_PutsTheRowBack holds the migration
