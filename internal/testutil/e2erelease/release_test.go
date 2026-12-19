@@ -57,7 +57,7 @@ func TestDecide_EveryEdge_TakesTheVerdictTheIssueNames(t *testing.T) {
 		{name: "the previous minor's prerelease", version: "19.3.0-pre", table: recordedTable(), want: Older},
 		{name: "an older major with a higher minor", version: "18.11.5", table: recordedTable(), want: Older},
 		{name: "no version", version: "", table: recordedTable(), want: Unreadable},
-		{name: "the script's unknown", version: "unknown", table: recordedTable(), want: Unreadable},
+		{name: "the orchestrator's unknown", version: "unknown", table: recordedTable(), want: Unreadable},
 		{name: "a major alone", version: "19", table: recordedTable(), want: Unreadable},
 		{name: "a leading v", version: "v19.4.1", table: recordedTable(), want: Unreadable},
 		{name: "a minor that is no number", version: "19.x.1", table: recordedTable(), want: Unreadable},
@@ -108,7 +108,7 @@ func TestDecide_AgreesWithTheServersJudgement(t *testing.T) {
 		{name: "a minor with a leading zero", version: "19.04.1"},
 		{name: "a major with a leading zero", version: "019.4.1"},
 		{name: "a prerelease minor with a leading zero", version: "19.05.0-pre"},
-		{name: "the script's unknown", version: "unknown"},
+		{name: "the orchestrator's unknown", version: "unknown"},
 		{name: "no version", version: ""},
 	}
 	for _, tc := range cases {

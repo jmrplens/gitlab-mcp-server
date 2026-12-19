@@ -44,7 +44,7 @@ func EachSurface(e *Env, fn func(*Env, Surface)) {
 // The reason is required rather than optional: a scenario that runs on one
 // surface is a hole in the other two, and the coverage report should be able
 // to say whether the hole is deliberate. The usual cause is a fixture that
-// cannot be multiplied, such as a seed the setup script creates exactly once.
+// cannot be multiplied, such as a seed the orchestrator creates exactly once.
 func OnSurfaces(e *Env, reason string, surfaces []Surface, fn func(*Env, Surface)) {
 	e.T.Helper()
 

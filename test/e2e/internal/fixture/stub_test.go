@@ -1557,7 +1557,7 @@ func runRefusedPin(t *testing.T) {
 	PinFeature(e, "e2e_fatal_pin", true)
 }
 
-// runUnreadableSeed reads a user seed the setup script wrote as something
+// runUnreadableSeed reads a user seed the orchestrator wrote as something
 // other than a number.
 func runUnreadableSeed(t *testing.T) {
 	t.Helper()

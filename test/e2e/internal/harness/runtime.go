@@ -348,8 +348,8 @@ func guardMessage(facts runtimeFacts, req Requirement, pkg string) string {
 // are in, and "" is returned.
 //
 // The rule is internal/testutil/e2erelease's, the one cmd/audit_e2e_coverage
-// -check-release answers run-docker-e2e.sh with before go test starts, so a
-// Docker run stops before the suite and a self-hosted run stops here, both
+// -check-release answers the Docker orchestrator with before go test starts,
+// so a Docker run stops before the suite and a self-hosted run stops here, both
 // with the same words. It runs before the runtime guard and before anything
 // is prepared, since a run that stops should change nothing on the instance.
 func checkRelease(version string) string {

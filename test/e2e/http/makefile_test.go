@@ -27,22 +27,24 @@ import (
 
 // The stand-ins these tests put in place of the tools a recipe starts. Each
 // one that records writes what it was handed into $FAKE_STATE/ran: the path
-// it was started by, the GOTESTSUM it was handed, or the GOBIN it would
-// install into. standInRecordsArgs appends its arguments to $FAKE_STATE/args
-// instead, one a line and a blank line after each call, so a path the shell
-// split reads as two lines.
+// it was started by, or the GOBIN it would install into. standInGo stands for
+// go itself: go run, the way the Docker targets start the e2e orchestrator,
+// records the GOTESTSUM it was handed, which the orchestrator runs the suite
+// with, and any other go command the GOBIN it would install into.
+// standInRecordsArgs appends its arguments to $FAKE_STATE/args instead, one a
+// line and a blank line after each call, so a path the shell split reads as
+// two lines.
 const (
-	standInRecordsItself    = "#!/bin/sh\nprintf '%s\\n' \"$0\" > \"$FAKE_STATE/ran\"\n"
-	standInRecordsGotestsum = "#!/bin/sh\nprintf '%s\\n' \"$GOTESTSUM\" > \"$FAKE_STATE/ran\"\n"
-	standInRecordsGOBIN     = "#!/bin/sh\nprintf '%s\\n' \"$GOBIN\" > \"$FAKE_STATE/ran\"\n"
-	standInRecordsArgs      = "#!/bin/sh\nprintf '%s\\n' \"$@\" '' >> \"$FAKE_STATE/args\"\n"
+	standInRecordsItself = "#!/bin/sh\nprintf '%s\\n' \"$0\" > \"$FAKE_STATE/ran\"\n"
+	standInGo            = "#!/bin/sh\nif [ \"$1\" = run ]; then\n\tprintf '%s\\n' \"$GOTESTSUM\" > \"$FAKE_STATE/ran\"\nelse\n\tprintf '%s\\n' \"$GOBIN\" > \"$FAKE_STATE/ran\"\nfi\n"
+	standInRecordsArgs   = "#!/bin/sh\nprintf '%s\\n' \"$@\" '' >> \"$FAKE_STATE/args\"\n"
 )
 
 // TestMakeRunTargets_ToolUnderAPathWithASpace_RunAsOnePath runs each target
 // that runs gotestsum, pkgsite or the MCP Registry publisher, or hands one on
-// to a script, in a checkout whose path holds a space, with the tool under a
-// folder whose path holds one too, and holds the target to running the tool,
-// or handing it on, as one path.
+// to the e2e orchestrator, in a checkout whose path holds a space, with the
+// tool under a folder whose path holds one too, and holds the target to
+// running the tool, or handing it on, as one path.
 //
 // The tool's path is the environment's: gotestsum's comes from the PATH,
 // GOBIN or GOPATH, pkgsite's from the PATH or GOPATH, and the publisher's
@@ -61,8 +63,7 @@ func TestMakeRunTargets_ToolUnderAPathWithASpace_RunAsOnePath(t *testing.T) {
 	pkgsite := filepath.Join(tools, "pkgsite")
 	writeStandIn(t, gotestsum, standInRecordsItself)
 	writeStandIn(t, pkgsite, standInRecordsItself)
-	writeStandIn(t, filepath.Join(tools, "go"), standInRecordsGOBIN)
-	writeStandIn(t, filepath.Join(checkout, "test", "e2e", "scripts", "run-docker-e2e.sh"), standInRecordsGotestsum)
+	writeStandIn(t, filepath.Join(tools, "go"), standInGo)
 
 	// The publisher sits under HOME, in a folder named after the version the
 	// Makefile pins: one home holds it and the other does not, so the second

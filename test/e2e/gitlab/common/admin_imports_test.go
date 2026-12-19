@@ -51,7 +51,7 @@ const (
 	settingBitbucketRepoPath = "BITBUCKET_REPO_PATH"
 )
 
-// The Bitbucket Server credential keys, as setup-bitbucket.sh writes them.
+// The Bitbucket Server credential keys, as the Docker orchestrator writes them.
 const (
 	settingBitbucketServerUsername = "BITBUCKET_SERVER_USERNAME"
 	settingBitbucketServerToken    = "BITBUCKET_SERVER_TOKEN"

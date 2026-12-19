@@ -4,7 +4,7 @@
 //go:build e2e
 
 // seeds_test.go pins the variable name a consumer slot reads its seed from,
-// which has to agree with what setup-gitlab.sh writes.
+// which has to agree with what the Docker orchestrator writes.
 
 package fixture
 
@@ -38,7 +38,7 @@ func skippedBy(t *testing.T, settings map[string]string, read func(e *harness.En
 }
 
 // TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface checks the
-// seed readers over a run whose setup script wrote the slots: each answers
+// seed readers over a run whose orchestrator wrote the slots: each answers
 // the value of the detached package's slot on the surface asked for.
 func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing.T) {
 	surface := harness.SurfaceMeta
@@ -77,7 +77,7 @@ func TestSeedReaders_Provisioned_AnswerTheSlotOfThisPackageAndSurface(t *testing
 }
 
 // TestSeedReaders_Unprovisioned_SkipTheTestThatAsked checks that each reader
-// skips its test on a run whose setup script wrote nothing, rather than
+// skips its test on a run whose orchestrator wrote nothing, rather than
 // handing back an empty value a case would act on.
 func TestSeedReaders_Unprovisioned_SkipTheTestThatAsked(t *testing.T) {
 	cases := []struct {
@@ -101,7 +101,7 @@ func TestSeedReaders_Unprovisioned_SkipTheTestThatAsked(t *testing.T) {
 }
 
 // TestSeedKey_Slots_SpellTheShellSuffix checks that the key for a package
-// and surface is what the script's seed_slot_suffix produces for the slot
+// and surface is what the orchestrator's seedSlotSuffix produces for the slot
 // "package:surface": upper case, separators to underscores.
 func TestSeedKey_Slots_SpellTheShellSuffix(t *testing.T) {
 	cases := []struct {

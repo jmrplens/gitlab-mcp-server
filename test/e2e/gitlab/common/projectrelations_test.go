@@ -8,10 +8,11 @@
 // bucket and from a Git repository.
 //
 // The relations export is direct transfer's, which the Docker stack enables
-// (bulk_import_enabled in setup-gitlab.sh), so it is driven to a finished
-// relation and its archive. A relation import reads a project export, which
-// needs the gitlab_project import source the instance leaves off, so that
-// test holds the instance-global lock and enables it for its length. The
+// (bulk_import_enabled in test/e2e/internal/dockerrun/provision.go), so it is
+// driven to a finished relation and its archive. A relation import reads a
+// project export, which needs the gitlab_project import source the instance
+// leaves off, so that test holds the instance-global lock and enables it for
+// its length. The
 // imports GitLab fetches are aimed at a URL the remote import blocks and a
 // bucket that does not exist, so each is held to the 400 the create service
 // answers naming what it refused, with the same source enabled, and the Git

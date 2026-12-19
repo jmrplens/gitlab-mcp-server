@@ -236,7 +236,7 @@ type unprovenSkip struct {
 }
 
 // finalPass is what the final pass of a complete run did, read from the go
-// test -json stream run-docker-e2e.sh writes for it: the pass that runs the
+// test -json stream the e2e orchestrator writes for it: the pass that runs the
 // runs-last scenarios alone, on the stack the main pass ran on, before the one
 // teardown. The zero value is a run whose final pass was never named.
 type finalPass struct {
@@ -252,7 +252,7 @@ type finalPass struct {
 // readFinalPass reads the final pass's stream, if one was named.
 //
 // A stream that is not there is a final pass that never ran, which
-// run-docker-e2e.sh makes sure of by removing the files an earlier run left
+// the orchestrator makes sure of by removing the files an earlier run left
 // before the main pass starts, and a stream holding no verdict is a pass that
 // ran no test, as one whose package did not build. Each is a finding for every
 // skip a runs-last declaration matched rather than a usage error, since the

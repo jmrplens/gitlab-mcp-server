@@ -5,8 +5,8 @@
 
 // useradmin_test.go covers what an administrator does to another account:
 // creates it, changes it, walks it through blocked, deactivated and banned
-// and back, and deletes it; approves and rejects the sign-ups the setup
-// script left pending; removes a provider identity; mints a runner; and is
+// and back, and deletes it; approves and rejects the sign-ups the
+// orchestrator left pending; removes a provider identity; mints a runner; and is
 // refused a two-factor reset on an account that never enrolled. Every state
 // the server reports is read back through client-go, so the assertion is on
 // GitLab's record and not only on the tool's echo of the request.
@@ -307,7 +307,7 @@ func userIsGone(e *harness.Env, userID int64) bool {
 }
 
 // TestUserAdmin_PendingSignups_ApprovesOneAndRejectsTheOther consumes the
-// pair of users the setup script left in the pending-approval state for
+// pair of users the orchestrator left in the pending-approval state for
 // this package and surface: approves one, which GitLab then reports active,
 // and rejects the other, which GitLab then deletes. The approved user is
 // removed afterwards; a rejection removes its own.

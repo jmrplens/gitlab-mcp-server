@@ -3,8 +3,8 @@
 
 //go:build e2e
 
-// seeds.go reads the state setup-gitlab.sh provisioned before the run: the
-// objects a test consumes and cannot make for itself.
+// seeds.go reads the state the Docker orchestrator provisioned before the
+// run: the objects a test consumes and cannot make for itself.
 //
 // A seed is provisioned per consumer, one copy for each package and surface
 // that eats it, because a destructive scenario consumes its seed: a registry
@@ -27,7 +27,7 @@ import (
 // under before the consumer suffix.
 type Seed string
 
-// The per-consumer seeds setup-gitlab.sh provisions.
+// The per-consumer seeds the Docker orchestrator provisions.
 const (
 	// SeedRegistryProject is the path of a project whose container registry
 	// holds the tags seed-a and seed-b.
@@ -42,21 +42,21 @@ const (
 // The seeds provisioned once per instance rather than per consumer.
 const (
 	// SettingDBMigrationVersion is the version of a schema migration the
-	// setup script made pending, for the db_migration_mark happy path. An
+	// orchestrator made pending, for the db_migration_mark happy path. An
 	// instance has one schema_migrations table, so there is one of these,
 	// and its scenario runs on one surface with OnSurfaces and this reason.
 	SettingDBMigrationVersion = "E2E_DB_MIGRATION_VERSION"
 	// SettingBatchedMigrationID is the ID of a finished batched background
-	// migration the setup script wrote, for the routes that name one. No
+	// migration the orchestrator wrote, for the routes that name one. No
 	// scenario changes it (GitLab refuses to pause or resume a finished
 	// one), so every surface reads the one row.
 	SettingBatchedMigrationID = "E2E_BATCHED_MIGRATION_ID"
-	// SettingZoektNodeID is the ID of an offline Zoekt node the setup script
+	// SettingZoektNodeID is the ID of an offline Zoekt node the orchestrator
 	// wrote on an EE instance, for the routes that name a node. Zoekt never
 	// schedules work on an offline node, so every surface can assign a
 	// namespace of its own to it and remove it again.
 	SettingZoektNodeID = "E2E_ZOEKT_NODE_ID"
-	// SettingRootToken is the root user's token the setup script created,
+	// SettingRootToken is the root user's token the orchestrator created,
 	// for a scenario that needs an administrator other than the run's own.
 	SettingRootToken = "E2E_ROOT_TOKEN" //nolint:gosec // G101: the name of the setting that holds a token, not a token
 )
@@ -70,28 +70,28 @@ func SeedValue(e *harness.Env, seed Seed, surface harness.Surface) (string, bool
 
 // RequireSeed returns the value provisioned for seed on the given surface,
 // skipping the test with the variable's name when there is none: a seed the
-// provisioning script could not create is reported as absent rather than as
-// a failure of the action that would have consumed it.
+// orchestrator could not create is reported as absent rather than as a
+// failure of the action that would have consumed it.
 func RequireSeed(e *harness.Env, seed Seed, surface harness.Surface) string {
 	e.T.Helper()
 
 	value, provisioned := SeedValue(e, seed, surface)
 	if !provisioned {
-		e.Skipf("seed %s is not provisioned for this run; setup-gitlab.sh writes it into test/e2e/.env.docker", seedKey(seed, e.Package(), surface))
+		e.Skipf("seed %s is not provisioned for this run; the Docker orchestrator writes it into test/e2e/.env.docker", seedKey(seed, e.Package(), surface))
 	}
 	return value
 }
 
 // seedKey builds the variable name one consumer slot reads a seed from:
 // the seed, the package and the surface, uppercased and joined with
-// underscores, which is what setup-gitlab.sh's seed_slot_suffix produces
-// for a "package:surface" slot.
+// underscores, which is what the Docker orchestrator's seedSlotSuffix
+// produces for a "package:surface" slot.
 func seedKey(seed Seed, pkg string, surface harness.Surface) string {
 	return string(seed) + "_" + slotSuffix(pkg) + "_" + slotSuffix(surface.String())
 }
 
-// slotSuffix spells one half of a consumer slot the way the shell does: in
-// upper case, with every separator turned into an underscore.
+// slotSuffix spells one half of a consumer slot the way the orchestrator
+// does: in upper case, with every separator turned into an underscore.
 func slotSuffix(part string) string {
 	replacer := strings.NewReplacer(":", "_", "-", "_")
 	return strings.ToUpper(replacer.Replace(part))
@@ -123,37 +123,37 @@ func seedID(e *harness.Env, seed Seed, surface harness.Surface) int64 {
 	value := RequireSeed(e, seed, surface)
 	id, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {
-		e.T.Fatalf("seed %s is %q, and the provisioning script writes a numeric user ID there", seedKey(seed, e.Package(), surface), value)
+		e.T.Fatalf("seed %s is %q, and the Docker orchestrator writes a numeric user ID there", seedKey(seed, e.Package(), surface), value)
 	}
 	return id
 }
 
-// DBMigrationVersion returns the version of the schema migration the setup
-// script made pending, skipping the test when it could not.
+// DBMigrationVersion returns the version of the schema migration the
+// orchestrator made pending, skipping the test when it could not.
 func DBMigrationVersion(e *harness.Env) string {
 	e.T.Helper()
 
 	version := e.Setting(SettingDBMigrationVersion)
 	if version == "" {
-		e.Skipf("%s is not set: the setup script could not seed a pending schema migration", SettingDBMigrationVersion)
+		e.Skipf("%s is not set: the Docker orchestrator could not seed a pending schema migration", SettingDBMigrationVersion)
 	}
 	return version
 }
 
 // BatchedMigrationID returns the ID of the finished batched background
-// migration the setup script wrote, skipping the test when there is none or
+// migration the orchestrator wrote, skipping the test when there is none or
 // what was recorded is not an ID.
 func BatchedMigrationID(e *harness.Env) int64 {
 	e.T.Helper()
 
 	id, err := strconv.ParseInt(e.Setting(SettingBatchedMigrationID), 10, 64)
 	if err != nil {
-		e.Skipf("%s is not a batched background migration ID: the setup script could not seed one", SettingBatchedMigrationID)
+		e.Skipf("%s is not a batched background migration ID: the Docker orchestrator could not seed one", SettingBatchedMigrationID)
 	}
 	return id
 }
 
-// ZoektNodeID returns the ID of the offline Zoekt node the setup script
+// ZoektNodeID returns the ID of the offline Zoekt node the orchestrator
 // wrote, skipping the test when there is none or what was recorded is not
 // an ID.
 func ZoektNodeID(e *harness.Env) int64 {
@@ -161,19 +161,19 @@ func ZoektNodeID(e *harness.Env) int64 {
 
 	id, err := strconv.ParseInt(e.Setting(SettingZoektNodeID), 10, 64)
 	if err != nil {
-		e.Skipf("%s is not a Zoekt node ID: the setup script seeds one only on an EE instance", SettingZoektNodeID)
+		e.Skipf("%s is not a Zoekt node ID: the Docker orchestrator seeds one only on an EE instance", SettingZoektNodeID)
 	}
 	return id
 }
 
-// RootToken returns the root user's token the setup script recorded,
+// RootToken returns the root user's token the orchestrator recorded,
 // skipping the test when the run has none.
 func RootToken(e *harness.Env) string {
 	e.T.Helper()
 
 	token := e.Setting(SettingRootToken)
 	if token == "" {
-		e.Skipf("%s is not set: only the Docker setup script records one", SettingRootToken)
+		e.Skipf("%s is not set: only the Docker orchestrator records one", SettingRootToken)
 	}
 	return token
 }

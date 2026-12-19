@@ -144,8 +144,9 @@ E2E_CALLS_DIR=dist/e2e-calls
 #
 # With it on, the shared build carries -cover and each run target hands its
 # children a GOCOVERDIR under here, one directory per target, cleared where the
-# calls directory is cleared: in run-docker-e2e.sh for the two Docker targets,
-# since CI invokes that script rather than the target, and in the recipe for
+# calls directory is cleared: in the Docker orchestrator
+# (test/e2e/internal/dockerrun) for the two Docker targets, since CI invokes
+# the orchestrator rather than the target, and in the recipe for
 # the self-hosted one, for the three transport modules and for the HTTP
 # module's Cloudflare Tunnel target. `make e2e-go-coverage` merges what the run
 # left, so a GitLab run and a transport run fold into one figure. dist/ is
@@ -154,10 +155,10 @@ E2E_CALLS_DIR=dist/e2e-calls
 # Two names for two things, the way E2E_CALLS_DIR and the exported
 # GITLAB_MCP_TEST_E2E_CALLS_DIR are two names: E2E_COVER_ROOT is the parent
 # every target writes a leaf under and the one `make e2e-go-coverage` searches,
-# and E2E_COVER_DIR, exported to the harness and to run-docker-e2e.sh, is the
-# one leaf a single run is handed. They were one name until the collision bit:
-# CI set it to an absolute leaf for the run and passed it to make as a relative
-# parent for the merge, and the two readings only happened to agree.
+# and E2E_COVER_DIR, exported to the harness and to the Docker orchestrator, is
+# the one leaf a single run is handed. They were one name until the collision
+# bit: CI set it to an absolute leaf for the run and passed it to make as a
+# relative parent for the merge, and the two readings only happened to agree.
 #
 # E2E_COVER_ROOT is repository-relative and must stay so, since the line below
 # joins $(CURDIR) onto it: an absolute override would be appended to the
@@ -181,8 +182,8 @@ e2e_cover_env = $(if $(COVER),E2E_COVER_DIR="$(CURDIR)/$(E2E_COVER_ROOT)/$(1)")
 # it is the part only a GitLab reaches, the fixture builders and the sessions
 # that start the real binary, so their offline tests alone say little about
 # it. The two complete runs, test-e2e-ce and test-e2e-ee, hand the list to
-# run-docker-e2e.sh as E2E_COVERPKG, which builds every test binary of the run
-# with -coverpkg naming them and writes the statements they reached to
+# the Docker orchestrator as E2E_COVERPKG, which builds every test binary of
+# the run with -coverpkg naming them and writes the statements they reached to
 # <stem>-coverprofile.out in the report directory, and `make
 # e2e-support-coverage` merges those profiles with the one the packages'
 # offline tests write (cmd/merge_coverage).
@@ -191,11 +192,11 @@ e2e_cover_env = $(if $(COVER),E2E_COVER_DIR="$(CURDIR)/$(E2E_COVER_ROOT)/$(1)")
 # packages in the test binaries and nothing of the server, costs no build of
 # its own, and a complete run is the only measurement there is of the code only
 # a GitLab reaches. It is spelled once, comma-separated as -coverpkg takes it;
-# .github/workflows/e2e.yml hands the same list to the script it runs directly,
-# and cmd/merge_coverage's tests hold the two to each other. No package the
-# complete runs test imports test/e2e/modeleval, so go test warns that nothing
-# being tested depends on it and the run half reads absent for it: its online
-# code runs under the modeleval targets, which do not measure it.
+# .github/workflows/e2e.yml hands the same list to the orchestrator it runs
+# directly, and cmd/merge_coverage's tests hold the two to each other. No
+# package the complete runs test imports test/e2e/modeleval, so go test warns
+# that nothing being tested depends on it and the run half reads absent for it:
+# its online code runs under the modeleval targets, which do not measure it.
 E2E_SUPPORT_COVERPKG = ./test/e2e/internal/fixture,./test/e2e/modeleval
 # What e2e-support-coverage writes beside the runs' profiles, named so its
 # pattern for those, *-coverprofile.out, never reads one of them back.
@@ -267,23 +268,22 @@ E2E_DOCKER_ENTERPRISE_TIMEOUT ?= 5400s
 # E2E_DOCKER_GITLAB_URL=http://192.168.0.40:8929 make test-e2e-docker`. GitLab's
 # own idea of its URL (external_url) follows the same value, so the web_url
 # fields it answers with are the ones the tests reach. The registry and
-# Bitbucket follow the same host, and test/e2e/scripts/run-docker-e2e.sh
-# derives them there rather than here, reading the host out of the GitLab URL
-# whatever port or path it carries: the registry's external URL, http:// and
-# that host on port 5050, Bitbucket's URL, the same on port 7990, and
-# Bitbucket's bind, chosen from the Bitbucket URL (the derived one, or
-# E2E_DOCKER_BITBUCKET_URL when set): the loopback it names, 127.0.0.1 for
-# localhost, whatever its case, the address itself for 127.x.y.z and for
-# [::1], the loopback a name resolves to on this machine when it resolves to
-# no other address, and 0.0.0.0 for any other host, since the setup script on
-# this machine has to reach a remote container's port. Overriding
-# E2E_DOCKER_BITBUCKET_URL therefore moves the
-# bind with it unless E2E_BITBUCKET_BIND is set too. The
-# import test never dials Bitbucket; GitLab does, over the compose network.
-# E2E_REGISTRY_EXTERNAL_URL, E2E_DOCKER_BITBUCKET_URL and E2E_BITBUCKET_BIND,
-# set in the environment or on the make command line, override each. A
-# default here would reach the script as a value someone chose and switch the
-# derivation off.
+# Bitbucket follow the same host, and the Docker orchestrator derives them
+# (test/e2e/internal/fixture/host_addresses.go) rather than here, reading the
+# host out of the GitLab URL whatever port or path it carries: the registry's
+# external URL, http:// and that host on port 5050, Bitbucket's URL, the same
+# on port 7990, and Bitbucket's bind, chosen from the Bitbucket URL (the
+# derived one, or E2E_DOCKER_BITBUCKET_URL when set): the loopback it names,
+# 127.0.0.1 for localhost, whatever its case, the address itself for
+# 127.x.y.z and for [::1], the loopback a name resolves to on this machine
+# when it resolves to no other address, and 0.0.0.0 for any other host, since
+# the orchestrator on this machine has to reach a remote container's port.
+# Overriding E2E_DOCKER_BITBUCKET_URL therefore moves the bind with it unless
+# E2E_BITBUCKET_BIND is set too. The import test never dials Bitbucket;
+# GitLab does, over the compose network. E2E_REGISTRY_EXTERNAL_URL,
+# E2E_DOCKER_BITBUCKET_URL and E2E_BITBUCKET_BIND, set in the environment or
+# on the make command line, override each. A default here would reach the
+# orchestrator as a value someone chose and switch the derivation off.
 E2E_DOCKER_GITLAB_URL ?= http://localhost:8929
 export E2E_GITLAB_EXTERNAL_URL = $(E2E_DOCKER_GITLAB_URL)
 
@@ -582,7 +582,7 @@ test-e2e-collector: ensure-gotestsum e2e-server-binary
 ## test-e2e-docker: the ephemeral GitLab CE run under its older name; an alias of test-e2e-ce.
 # It used to carry a Docker lifecycle of its own, written out here, that ran
 # the suite this one replaced. That lifecycle now lives once in
-# test/e2e/scripts/run-docker-e2e.sh and the suite it started is gone,
+# test/e2e/internal/dockerrun and the suite it started is gone,
 # so this name points at the rebuilt CE run and keeps working for anything
 # that still spells it: the same GitLab CE, the same Bitbucket fixture, the
 # same runner.
@@ -591,10 +591,14 @@ test-e2e-docker: test-e2e-ce
 # The rebuilt suite: three packages under test/e2e/gitlab that drive the real
 # binary over stdio. Each declares the runtime it needs, so the two Docker
 # targets below name packages rather than build tags, and both run `common`.
-# The Docker lifecycle lives in test/e2e/scripts/run-docker-e2e.sh rather than
-# here, once, and every run carries -p 1 (capability locks are process-local)
-# and -count=1 (a cached PASS records no calls), which the script adds.
-#
+# The Docker lifecycle lives in the Go orchestrator under
+# test/e2e/internal/dockerrun rather than here, once, and every run carries
+# -p 1 (capability locks are process-local) and -count=1 (a cached PASS records
+# no calls), which the orchestrator adds. It is run with the e2e tag every
+# file under test/e2e/internal carries, and needs Docker, Go and gotestsum on
+# the host, nothing else.
+E2E_DOCKER_RUN = go run -tags e2e ./test/e2e/internal/dockerrun
+
 # The server binary is built once and handed to every package through
 # E2E_SERVER_BINARY, so the three test binaries do not each build cmd/server.
 E2E_SERVER_BINARY=dist/e2e/$(BINARY_NAME)$(BINARY_EXT)
@@ -626,10 +630,10 @@ E2E_GITLAB_TIMEOUT ?= 5400s
 # test-e2e-ee, the complete runs: the ones whose record says what the suite
 # covers, and so the ones nothing may quietly leave out.
 #
-# E2E_GATE_SKIPS asks run-docker-e2e.sh for a complete run. It holds the run's
-# skips to the ones cmd/audit_e2e_coverage/skip_declarations.go declares for
-# its runtime, so a run whose tests all passed still fails on a scenario that
-# skipped for a reason nobody declared, and on a declaration no skip of it
+# E2E_GATE_SKIPS asks the Docker orchestrator for a complete run. It holds the
+# run's skips to the ones cmd/audit_e2e_coverage/skip_declarations.go declares
+# for its runtime, so a run whose tests all passed still fails on a scenario
+# that skipped for a reason nobody declared, and on a declaration no skip of it
 # matched; a green run used to read as full coverage whatever it had skipped
 # (issue 1014). On CE it runs the throttle probe of test/e2e/gitlab/ce, which
 # changes an instance-wide setting, last and alone, in a final pass on the same
@@ -638,12 +642,12 @@ E2E_GITLAB_TIMEOUT ?= 5400s
 # GitHub, Gists and Bitbucket Cloud importers, which call a public URL, run:
 # the harness keeps that opt-in, since such a test fails for reasons that have
 # nothing to do with this server, but the host running a complete run has
-# Internet. The script sets it only when the caller did not, in the
+# Internet. The orchestrator sets it only when the caller did not, in the
 # environment, on the make command line, in the file E2E_ENV_FILE names or in
 # the repository .env, and refuses to start when the caller turned it off,
 # since four importer scenarios would then skip and the gate fail the run an
 # hour later. An offline host says E2E_GATE_SKIPS=false, which is not a
-# complete run. The modeleval targets share the script and set neither: a
+# complete run. The modeleval targets share the orchestrator and set neither: a
 # model evaluation is not a coverage claim, and its cases skip by design where
 # a tier lacks them.
 e2e_complete_run_env = E2E_GATE_SKIPS="$${E2E_GATE_SKIPS:-true}"
@@ -676,7 +680,7 @@ test-e2e-ce: ensure-gotestsum e2e-server-binary
 	$(call e2e_cover_env,ce) \
 	E2E_COVERPKG=$(E2E_SUPPORT_COVERPKG) \
 	GOTESTSUM="$(GOTESTSUM)" \
-	./test/e2e/scripts/run-docker-e2e.sh ce -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
+	$(E2E_DOCKER_RUN) ce -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ce/
 
 ## test-e2e-ee: start ephemeral GitLab EE with the cached license or the activation code (+ Bitbucket fixture), run the common and ee packages of the rebuilt suite, tear down.
 test-e2e-ee: ensure-gotestsum e2e-server-binary
@@ -687,7 +691,7 @@ test-e2e-ee: ensure-gotestsum e2e-server-binary
 	$(call e2e_cover_env,ee) \
 	E2E_COVERPKG=$(E2E_SUPPORT_COVERPKG) \
 	GOTESTSUM="$(GOTESTSUM)" \
-	./test/e2e/scripts/run-docker-e2e.sh ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ee/
+	$(E2E_DOCKER_RUN) ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/gitlab/common/ ./test/e2e/gitlab/ee/
 
 ## test-e2e-docs: start ephemeral GitLab CE and run the shell blocks the documentation marks with run or run=background, each page in a reader container of its own, tear down (Docker and Internet; never on CI).
 # The runner and its negative controls are test/e2e/docs (issue 1111). It is
@@ -704,7 +708,7 @@ test-e2e-docs: ensure-gotestsum e2e-docs-server-binary
 	E2E_REPORT_DIR="$(CURDIR)/$(E2E_REPORT_DIR)" \
 	E2E_REPORT_NAME=e2e-docs \
 	GOTESTSUM="$(GOTESTSUM)" \
-	./test/e2e/scripts/run-docker-e2e.sh ce -- -timeout 1800s ./test/e2e/docs/
+	$(E2E_DOCKER_RUN) ce -- -timeout 1800s ./test/e2e/docs/
 
 ## test-e2e-docker-enterprise: the licensed Docker run under its older name; an alias of test-e2e-ee.
 # The files it used to run, the Enterprise half of the retired suite behind a
@@ -958,7 +962,7 @@ modeleval-ce: ensure-gotestsum e2e-server-binary
 	GITLAB_MCP_TEST_MODELEVAL_DIR="$(CURDIR)/$(MODELEVAL_DIR)/ce" \
 	GITLAB_MCP_TEST_E2E_CALLS_DIR="$(CURDIR)/$(MODELEVAL_DIR)/ce/e2e-calls" \
 	GOTESTSUM="$(GOTESTSUM)" \
-	./test/e2e/scripts/run-docker-e2e.sh ce -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/modeleval/
+	$(E2E_DOCKER_RUN) ce -- -timeout $(E2E_GITLAB_TIMEOUT) ./test/e2e/modeleval/
 
 ## modeleval-ee: the same against an ephemeral licensed GitLab EE, which is what the licensed cases need.
 modeleval-ee: ensure-gotestsum e2e-server-binary
@@ -970,7 +974,7 @@ modeleval-ee: ensure-gotestsum e2e-server-binary
 	GITLAB_MCP_TEST_MODELEVAL_DIR="$(CURDIR)/$(MODELEVAL_DIR)/ee" \
 	GITLAB_MCP_TEST_E2E_CALLS_DIR="$(CURDIR)/$(MODELEVAL_DIR)/ee/e2e-calls" \
 	GOTESTSUM="$(GOTESTSUM)" \
-	./test/e2e/scripts/run-docker-e2e.sh ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/modeleval/
+	$(E2E_DOCKER_RUN) ee -- -timeout $(E2E_DOCKER_ENTERPRISE_TIMEOUT) ./test/e2e/modeleval/
 
 ## modeleval-probe: ask each configured provider whether it accepts the request this repository builds (PAID; needs MODELEVAL_PROBE=yes).
 # It needs no GitLab: it never opens an Env, so the bootstrap that probes an
@@ -2517,11 +2521,11 @@ e2e-go-coverage:
 #
 # The run half is every <stem>-coverprofile.out the report directory holds
 # (-online-dir), so a CE run, its final pass and a licensed run fold into one
-# figure, as e2e-go-coverage folds the server's; run-docker-e2e.sh removes its
-# own before it starts, so a stale one is only ever another stem's. With none
-# there the command refuses, before the offline tests run, rather than
-# reporting the offline half alone, which is the figure issue 1461 says is not
-# the measurement.
+# figure, as e2e-go-coverage folds the server's; the Docker orchestrator
+# removes its own before it starts, so a stale one is only ever another stem's.
+# With none there the command refuses, before the offline tests run, rather
+# than reporting the offline half alone, which is the figure issue 1461 says is
+# not the measurement.
 e2e-support-coverage:
 	$(call MKDIR_P,$(E2E_REPORT_DIR))
 	go run ./cmd/merge_coverage/ -packages $(E2E_SUPPORT_COVERPKG) -run-offline -offline "$(E2E_SUPPORT_OFFLINE_PROFILE)" -online-dir "$(E2E_REPORT_DIR)" -o "$(E2E_SUPPORT_PROFILE)" $(if $(E2E_SUPPORT_SUMMARY),-summary "$(E2E_SUPPORT_SUMMARY)") $(if $(E2E_SUPPORT_WRITE_RECORD),-write-record "$(E2E_SUPPORT_WRITE_RECORD)")
@@ -2540,8 +2544,8 @@ e2e-support-coverage:
 # It is e2e-support-coverage writing the record, so the record is folded from
 # exactly the halves the report beside it shows. The record is taken only of
 # complete runs of the two packages' sources as this tree holds them:
-# run-docker-e2e.sh stamps those sources before each pass of a complete run
-# builds and keeps the stamp, <stem>-coverprofile.complete, only once the run
+# the Docker orchestrator stamps those sources before each pass of a complete
+# run builds and keeps the stamp, <stem>-coverprofile.complete, only once the run
 # ended with status 0, and merge_coverage -write-record refuses a run profile
 # without one, or whose stamp is not this tree's, before it writes anything.
 # The scenarios, the harness and the server that drive the two packages are

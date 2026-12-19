@@ -23,8 +23,8 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// The configuration keys the network helpers read, as setup-gitlab.sh writes
-// them into .env.docker.
+// The configuration keys the network helpers read, as the Docker orchestrator
+// writes them into .env.docker.
 const (
 	// SettingInternalGitLabURL is the address GitLab is reachable at from
 	// inside the compose network.

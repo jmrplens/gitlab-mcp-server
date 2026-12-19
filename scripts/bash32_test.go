@@ -98,7 +98,7 @@ func TestBash32_EveryShellScript_AvoidsWhatItReadsDifferently(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walking the repository: %v", err)
 	}
-	for _, known := range []string{"scripts/install.sh", ".github/scripts/referrers-fallback-repair.sh", "test/e2e/scripts/skip-gate.sh"} {
+	for _, known := range []string{"scripts/install.sh", ".github/scripts/referrers-fallback-repair.sh", "test/e2e/scripts/wait-for-gitlab.sh"} {
 		if !slices.Contains(scripts, rootPath(t, filepath.FromSlash(known))) {
 			t.Errorf("the walk found %d scripts and not %s", len(scripts), known)
 		}

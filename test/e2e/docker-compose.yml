@@ -127,8 +127,8 @@ services:
   # (https://developer.atlassian.com/platform/marketplace/timebomb-licenses-for-testing-server-apps/),
   # which comfortably outlives an ephemeral e2e run. Search is disabled (the
   # importer only needs git + REST) and the embedded eval database is used,
-  # so the container stays at one JVM. setup-bitbucket.sh provisions the
-  # project/repo/token after boot and appends BITBUCKET_SERVER_* to
+  # so the container stays at one JVM. The e2e orchestrator
+  # (test/e2e/internal/dockerrun) provisions the project/repo/token after boot and appends BITBUCKET_SERVER_* to
   # .env.docker; GitLab reaches it as http://e2e-bitbucket:7990 over the
   # compose network.
   e2e-bitbucket:
@@ -137,13 +137,13 @@ services:
     container_name: e2e-bitbucket
     profiles: ["bitbucket"]
     ports:
-      # Loopback by default: nothing but the setup script on this machine
+      # Loopback by default: nothing but the orchestrator on this machine
       # should reach it, since GitLab reaches it over the compose network. For
-      # a fixture running on another host, run-docker-e2e.sh sets
-      # E2E_BITBUCKET_BIND=0.0.0.0 so the setup script can, and for a GitLab
+      # a fixture running on another host, the orchestrator sets
+      # E2E_BITBUCKET_BIND=0.0.0.0 so its setup can, and for a GitLab
       # reached on [::1], on another 127.x.y.z address, or by a name that
       # resolves here to a loopback alone, it sets that address, the loopback
-      # the script then dials.
+      # its setup then dials.
       - "${E2E_BITBUCKET_BIND:-127.0.0.1}:7990:7990"
     environment:
       SEARCH_ENABLED: "false"
@@ -151,7 +151,7 @@ services:
       # Bitbucket 10 refuses basic authentication on REST and git by default
       # (its "secure by default" change of 10.0), and both clients of this
       # fixture send it:
-      # setup-bitbucket.sh as admin with the password, and GitLab's Bitbucket
+      # the orchestrator's setup as admin with the password, and GitLab's Bitbucket
       # Server importer with the access token as the password. Without this
       # flag 10.5 answers both with 403 "Basic Authentication has been disabled
       # on this instance", and the import coverage skips. Atlassian documents
@@ -162,7 +162,7 @@ services:
     command:
       - |
         if [ -z "$${BITBUCKET_ADMIN_PASSWORD}" ]; then
-          echo "E2E_BITBUCKET_ADMIN_PASSWORD is required (the Makefile generates an ephemeral one per run)" >&2
+          echo "E2E_BITBUCKET_ADMIN_PASSWORD is required (the e2e orchestrator generates an ephemeral one per run)" >&2
           exit 1
         fi
         mkdir -p /var/atlassian/application-data/bitbucket/shared

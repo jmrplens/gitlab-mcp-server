@@ -335,7 +335,7 @@ type FixtureProfile struct {
 	Bitbucket bool `json:"bitbucket"`
 	// GHToken is whether a GitHub token was configured for import scenarios.
 	GHToken bool `json:"gh_token"`
-	// Seeds names the per-consumer seeds the setup script created.
+	// Seeds names the per-consumer seeds the Docker orchestrator created.
 	Seeds []string `json:"seeds,omitempty"`
 }
 

@@ -4,10 +4,12 @@
 package main
 
 import (
-	"os"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"path/filepath"
-	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,40 +46,20 @@ func TestSkipDeclarations_EveryEntry_WellFormed(t *testing.T) {
 	}
 }
 
-// finalPassLine matches one scenario final_pass_test prints, as its case
-// branch spells it: the runtime, then the package, the test and the switch.
-var finalPassLine = regexp.MustCompile(`(?m)^\s*([a-z]+)\) echo "([a-z]+) (Test\w+) ([A-Z0-9_]+)" ;;$`)
-
 // TestSkipDeclarations_RunsLast_AreWhatTheFinalPassRuns verifies that the
-// scenarios a complete run's final pass runs, which final_pass_test in
-// test/e2e/scripts/skip-gate.sh prints per runtime, are exactly the runs-last
-// declarations of the table, by runtime, package and test. A declaration the
-// final pass does not run would fail every complete run of its runtime once
-// the main pass was over, and a scenario the final pass runs that nothing
-// declares would have its main pass skip fail the run as undeclared.
+// scenarios a complete run's final pass runs, the finalPasses literal of the
+// e2e orchestrator (test/e2e/internal/dockerrun/settings.go), are exactly the
+// runs-last declarations of the table, by runtime, package and test. A
+// declaration the final pass does not run would fail every complete run of
+// its runtime once the main pass was over, and a scenario the final pass runs
+// that nothing declares would have its main pass skip fail the run as
+// undeclared.
 func TestSkipDeclarations_RunsLast_AreWhatTheFinalPassRuns(t *testing.T) {
 	root, err := mcpsurface.ProjectRoot()
 	if err != nil {
 		t.Fatalf("ProjectRoot() error = %v", err)
 	}
-	script, err := os.ReadFile(filepath.Join(root, "test", "e2e", "scripts", "skip-gate.sh")) // #nosec G304 -- a fixed path under the repository root.
-	if err != nil {
-		t.Fatalf("read skip-gate.sh: %v", err)
-	}
-	text := string(script)
-	start := strings.Index(text, "\nfinal_pass_test() {\n")
-	if start < 0 {
-		t.Fatal("skip-gate.sh defines no final_pass_test")
-	}
-	body, _, closed := strings.Cut(text[start:], "\n}\n")
-	if !closed {
-		t.Fatal("final_pass_test in skip-gate.sh has no closing brace of its own line")
-	}
-
-	var printed []string
-	for _, match := range finalPassLine.FindAllStringSubmatch(body, -1) {
-		printed = append(printed, match[1]+" "+match[2]+" "+match[3])
-	}
+	printed := finalPassScenarios(t, filepath.Join(root, "test", "e2e", "internal", "dockerrun", "settings.go"))
 	var declared []string
 	for _, declaration := range declaredSkips {
 		if declaration.Category == skipCategoryRunsLast {
@@ -87,11 +69,75 @@ func TestSkipDeclarations_RunsLast_AreWhatTheFinalPassRuns(t *testing.T) {
 	slices.Sort(printed)
 	slices.Sort(declared)
 	if !slices.Equal(printed, declared) {
-		t.Errorf("final_pass_test runs %v, want the runs-last declarations %v", printed, declared)
+		t.Errorf("finalPasses runs %v, want the runs-last declarations %v", printed, declared)
 	}
-	if strings.Count(body, ") echo ") != len(printed) {
-		t.Errorf("final_pass_test holds a branch this test cannot read:\n%s", body)
+}
+
+// finalPassScenarios reads the finalPasses literal out of the orchestrator's
+// source and returns each entry as "runtime package test". It reads the
+// source rather than importing the package, which is a main package behind
+// the e2e build tag, and fails the test on an entry it cannot read, so an
+// entry written any other way than a string key and string Package and Test
+// fields is a failure rather than a silence.
+func finalPassScenarios(t *testing.T, path string) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
 	}
+	var literal *ast.CompositeLit
+	ast.Inspect(file, func(node ast.Node) bool {
+		spec, ok := node.(*ast.ValueSpec)
+		if ok && len(spec.Names) == 1 && spec.Names[0].Name == "finalPasses" && len(spec.Values) == 1 {
+			literal, _ = spec.Values[0].(*ast.CompositeLit)
+		}
+		return literal == nil
+	})
+	if literal == nil {
+		t.Fatalf("%s defines no finalPasses literal", path)
+	}
+	var scenarios []string
+	for _, element := range literal.Elts {
+		entry, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			t.Fatalf("finalPasses holds an element this test cannot read: %T", element)
+		}
+		value, ok := entry.Value.(*ast.CompositeLit)
+		if !ok {
+			t.Fatalf("finalPasses holds a value this test cannot read: %T", entry.Value)
+		}
+		fields := map[string]string{"runtime": stringLiteral(t, entry.Key)}
+		for _, field := range value.Elts {
+			keyed, isKeyed := field.(*ast.KeyValueExpr)
+			if !isKeyed {
+				t.Fatalf("finalPasses holds a field this test cannot read: %T", field)
+			}
+			name, isIdent := keyed.Key.(*ast.Ident)
+			if !isIdent {
+				t.Fatalf("finalPasses holds a field name this test cannot read: %T", keyed.Key)
+			}
+			if name.Name == "Package" || name.Name == "Test" {
+				fields[name.Name] = stringLiteral(t, keyed.Value)
+			}
+		}
+		scenarios = append(scenarios, fields["runtime"]+" "+fields["Package"]+" "+fields["Test"])
+	}
+	return scenarios
+}
+
+// stringLiteral returns the value of a string literal, failing the test on
+// any other expression.
+func stringLiteral(t *testing.T, expr ast.Expr) string {
+	t.Helper()
+	literal, ok := expr.(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		t.Fatalf("finalPasses holds %T where a string literal belongs", expr)
+	}
+	value, err := strconv.Unquote(literal.Value)
+	if err != nil {
+		t.Fatalf("unquote %s: %v", literal.Value, err)
+	}
+	return value
 }
 
 // TestSkipDeclarations_NoTwoCoverOneSkip verifies that no two declarations of

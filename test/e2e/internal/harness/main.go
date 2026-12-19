@@ -55,8 +55,8 @@ const (
 	// coverage report can be tied to the tree that produced it.
 	envCommit = "E2E_COMMIT"
 	// envSeeds is the comma-separated list of per-consumer seeds the
-	// provisioning script created. A scenario whose seed was not provisioned
-	// is absent rather than failing, and the run line is where that shows.
+	// orchestrator created. A scenario whose seed was not provisioned is
+	// absent rather than failing, and the run line is where that shows.
 	envSeeds = "E2E_SEEDS"
 
 	envBitbucketServerURL = "BITBUCKET_SERVER_URL"

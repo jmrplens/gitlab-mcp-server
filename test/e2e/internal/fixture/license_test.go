@@ -36,9 +36,9 @@ func TestCachedEnterpriseLicense_Configured_ReadsTheKeyOrSkips(t *testing.T) {
 }
 
 // TestLicenseCachePath_Configured_ResolvesAgainstTheRoot checks the three
-// spellings a cache path can have: none, which is the script's default under
-// the root; a relative one, which the scripts also read against the root;
-// and an absolute one, which is taken as it is.
+// spellings a cache path can have: none, which is the orchestrator's default
+// under the root; a relative one, which the orchestrator also reads against
+// the root; and an absolute one, which is taken as it is.
 func TestLicenseCachePath_Configured_ResolvesAgainstTheRoot(t *testing.T) {
 	root := filepath.Join(string(filepath.Separator), "repo")
 	absolute := filepath.Join(string(filepath.Separator), "elsewhere", "key")
@@ -61,8 +61,8 @@ func TestLicenseCachePath_Configured_ResolvesAgainstTheRoot(t *testing.T) {
 }
 
 // TestReadCachedLicense_Files_AreReadTrimmedOrRefused checks that a cached
-// key comes back without the newline the script may have left, and that a
-// missing or empty file is the same named refusal, since both mean there is
+// key comes back without the newline the orchestrator may have left, and that
+// a missing or empty file is the same named refusal, since both mean there is
 // nothing to install.
 func TestReadCachedLicense_Files_AreReadTrimmedOrRefused(t *testing.T) {
 	dir := t.TempDir()

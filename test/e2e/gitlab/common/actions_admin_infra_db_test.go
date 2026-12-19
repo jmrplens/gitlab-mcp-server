@@ -30,8 +30,8 @@ const (
 // The database maintenance reads and writes: the pending migrations, the
 // batched background migrations and operations, the database dictionary,
 // and the Sidekiq queue delete and concurrency limits. The read, pause and
-// resume of one batched background migration run on the one setup-gitlab.sh
-// seeds, since a fresh instance holds none.
+// resume of one batched background migration run on the one the Docker
+// orchestrator seeds, since a fresh instance holds none.
 const (
 	actionAdminPendingMigrations   harness.ActionID = "admin.db_migration_pending_list"
 	actionAdminBBMList             harness.ActionID = "admin.batched_background_migration_list"

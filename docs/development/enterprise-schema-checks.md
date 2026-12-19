@@ -87,9 +87,10 @@ purpose and a test that only asserts there was no error.
 
 - A GitLab Enterprise trial activation code, obtained from
   <https://about.gitlab.com/free-trial/>. It is a 24-character activation code, not a
-  license file. `test/e2e/scripts/enterprise-activation-code.sh` finds it in
-  `GITLAB_ACTIVATION_CODE`, in `ENTERPRISE_LICENSE`, or in the repository `.env`, and
-  reuses a cached license at `test/e2e/.enterprise-license` when one is already there.
+  license file. The e2e orchestrator (`test/e2e/internal/dockerrun/license.go`) finds
+  it in `GITLAB_ACTIVATION_CODE`, in `ENTERPRISE_LICENSE`, or in the repository `.env`,
+  and reuses a cached license at `test/e2e/.enterprise-license` when one is already
+  there.
 - Docker, and the memory for the container stack: GitLab alone peaks at about 10 GiB in
   a complete EE run and is capped at 12 GiB, and the runner and the fixture services
   need memory beside it.
@@ -111,8 +112,8 @@ make test-e2e-ee
 ```
 
 That target builds the server binary once, starts GitLab EE from
-`test/e2e/docker-compose.yml` through `test/e2e/scripts/run-docker-e2e.sh`, waits for
-it, applies the license, registers the runner, runs the `common` and `ee` packages of
+`test/e2e/docker-compose.yml` through the e2e orchestrator, `test/e2e/internal/dockerrun`,
+waits for it, applies the license, registers the runner, runs the `common` and `ee` packages of
 `test/e2e/gitlab` against that binary over stdio and tears the stack down, leaving its
 reports under `dist/e2e-reports/` and the calls it recorded under `dist/e2e-calls/ee`.
 `make test-e2e-docker-enterprise` is the same target under its older name.

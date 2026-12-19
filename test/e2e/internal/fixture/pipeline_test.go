@@ -134,8 +134,8 @@ func TestIsTerminalPipelineStatus_Values_NamesTheFour(t *testing.T) {
 
 // TestFindRunner_Description_ReturnsTheDockerRunner checks the lookup that
 // replaces the two copies of findDockerRunnerID: the runner is found by the
-// description register-runner.sh gives it, and its absence is reported with
-// the count that was looked at.
+// description the Docker orchestrator gives it, and its absence is reported
+// with the count that was looked at.
 func TestFindRunner_Description_ReturnsTheDockerRunner(t *testing.T) {
 	stub, client := newStubGitLab(t)
 	stub.configure(func() {
@@ -160,7 +160,7 @@ func TestFindRunner_Description_ReturnsTheDockerRunner(t *testing.T) {
 }
 
 // TestDockerRunnerID_Detached_FindsTheStacksRunner checks the lookup the
-// runner actions stand on whole: the runner register-runner.sh described is
+// runner actions stand on whole: the runner the orchestrator described is
 // handed back by its ID, whatever else the listing holds.
 func TestDockerRunnerID_Detached_FindsTheStacksRunner(t *testing.T) {
 	stub, e := detachedStub(t)

@@ -7,8 +7,9 @@ package main
 //
 // A complete run is make test-e2e-ce or make test-e2e-ee: the runs whose record
 // says what the suite covers. Each is held to the skips declared for its
-// runtime and to no other, by -check-skips, which run-docker-e2e.sh applies
-// after the tests when the target sets E2E_GATE_SKIPS.
+// runtime and to no other, by -check-skips, which the e2e orchestrator
+// (test/e2e/internal/dockerrun) applies after the tests when the target sets
+// E2E_GATE_SKIPS.
 type skipDeclaration struct {
 	// Runtime is the run the skip happens in, ce or ee. A skip both runs have
 	// is declared once per runtime, since each run is judged on its own and a
@@ -45,7 +46,7 @@ const (
 	skipCategoryGitLabDefect = "gitlab-defect"
 	// skipCategoryRunsLast is a scenario that changes an instance-wide
 	// setting, and so runs alone and after every other test of the run: the
-	// main pass skips it with its switch off, and run-docker-e2e.sh runs it in
+	// main pass skips it with its switch off, and the orchestrator runs it in
 	// a final pass on the same stack before the one teardown, with the switch
 	// on and nothing after it but the teardown. Such a declaration excuses the
 	// main pass's skip only when the final pass's stream (-final-results)

@@ -12,9 +12,9 @@
 // A fresh instance holds one finished batched background operation and no
 // batched background migration, so the operation is read and its stop and
 // restart are held to the 422 GitLab answers a finished one, and the
-// migration setup-gitlab.sh seeds finished is read and its pause and resume
-// held to the 422 GitLab answers a finished one in turn. Each 422 names the
-// state its route needs, which no other refusal does, so it proves the
+// migration the Docker orchestrator seeds finished is read and its pause and
+// resume held to the 422 GitLab answers a finished one in turn. Each 422 names
+// the state its route needs, which no other refusal does, so it proves the
 // request reached that route; neither changes anything, so every surface
 // shares the one seeded row. The concurrency override is instance-wide, so
 // that scenario holds the instance lock, runs alone and clears the override
@@ -119,8 +119,9 @@ func TestAdminDatabase_BatchedOperations(t *testing.T) {
 }
 
 // TestAdminDatabase_BatchedMigrationByID reads the finished batched
-// background migration setup-gitlab.sh seeded, by its ID, and holds its pause
-// and resume to the 422 GitLab answers a finished one, on every surface.
+// background migration the Docker orchestrator seeded, by its ID, and holds
+// its pause and resume to the 422 GitLab answers a finished one, on every
+// surface.
 func TestAdminDatabase_BatchedMigrationByID(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 	id := fixture.BatchedMigrationID(e)
