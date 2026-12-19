@@ -22,7 +22,8 @@ var (
 // TestActivationCode_Sources_AreAskedInOrderAndHeldToTheShape holds the code
 // a licensed run hands the container to the first value shaped like one, in
 // GITLAB_ACTIVATION_CODE then ENTERPRISE_LICENSE, the environment before the
-// repository .env, and to none when a cached license makes it unnecessary.
+// repository .env, and to none when a cached license makes it unnecessary or
+// the run is not a licensed one.
 func TestActivationCode_Sources_AreAskedInOrderAndHeldToTheShape(t *testing.T) {
 	other := "Zz9" + strings.Repeat("y", 21)
 	cases := []struct {
@@ -56,8 +57,11 @@ func TestActivationCode_Sources_AreAskedInOrderAndHeldToTheShape(t *testing.T) {
 			if tc.cached != "" {
 				writeFile(t, filepath.Join(to.root, defaultLicenseCache), tc.cached)
 			}
-			if got := to.activationCode(); got != tc.want {
+			if got := to.activationCode("ee"); got != tc.want {
 				t.Fatalf("activationCode = %q, want %q", got, tc.want)
+			}
+			if got := to.activationCode("ce"); got != "" {
+				t.Fatalf("activationCode of a ce run = %q, want none", got)
 			}
 		})
 	}
@@ -65,20 +69,30 @@ func TestActivationCode_Sources_AreAskedInOrderAndHeldToTheShape(t *testing.T) {
 
 // TestResolveEnterpriseLicense_Sources_PreferALegacyKeyThenTheCache holds
 // how provisioning activates a licensed instance: a legacy key in
-// ENTERPRISE_LICENSE, then the cached license, then an activation code.
+// ENTERPRISE_LICENSE, then the cached license, then the activation code the
+// container was started with, so that a code no container was handed is never
+// waited for and one read through its quotes is never installed as a key.
 func TestResolveEnterpriseLicense_Sources_PreferALegacyKeyThenTheCache(t *testing.T) {
 	cases := []struct {
-		name   string
-		env    map[string]string
-		cached string
-		want   enterpriseLicense
+		name    string
+		runtime string
+		env     map[string]string
+		dotenv  string
+		cached  string
+		want    enterpriseLicense
 	}{
 		{name: "nothing"},
 		{name: "legacy key", env: map[string]string{"ENTERPRISE_LICENSE": legacyKey}, cached: "cached", want: enterpriseLicense{key: legacyKey, source: "ENTERPRISE_LICENSE"}},
 		{name: "cache", cached: "cached\n", want: enterpriseLicense{key: "cached", source: defaultLicenseCache}},
-		{name: "cache beside a code", env: map[string]string{"GITLAB_ACTIVATION_CODE": activation}, cached: "cached", want: enterpriseLicense{key: "cached", source: defaultLicenseCache, activationCode: activation}},
+		{name: "cache beside a code", env: map[string]string{"GITLAB_ACTIVATION_CODE": activation}, cached: "cached", want: enterpriseLicense{key: "cached", source: defaultLicenseCache}},
 		{name: "code", env: map[string]string{"GITLAB_ACTIVATION_CODE": activation}, want: enterpriseLicense{activationCode: activation}},
 		{name: "code in ENTERPRISE_LICENSE", env: map[string]string{"ENTERPRISE_LICENSE": activation}, want: enterpriseLicense{activationCode: activation}},
+		{name: "quoted code", env: map[string]string{"GITLAB_ACTIVATION_CODE": ` "` + activation + `" `}, want: enterpriseLicense{activationCode: activation}},
+		{name: "quoted code in ENTERPRISE_LICENSE", env: map[string]string{"ENTERPRISE_LICENSE": " '" + activation + "' "}, want: enterpriseLicense{activationCode: activation}},
+		{name: "quoted legacy key", env: map[string]string{"ENTERPRISE_LICENSE": "'" + legacyKey + "'"}, want: enterpriseLicense{key: legacyKey, source: "ENTERPRISE_LICENSE"}},
+		{name: "legacy key in .env", dotenv: "ENTERPRISE_LICENSE=" + legacyKey + "\n", want: enterpriseLicense{key: legacyKey, source: "ENTERPRISE_LICENSE"}},
+		{name: "malformed code", env: map[string]string{"GITLAB_ACTIVATION_CODE": "short"}},
+		{name: "code on a run started as ce", runtime: "ce", env: map[string]string{"GITLAB_ACTIVATION_CODE": activation}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -89,8 +103,37 @@ func TestResolveEnterpriseLicense_Sources_PreferALegacyKeyThenTheCache(t *testin
 			if tc.cached != "" {
 				writeFile(t, filepath.Join(to.root, defaultLicenseCache), tc.cached)
 			}
-			if got := to.resolveEnterpriseLicense(); got != tc.want {
+			if tc.dotenv != "" {
+				writeFile(t, filepath.Join(to.root, ".env"), tc.dotenv)
+			}
+			if tc.runtime == "" {
+				tc.runtime = "ee"
+			}
+			if got := to.resolveEnterpriseLicense(tc.runtime); got != tc.want {
 				t.Fatalf("resolveEnterpriseLicense = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestMissingLicense_Settings_SayWhyTheyGaveNone holds the refusal of a
+// licensed instance nothing can activate to what it needs and, when a code is
+// set and was never handed to GitLab, to why, without quoting the code.
+func TestMissingLicense_Settings_SayWhyTheyGaveNone(t *testing.T) {
+	const needs = "GITLAB_ENTERPRISE=true requires ENTERPRISE_LICENSE, GITLAB_ACTIVATION_CODE, or " + defaultLicenseCache
+	cases := []struct {
+		name, runtime, code, want string
+	}{
+		{name: "nothing set", runtime: "ee", want: needs},
+		{name: "malformed code", runtime: "ee", code: "mistyped", want: needs + "; GITLAB_ACTIVATION_CODE is set and is not an activation code, which is 24 letters and digits"},
+		{name: "run started as ce", runtime: "ce", code: activation, want: needs + "; an activation code is set, and only a run started as ee hands it to GitLab"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, nil)
+			to.set("GITLAB_ACTIVATION_CODE", tc.code)
+			if got := to.missingLicense(tc.runtime).Error(); got != tc.want {
+				t.Fatalf("missingLicense = %q, want %q", got, tc.want)
 			}
 		})
 	}

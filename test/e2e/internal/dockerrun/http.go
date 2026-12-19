@@ -91,28 +91,26 @@ func transientStatus(status int) bool {
 }
 
 // do sends one request, asking again after a transport failure or a
-// transient status while it has retries left, and returns the last answer.
-// The error is set only when no attempt was answered at all; an answer of any
-// status is the caller's to judge.
+// transient status while it has retries left, and returns the last answer any
+// attempt was given, whatever happened to the attempts after it. The error is
+// set only when no attempt was answered at all; an answer of any status is the
+// caller's to judge.
 func (o *orchestrator) do(ctx context.Context, r apiRequest) (apiAnswer, error) {
-	var lastErr error
+	var last apiAnswer
+	answered := false
 	for attempt := 0; ; attempt++ {
 		answer, err := o.doOnce(ctx, r)
-		switch {
-		case err == nil && !transientStatus(answer.status):
-			return answer, nil
-		case attempt >= r.retries || ctx.Err() != nil:
-			if err != nil {
-				return apiAnswer{}, err
+		if err == nil {
+			last, answered = answer, true
+			if !transientStatus(answer.status) {
+				return answer, nil
 			}
-			return answer, nil
 		}
-		lastErr = err
-		if sleepErr := o.sleep(ctx, 2*time.Second); sleepErr != nil {
-			if lastErr != nil {
-				return apiAnswer{}, lastErr
+		if attempt >= r.retries || ctx.Err() != nil || o.sleep(ctx, 2*time.Second) != nil {
+			if answered {
+				return last, nil
 			}
-			return answer, nil
+			return apiAnswer{}, err
 		}
 	}
 }

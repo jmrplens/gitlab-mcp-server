@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // TestDo_TransientAnswers_AreRetriedTwoSecondsApart holds the client to
@@ -64,6 +65,52 @@ func TestDo_TransportError_IsReturnedAfterTheRetries(t *testing.T) {
 	}
 	if got := statusText(apiAnswer{status: 418}, nil); got != "418" {
 		t.Fatalf("statusText = %q", got)
+	}
+}
+
+// scriptedTransport answers each request with the next status of its script,
+// where 0 is a connection that fails, and repeats the last one.
+type scriptedTransport struct {
+	statuses []int
+	asked    int
+}
+
+// RoundTrip answers the next request of the script.
+func (s *scriptedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	status := s.statuses[min(s.asked, len(s.statuses)-1)]
+	s.asked++
+	if status == 0 {
+		return refusingTransport{}.RoundTrip(r)
+	}
+	return &http.Response{StatusCode: status, Body: http.NoBody, Request: r}, nil
+}
+
+// TestDo_TransportErrorAfterAnAnswer_KeepsTheLastAnswer holds a request some
+// attempt was answered to that answer, when the attempts after it failed on
+// the way or were cut short, since its status says more than their error.
+func TestDo_TransportErrorAfterAnAnswer_KeepsTheLastAnswer(t *testing.T) {
+	cases := []struct {
+		name        string
+		statuses    []int
+		interrupted bool
+		want        int
+	}{
+		{name: "failed after an answer", statuses: []int{503, 0}, want: 503},
+		{name: "answered twice, then failed", statuses: []int{0, 503, 502, 0}, want: 502},
+		{name: "wait between attempts cut short", statuses: []int{503}, interrupted: true, want: 503},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, nil)
+			to.http = &http.Client{Transport: &scriptedTransport{statuses: tc.statuses}}
+			if tc.interrupted {
+				to.sleep = func(context.Context, time.Duration) error { return context.Canceled }
+			}
+			answer, err := to.do(context.Background(), apiRequest{url: "http://gitlab.invalid", retries: 3})
+			if err != nil || answer.status != tc.want {
+				t.Fatalf("do = (%d, %v), want (%d, nil)", answer.status, err, tc.want)
+			}
+		})
 	}
 }
 

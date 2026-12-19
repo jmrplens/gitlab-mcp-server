@@ -122,7 +122,11 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string) {
 		return
 	}
 	localID = strings.TrimSpace(localID)
-	repoDigests, _ := o.inspect(ctx, "{{range .RepoDigests}}{{println .}}{{end}}", reference)
+	repoDigests, ok := o.inspect(ctx, "{{range .RepoDigests}}{{println .}}{{end}}", reference)
+	if !ok {
+		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which registry digests the local image %s carries, so nothing says whether it is current; keeping it\n", reference, localID)
+		return
+	}
 	digest, ok := o.registryDigest(ctx, reference)
 	if !ok {
 		fmt.Fprintf(o.stderr, "WARN: %s: docker buildx imagetools inspect could not ask the registry which image its tag names now; keeping the local image %s\n", reference, localID)
@@ -144,7 +148,11 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string) {
 		fmt.Fprintf(o.stderr, "WARN: %s: the pull failed; keeping the local image %s\n", reference, localID)
 		return
 	}
-	newID, _ := o.inspect(ctx, "{{.Id}}", reference)
+	newID, ok := o.inspect(ctx, "{{.Id}}", reference)
+	if !ok {
+		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which image the pull brought; keeping %s\n", reference, localID)
+		return
+	}
 	if strings.TrimSpace(newID) == localID {
 		fmt.Fprintf(o.stdout, "    %s: the pull brought no new image (%s); nothing to remove\n", reference, localID)
 		return
@@ -155,14 +163,24 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string) {
 // removeReplacedImage removes the image a pull replaced, by its ID, unless a
 // tag still names it or a container, running or stopped, was created from it.
 // Removing either would take something from whoever holds it, so the image is
-// kept and the reason printed.
+// kept and the reason printed, and it is kept too when docker could not say
+// whether one does: removing by ID an image a single tag still names takes the
+// tag with it.
 func (o *orchestrator) removeReplacedImage(ctx context.Context, reference, oldID string) {
-	tags, _ := o.inspect(ctx, "{{range .RepoTags}}{{println .}}{{end}}", oldID)
+	tags, ok := o.inspect(ctx, "{{range .RepoTags}}{{println .}}{{end}}", oldID)
+	if !ok {
+		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which tags still name the image it replaced, %s; keeping it\n", reference, oldID)
+		return
+	}
 	if words := strings.Fields(tags); len(words) > 0 {
 		fmt.Fprintf(o.stdout, "    %s: kept the image it replaced, %s, which is still tagged %s\n", reference, oldID, strings.Join(words, " "))
 		return
 	}
-	users, _, _ := o.output(ctx, command{name: "docker", args: []string{"ps", "-a", "-q", "--filter", "ancestor=" + oldID}})
+	users, status, err := o.output(ctx, command{name: "docker", args: []string{"ps", "-a", "-q", "--filter", "ancestor=" + oldID}})
+	if err != nil || status != 0 {
+		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which containers use the image it replaced, %s; keeping it\n", reference, oldID)
+		return
+	}
 	if words := strings.Fields(users); len(words) > 0 {
 		fmt.Fprintf(o.stdout, "    %s: kept the image it replaced, %s, which container %s still uses\n", reference, oldID, strings.Join(words, " "))
 		return

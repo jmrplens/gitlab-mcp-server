@@ -67,6 +67,13 @@ func (f *fakeRunner) lines() []string {
 	return out
 }
 
+// runnerFunc is a command runner made of one function, for a test that looks
+// at the context a program is started with.
+type runnerFunc func(ctx context.Context, c command) (int, error)
+
+// run calls the function.
+func (f runnerFunc) run(ctx context.Context, c command) (int, error) { return f(ctx, c) }
+
 // commandLine is the program and arguments of a command, joined by spaces.
 func commandLine(c command) string {
 	return strings.Join(append([]string{c.name}, c.args...), " ")
@@ -220,6 +227,27 @@ func TestExecRunner_OutputHeldOpenPastTheGrace_KeepsTheProgramsStatus(t *testing
 	}
 	if !strings.Contains(stderr.String(), "WARN: sh exited, and a process it started still held its output open") {
 		t.Fatalf("stderr = %q, want the warning", stderr.String())
+	}
+}
+
+// TestExecRunner_KilledWithAChildLeft_IsNotHeldByIt holds a program with no
+// grace that is killed at its deadline to ending there, when a process it
+// started lives on with its output open: the docker CLI runs compose as one,
+// and a deadline that waited for it would be none.
+func TestExecRunner_KilledWithAChildLeft_IsNotHeldByIt(t *testing.T) {
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh on this host")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	var stdout bytes.Buffer
+	start := time.Now()
+	status, err := execRunner{}.run(ctx, command{name: "sh", args: []string{"-c", "sleep 20; echo late"}, stdout: &stdout})
+	if status == 0 || err != nil {
+		t.Fatalf("run = (%d, %v), want a failing status and no error", status, err)
+	}
+	if took := time.Since(start); took > heldOutputDelay+10*time.Second {
+		t.Fatalf("a program killed after 200ms held the run for %v", took)
 	}
 }
 

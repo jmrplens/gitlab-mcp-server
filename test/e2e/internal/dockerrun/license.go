@@ -17,6 +17,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -78,14 +79,17 @@ func (o *orchestrator) envOrDotenv(key string) string {
 	return o.repositoryDotenv()[key]
 }
 
-// activationCode returns the activation code a licensed run hands the GitLab
-// EE container, and the empty string when there is none to hand or a cached
-// license makes one unnecessary. It is looked for in GITLAB_ACTIVATION_CODE
-// and then ENTERPRISE_LICENSE, in the environment first and the repository
-// .env after, and a value counts only when it looks like an activation code,
-// since ENTERPRISE_LICENSE may hold a legacy key instead.
-func (o *orchestrator) activationCode() string {
-	if o.cachedLicense() != "" {
+// activationCode returns the activation code a run hands the GitLab container
+// when compose starts it, and the empty string when the run is not a licensed
+// one, when there is none to hand, or when a cached license makes one
+// unnecessary. Provisioning asks here too, so it waits for an activation only
+// when the container was given a code to activate with. The code is looked for
+// in GITLAB_ACTIVATION_CODE and then ENTERPRISE_LICENSE, in the environment
+// first and the repository .env after, and a value counts only when it looks
+// like an activation code, since ENTERPRISE_LICENSE may hold a legacy key
+// instead.
+func (o *orchestrator) activationCode(runtime string) string {
+	if runtime != "ee" || o.cachedLicense() != "" {
 		return ""
 	}
 	candidates := []string{cleanValue(o.get("GITLAB_ACTIVATION_CODE")), cleanValue(o.get("ENTERPRISE_LICENSE"))}
@@ -99,9 +103,19 @@ func (o *orchestrator) activationCode() string {
 	return ""
 }
 
+// licenseVariable returns one of the two license variables with what wraps it
+// removed, from the environment or, when that gives none, from the repository
+// .env.
+func (o *orchestrator) licenseVariable(key string) string {
+	if value := cleanValue(o.get(key)); value != "" {
+		return value
+	}
+	return cleanValue(o.repositoryDotenv()[key])
+}
+
 // enterpriseLicense is what provisioning activates a licensed instance with:
-// a legacy license key and where it came from, or an activation code GitLab
-// should already have applied at installation.
+// a legacy license key and where it came from, or the activation code GitLab
+// was handed at installation. It is the zero value when there is neither.
 type enterpriseLicense struct {
 	key, source    string
 	activationCode string
@@ -109,44 +123,35 @@ type enterpriseLicense struct {
 
 // resolveEnterpriseLicense decides how provisioning activates a licensed
 // instance. A legacy key in ENTERPRISE_LICENSE wins, then the cached license,
-// then an activation code: GITLAB_ACTIVATION_CODE, or ENTERPRISE_LICENSE when
-// it holds one.
-func (o *orchestrator) resolveEnterpriseLicense() enterpriseLicense {
-	raw := o.envOrDotenv("ENTERPRISE_LICENSE")
-	resolved := enterpriseLicense{activationCode: o.envOrDotenv("GITLAB_ACTIVATION_CODE")}
-	cached := o.cachedLicense()
-	switch {
-	case raw != "" && !activationCodePattern.MatchString(raw):
-		resolved.key, resolved.source = raw, "ENTERPRISE_LICENSE"
-	case cached != "":
-		resolved.key, resolved.source = cached, o.licenseCacheDisplay()
-	case resolved.activationCode == "" && activationCodePattern.MatchString(raw):
-		resolved.activationCode = raw
+// then the activation code the container was started with. A container started
+// with a code beside a legacy key may have activated with it already, which
+// provisioning reads off the plan before it installs the key.
+func (o *orchestrator) resolveEnterpriseLicense(runtime string) enterpriseLicense {
+	if value := o.licenseVariable("ENTERPRISE_LICENSE"); value != "" && !activationCodePattern.MatchString(value) {
+		return enterpriseLicense{key: value, source: "ENTERPRISE_LICENSE"}
 	}
-	return resolved
+	if cached := o.cachedLicense(); cached != "" {
+		return enterpriseLicense{key: cached, source: o.licenseCacheDisplay()}
+	}
+	return enterpriseLicense{activationCode: o.activationCode(runtime)}
+}
+
+// missingLicense says why a licensed instance has nothing to be activated
+// with: what it needs, and what the settings gave instead when they gave a
+// code no container was handed. It never quotes the value.
+func (o *orchestrator) missingLicense(runtime string) error {
+	message := "GITLAB_ENTERPRISE=true requires ENTERPRISE_LICENSE, GITLAB_ACTIVATION_CODE, or " + o.licenseCacheDisplay()
+	switch {
+	case runtime != "ee" && o.activationCode("ee") != "":
+		message += "; an activation code is set, and only a run started as ee hands it to GitLab"
+	case o.licenseVariable("GITLAB_ACTIVATION_CODE") != "":
+		message += "; GITLAB_ACTIVATION_CODE is set and is not an activation code, which is 24 letters and digits"
+	}
+	return errors.New(message)
 }
 
 // cacheLicense writes the license GitLab exported into the cache, readable by
-// its owner alone, through a file beside it so a reader never sees half a key.
+// its owner alone.
 func (o *orchestrator) cacheLicense(key string) error {
-	path := o.licenseCacheFile()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.")
-	if err != nil {
-		return err
-	}
-	defer removeFile(tmp.Name())
-	_, err = tmp.WriteString(key)
-	if err == nil {
-		err = tmp.Chmod(0o600)
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return writePrivateFile(o.licenseCacheFile(), key)
 }

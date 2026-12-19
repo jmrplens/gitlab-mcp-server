@@ -39,12 +39,18 @@ type fakeDocker struct {
 	registryFails, pullFails, rmFails         bool
 	oldTags, users                            string
 	pulled                                    bool
+	// refuses is the start of a command the daemon does not answer, and
+	// refusesAfterPull holds it to answering until the pull.
+	refuses          string
+	refusesAfterPull bool
 }
 
 // answer answers the docker commands refreshImage runs.
 func (d *fakeDocker) answer(c command) fakeAnswer {
 	line := commandLine(c)
 	switch {
+	case d.refuses != "" && d.pulled == d.refusesAfterPull && strings.HasPrefix(line, d.refuses):
+		return fakeAnswer{status: 1, stderr: "Cannot connect to the Docker daemon\n"}
 	case strings.HasPrefix(line, "docker image inspect --format {{.Id}}"):
 		switch {
 		case d.pulled:
@@ -240,6 +246,38 @@ func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 			name: "image with no registry digest is kept", reference: ceReference,
 			docker: fakeDocker{localID: ceLocalID, repoDigests: "\n", remoteDigest: ceRegistryDigest},
 			stderr: "WARN: " + ceReference + ": the local image " + ceLocalID + " carries no registry digest, so nothing says whether it is current; keeping it",
+		},
+		{
+			name: "digests docker cannot list keep the local image", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, refuses: "docker image inspect --format {{range .RepoDigests}}"},
+			stderr: "WARN: " + ceReference + ": docker could not say which registry digests the local image " + ceLocalID + " carries",
+		},
+		{
+			name: "new image docker cannot name keeps the old one", reference: ceReference,
+			docker: fakeDocker{
+				localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest,
+				refuses: "docker image inspect --format {{.Id}}", refusesAfterPull: true,
+			},
+			stderr: "WARN: " + ceReference + ": docker could not say which image the pull brought; keeping " + ceLocalID,
+			pulls:  1,
+		},
+		{
+			name: "tags docker cannot list keep the old image", reference: ceReference,
+			docker: fakeDocker{
+				localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest,
+				refuses: "docker image inspect --format {{range .RepoTags}}", refusesAfterPull: true,
+			},
+			stderr: "WARN: " + ceReference + ": docker could not say which tags still name the image it replaced, " + ceLocalID + "; keeping it",
+			pulls:  1,
+		},
+		{
+			name: "containers docker cannot list keep the old image", reference: ceReference,
+			docker: fakeDocker{
+				localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest,
+				refuses: "docker ps -a", refusesAfterPull: true,
+			},
+			stderr: "WARN: " + ceReference + ": docker could not say which containers use the image it replaced, " + ceLocalID + "; keeping it",
+			pulls:  1,
 		},
 	}
 	for _, tc := range cases {

@@ -183,7 +183,9 @@ func TestStampCompleteRun_Pass_IsStampedPendingFromTheRoot(t *testing.T) {
 			writeFile(t, c.args[len(c.args)-1], "the stamp\n")
 			return fakeAnswer{}
 		})
-		to.stampCompleteRun(context.Background(), packages, stamp)
+		if !to.stampCompleteRun(context.Background(), packages, stamp) {
+			t.Fatal("a pass that was stamped is reported as not stamped")
+		}
 		c := to.runner.calls[0]
 		want := "go run ./cmd/merge_coverage/ -packages " + packages + " -stamp " + stamp + pendingSuffix
 		if commandLine(c) != want || c.dir != to.root {
@@ -199,11 +201,23 @@ func TestStampCompleteRun_Pass_IsStampedPendingFromTheRoot(t *testing.T) {
 			writeFile(t, c.args[len(c.args)-1], "half a stamp")
 			return fakeAnswer{stderr: "a stamp error on stderr\n", status: 1}
 		})
-		to.stampCompleteRun(context.Background(), packages, stamp)
+		if to.stampCompleteRun(context.Background(), packages, stamp) {
+			t.Fatal("a pass that could not be stamped is reported as stamped")
+		}
 		if _, err := os.Stat(stamp + pendingSuffix); !os.IsNotExist(err) {
 			t.Fatal("a pass that could not be stamped left a pending stamp")
 		}
-		assertLines(t, to.errOut.String(), []string{"a stamp error on stderr", "make e2e-support-coverage-record will refuse its profile"}, nil)
+		assertLines(t, to.errOut.String(), []string{"a stamp error on stderr", "make e2e-support-coverage-record will refuse its profile"}, []string{"could not be removed"})
+	})
+
+	t.Run("cannot stamp nor remove what it left", func(t *testing.T) {
+		to := newTestOrchestrator(t, func(command) fakeAnswer { return fakeAnswer{status: 1} })
+		held := filepath.Join(t.TempDir(), "stamp")
+		holdPath(t, held+pendingSuffix)
+		if to.stampCompleteRun(context.Background(), packages, held) {
+			t.Fatal("a pass that could not be stamped is reported as stamped")
+		}
+		assertLines(t, to.errOut.String(), []string{"WARNING: the unfinished stamp could not be removed: "}, nil)
 	})
 }
 
@@ -229,7 +243,11 @@ func TestKeepCompleteRunStamps_Status_DecidesWhetherTheyStay(t *testing.T) {
 			for _, name := range tc.pending {
 				writeFile(t, filepath.Join(reports, name+pendingSuffix), "the stamp of "+name+"\n")
 			}
-			keepCompleteRunStamps(tc.status, filepath.Join(reports, main), filepath.Join(reports, final))
+			to := newTestOrchestrator(t, nil)
+			to.keepCompleteRunStamps(tc.status, filepath.Join(reports, main), filepath.Join(reports, final))
+			if to.errOut.Len() != 0 {
+				t.Fatalf("stderr = %q, want nothing", to.errOut)
+			}
 			entries, _ := os.ReadDir(reports)
 			var held []string
 			for _, entry := range entries {
@@ -246,4 +264,26 @@ func TestKeepCompleteRunStamps_Status_DecidesWhetherTheyStay(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestKeepCompleteRunStamps_FileThatWillNotMove_IsSaid holds a stamp that
+// could not be given its name, and one that could not be removed, to a
+// warning: the one who records the coverage is refused the profile later, and
+// this is where the reason is known.
+func TestKeepCompleteRunStamps_FileThatWillNotMove_IsSaid(t *testing.T) {
+	t.Run("not renamed", func(t *testing.T) {
+		to := newTestOrchestrator(t, nil)
+		stamp := filepath.Join(to.root, "stamp")
+		writeFile(t, stamp+pendingSuffix, "the stamp\n")
+		holdPath(t, stamp)
+		to.keepCompleteRunStamps(0, stamp)
+		assertLines(t, to.errOut.String(), []string{"WARNING: a complete run's stamp could not be given its name"}, nil)
+	})
+	t.Run("not removed", func(t *testing.T) {
+		to := newTestOrchestrator(t, nil)
+		stamp := filepath.Join(to.root, "stamp")
+		holdPath(t, stamp+pendingSuffix)
+		to.keepCompleteRunStamps(1, stamp)
+		assertLines(t, to.errOut.String(), []string{"WARNING: the stamp of a run that was not complete could not be removed"}, nil)
+	})
 }

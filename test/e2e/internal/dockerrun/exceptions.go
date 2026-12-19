@@ -20,26 +20,39 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // exceptionsLog is where GitLab writes its exceptions inside the container.
 const exceptionsLog = "/var/log/gitlab/gitlab-rails/exceptions_json.log"
 
+// exceptionsTimeout bounds the copy of the log. It is the copy's own, so a
+// copy that hangs never spends the time the stack's removal is given after it.
+const exceptionsTimeout = 5 * time.Minute
+
 // saveGitLabExceptions copies GitLab's exceptions log out of the gitlab
 // service into the named file, one JSON object per line as GitLab writes it,
-// and says how many it holds. It never fails the run: a stack that never
-// started, a container already gone or a log GitLab has not created leaves a
-// warning and no file, and a file an earlier run left under that name is
-// removed first, since it would read as this run's.
+// and says how many it holds, counted as they are copied so that the count
+// never depends on reading the file back. It never fails the run: a stack that
+// never started, a container already gone, a log GitLab has not created or a
+// copy that outlasts exceptionsTimeout leaves a warning and no file. A file an
+// earlier run left under that name is removed first, since it would read as
+// this run's, and one that could not be is named for what it is.
 func (o *orchestrator) saveGitLabExceptions(ctx context.Context, cfg *runConfig, destination string) {
+	ctx, cancel := context.WithTimeout(ctx, exceptionsTimeout)
+	defer cancel()
 	part := destination + ".part"
-	removeFile(destination)
-	removeFile(part)
+	_, _ = removeFile(destination), removeFile(part) // Both are asked again, and their answers said, when no log takes their place.
 	warn := func() {
-		removeFile(part)
 		fmt.Fprintln(o.stderr, "WARN: could not read GitLab's exceptions log from the gitlab service; none saved")
+		for _, path := range []string{destination, part} {
+			if err := removeFile(path); err != nil {
+				fmt.Fprintf(o.stderr, "WARN: %s is there and is not this run's exceptions log; it could not be removed: %v\n", path, err)
+			}
+		}
 	}
 	// Every path here is a report under the run's own report directory.
 	if err := os.MkdirAll(filepath.Dir(destination), 0o750); err != nil { // #nosec G703
@@ -52,7 +65,8 @@ func (o *orchestrator) saveGitLabExceptions(ctx context.Context, cfg *runConfig,
 		return
 	}
 	args := append(append([]string{}, cfg.compose...), "exec", "-T", "gitlab", "cat", exceptionsLog)
-	status, runErr := o.exec.run(ctx, command{name: "docker", args: args, env: o.environ(), stdout: out})
+	var entries lineCounter
+	status, runErr := o.exec.run(ctx, command{name: "docker", args: args, env: o.environ(), stdout: io.MultiWriter(out, &entries)})
 	closeErr := out.Close()
 	if runErr != nil || status != 0 || closeErr != nil {
 		warn()
@@ -62,6 +76,14 @@ func (o *orchestrator) saveGitLabExceptions(ctx context.Context, cfg *runConfig,
 		warn()
 		return
 	}
-	content, _ := os.ReadFile(destination) // #nosec G304,G703
-	fmt.Fprintf(o.stdout, "    GitLab's exceptions log: %d entries, saved to %s\n", bytes.Count(content, []byte("\n")), destination)
+	fmt.Fprintf(o.stdout, "    GitLab's exceptions log: %d entries, saved to %s\n", entries, destination)
+}
+
+// lineCounter counts the lines written to it.
+type lineCounter int
+
+// Write counts the lines p ends.
+func (c *lineCounter) Write(p []byte) (int, error) {
+	*c += lineCounter(bytes.Count(p, []byte("\n")))
+	return len(p), nil
 }

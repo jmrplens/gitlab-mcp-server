@@ -17,11 +17,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
 // stubInstance answers what one run asks GitLab and the Bitbucket fixture,
-// from one listener. It answers every step with success unless told
+// both from one handler. It answers every step with success unless told
 // otherwise, and records the requests it was sent.
 type stubInstance struct {
 	// unready makes the readiness probe answer 503.
@@ -100,6 +101,29 @@ func (s *stubInstance) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handlerTransport answers each request through a handler, with no listener
+// between them, so a test of a wait can run in a synctest bubble, whose clock
+// moves only while nothing waits on a socket.
+type handlerTransport struct{ handler http.Handler }
+
+// RoundTrip answers the request with what the handler writes, or with the
+// context's end for a request whose time is up.
+func (h handlerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if err := r.Context().Err(); err != nil {
+		return nil, err
+	}
+	return handlerAnswer(h.handler, r), nil
+}
+
+// handlerAnswer is what a handler answers one request with.
+func handlerAnswer(handler http.Handler, r *http.Request) *http.Response {
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, r)
+	answer := recorder.Result()
+	answer.Request = r
+	return answer
+}
+
 // runFakes answers the programs a whole run starts: docker, git, go and
 // gotestsum. Each gotestsum pass and each gate is recorded in events, in
 // order, with the steps around them, and testsStatus and gateStatus are what
@@ -165,16 +189,15 @@ func (f *runFakes) answer(c command) fakeAnswer {
 }
 
 // runAgainst prepares a test orchestrator for a whole run against a stub
-// instance, with the Bitbucket fixture on the same listener and no docker
+// instance, with the Bitbucket fixture answered by the same stub and no docker
 // CLI for the seeds, which are tested on their own.
 func runAgainst(t *testing.T, stub *stubInstance, fakes *runFakes) *testOrchestrator {
 	t.Helper()
-	server := httptest.NewServer(stub)
-	t.Cleanup(server.Close)
 	to := newTestOrchestrator(t, fakes.answer)
+	to.http = &http.Client{Transport: handlerTransport{stub}}
 	to.lookPath = func(name string) (string, error) { return "", errors.New("not on PATH: " + name) }
-	to.set("E2E_DOCKER_GITLAB_URL", server.URL)
-	to.set("E2E_DOCKER_BITBUCKET_URL", server.URL)
+	to.set("E2E_DOCKER_GITLAB_URL", "http://gitlab.invalid")
+	to.set("E2E_DOCKER_BITBUCKET_URL", "http://bitbucket.invalid")
 	to.set("E2E_REPORT_DIR", filepath.Join(to.root, "reports"))
 	return to
 }
@@ -321,55 +344,127 @@ func TestRun_CompleteCERun_RunsEveryStepInOrderOnOneStack(t *testing.T) {
 
 // TestRun_FailingPasses_DecideTheStatusAndDropTheStamps holds a complete
 // run's status to the tests' when they failed and to the gate's when they
-// passed, and its pending stamps to being kept only when it passed.
+// passed, and its pending stamps to being kept only when it passed and the
+// stamp was written whole. Each runs on a synctest bubble's clock, since the
+// final pass waits for an instance that answers no more.
 func TestRun_FailingPasses_DecideTheStatusAndDropTheStamps(t *testing.T) {
-	cases := []struct {
-		name               string
-		tests, gate, want  int
-		stamped            bool
-		finalPassUnready   bool
-		wantFinalPassEvent bool
-	}{
+	cases := []passesCase{
 		{name: "everything passed", want: 0, stamped: true, wantFinalPassEvent: true},
 		{name: "tests failed", tests: 1, gate: 1, want: 1, wantFinalPassEvent: true},
 		{name: "gate found a skip", gate: 1, want: 1, wantFinalPassEvent: true},
 		{name: "gate could not judge", gate: 2, want: 2, wantFinalPassEvent: true},
 		{name: "unready before the final pass", gate: 1, want: 1, finalPassUnready: true},
+		{name: "passed with half a stamp", stampStatus: 1, want: 0, wantFinalPassEvent: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			stub := &stubInstance{}
-			fakes := &runFakes{testsStatus: tc.tests, gateStatus: tc.gate}
-			if tc.finalPassUnready {
-				fakes.afterMainPass = func() { stub.unready.Store(true) }
-			}
-			to := runAgainst(t, stub, fakes)
-			to.set("E2E_GATE_SKIPS", "true")
-			to.set("E2E_COVERPKG", "./test/e2e/internal/fixture")
-			to.runner.answer = func(c command) fakeAnswer {
-				a := fakes.answer(c)
-				if c.name == "go" && c.args[0] == "run" {
-					writeFile(t, c.args[len(c.args)-1], "stamp\n")
-				}
-				return a
-			}
-			if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != tc.want {
-				t.Fatalf("run = %d, want %d", got, tc.want)
-			}
-			if got := slices.Contains(fakes.events, "final pass"); got != tc.wantFinalPassEvent {
-				t.Fatalf("final pass ran = %v, want %v; events %q", got, tc.wantFinalPassEvent, fakes.events)
-			}
-			if !slices.Contains(fakes.events, "gate -check-skips") {
-				t.Fatalf("the skip gate did not run: %q", fakes.events)
-			}
-			_, err := os.Stat(filepath.Join(to.root, "reports", "e2e-ce-coverprofile.complete"))
-			if (err == nil) != tc.stamped {
-				t.Fatalf("stamp kept = %v, want %v", err == nil, tc.stamped)
-			}
-			if tc.finalPassUnready && !strings.Contains(to.errOut.String(), "the final pass does not run") {
-				t.Fatalf("stderr = %q, want the final pass refused", to.errOut.String())
-			}
+			synctest.Test(t, tc.hold)
 		})
+	}
+}
+
+// passesCase is one complete run: what its tests, its skip gate and its stamp
+// answer, whether GitLab is gone by the final pass, and what the run makes of
+// them.
+type passesCase struct {
+	name               string
+	tests, gate, want  int
+	stampStatus        int
+	stamped            bool
+	finalPassUnready   bool
+	wantFinalPassEvent bool
+}
+
+// hold makes the case's run and holds it to what the case wants.
+func (tc passesCase) hold(t *testing.T) {
+	stub := &stubInstance{}
+	fakes := &runFakes{testsStatus: tc.tests, gateStatus: tc.gate}
+	if tc.finalPassUnready {
+		fakes.afterMainPass = func() { stub.unready.Store(true) }
+	}
+	to := runAgainst(t, stub, fakes)
+	to.onTheBubblesClock(handlerTransport{stub})
+	to.set("E2E_GATE_SKIPS", "true")
+	to.set("E2E_COVERPKG", "./test/e2e/internal/fixture")
+	to.runner.answer = func(c command) fakeAnswer {
+		a := fakes.answer(c)
+		if c.name == "go" && c.args[0] == "run" {
+			writeFile(t, c.args[len(c.args)-1], "stamp\n")
+			a.status = tc.stampStatus
+		}
+		return a
+	}
+	if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != tc.want {
+		t.Fatalf("run = %d, want %d", got, tc.want)
+	}
+	if got := slices.Contains(fakes.events, "final pass"); got != tc.wantFinalPassEvent {
+		t.Fatalf("final pass ran = %v, want %v; events %q", got, tc.wantFinalPassEvent, fakes.events)
+	}
+	if !slices.Contains(fakes.events, "gate -check-skips") {
+		t.Fatalf("the skip gate did not run: %q", fakes.events)
+	}
+	_, err := os.Stat(filepath.Join(to.root, "reports", "e2e-ce-coverprofile.complete"))
+	if (err == nil) != tc.stamped {
+		t.Fatalf("stamp kept = %v, want %v", err == nil, tc.stamped)
+	}
+	if tc.finalPassUnready && !strings.Contains(to.errOut.String(), "the final pass does not run") {
+		t.Fatalf("stderr = %q, want the final pass refused", to.errOut.String())
+	}
+}
+
+// TestRun_ReportThatCannotBeRemoved_StopsBeforeAnythingStarts holds a run
+// whose names an earlier run's files still hold to ending there: a stamp left
+// standing would vouch for a profile it was not written for, and a final
+// pass's stream would answer for a pass this run never made.
+func TestRun_ReportThatCannotBeRemoved_StopsBeforeAnythingStarts(t *testing.T) {
+	for _, held := range []string{
+		"e2e-ce" + stampSuffix, "e2e-ce" + coverProfileSuffix, "e2e-ce-final" + stampSuffix + pendingSuffix,
+		"e2e-ce-final-junit.xml", "e2e-ce-final-log.json", "e2e-ce-final-output.txt",
+	} {
+		t.Run(held, func(t *testing.T) {
+			to := runAgainst(t, &stubInstance{}, &runFakes{})
+			reports := filepath.Join(to.root, "reports")
+			holdPath(t, filepath.Join(reports, held))
+			if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != 1 {
+				t.Fatalf("run = %d, want 1", got)
+			}
+			if len(to.runner.calls) != 0 {
+				t.Fatalf("calls = %q, want none", to.runner.lines())
+			}
+			assertLines(t, to.errOut.String(), []string{"ERROR: an earlier run's " + filepath.Join(reports, held) + " could not be removed"}, nil)
+		})
+	}
+}
+
+// TestRun_EarlierFinalPassReports_AreRemoved holds a run that makes no final
+// pass to leaving none of an earlier one's reports, which the skip gate would
+// read as its own.
+func TestRun_EarlierFinalPassReports_AreRemoved(t *testing.T) {
+	to := runAgainst(t, &stubInstance{}, &runFakes{})
+	reports := filepath.Join(to.root, "reports")
+	writeFile(t, filepath.Join(reports, "e2e-ce-final-junit.xml"), "old")
+	writeFile(t, filepath.Join(reports, "e2e-ce-final-log.json"), "old")
+	writeFile(t, filepath.Join(reports, "e2e-ce-final-output.txt"), "old")
+	if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != 0 {
+		t.Fatalf("run = %d, want 0; stderr:\n%s", got, to.errOut)
+	}
+	left, err := filepath.Glob(filepath.Join(reports, "e2e-ce-final*"))
+	if err != nil || len(left) != 0 {
+		t.Fatalf("an earlier final pass left %q (%v)", left, err)
+	}
+}
+
+// TestRun_Interrupted_EndsTheFirstDownAndNotTheTeardown holds an interrupted
+// run to the contexts its two removals of the stack get: the one it starts
+// with is the interrupt's to end, and the teardown's is not.
+func TestRun_Interrupted_EndsTheFirstDownAndNotTheTeardown(t *testing.T) {
+	to := runAgainst(t, &stubInstance{}, &runFakes{})
+	downs := to.hangsOn("no program of the run")
+	interrupted, cancel := context.WithCancel(context.Background())
+	cancel()
+	to.run(interrupted, []string{"ce", "./test/e2e/gitlab/common/"})
+	if !slices.Equal(*downs, []error{context.Canceled, nil}) {
+		t.Fatalf("the downs ended on contexts that say %v, want the first cancelled and the teardown's live", *downs)
 	}
 }
 
@@ -591,11 +686,10 @@ func TestResolve_Settings_AreReadIntoTheRunsConfiguration(t *testing.T) {
 
 // TestPrepareReports_Directories_MustBeAbsoluteAndAreCleared holds the calls
 // and coverage directories to being refused when relative and emptied
-// otherwise, and the final pass's old reports to being removed.
+// otherwise.
 func TestPrepareReports_Directories_MustBeAbsoluteAndAreCleared(t *testing.T) {
 	to := newTestOrchestrator(t, nil)
 	cfg := to.testConfig(t)
-	writeFile(t, cfg.reportPath(cfg.finalName, "-log.json"), "old stream")
 	calls := filepath.Join(to.root, "calls")
 	writeFile(t, filepath.Join(calls, "old.json"), "{}")
 	to.set(callsDirVariable, calls)
@@ -605,9 +699,6 @@ func TestPrepareReports_Directories_MustBeAbsoluteAndAreCleared(t *testing.T) {
 	if entries, _ := os.ReadDir(calls); len(entries) != 0 {
 		t.Fatalf("the calls directory holds %d entries", len(entries))
 	}
-	if _, err := os.Stat(cfg.reportPath(cfg.finalName, "-log.json")); !os.IsNotExist(err) {
-		t.Fatal("an earlier final pass's stream was left")
-	}
 
 	to.set("E2E_COVER_DIR", "relative/cover")
 	if got := to.prepareReports(cfg); got != 1 {
@@ -616,6 +707,77 @@ func TestPrepareReports_Directories_MustBeAbsoluteAndAreCleared(t *testing.T) {
 	if !strings.Contains(to.errOut.String(), "E2E_COVER_DIR must be absolute, and is relative/cover") {
 		t.Fatalf("stderr = %q", to.errOut.String())
 	}
+}
+
+// hangsOn runs the program whose line holds text until its context ends, and
+// every other one at once. It returns what the context of each down said when
+// that down ended.
+func (to *testOrchestrator) hangsOn(text string) *[]error {
+	downs := new([]error)
+	to.exec = runnerFunc(func(ctx context.Context, c command) (int, error) {
+		line, status := commandLine(c), 0
+		if strings.Contains(line, text) {
+			<-ctx.Done()
+			status = 1
+		}
+		if strings.Contains(line, " down ") {
+			*downs = append(*downs, ctx.Err())
+		}
+		return status, nil
+	})
+	return downs
+}
+
+// TestComposeDown_EveryRemoval_EndsWithinItsOwnTime holds each removal of the
+// stack to ten minutes of its own: the first one, which nothing else bounds
+// and an interrupt ends, and the teardown's, which a copy of the log that
+// hangs leaves whole and an interrupted run does not cut short.
+func TestComposeDown_EveryRemoval_EndsWithinItsOwnTime(t *testing.T) {
+	t.Run("a down that hangs is given up and said", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			to, start := newTestOrchestrator(t, nil), time.Now()
+			to.hangsOn(" down ")
+			if got := to.composeDown(context.Background(), to.testConfig(t), false); got != 1 {
+				t.Fatalf("composeDown = %d, want compose's 1", got)
+			}
+			if took := time.Since(start); took != downTimeout {
+				t.Fatalf("the down was given %v, want %v", took, downTimeout)
+			}
+			assertLines(t, to.errOut.String(), []string{"WARN: docker compose down did not end within 10m0s"}, nil)
+		})
+	})
+	t.Run("an interrupt ends the first down", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			to, start := newTestOrchestrator(t, nil), time.Now()
+			to.hangsOn(" down ")
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(time.Second, cancel)
+			to.composeDown(ctx, to.testConfig(t), false)
+			if took := time.Since(start); took != time.Second {
+				t.Fatalf("the down went on for %v after a second", took)
+			}
+			if to.errOut.Len() != 0 {
+				t.Fatalf("stderr = %q, want nothing said of its time", to.errOut)
+			}
+		})
+	})
+	t.Run("a copy that hangs leaves the down its time", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			to, start := newTestOrchestrator(t, nil), time.Now()
+			downs := to.hangsOn(" cat ")
+			interrupted, cancel := context.WithCancel(context.Background())
+			cancel()
+			if got := to.teardown(interrupted, to.testConfig(t), 0, 0); got != 0 {
+				t.Fatalf("teardown = %d, want 0", got)
+			}
+			if took := time.Since(start); took != exceptionsTimeout {
+				t.Fatalf("the copy was given %v, want %v", took, exceptionsTimeout)
+			}
+			if !slices.Equal(*downs, []error{nil}) {
+				t.Fatalf("the downs ended on contexts that say %v, want one on a live context", *downs)
+			}
+		})
+	})
 }
 
 // TestTeardown_Status_ReportsTheTeardownOnlyWhenTheRunPassed holds the exit
