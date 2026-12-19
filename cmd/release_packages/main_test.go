@@ -43,6 +43,9 @@ func TestRunIn_RunsTheSubcommandItIsNamed(t *testing.T) {
 		{name: "mcpb-manifest without a platform", args: []string{"mcpb-manifest"}, want: 2, stderr: "mcpb-manifest takes other arguments"},
 		{name: "mcpb-manifest with three arguments", args: []string{"mcpb-manifest", "linux", "a", "b"}, want: 2, stderr: "mcpb-manifest takes other arguments"},
 		{name: "mcpb-manifest over an empty tree", args: []string{"mcpb-manifest", "linux"}, want: 1, stderr: "release_packages: mcpb/manifest.json could not be read as JSON"},
+		{name: "mcpb-manifests without a directory", args: []string{"mcpb-manifests"}, want: 2, stderr: "mcpb-manifests takes other arguments"},
+		{name: "mcpb-manifests with two directories", args: []string{"mcpb-manifests", "a", "b"}, want: 2, stderr: "mcpb-manifests takes other arguments"},
+		{name: "mcpb-manifests over an empty tree", args: []string{"mcpb-manifests", "out"}, want: 1, stderr: "icon.png"},
 		{name: "server-json-packages with two arguments", args: []string{"server-json-packages", "a", "b"}, want: 2, stderr: "server-json-packages takes other arguments"},
 		{name: "server-json-packages over an empty tree", args: []string{"server-json-packages"}, want: 1, stderr: "ERROR: server.json not found"},
 		{name: "server-json-packages of another file", args: []string{"server-json-packages", "other.json"}, want: 1, stderr: "ERROR: other.json not found"},
@@ -122,5 +125,53 @@ func TestMain_HandsTheExitCodeToTheProcess(t *testing.T) {
 	main()
 	if code != 2 {
 		t.Errorf("main exited %d with no subcommand, want 2", code)
+	}
+}
+
+// TestWritePlatformManifests_TheCommittedManifest_IsWrittenPerPlatform runs
+// mcpb-manifests over the repository's own mcpb/: each platform's directory
+// holds what mcpb-manifest prints for it and the committed icon, and what the
+// directory held before is gone.
+func TestWritePlatformManifests_TheCommittedManifest_IsWrittenPerPlatform(t *testing.T) {
+	t.Parallel()
+
+	root := filepath.Join("..", "..")
+	out := t.TempDir()
+	beside := filepath.Join(out, "beside.json")
+	stale := filepath.Join(out, "linux", "manifest.json")
+	if err := os.MkdirAll(filepath.Dir(stale), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// sequential: setup steps building one directory, which the run below writes into
+	for _, path := range []string{beside, stale} {
+		if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runIn(root, []string{"mcpb-manifests", out}, &stdout, &stderr, noEnv); code != 0 {
+		t.Fatalf("mcpb-manifests = %d, want 0; stderr %q", code, stderr.String())
+	}
+	icon, err := os.ReadFile(filepath.Join(root, iconPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, platform := range desktopPlatforms {
+		var want bytes.Buffer
+		if code := runIn(root, []string{"mcpb-manifest", platform}, &want, io.Discard, noEnv); code != 0 {
+			t.Fatalf("mcpb-manifest %s = %d", platform, code)
+		}
+		if got, readErr := os.ReadFile(filepath.Join(out, platform, "manifest.json")); readErr != nil || !bytes.Equal(got, want.Bytes()) {
+			t.Errorf("%s/manifest.json differs from what mcpb-manifest prints (%v)", platform, readErr)
+		}
+		if got, readErr := os.ReadFile(filepath.Join(out, platform, "icon.png")); readErr != nil || !bytes.Equal(got, icon) {
+			t.Errorf("%s/icon.png is not the committed icon (%v)", platform, readErr)
+		}
+		if !strings.Contains(stdout.String(), platform+" manifest: ") {
+			t.Errorf("stdout %q does not name the %s manifest", stdout.String(), platform)
+		}
+	}
+	if got, readErr := os.ReadFile(beside); readErr != nil || string(got) != "{}" {
+		t.Errorf("a file beside the platform directories was touched: %q (%v)", got, readErr)
 	}
 }

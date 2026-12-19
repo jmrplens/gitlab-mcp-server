@@ -16,15 +16,16 @@ The Makefile needs GNU make 4.2 or later, since it reads files with `$(file <)`,
 
 A target whose recipe is shell logic no Go command owns needs bash, which on Windows means Git Bash or WSL:
 
-| Targets                                                                                                                                                           | Why they stay in shell                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `analyze`, `analyze-report`, `update-all`                                                                                                                         | They run a list of steps in one shell and write its report with a POSIX shell's quoting                   |
-| `test-e2e*`, `e2e-*`, `modeleval-*`, `bench-held`, `bench-sessions`, `inspector`, `inspector-stop`                                                                | They start and stop servers, containers or processes, and read `.env`                                     |
-| `orbit-*`, `gen-orbit-record`, `test-e2e-gitlab-com`                                                                                                              | They read `.env` and a token before the Go command runs                                                   |
-| `docker-*`, `check-image-vulns`, `image-vulns-images`, `check-dependency-vulns`, `validate-npm`, `validate-pypi`, `validate-nuget`, `release-packages-tool-linux` | They run Docker, and the validation containers mount a Linux binary                                       |
-| `release`, `publish-*`, `publish-lobehub`, `check-reproducible`, `check-server-json`                                                                              | They wrap the release scripts and the registries' own tools                                               |
-| `tenancy-code-identity`, `coverage-conditions-tree`, `e2e-support-coverage`, `check-e2e-support-coverage`, `record-request-inventory`                             | They build in temporary trees, glob directories or tee a summary around the Go command                    |
-| `mcpb`, `check-mcpb`, `brand-rasters`, `check-plan-untracked`, `docs-local-go`, `audit-1to1-grants-report`                                                        | They need `lipo` on macOS, `npx`, the raster tools or git in a pipeline, or keep a path with spaces whole |
+| Targets                                                                                                                                                             | Why they stay in shell                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `analyze`, `analyze-report`, `update-all`                                                                                                                           | They run a list of steps in one shell and write its report with a POSIX shell's quoting                              |
+| `test-e2e*` except `test-e2e-gitlab-com`, `e2e-docs-server-binary`, `e2e-go-coverage`, `modeleval-*`, `bench-held`, `bench-sessions`, `inspector`, `inspector-stop` | They start and stop servers, containers or processes, and read `.env`                                                |
+| `docker-*`, `check-image-vulns`, `image-vulns-images`, `check-dependency-vulns`, `validate-npm`, `validate-pypi`, `validate-nuget`, `release-packages-tool-linux`   | They run Docker, and the validation containers mount a Linux binary                                                  |
+| `release`, `publish-*`, `publish-lobehub`, `check-server-json`                                                                                                      | They wrap the release scripts and the registries' own tools                                                          |
+| `record-request-inventory`                                                                                                                                          | It removes the shards and explains the failure in shell when the unit suite fails                                    |
+| `mcpb`, `brand-rasters`, `check-plan-untracked`, `docs-local-go`, `audit-1to1-grants-report`, `help`                                                                | They need `lipo` on macOS, the raster tools, git or `grep` and `sed` in a pipeline, or keep a path with spaces whole |
+
+The Orbit targets (`orbit-*`, `gen-orbit-record` and `test-e2e-gitlab-com`), `e2e-clean-orphans`, `check-reproducible`, `check-mcpb`, `tenancy-code-identity`, `coverage-conditions-tree`, `e2e-support-coverage` and `check-e2e-support-coverage` are one Go command per line, each reading `.env`, globbing, building in a temporary directory or writing its summary itself, so they need no shell. They still need what they reach: a GitLab.com token for the Orbit targets, an instance for `e2e-clean-orphans`, `gh` and `cosign` for `check-reproducible` without `PUBLISHED`, `npx` for `check-mcpb`, and the end-to-end profiles for the two coverage targets. `tenancy-code-identity` builds both sides for linux/amd64 on every host, since the comparison reads ELF.
 
 Some commands need a program of their own on `PATH`, and say so when it is missing: Docker for the end-to-end, image and validation targets; `sonar-scanner` for `sonar_scan`; `rsvg-convert` and `cwebp` for `gen_icon_webp` and `brand-rasters`; and, for `release_packages`, npm for the npm checks, the .NET SDK for the NuGet one, Python 3 for the PyPI one (found as `python3`, `python` or, on Windows, `py -3`) and Ruby for the Homebrew formula's syntax check.
 
@@ -1880,7 +1881,7 @@ It loads `./cmd/server` and `./internal/...` through `cmd/internal/goprogram`, w
 
 **What it cannot see.** A new limit escapes the tripwire, and only review sees it, when it uses none of the listed constructors or options types; makes no refusal the literal rule holds to a row, because it refuses not at all, or through none of the three literal types and no 429 or 503 status write, or through such a literal or write in a function that already holds a declared refusal of its code or status, or by calling, from anywhere, a function whose refusal a row already declares (a new counter guarded by a mutex inside `toolutil.AttachRateLimitFunc` that returns the `-42900` the declared `rateLimitedError` builds is one: the rule reads the literals a function writes, never the refusals it obtains from a call); and is named in a way the name rule does not read: with no lexicon word, in a package that holds no Alias, Arg, Pin or Enforce site of a row that is not a request bound (a package a row names only through its Refuse, Reason, Charge or Derive sites, or that only request-bound rows name, is not read: `internal/completions` and `internal/tools/dynamic` are two), or as a value local to a function, which the name rule never reads (the ten seconds `revalidateAll` gives each probe is one: ADM-009 states it and no row value binds it). Any one of those three ways of naming is enough on its own. A layer that stops reading a register value in one place while another place still reads its alias passes G6, and fails only where another rule reads the place that stopped: where it writes the literal straight into a listed limit constructor's arguments or a listed options literal (G10, declared site or not), is itself a declared Alias (G2), changed a call a declared Arg names at the index it names (G3), or is an Enforce site declared to read that constant (G5, which none is today). Anywhere else it passes: `config.Load` going back to a literal burst while the `--rate-limit-burst` default and the HTTP overlay still read `config.DefaultRateLimitBurst` is that case, although `Load` is a declared Arg, since the Arg it is holds the rate's call to `parseFloatNonNegative` and not the burst's. Of those four rules, G2 judges every declared Alias and G3 every call a declared Arg names, so each holds every place it names; G5 fails an Enforce site declared to read the constant only once nothing in its body refers to the constant or a declared alias of it, so it holds the last such reference and not each one. G8 reads a code held in a local variable as a set of constants, with no control flow. Where no switch of the holder names the refusal's sentinel, the set is every constant the holder assigns the variable. Where one does, the set is every constant assigned in one case body, the first case naming the sentinel in the last switch whose such case assigns the code, and nothing assigned outside that case is read: a second assignment in the case joins the set rather than replacing the first, and an assignment after the switch, plain or under an `if` naming the sentinel, is not read at all, so a code changed in any of those three ways passes. A case whose condition adds more than the sentinel is still taken as the one that matches it, an earlier case that matches the sentinel's error without naming it (by its text or its type) is not seen, and neither is a return, a branch or a loop that keeps a later switch from running for the sentinel. A variable read through a name that does not fold, one built at run time or taken from a loop over a list, is not traced, and neither is a read made through a function value or a name a function literal's own parameter hands to a reader. Whether a name read bare is somebody else's, rather than a setting the list left out, is the declaration's to say, and a name read bare with no reader of the configuration package in between carries no prefix to attribute it by. A charge is bound to a return by position, so a charge moved into a helper the table does not name fails rather than passing, with a finding that names the position rather than the policy. A rule row's logic is declared by symbol: the rule fails when the symbol disappears, not when its logic changes.
 
-**Code identity.** `-compare-binaries A B` reads two ELF binaries and exits non-zero unless every allocated section but the line table, `.gopclntab`, is byte-identical. It is how a change that moves a value into the register proves it moved no code. `make tenancy-code-identity BASE=<ref>` exports the ref with `git archive`, builds `./cmd/server` there and in the working tree with `-trimpath -buildvcs=false` and no build id, and runs the comparison; `BASE_TREE=<dir>` names an exported tree instead, for a build host that holds no history.
+**Code identity.** `-compare-binaries A B` reads two ELF binaries and exits non-zero unless every allocated section but the line table, `.gopclntab`, is byte-identical. It is how a change that moves a value into the register proves it moved no code. `-compare-base <ref>` (`make tenancy-code-identity BASE=<ref>`) exports the ref with `git archive` into a temporary directory, builds `./cmd/server` there and in the working tree at `-dir` with `-trimpath -buildvcs=false` and no build id, both for linux/amd64 without cgo whatever the host, and runs the comparison; `-compare-base-tree <dir>` (`BASE_TREE=<dir>`) names an exported tree instead, for a build host that holds no history. Both run on Linux, macOS and Windows, since the ELF reader is Go's own.
 
 What the change is compared against is the whole of the proof, and the value layers of issue 565 measured it. A change that inserts no line into the server's source and gives the register no new importer is compared against its parent as it is. A change that imports the register into a file fails against its parent without changing any code: the inserted lines resize the line table, which can move the sections the linker lays out after it (on Go 1.27.1 the type data among them) and every reference into them; and a package that imports the register for the first time changes where the linker places content-addressed read-only data, or which copy of a duplicated compiler-generated function it keeps. Such a change is compared against its parent with the same import lines added as blank imports (`_ "github.com/jmrplens/gitlab-mcp-server/v3/internal/tenancy"`) at the same positions, exported and passed as `BASE_TREE`. Against that base each value layer was byte-identical as a whole file, stripped and with DWARF, while every one of them failed against its parent. A change to the register itself is a third case, which the review layer of issue 565 measured: rows, text and code the server never reaches still change the package's object, the linker then lays out content-addressed data and duplicated closures differently, and the comparison against the parent fails in eight sections with every symbol present and the same size. Such a change is compared against its parent with `internal/tenancy` replaced by its own, exported and passed as `BASE_TREE`, which proves nothing outside the register moved; that the register's linked code did not change is its oracle tests' and value pins' to show. A rule promoted into the register is not proved by the binary: a layer calls it, and the compiler lays its callers out differently. Its proof is an oracle test and a fuzz target that hold it to a verbatim copy of the code it replaced, with its allocations pinned.
 
@@ -1898,16 +1899,24 @@ go run ./cmd/audit_tenancy/ -check
 
 # Two binaries
 go run ./cmd/audit_tenancy/ -compare-binaries base.bin head.bin
+
+# The server at a commit against the working tree, both built here
+go run ./cmd/audit_tenancy/ -compare-base HEAD~1
+go run ./cmd/audit_tenancy/ -compare-base-tree /tmp/base
 ```
 
 #### Flags
 
-| Flag                | Type     | Default | Description                                                                  |
-| ------------------- | -------- | ------- | ---------------------------------------------------------------------------- |
-| `-dir`              | `string` | `.`     | Repository root the packages are loaded from                                 |
-| `-check`            | `bool`   | `false` | Exit non-zero when the register and the code disagree                        |
-| `-v`                | `bool`   | `false` | Also list what the exemption table answered                                  |
-| `-compare-binaries` | `bool`   | `false` | Compare the two ELF binaries given as arguments instead of auditing the tree |
+| Flag                 | Type     | Default | Description                                                                                                             |
+| -------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `-dir`               | `string` | `.`     | Repository root the packages are loaded from, and the working tree `-compare-base` builds and exports from              |
+| `-check`             | `bool`   | `false` | Exit non-zero when the register and the code disagree                                                                   |
+| `-v`                 | `bool`   | `false` | Also list what the exemption table answered                                                                             |
+| `-compare-binaries`  | `bool`   | `false` | Compare the two ELF binaries given as arguments instead of auditing the tree                                            |
+| `-compare-base`      | `string` |         | Build `./cmd/server` at this commit, exported with `git archive`, and in the working tree, and compare the two binaries |
+| `-compare-base-tree` | `string` |         | As `-compare-base`, with the base a tree exported already                                                               |
+
+`-compare-base` and `-compare-base-tree` exclude each other, `-compare-binaries` and any argument, and exit `2` when given together; a base that cannot be exported or a side that does not build exits `1` with the reason, and otherwise the exit code is the comparison's.
 
 The gate takes no package patterns: it always loads the server and `internal/`, since a row may name any package there.
 
@@ -2155,29 +2164,33 @@ Against a release (`-published`), the commit `-ref` names is cloned into a tempo
 
 Each published binary is held to the checksum file (listed, and the file the list names) and to its build information (the commit being rebuilt, `vcs.modified=false`, a release toolchain), then rebuilt with that toolchain through `GOTOOLCHAIN`, with the caller's `GOFLAGS` cleared and the environment in GoReleaser's order (the process's, the build's env, the target's platform and level variables), into the directory GoReleaser writes it to. A universal binary is joined from the rebuilt darwin binaries in the order the published one's header lists them, which is the one thing its inputs do not fix, since GoReleaser joins the darwin builds in the order they finished, and laid out as GoReleaser lays it out (a big-endian fat header, each slice at the next multiple of 2^14). A binary that differs is reported with what its build information disagrees on, or that it agrees (`-trimpath` keeps the linker flags out of it), and the offset its bytes first differ at, and a configuration stamping `{{.ShortCommit}}` with none given adds a note naming it as a likely cause. What the checksum file lists beyond the binaries (the SBOMs, `THIRD_PARTY_NOTICES`, and `gitlab-mcp-server.openvex.json`, which the checksum section's `extra_files` adds and the only key of that section beyond the name and the algorithm it accepts) is named as not rebuilt. The checksum file, the digests, the published universal header and the rebuilt darwin binaries' cpu types are read through [`cmd/internal/releaseassets`](#cmdinternalreleaseassets), the package the release checks read the same files with; what stays in this command is holding a published asset to its listed digest and laying the universal binary out.
 
+With `-fetch <dir>`, the published assets are downloaded first, into `dir` emptied for them, with `gh release download` from the repository `REPO`, `GITHUB_REPOSITORY` or `jmrplens/gitlab-mcp-server` names: every darwin, linux and windows binary, `THIRD_PARTY_NOTICES`, `checksums.txt` and its sigstore bundle. The bundle is verified with `cosign verify-blob` against the release workflow of that repository at the tag and GitHub's OIDC issuer, `checksums.txt` is read, and the notices are held to their listed digest, before the run continues as `-published <dir>`; a missing asset, a failed signature or a digest that differs stops it with the reason. It needs `gh` and `cosign` on `PATH`. A release before 3.2.0 publishes no `THIRD_PARTY_NOTICES` and is not covered.
+
 With `-twice`, every release target of `-dir` is built as the tree stands, twice, the second time with an empty `GOCACHE` so every package is compiled again, and the two builds are compared. It needs no release and no git (the commit renders as `none`, GoReleaser's value outside a repository), and no network once the module cache holds the modules, so it runs on a copy synced without `.git`. The tag is `-tag`, or `v` and the tree's `VERSION`. A universal binary is not built twice, since only a release's own header orders its slices.
 
 #### Usage
 
 ```bash
 go run ./cmd/reproduce_release/ -published dist/reproduce/v3.3.0 -tag v3.3.0 -ref v3.3.0 -short-commit f8813193
+go run ./cmd/reproduce_release/ -fetch dist/reproduce/v3.9.0 -tag v3.9.0 -ref v3.9.0
 go run ./cmd/reproduce_release/ -twice
 ```
 
 #### Flags
 
-| Flag            | Type     | Default           | Description                                                                                                      |
-| --------------- | -------- | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `-published`    | `string` |                   | Directory holding a release's checksum file and binaries, as `scripts/fetch-release-assets.sh` leaves them       |
-| `-twice`        | `bool`   | `false`           | Build every release target of `-dir` twice, the second time with an empty build cache, and compare the two       |
-| `-tag`          | `string` |                   | Tag the binaries are stamped with; required with `-published`, `v` and `VERSION` when empty with `-twice`        |
-| `-ref`          | `string` | `HEAD`            | With `-published`, the commit to rebuild                                                                         |
-| `-dir`          | `string` | `.`               | Module root: the repository the commit is cloned from, or the tree built twice                                   |
-| `-config`       | `string` | `.goreleaser.yml` | GoReleaser configuration, relative to the module root (with `-published`, the one at the commit rebuilt)         |
-| `-short-commit` | `string` |                   | What `{{.ShortCommit}}` renders as; git's abbreviation in the clone when empty                                   |
-| `-out`          | `string` |                   | Absolute directory the rebuilt binaries are kept in, at GoReleaser's paths; a temporary one, removed, when empty |
+| Flag            | Type     | Default           | Description                                                                                                            |
+| --------------- | -------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `-published`    | `string` |                   | Directory holding a release's checksum file and binaries, as `-fetch` or `scripts/fetch-release-assets.sh` leaves them |
+| `-fetch`        | `string` |                   | Directory the release's assets are downloaded and verified into, then rebuilt as with `-published`                     |
+| `-twice`        | `bool`   | `false`           | Build every release target of `-dir` twice, the second time with an empty build cache, and compare the two             |
+| `-tag`          | `string` |                   | Tag the binaries are stamped with; required with `-published` and `-fetch`, `v` and `VERSION` when empty with `-twice` |
+| `-ref`          | `string` | `HEAD`            | With `-published` or `-fetch`, the commit to rebuild                                                                   |
+| `-dir`          | `string` | `.`               | Module root: the repository the commit is cloned from, or the tree built twice                                         |
+| `-config`       | `string` | `.goreleaser.yml` | GoReleaser configuration, relative to the module root (with `-published`, the one at the commit rebuilt)               |
+| `-short-commit` | `string` |                   | What `{{.ShortCommit}}` renders as; git's abbreviation in the clone when empty                                         |
+| `-out`          | `string` |                   | Absolute directory the rebuilt binaries are kept in, at GoReleaser's paths; a temporary one, removed, when empty       |
 
-Exactly one of `-published` and `-twice` is given; `-ref` beside `-twice` and a relative `-out` are refused.
+Exactly one of `-published`, `-fetch` and `-twice` is given; `-ref` beside `-twice` and a relative `-out` are refused.
 
 #### Output
 
@@ -2187,7 +2200,7 @@ The tests make a fixture repository tagged as a release, build its binaries with
 
 #### Make targets
 
-- `make check-reproducible TAG=vX.Y.Z`: fetches the release's assets into `dist/reproduce/<tag>` and verifies them against its cosign-signed `checksums.txt` (`scripts/fetch-release-assets.sh`, which needs `gh` and `cosign`), then runs the command with `-ref` set to the tag. `PUBLISHED=<dir>` uses assets fetched already, `REF` another commit, `SHORT_COMMIT` the abbreviation a release up to 3.3.0 was stamped with. A release before 3.2.0 is not covered: it publishes no `THIRD_PARTY_NOTICES`, which the fetch requires, and its configuration names no ELF loader, so its Linux binaries carry whichever one its build host offered. The `reproduce` job of `release.yml` runs it after every release and rehearsal, and `make analyze` does not.
+- `make check-reproducible TAG=vX.Y.Z`: runs the command with `-fetch dist/reproduce/<tag>`, which downloads the release's assets and verifies them against its cosign-signed `checksums.txt` (it needs `gh` and `cosign`), and `-ref` set to the tag; it is one `go run` line, so any shell runs it. `PUBLISHED=<dir>` uses assets fetched already, `REF` another commit, `SHORT_COMMIT` the abbreviation a release up to 3.3.0 was stamped with. A release before 3.2.0 is not covered: it publishes no `THIRD_PARTY_NOTICES`, which the fetch requires, and its configuration names no ELF loader, so its Linux binaries carry whichever one its build host offered. The `reproduce` job of `release.yml` runs it after every release and rehearsal, and `make analyze` does not.
 - `make check-repeatable`: the `-twice` run over the checkout.
 
 ### release_checks
@@ -2222,7 +2235,7 @@ The Claude Desktop extension a release ships and the packages `server.json` decl
 
 `mcpb VERSION [DIST]` builds `gitlab-mcp-server-darwin.mcpb`, `-windows.mcpb` and `-linux.mcpb`, the three `server.json` declares, and the universal `gitlab-mcp-server.mcpb`, kept for the links to it outside this repository, from the release binaries under `DIST` (`dist` by default), `mcpb/manifest.json`, `mcpb/icon.png`, `mcpb/linux/launch.sh`, `LICENSE` and `DIST/THIRD_PARTY_NOTICES`. Each binary is the one regular file of its name whose path names its build (`darwin_all`, `windows_amd64`, `linux_amd64`, `linux_arm64`), which matches GoReleaser's directories and `make mcpb`'s, and two of them are refused, since the bundle would carry whichever the walk found first. Every entry is written as `zip -X -D` wrote it from files touched to the zip epoch (a Unix file with its mode set, 0755 for the servers, at 1980-01-01 00:00:00, no extra field, no directory entry, `manifest.json` first), deflated at `compress/flate`'s best level, so the same inputs make the same bytes on every run and the SHA-256 `server.json` declares for a bundle is a function of what it packs. Each archive is read back after it is written: exactly its entries in order, the servers recorded `-rwxr-xr-x unx`, and a manifest that can start on every platform it lists (its version, entry point, icon and every `${__dirname}` path its command lines name carried; every override a platform Claude Desktop reports and listed, every listed platform but the base command's overridden, exactly the platforms the archive carries a server for, no override with `env`, and none with `args` beside base `args` that are not empty). It prints each bundle's download and unpacked size, entry count, largest entry and ratio, appends them to the job summary GitHub Actions names, fails on Claude Desktop's own limits (100,000 entries, 512 MiB an entry, 2048 MiB unpacked, 50 times the archive) and warns when a declared bundle passes 50 MiB to download or 256 MiB unpacked. The previous run's bundles are removed first, and all four again when anything fails.
 
-`mcpb-manifest PLATFORM [MANIFEST]` prints the manifest of the bundle for `darwin`, `win32` or `linux`, derived from `MANIFEST` (`mcpb/manifest.json` by default): only that platform listed, its override promoted to the base command and every override dropped, and the first path that command line names inside the bundle as the entry point. It prints what `mcpb/platform.jq` printed, byte for byte, members in their order, two spaces of indent, strings escaped as jq escapes them and numbers as written, and reads the shapes no committed manifest has as jq read them.
+`mcpb-manifest PLATFORM [MANIFEST]` prints the manifest of the bundle for `darwin`, `win32` or `linux`, derived from `MANIFEST` (`mcpb/manifest.json` by default): only that platform listed, its override promoted to the base command and every override dropped, and the first path that command line names inside the bundle as the entry point. It prints what `mcpb/platform.jq` printed, byte for byte, members in their order, two spaces of indent, strings escaped as jq escapes them and numbers as written, and reads the shapes no committed manifest has as jq read them. `mcpb-manifests DIR` writes the three of them from `mcpb/manifest.json`, each as `DIR/<platform>/manifest.json` with a copy of `mcpb/icon.png` beside it, since the mcpb CLI looks for the icon beside the manifest it validates; it overwrites those two files and touches nothing else in `DIR`.
 
 `server-json-packages [SERVER_JSON]` downloads or looks up every package `server.json` declares and holds each to what the registry checks only at publish time: a bundle's SHA-256, that it is a zip whose manifest names only paths it carries, and that the declared bundles serve darwin, win32 and linux exactly once between them; an image tag that resolves to the digest it pins on ghcr.io or Docker Hub, every runnable platform's ownership label, and an entry that reaches stdio; each registry's ownership token or `mcpName`; and the fields the registry rejects for each type. It reports whether the GitHub release of the declared npm version is immutable, as a warning. Each request is bounded (10 s to connect, 60 s for metadata, 300 s for a download) and retried twice on a transient failure, as curl was. A bundle or a NuGet package is written to a temporary file as it arrives, as the script's `curl -o` wrote it, its SHA-256 taken on the way and its zip read from that file, so no artifact is held in memory. Three answers differ from the script's on purpose: a field is held against the entry that carries it, where the script held each entry to the fields of every entry sharing its identifier; a registry that answers a token, a manifest or a tag lookup with a failure fails that package, where the script ended the run under `set -e`; and the mutable-release warning carries no em dash.
 
@@ -2237,6 +2250,7 @@ The Claude Desktop extension a release ships and the packages `server.json` decl
 ```bash
 go run ./cmd/release_packages/ mcpb 3.4.0
 go run ./cmd/release_packages/ mcpb-manifest linux
+go run ./cmd/release_packages/ mcpb-manifests dist/mcpb-manifests
 go run ./cmd/release_packages/ server-json-packages
 go run ./cmd/release_packages/ npm --binaries dist --version 3.4.0
 go run ./cmd/release_packages/ validate-pypi --version 3.4.0 --no-install
@@ -2254,7 +2268,7 @@ The tests hold each subcommand to a record of what the script did at fe8773534, 
 #### Make targets
 
 - `make mcpb` cross-compiles the binaries and packs the bundles with `mcpb`.
-- `make check-mcpb` validates `mcpb/manifest.json` and the three manifests `mcpb-manifest` derives with the pinned mcpb CLI; the Markdown job of `ci.yml` runs it.
+- `make check-mcpb` validates `mcpb/manifest.json` and the three manifests `mcpb-manifests` writes under `MCPB_MANIFESTS_DIR` (`dist/mcpb-manifests`) with the pinned mcpb CLI, one command per line, so it needs `npx` and no shell; the Markdown job of `ci.yml` runs it.
 - `make check-server-json-packages` runs `server-json-packages`; the generated-artifacts job of `ci.yml` runs it on a push to `main`.
 - The release job of `release.yml` runs `go run ./cmd/release_packages/ mcpb "${VERSION}"` after the ELF check, and [`audit_supply_chain`](#audit_supply_chain) holds it to running there with no condition, so a rehearsal builds the bundles too.
 - `make gen-npm`, `make gen-pypi`, `make gen-nuget`, `make sync-npm-version`, the `validate-*` targets (in a container, or `-local` on the host) and the `publish-*` targets run the package subcommands from a build of the command under `dist/tools/`.
@@ -2638,24 +2652,33 @@ The command line, as the `usage` constant prints it:
 ```text
 usage: orbit_fixtures setup [-mirror-cli] [-skip-mirror] [-allow-refused] [-root dir]
        orbit_fixtures wait-indexer
+       orbit_fixtures check-token
+       orbit_fixtures exec [-gitlab-com] [--] command [argument ...]
 
 -root is the repository root that holds test/fixtures/orbit (default ".").
 setup goes on past a step GitLab refuses the token for lack of permission,
 lists every step left undone, and exits 3 when there is one (0 with
--allow-refused). wait-indexer takes no flag or argument.
+-allow-refused). wait-indexer and check-token take no flag or argument.
+check-token says whether GITLAB_COM_TOKEN is set. exec runs the command with
+GITLAB_COM_TOKEN and ORBIT_FIXTURES_NAMESPACE in its environment, and with
+-gitlab-com also GITLAB_URL=https://gitlab.com and GITLAB_TOKEN set to the
+token, and exits with the command's status.
 
-Settings come from the environment: GITLAB_COM_TOKEN (required),
-ORBIT_FIXTURES_NAMESPACE (default gitlab-community/community-projects/jmrp),
-ORBIT_FIXTURES_GITLAB_URL (default https://gitlab.com),
-ORBIT_FIXTURES_VISIBILITY (setup, default public),
+Settings come from the environment and then from .env in the working
+directory: GITLAB_COM_TOKEN (required), ORBIT_FIXTURES_NAMESPACE (default
+gitlab-community/community-projects/jmrp), ORBIT_FIXTURES_GITLAB_URL (default
+https://gitlab.com), ORBIT_FIXTURES_VISIBILITY (setup, default public),
+ORBIT_FIXTURES_MIRROR (setup, true for -mirror-cli),
 ORBIT_FIXTURES_MERGE_POLL_SECONDS (setup, seconds between two reads of the
 fixture merge request while GitLab checks it, default 2) and
 ORBIT_FIXTURES_INDEXER_TIMEOUT (wait-indexer, seconds, default 600).
 ```
 
+The settings are read as `sonar_scan` reads its own (`cmd/internal/dotenv`): a variable of the environment wins, a `.env` in the working directory adds what the environment does not set, and a `.env` that does not parse stops the command with exit code `2` before anything is sent. `check-token` and `exec` are what the Make targets run around the commands that do not read `.env` themselves: `make orbit-ensure-token` stops a chain with no token before anything starts, and `make orbit-run-live-tests` and `make orbit-graphql-documents-live` hand the live suite and `audit_graphql_documents -live` the token and the namespace through `exec`, which prints the token's length and never the token.
+
 #### Make targets
 
-- `make orbit-setup-fixtures` and `make orbit-wait-indexer`, both run by `make test-e2e-gitlab-com`. Each reads its settings from the make command line, then the environment, then `.env`, then the default. `make orbit-setup-fixtures` passes `ORBIT_SETUP_FLAGS` to `setup` (empty by default, so a step left undone fails it), read from the make command line or the environment alone: make expands it before the recipe sources `.env`, so a value set only there is not used. `make test-e2e-gitlab-com` sets it to `-allow-refused`, so that a refusal the setup lists does not stop the chain before the indexer wait, the live tests and the record.
+- `make orbit-setup-fixtures` and `make orbit-wait-indexer`, both run by `make test-e2e-gitlab-com`. Each reads its settings from the make command line, then the environment, then `.env`, then the default: make hands a variable given on its command line to the recipe in the environment, and the command reads the rest. Each recipe is one `go run` line, so any shell runs it. `make orbit-setup-fixtures` passes `ORBIT_SETUP_FLAGS` to `setup` (empty by default, so a step left undone fails it), read from the make command line or the environment alone, since it is a make variable rather than a setting the command reads, so a value set only in `.env` is not used. `make test-e2e-gitlab-com` sets it to `-allow-refused`, so that a refusal the setup lists does not stop the chain before the indexer wait, the live tests and the record.
 
 ### gen_action_grants
 
@@ -3297,7 +3320,7 @@ go run ./cmd/measure_conditions/ measure -packages "./cmd/server ./internal/tool
 go run ./cmd/measure_conditions/ summarize -plan "$MATRIX" -records records/ -gate all -commit "$(git rev-parse HEAD)"
 
 # The whole tree here, and its summary (make coverage-conditions-tree)
-go run ./cmd/measure_conditions/ tree -records dist/conditions-tree -parallel 3 -commit "$(git rev-parse HEAD)"
+go run ./cmd/measure_conditions/ tree -records dist/conditions-tree -parallel 3 -summary dist/conditions-tree/summary.md
 ```
 
 Every subcommand but `measure` takes `-mode`, the `GOBCO_MODE` the recipe runs with, `condition` when it is not given: `condition` is gobco's default, which counts every atomic condition (each operand of `&&` and `||`, and each comparison wherever it is written), and `branch` is gobco's `-branch`, which counts the whole controlling condition of each `if` and `for` and each case of a `switch`. A mode the recipe would refuse is refused with exit 2. `measure` reads none, since the recipe takes `GOBCO_MODE` from the environment the job gives it, and `summarize` reads each record's figure in the words of its mode, so a record of the other mode is one it cannot use.
@@ -3343,13 +3366,14 @@ The summary is one row per package and runner with gobco's figure and where its 
 | Flag        | Default     | Description                                                                                   |
 | ----------- | ----------- | --------------------------------------------------------------------------------------------- |
 | `-records`  | (empty)     | Directory the records are written below, one directory per package; an earlier one's replaced |
-| `-commit`   | (empty)     | The commit the tree is at, named in the summary                                               |
+| `-commit`   | (empty)     | The commit the tree is at, named in the summary; the `HEAD` of `-dir` when it is not given    |
 | `-gate`     | `all`       | The `GOBCO_GATE` the recipe runs with                                                         |
 | `-mode`     | `condition` | The `GOBCO_MODE` the recipe runs with, and the summary's mode                                 |
 | `-parallel` | 1           | How many packages are measured at once                                                        |
+| `-summary`  | (empty)     | A file the summary is also written to, beside stdout                                          |
 | `-dir`      | `.`         | Module root the packages are listed and measured in                                           |
 
-The whole of a `-tree` dispatch on the machine at hand: it lists the packages below `cmd/` and `internal/`, measures each into the records, writing its output there alone and a line per package on stderr as it finishes, and writes the summary `summarize` would to stdout, with its system named `local`. `make coverage-conditions-tree` runs it with the records in `dist/conditions-tree` (`CONDITIONS_RECORDS`), `CONDITIONS_PARALLEL` packages at once and the mode `CONDITIONS_MODE` names, and keeps the summary beside them as `summary.md`. A package gobco could not measure is the summary's to name, not a failure: it exits 1 only when the packages could not be listed, a record could not be written, or the summary found a record it could not use (one an earlier run left for a package the tree no longer holds among them), 2 for a usage error, and with a signal's status, and no summary, when one ended it. The make target runs it through `go run` and a pipe, so a SIGTERM to make alone does not reach it: an interrupt from the terminal does, and so does a signal to its process group or its PID.
+The whole of a `-tree` dispatch on the machine at hand: it lists the packages below `cmd/` and `internal/`, measures each into the records, writing its output there alone and a line per package on stderr as it finishes, and writes the summary `summarize` would to stdout, with its system named `local`. `make coverage-conditions-tree` runs it with the records in `dist/conditions-tree` (`CONDITIONS_RECORDS`), `CONDITIONS_PARALLEL` packages at once and the mode `CONDITIONS_MODE` names, and keeps the summary beside them as `summary.md` through `-summary`, with the commit read from `HEAD`, so the recipe is one `go run` line any shell runs. A package gobco could not measure is the summary's to name, not a failure: it exits 1 only when the packages could not be listed, a record could not be written, the summary found a record it could not use (one an earlier run left for a package the tree no longer holds among them), or the summary file could not be written, 2 for a usage error, a `-commit` not given outside a git repository among them, and with a signal's status, and no summary, when one ended it. The make target runs it through `go run`, so a SIGTERM to make alone does not reach it: an interrupt from the terminal does, and so does a signal to its process group or its PID.
 
 ### sonar_scan
 
@@ -3398,17 +3422,21 @@ go run ./cmd/merge_coverage/ -packages ./test/e2e/internal/fixture,./test/e2e/mo
   -offline dist/e2e-reports/e2e-support-offline.out -online dist/e2e-reports/e2e-ce-coverprofile.out
 ```
 
-| Flag            | Default   | Description                                                                                                                      |
-| --------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `-packages`     | none      | The packages to report, comma-separated as `go test -coverpkg` takes them: `./dir` below the module root, or an import path      |
-| `-offline`      | none      | A profile the packages' offline tests wrote; given once per profile, at least once                                               |
-| `-online`       | none      | A profile a run against GitLab wrote; given once per profile, at least once unless `-check-record` is given, and never beside it |
-| `-o`            | none      | Where to write the merged profile, which `go tool cover` reads like any other; not with `-check-record`                          |
-| `-write-record` | none      | Where to write the record of what the runs reached, beside the report; not with `-check-record`                                  |
-| `-check-record` | none      | The record to read the runs' half from instead of `-online` profiles, holding each package to it: the gate                       |
-| `-freshness`    | `checked` | With `-check-record`: `deferred` turns an excess a record older than the tree explains into a note, as below a stack's top       |
-| `-summary`      | none      | A Markdown file the report is appended to, such as `$GITHUB_STEP_SUMMARY`                                                        |
-| `-stamp`        | none      | Where to write the stamp of the packages' sources, alone with `-packages`: what a complete run leaves beside each run profile    |
+| Flag            | Default   | Description                                                                                                                        |
+| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `-packages`     | none      | The packages to report, comma-separated as `go test -coverpkg` takes them: `./dir` below the module root, or an import path        |
+| `-offline`      | none      | A profile the packages' offline tests wrote; given once per profile, at least once                                                 |
+| `-online`       | none      | A profile a run against GitLab wrote; given once per profile, at least once unless `-check-record` is given, and never beside it   |
+| `-o`            | none      | Where to write the merged profile, which `go tool cover` reads like any other; not with `-check-record`                            |
+| `-write-record` | none      | Where to write the record of what the runs reached, beside the report; not with `-check-record`                                    |
+| `-check-record` | none      | The record to read the runs' half from instead of `-online` profiles, holding each package to it: the gate                         |
+| `-freshness`    | `checked` | With `-check-record`: `deferred` turns an excess a record older than the tree explains into a note, as below a stack's top         |
+| `-summary`      | none      | A Markdown file the report is appended to, such as `$GITHUB_STEP_SUMMARY`                                                          |
+| `-stamp`        | none      | Where to write the stamp of the packages' sources, alone with `-packages`: what a complete run leaves beside each run profile      |
+| `-online-dir`   | none      | A directory whose run profiles, every `<stem>-coverprofile.out` in it, are taken as `-online` profiles; refused when it holds none |
+| `-run-offline`  | false     | Run the packages' own tests with the `e2e` tag first, writing the one `-offline` profile given                                     |
+
+`-run-offline` and `-online-dir` are what make the Make targets one `go run` line any shell runs: the command runs `go test -tags e2e -count=1 -coverpkg=<packages> -coverprofile=<offline> <packages>` itself, with `MODELEVAL_MODELS`, `MODELEVAL_PROBE`, `E2E_SWEEP_MIN_AGE` and `E2E_SWEEP_PREFIX` set empty so that neither a paid model run nor the on-demand sweep can join the offline half, and globs the run profiles a complete run left in the report directory, where the recipes did both in shell.
 
 A block two profiles carry with the same file and extent is one block and counts once, reached when any profile reached it, so a CE run, its final pass and a licensed run fold into one figure. Two profiles that disagree are refused rather than merged, naming the file and both profiles: the same extent counting another number of statements, two blocks of one file that overlap without being one block, or a block one profile carries of a package that another carries without it, which is what profiles of two versions of a package look like. `go test` writes every block of a package a test binary measures, reached or not, so a profile carries a package whole or not at all, and the last of the three is a function or a file only one version has, such as a function deleted after the unchanged ones, which overlaps nothing. Only the blocks are compared, so profiles of two versions whose blocks happen to agree are merged: the runs are to be of the tree being measured, which the record, below, checks for the two packages' sources against the stamp a complete run leaves. The merged profile keeps its inputs' mode when they share one, adding the counts of a counting mode, and inputs of two modes merge in set mode.
 

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/docgen"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/dotenv"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/orbitrecord"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/provenance"
 )
@@ -70,8 +71,19 @@ var (
 	upstreamTransport http.RoundTripper
 )
 
+// dotenvFile is the .env GITLAB_COM_TOKEN and ORBIT_FIXTURES_NAMESPACE fall
+// back on, in the working directory, which is the repository root make
+// gen-orbit-record runs in.
+const dotenvFile = ".env"
+
 func main() {
-	osExit(runMain(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	getenv, err := dotenv.LayerFile(os.Getenv, dotenvFile)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, prefix, err)
+		osExit(2)
+		return
+	}
+	osExit(runMain(os.Args[1:], getenv, os.Stdout, os.Stderr))
 }
 
 // runMain parses the flags and the environment, and returns the exit status.

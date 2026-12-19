@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,7 @@ const toolName = "release_packages"
 // usage is the command line of every subcommand.
 const usage = `usage: release_packages mcpb VERSION [DIST]
        release_packages mcpb-manifest PLATFORM [MANIFEST]
+       release_packages mcpb-manifests DIR
        release_packages server-json-packages [SERVER_JSON]
        release_packages npm --binaries DIR --version VERSION [--out DIR] [--allow-unverified]
        release_packages npm --sync-only --version VERSION
@@ -52,22 +54,10 @@ func runIn(root string, args []string, stdout, stderr io.Writer, getenv func(str
 		return 2
 	}
 	name, rest := args[0], args[1:]
+	if code, known := runPositional(root, name, rest, stdout, stderr, getenv); known {
+		return code
+	}
 	switch name {
-	case "mcpb":
-		if len(rest) < 1 || len(rest) > 2 {
-			break
-		}
-		return newMcpbBuild(root, optional(rest, 1, "dist"), rest[0], stdout, stderr, getenv).run()
-	case "mcpb-manifest":
-		if len(rest) < 1 || len(rest) > 2 {
-			break
-		}
-		return printPlatformManifest(root, rest[0], optional(rest, 1, manifestPath), stdout, stderr)
-	case "server-json-packages":
-		if len(rest) > 1 {
-			break
-		}
-		return newServerJSONCheck(root, optional(rest, 0, "server.json"), stdout, stderr, getenv).run()
 	case "npm":
 		return runNpm(root, rest, stdout, stderr)
 	case "pypi":
@@ -93,8 +83,34 @@ func runIn(root string, args []string, stdout, stderr io.Writer, getenv func(str
 		fmt.Fprintf(stderr, "%s: unknown subcommand %q\n%s", toolName, name, usage)
 		return 2
 	}
+}
+
+// runPositional runs the subcommands that take positional arguments rather
+// than flags, refusing a count of them the subcommand does not take; known is
+// false for any other name.
+func runPositional(root, name string, rest []string, stdout, stderr io.Writer, getenv func(string) string) (code int, known bool) {
+	switch name {
+	case "mcpb":
+		if len(rest) >= 1 && len(rest) <= 2 {
+			return newMcpbBuild(root, optional(rest, 1, "dist"), rest[0], stdout, stderr, getenv).run(), true
+		}
+	case "mcpb-manifest":
+		if len(rest) >= 1 && len(rest) <= 2 {
+			return printPlatformManifest(root, rest[0], optional(rest, 1, manifestPath), stdout, stderr), true
+		}
+	case "mcpb-manifests":
+		if len(rest) == 1 {
+			return writePlatformManifests(root, rest[0], stdout, stderr), true
+		}
+	case "server-json-packages":
+		if len(rest) <= 1 {
+			return newServerJSONCheck(root, optional(rest, 0, "server.json"), stdout, stderr, getenv).run(), true
+		}
+	default:
+		return 0, false
+	}
 	fmt.Fprintf(stderr, "%s: %s takes other arguments\n%s", toolName, name, usage)
-	return 2
+	return 2, true
 }
 
 // localPath is a path named relative to root, on disk, or the path itself
@@ -136,6 +152,41 @@ func printPlatformManifest(root, platform, path string, stdout, stderr io.Writer
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
 		return 1
+	}
+	return 0
+}
+
+// writePlatformManifests is mcpb-manifests: the manifest of every per-OS
+// bundle, derived from mcpb/manifest.json as mcpb-manifest prints it, written
+// to dir/<platform>/manifest.json with mcpb/icon.png beside it, since the
+// bundle CLI looks for the icon beside the manifest it validates. The two
+// files of each platform are overwritten and nothing else in dir is touched,
+// so a directory named by mistake loses nothing but files of those names.
+func writePlatformManifests(root, dir string, stdout, stderr io.Writer) int {
+	icon, err := os.ReadFile(localPath(root, iconPath)) //#nosec G304,G703 -- the committed icon of the tree the command runs in
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
+		return 1
+	}
+	out := localPath(root, dir)
+	for _, platform := range desktopPlatforms {
+		var manifest bytes.Buffer
+		if code := printPlatformManifest(root, platform, manifestPath, &manifest, stderr); code != 0 {
+			return code
+		}
+		target := filepath.Join(out, platform)
+		err = os.MkdirAll(target, 0o750) //#nosec G703 -- the directory the person running the command named, below which it writes two files
+		if err == nil {
+			err = os.WriteFile(filepath.Join(target, "manifest.json"), manifest.Bytes(), 0o600) //#nosec G703 -- as above
+		}
+		if err == nil {
+			err = os.WriteFile(filepath.Join(target, "icon.png"), icon, 0o600) //#nosec G703 -- as above
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "%s manifest: %s\n", platform, filepath.Join(dir, platform, "manifest.json"))
 	}
 	return 0
 }

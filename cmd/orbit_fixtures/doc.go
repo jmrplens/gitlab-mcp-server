@@ -50,13 +50,26 @@
 // fixture merge request while GitLab checks it (2 by default, a fraction
 // allowed), and wait-indexer ORBIT_FIXTURES_INDEXER_TIMEOUT, in seconds (600
 // by default).
-// make orbit-setup-fixtures and make orbit-wait-indexer pass them on from the
-// make command line, the environment or .env.
+// setup also mirrors gitlab-org/cli when ORBIT_FIXTURES_MIRROR is true, as
+// -mirror-cli asks.
+//
+// Every setting is read from the environment and then from .env in the
+// working directory, which is the repository root the make targets run in, so
+// a value the make command line or the environment gives wins over the file,
+// and each target is one command line that runs from any shell (issue 2040).
+// check-token says whether GITLAB_COM_TOKEN is set, which make
+// orbit-ensure-token runs first, and exec runs another command with the token
+// and the namespace in its environment, which is how make orbit-run-live-tests
+// hands them to go test and make orbit-graphql-documents-live, with
+// -gitlab-com, hands GitLab.com and the token to the live GraphQL check as
+// GITLAB_URL and GITLAB_TOKEN.
 //
 // Usage:
 //
 //	go run ./cmd/orbit_fixtures/ setup [-mirror-cli] [-skip-mirror] [-allow-refused] [-root dir]
 //	go run ./cmd/orbit_fixtures/ wait-indexer
+//	go run ./cmd/orbit_fixtures/ check-token
+//	go run ./cmd/orbit_fixtures/ exec [-gitlab-com] [--] command [argument ...]
 //
 // -root names the repository root that holds test/fixtures/orbit, the
 // working directory by default.

@@ -16,8 +16,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/joho/godotenv"
-
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/dotenv"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/recipe"
 )
 
@@ -73,29 +72,15 @@ func (s *session) readSettings(ctx context.Context) (settings, error) {
 }
 
 // readDotenv returns what the .env at name sets, sorted, as [os.Environ] writes
-// it. The parser's own error is never shown: it quotes the rest of the file
-// from where it stopped, or the value that does not end, and the file holds
-// tokens. Only an error of the file itself, which names no more than the file,
-// is.
+// it, through cmd/internal/dotenv, which never shows the parser's own error.
+// The scan cannot run without the token the file holds, so a missing file is
+// an error that says so.
 func readDotenv(name string) ([]string, error) {
-	values, err := godotenv.Read(name)
+	set, err := dotenv.Read(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, errors.New(".env not found in repo root (needs SONARQUBE_TOKEN)")
 	}
-	if unread, ok := errors.AsType[*fs.PathError](err); ok {
-		return nil, fmt.Errorf(".env could not be read: %w", unread)
-	}
-	// The parser reads a name alone at the end of the file as a value that has
-	// no name.
-	if _, nameless := values[""]; err != nil || nameless {
-		return nil, errors.New(".env could not be parsed: a line is not NAME=value or a quoted value does not end (the file is not shown, since it holds secrets)")
-	}
-	set := make([]string, 0, len(values))
-	for variable, value := range values {
-		set = append(set, variable+"="+value)
-	}
-	slices.Sort(set)
-	return set, nil
+	return set, err
 }
 
 // readEnvironment reads the settings that come from the environment alone.

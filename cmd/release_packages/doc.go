@@ -108,8 +108,17 @@
 // is, so the bundles are one extension and installing one replaces another
 // in place. It is what mcpb/platform.jq derived, byte for byte: the members
 // in their order, two spaces of indent, every string escaped as jq escapes
-// it and every number as written. `make check-mcpb` validates each derived
-// manifest with the mcpb CLI.
+// it and every number as written.
+//
+// # mcpb-manifests
+//
+// Writes the three manifests mcpb-manifest prints, from mcpb/manifest.json,
+// as DIR/<platform>/manifest.json, each with a copy of mcpb/icon.png beside
+// it, since the mcpb CLI looks for the icon beside the manifest it validates.
+// Those two files are overwritten and nothing else in DIR is touched.
+// `make check-mcpb` runs it and validates each manifest
+// with the mcpb CLI, so the target is one command per line and needs no
+// shell.
 //
 // # server-json-packages
 //
@@ -239,6 +248,7 @@
 //
 //	go run ./cmd/release_packages/ mcpb 3.4.0 [dist]
 //	go run ./cmd/release_packages/ mcpb-manifest linux [mcpb/manifest.json]
+//	go run ./cmd/release_packages/ mcpb-manifests dist/mcpb-manifests
 //	go run ./cmd/release_packages/ server-json-packages [server.json]
 //	go run ./cmd/release_packages/ npm --binaries dist --version 3.4.0
 //	go run ./cmd/release_packages/ npm --sync-only --version 3.4.0

@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -675,19 +676,20 @@ func TestSweepMinAge_MakefileDefaults_OutlastEveryPackage(t *testing.T) {
 }
 
 // TestCleanOrphansRecipe_SweepMinAge_CommandLineThenEnvironmentThenDotEnv
-// renders the make e2e-clean-orphans recipe and runs it against a stand-in
-// go, holding the floor it hands the sweep to the order the Makefile
-// documents: the make command line, then the environment, then .env, and only
-// then the 2h default.
+// runs make e2e-clean-orphans against a stand-in go and reads the floor the
+// sweep would be handed through what the stand-in was given, holding it to
+// the order the Makefile documents: the make command line, then the
+// environment, then .env, and only then the 2h default.
 //
 // The floor is the one thing keeping the default sweep off a run still going,
-// and the recipe used to prefix go test with make's own value, which is the 2h
+// and the recipe once prefixed go test with make's own value, which is the 2h
 // default whenever the variable is not on the command line or in the
 // environment, because the Makefile does not include .env: a floor raised
-// there was dropped without a word. The recipe is rendered with make -n
-// rather than read as text, so what is judged is the command make would run,
-// and it runs in a directory of its own, so the .env it sources is the one the
-// case writes and never the repository's.
+// there was dropped without a word. make is run for real, so what is judged
+// is the environment and the arguments make hands go, and they are read the
+// way the sweep reads them, through sweepSettings, with the .env the case
+// writes in place of the repository's, which the recipe names and the test
+// never touches.
 //
 // The .env a case writes sets a sweep prefix as well, and every case holds
 // the sweep to none: the prefix is read from the command line or the
@@ -714,58 +716,83 @@ func TestCleanOrphansRecipe_SweepMinAge_CommandLineThenEnvironmentThenDotEnv(t *
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			environ := recipeEnviron(testCase.environment)
-			out := recipe.run(t, recipe.render(t, environ, testCase.commandLine), environ, testCase.dotEnv)
+			given := recipe.run(t, recipeEnviron(testCase.environment), testCase.commandLine)
+			dotEnv := filepath.Join(t.TempDir(), ".env")
+			if testCase.dotEnv {
+				if err := os.WriteFile(dotEnv, []byte(sweepMinAgeEnv+"=5h\n"+sweepPrefixEnv+"=adm-alert-\n"), 0o600); err != nil {
+					t.Fatalf("writing .env: %v", err)
+				}
+			}
+			getenv, err := sweepSettings(func(key string) string { return given.env[key] }, dotEnv, given.flags["-sweep.default-min-age"])
+			if err != nil {
+				t.Fatalf("sweepSettings: %v", err)
+			}
 
-			if !strings.Contains(out, "floor="+testCase.want+"\n") {
-				t.Errorf("the sweep was handed %q, want the floor %s", out, testCase.want)
+			if got := getenv(sweepMinAgeEnv); got != testCase.want {
+				t.Errorf("the sweep would read the floor %q, want %s (handed %+v)", got, testCase.want, given)
 			}
-			if !strings.Contains(out, "prefix=\n") {
-				t.Errorf("the sweep was handed %q, want no prefix: one set in .env is not read", out)
+			if got := getenv(sweepPrefixEnv); got != "" {
+				t.Errorf("the sweep would read the prefix %q, want none: one set in .env is not read", got)
 			}
-			if !strings.Contains(out, "-run ^TestSweepOrphans_Leftovers_OnDemand$ ./test/e2e/internal/fixture/") {
-				t.Errorf("the recipe ran %q, want the on-demand sweep of this package", out)
+			if got, want := given.flags["-sweep.dotenv"], filepath.Join(recipe.root, ".env"); got != want {
+				t.Errorf("the recipe named the dotenv file %q, want the repository's %q", got, want)
+			}
+			if !slices.Contains(given.args, "^TestSweepOrphans_Leftovers_OnDemand$") || !slices.Contains(given.args, "./test/e2e/internal/fixture/") {
+				t.Errorf("the recipe ran go %q, want the on-demand sweep of this package", given.args)
 			}
 		})
 	}
 }
 
-// cleanOrphansRecipe is what rendering and running the e2e-clean-orphans
-// recipe needs: make, the shell make runs a recipe line with, the repository
-// the Makefile sits in, and a directory holding the stand-in go.
+// cleanOrphansRecipe is what running the e2e-clean-orphans recipe needs:
+// make, the repository the Makefile sits in, and a directory holding the
+// stand-in go.
 type cleanOrphansRecipe struct {
-	makeBin, shell, root, stubs string
+	makeBin, root, stubs string
+}
+
+// cleanOrphansGiven is what the stand-in go was handed: the two sweep
+// settings in its environment, its arguments, and the value after each flag
+// the recipe passes the test binary.
+type cleanOrphansGiven struct {
+	env   map[string]string
+	args  []string
+	flags map[string]string
 }
 
 // newCleanOrphansRecipe finds the tools the recipe needs, skipping the test
-// where one is missing, and writes the stand-in go. It says which floor it was
-// handed and what it was asked to run, and does nothing else: no GitLab is
-// reached and nothing is swept. The Makefile needs GNU make 4.2 or later,
-// which is not the make macOS ships.
+// where one is missing, and writes the stand-in go. It says what it was
+// handed and does nothing else: no GitLab is reached and nothing is swept.
+// The Makefile needs GNU make 4.2 or later, which is not the make macOS
+// ships, and Windows is left out, since there make finds a program through a
+// search of its own that the stand-in on PATH is not held to.
 func newCleanOrphansRecipe(t *testing.T) cleanOrphansRecipe {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the recipe is run through make here, which on Windows resolves go by a search of its own")
+	}
 	var recipe cleanOrphansRecipe
 	var err error
 	if recipe.makeBin, err = exec.LookPath("make"); err != nil {
-		t.Skipf("make is not installed here, so the recipe cannot be rendered: %v", err)
+		t.Skipf("make is not installed here, so the recipe cannot be run: %v", err)
 	}
 	version, err := exec.CommandContext(t.Context(), recipe.makeBin, "--version").Output() //#nosec G204 -- make from the PATH
 	if err != nil || !gnuMakeAtLeast42(string(version)) {
 		t.Skipf("the make here is not GNU make 4.2 or later, which the Makefile needs: %q (%v)", version, err)
 	}
-	// make runs a recipe line with sh, and this recipe hands its body to bash.
-	if recipe.shell, err = exec.LookPath("sh"); err != nil {
-		t.Skipf("sh is not installed here, so the rendered recipe cannot be run: %v", err)
-	}
-	if _, err = exec.LookPath("bash"); err != nil {
-		t.Skipf("bash is not installed here, so the rendered recipe cannot be run: %v", err)
+	if _, err = exec.LookPath("sh"); err != nil {
+		t.Skipf("sh is not installed here, so the stand-in go cannot be run: %v", err)
 	}
 	if recipe.root, err = filepath.Abs(filepath.Join("..", "..", "..", "..")); err != nil {
 		t.Fatalf("resolving the repository root: %v", err)
 	}
+	// make reports the directory it runs in with the links resolved.
+	if recipe.root, err = filepath.EvalSymlinks(recipe.root); err != nil {
+		t.Fatalf("resolving the repository root: %v", err)
+	}
 	recipe.stubs = t.TempDir()
-	stub := "#!/bin/sh\nprintf 'floor=%s\\n' \"$E2E_SWEEP_MIN_AGE\"\nprintf 'prefix=%s\\n' \"$E2E_SWEEP_PREFIX\"\nprintf 'args=%s\\n' \"$*\"\n"
-	//#nosec G306 -- the stand-in go is a script the rendered recipe must execute
+	stub := "#!/bin/sh\nprintf 'floor=%s\\n' \"$E2E_SWEEP_MIN_AGE\"\nprintf 'prefix=%s\\n' \"$E2E_SWEEP_PREFIX\"\nfor a in \"$@\"; do printf 'arg=%s\\n' \"$a\"; done\n"
+	//#nosec G306 -- the stand-in go is a script the recipe must execute
 	if err = os.WriteFile(filepath.Join(recipe.stubs, "go"), []byte(stub), 0o700); err != nil {
 		t.Fatalf("writing the stand-in go: %v", err)
 	}
@@ -787,47 +814,100 @@ func gnuMakeAtLeast42(version string) bool {
 	return majorErr == nil && minorErr == nil && (major > 4 || major == 4 && minor >= 2)
 }
 
-// render asks make for the recipe it would run under environ, with the floor
-// on its command line when commandLine is not empty.
-func (r cleanOrphansRecipe) render(t *testing.T, environ []string, commandLine string) string {
+// run runs make e2e-clean-orphans in the repository under environ, with the
+// floor on its command line when commandLine is not empty and the stand-in go
+// first on the PATH, and returns what the stand-in was handed.
+func (r cleanOrphansRecipe) run(t *testing.T, environ []string, commandLine string) cleanOrphansGiven {
 	t.Helper()
-	args := []string{"-n", "-s", "--no-print-directory", "e2e-clean-orphans"}
+	args := []string{"-s", "--no-print-directory", "e2e-clean-orphans"}
 	if commandLine != "" {
 		args = append(args, sweepMinAgeEnv+"="+commandLine)
 	}
 	//#nosec G204 -- make from the PATH, with this file's own arguments and a case's duration
-	render := exec.CommandContext(t.Context(), r.makeBin, args...)
-	render.Dir = r.root
-	render.Env = environ
-	recipe, err := render.Output()
-	if err != nil {
-		t.Fatalf("make -n e2e-clean-orphans: %v", err)
-	}
-	return string(recipe)
-}
-
-// run runs a rendered recipe the way make would, in a directory of its own
-// holding a .env that sets the floor to 5h and a sweep prefix when dotEnv is
-// true, with the stand-in go first on the PATH, and returns what the stand-in
-// printed.
-func (r cleanOrphansRecipe) run(t *testing.T, recipe string, environ []string, dotEnv bool) string {
-	t.Helper()
-	work := t.TempDir()
-	if dotEnv {
-		if err := os.WriteFile(filepath.Join(work, ".env"), []byte(sweepMinAgeEnv+"=5h\n"+sweepPrefixEnv+"=adm-alert-\n"), 0o600); err != nil {
-			t.Fatalf("writing .env: %v", err)
-		}
-	}
-	//#nosec G204 -- the recipe is what make rendered from this repository's own Makefile
-	run := exec.CommandContext(t.Context(), r.shell, "-c", recipe)
-	run.Dir = work
+	run := exec.CommandContext(t.Context(), r.makeBin, args...)
+	run.Dir = r.root
 	// The last PATH wins, which puts the stand-in first.
 	run.Env = append(slices.Clone(environ), "PATH="+r.stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
 	out, err := run.CombinedOutput()
 	if err != nil {
-		t.Fatalf("running the rendered recipe: %v\n%s", err, out)
+		t.Fatalf("make e2e-clean-orphans: %v\n%s", err, out)
 	}
-	return string(out)
+	given := cleanOrphansGiven{env: map[string]string{}, flags: map[string]string{}}
+	for line := range strings.Lines(string(out)) {
+		key, value, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "=")
+		switch key {
+		case "floor":
+			given.env[sweepMinAgeEnv] = value
+		case "prefix":
+			given.env[sweepPrefixEnv] = value
+		case "arg":
+			given.args = append(given.args, value)
+		}
+	}
+	for i, arg := range given.args[:max(len(given.args)-1, 0)] {
+		if strings.HasPrefix(arg, "-sweep.") {
+			given.flags[arg] = given.args[i+1]
+		}
+	}
+	return given
+}
+
+// TestSweepSettings_TheEnvironmentThenTheFileThenTheDefault reads each setting
+// through sweepSettings: the environment wins over the file, the file over the
+// default, the prefix is never read from the file, a file that is not there
+// adds nothing, and one that cannot be read or does not parse is refused,
+// without the token it holds, since make prints the refusal.
+func TestSweepSettings_TheEnvironmentThenTheFileThenTheDefault(t *testing.T) {
+	dir := t.TempDir()
+	dotEnv := filepath.Join(dir, ".env")
+	if err := os.WriteFile(dotEnv, []byte(sweepMinAgeEnv+"=5h\n"+sweepPrefixEnv+"=adm-alert-\n"+sweepURLEnv+"=https://file.example\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	environment := map[string]string{sweepURLEnv: "https://environment.example"}
+	getenv := func(key string) string { return environment[key] }
+	for _, tc := range []struct {
+		name, dotenv, key, want string
+	}{
+		{name: "the environment over the file", dotenv: dotEnv, key: sweepURLEnv, want: "https://environment.example"},
+		{name: "the file over the default", dotenv: dotEnv, key: sweepMinAgeEnv, want: "5h"},
+		{name: "never the prefix from the file", dotenv: dotEnv, key: sweepPrefixEnv, want: ""},
+		{name: "the default with no file named", key: sweepMinAgeEnv, want: "2h"},
+		{name: "the default with a file that is not there", dotenv: filepath.Join(dir, "absent"), key: sweepMinAgeEnv, want: "2h"},
+		{name: "nothing for a setting no layer holds", dotenv: dotEnv, key: sweepTokenEnv, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings, err := sweepSettings(getenv, tc.dotenv, "2h")
+			if err != nil {
+				t.Fatalf("sweepSettings: %v", err)
+			}
+			if got := settings(tc.key); got != tc.want {
+				t.Errorf("%s = %q, want %q", tc.key, got, tc.want)
+			}
+		})
+	}
+	if _, err := sweepSettings(getenv, dir, "2h"); err == nil || !strings.Contains(err.Error(), "reading "+dir) {
+		t.Errorf("sweepSettings over a directory = %v, want it refused", err)
+	}
+	const token = "glpat-secret"
+	for _, tc := range []struct{ name, body string }{
+		{"a line that is not NAME=value is refused", "BROKEN LINE\n" + sweepTokenEnv + "=" + token + "\n"},
+		{"a quoted value that does not end is refused", sweepTokenEnv + "=\"" + token + "\n"},
+		{"a name alone at the end is refused", sweepTokenEnv + "=" + token + "\nLONELY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			broken := filepath.Join(t.TempDir(), ".env")
+			if err := os.WriteFile(broken, []byte(tc.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := sweepSettings(getenv, broken, "2h")
+			if err == nil || !strings.HasPrefix(err.Error(), "reading "+broken+": a line is not NAME=value") {
+				t.Fatalf("sweepSettings = %v, want the file refused by name", err)
+			}
+			if strings.Contains(err.Error(), token) {
+				t.Errorf("the refusal quotes the file: %v", err)
+			}
+		})
+	}
 }
 
 // recipeEnviron is this process's environment with nothing in it that would

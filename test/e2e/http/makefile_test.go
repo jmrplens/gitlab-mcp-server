@@ -212,7 +212,8 @@ func TestE2EGoCoverageTarget_CoverRootWithASpace_MergesEveryLeaf(t *testing.T) {
 // report to a file named dist/e2e and exited 0 without the summary it was
 // asked for; the model results targets read the shards from the path's first
 // word and dropped -refold and -render; e2e-support-coverage merged the first
-// word as a run profile.
+// word as a run profile, before it handed the report directory itself to
+// cmd/merge_coverage.
 func TestMakeTargets_PathWithASpace_ReachesTheToolWhole(t *testing.T) {
 	t.Parallel()
 	makeBin := makeOnLinux(t)
@@ -231,11 +232,11 @@ func TestMakeTargets_PathWithASpace_ReachesTheToolWhole(t *testing.T) {
 		binaries = "dist/release binaries"
 		offline  = reports + "/e2e-support-offline.out"
 	)
-	// The run profile e2e-support-coverage merges, the calls directory
-	// audit-1to1-grants-report finds, and the binaries the validate targets
-	// mount.
+	// The calls directory audit-1to1-grants-report finds, and the binaries the
+	// validate targets mount. e2e-support-coverage hands the report directory
+	// on whole and cmd/merge_coverage finds the run profiles in it, so the
+	// stand-in needs none.
 	touch(t,
-		filepath.Join(checkout, filepath.FromSlash(reports), "e2e-ce-coverprofile.out"),
 		filepath.Join(checkout, filepath.FromSlash(calls), "shard"),
 		filepath.Join(checkout, filepath.FromSlash(binaries), "gitlab-mcp-server-linux-amd64"))
 	mounted := filepath.Join(checkout, filepath.FromSlash(binaries)) + ":/binaries:ro"
@@ -274,10 +275,7 @@ func TestMakeTargets_PathWithASpace_ReachesTheToolWhole(t *testing.T) {
 		{goal: "audit-1to1-grants-report", want: [][]string{{"-scope=grants", "-e2e-calls", calls, "-output"}}},
 		{
 			goal: "e2e-support-coverage",
-			want: [][]string{
-				{"-coverprofile=" + offline, "./test/e2e/internal/fixture"},
-				{"-offline", offline, "-online", reports + "/e2e-ce-coverprofile.out", "-o", reports + "/e2e-support-coverage.out", ""},
-			},
+			want: [][]string{{"-run-offline", "-offline", offline, "-online-dir", reports, "-o", reports + "/e2e-support-coverage.out", ""}},
 		},
 		{
 			goal: "e2e-support-coverage-record", args: []string{"E2E_SUPPORT_RECORD=" + record},
@@ -285,10 +283,7 @@ func TestMakeTargets_PathWithASpace_ReachesTheToolWhole(t *testing.T) {
 		},
 		{
 			goal: "check-e2e-support-coverage", args: []string{"E2E_SUPPORT_RECORD=" + record},
-			want: [][]string{
-				{"-coverprofile=" + offline, "./test/e2e/internal/fixture"},
-				{"-offline", offline, "-check-record", record, "-freshness"},
-			},
+			want: [][]string{{"-run-offline", "-offline", offline, "-check-record", record, "-freshness", "checked", ""}},
 		},
 		{goal: "model-results-record", args: []string{"MODELEVAL_SHARDS=" + shards}, want: [][]string{{"-shards", shards, "-render", ""}}},
 		{goal: "model-results-refold", args: []string{"MODELEVAL_SHARDS=" + shards}, want: [][]string{{"-shards", shards, "-refold", "-render", ""}}},

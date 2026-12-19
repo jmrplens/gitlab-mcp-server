@@ -10,24 +10,33 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/dotenv"
 )
 
 // toolName is how the messages and the usage name the command.
 const toolName = "orbit_fixtures"
 
-// usage is the command line of both subcommands.
+// usage is the command line of every subcommand.
 const usage = `usage: orbit_fixtures setup [-mirror-cli] [-skip-mirror] [-allow-refused] [-root dir]
        orbit_fixtures wait-indexer
+       orbit_fixtures check-token
+       orbit_fixtures exec [-gitlab-com] [--] command [argument ...]
 
 -root is the repository root that holds test/fixtures/orbit (default ".").
 setup goes on past a step GitLab refuses the token for lack of permission,
 lists every step left undone, and exits 3 when there is one (0 with
--allow-refused). wait-indexer takes no flag or argument.
+-allow-refused). wait-indexer and check-token take no flag or argument.
+check-token says whether GITLAB_COM_TOKEN is set. exec runs the command with
+GITLAB_COM_TOKEN and ORBIT_FIXTURES_NAMESPACE in its environment, and with
+-gitlab-com also GITLAB_URL=https://gitlab.com and GITLAB_TOKEN set to the
+token, and exits with the command's status.
 
-Settings come from the environment: GITLAB_COM_TOKEN (required),
-ORBIT_FIXTURES_NAMESPACE (default gitlab-community/community-projects/jmrp),
-ORBIT_FIXTURES_GITLAB_URL (default https://gitlab.com),
-ORBIT_FIXTURES_VISIBILITY (setup, default public),
+Settings come from the environment and then from .env in the working
+directory: GITLAB_COM_TOKEN (required), ORBIT_FIXTURES_NAMESPACE (default
+gitlab-community/community-projects/jmrp), ORBIT_FIXTURES_GITLAB_URL (default
+https://gitlab.com), ORBIT_FIXTURES_VISIBILITY (setup, default public),
+ORBIT_FIXTURES_MIRROR (setup, true for -mirror-cli),
 ORBIT_FIXTURES_MERGE_POLL_SECONDS (setup, seconds between two reads of the
 fixture merge request while GitLab checks it, default 2) and
 ORBIT_FIXTURES_INDEXER_TIMEOUT (wait-indexer, seconds, default 600).
@@ -53,8 +62,18 @@ var (
 	upstreamTransport http.RoundTripper
 )
 
+// dotenvFile is the .env the settings fall back on, in the working directory,
+// which is the repository root the make targets run in.
+const dotenvFile = ".env"
+
 func main() {
-	exitProcess(runMain(context.Background(), os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	getenv, err := dotenv.LayerFile(os.Getenv, dotenvFile)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", toolName, err)
+		exitProcess(2)
+		return
+	}
+	exitProcess(runMain(context.Background(), os.Args[1:], getenv, os.Stdout, os.Stderr))
 }
 
 // runMain runs the subcommand its first argument names and returns the
@@ -82,6 +101,10 @@ func runMain(ctx context.Context, args []string, getenv func(string) string, std
 			return 2
 		}
 		return runWait(ctx, cfg, stdout, stderr)
+	case "check-token":
+		return runCheckToken(args[1:], getenv, stdout, stderr)
+	case "exec":
+		return runExec(ctx, args[1:], getenv, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0

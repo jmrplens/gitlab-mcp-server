@@ -4,11 +4,15 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
+	"strings"
 	"sync"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/recipe"
@@ -18,10 +22,29 @@ import (
 // system in its records and its summary, since no runner label describes it.
 const localSystem = "local"
 
+// headCommit reads the commit HEAD names in the repository at dir, for a
+// tree run given no -commit. It is a variable so a test can answer for git.
+var headCommit = func(ctx context.Context, dir string) (string, error) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, git, "rev-parse", "--verify", "HEAD") //#nosec G204 -- git from PATH, with fixed arguments
+	cmd.Dir = dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("git rev-parse HEAD: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 // runTree measures every package below cmd/ and internal/ on the machine at
 // hand, in the -mode it is given, and writes the summary the workflow's
-// summary job would, the total included, to stdout: the one command that
-// reproduces the whole-tree figure without a dispatch. The records are left
+// summary job would, the total included, to stdout, and to the file -summary
+// names as well: the one command that reproduces the whole-tree figure
+// without a dispatch. The records are left
 // below -records, one directory per package, and a record left there by an
 // earlier run is replaced. -parallel packages are measured at once; each
 // run's output goes to its record alone, and stderr says what became of each
@@ -36,17 +59,26 @@ func runTree(ctx context.Context, args []string, stdout, stderr io.Writer, list 
 	flags := flag.NewFlagSet("tree", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	records := flags.String("records", "", "directory each package's record and raw output are written below, one directory per package")
-	commit := flags.String("commit", "", "the commit the tree is at, which the summary names")
+	commit := flags.String("commit", "", "the commit the tree is at, which the summary names (default: what git says HEAD is in -dir)")
 	gate := flags.String("gate", "all", "the GOBCO_GATE the recipe runs with: all or beyond:GOOS/GOARCH")
 	mode := flags.String("mode", defaultMode, "the GOBCO_MODE the recipe runs with: condition or branch")
 	parallel := flags.Int("parallel", 1, "how many packages are measured at once")
 	dir := flags.String("dir", ".", "module root the packages are looked for and measured in")
+	summary := flags.String("summary", "", "a file the summary is written to as well as stdout")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if flags.NArg() > 0 || *records == "" || *commit == "" || *parallel < 1 {
-		fmt.Fprintf(stderr, "%s: tree takes -records and -commit, both non-empty, a -parallel of at least 1, and no arguments\n", toolName)
+	if flags.NArg() > 0 || *records == "" || *parallel < 1 {
+		fmt.Fprintf(stderr, "%s: tree takes a non-empty -records, a -parallel of at least 1, and no arguments\n", toolName)
 		return 2
+	}
+	if *commit == "" {
+		head, err := headCommit(ctx, *dir)
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: -commit was not given and the commit -dir is at could not be read: %v\n", toolName, err)
+			return 2
+		}
+		*commit = head
 	}
 	if !gatePattern.MatchString(*gate) {
 		fmt.Fprintf(stderr, "%s: -gate %q is neither all nor beyond:GOOS/GOARCH, which is what cmd/internal/conditions reads\n", toolName, *gate)
@@ -84,7 +116,14 @@ func runTree(ctx context.Context, args []string, stdout, stderr io.Writer, list 
 	recs, problems := readRecords(*records)
 	outcomes, more := join(runs, recs, *mode)
 	problems = append(problems, more...)
-	render(stdout, *gate, *mode, *commit, outcomes, problems)
+	var rendered bytes.Buffer
+	render(&rendered, *gate, *mode, *commit, outcomes, problems)
+	_, _ = stdout.Write(rendered.Bytes())
+	if *summary != "" {
+		if err = os.WriteFile(*summary, rendered.Bytes(), 0o600); err != nil {
+			problems = append(problems, fmt.Sprintf("the summary could not be written to %s: %v", *summary, err))
+		}
+	}
 	for _, problem := range problems {
 		fmt.Fprintf(stderr, "%s: %s\n", toolName, problem)
 	}

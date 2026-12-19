@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -61,12 +62,18 @@ type options struct {
 	deferred bool
 	// stamp is where the stamp of the packages' sources is written.
 	stamp string
+	// onlineDir is a directory whose run profiles join the -online ones.
+	onlineDir string
+	// runOffline runs the packages' offline tests into the -offline profile
+	// before anything reads it.
+	runOffline bool
 }
 
 // modeFlags is what the command line said about the mode the command runs
 // in, as parsed and before it is judged.
 type modeFlags struct {
-	out, summary, writeRecord, checkRecord, freshness, stamp string
+	out, summary, writeRecord, checkRecord, freshness, stamp, onlineDir string
+	runOffline                                                          bool
 }
 
 // runMain parses the command line, merges the profiles and reports, writing
@@ -81,6 +88,10 @@ func runMain(args []string, stdout, stderr io.Writer) int {
 	opts, ok := parseArgs(args, stderr)
 	if !ok {
 		return 2
+	}
+	if err := prepare(&opts, stdout, stderr); err != nil {
+		_, _ = fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
+		return 1
 	}
 	if err := run(opts, stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
@@ -105,6 +116,8 @@ func parseArgs(args []string, stderr io.Writer) (options, bool) {
 	flags.StringVar(&mode.checkRecord, "check-record", "", "the record to read the runs' half from, holding each package to it")
 	flags.StringVar(&mode.freshness, "freshness", "", "how -check-record judges a record that predates the tree: checked (the default) or deferred")
 	flags.StringVar(&mode.stamp, "stamp", "", "where to write the stamp of the packages' sources, which a complete run leaves beside its profile")
+	flags.StringVar(&mode.onlineDir, "online-dir", "", "a directory whose run profiles, every <stem>-coverprofile.out in it, are taken as -online profiles")
+	flags.BoolVar(&mode.runOffline, "run-offline", false, "run the packages' offline tests with the e2e tag first, writing the one -offline profile")
 	if flags.Parse(args) != nil {
 		return options{}, false
 	}
@@ -119,7 +132,7 @@ func parseArgs(args []string, stderr io.Writer) (options, bool) {
 	opts := options{
 		packages: pkgs, out: mode.out, summary: mode.summary,
 		writeRecord: mode.writeRecord, checkRecord: mode.checkRecord, deferred: mode.freshness == freshnessDeferred,
-		stamp: mode.stamp,
+		stamp: mode.stamp, onlineDir: mode.onlineDir, runOffline: mode.runOffline,
 	}
 	for _, p := range offline {
 		opts.sources = append(opts.sources, source{path: p, half: offlineHalf})
@@ -143,10 +156,13 @@ func commandLineProblem(args []string, offline, online profileList, mode modeFla
 	if len(offline) == 0 {
 		return errors.New("needs at least one -offline profile, which the packages' offline tests write")
 	}
+	if mode.runOffline && len(offline) != 1 {
+		return errors.New("-run-offline writes one profile, so it takes exactly one -offline")
+	}
 	if mode.checkRecord != "" {
 		return checkProblem(online, mode)
 	}
-	if len(online) == 0 {
+	if len(online) == 0 && mode.onlineDir == "" {
 		return errors.New("needs at least one -online profile, which a run against GitLab writes, unless -check-record reads the runs' half from a record")
 	}
 	if mode.freshness != "" {
@@ -160,7 +176,7 @@ func commandLineProblem(args []string, offline, online profileList, mode modeFla
 // a merged profile have no place beside it, and -freshness takes one of its
 // two values.
 func checkProblem(online profileList, mode modeFlags) error {
-	if len(online) > 0 {
+	if len(online) > 0 || mode.onlineDir != "" {
 		return errors.New("-check-record reads the runs' half from the record, so it takes no -online profile")
 	}
 	if mode.writeRecord != "" {
@@ -182,7 +198,11 @@ func stampProblem(offline, online profileList, mode modeFlags) error {
 	if len(offline) > 0 || len(online) > 0 {
 		return errors.New("-stamp writes the stamp of the packages' sources and reads no profile")
 	}
+	if mode.runOffline {
+		return errors.New("-stamp writes the stamp alone, so it takes no -run-offline")
+	}
 	for _, other := range []struct{ name, value string }{
+		{"-online-dir", mode.onlineDir},
 		{"-o", mode.out},
 		{"-write-record", mode.writeRecord},
 		{"-check-record", mode.checkRecord},
@@ -220,6 +240,30 @@ func importPath(spelling string) string {
 		return path.Join(goprogram.ModulePath, spelling)
 	}
 	return path.Clean(spelling)
+}
+
+// prepare does what the command line asks before any profile is read: it
+// takes the run profiles -online-dir holds as -online ones, refusing a
+// directory with none before the offline tests spend their minutes, and runs
+// the offline tests into the -offline profile when -run-offline asks.
+func prepare(opts *options, stdout, stderr io.Writer) error {
+	if opts.onlineDir != "" {
+		profiles, err := runProfiles(opts.onlineDir)
+		if err != nil {
+			return err
+		}
+		for _, p := range profiles {
+			opts.sources = append(opts.sources, source{path: p, half: onlineHalf})
+		}
+	}
+	if opts.runOffline {
+		for _, s := range opts.sources {
+			if s.half == offlineHalf {
+				return runOfflineTests(context.Background(), opts.packages, s.path, stdout, stderr)
+			}
+		}
+	}
+	return nil
 }
 
 // run writes the stamp of the packages' sources when -stamp names a file,

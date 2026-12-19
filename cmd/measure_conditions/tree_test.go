@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -41,11 +42,11 @@ func treeRecipe() *fakeRecipe {
 
 // TestRunTree_Usage_IsRefusedWithStatus2 verifies every way the command line
 // can be wrong, before anything is listed: an unknown flag, an argument, no
-// records, no commit, a -parallel below one, and a gate or a mode the recipe
-// would refuse.
+// records, no commit outside a repository, a -parallel below one, and a gate
+// or a mode the recipe would refuse.
 func TestRunTree_Usage_IsRefusedWithStatus2(t *testing.T) {
 	t.Parallel()
-	const flagsWanted = "measure_conditions: tree takes -records and -commit, both non-empty, a -parallel of at least 1, and no arguments\n"
+	const flagsWanted = "measure_conditions: tree takes a non-empty -records, a -parallel of at least 1, and no arguments\n"
 	cases := []struct {
 		name       string
 		args       []string
@@ -54,7 +55,10 @@ func TestRunTree_Usage_IsRefusedWithStatus2(t *testing.T) {
 		{name: "an unknown flag", args: []string{"-record", "r"}, wantStderr: "flag provided but not defined: -record\n"},
 		{name: "an argument", args: []string{"-records", "r", "-commit", "c", "extra"}, wantStderr: flagsWanted},
 		{name: "no records", args: []string{"-commit", "c"}, wantStderr: flagsWanted},
-		{name: "no commit", args: []string{"-records", "r"}, wantStderr: flagsWanted},
+		{
+			name: "no commit outside a repository", args: []string{"-records", "r", "-dir", t.TempDir()},
+			wantStderr: "measure_conditions: -commit was not given and the commit -dir is at could not be read: ",
+		},
 		{name: "no parallelism", args: []string{"-records", "r", "-commit", "c", "-parallel", "0"}, wantStderr: flagsWanted},
 		{
 			name: "a gate the recipe would refuse", args: []string{"-records", "r", "-commit", "c", "-gate", "some"},
@@ -168,6 +172,69 @@ func TestRunTree_EveryPackage_IsMeasuredAndSummarized(t *testing.T) {
 	}
 	if !reflect.DeepEqual(progress, wantProgress) {
 		t.Errorf("progress lines = %q, want %q in any order", progress, wantProgress)
+	}
+}
+
+// TestHeadCommit_ARepository_NamesItsHEAD verifies what a tree run given no
+// -commit names: the commit git says HEAD is in the directory the tree is
+// measured in.
+func TestHeadCommit_ARepository_NamesItsHEAD(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skipf("git is not installed here: %v", err)
+	}
+	dir := t.TempDir()
+	env := append(os.Environ(), "GIT_CONFIG_GLOBAL="+filepath.Join(dir, "absent"), "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+		"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
+	git := func(args ...string) string {
+		cmd := exec.CommandContext(t.Context(), "git", args...)
+		cmd.Dir, cmd.Env = dir, env
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("git %s: %v", args[0], err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	if got, err := headCommit(t.Context(), dir); err != nil || got != git("rev-parse", "HEAD") {
+		t.Errorf("headCommit = %q, %v; want HEAD, %s", got, err, git("rev-parse", "HEAD"))
+	}
+}
+
+// TestRunTree_Summary_IsWrittenBesideStdout verifies -summary: the file holds
+// the summary stdout carries, byte for byte, and a file that cannot be
+// written fails the run after the summary is printed.
+func TestRunTree_Summary_IsWrittenBesideStdout(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		dir  string
+		want int
+	}{
+		{name: "written", want: 0},
+		{name: "a directory that does not exist", dir: "absent", want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			summary := filepath.Join(t.TempDir(), tc.dir, "summary.md")
+			var stdout, stderr bytes.Buffer
+			args := []string{"-records", t.TempDir(), "-commit", "c0ffee", "-summary", summary}
+			if got := runTree(t.Context(), args, &stdout, &stderr, treeLister(treeListing(), nil), treeRecipe().run); got != tc.want {
+				t.Fatalf("runTree() = %d, want %d; stderr:\n%s", got, tc.want, stderr.String())
+			}
+			if !strings.HasPrefix(stdout.String(), summaryIntro("all", "c0ffee")) {
+				t.Errorf("stdout =\n%s\nwant the summary", stdout.String())
+			}
+			written, err := os.ReadFile(summary) //#nosec G304 -- a file of the test's own temporary directory
+			if tc.want == 0 && (err != nil || string(written) != stdout.String()) {
+				t.Errorf("the summary file holds %q (%v), want what stdout carries", written, err)
+			}
+			if tc.want == 1 && !strings.Contains(stderr.String(), "the summary could not be written to "+summary) {
+				t.Errorf("stderr = %q, want the summary named as not written", stderr.String())
+			}
+		})
 	}
 }
 
