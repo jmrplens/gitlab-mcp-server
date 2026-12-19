@@ -8,10 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 )
 
 // tapRun is one recorded run of update-homebrew-tap.sh.
@@ -217,12 +218,8 @@ func TestHomebrew_RefusesWhatItCannotUse(t *testing.T) {
 func TestTapUpdate_Command_ReportsTheExitCode(t *testing.T) {
 	t.Parallel()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in program is a shell script")
-	}
 	dir := t.TempDir()
-	program := filepath.Join(t.TempDir(), "program")
-	writeScript(t, program, "echo \"out ${PWD##*/} $TAP_VALUE\"\necho err >&2\nexit \"$1\"\n")
+	program := writeStandIn(t, t.TempDir(), "program", standin.Spec{Env: map[string]string{fakeProgramEnv: "TAP_VALUE"}})
 	for _, tc := range []struct {
 		name       string
 		program    string

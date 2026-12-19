@@ -13,7 +13,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -277,9 +276,6 @@ func validateNugetCommandLine() []string {
 func TestValidateNuget_Install_DrivesTheShimAndDnx(t *testing.T) {
 	t.Parallel()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in dotnet is a shell script")
-	}
 	for _, tc := range []struct {
 		name, fail, want string
 	}{
@@ -293,8 +289,7 @@ func TestValidateNuget_Install_DrivesTheShimAndDnx(t *testing.T) {
 			root, dir := nugetFixture(t)
 			var stdout, stderr bytes.Buffer
 			v := newValidation("validate-nuget", root, "9.8.7", testFloor, &stdout, &stderr)
-			v.dotnet = filepath.Join(t.TempDir(), "dotnet")
-			writeScript(t, v.dotnet, standInServer(t))
+			v.dotnet = writeStandIn(t, t.TempDir(), "dotnet", standInServer())
 			v.run = func(_ string, _ []string, _ string, args ...string) ([]byte, error) {
 				switch tc.fail {
 				case "install":
@@ -303,7 +298,7 @@ func TestValidateNuget_Install_DrivesTheShimAndDnx(t *testing.T) {
 					return nil, nil
 				}
 				tools := args[slices.Index(args, "--tool-path")+1]
-				writeScript(t, filepath.Join(tools, binaryName), standInServer(t))
+				writeStandIn(t, tools, binaryName, standInServer())
 				return nil, nil
 			}
 			v.nugetHandshake(dir)

@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/standin"
 )
 
 // TestParseCPUModel_BothSpellings verifies the processor name is found under
@@ -161,14 +163,16 @@ func TestParseCPUModel_SkipsLinesWithoutAKey(t *testing.T) {
 // fakeSysctl puts a sysctl on the PATH that answers the two questions the
 // macOS branches ask, with the memory size the test wants, and returns the
 // directory so PATH can be narrowed to it.
+//
+// The fake is this test binary playing sysctl, so the branch runs on Windows
+// as it does on Linux and macOS.
 func fakeSysctl(t *testing.T, memsize string) string {
 	t.Helper()
 	dir := t.TempDir()
-	script := "#!/bin/sh\ncase \"$2\" in\n  machdep.cpu.brand_string) echo 'Fake M9';;\n  hw.memsize) echo '" + memsize + "';;\nesac\n"
-	//#nosec G703 -- both halves of the path are this test's own: a t.TempDir and a literal
-	if err := os.WriteFile(filepath.Join(dir, "sysctl"), []byte(script), 0o700); err != nil { //#nosec G306 -- a script the test must execute
-		t.Fatalf("write the fake sysctl: %v", err)
-	}
+	standin.Write(t, dir, "sysctl", standin.Spec{ByArgument: map[string]string{
+		"machdep.cpu.brand_string": "Fake M9\n",
+		"hw.memsize":               memsize + "\n",
+	}})
 	return dir
 }
 
@@ -177,9 +181,6 @@ func fakeSysctl(t *testing.T, memsize string) string {
 // which is stood in for here, and every other platform admits it knows
 // nothing. The uname fallback is reached by taking uname off the PATH.
 func TestHostFacts_OtherPlatforms(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("a shell script cannot stand in for sysctl on Windows")
-	}
 	previous := runtimeGOOS
 	t.Cleanup(func() { runtimeGOOS = previous })
 
@@ -391,17 +392,11 @@ func TestHostInfo_RealMachine_FillsThePlatformFields(t *testing.T) {
 //
 // On a real machine the two might coincide in being unknown; here neither is.
 func TestHostInfo_FakeMacOS_EveryFieldFromItsOwnSource(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("a shell script cannot stand in for sysctl on Windows")
-	}
 	previous := runtimeGOOS
 	t.Cleanup(func() { runtimeGOOS = previous })
 	runtimeGOOS = "darwin"
 	dir := fakeSysctl(t, "17179869184")
-	//#nosec G703 -- both halves of the path are this test's own: a t.TempDir and a literal
-	if err := os.WriteFile(filepath.Join(dir, "uname"), []byte("#!/bin/sh\necho 24.6.0\n"), 0o700); err != nil { //#nosec G306 -- a script the test must execute
-		t.Fatalf("write the fake uname: %v", err)
-	}
+	standin.Write(t, dir, "uname", standin.Spec{Stdout: "24.6.0\n"})
 	t.Setenv("PATH", dir)
 
 	want := HostInfo{
