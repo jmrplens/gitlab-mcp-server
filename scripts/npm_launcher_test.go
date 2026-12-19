@@ -57,7 +57,9 @@ import (
 // and the arguments come before the PIDs, which are what a case waits for
 // before it sends a signal: written first, they let a signal that a loaded
 // machine delivered before the trap end the stand-in by its default action,
-// and the case read that as a launcher that forwarded nothing.
+// and the case read that as a launcher that forwarded nothing. A stand-in
+// that cannot publish its PIDs exits 2, since a case kills the stand-in by
+// them and would leave one that waited running.
 const npmStub = `#!/bin/sh
 trap 'echo TERM >> "$STUB_LOG"; exit 0' TERM
 trap 'echo INT >> "$STUB_LOG"; exit 0' INT
@@ -65,7 +67,10 @@ trap 'echo HUP >> "$STUB_LOG"; exit 0' HUP
 for a in "$@"; do
   printf 'arg=[%s]\n' "$a" >> "$STUB_LOG"
 done
-printf '%s %s\n' "$$" "$PPID" > "$STUB_PIDS.tmp" && mv "$STUB_PIDS.tmp" "$STUB_PIDS"
+printf '%s %s\n' "$$" "$PPID" > "$STUB_PIDS.tmp" && mv "$STUB_PIDS.tmp" "$STUB_PIDS" || {
+  printf 'stand-in: publishing the PIDs failed\n' >&2
+  exit 2
+}
 case "$STUB_MODE" in
   exit)
     printf 'out from the server\n'
@@ -97,8 +102,9 @@ func init() {
 }
 
 // npmServer is npmStub for Windows, where no shell runs it: it records what
-// npmStub records and exits or waits as STUB_MODE says. A signal is not one
-// of the modes, since Windows delivers none.
+// npmStub records, its PIDs or exit status 2 included, and exits or waits as
+// STUB_MODE says. A signal is not one of the modes, since Windows delivers
+// none.
 func npmServer(_ string, args []string) int {
 	log, err := os.OpenFile(os.Getenv("STUB_LOG"), os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600) //nolint:gosec // G703: STUB_LOG is a file in the scratch directory the test that started this stand-in created
 	if err != nil {
@@ -111,7 +117,11 @@ func npmServer(_ string, args []string) int {
 	_ = log.Close()
 	pids := os.Getenv("STUB_PIDS")
 	if err = os.WriteFile(pids+".tmp", fmt.Appendf(nil, "%d %d\n", os.Getpid(), os.Getppid()), 0o600); err == nil { //nolint:gosec // G703: STUB_PIDS is a file in the scratch directory the test that started this stand-in created
-		_ = os.Rename(pids+".tmp", pids) //nolint:gosec // G703: the same scratch file, renamed into place
+		err = os.Rename(pids+".tmp", pids) //nolint:gosec // G703: the same scratch file, renamed into place
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stand-in: publishing the PIDs failed: %v\n", err)
+		return 2
 	}
 	switch os.Getenv("STUB_MODE") {
 	case "exit":
@@ -258,6 +268,58 @@ func (b *background) wait(t *testing.T, timeout time.Duration) int {
 		t.Fatalf("%s did not end within %s", b.cmd.Path, timeout)
 	}
 	return 0
+}
+
+// TestNpmServer_PIDFileItCannotPublish_ExitsInsteadOfWaiting verifies that a
+// stand-in server whose PIDs never reach the file a case reads them from ends
+// with a failure. The case learns the PIDs it has to kill from that file, so
+// a stand-in that went on to wait would outlive the case with nobody left to
+// end it. Windows plays the Go stand-in and the POSIX systems the shell one;
+// the Go one is held here on every system.
+func TestNpmServer_PIDFileItCannotPublish_ExitsInsteadOfWaiting(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatalf("finding the test binary: %v", err)
+	}
+	for _, tc := range []struct {
+		name string
+		// shell runs npmStub instead of npmServer.
+		shell bool
+		// taken leaves a directory under the PID file's name, so the file is
+		// written beside it and the rename is what fails. mv would move the
+		// file into that directory, so the shell stand-in has no such case.
+		taken bool
+	}{
+		{name: "the Go stand-in cannot write the file"},
+		{name: "the Go stand-in cannot rename the file", taken: true},
+		{name: "the shell stand-in cannot write the file", shell: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			work := t.TempDir()
+			pids := filepath.Join(work, "absent", "pids")
+			if tc.taken {
+				pids = filepath.Join(work, "pids")
+				writeFile(t, filepath.Join(pids, "occupied"), "", 0o644)
+			}
+			argv := []string{self, standinArg, "npm-server", ""}
+			if tc.shell {
+				if runtime.GOOS == "windows" {
+					t.Skip("no shell runs the stand-in on Windows, which plays the Go one")
+				}
+				stub := filepath.Join(work, "server")
+				writeFile(t, stub, npmStub, 0o755)
+				argv = []string{"/bin/sh", stub}
+			}
+			res := run(t, invocation{
+				argv:    argv,
+				env:     environ(map[string]string{"STUB_MODE": "wait", "STUB_LOG": filepath.Join(work, "log"), "STUB_PIDS": pids}, nil),
+				timeout: npmSoon,
+			})
+			if res.code != 2 || !strings.Contains(res.stderr, "stand-in: publishing the PIDs failed") {
+				t.Errorf("exit %d, want 2 and the failure named: %s", res.code, res.output())
+			}
+		})
+	}
 }
 
 // runCLI runs the launcher to its end.
