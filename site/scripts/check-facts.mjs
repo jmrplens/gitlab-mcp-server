@@ -31,7 +31,13 @@
 //
 // Run: node scripts/check-facts.mjs
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative as nativeRelative, sep } from "node:path";
+
+// relative names a page with forward slashes on every system, as the
+// repository names it and every finding below prints it; node's own writes
+// backslashes on Windows, and join reads either.
+const relative = (base, path) =>
+	nativeRelative(base, path).split(sep).join("/");
 import { fileURLToPath } from "node:url";
 
 import { classify } from "../src/lib/wide-tables.mjs";

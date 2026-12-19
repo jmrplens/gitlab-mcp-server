@@ -67,6 +67,15 @@ function isFile(path) {
 }
 
 /**
+ * file as a finding names it: with forward slashes on every system, so a
+ * report reads the same on Windows, where join() writes backslashes, as on
+ * Linux and macOS.
+ */
+function displayPath(file) {
+	return file.split(sep).join("/");
+}
+
+/**
  * Why the redirect page file sends its reader nowhere, or null when its
  * target is a page or a file this build wrote, or is on another site.
  */
@@ -75,7 +84,7 @@ function brokenRedirect(html, file) {
 		/<meta http-equiv="refresh" content="\d+;url=([^"]*)"/.exec(html)?.[1] ??
 		"";
 	if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
-	const where = `${file} redirects to ${target}`;
+	const where = `${displayPath(file)} redirects to ${target}`;
 	if (!target.startsWith(BASE)) return `${where}, which is outside ${BASE}`;
 	const rel = target.slice(BASE.length).replace(/[?#].*$/, "");
 	if (isFile(join(DIST, rel, "index.html")) || isFile(join(DIST, rel)))

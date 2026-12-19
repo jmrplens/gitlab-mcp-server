@@ -47,7 +47,7 @@
 //
 // Run: node scripts/check-i18n-code.mjs
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const docsDir = fileURLToPath(new URL("../src/content/docs", import.meta.url));
@@ -490,7 +490,10 @@ function main() {
 	const findings = [];
 	let pairs = 0;
 	for (const enPath of walk(docsDir)) {
-		const rel = relative(docsDir, enPath);
+		// The page is named with forward slashes on every system: relative()
+		// writes backslashes on Windows, and a finding names the page as the
+		// repository does.
+		const rel = relative(docsDir, enPath).split(sep).join("/");
 		const esPath = join(esDir, rel);
 		// A page with no twin is check-i18n-parity.mjs's finding.
 		if (!existsSync(esPath)) continue;
@@ -514,4 +517,8 @@ function main() {
 	);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+// import.meta.main rather than a comparison of argv[1] with this file's path:
+// node resolves the links of the module's path and not those of argv[1], so
+// below a linked directory, as macOS's temporary one is, the two differ and
+// the check would pass having compared nothing.
+if (import.meta.main) main();

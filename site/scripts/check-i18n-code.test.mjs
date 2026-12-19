@@ -23,6 +23,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -376,6 +377,29 @@ describe("check-i18n-code", () => {
 			refused(
 				"es/page.mdx:1 (page.mdx:1): the bash block differs from English outside comments",
 			);
+		});
+
+		test("a page in a subdirectory is named with forward slashes on every system", () => {
+			// relative() writes backslashes on Windows; the finding names the
+			// page as the repository does, whatever the system.
+			pair(
+				"```bash\na\n```\n",
+				"```bash\nb\n```\n",
+				join("install", "page.mdx"),
+			);
+			refused(
+				"es/install/page.mdx:1 (install/page.mdx:1): the bash block differs from English outside comments",
+			);
+		});
+
+		test("a site reached through a linked directory is still compared", () => {
+			// macOS's temporary directory is one, below /var, which links to
+			// /private/var. A junction is the link Windows lets anybody make.
+			const linked = join(scratch, "linked");
+			symlinkSync(site, linked, "junction");
+			site = linked;
+			blocks("bash", "a\n", "b\n");
+			refused("the bash block differs from English outside comments");
 		});
 
 		test("a fence closes only on its own character", () => {
