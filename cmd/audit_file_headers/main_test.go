@@ -373,20 +373,21 @@ var earlierAnalyzeTotal = regexp.MustCompile(`\[\d+/3[1-9]\] `)
 
 // TestMakefile_FileHeaderTargets_RunTheCommand holds the make targets to the
 // command: check-file-headers runs the gate, fix-file-headers its fix mode,
-// and make analyze runs the gate as its thirty-fourth step, with every step
-// numbered out of the current total.
+// and make analyze runs cmd/run_analysis, whose steps.go holds the gate as
+// the thirty-fourth of its steps, which it numbers out of their total.
 func TestMakefile_FileHeaderTargets_RunTheCommand(t *testing.T) {
 	makefile := readRepositoryFile(t, "Makefile")
-	tests := []struct{ name, want string }{
-		{name: "check", want: "\ncheck-file-headers:\n\tgo run ./cmd/audit_file_headers/\n"},
-		{name: "fix", want: "\nfix-file-headers:\n\tgo run ./cmd/audit_file_headers/ -fix\n"},
-		{name: "analyze", want: "\trun_check \"[34/40] copyright and license headers\" go run ./cmd/audit_file_headers/; \\\n"},
-		{name: "first step renumbered", want: "\trun_check \"[1/40] golangci-lint config verify\""},
+	steps := readRepositoryFile(t, "cmd/run_analysis/steps.go")
+	tests := []struct{ name, text, want string }{
+		{name: "check", text: makefile, want: "\ncheck-file-headers:\n\tgo run ./cmd/audit_file_headers/\n"},
+		{name: "fix", text: makefile, want: "\nfix-file-headers:\n\tgo run ./cmd/audit_file_headers/ -fix\n"},
+		{name: "analyze", text: makefile, want: "\nanalyze:\n\t@go run ./cmd/run_analysis/ $(ANALYSIS_ARGS)\n"},
+		{name: "the step", text: steps, want: "{\"copyright and license headers\", goRun(\"./cmd/audit_file_headers/\")},\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if !strings.Contains(makefile, tt.want) {
-				t.Errorf("Makefile does not hold %q", tt.want)
+			if !strings.Contains(tt.text, tt.want) {
+				t.Errorf("%s does not hold %q", tt.name, tt.want)
 			}
 		})
 	}
