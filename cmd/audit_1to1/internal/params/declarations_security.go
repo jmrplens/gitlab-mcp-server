@@ -9,7 +9,7 @@ package params
 func securityDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration, local so the coverage
 	// profile, which marks function bodies only, sees them. Every GitLab path
-	// and line is read at v19.6.1-ee, the release the live record pins.
+	// and line is read at v19.6.1-ee unless its reason names 19.7.
 	const (
 		reasonVulnerabilityNoteInternal = "lib/api/notes.rb:158-159 declares internal and its deprecated name confidential on the creation " +
 			"of a note of every noteable, and Notes::BuildService#handle_confidentiality_params makes either the note's confidential " +

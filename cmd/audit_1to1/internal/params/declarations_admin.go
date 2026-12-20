@@ -11,7 +11,7 @@ package params
 // projecttemplates and topics. paramDeclarations appends it after its own
 // rows, in the order lotDeclarations names the lots.
 //
-// Every row is an upstream one: a param GitLab 19.6.1 declares on a route
+// Every row is an upstream one: a param GitLab 19.7.0 declares on a route
 // these actions reach that the client-go option struct the action hands its
 // request does not model, so no input can offer it until client-go does and
 // the row goes stale the day it is modeled.

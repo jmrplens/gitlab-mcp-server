@@ -306,7 +306,7 @@ func directiveProblems(doc apilive.Document) []string {
 		return nil
 	}
 	permissions := newPermissionChecker(doc.Granular)
-	var ambiguous, unknownKeys, badTypes, strayParent []string
+	var ambiguous, unknownKeys, badTypes, strayParent, strayTarget []string
 	judge := func(site string, directives []apilive.Directive) {
 		for _, directive := range directives {
 			permissions.check(site, directive.Permissions)
@@ -316,6 +316,12 @@ func directiveProblems(doc apilive.Document) []string {
 			// check permissions the type itself does not skip for.
 			if len(directive.ParentAuthorizes) > 0 && directive.SkipReason != apilive.SkipParentAuthorizes {
 				strayParent = append(strayParent, site)
+			}
+			// The targets of a per_target mutation name their boundaries, so
+			// GitLab's own validator takes a boundary type there and refuses
+			// a boundary to read from the object or an argument.
+			if directive.PerTarget && (directive.BoundaryType == "" || directive.Boundary != "" || directive.BoundaryArgument != "") {
+				strayTarget = append(strayTarget, site)
 			}
 			// A skip and a requirement on one directive cannot both be meant,
 			// and a directive carrying neither requires nothing anybody can
@@ -352,6 +358,9 @@ func directiveProblems(doc apilive.Document) []string {
 	problems = reportSites(problems, strayParent,
 		"%d GraphQL directives carry parent_authorizes without the parent_authorizes skip reason (%s): "+
 			"a reader cannot tell whether the type or the fields returning it are checked")
+	problems = reportSites(problems, strayTarget,
+		"%d GraphQL directives carry per_target without a boundary type alone (%s): GitLab checks the permissions on "+
+			"each target's own project or group, and a reader cannot tell which a grant has to cover")
 	return reportSites(problems, unknownKeys,
 		"%d GraphQL directives carry arguments nothing here reads (%s): introspect.rb met an argument it "+
 			"does not know, and a reader would judge the element without it")
@@ -501,11 +510,24 @@ func describes(authz *apilive.GraphQLAuthz, name string) bool {
 	return isObject || isAbstract
 }
 
-// publicSetProblems reports a public set that does not say how it was
-// produced, or holds a permission GitLab's public bypass is not defined over.
+// publicSetProblems reports a public set the introspection could not evaluate,
+// one that does not say how it was produced, and one holding a permission
+// GitLab's public bypass is not defined over.
+//
+// The first used to pass with a line on stdout. A GitLab release moved what a
+// policy reads of an unsaved group, the evaluation raised, and the record was
+// about to be written without the set, which every reader takes for "let
+// GitLab judge": the filter would have listed reads it used to withhold.
 func publicSetProblems(granular *apilive.Granular) []string {
-	if granular == nil || granular.PublicAnonymous == nil {
+	if granular == nil {
 		return nil
+	}
+	if granular.PublicAnonymous == nil {
+		return []string{fmt.Sprintf(
+			"it holds no public anonymous set (%s): the introspection could not evaluate what GitLab serves an anonymous "+
+				"caller, and every reader would leave a public read for GitLab to judge",
+			quoted(granular.PublicAnonymousError),
+		)}
 	}
 	public := granular.PublicAnonymous
 	var problems []string

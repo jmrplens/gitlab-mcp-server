@@ -135,7 +135,8 @@ func fullRecord() Document {
 				Granular: []Directive{{
 					Permissions: []string{"read_work_item"}, BoundaryType: "project", Boundary: "project",
 					BoundaryArgument: "full_path", RequirementGroup: "second", AssignableWhen: []string{"saas"},
-					SkipReason: "parent_authorizes", ParentAuthorizes: []string{"read_note"}, UnknownKeys: []string{"weight"},
+					SkipReason: "parent_authorizes", ParentAuthorizes: []string{"read_note"}, PerTarget: true,
+					UnknownKeys: []string{"weight"},
 				}},
 				ObjectFields: map[string]ObjectField{"author": {Type: "UserCore", Connection: true}},
 			}},
@@ -622,7 +623,7 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
 	}
 
 	want := `{
- "schema_version": 8,
+ "schema_version": 9,
  "note": "taken from a booted instance, not from its source",
  "source": {
   "image": "gitlab/gitlab-ee:19.3.1-ee.0",
@@ -880,6 +881,7 @@ func TestWrite_TheRecordSpellsEveryFieldTheWayItsReadersExpect(t *testing.T) {
       "parent_authorizes": [
        "read_note"
       ],
+      "per_target": true,
       "unknown_keys": [
        "weight"
       ]

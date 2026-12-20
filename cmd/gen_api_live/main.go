@@ -183,20 +183,12 @@ func runCheck(dir string, now time.Time) error {
 // report prints the provenance, the fine-grained figures, the keyset count,
 // the authentication count and the values count, the five lines a person
 // reading a regeneration or a gate needs to judge the record.
-//
-// A public set the introspection could not evaluate is said here rather than
-// refused: a record without one is a legitimate record, and every reader then
-// lets GitLab judge a public read, but nobody should find that out from a
-// filter's behavior.
 func report(doc apilive.Document) {
 	fmt.Printf("gen_api_live: %s\n", doc.Source)
 	fmt.Printf("gen_api_live: %s\n", doc.Source.AuthorizationCounts)
 	fmt.Printf("gen_api_live: %s\n", keysetSummary(doc))
 	fmt.Printf("gen_api_live: %s\n", authenticationSummary(doc))
 	fmt.Printf("gen_api_live: %s\n", valuesSummary(doc))
-	if doc.Granular != nil && doc.Granular.PublicAnonymous == nil {
-		fmt.Printf("gen_api_live: no public anonymous set: %s\n", doc.Granular.PublicAnonymousError)
-	}
 }
 
 // floorProblems reports the ways the record is too small to be a GitLab.

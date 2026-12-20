@@ -65,7 +65,15 @@ import (
 // recorded". A reader taking a version 7 record for version 8 would hold no
 // published enum to anything and report every one as agreeing with GitLab,
 // which is what issue 1882 found R-ENUM unable to see.
-const SchemaVersion = 8
+//
+// Version 9 records [Directive.PerTarget] and the [PaginatorNextPageToken]
+// sites. From GitLab 19.7 a mutation declaring per_target checks its
+// permissions on the project or group of every target it resolves, and a
+// listing can hand its next page's token back in a header of its own; in
+// version 8 the script read neither, so the same absence meant "not
+// recorded". A reader taking a version 8 record for version 9 would page such
+// a listing by number, which GitLab refuses with 400.
+const SchemaVersion = 9
 
 // DefaultDir is where the record lives, beside the other pinned records.
 const DefaultDir = "docs/development"
