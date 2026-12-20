@@ -58,17 +58,22 @@ type ListGroupIntegrationsOutput struct {
 
 // ListGroupIntegrations returns all active integrations configured on a group.
 func ListGroupIntegrations(ctx context.Context, client *gitlabclient.Client, input ListGroupIntegrationsInput) (ListGroupIntegrationsOutput, error) {
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	integrations, _, err := client.GL().Integrations.ListActiveGroupIntegrations(string(input.GroupID), nil, gl.WithContext(ctx))
 	if err != nil {
 		return ListGroupIntegrationsOutput{}, toolutil.WrapErrWithStatusHint("list_group_integrations", err, http.StatusForbidden,
 			"requires Owner role on the group; verify group_id with group.get; lists active integrations only")
 	}
+	extras, err := toolutil.CapturedIntegrations(capture, len(integrations))
+	if err != nil {
+		return ListGroupIntegrationsOutput{}, toolutil.WrapErr("list_group_integrations", err)
+	}
 	items := make([]IntegrationItem, 0, len(integrations))
-	for _, s := range integrations {
+	for i, s := range integrations {
 		if s == nil {
 			continue
 		}
-		items = append(items, integrationToItem(s))
+		items = append(items, integrationToItem(s, extras[i]))
 	}
 	return ListGroupIntegrationsOutput{Integrations: items}, nil
 }
@@ -97,12 +102,12 @@ func GetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 	if err != nil {
 		return GetGroupIntegrationOutput{}, toolutil.WrapErrWithMessage("get_group_integration", err)
 	}
-	var integration gl.Integration
+	var integration integrationAnswer
 	if _, err = client.GL().Do(req, &integration); err != nil {
 		return GetGroupIntegrationOutput{}, toolutil.WrapErrWithStatusHint("get_group_integration", err, http.StatusNotFound,
 			"verify group_id with group.get; the integration must be active on the group; use project.integration_list_group to enumerate enabled integrations; requires Owner role")
 	}
-	return GetGroupIntegrationOutput{Integration: integrationToItem(&integration)}, nil
+	return GetGroupIntegrationOutput{Integration: integrationToItem(&integration.Integration, integration.IntegrationExtra)}, nil
 }
 
 // SetGroupIntegration (mutate).
@@ -110,8 +115,8 @@ func GetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 // SetGroupIntegrationInput is the input for the generic group integration upsert.
 type SetGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list and each integration's config fields,required"`
-	Config  map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body)" secret:"names"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields,required"`
+	Config  map[string]any       `json:"config,omitempty" jsonschema:"Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables" secret:"names"`
 }
 
 // SetGroupIntegrationOutput is the output after upserting a group integration.
@@ -134,12 +139,12 @@ func SetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 	if err != nil {
 		return SetGroupIntegrationOutput{}, toolutil.WrapErrWithMessage("set_group_integration", err)
 	}
-	var integration gl.Integration
+	var integration integrationAnswer
 	if _, err = client.GL().Do(req, &integration); err != nil {
 		return SetGroupIntegrationOutput{}, toolutil.WrapErrWithStatusHint("set_group_integration", err, http.StatusForbidden,
 			"requires Owner role on the group; verify group_id with group.get; verify slug is supported (see doc/api/group_integrations.md); supply the integration's documented config fields; some integrations require GitLab Premium/Ultimate")
 	}
-	return SetGroupIntegrationOutput{Integration: integrationToItem(&integration)}, nil
+	return SetGroupIntegrationOutput{Integration: integrationToItem(&integration.Integration, integration.IntegrationExtra)}, nil
 }
 
 // DeleteGroupIntegration (destructive).

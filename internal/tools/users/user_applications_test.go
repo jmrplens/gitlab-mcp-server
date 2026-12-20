@@ -10,11 +10,15 @@ package users
 import (
 	"context"
 	"net/http"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/tokengrantdata"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // TestUserApplicationList_ReadsThePage holds the list to its route, the page
@@ -98,6 +102,87 @@ func TestUserApplicationUpdate_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	}
 	if len(body) != 1 || body["scopes"] != "read_user" {
 		t.Errorf("body = %v, want only scopes", body)
+	}
+}
+
+// TestUserApplicationWrites_GranularScopes_ReachTheBody holds both writes to
+// the grant the caller declared, to an empty array sent as one, which GitLab
+// reads as an empty set rather than as a param left out, and to the grant and
+// the warnings GitLab answers.
+func TestUserApplicationWrites_GranularScopes_ReachTheBody(t *testing.T) {
+	const answer = `{"id":9,"application_id":"abc123","application_name":"CLI","callback_url":"https://example.com/cb","confidential":true,"scopes":["api"],` +
+		`"granular_scopes":[{"access":"selected_memberships","permissions":["read_project"],"project_id":42}],"warnings":["beta permission"]}`
+	grant := []tokengrantdata.GranularScopeInput{{Access: "selected_memberships", Permissions: []string{"read_project"}, ProjectIDs: []int64{42}, GroupIDs: []int64{9}}}
+	sent := []any{map[string]any{"access": "selected_memberships", "permissions": []any{"read_project"}, "project_ids": []any{float64(42)}, "group_ids": []any{float64(9)}}}
+	calls := map[string]func(context.Context, *gitlabclient.Client, []tokengrantdata.GranularScopeInput) (UserApplicationOutput, error){
+		"create": func(ctx context.Context, c *gitlabclient.Client, scopes []tokengrantdata.GranularScopeInput) (UserApplicationOutput, error) {
+			return UserApplicationCreate(ctx, c, UserApplicationCreateInput{Name: "CLI", RedirectURI: "https://example.com/cb", Scopes: "api", GranularScopes: scopes})
+		},
+		"update": func(ctx context.Context, c *gitlabclient.Client, scopes []tokengrantdata.GranularScopeInput) (UserApplicationOutput, error) {
+			return UserApplicationUpdate(ctx, c, UserApplicationUpdateInput{ID: 9, GranularScopes: scopes})
+		},
+	}
+	for name, call := range calls {
+		for _, tt := range []struct {
+			name   string
+			scopes []tokengrantdata.GranularScopeInput
+			want   any
+		}{
+			{name: "a grant", scopes: grant, want: sent},
+			{name: "an empty set", scopes: []tokengrantdata.GranularScopeInput{}, want: []any{}},
+		} {
+			t.Run(name+" with "+tt.name, func(t *testing.T) {
+				var body map[string]any
+				mux := http.NewServeMux()
+				mux.HandleFunc("POST /api/v4/user/applications", recordBody(t, &body, http.StatusCreated, answer))
+				mux.HandleFunc("PUT /api/v4/user/applications/9", recordBody(t, &body, http.StatusOK, answer))
+				out, err := call(t.Context(), testutil.NewTestClient(t, mux), tt.scopes)
+				if err != nil {
+					t.Fatalf("error: %v", err)
+				}
+				if !reflect.DeepEqual(body["granular_scopes"], tt.want) {
+					t.Errorf("granular_scopes sent = %v, want %v", body["granular_scopes"], tt.want)
+				}
+				if len(out.GranularScopes) != 1 || out.GranularScopes[0].ProjectID != 42 || !slices.Equal(out.Warnings, []string{"beta permission"}) {
+					t.Errorf("output = %+v, want the grant and the warning GitLab answered", out)
+				}
+			})
+		}
+	}
+}
+
+// TestUserApplicationWrites_GranularScopesRefused_SayWhy verifies both writes
+// refuse a grant GitLab would not take before any request, and name the
+// feature flag when GitLab answers 404 to one it was sent.
+func TestUserApplicationWrites_GranularScopesRefused_SayWhy(t *testing.T) {
+	valid := []tokengrantdata.GranularScopeInput{{Access: "user", Permissions: []string{"read_user"}}}
+	invalid := []tokengrantdata.GranularScopeInput{{Access: "user"}}
+	notFound := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	create := func(c *gitlabclient.Client, scopes []tokengrantdata.GranularScopeInput) error {
+		_, err := UserApplicationCreate(t.Context(), c, UserApplicationCreateInput{Name: "CLI", RedirectURI: "https://example.com/cb", Scopes: "api", GranularScopes: scopes})
+		return err
+	}
+	update := func(c *gitlabclient.Client, scopes []tokengrantdata.GranularScopeInput) error {
+		_, err := UserApplicationUpdate(t.Context(), c, UserApplicationUpdateInput{ID: 9, GranularScopes: scopes})
+		return err
+	}
+	tests := map[string]struct {
+		err  error
+		want string
+	}{
+		"create without permissions": {create(refusingClient(t), invalid), "granular_scopes[0].permissions"},
+		"update without permissions": {update(refusingClient(t), invalid), "granular_scopes[0].permissions"},
+		"create not found":           {create(notFound, valid), "granular_oauth_tokens"},
+		"update not found":           {update(notFound, valid), "granular_oauth_tokens"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			if tt.err == nil || !strings.Contains(tt.err.Error(), tt.want) {
+				t.Errorf("error = %v, want it to say %q", tt.err, tt.want)
+			}
+		})
 	}
 }
 
@@ -214,13 +299,14 @@ func TestFormatUserApplicationMarkdown_RendersEachOutput(t *testing.T) {
 	app := UserApplicationOutput{ID: 9, ApplicationID: "abc123", ApplicationName: "CLI | tool", CallbackURL: "https://example.com/cb", Scopes: []string{"api"}}
 	withSecret := app
 	withSecret.Secret, withSecret.Warnings = "gloas-secret", []string{"no MCP scope"}
+	withSecret.GranularScopes = []toolutil.TokenGranularScopeOutput{{Access: "selected_memberships", Permissions: []string{"read_project", "read_job"}, ProjectID: 42}}
 	tests := []struct {
 		name  string
 		md    string
 		wants []string
 	}{
 		{name: "card", md: FormatUserApplicationMarkdownString(app), wants: []string{"OAuth Application", "`abc123`", actionUserApplicationList}},
-		{name: "created", md: FormatUserApplicationMarkdownString(withSecret), wants: []string{"`gloas-secret`", "no MCP scope"}},
+		{name: "created", md: FormatUserApplicationMarkdownString(withSecret), wants: []string{"`gloas-secret`", "no MCP scope", "| selected_memberships | read_project, read_job | 42 | - |"}},
 		{name: "list", md: FormatUserApplicationListMarkdownString(UserApplicationListOutput{Applications: []UserApplicationOutput{app}}), wants: []string{"Your OAuth Applications", "CLI &#124; tool", actionUserApplicationGet}},
 		{name: "empty", md: FormatUserApplicationListMarkdownString(UserApplicationListOutput{}), wants: []string{"OAuth applications"}},
 	}

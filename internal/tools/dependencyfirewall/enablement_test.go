@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -72,12 +73,17 @@ func TestGetEnablement_Refusals_NameTheFlagOnlyForTheRoutesOwn404(t *testing.T) 
 // each answer means.
 func TestGetEnablement_ReadsEachAnswer(t *testing.T) {
 	tests := []struct {
-		name        string
-		body        string
-		wantEnabled bool
+		name string
+		body string
+		want EnablementOutput
+		card string
 	}{
-		{name: "on", body: `{"enabled":true}`, wantEnabled: true},
-		{name: "off", body: `{"enabled":false}`},
+		{name: "on before 19.7", body: `{"enabled":true}`, want: EnablementOutput{ProjectID: "g/p", Enabled: true}, card: "Enabled"},
+		{
+			name: "on with its fallback", body: `{"enabled":true,"unreachable_fallback":"warn","expires_at":"2026-12-20T10:00:00Z"}`,
+			want: EnablementOutput{ProjectID: "g/p", Enabled: true, UnreachableFallback: "warn", ExpiresAt: "2026-12-20T10:00:00Z"}, card: "warn",
+		},
+		{name: "off", body: `{"enabled":false}`, want: EnablementOutput{ProjectID: "g/p"}, card: "Enabled"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,11 +95,11 @@ func TestGetEnablement_ReadsEachAnswer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("error: %v", err)
 			}
-			if out.ProjectID != "g/p" || out.Enabled != tt.wantEnabled {
-				t.Errorf("output = %+v, want enabled %v", out, tt.wantEnabled)
+			if !reflect.DeepEqual(out, tt.want) {
+				t.Errorf("output = %+v, want %+v", out, tt.want)
 			}
-			if md := FormatEnablementMarkdown(out); !strings.Contains(md, ActionEvaluate) {
-				t.Errorf("markdown = %s, want the evaluation hinted", md)
+			if md := FormatEnablementMarkdown(out); !strings.Contains(md, ActionEvaluate) || !strings.Contains(md, tt.card) {
+				t.Errorf("markdown = %s, want %q and the evaluation hinted", md, tt.card)
 			}
 		})
 	}

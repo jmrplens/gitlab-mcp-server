@@ -21,6 +21,13 @@ func packagesDeclarations() []paramDeclaration {
 				"(ee/app/services/dependencies/create_export_service.rb:8-10) and mails the requester when the export completes",
 		},
 		{
+			Route: "POST /pipelines/:id/dependency_list_exports", Param: "separate_component_group_and_name", Category: categoryUpstream,
+			Reason: "CreateDependencyListExportOptions (dependency_list_export.go:69) carries export_type alone, while " +
+				"ee/lib/api/dependency_list_exports.rb declares separate_component_group_and_name on the pipeline's export since " +
+				"19.7 and Dependencies::CreateExportService applies it to an sbom export; the project's export, whose request " +
+				"this server builds itself, offers it",
+		},
+		{
 			Route: "POST /projects/:id/dependency_firewall/evaluate", Param: "operation", Category: categoryUpstream,
 			Reason: "EvaluatePackageOptions (security_dependency_firewall.go:109) lacks operation, which " +
 				"ee/lib/api/security/dependency_firewall/evaluations.rb:72 declares with the values of " +

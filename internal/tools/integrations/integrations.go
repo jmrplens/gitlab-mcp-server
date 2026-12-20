@@ -22,7 +22,10 @@ import (
 // (active, created_at, updated_at, inherited), and the full set of event
 // trigger flags returned by the GitLab API. All event flags are plain bool in
 // client-go and are surfaced unconditionally (no omitempty) so a false value
-// is explicit in the output.
+// is explicit in the output. Filter is the one field the struct lacks: the
+// rules that decide which events a chat integration posts about, keyed by the
+// kind of object, which GitLab sends from 19.7 and for chat integrations
+// alone.
 type IntegrationItem struct {
 	ID                       int64  `json:"id"`
 	Title                    string `json:"title"`
@@ -47,6 +50,15 @@ type IntegrationItem struct {
 	WikiPageEvents           bool   `json:"wiki_page_events"`
 	CommentOnEventEnabled    bool   `json:"comment_on_event_enabled"`
 	Inherited                bool   `json:"inherited"`
+
+	Filter map[string]any `json:"filter,omitempty"`
+}
+
+// integrationAnswer decodes one integration off a request the handler builds
+// itself: the fields client-go models beside the ones it does not.
+type integrationAnswer struct {
+	gl.Integration
+	toolutil.IntegrationExtra
 }
 
 type integrationGetter func(context.Context, gl.ServicesServiceInterface, string) (*gl.Integration, error)
@@ -253,8 +265,9 @@ func integrationFromService(service any, err error) (*gl.Integration, error) {
 	return integration, err
 }
 
-// integrationToItem maps integration to item between API and evaluator models.
-func integrationToItem(s *gl.Integration) IntegrationItem {
+// integrationToItem maps integration to item between API and evaluator models,
+// with the fields client-go does not model read beside it.
+func integrationToItem(s *gl.Integration, extra toolutil.IntegrationExtra) IntegrationItem {
 	item := IntegrationItem{
 		ID:                       s.ID,
 		Title:                    s.Title,
@@ -277,6 +290,7 @@ func integrationToItem(s *gl.Integration) IntegrationItem {
 		WikiPageEvents:           s.WikiPageEvents,
 		CommentOnEventEnabled:    s.CommentOnEventEnabled,
 		Inherited:                s.Inherited,
+		Filter:                   extra.Filter,
 	}
 	// RFC 3339, the one wire form every other package publishes and the only
 	// one toolutil.FormatTime can read back: time.Time.String() writes Go's
@@ -315,7 +329,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if strings.TrimSpace(string(input.ProjectID)) == "" {
 		return ListOutput{}, toolutil.ErrRequiredString("list_integrations", "project_id")
 	}
-	var services []*gl.Integration
+	var services []integrationAnswer
 	req, err := client.GL().NewRequest(http.MethodGet, fmt.Sprintf(projectIntegrationsPath, gl.PathEscape(string(input.ProjectID))), nil,
 		[]gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err == nil {
@@ -326,8 +340,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 			"requires Maintainer role on the project; verify project_id with project.list; lists active integrations only")
 	}
 	items := make([]IntegrationItem, 0, len(services))
-	for _, s := range services {
-		items = append(items, integrationToItem(s))
+	for i := range services {
+		items = append(items, integrationToItem(&services[i].Integration, services[i].IntegrationExtra))
 	}
 	return ListOutput{Integrations: items}, nil
 }
@@ -352,6 +366,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	if !ok {
 		return GetOutput{}, toolutil.WrapErrWithMessage("get_integration", fmt.Errorf("unsupported integration slug: %s", input.Slug))
 	}
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	result, err := getter(ctx, client.GL().Services, string(input.ProjectID))
 	if err != nil {
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("get_integration", err, http.StatusNotFound,
@@ -360,7 +375,11 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	if result == nil {
 		return GetOutput{}, toolutil.WrapErrWithMessage("get_integration", fmt.Errorf("integration %s returned nil", input.Slug))
 	}
-	return GetOutput{Integration: integrationToItem(result)}, nil
+	extra, err := toolutil.CapturedIntegration(capture)
+	if err != nil {
+		return GetOutput{}, toolutil.WrapErr("get_integration", err)
+	}
+	return GetOutput{Integration: integrationToItem(result, extra)}, nil
 }
 
 // Delete (by slug).

@@ -111,6 +111,15 @@ func TestDependencies_ExportOfAProjectAndAGroup_ReportsItsStatus(t *testing.T) {
 			e.T.Errorf("the project export read answered %+v, want export %d with a status GitLab names that agrees with has_finished", read, project.ID)
 		}
 
+		if e.GitLabAtLeast(19, 7) {
+			sbom := harness.Do[dependencies.ExportOutput](s, actionDependencyProjectExport, map[string]any{
+				"project_id": scope.project.IDParam(), "export_type": "cyclonedx_1_6_json", "separate_component_group_and_name": true,
+			})
+			if sbom.ID == 0 || !exportStatuses[sbom.Status] || sbom.ExportType != "cyclonedx_1_6_json" {
+				e.T.Errorf("the project's CycloneDX export answered %+v, want one with a status GitLab names", sbom)
+			}
+		}
+
 		group := harness.Do[dependencies.ExportOutput](s, actionDependencyGroupExport, map[string]any{"group_id": scope.group.IDParam()})
 		if group.ID == 0 || !exportStatuses[group.Status] || group.ExportType != "json_array" || group.SendEmail {
 			e.T.Fatalf("the group export answered %+v, want GitLab's default json_array without an email, with a status GitLab names", group)

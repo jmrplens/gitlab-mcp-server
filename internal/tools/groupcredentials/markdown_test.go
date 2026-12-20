@@ -49,24 +49,28 @@ func TestFormatPATMarkdown(t *testing.T) {
 		{
 			name: "all fields present",
 			input: PATOutput{
-				ID:         1,
-				Name:       "deploy-token",
-				Revoked:    false,
-				CreatedAt:  "2026-01-01T00:00:00Z",
-				Scopes:     []string{"api", "read_user"},
-				UserID:     10,
-				LastUsedAt: "2026-06-15T10:30:00Z",
-				Active:     true,
-				ExpiresAt:  "2026-01-01",
+				ID:          1,
+				Name:        "deploy-token",
+				Revoked:     false,
+				CreatedAt:   "2026-01-01T00:00:00Z",
+				Scopes:      []string{"api", "read_user"},
+				UserID:      10,
+				LastUsedAt:  "2026-06-15T10:30:00Z",
+				LastUsedIPs: []string{"192.0.2.1", "192.0.2.2"},
+				Active:      true,
+				Granular:    true,
+				ExpiresAt:   "2026-01-01",
 			},
 			want: "## Personal Access Token: deploy-token (ID: 1)\n\n" +
 				"- **ID**: 1\n" +
 				"- **User ID**: 10\n" +
 				"- **Active**: ✅\n" +
 				"- **Scopes**: api, read_user\n" +
+				"- **Granular**: ✅\n" +
 				"- **Expires At**: 1 Jan 2026\n" +
 				"- **Created**: 1 Jan 2026 00:00 UTC\n" +
 				"- **Last Used**: 15 Jun 2026 10:30 UTC\n" +
+				"- **Last Used IPs**: 192.0.2.1, 192.0.2.2\n" +
 				patCardHints,
 		},
 		{
@@ -83,6 +87,7 @@ func TestFormatPATMarkdown(t *testing.T) {
 				"- **User ID**: 20\n" +
 				"- **Active**: ❌\n" +
 				"- ⚠️ **Revoked**\n" +
+				"- **Granular**: ❌\n" +
 				"- **Created**: 1 Jan 2026 00:00 UTC\n" +
 				patCardHints,
 		},

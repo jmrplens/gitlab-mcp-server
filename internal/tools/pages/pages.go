@@ -4,6 +4,7 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -29,7 +30,7 @@ type UpdatePagesInput struct {
 	ProjectID                toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	PagesUniqueDomainEnabled *bool                `json:"pages_unique_domain_enabled,omitempty" jsonschema:"Enable unique domain for Pages"`
 	PagesHTTPSOnly           *bool                `json:"pages_https_only,omitempty" jsonschema:"Enforce HTTPS for Pages"`
-	PagesPrimaryDomain       *string              `json:"pages_primary_domain,omitempty" jsonschema:"Primary domain for Pages. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	PagesPrimaryDomain       *string              `json:"pages_primary_domain,omitempty" jsonschema:"Primary domain for Pages, as the URL of one of the project's Pages domains, scheme included, such as https://docs.example.com. Pass an empty string to remove it. Omit the field to leave it untouched"`
 }
 
 // UnpublishPagesInput defines parameters for unpublishing Pages.
@@ -100,7 +101,9 @@ type DeploymentOutput struct {
 	RootDirectory string `json:"root_directory"`
 }
 
-// Output represents Pages settings for a project.
+// Output represents Pages settings for a project. GitLab answers the primary
+// domain as pages_primary_domain and documents it as primary_domain, so it is
+// published under both names.
 type Output struct {
 	toolutil.HintableOutput
 	URL                   string             `json:"url"`
@@ -108,6 +111,7 @@ type Output struct {
 	ForceHTTPS            bool               `json:"force_https"`
 	Deployments           []DeploymentOutput `json:"deployments,omitempty"`
 	PrimaryDomain         string             `json:"primary_domain"`
+	PagesPrimaryDomain    string             `json:"pages_primary_domain"`
 }
 
 // CertificateOutput represents a Pages domain certificate.
@@ -162,13 +166,18 @@ func GetPages(ctx context.Context, client *gitlabclient.Client, input GetPagesIn
 		return Output{}, toolutil.ErrFieldRequired("project_id")
 	}
 
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	pages, _, err := client.GL().Pages.GetPages(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("gitlab_pages_get", err, http.StatusNotFound,
 			"verify project_id with project.get; Pages may not be configured for this project")
 	}
+	extra, err := toolutil.CapturedPagesSettings(capture)
+	if err != nil {
+		return Output{}, toolutil.WrapErr("gitlab_pages_get", err)
+	}
 
-	return toPagesOutput(pages), nil
+	return toPagesOutput(pages, extra), nil
 }
 
 // UpdatePages updates the Pages settings for a project via the GitLab
@@ -194,13 +203,22 @@ func UpdatePages(ctx context.Context, client *gitlabclient.Client, input UpdateP
 	var nulls toolutil.BodyEdit
 	opts.PagesPrimaryDomain = toolutil.NullWhenZero(input.PagesPrimaryDomain, "pages_primary_domain", &nulls)
 
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	pages, _, err := client.GL().Pages.UpdatePages(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.EditJSONBody(nulls))
+	if err != nil && toolutil.IsHTTPStatus(err, http.StatusBadRequest) && input.PagesPrimaryDomain != nil {
+		return Output{}, toolutil.WrapErrWithHint("gitlab_pages_update", err,
+			"pages_primary_domain takes the URL of one of the project's Pages domains, scheme included, as the url field of project.pages_domain_list gives it; add a domain with project.pages_domain_create first")
+	}
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("gitlab_pages_update", err, http.StatusForbidden,
-			"updating Pages settings requires Maintainer role; pages_primary_domain must be a domain previously added via project.pages_domain_create")
+			"updating Pages settings requires Maintainer role")
+	}
+	extra, err := toolutil.CapturedPagesSettings(capture)
+	if err != nil {
+		return Output{}, toolutil.WrapErr("gitlab_pages_update", err)
 	}
 
-	return toPagesOutput(pages), nil
+	return toPagesOutput(pages, extra), nil
 }
 
 // UnpublishPages removes the published Pages site for a project via
@@ -424,7 +442,11 @@ func DeleteDomain(ctx context.Context, client *gitlabclient.Client, input Delete
 
 // toPagesOutput converts a [gl.Pages] response into the package's
 // [Output], writing each deployment timestamp in the wire form.
-func toPagesOutput(p *gl.Pages) Output {
+//
+// The primary domain comes off the captured answer, since client-go reads a
+// key GitLab documents and does not send. What the SDK decoded is kept for an
+// instance that would send the documented one.
+func toPagesOutput(p *gl.Pages, extra toolutil.PagesSettingsExtra) Output {
 	if p == nil {
 		return Output{}
 	}
@@ -432,7 +454,8 @@ func toPagesOutput(p *gl.Pages) Output {
 		URL:                   p.URL,
 		IsUniqueDomainEnabled: p.IsUniqueDomainEnabled,
 		ForceHTTPS:            p.ForceHTTPS,
-		PrimaryDomain:         p.PrimaryDomain,
+		PrimaryDomain:         cmp.Or(extra.PagesPrimaryDomain, p.PrimaryDomain),
+		PagesPrimaryDomain:    cmp.Or(extra.PagesPrimaryDomain, p.PrimaryDomain),
 	}
 	for _, d := range p.Deployments {
 		out.Deployments = append(out.Deployments, DeploymentOutput{

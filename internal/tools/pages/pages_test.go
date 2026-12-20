@@ -87,7 +87,7 @@ func TestGetPages_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 			"url":"https://site.pages.io",
 			"is_unique_domain_enabled":true,
 			"force_https":false,
-			"primary_domain":"primary.example.com",
+			"pages_primary_domain":"primary.example.com",
 			"deployments":[{"created_at":"2026-01-15T10:00:00Z","url":"https://deployment.pages.io","path_prefix":"staging","root_directory":"public"}]
 		}`)
 	}))
@@ -102,6 +102,7 @@ func TestGetPages_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 		IsUniqueDomainEnabled: true,
 		ForceHTTPS:            false,
 		PrimaryDomain:         "primary.example.com",
+		PagesPrimaryDomain:    "primary.example.com",
 		Deployments: []DeploymentOutput{{
 			CreatedAt:     "2026-01-15T10:00:00Z",
 			URL:           "https://deployment.pages.io",
@@ -542,11 +543,30 @@ func TestUpdatePages_APIError(t *testing.T) {
 	}
 }
 
+// TestUpdatePages_PrimaryDomainRefused_NamesTheURLToSend verifies GitLab's
+// 400 for a primary domain it does not find, which it compares with the
+// domains' URLs, is answered with what to send instead, and the 400 of an
+// update that names no primary domain is not.
+func TestUpdatePages_PrimaryDomainRefused_NamesTheURLToSend(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"400 Bad request - The pages_primary_domain attribute is missing from the domain list"}`)
+	}))
+	const hint = "scheme included"
+	_, err := UpdatePages(t.Context(), client, UpdatePagesInput{ProjectID: "42", PagesPrimaryDomain: new("docs.example.com")})
+	if err == nil || !strings.Contains(err.Error(), hint) {
+		t.Errorf("UpdatePages() with a bare domain = %v, want an error naming the URL to send", err)
+	}
+	_, err = UpdatePages(t.Context(), client, UpdatePagesInput{ProjectID: "42", PagesHTTPSOnly: new(true)})
+	if err == nil || strings.Contains(err.Error(), hint) {
+		t.Errorf("UpdatePages() without a primary domain = %v, want an error without the primary domain's hint", err)
+	}
+}
+
 // TestUpdatePages_AllOptionalFields verifies UpdatePages when all optional fields.
 func TestUpdatePages_AllOptionalFields(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPatch {
-			testutil.RespondJSON(w, http.StatusOK, `{"url":"https://p.io","is_unique_domain_enabled":true,"force_https":false,"primary_domain":"custom.io"}`)
+			testutil.RespondJSON(w, http.StatusOK, `{"url":"https://p.io","is_unique_domain_enabled":true,"force_https":false,"pages_primary_domain":"custom.io"}`)
 			return
 		}
 		http.NotFound(w, r)
@@ -562,8 +582,23 @@ func TestUpdatePages_AllOptionalFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	if !out.IsUniqueDomainEnabled {
-		t.Error("expected IsUniqueDomainEnabled=true")
+	if !out.IsUniqueDomainEnabled || out.PrimaryDomain != "custom.io" || out.PagesPrimaryDomain != "custom.io" {
+		t.Errorf("UpdatePages() = %+v, want the unique domain on and custom.io as the primary domain", out)
+	}
+}
+
+// TestPagesSettings_UnreadablePrimaryDomain_IsAnError verifies the read and
+// the update return an error when the field read beside the SDK's does not
+// decode, rather than settings without it.
+func TestPagesSettings_UnreadablePrimaryDomain_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"url":"https://p.io","pages_primary_domain":7}`)
+	}))
+	if _, err := GetPages(t.Context(), client, GetPagesInput{ProjectID: "42"}); err == nil {
+		t.Error("GetPages() error = nil, want the decoding error")
+	}
+	if _, err := UpdatePages(t.Context(), client, UpdatePagesInput{ProjectID: "42"}); err == nil {
+		t.Error("UpdatePages() error = nil, want the decoding error")
 	}
 }
 
@@ -1241,7 +1276,7 @@ func TestFormatDomainListMarkdown_NumericProject(t *testing.T) {
 
 // TestConverters_EdgeCases verifies Pages converter nil and optional date branches.
 func TestConverters_EdgeCases(t *testing.T) {
-	if out := toPagesOutput(nil); out.URL != "" || len(out.Deployments) != 0 {
+	if out := toPagesOutput(nil, toolutil.PagesSettingsExtra{}); out.URL != "" || len(out.Deployments) != 0 {
 		t.Fatalf("toPagesOutput(nil) = %+v, want zero output", out)
 	}
 

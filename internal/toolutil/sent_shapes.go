@@ -183,6 +183,22 @@ func CapturedTokens(capture *gitlabclient.ResponseCapture, decoded int) ([]Token
 	return capturedList[TokenExtra](capture, decoded, "tokens")
 }
 
+// GroupTokenExtra is what the personal access tokens of a group's credential
+// inventory carry beyond client-go's GroupPersonalAccessToken: what
+// [TokenExtra] holds, and the grants of a fine-grained token, which
+// PersonalAccessToken models and GroupPersonalAccessToken does not.
+type GroupTokenExtra struct {
+	TokenExtra
+	GranularScopes []TokenGranularScopeOutput `json:"granular_scopes"`
+}
+
+// CapturedGroupTokens reads that off the captured answer to a page of the
+// inventory, one extra per token in order, the count held to what the SDK
+// decoded.
+func CapturedGroupTokens(capture *gitlabclient.ResponseCapture, decoded int) ([]GroupTokenExtra, error) {
+	return capturedList[GroupTokenExtra](capture, decoded, "tokens")
+}
+
 // ImpersonationTokenExtra is what lib/api/entities/impersonation_token.rb
 // sends beyond [TokenExtra] that client-go's ImpersonationToken does not
 // carry. Its impersonation flag is its own; user_id comes from the personal
@@ -208,11 +224,13 @@ func CapturedImpersonationTokens(capture *gitlabclient.ResponseCapture, decoded 
 }
 
 // ResourceTokenExtra is what lib/api/entities/resource_access_token.rb sends
-// beyond [TokenExtra] on a project or group access token: which kind of
-// resource the token belongs to and its id, the second absent when the bot
-// user has no namespace.
+// beyond [TokenExtra] on a project or group access token: the name of the
+// default or custom role its bot user holds, which kind of resource the token
+// belongs to and its id, the last absent when the bot user has no namespace.
+// The role is sent from GitLab 19.7.
 type ResourceTokenExtra struct {
 	TokenExtra
+	Role         string `json:"role"`
 	ResourceType string `json:"resource_type"`
 	ResourceID   int64  `json:"resource_id"`
 }
@@ -228,6 +246,41 @@ func CapturedResourceToken(capture *gitlabclient.ResponseCapture) (ResourceToken
 // token in order, the count held to what the SDK decoded.
 func CapturedResourceTokens(capture *gitlabclient.ResponseCapture, decoded int) ([]ResourceTokenExtra, error) {
 	return capturedList[ResourceTokenExtra](capture, decoded, "resource access tokens")
+}
+
+// IntegrationExtra is what lib/api/entities/integration.rb sends that
+// client-go's Integration does not carry: the rules that decide which events a
+// chat integration posts about, keyed by the kind of object. GitLab sends it
+// from 19.7, and only for a chat integration.
+type IntegrationExtra struct {
+	Filter map[string]any `json:"filter"`
+}
+
+// CapturedIntegration reads it off the captured answer to a request for one
+// integration.
+func CapturedIntegration(capture *gitlabclient.ResponseCapture) (IntegrationExtra, error) {
+	return capturedOne[IntegrationExtra](capture)
+}
+
+// CapturedIntegrations reads the same off a list answer, one extra per
+// integration in order, the count held to what the SDK decoded.
+func CapturedIntegrations(capture *gitlabclient.ResponseCapture, decoded int) ([]IntegrationExtra, error) {
+	return capturedList[IntegrationExtra](capture, decoded, "integrations")
+}
+
+// PagesSettingsExtra is the primary domain of a project's Pages site as
+// lib/api/entities/pages/project_settings.rb sends it, under
+// pages_primary_domain. client-go decodes primary_domain, the name GitLab's
+// documentation gives it and its answer never carries, and so always reads it
+// as empty.
+type PagesSettingsExtra struct {
+	PagesPrimaryDomain string `json:"pages_primary_domain"`
+}
+
+// CapturedPagesSettings reads it off the captured answer to a request for a
+// project's Pages settings.
+func CapturedPagesSettings(capture *gitlabclient.ResponseCapture) (PagesSettingsExtra, error) {
+	return capturedOne[PagesSettingsExtra](capture)
 }
 
 // PipelineMeasures is how long a pipeline ran and queued, as GitLab sends

@@ -14,6 +14,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/tokengrantdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -30,12 +31,15 @@ const (
 	opUserApplicationUpdate    = "user_application_update"
 	opUserApplicationDelete    = "user_application_delete"
 	userApplicationNotFound    = "verify id with user.application_list; it is the application's numeric id, not its application_id (the OAuth client ID), and only applications you own are found"
-	userApplicationInvalidHint = "redirect_uri must be an absolute URL (several go one per line), and scopes a space-separated list of scopes GitLab knows, such as api read_user openid"
+	userApplicationInvalidHint = "redirect_uri must be an absolute URL (several go one per line), and scopes a space-separated list of scopes GitLab knows, such as api read_user openid; granular_scopes takes GitLab's assignable permission names, each with an access it can be granted with"
+	userApplicationGrantHint   = "GitLab answers 404 to granular_scopes when the granular_oauth_tokens feature flag is off for you, and for a project or group in it you cannot see; leave granular_scopes out to send classic scopes alone"
 )
 
 // UserApplicationOutput is an OAuth application the caller owns, as
-// API::Entities::Application sends it, with the secret and the warnings
-// API::Entities::ApplicationWithSecret adds on the create.
+// API::Entities::Application sends it, with the secret
+// API::Entities::ApplicationWithSecret adds on the create. Both writes send
+// the granular scopes declared and the warnings about them, and the reads
+// send neither.
 type UserApplicationOutput struct {
 	toolutil.HintableOutput
 	ID              int64                               `json:"id"`
@@ -73,6 +77,8 @@ type UserApplicationCreateInput struct {
 	RedirectURI  string `json:"redirect_uri"           jsonschema:"Redirect URI of the application, an absolute URL such as https://example.com/callback. Several are written one per line, separated by a newline,required"`
 	Scopes       string `json:"scopes"                 jsonschema:"Scopes available to the application, separated by spaces, such as api read_user,required"`
 	Confidential *bool  `json:"confidential,omitempty" jsonschema:"If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it"`
+
+	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitempty" jsonschema:"Fine-grained permissions to declare on the application. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later"`
 }
 
 // UserApplicationUpdateInput holds every param PUT /user/applications/:id
@@ -81,20 +87,28 @@ type UserApplicationUpdateInput struct {
 	ID     int64   `json:"id"               jsonschema:"ID of the application, which differs from its application_id (the OAuth client ID),required"`
 	Name   *string `json:"name,omitempty"   jsonschema:"New name of the application"`
 	Scopes *string `json:"scopes,omitempty" jsonschema:"New scopes of the application, separated by spaces, replacing the ones it had"`
+
+	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitempty" jsonschema:"Fine-grained permissions of the application, replacing the set it had. An empty array removes them, and leaving it out keeps them. A change of the set revokes each authorization of the application and the tokens issued with it. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later"`
 }
 
-// userApplicationCreateBody is the JSON body of the create.
+// userApplicationCreateBody is the JSON body of the create. The granular
+// scopes are sent when the caller gave them, an empty array included, which
+// GitLab reads otherwise than a param left out.
 type userApplicationCreateBody struct {
 	Name         string `json:"name"`
 	RedirectURI  string `json:"redirect_uri"`
 	Scopes       string `json:"scopes"`
 	Confidential *bool  `json:"confidential,omitempty"`
+
+	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitzero"`
 }
 
-// userApplicationUpdateBody is the JSON body of the update.
+// userApplicationUpdateBody is the JSON body of the update, whose granular
+// scopes an empty array removes.
 type userApplicationUpdateBody struct {
-	Name   *string `json:"name,omitempty"`
-	Scopes *string `json:"scopes,omitempty"`
+	Name           *string                             `json:"name,omitempty"`
+	Scopes         *string                             `json:"scopes,omitempty"`
+	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitzero"`
 }
 
 // UserApplicationList lists the OAuth applications the caller owns (GET
@@ -144,16 +158,22 @@ func UserApplicationCreate(ctx context.Context, client *gitlabclient.Client, inp
 			return UserApplicationOutput{}, toolutil.WrapErrWithMessage(opUserApplicationCreate, toolutil.ErrFieldRequired(field))
 		}
 	}
+	if err := tokengrantdata.ValidateScopes(input.GranularScopes); err != nil {
+		return UserApplicationOutput{}, toolutil.WrapErrWithMessage(opUserApplicationCreate, err)
+	}
 	body := userApplicationCreateBody(input)
 	var out UserApplicationOutput
 	if _, err := accountPost(ctx, client, userApplicationsPath, body, &out); err != nil {
+		if input.GranularScopes != nil && toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return UserApplicationOutput{}, toolutil.WrapErrWithHint(opUserApplicationCreate, err, userApplicationGrantHint)
+		}
 		return UserApplicationOutput{}, toolutil.WrapErrWithStatusHint(opUserApplicationCreate, err, http.StatusBadRequest, userApplicationInvalidHint)
 	}
 	return out, nil
 }
 
 // UserApplicationUpdate renames an OAuth application the caller owns or
-// changes its scopes (PUT /user/applications/:id).
+// changes its scopes or its granular scopes (PUT /user/applications/:id).
 func UserApplicationUpdate(ctx context.Context, client *gitlabclient.Client, input UserApplicationUpdateInput) (UserApplicationOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return UserApplicationOutput{}, err
@@ -161,17 +181,24 @@ func UserApplicationUpdate(ctx context.Context, client *gitlabclient.Client, inp
 	if input.ID <= 0 {
 		return UserApplicationOutput{}, toolutil.ErrRequiredInt64(opUserApplicationUpdate, "id")
 	}
-	if input.Name == nil && input.Scopes == nil {
+	if input.Name == nil && input.Scopes == nil && input.GranularScopes == nil {
 		return UserApplicationOutput{}, toolutil.WrapErrWithMessage(opUserApplicationUpdate,
-			errors.New("nothing to update: give name, scopes or both"))
+			errors.New("nothing to update: give at least one of name, scopes and granular_scopes"))
 	}
-	body := userApplicationUpdateBody{Name: input.Name, Scopes: input.Scopes}
+	if err := tokengrantdata.ValidateScopes(input.GranularScopes); err != nil {
+		return UserApplicationOutput{}, toolutil.WrapErrWithMessage(opUserApplicationUpdate, err)
+	}
+	body := userApplicationUpdateBody{Name: input.Name, Scopes: input.Scopes, GranularScopes: input.GranularScopes}
 	var out UserApplicationOutput
 	if _, err := accountPut(ctx, client, fmt.Sprintf(userApplicationPathFormat, input.ID), body, &out); err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return UserApplicationOutput{}, toolutil.WrapErrWithHint(opUserApplicationUpdate, err, userApplicationInvalidHint)
 		}
-		return UserApplicationOutput{}, toolutil.WrapErrWithStatusHint(opUserApplicationUpdate, err, http.StatusNotFound, userApplicationNotFound)
+		notFound := userApplicationNotFound
+		if input.GranularScopes != nil {
+			notFound += ". " + userApplicationGrantHint
+		}
+		return UserApplicationOutput{}, toolutil.WrapErrWithStatusHint(opUserApplicationUpdate, err, http.StatusNotFound, notFound)
 	}
 	return out, nil
 }
@@ -204,6 +231,7 @@ func FormatUserApplicationMarkdownString(o UserApplicationOutput) string {
 	card.Bool("Confidential", o.Confidential)
 	card.Field("Scopes", strings.Join(o.Scopes, ", "))
 	card.Secret("Secret", o.Secret)
+	writeApplicationGranularScopes(card, o.GranularScopes)
 	if len(o.Warnings) > 0 {
 		table := card.Table("Warnings", "Message")
 		for _, warning := range o.Warnings {
@@ -212,6 +240,32 @@ func FormatUserApplicationMarkdownString(o UserApplicationOutput) string {
 	}
 	card.End(toolutil.HintAction(actionUserApplicationList, "list your OAuth applications"))
 	return b.String()
+}
+
+// writeApplicationGranularScopes writes the fine-grained permissions an
+// application declares as a table under its card, and nothing when GitLab
+// sent none.
+func writeApplicationGranularScopes(card *toolutil.Card, scopes []toolutil.TokenGranularScopeOutput) {
+	if len(scopes) == 0 {
+		return
+	}
+	table := card.Table("Granular Scopes", "Access", "Permissions", "Project ID", "Group ID")
+	for _, scope := range scopes {
+		table.Row(
+			toolutil.EscapeMdTableCell(scope.Access),
+			toolutil.EscapeMdTableCell(strings.Join(scope.Permissions, ", ")),
+			idCell(scope.ProjectID),
+			idCell(scope.GroupID),
+		)
+	}
+}
+
+// idCell writes an ID, and a dash for one GitLab did not send.
+func idCell(id int64) string {
+	if id == 0 {
+		return "-"
+	}
+	return strconv.FormatInt(id, 10)
 }
 
 // FormatUserApplicationListMarkdownString renders a page of the caller's

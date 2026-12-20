@@ -33,8 +33,8 @@ func TestPushSubscriptionRegister_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	if len(body) != 3 || body["device_token"] != "abcdef" || body["platform"] != "ios" || body["payload_mode"] != "id_only" {
 		t.Errorf("body = %v, want exactly the token, the platform and the payload mode", body)
 	}
-	if out.ID != 11 || out.CreatedAt == "" {
-		t.Errorf("output = %+v, want subscription 11", out)
+	if out.ID != 11 || out.CreatedAt == "" || out.ContentKey != "missing" {
+		t.Errorf("output = %+v, want subscription 11 with no content key held", out)
 	}
 }
 
@@ -48,6 +48,7 @@ func TestPushSubscriptionRegister_EveryAttribute_ReachesTheBody(t *testing.T) {
 	_, err := PushSubscriptionRegister(t.Context(), testutil.NewTestClient(t, mux), PushSubscriptionRegisterInput{
 		DeviceToken: "abcdef", Platform: "macos", APNSEnvironment: "sandbox", BundleID: "com.example.app",
 		DeviceName: "Work Mac", AppVersion: "2.4.1", Locale: "es-ES", PayloadMode: "full",
+		ContentKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 	})
 	if err != nil {
 		t.Fatalf("PushSubscriptionRegister() error: %v", err)
@@ -55,6 +56,7 @@ func TestPushSubscriptionRegister_EveryAttribute_ReachesTheBody(t *testing.T) {
 	want := map[string]any{
 		"device_token": "abcdef", "platform": "macos", "apns_environment": "sandbox", "bundle_id": "com.example.app",
 		"device_name": "Work Mac", "app_version": "2.4.1", "locale": "es-ES", "payload_mode": "full",
+		"content_key": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 	}
 	assertSent(t, "register body", body, want)
 }
@@ -139,8 +141,8 @@ func TestPushSubscriptions_CancelledContext_SendsNothing(t *testing.T) {
 
 // TestFormatPushSubscriptionMarkdown_RendersEachOutput verifies both cards.
 func TestFormatPushSubscriptionMarkdown_RendersEachOutput(t *testing.T) {
-	registered := FormatPushSubscriptionMarkdownString(PushSubscriptionOutput{ID: 11, CreatedAt: "2026-12-01T10:00:00Z"})
-	for _, want := range []string{"Push Subscription Registered", "11", actionUserPushUnregister} {
+	registered := FormatPushSubscriptionMarkdownString(PushSubscriptionOutput{ID: 11, CreatedAt: "2026-12-01T10:00:00Z", ContentKey: "missing"})
+	for _, want := range []string{"Push Subscription Registered", "11", "missing", actionUserPushUnregister} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(registered, want) {
 				t.Errorf("register markdown lacks %q:\n%s", want, registered)

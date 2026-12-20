@@ -28,7 +28,7 @@ import (
 
 // resourceTokenBody is one API::Entities::ResourceAccessToken.
 const resourceTokenBody = `{"id":11,"name":"ci bot","description":"","scopes":["api"],"active":true,"revoked":false,"user_id":90,` +
-	`"access_level":40,"resource_type":"project","resource_id":5,"created_at":"2026-11-01T10:00:00Z","expires_at":"2027-01-01","last_used_at":null}`
+	`"access_level":40,"role":"Maintainer","resource_type":"project","resource_id":5,"created_at":"2026-11-01T10:00:00Z","expires_at":"2027-01-01","last_used_at":null}`
 
 // rotatedTokenBody is the answer of a rotation, the token included.
 const rotatedTokenBody = `{"id":12,"name":"ci bot","scopes":["api"],"active":true,"user_id":90,"expires_at":"2027-02-01","token":"glpat-new-secret"}`
@@ -83,7 +83,7 @@ func TestListResourceTokens_Filters_SendTheQueryAndPublishTheTokens(t *testing.T
 			}
 		})
 	}
-	if len(out.Tokens) != 1 || out.Tokens[0].AccessLevel != 40 || out.Tokens[0].ResourceType != "project" || out.Tokens[0].ExpiresAt != "2027-01-01" || out.Tokens[0].Token != "" {
+	if len(out.Tokens) != 1 || out.Tokens[0].AccessLevel != 40 || out.Tokens[0].Role != "Maintainer" || out.Tokens[0].ResourceType != "project" || out.Tokens[0].ExpiresAt != "2027-01-01" || out.Tokens[0].Token != "" {
 		t.Errorf("tokens = %+v", out.Tokens)
 	}
 }

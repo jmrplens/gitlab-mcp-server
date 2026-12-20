@@ -225,7 +225,7 @@ var integrationActionMeta = map[string]struct {
 		related: []string{"project.integration_set_group_datadog", "project.integration_delete_group_datadog", actionGroupGet},
 	},
 	"gitlab_set_group_datadog_integration": {
-		usage:   "Create or update a group's Datadog integration so logs and CI traces forward to the chosen Datadog site.",
+		usage:   "Create or update a group's Datadog integration so logs and CI traces forward to the chosen Datadog site. To keep pipeline variables from Datadog (GitLab 19.7), send datadog_exclude_pipeline_variables through " + actionIntegrationSetGroup + ", which takes any field of the integration.",
 		aliases: []string{"configure group datadog", "set up group datadog", "update group datadog integration"},
 		related: []string{"project.integration_get_group_datadog", "project.integration_delete_group_datadog", actionGroupGet},
 	},

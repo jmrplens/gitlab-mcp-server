@@ -53,6 +53,9 @@ func TestAdminDataManagement_ReadAndChecksumRefusal(t *testing.T) {
 		if record.RecordIdentifier.String() != project.IDParam() || record.ModelClass != "Project" {
 			e.T.Errorf("%s answered %+v, want the fixture project", actionAdminDataGet, record)
 		}
+		if e.GitLabAtLeast(19, 7) && (len(record.Links) == 0 || record.Links[0].Link == "" || record.Links[0].Text == "") {
+			e.T.Errorf("%s answered the links %+v, want the pages about the project", actionAdminDataGet, record.Links)
+		}
 
 		// Only the Docker stack is known not to be a Geo primary, which is
 		// what the checksum routes refuse here; a self-hosted primary would

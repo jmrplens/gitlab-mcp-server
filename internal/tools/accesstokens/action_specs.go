@@ -83,8 +83,8 @@ func personalSelfAssociationsSpec(client *gitlabclient.Client) toolutil.ActionSp
 func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	const individualTool = "gitlab_token_exchange"
 	options := toolutil.ActionSpecOptions{
-		Usage: "Exchange the credential of this request for a short-lived JWT scoped to one GitLab modular service, such as the Artifact Registry (audience gitlab-artifact-registry). " +
-			"Use only when a client of that service needs a bearer token. The JWT is a credential, returned once. GitLab marks the route experimental.",
+		Usage: "Exchange the credential of this request for a short-lived JWT scoped to one GitLab modular service, such as Artifact Central (audience gitlab-artifact-registry). " +
+			"Use only when a client of that service needs a bearer token. The gitlab-repositories and gitlab-gitregister audiences mint for one project, named in resource, with the actions in scope. The JWT is a credential, returned once. GitLab marks the route experimental.",
 		Aliases: []string{
 			individualTool, "exchange token", "mint artifact registry token", "get short-lived jwt", "token exchange",
 		},
@@ -97,7 +97,7 @@ func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 			Name:  individualTool,
 			Title: toolutil.TitleFromName(individualTool),
 			Description: "Exchange this request's credential for a short-lived JWT of one modular service's audience. " +
-				"Returns: the access token, its type, issued token type and granted lifetime in seconds. " +
+				"Returns: the access token, its type, issued token type, granted lifetime in seconds and, for an audience bound to a resource, the granted scope. " +
 				"See also: gitlab_personal_access_token_self_associations.",
 		},
 		InputSchemaOverrides: []toolutil.InputSchemaOverride{
@@ -105,7 +105,7 @@ func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 		},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
 			"audience": {
-				ValueSource:      "Name of the modular service the token is for: gitlab-artifact-registry, or gitlab-autoflow where its feature flag is on.",
+				ValueSource:      "Name of the modular service the token is for: gitlab-artifact-registry, or gitlab-autoflow, gitlab-repositories or gitlab-gitregister where its feature flag is on.",
 				ExampleBinding:   `params.audience:"gitlab-artifact-registry"`,
 				CommonConfusions: []string{"This names the service that will verify the token, not a GitLab project or group."},
 			},
@@ -115,9 +115,19 @@ func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 				CommonConfusions: []string{"Seconds, not a date. The granted lifetime is in the answer's expires_in and may be shorter."},
 			},
 			"organization_id": {
-				ValueSource:      "Numeric ID of the organization to mint for, when the caller belongs to more than one with Artifact Registry.",
+				ValueSource:      "Numeric ID of the organization to mint for, when the caller belongs to more than one with Artifact Central.",
 				ExampleBinding:   "params.organization_id:1",
 				CommonConfusions: []string{"An organization ID, not a group or namespace ID. Leave it out unless GitLab answers that the organization is ambiguous."},
+			},
+			"resource": {
+				ValueSource:      "Global ID of the project the token grants access to, built from the numeric ID project.get returns.",
+				ExampleBinding:   `params.resource:"gid://gitlab/Project/1"`,
+				CommonConfusions: []string{"Only gitlab-repositories and gitlab-gitregister read it, and both require it. A numeric ID alone is refused."},
+			},
+			"scope": {
+				ValueSource:      "Actions to grant on the resource: read, write or both separated by a space.",
+				ExampleBinding:   `params.scope:"read write"`,
+				CommonConfusions: []string{"These are not access token scopes such as api or read_repository."},
 			},
 		},
 	}

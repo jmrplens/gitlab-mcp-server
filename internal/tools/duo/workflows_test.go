@@ -35,7 +35,7 @@ const (
 // sent as null.
 const workflowAnswer = `{
 	"id":42,"web_url":"https://gitlab.example.com/g/p/-/automate/agent-sessions/42","project_id":7,"namespace_id":null,
-	"agent_privileges":[1,2],"agent_privileges_names":["read_write_files","read_only_gitlab"],
+	"service_account_id":31,"agent_privileges":[1,2],"agent_privileges_names":["read_write_files","read_only_gitlab"],
 	"pre_approved_agent_privileges":[2],"pre_approved_agent_privileges_names":["read_only_gitlab"],
 	"workflow_definition":"developer/v1","status":"created","summary":null,"title":"Fix | the pipeline",
 	"allow_agent_to_request_user":true,"image":null,"environment":"web","ai_catalog_item_version_id":null,
@@ -45,9 +45,8 @@ const workflowAnswer = `{
 
 // wantWorkflow is workflowAnswer decoded.
 func wantWorkflow() WorkflowOutput {
-	seven := int64(7)
 	return WorkflowOutput{
-		ID: 42, WebURL: "https://gitlab.example.com/g/p/-/automate/agent-sessions/42", ProjectID: &seven,
+		ID: 42, WebURL: "https://gitlab.example.com/g/p/-/automate/agent-sessions/42", ProjectID: new(int64(7)), ServiceAccountID: new(int64(31)),
 		AgentPrivileges: []int64{1, 2}, AgentPrivilegesNames: []string{"read_write_files", "read_only_gitlab"},
 		PreApprovedAgentPrivileges: []int64{2}, PreApprovedAgentPrivilegesNames: []string{"read_only_gitlab"},
 		WorkflowDefinition: "developer/v1", Status: "created", Title: "Fix | the pipeline",

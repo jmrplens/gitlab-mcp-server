@@ -1049,9 +1049,9 @@ func TestCreateNamespaceExport_SendsTheRouteAndBodyItWasAsked(t *testing.T) {
 		{
 			name:     "project with both parameters",
 			wantPath: "/api/v4/projects/group%2Fapp/dependency_list_exports",
-			wantBody: map[string]any{"export_type": "csv", "send_email": true},
+			wantBody: map[string]any{"export_type": "csv", "send_email": true, "separate_component_group_and_name": true},
 			call: func(ctx context.Context, c *gitlabclient.Client) (ExportOutput, error) {
-				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "group/app", ExportType: "csv", SendEmail: true})
+				return CreateProjectExport(ctx, c, CreateProjectExportInput{ProjectID: "group/app", ExportType: "csv", SendEmail: true, SeparateComponentGroupAndName: true})
 			},
 		},
 		{

@@ -24,7 +24,7 @@ import (
 
 // tokenExchangeJSON is the API::Entities::Authn::TokenExchange GitLab answers.
 const tokenExchangeJSON = `{"access_token":"eyJhbGciOi.jwt","issued_token_type":"urn:ietf:params:oauth:token-type:jwt",` +
-	`"token_type":"Bearer","expires_in":600,"token":"eyJhbGciOi.jwt"}`
+	`"token_type":"Bearer","expires_in":600,"scope":"read write","token":"eyJhbGciOi.jwt"}`
 
 // TestTokenExchange_SendsThePostAndPublishesTheToken holds the exchange to its
 // route, to a body naming exactly what the caller set, and to every field of
@@ -40,8 +40,13 @@ func TestTokenExchange_SendsThePostAndPublishesTheToken(t *testing.T) {
 			wantBody: map[string]any{"audience": "gitlab-artifact-registry"},
 		},
 		{
-			name: "every field", input: TokenExchangeInput{Audience: "gitlab-artifact-registry", ExpiresIn: 600, OrganizationID: 2},
-			wantBody: map[string]any{"audience": "gitlab-artifact-registry", "expires_in": float64(600), "organization_id": float64(2)},
+			name: "every field", input: TokenExchangeInput{
+				Audience: "gitlab-repositories", ExpiresIn: 600, OrganizationID: 2, Resource: "gid://gitlab/Project/1", Scope: "read write",
+			},
+			wantBody: map[string]any{
+				"audience": "gitlab-repositories", "expires_in": float64(600), "organization_id": float64(2),
+				"resource": "gid://gitlab/Project/1", "scope": "read write",
+			},
 		},
 	}
 	for _, tt := range tests {
@@ -68,7 +73,7 @@ func TestTokenExchange_SendsThePostAndPublishesTheToken(t *testing.T) {
 			}
 			want := TokenExchangeOutput{
 				AccessToken: "eyJhbGciOi.jwt", IssuedTokenType: "urn:ietf:params:oauth:token-type:jwt",
-				TokenType: "Bearer", ExpiresIn: 600, Token: "eyJhbGciOi.jwt",
+				TokenType: "Bearer", ExpiresIn: 600, Scope: "read write", Token: "eyJhbGciOi.jwt",
 			}
 			if !reflect.DeepEqual(out, want) {
 				t.Errorf("output = %+v, want %+v", out, want)
@@ -85,7 +90,9 @@ func TestTokenExchange_Errors(t *testing.T) {
 		name     string
 		input    TokenExchangeInput
 		status   int
+		body     string
 		wantText string
+		notText  string
 	}{
 		{name: "blank audience", input: TokenExchangeInput{Audience: "  "}, wantText: "audience"},
 		{name: "negative lifetime", input: TokenExchangeInput{Audience: "a", ExpiresIn: -1}, wantText: "expires_in must be from 1 to 43200"},
@@ -93,18 +100,42 @@ func TestTokenExchange_Errors(t *testing.T) {
 		{name: "bad request", input: TokenExchangeInput{Audience: "nope"}, status: http.StatusBadRequest, wantText: "gitlab-artifact-registry"},
 		{name: "conflict", input: TokenExchangeInput{Audience: "a"}, status: http.StatusConflict, wantText: "pass organization_id"},
 		{name: "not found", input: TokenExchangeInput{Audience: "a"}, status: http.StatusNotFound, wantText: "Enterprise Edition"},
-		{name: "forbidden", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden, wantText: "token_exchange"},
+		{
+			name: "forbidden, credential cannot grant", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden,
+			body: `{"message":"403 Forbidden - This credential cannot grant read access."}`, wantText: "allow every action in scope",
+		},
+		{
+			name: "forbidden, audience needs api", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden,
+			body: `{"message":"403 Forbidden - This audience needs a token with the api scope."}`, wantText: "allow every action in scope",
+		},
+		{
+			name: "forbidden, job past its timeout", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden,
+			body:     `{"message":"403 Forbidden - The job that requested this token has exceeded its timeout."}`,
+			wantText: "exceeded its timeout", notText: "allow every action in scope",
+		},
+		{
+			name: "forbidden, bots refused", input: TokenExchangeInput{Audience: "a"}, status: http.StatusForbidden,
+			body:     `{"message":"403 Forbidden - This audience does not accept bots or service accounts."}`,
+			wantText: "does not accept bots", notText: "allow every action in scope",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var requests atomic.Int32
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				requests.Add(1)
-				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+				body := tt.body
+				if body == "" {
+					body = `{"message":"refused"}`
+				}
+				testutil.RespondJSON(w, tt.status, body)
 			}))
 			_, err := TokenExchange(t.Context(), client, tt.input)
 			if err == nil || !strings.Contains(err.Error(), tt.wantText) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.wantText)
+			}
+			if tt.notText != "" && strings.Contains(err.Error(), tt.notText) {
+				t.Errorf("error = %v, want none naming %q", err, tt.notText)
 			}
 			if tt.status == 0 && requests.Load() != 0 {
 				t.Errorf("sent %d requests for an input the exchange refuses", requests.Load())
@@ -142,9 +173,9 @@ func TestTokenExchange_CarriesTheCallersContext(t *testing.T) {
 // as a secret with the hint to store it, and the lifetime in seconds.
 func TestFormatTokenExchangeMarkdown(t *testing.T) {
 	got := FormatTokenExchangeMarkdown(TokenExchangeOutput{
-		AccessToken: "eyJ.jwt", Token: "eyJ.jwt", TokenType: "Bearer", IssuedTokenType: "urn:ietf:params:oauth:token-type:jwt", ExpiresIn: 600,
+		AccessToken: "eyJ.jwt", Token: "eyJ.jwt", TokenType: "Bearer", IssuedTokenType: "urn:ietf:params:oauth:token-type:jwt", ExpiresIn: 600, Scope: "read write",
 	})
-	for _, want := range []string{"## Exchanged Token", "Bearer", "600 seconds", "`eyJ.jwt`"} {
+	for _, want := range []string{"## Exchanged Token", "Bearer", "600 seconds", "read write", "`eyJ.jwt`"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("card lacks %q:\n%s", want, got)

@@ -108,7 +108,8 @@ type ChecksumInformation struct {
 
 // Record is one record of a data model as API::Entities::Admin::Model
 // renders it. The identifier is published as a string: an integer for a
-// single-column key, base64 for a composite one.
+// single-column key, base64 for a composite one. Links are sent on the routes
+// that answer one record, from GitLab 19.7.
 type Record struct {
 	toolutil.HintableOutput
 	RecordIdentifier    toolutil.StringOrInt `json:"record_identifier"`
@@ -116,6 +117,17 @@ type Record struct {
 	CreatedAt           string               `json:"created_at,omitempty"`
 	FileSize            *int64               `json:"file_size,omitempty"`
 	ChecksumInformation *ChecksumInformation `json:"checksum_information,omitempty"`
+	Links               []RecordLink         `json:"links,omitempty"`
+}
+
+// RecordLink is one page about a record, as API::Entities::Admin::ModelLink
+// renders it: the page of the resource that owns it (view_model), the
+// documentation of its feature (model_docs) or, with Geo on, the Geo
+// troubleshooting page (troubleshooting).
+type RecordLink struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+	Link string `json:"link"`
 }
 
 // ListOutput is one page of a model's records.

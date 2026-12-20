@@ -74,8 +74,14 @@ type PATOutput struct {
 	Scopes      []string `json:"scopes,omitempty"`
 	UserID      int64    `json:"user_id"`
 	LastUsedAt  string   `json:"last_used_at,omitempty"`
-	Active      bool     `json:"active"`
-	ExpiresAt   string   `json:"expires_at,omitempty"`
+	// LastUsedIPs, Granular and GranularScopes are keys client-go's
+	// GroupPersonalAccessToken does not model, read off the captured response
+	// (ADR-0021). GitLab sends the scopes for a fine-grained token alone.
+	LastUsedIPs    []string                            `json:"last_used_ips,omitempty"`
+	Active         bool                                `json:"active"`
+	Granular       bool                                `json:"granular"`
+	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes,omitempty"`
+	ExpiresAt      string                              `json:"expires_at,omitempty"`
 }
 
 // SSHKeyOutput represents a group SSH key.
@@ -103,18 +109,21 @@ type SSHKeyListOutput struct {
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
-func toPATOutput(t *gl.GroupPersonalAccessToken) PATOutput {
+func toPATOutput(t *gl.GroupPersonalAccessToken, extra toolutil.GroupTokenExtra) PATOutput {
 	if t == nil {
 		return PATOutput{}
 	}
 	o := PATOutput{
-		ID:          t.ID,
-		Name:        t.Name,
-		Revoked:     t.Revoked,
-		Description: t.Description,
-		Scopes:      t.Scopes,
-		UserID:      t.UserID,
-		Active:      t.Active,
+		ID:             t.ID,
+		Name:           t.Name,
+		Revoked:        t.Revoked,
+		Description:    t.Description,
+		Scopes:         t.Scopes,
+		UserID:         t.UserID,
+		Active:         t.Active,
+		LastUsedIPs:    extra.LastUsedIPs,
+		Granular:       extra.Granular,
+		GranularScopes: extra.GranularScopes,
 	}
 	o.CreatedAt = toolutil.RFC3339Ptr(t.CreatedAt)
 	o.LastUsedAt = toolutil.RFC3339Ptr(t.LastUsedAt)
@@ -172,13 +181,18 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	); err != nil {
 		return PATListOutput{}, err
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	tokens, resp, err := client.GL().GroupCredentials.ListGroupPersonalAccessTokens(in.GroupID.String(), opts, gl.WithContext(ctx))
 	if err != nil {
 		return PATListOutput{}, wrapInventoryErr("list group PATs", err, groupCredentialInventoryHint)
 	}
+	extras, err := toolutil.CapturedGroupTokens(captured, len(tokens))
+	if err != nil {
+		return PATListOutput{}, toolutil.WrapErr("list group PATs", err)
+	}
 	out := PATListOutput{Tokens: make([]PATOutput, 0, len(tokens))}
-	for _, t := range tokens {
-		out.Tokens = append(out.Tokens, toPATOutput(t))
+	for i, t := range tokens {
+		out.Tokens = append(out.Tokens, toPATOutput(t, extras[i]))
 	}
 	out.Pagination = toolutil.PaginationFromResponse(resp)
 	return out, nil

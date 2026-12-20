@@ -161,6 +161,7 @@ type ResourceTokenOutput struct {
 	Revoked      bool     `json:"revoked"`
 	UserID       int64    `json:"user_id"`
 	AccessLevel  int64    `json:"access_level,omitempty"`
+	Role         string   `json:"role,omitempty"`
 	ResourceType string   `json:"resource_type,omitempty"`
 	ResourceID   int64    `json:"resource_id,omitempty"`
 	CreatedAt    string   `json:"created_at,omitempty"`
@@ -191,6 +192,7 @@ type tokenResponse struct {
 	Revoked        bool                                `json:"revoked"`
 	UserID         int64                               `json:"user_id"`
 	AccessLevel    int64                               `json:"access_level"`
+	Role           string                              `json:"role"`
 	ResourceType   string                              `json:"resource_type"`
 	ResourceID     int64                               `json:"resource_id"`
 	CreatedAt      *time.Time                          `json:"created_at"`
@@ -358,7 +360,7 @@ func requireToken(ctx context.Context, op string, groupID toolutil.StringOrInt, 
 func toResourceTokenOutput(t tokenResponse) ResourceTokenOutput {
 	out := ResourceTokenOutput{
 		ID: t.ID, Name: t.Name, Description: t.Description, Scopes: t.Scopes, Active: t.Active, Revoked: t.Revoked,
-		UserID: t.UserID, AccessLevel: t.AccessLevel, ResourceType: t.ResourceType, ResourceID: t.ResourceID,
+		UserID: t.UserID, AccessLevel: t.AccessLevel, Role: t.Role, ResourceType: t.ResourceType, ResourceID: t.ResourceID,
 		CreatedAt: toolutil.RFC3339Ptr(t.CreatedAt), LastUsedAt: toolutil.RFC3339Ptr(t.LastUsedAt),
 		LastUsedIPs: t.LastUsedIPs, Granular: t.Granular, GranularScopes: t.GranularScopes,
 	}

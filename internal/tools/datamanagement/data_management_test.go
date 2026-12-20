@@ -11,8 +11,10 @@ package datamanagement
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -117,6 +119,13 @@ func TestRecordActions_SendTheirRequest(t *testing.T) {
 			out, err := Get(ctx, c, GetInput{ModelName: "projects", RecordIdentifier: "1"})
 			if err == nil && out.ModelClass != "Project" {
 				return errors.New("record not published")
+			}
+			return err
+		}, want: request{method: http.MethodGet, path: "/api/v4/admin/data_management/projects/1"}},
+		{name: "get with its links", answer: `{"record_identifier":1,"model_class":"Project","links":[{"type":"view_model","text":"View project","link":"https://gitlab.example.com/g/p"}]}`, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			out, err := Get(ctx, c, GetInput{ModelName: "projects", RecordIdentifier: "1"})
+			if err == nil && !slices.Equal(out.Links, []RecordLink{{Type: "view_model", Text: "View project", Link: "https://gitlab.example.com/g/p"}}) {
+				return fmt.Errorf("links = %+v, want the one sent", out.Links)
 			}
 			return err
 		}, want: request{method: http.MethodGet, path: "/api/v4/admin/data_management/projects/1"}},

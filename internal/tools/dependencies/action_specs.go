@@ -42,7 +42,7 @@ const (
 	// exportCreationGuidance is the sentence the usage and the description of
 	// both export creations end their summary with, written once.
 	exportCreationGuidance    = " Creation is async: " + exportPollGuidance
-	projectExportTypeGuidance = "export_type cyclonedx_1_6_json needs GitLab 17.11."
+	projectExportTypeGuidance = "export_type cyclonedx_1_6_json needs GitLab 17.11, and from 19.7 separate_component_group_and_name writes its component groups as a field of their own."
 	groupExportTypeGuidance   = "export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says."
 )
 
