@@ -114,6 +114,20 @@ func declaredRequiredness() map[declarationKey]declaration {
 				"targets an empty project ID; the handler refuses the call without it",
 		},
 
+		// Refusals GitLab writes in the endpoint rather than in its params.
+		{action: "access.token_exchange", field: "audience"}: {
+			DirectionGitLabOptional, categoryUnusableWithout,
+			"ee/lib/api/authn/token_exchange.rb declares it optional since 19.7 because a CI/CD ID token names the audience " +
+				"in its target_audience claim, and audience_name! answers 400 to a request of any other credential without " +
+				"it; this server authenticates with a personal or OAuth access token, so the handler refuses the call without it",
+		},
+		{action: "repository.commit_create", field: "actions"}: {
+			DirectionGitLabOptional, categoryUnusableWithout,
+			"lib/api/commits.rb documents actions as required unless allow_empty is true, and validate_actions_allow_empty! " +
+				"answers 400 to a commit without either; client-go's CreateCommitOptions cannot send allow_empty, so a call " +
+				"without actions is always refused",
+		},
+
 		// Settings routes whose one attribute this action sends.
 		{action: "pipeline.resource_group_edit", field: "process_mode"}: {
 			DirectionGitLabOptional, categorySoleAttribute,
@@ -251,30 +265,14 @@ func (b workhorseBody) answers(route *apilive.Route) bool {
 // package's body is the file itself. A declaration for a route no action
 // sends, or whose record route declares a param of its body again or stops
 // requiring the file, answers nothing.
+//
+// It holds none since GitLab 19.7, whose desc block documents the params of
+// the three commit and file writes this table used to answer for
+// (lib/api/commits.rb:424-470 and lib/api/files.rb at v19.7.0-ee), so the
+// record declares them itself. A route that leaves its body to the file alone
+// again gets its row back here.
 func declaredWorkhorseBodies() map[string]workhorseBody {
-	const filesSource = "lib/api/files.rb:167-210 at v19.5.0-ee (validate_file_params! and filter_file_params!): " +
-		"branch and commit_message are refused blank and content absent, and start_branch, author_email, " +
-		"author_name, encoding, last_commit_id and execute_filemode are read when given"
-	files := map[string]bool{
-		"branch": true, "commit_message": true, "content": true,
-		"start_branch": false, "author_email": false, "author_name": false,
-		"encoding": false, "last_commit_id": false, "execute_filemode": false,
-	}
-	return map[string]workhorseBody{
-		"POST /projects/:id/repository/commits": {
-			Params: map[string]bool{
-				"branch": true, "commit_message": true, "actions": true,
-				"start_branch": false, "start_sha": false, "start_project": false,
-				"author_email": false, "author_name": false, "stats": false, "force": false, "allow_empty": false,
-			},
-			Source: "lib/api/commits.rb:91-190 at v19.5.0-ee (validate_commits_attrs!, validate_actions_allow_empty! and " +
-				"filter_commits_attrs!): branch and commit_message are refused blank and actions absent or empty unless " +
-				"allow_empty is true, which client-go's options cannot send, and start_branch, start_sha, start_project, " +
-				"author_email, author_name, stats and force are read when given",
-		},
-		"POST /projects/:id/repository/files/:file_path": {Params: files, Source: filesSource},
-		"PUT /projects/:id/repository/files/:file_path":  {Params: files, Source: filesSource},
-	}
+	return map[string]workhorseBody{}
 }
 
 // FieldAliases returns, by action and then by GitLab parameter, the input

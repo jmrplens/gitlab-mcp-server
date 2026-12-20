@@ -132,6 +132,7 @@ type Output struct {
 	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes,omitempty"`
 	UserID         int64                               `json:"user_id,omitempty"`
 	AccessLevel    int                                 `json:"access_level,omitempty"`
+	Role           string                              `json:"role,omitempty"`
 	ResourceType   string                              `json:"resource_type,omitempty"`
 	ResourceID     int64                               `json:"resource_id,omitempty"`
 	CreatedAt      string                              `json:"created_at,omitempty"`
@@ -196,6 +197,7 @@ func fromProjectToken(t *gl.ProjectAccessToken, extra toolutil.ResourceTokenExtr
 		GranularScopes: toolutil.NewTokenGranularScopes(t.GranularScopes),
 		UserID:         t.UserID,
 		AccessLevel:    int(t.AccessLevel),
+		Role:           extra.Role,
 		ResourceType:   extra.ResourceType,
 		ResourceID:     extra.ResourceID,
 		LastUsedIPs:    extra.LastUsedIPs,

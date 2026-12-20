@@ -153,6 +153,7 @@ type WorkflowOutput struct {
 	WebURL                          string          `json:"web_url,omitempty"`
 	ProjectID                       *int64          `json:"project_id,omitempty"`
 	NamespaceID                     *int64          `json:"namespace_id,omitempty"`
+	ServiceAccountID                *int64          `json:"service_account_id,omitempty"`
 	AgentPrivileges                 []int64         `json:"agent_privileges"`
 	AgentPrivilegesNames            []string        `json:"agent_privileges_names"`
 	PreApprovedAgentPrivileges      []int64         `json:"pre_approved_agent_privileges"`
@@ -244,6 +245,7 @@ type workflowResponse struct {
 	WebURL                          string   `json:"web_url"`
 	ProjectID                       *int64   `json:"project_id"`
 	NamespaceID                     *int64   `json:"namespace_id"`
+	ServiceAccountID                *int64   `json:"service_account_id"`
 	AgentPrivileges                 []int64  `json:"agent_privileges"`
 	AgentPrivilegesNames            []string `json:"agent_privileges_names"`
 	PreApprovedAgentPrivileges      []int64  `json:"pre_approved_agent_privileges"`
@@ -574,7 +576,8 @@ func parseTrace(data []byte) ([]TraceEntryOutput, error) {
 func toWorkflowOutput(w *workflowResponse) WorkflowOutput {
 	out := WorkflowOutput{
 		ID: w.ID, WebURL: w.WebURL, ProjectID: w.ProjectID, NamespaceID: w.NamespaceID,
-		AgentPrivileges: nonNil(w.AgentPrivileges), AgentPrivilegesNames: nonNil(w.AgentPrivilegesNames),
+		ServiceAccountID: w.ServiceAccountID,
+		AgentPrivileges:  nonNil(w.AgentPrivileges), AgentPrivilegesNames: nonNil(w.AgentPrivilegesNames),
 		PreApprovedAgentPrivileges:      nonNil(w.PreApprovedAgentPrivileges),
 		PreApprovedAgentPrivilegesNames: nonNil(w.PreApprovedAgentPrivilegesNames),
 		WorkflowDefinition:              w.WorkflowDefinition, Status: w.Status,

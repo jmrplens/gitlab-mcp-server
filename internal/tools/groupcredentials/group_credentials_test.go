@@ -55,6 +55,48 @@ func TestListPATs_Success(t *testing.T) {
 	}
 }
 
+// TestListPATs_WhatTheSDKDoesNotModel_IsReadOffTheAnswer verifies the keys
+// the entity of a personal access token sends that client-go's
+// GroupPersonalAccessToken does not carry, the grants of a fine-grained token
+// among them, each on its own row.
+func TestListPATs_WhatTheSDKDoesNotModel_IsReadOffTheAnswer(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"name":"a","granular":true,"last_used_ips":["192.0.2.1","192.0.2.2"],`+
+			`"granular_scopes":[{"access":"selected_memberships","permissions":["read_code"],"group_id":5,"project_id":null}]},`+
+			`{"id":2,"name":"b","granular":false,"last_used_ips":[]}]`)
+	}))
+	out, err := ListPATs(t.Context(), client, ListPATsInput{GroupID: "mygroup"})
+	if err != nil {
+		t.Fatalf("ListPATs() error = %v", err)
+	}
+	if len(out.Tokens) != 2 {
+		t.Fatalf("tokens = %d, want 2", len(out.Tokens))
+	}
+	first, second := out.Tokens[0], out.Tokens[1]
+	if !first.Granular || strings.Join(first.LastUsedIPs, " ") != "192.0.2.1 192.0.2.2" {
+		t.Errorf("first token = %+v, want it granular with its two addresses", first)
+	}
+	if len(first.GranularScopes) != 1 || first.GranularScopes[0].GroupID != 5 ||
+		strings.Join(first.GranularScopes[0].Permissions, " ") != "read_code" {
+		t.Errorf("first token's scopes = %+v, want the one grant on group 5", first.GranularScopes)
+	}
+	if second.GranularScopes != nil || second.Granular || len(second.LastUsedIPs) != 0 {
+		t.Errorf("second token = %+v, want it classic with no address", second)
+	}
+}
+
+// TestListPATs_KeyOfAnotherType_IsAnError verifies that a row the keys
+// client-go does not carry cannot be read from fails the call rather than
+// answering without them.
+func TestListPATs_KeyOfAnotherType_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"granular":"yes"}]`)
+	}))
+	if _, err := ListPATs(t.Context(), client, ListPATsInput{GroupID: "mygroup"}); err == nil {
+		t.Fatal("ListPATs() error = nil, want the decode failure")
+	}
+}
+
 // TestGroupCredential404Hints verifies that a 404 from the group credential
 // inventory endpoints carries model-actionable guidance, naming GitLab.com as
 // the only instance that serves them, instead of only asking the model to
@@ -211,7 +253,7 @@ func assertTokenOwnerHint(t *testing.T, msg, ownerHint string, want bool) {
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the returned output matches the expected fields.
 func TestToPATOutput_Nil(t *testing.T) {
-	out := toPATOutput(nil)
+	out := toPATOutput(nil, toolutil.GroupTokenExtra{})
 	if out.ID != 0 || out.Name != "" || len(out.Scopes) != 0 || out.Active || out.Revoked {
 		t.Fatalf("toPATOutput(nil) = %+v, want zero output", out)
 	}

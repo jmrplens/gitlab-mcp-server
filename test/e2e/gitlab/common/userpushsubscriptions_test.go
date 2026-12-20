@@ -8,14 +8,16 @@
 // mobile_push_registration_api feature flag is on, and ships it off, so the
 // scenario first asserts the refusal the flag answers with, then pins it on
 // for its run, registers a device token of its own, registers it again,
-// which refreshes it, and unregisters it, after which a second unregister is
-// refused as a token no subscription holds.
+// which refreshes it, sends it a content key from GitLab 19.7 on, and
+// unregisters it, after which a second unregister is refused as a token no
+// subscription holds.
 
 package common
 
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"testing"
 
@@ -65,6 +67,13 @@ func TestUserPushSubscriptions_RegisterRefreshAndUnregister(t *testing.T) {
 		if refreshed.ID != registered.ID {
 			e.T.Errorf("registering the token again answered subscription %d, want the same %d refreshed", refreshed.ID, registered.ID)
 		}
+		if e.GitLabAtLeast(19, 7) {
+			keyed := harness.Do[users.PushSubscriptionOutput](s, actionUserPushSubscriptionRegister, withParams(token, map[string]any{"apns_environment": "sandbox", "content_key": newContentKey(e)}))
+			if refreshed.ContentKey != "missing" || keyed.ID != registered.ID || keyed.ContentKey != "present" {
+				e.T.Errorf("subscription %d read the content key %q, and registering one answered subscription %d with %q, want the same subscription, missing and then present",
+					registered.ID, refreshed.ContentKey, keyed.ID, keyed.ContentKey)
+			}
+		}
 
 		harness.DoVoid(s, actionUserPushSubscriptionUnregister, token)
 		unregistered = true
@@ -76,9 +85,22 @@ func TestUserPushSubscriptions_RegisterRefreshAndUnregister(t *testing.T) {
 // so no two runs or surfaces share one.
 func newDeviceToken(e *harness.Env) string {
 	e.T.Helper()
+	return hex.EncodeToString(randomKey(e))
+}
+
+// newContentKey returns a random 32-byte key encoded as GitLab takes a
+// device's content key, in base64.
+func newContentKey(e *harness.Env) string {
+	e.T.Helper()
+	return base64.StdEncoding.EncodeToString(randomKey(e))
+}
+
+// randomKey draws 32 random bytes.
+func randomKey(e *harness.Env) []byte {
+	e.T.Helper()
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		e.T.Fatalf("drawing a device token: %v", err)
+		e.T.Fatalf("drawing 32 random bytes: %v", err)
 	}
-	return hex.EncodeToString(raw)
+	return raw
 }

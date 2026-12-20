@@ -606,11 +606,11 @@ const reasonLicenseActiveUsersOnTheDetailItem = "ee/lib/api/license.rb presents 
 // reasonGroupApplicationOptionsNeverPassed answers the granular scopes and
 // warnings of a group's OAuth application.
 const reasonGroupApplicationOptionsNeverPassed = "lib/api/entities/application.rb exposes granular_scopes only when the " +
-	"presenter is handed with_granular_scopes, and lib/api/entities/application_with_secret.rb exposes warnings only when " +
-	"it is handed warnings, which POST /applications alone passes (lib/api/applications.rb, lines 72 to 75). The four " +
-	"group application routes present their applications without either (lib/api/group_applications.rb, lines 63, 87, " +
-	"110 and 150), so no answer of theirs carries the keys. applications.ApplicationItem publishes both on the instance " +
-	"creation."
+	"presenter is handed with_granular_scopes, and warnings only when it is handed warnings, which POST /applications " +
+	"(lib/api/applications.rb, lines 64 to 67) and the writes of lib/api/user_applications.rb pass. The four group " +
+	"application routes present their applications without either (lib/api/group_applications.rb, lines 64, 88, 112 and " +
+	"152), so no answer of theirs carries the keys. applications.ApplicationItem publishes both on the instance creation " +
+	"and users.UserApplicationOutput on the writes of the caller's own."
 
 // reasonIssueTodoConfirmation answers the target and project of the to-do an
 // issue's create_todo answers with.
@@ -1031,7 +1031,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// The two keys of a group's OAuth application that only the instance
 	// route's presenter is handed the options for.
 	{Package: toolsDir + "/groupapplications", Entity: "API::Entities::Application", Field: "granular_scopes", Category: categoryOptionNeverPassed, Reason: reasonGroupApplicationOptionsNeverPassed},
-	{Package: toolsDir + "/groupapplications", Entity: "API::Entities::ApplicationWithSecret", Field: "warnings", Category: categoryOptionNeverPassed, Reason: reasonGroupApplicationOptionsNeverPassed},
+	{Package: toolsDir + "/groupapplications", Entity: "API::Entities::Application", Field: "warnings", Category: categoryOptionNeverPassed, Reason: reasonGroupApplicationOptionsNeverPassed},
 
 	// A merge request's reviewer, whose user this server publishes one level
 	// up beside the review.

@@ -63,6 +63,7 @@ func FormatOutputMarkdown(out Output) string {
 		c.Field("Access Level", fmt.Sprintf("%s (%d)",
 			toolutil.AccessLevelDescription(gl.AccessLevelValue(out.AccessLevel)), out.AccessLevel))
 	}
+	c.Field("Role", out.Role)
 	c.Time("Created", out.CreatedAt)
 	c.Time("Last Used", out.LastUsedAt)
 	c.Time("Expires", out.ExpiresAt)
@@ -163,6 +164,7 @@ func FormatTokenExchangeMarkdown(out TokenExchangeOutput) string {
 	if out.ExpiresIn > 0 {
 		c.Field("Expires In", strconv.Itoa(out.ExpiresIn)+" seconds")
 	}
+	c.Field("Scope", out.Scope)
 	c.Secret("Access Token", out.AccessToken)
 	c.End("Present the access token as a Bearer token to the service its audience names, before it expires")
 	return b.String()

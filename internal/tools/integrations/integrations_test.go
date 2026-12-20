@@ -24,6 +24,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 const (
@@ -166,7 +167,8 @@ func TestIntegrationToItem_MirrorsAllSDKFields(t *testing.T) {
 		PushEvents: true, TagPushEvents: true, VulnerabilityEvents: true,
 		WikiPageEvents: true, CommentOnEventEnabled: true, Inherited: true,
 	}
-	got := integrationToItem(src)
+	filter := map[string]any{"merge_request": map[string]any{"target_branches": []any{"main"}}}
+	got := integrationToItem(src, toolutil.IntegrationExtra{Filter: filter})
 	// The source above sets group_mention_events and its confidential twin,
 	// and this want deliberately does not: no Grape entity renders either, so
 	// publishing them asserted a false GitLab never sent.
@@ -178,9 +180,72 @@ func TestIntegrationToItem_MirrorsAllSDKFields(t *testing.T) {
 		MergeRequestsEvents: true, NoteEvents: true, PipelineEvents: true,
 		PushEvents: true, TagPushEvents: true, VulnerabilityEvents: true,
 		WikiPageEvents: true, CommentOnEventEnabled: true, Inherited: true,
+		Filter: filter,
 	}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("integrationToItem mismatch:\n got: %+v\nwant: %+v", got, want)
+	}
+}
+
+// TestIntegrations_ChatFilter_PublishedByEveryRead verifies every action that
+// answers a chat integration publishes the filter GitLab 19.7 sends with it,
+// which client-go does not decode, and that an answer whose filter cannot be
+// read is an error rather than an integration shown without it.
+func TestIntegrations_ChatFilter_PublishedByEveryRead(t *testing.T) {
+	one := func(item IntegrationItem, err error) ([]IntegrationItem, error) { return []IntegrationItem{item}, err }
+	tests := []struct {
+		name string
+		list bool
+		call func(context.Context, *gitlabclient.Client) ([]IntegrationItem, error)
+	}{
+		{name: "project list", list: true, call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := List(ctx, c, ListInput{ProjectID: "42"})
+			return out.Integrations, err
+		}},
+		{name: "group list", list: true, call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := ListGroupIntegrations(ctx, c, ListGroupIntegrationsInput{GroupID: "42"})
+			return out.Integrations, err
+		}},
+		{name: "project get", call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := Get(ctx, c, GetInput{ProjectID: "42", Slug: "slack"})
+			return one(out.Integration, err)
+		}},
+		{name: "project set", call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := SetIntegration(ctx, c, SetIntegrationInput{ProjectID: "42", Slug: "slack"})
+			return one(out.Integration, err)
+		}},
+		{name: "group get", call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := GetGroupIntegration(ctx, c, GetGroupIntegrationInput{GroupID: "42", Slug: "slack"})
+			return one(out.Integration, err)
+		}},
+		{name: "group set", call: func(ctx context.Context, c *gitlabclient.Client) ([]IntegrationItem, error) {
+			out, err := SetGroupIntegration(ctx, c, SetGroupIntegrationInput{GroupID: "42", Slug: "slack"})
+			return one(out.Integration, err)
+		}},
+	}
+	answering := func(t *testing.T, list bool, filter string) *gitlabclient.Client {
+		t.Helper()
+		body := `{"id":7,"slug":"slack","active":true,"filter":` + filter + `}`
+		if list {
+			body = "[" + body + "]"
+		}
+		return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, body)
+		}))
+	}
+	want := map[string]any{"issue": map[string]any{"match": "any"}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			items, err := tt.call(t.Context(), answering(t, tt.list, `{"issue":{"match":"any"}}`))
+			if err != nil || len(items) != 1 || items[0].ID != 7 || !reflect.DeepEqual(items[0].Filter, want) {
+				t.Errorf("items = %+v, error = %v, want integration 7 with the filter %v", items, err, want)
+			}
+		})
+		t.Run(tt.name+" unreadable", func(t *testing.T) {
+			if _, err := tt.call(t.Context(), answering(t, tt.list, `"not an object"`)); err == nil {
+				t.Error("error = nil for a filter that is not an object, want one")
+			}
+		})
 	}
 }
 
@@ -241,7 +306,7 @@ func TestIntegrationToItem_OneFieldAtATime_ReadsEachFromItsOwnSource(t *testing.
 			tt.src(&src)
 			var want IntegrationItem
 			tt.want(&want)
-			if got := integrationToItem(&src); got != want {
+			if got := integrationToItem(&src, toolutil.IntegrationExtra{}); !reflect.DeepEqual(got, want) {
 				t.Errorf("integrationToItem(%+v) =\n %+v\nwant %+v", src, got, want)
 			}
 		})

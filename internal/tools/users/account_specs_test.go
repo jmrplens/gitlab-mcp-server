@@ -29,7 +29,7 @@ const (
 	accountUserBasicJSON   = `{"id":7,"username":"alice","public_email":"","name":"Alice | A","state":"active","locked":false,"avatar_url":"https://gitlab.example.com/a.png","web_url":"https://gitlab.example.com/alice"}`
 	accountApplicationJSON = `{"id":9,"application_id":"abc123","application_name":"CLI","callback_url":"https://example.com/cb","confidential":true,"scopes":["api","read_user"]}`
 	accountAppSecretJSON   = `{"id":9,"application_id":"abc123","application_name":"CLI","callback_url":"https://example.com/cb","confidential":true,"scopes":["api"],"secret":"gloas-secret"}`
-	accountPushJSON        = `{"id":11,"created_at":"2026-12-01T10:00:00Z"}`
+	accountPushJSON        = `{"id":11,"created_at":"2026-12-01T10:00:00Z","content_key":"missing"}`
 	accountManifestJSON    = `{"latest":{"machines":"3aa16b0f-652e-4850-8429-a00190dac6aa","settings":"uuid-1"},"session":"1"}`
 	accountReferencesJSON  = `[{"url":"/api/v4/vscode/settings_sync/v1/resource/settings/uuid-1","created":1764583200}]`
 	accountSettingJSON     = `{"content":"{\"editor.fontSize\":14}","version":2,"machineId":"3aa16b0f-652e-4850-8429-a00190dac6aa"}`

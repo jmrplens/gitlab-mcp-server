@@ -96,7 +96,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				"check dependency firewall enablement",
 			},
 			Tags:           []string{"project", "security", "dependency_firewall", "supply_chain"},
-			Usage:          "Read whether the Dependency Firewall is on for a project before evaluating packages against it. While the " + EnablementFeatureFlag + " feature flag is off, which it is by default, GitLab answers 404 for every project.",
+			Usage:          "Read whether the Dependency Firewall is on for a project before evaluating packages against it, and what a client does with a package it cannot evaluate because GitLab is unreachable, until when. While the " + EnablementFeatureFlag + " feature flag is off, which it is by default, GitLab answers 404 for every project.",
 			RelatedActions: []string{ActionEvaluate, "project.get"},
 			ParameterGuidance: map[string]toolutil.ParameterGuidance{
 				"project_id": {

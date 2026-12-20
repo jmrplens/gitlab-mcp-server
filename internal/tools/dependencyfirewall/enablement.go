@@ -52,11 +52,17 @@ type EnablementInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 }
 
-// EnablementOutput is whether the Dependency Firewall is on for a project.
+// EnablementOutput is whether the Dependency Firewall is on for a project,
+// and what a client does with a package it cannot evaluate because GitLab is
+// unreachable: allow, warn or block, and until when it may reuse that answer.
+// GitLab 19.7 sends those two only for a firewall that is on and to a caller
+// who may evaluate packages.
 type EnablementOutput struct {
 	toolutil.HintableOutput
-	ProjectID string `json:"project_id"`
-	Enabled   bool   `json:"enabled"`
+	ProjectID           string `json:"project_id"`
+	Enabled             bool   `json:"enabled"`
+	UnreachableFallback string `json:"unreachable_fallback,omitempty"`
+	ExpiresAt           string `json:"expires_at,omitempty"`
 }
 
 // GetEnablement reads whether the Dependency Firewall is on for a project,
@@ -77,7 +83,9 @@ func GetEnablement(ctx context.Context, client *gitlabclient.Client, input Enabl
 		return EnablementOutput{}, toolutil.WrapErr(enablementOperation, err)
 	}
 	var answer struct {
-		Enabled bool `json:"enabled"`
+		Enabled             bool   `json:"enabled"`
+		UnreachableFallback string `json:"unreachable_fallback"`
+		ExpiresAt           string `json:"expires_at"`
 	}
 	if _, err = client.GL().Do(req, &answer); err != nil {
 		if !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
@@ -88,7 +96,10 @@ func GetEnablement(ctx context.Context, client *gitlabclient.Client, input Enabl
 		}
 		return EnablementOutput{}, toolutil.WrapErrWithHint(enablementOperation, err, hintEnablementNotFound)
 	}
-	return EnablementOutput{ProjectID: string(input.ProjectID), Enabled: answer.Enabled}, nil
+	return EnablementOutput{
+		ProjectID: string(input.ProjectID), Enabled: answer.Enabled,
+		UnreachableFallback: answer.UnreachableFallback, ExpiresAt: answer.ExpiresAt,
+	}, nil
 }
 
 // answersEntity reports whether a captured 404 carries the route's entity,
@@ -110,6 +121,8 @@ func FormatEnablementMarkdown(out EnablementOutput) string {
 	c := toolutil.NewCard(&b, "Dependency Firewall Enablement")
 	c.Field("Project", out.ProjectID)
 	c.Bool("Enabled", out.Enabled)
+	c.Field("When GitLab is unreachable", out.UnreachableFallback)
+	c.Time("Fallback valid until", out.ExpiresAt)
 	c.End(toolutil.HintAction(ActionEvaluate, "evaluate a package against the project's policies"))
 	return b.String()
 }

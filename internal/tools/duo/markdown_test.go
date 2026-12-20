@@ -33,7 +33,7 @@ func TestFormatWorkflowMarkdown_RendersTheFlow(t *testing.T) {
 		t.Errorf("a flow without a workload renders one:\n%s", minimal)
 	}
 	five := int64(5)
-	assertContains(t, FormatWorkflowMarkdown(WorkflowOutput{ID: 2, NamespaceID: &five, AICatalogItemVersionID: &five}), "Namespace ID", "AI Catalog item version ID")
+	assertContains(t, FormatWorkflowMarkdown(WorkflowOutput{ID: 2, NamespaceID: &five, ServiceAccountID: &five, AICatalogItemVersionID: &five}), "Namespace ID", "Service account ID", "AI Catalog item version ID")
 }
 
 // TestFormatTraceMarkdown_RendersEachLine asserts one row per entry with

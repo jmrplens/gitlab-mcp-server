@@ -141,6 +141,7 @@ const (
 	docGroupTokensList       = "group_access_tokens.md"
 	docImpersonationPage     = "user_tokens.md#list-all-impersonation-tokens-for-a-user"
 	docServiceAccountPATs    = "group_service_accounts.md"
+	docGroupPATs             = "groups.md"
 	// The dual-shape labels array cannot be two types under one key in a typed
 	// schema, so the object half is published beside the names the way issues
 	// and merge requests publish theirs.
@@ -677,7 +678,8 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	// the resource pair of lib/api/entities/resource_access_token.rb. All are
 	// read from the captured response (ADR-0021, the token readers in
 	// toolutil/sent_shapes.go); granular_scopes and the impersonation token's
-	// description come from client-go since v3.50.0.
+	// description come from client-go since v3.50.0, but for a group's
+	// credential inventory, whose token type it does not model them on.
 	"users.CurrentUserPATOutput.granular":            docPATList,
 	"users.CurrentUserPATOutput.last_used_ips":       docPATList,
 	"impersonationtokens.PATOutput.granular":         docPATList,
@@ -688,6 +690,9 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"impersonationtokens.Output.user_id":             docImpersonationPage,
 	"groupserviceaccounts.PATOutput.granular":        docServiceAccountPATs,
 	"groupserviceaccounts.PATOutput.last_used_ips":   docServiceAccountPATs,
+	"groupcredentials.PATOutput.granular":            docGroupPATs,
+	"groupcredentials.PATOutput.last_used_ips":       docGroupPATs,
+	"groupcredentials.PATOutput.granular_scopes":     docGroupPATs,
 	"projectserviceaccounts.PATOutput.granular":      docServiceAccountPATs,
 	"projectserviceaccounts.PATOutput.last_used_ips": docServiceAccountPATs,
 	"accesstokens.Output.granular":                   docProjectTokensList,

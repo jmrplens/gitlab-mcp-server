@@ -57,10 +57,10 @@ const (
 	pathGroupTokens   = "/api/v4/groups/10/access_tokens"
 	// capturedTokenJSON is what GitLab sends beside the fields the SDK
 	// decodes: the granular trio every token entity carries and the
-	// resource pair a project or group token adds.
+	// role and resource pair a project or group token adds.
 	capturedTokenJSON = `{"id":1,"name":"my-token","granular":true,"last_used_ips":["192.0.2.10"],` +
 		`"granular_scopes":[{"access":"personal_projects","permissions":["read_job"],"project_id":42}],` +
-		`"resource_type":"project","resource_id":42}`
+		`"role":"Maintainer","resource_type":"project","resource_id":42}`
 	// undecodableTokenJSON decodes for the SDK and not for the fields read
 	// beside it.
 	undecodableTokenJSON = `{"id":1,"name":"my-token","granular":"not-a-bool"}`
@@ -75,8 +75,8 @@ const (
 // TestProjectGet_ReadsWhatTheSDKDoesNotModel verifies a project access token
 // carries, beside what client-go decoded, the fields
 // lib/api/entities/resource_access_token.rb sends and the SDK struct does
-// not: the granular trio every token entity carries and the resource pair a
-// project or group token adds.
+// not: the granular trio every token entity carries, and the role and the
+// resource pair a project or group token adds.
 func TestProjectGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, capturedTokenJSON)
@@ -87,7 +87,7 @@ func TestProjectGet_ReadsWhatTheSDKDoesNotModel(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	if !out.Granular || len(out.GranularScopes) != 1 || out.GranularScopes[0].ProjectID != 42 ||
-		len(out.LastUsedIPs) != 1 || out.ResourceType != "project" || out.ResourceID != 42 {
+		len(out.LastUsedIPs) != 1 || out.Role != "Maintainer" || out.ResourceType != "project" || out.ResourceID != 42 {
 		t.Errorf("ProjectGet() = %+v, want the captured fields", out)
 	}
 }

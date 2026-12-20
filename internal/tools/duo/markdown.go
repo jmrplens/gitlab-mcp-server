@@ -30,6 +30,9 @@ func FormatWorkflowMarkdown(out WorkflowOutput) string {
 	if out.NamespaceID != nil {
 		c.Int("Namespace ID", *out.NamespaceID)
 	}
+	if out.ServiceAccountID != nil {
+		c.Int("Service account ID", *out.ServiceAccountID)
+	}
 	c.Text("Summary", out.Summary)
 	c.Field("Environment", out.Environment)
 	c.Code("Image", out.Image)

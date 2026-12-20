@@ -55,6 +55,12 @@ func FormatRecordMarkdown(r Record) string {
 		checksum.Time("Retry At", info.ChecksumRetryAt)
 		checksum.Text("Failure", info.ChecksumFailure)
 	}
+	if len(r.Links) > 0 {
+		links := c.Table("Links", "Type", "Page")
+		for _, l := range r.Links {
+			links.Row(toolutil.EscapeMdTableCell(l.Type), toolutil.MdTitleLink(l.Text, l.Link))
+		}
+	}
 	c.End(toolutil.HintAction(actionList, "see the model's other records"))
 	return b.String()
 }

@@ -44,9 +44,11 @@ func FormatPATMarkdown(out PATOutput) string {
 	c.Bool("Active", out.Active)
 	c.Warn("Revoked", out.Revoked)
 	c.Field("Scopes", strings.Join(out.Scopes, ", "))
+	c.Bool("Granular", out.Granular)
 	c.Time(labelExpiresAt, out.ExpiresAt)
 	c.Time("Created", out.CreatedAt)
 	c.Time(labelLastUsed, out.LastUsedAt)
+	c.Field("Last Used IPs", strings.Join(out.LastUsedIPs, ", "))
 	c.End(
 		toolutil.HintAction(actionListPATs, "see the group's other tokens"),
 		toolutil.HintAction(actionRevokePAT, "revoke this token"),
@@ -139,6 +141,7 @@ func FormatResourceTokenMarkdown(out ResourceTokenOutput) string {
 	c.Int(labelUserID, out.UserID)
 	c.Field("Resource", resourceLabel(out))
 	c.Count("Access Level", out.AccessLevel)
+	c.Field("Role", out.Role)
 	c.Field("Description", out.Description)
 	c.Bool("Active", out.Active)
 	c.Warn("Revoked", out.Revoked)

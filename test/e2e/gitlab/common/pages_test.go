@@ -49,6 +49,20 @@ const (
 	pagesDeployWait     = 2 * time.Minute
 )
 
+// assertPrimaryDomain makes a domain of the project its primary one, naming
+// it by the URL GitLab lists it with, which is the only spelling GitLab takes,
+// and holds the answer to naming it. GitLab sends it under a key that is not
+// the one it documents, so the output carries both. The domain's bare name is
+// refused, with the URL named as what to send.
+func assertPrimaryDomain(e *harness.Env, s *harness.Session, params map[string]any, domain pages.DomainOutput) {
+	e.T.Helper()
+	primary := harness.Do[pages.Output](s, actionProjectPagesUpdate, withParams(params, map[string]any{"pages_primary_domain": domain.URL}))
+	if primary.PrimaryDomain != domain.URL || primary.PagesPrimaryDomain != primary.PrimaryDomain {
+		e.T.Errorf("pages_update answered %+v, want the primary domain %q under both names", primary, domain.URL)
+	}
+	harness.ExpectToolError(s, actionProjectPagesUpdate, withParams(params, map[string]any{"pages_primary_domain": domain.Domain}), "scheme included")
+}
+
 // pagesDomainNames lists the domains of a domain listing.
 func pagesDomainNames(listed []pages.DomainOutput) []string {
 	names := make([]string, 0, len(listed))
@@ -159,6 +173,8 @@ func TestPages_SettingsAndDomains_ReadUpdateAndRoundTrip(t *testing.T) {
 		if !containsKey(pagesDomainNames(listed.Domains), domain) {
 			e.T.Errorf("the project lists the domains %v, want %q among them", pagesDomainNames(listed.Domains), domain)
 		}
+
+		assertPrimaryDomain(e, s, params, got)
 
 		harness.DoVoid(s, actionProjectPagesDomainDelete, named)
 		refused := harness.Refused(s, actionProjectPagesDomainGet, named, harness.FailureNotFound)

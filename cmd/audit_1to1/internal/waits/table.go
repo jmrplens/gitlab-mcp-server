@@ -1019,11 +1019,20 @@ var upstreamWaits = []Entry{
 		Reason: "client-go models a project's approval rules and hooks and none of its approval settings API, a hook's delivered events and their resend, the groups and namespaces it can be shared with and transferred to, the import of another project's members nor the recalculation of its repository size, so the project.approval_setting_*, hook_event_*, share_location_list, transfer_location_list, member_import and repository_size_recalculate actions send each request through NewRequest",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"integrations.List"},
+		Replaces: []string{"Services.ListServices"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/integrations"},
+			LacksKey{Type: "Integration", Key: "filter"},
+		},
+		Reason: "client-go lists a project's integrations only through Services.ListServices, which sends GET /projects/:id/services, the spelling GitLab keeps as a deprecated alias, and models the /integrations spelling for a group alone, so project.integration_list sends GET /projects/:id/integrations through NewRequest, and reads the filter GitLab 19.7 added to a chat integration, which Integration does not model",
+	},
+	{
 		Category:   CategoryUpstream,
-		Sites:      []string{"integrations.List"},
-		Replaces:   []string{"Services.ListServices"},
-		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/integrations"}},
-		Reason:     "client-go lists a project's integrations only through Services.ListServices, which sends GET /projects/:id/services, the spelling GitLab keeps as a deprecated alias, and models the /integrations spelling for a group alone, so project.integration_list sends GET /projects/:id/integrations through NewRequest",
+		Sites:      []string{"integrations.SetIntegration", "integrations.SetGroupIntegration", "integrations.GetGroupIntegration"},
+		Predicates: []Predicate{LacksKey{Type: "Integration", Key: "filter"}},
+		Reason:     "the three dispatch on the slug with one request each rather than one client-go method per integration, and read the filter GitLab 19.7 added to a chat integration into their own answer type, since Integration does not model it",
 	},
 	{
 		Category: CategoryUpstream,

@@ -32,9 +32,10 @@ type CreateExportInput struct {
 // dependency list, which GitLab builds from the project's default branch
 // rather than from one pipeline.
 type CreateProjectExportInput struct {
-	ProjectID  toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
-	ExportType string               `json:"export_type,omitempty" jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11"`
-	SendEmail  bool                 `json:"send_email,omitempty"  jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+	ProjectID                     toolutil.StringOrInt `json:"project_id"                                  jsonschema:"Project ID or URL-encoded path,required"`
+	ExportType                    string               `json:"export_type,omitempty"                       jsonschema:"File format of the export: dependency_list (GitLab's default, a JSON object), csv or cyclonedx_1_6_json, which needs GitLab 17.11"`
+	SendEmail                     bool                 `json:"send_email,omitempty"                        jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+	SeparateComponentGroupAndName bool                 `json:"separate_component_group_and_name,omitempty" jsonschema:"If true, a cyclonedx_1_6_json export writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). No other format reads it. GitLab 19.7 and later"`
 }
 
 // CreateGroupExportInput defines parameters for exporting a group's
@@ -179,11 +180,13 @@ func exportOutputFrom(e *gl.DependencyListExport, extra exportExtra) ExportOutpu
 }
 
 // exportRequest is the POST body of a project's or a group's export: the two
-// parameters both routes declare, each sent only when the caller gave it, so
-// GitLab applies its own default otherwise.
+// parameters both routes declare and the one the project's alone does, each
+// sent only when the caller gave it, so GitLab applies its own default
+// otherwise.
 type exportRequest struct {
-	ExportType string `json:"export_type,omitempty"`
-	SendEmail  bool   `json:"send_email,omitempty"`
+	ExportType                    string `json:"export_type,omitempty"`
+	SendEmail                     bool   `json:"send_email,omitempty"`
+	SeparateComponentGroupAndName bool   `json:"separate_component_group_and_name,omitempty"`
 }
 
 // exportAPI is the whole of API::Entities::DependencyListExport, decoded in
@@ -261,9 +264,11 @@ func CreateProjectExport(ctx context.Context, client *gitlabclient.Client, input
 		operation:     "dependencyCreateProjectExport",
 		requiredField: "project_id",
 		path:          projectExportsPath,
-		body:          exportRequest{ExportType: input.ExportType, SendEmail: input.SendEmail},
-		notFoundHint:  "verify project_id with project.list; dependency list exports need an Ultimate license",
-		exportTypes:   "dependency_list, csv or cyclonedx_1_6_json, which needs GitLab 17.11",
+		body: exportRequest{
+			ExportType: input.ExportType, SendEmail: input.SendEmail, SeparateComponentGroupAndName: input.SeparateComponentGroupAndName,
+		},
+		notFoundHint: "verify project_id with project.list; dependency list exports need an Ultimate license",
+		exportTypes:  "dependency_list, csv or cyclonedx_1_6_json, which needs GitLab 17.11",
 	})
 }
 

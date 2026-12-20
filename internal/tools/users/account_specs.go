@@ -5,6 +5,7 @@ package users
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/tokengrantdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -162,13 +163,13 @@ var accountToolMetadata = map[string]userToolMeta{
 		description:    "Read one of the current user's OAuth applications. Returns: its ID, OAuth client ID, name, callback URL, confidentiality and scopes. See also: gitlab_user_application_list, gitlab_user_application_update, gitlab_user_application_delete.",
 	},
 	"gitlab_user_application_create": {
-		usage:          "Create an OAuth application owned by the authenticated user with a name, a redirect_uri and space-separated scopes. The confidential flag defaults to true. The answer carries the client secret, which GitLab shows only this once.",
+		usage:          "Create an OAuth application owned by the authenticated user with a name, a redirect_uri and space-separated scopes. The confidential flag defaults to true. granular_scopes declares the fine-grained permissions of the application, behind the granular_oauth_tokens feature flag. The answer carries the client secret, which GitLab shows only this once.",
 		aliases:        []string{"create oauth application", "register oauth app", "new user application"},
 		relatedActions: []string{actionUserApplicationList, actionUserApplicationUpdate, "admin.application_create"},
-		description:    "Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: gitlab_user_application_list, gitlab_user_application_update.",
+		description:    "Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL, scopes and, when declared, its granular scopes and any warning about them. See also: gitlab_user_application_list, gitlab_user_application_update.",
 	},
 	"gitlab_user_application_update": {
-		usage:          "Rename an OAuth application the authenticated user owns or replace its scopes, by id. Send name, scopes or both. What is left out keeps its value.",
+		usage:          "Rename an OAuth application the authenticated user owns or replace its scopes or its granular scopes, by id. Send at least one of name, scopes and granular_scopes. What is left out keeps its value. A change of granular_scopes revokes each authorization of the application and the tokens issued with it, so confirm with the user first.",
 		aliases:        []string{"update oauth application", "rename oauth app", "change oauth app scopes"},
 		relatedActions: []string{actionUserApplicationGet, actionUserApplicationList},
 		description:    "Update one of the current user's OAuth applications. Returns: the application after the update. See also: gitlab_user_application_get, gitlab_user_application_list.",
@@ -180,10 +181,10 @@ var accountToolMetadata = map[string]userToolMeta{
 		description:    "Delete one of the current user's OAuth applications. Returns: a confirmation naming the deleted application. See also: gitlab_user_application_list, gitlab_user_application_get.",
 	},
 	"gitlab_user_push_subscription_register": {
-		usage:          "Register an Apple device for push notifications of the authenticated user's to-do items, by its hexadecimal APNs device_token. Registering a token again refreshes it. GitLab serves this only while the mobile_push_registration_api feature flag is on.",
+		usage:          "Register an Apple device for push notifications of the authenticated user's to-do items, by its hexadecimal APNs device_token. Registering a token again refreshes it. When the answer reports content_key as missing, register again with a content_key the device generated to have the notification content encrypted. GitLab serves this only while the mobile_push_registration_api feature flag is on.",
 		aliases:        []string{"register push notifications", "register mobile device", "subscribe device to push"},
 		relatedActions: []string{actionUserPushUnregister, actionUserPreferencesUpdate},
-		description:    "Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.",
+		description:    "Register a mobile device for push notifications. Returns: the subscription's ID, its creation time and whether GitLab holds a content key for the device. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.",
 	},
 	"gitlab_user_push_subscription_unregister": {
 		usage:          "Unregister a device token from push notifications, removing every subscription of the token, another user's included. Destructive. GitLab serves this only while the mobile_push_registration_api feature flag is on.",
@@ -255,6 +256,8 @@ func accountInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOv
 			toolutil.SchemaEnumOverride("availability", "busy", "not_set"),
 			toolutil.SchemaPropertyOverride("clear_status_after", map[string]any{"enum": clearStatusAfterValues}),
 		}
+	case "gitlab_user_application_create", "gitlab_user_application_update":
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("granular_scopes.access", tokengrantdata.AccessValues...)}
 	case "gitlab_user_push_subscription_register":
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("platform", "ios", "macos"),

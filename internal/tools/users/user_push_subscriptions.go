@@ -37,6 +37,7 @@ type PushSubscriptionRegisterInput struct {
 	AppVersion      string `json:"app_version,omitempty"      jsonschema:"The installed application version"`
 	Locale          string `json:"locale,omitempty"           jsonschema:"The device locale, such as en-US"`
 	PayloadMode     string `json:"payload_mode,omitempty"     jsonschema:"full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full"`
+	ContentKey      string `json:"content_key,omitempty"      jsonschema:"A base64-encoded 32-byte key the device generated. With it GitLab sends the notification content encrypted with AES-256-GCM and a generic alert. Send it only when the answer reports content_key as missing. GitLab 19.7 and later" secret:"true"`
 }
 
 // PushSubscriptionUnregisterInput names the device token to unregister.
@@ -54,6 +55,7 @@ type pushSubscriptionRegisterBody struct {
 	AppVersion      string `json:"app_version,omitempty"`
 	Locale          string `json:"locale,omitempty"`
 	PayloadMode     string `json:"payload_mode,omitempty"`
+	ContentKey      string `json:"content_key,omitempty"`
 }
 
 // pushSubscriptionUnregisterBody carries the token in the DELETE's body,
@@ -63,11 +65,14 @@ type pushSubscriptionUnregisterBody struct {
 }
 
 // PushSubscriptionOutput is a registered push subscription,
-// API::Entities::MobilePushSubscription.
+// API::Entities::MobilePushSubscription. ContentKey says whether GitLab holds
+// a usable encryption key for the device, present or missing, never the key;
+// GitLab sends it from 19.7.
 type PushSubscriptionOutput struct {
 	toolutil.HintableOutput
-	ID        int64  `json:"id"`
-	CreatedAt string `json:"created_at,omitempty"`
+	ID         int64  `json:"id"`
+	CreatedAt  string `json:"created_at,omitempty"`
+	ContentKey string `json:"content_key,omitempty"`
 }
 
 // PushSubscriptionUnregisterOutput is the result of an unregister, which
@@ -93,7 +98,7 @@ func PushSubscriptionRegister(ctx context.Context, client *gitlabclient.Client, 
 			return PushSubscriptionOutput{}, toolutil.WrapErrWithHint(opPushSubscriptionRegister, err, pushSubscriptionFlagHint)
 		}
 		return PushSubscriptionOutput{}, toolutil.WrapErrWithStatusHint(opPushSubscriptionRegister, err, http.StatusBadRequest,
-			"device_token must be the hexadecimal APNs token, platform ios or macos, apns_environment production or sandbox, payload_mode full or id_only, and an account registers at most 20 devices")
+			"device_token must be the hexadecimal APNs token, platform ios or macos, apns_environment production or sandbox, payload_mode full or id_only, content_key 32 bytes encoded in base64, and an account registers at most 20 devices")
 	}
 	return out, nil
 }
@@ -122,6 +127,7 @@ func FormatPushSubscriptionMarkdownString(o PushSubscriptionOutput) string {
 	card := toolutil.NewCard(&b, "Push Subscription Registered")
 	card.Int("ID", o.ID)
 	card.Time("Created", o.CreatedAt)
+	card.Field("Content key", o.ContentKey)
 	card.End(toolutil.HintAction(actionUserPushUnregister, "unregister the device when it signs out"))
 	return b.String()
 }

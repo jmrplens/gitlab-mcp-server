@@ -97,5 +97,6 @@ func SetJira(ctx context.Context, client *gitlabclient.Client, input SetJiraInpu
 	if err != nil {
 		return SetJiraOutput{}, toolutil.WrapErrWithStatusHint("set_jira_integration", err, http.StatusNotFound, "verify project_id with project.get and ensure url is reachable")
 	}
-	return SetJiraOutput{Integration: integrationToItem(&svc.Service)}, nil
+	// Jira is not a chat integration, the only kind GitLab sends a filter for.
+	return SetJiraOutput{Integration: integrationToItem(&svc.Service, toolutil.IntegrationExtra{})}, nil
 }

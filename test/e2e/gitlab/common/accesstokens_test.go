@@ -84,6 +84,9 @@ func TestAccessTokens_Project_Lifecycle_ThroughSelfRotation(t *testing.T) {
 		if got.ID != created.ID || got.Name != name || !got.Active {
 			e.T.Errorf("token_project_get answered id %d name %q active %t, want %d %q true", got.ID, got.Name, got.Active, created.ID, name)
 		}
+		if e.GitLabAtLeast(19, 7) && got.Role != "Maintainer" {
+			e.T.Errorf("token_project_get answered the role %q, want Maintainer", got.Role)
+		}
 		listed := harness.Do[accesstokens.ListOutput](s, actionAccessTokenProjectList, scope)
 		if !containsID(accessTokenIDs(listed.Tokens), created.ID) {
 			e.T.Errorf("the tokens of project %d do not hold %d: %+v", project.ID, created.ID, listed.Tokens)
