@@ -177,6 +177,8 @@ var hookResponseFlags = []struct {
 	{key: "enable_ssl_verification", set: func(h *HookItem) { h.EnableSSLVerification = true }},
 	{key: "token_present", set: func(h *HookItem) { h.TokenPresent = true }},
 	{key: "signing_token_present", set: func(h *HookItem) { h.SigningTokenPresent = true }},
+	{key: "log_successful_deliveries", set: func(h *HookItem) { h.LogSuccessfulDeliveries = new(true) }},
+	{key: "log_failed_deliveries", set: func(h *HookItem) { h.LogFailedDeliveries = new(true) }},
 }
 
 // TestGet_OneFlagAtATime_PublishesThatFieldAndNoOther verifies each boolean
@@ -1143,6 +1145,84 @@ func TestSystemHooks_PublishTheFieldsBesideTheEventFlags(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSystemHooks_DeliveryLogging_IsPublishedAsSent verifies that every handler
+// that answers with a hook publishes which deliveries GitLab records, off
+// included, and says nothing for an instance older than 19.7, which sends
+// neither key. The card lists the two rows on the same terms.
+func TestSystemHooks_DeliveryLogging_IsPublishedAsSent(t *testing.T) {
+	for _, hookCall := range hookCalls {
+		for _, testCase := range []struct {
+			name string
+			body string
+			want toolutil.HookDeliveryLogging
+			rows string
+		}{
+			{
+				"sent", `{"id":1,"url":"` + testHookURL + `","log_successful_deliveries":false,"log_failed_deliveries":true}`,
+				toolutil.HookDeliveryLogging{LogSuccessfulDeliveries: new(false), LogFailedDeliveries: new(true)},
+				"- **Log Successful Deliveries**: ❌\n- **Log Failed Deliveries**: ✅\n",
+			},
+			{"not sent", `{"id":1,"url":"` + testHookURL + `"}`, toolutil.HookDeliveryLogging{}, ""},
+		} {
+			t.Run(hookCall.name+"/"+testCase.name, func(t *testing.T) {
+				hook, err := hookCall.call(systemHookClient(t, hookBodyFor(hookCall.list, testCase.body)))
+				if err != nil {
+					t.Fatalf("%s: %v", hookCall.name, err)
+				}
+				if !reflect.DeepEqual(hook.HookDeliveryLogging, testCase.want) {
+					t.Errorf("delivery logging = %+v, want %+v", hook.HookDeliveryLogging, testCase.want)
+				}
+				md := hookText(t, FormatHookMarkdown(hook))
+				if testCase.rows == "" && strings.Contains(md, "Deliveries") {
+					t.Errorf("the card names a setting GitLab did not send:\n%s", md)
+				}
+				if !strings.Contains(md, testCase.rows) {
+					t.Errorf("the card lacks %q:\n%s", testCase.rows, md)
+				}
+			})
+		}
+	}
+}
+
+// TestList_DeliveryLogging_FollowsEachHook verifies that a listing publishes
+// on each hook the two keys GitLab sent with that one, since they are read
+// beside the hooks client-go decodes and joined to them by position.
+func TestList_DeliveryLogging_FollowsEachHook(t *testing.T) {
+	out, err := List(t.Context(), systemHookClient(t,
+		`[{"id":1,"url":"`+testHookURL+`","log_successful_deliveries":true,"log_failed_deliveries":false},`+
+			`{"id":2,"url":"`+testHookURL+`"},`+
+			`{"id":3,"url":"`+testHookURL+`","log_successful_deliveries":false,"log_failed_deliveries":true}]`), ListInput{})
+	if err != nil {
+		t.Fatalf("List() error: %v", err)
+	}
+	got := make(map[int64]toolutil.HookDeliveryLogging, len(out.Hooks))
+	for _, hook := range out.Hooks {
+		got[hook.ID] = hook.HookDeliveryLogging
+	}
+	want := map[int64]toolutil.HookDeliveryLogging{
+		1: {LogSuccessfulDeliveries: new(true), LogFailedDeliveries: new(false)},
+		2: {},
+		3: {LogSuccessfulDeliveries: new(false), LogFailedDeliveries: new(true)},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("delivery logging by hook = %+v, want %+v", got, want)
+	}
+}
+
+// TestSystemHooks_UnreadableDeliveryLogging_IsReported verifies that every
+// handler that answers with a hook reports a captured key the type cannot
+// hold instead of publishing a half-read hook.
+func TestSystemHooks_UnreadableDeliveryLogging_IsReported(t *testing.T) {
+	cases := make([]testutil.CapturedCase, 0, len(hookCalls))
+	for _, hookCall := range hookCalls {
+		cases = append(cases, testutil.CapturedCase{Name: hookCall.name, Call: func() error {
+			_, err := hookCall.call(systemHookClient(t, hookBodyFor(hookCall.list, `{"id":1,"url":"`+testHookURL+`","log_failed_deliveries":"yes"}`)))
+			return err
+		}})
+	}
+	testutil.AssertCapturedDecodeFailures(t, cases)
 }
 
 // TestSystemHooks_OmitTheConditionalFieldsGitLabDidNotSend verifies that a

@@ -2194,6 +2194,47 @@ func TestProjectGetHook_DuoFlowCallbackEnabled_TellsOffFromNotSent(t *testing.T)
 	}
 }
 
+// TestProjectGetHook_DeliveryLogging_IsPublishedAsSent verifies the two keys
+// that say which deliveries GitLab records, sent on every project hook from
+// GitLab 19.7 and not modeled by client-go, are published as sent, each from
+// its own key, listed on the card, and left out of an older instance's answer.
+func TestProjectGetHook_DeliveryLogging_IsPublishedAsSent(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want toolutil.HookDeliveryLogging
+		rows string
+	}{
+		{
+			"sent", `{"id":1,"url":"https://example.com/hook","log_successful_deliveries":false,"log_failed_deliveries":true}`,
+			toolutil.HookDeliveryLogging{LogSuccessfulDeliveries: new(false), LogFailedDeliveries: new(true)},
+			"- **Log Successful Deliveries**: ❌\n- **Log Failed Deliveries**: ✅\n",
+		},
+		{"not sent", `{"id":1,"url":"https://example.com/hook"}`, toolutil.HookDeliveryLogging{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := GetHook(t.Context(), client, GetHookInput{ProjectID: "42", HookID: 1})
+			if err != nil {
+				t.Fatalf("GetHook() unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(out.HookDeliveryLogging, tt.want) {
+				t.Errorf("delivery logging = %+v, want %+v", out.HookDeliveryLogging, tt.want)
+			}
+			md := FormatHookMarkdown(out)
+			if tt.rows == "" && strings.Contains(md, "Deliveries") {
+				t.Errorf("the card names a setting GitLab did not send:\n%s", md)
+			}
+			if !strings.Contains(md, tt.rows) {
+				t.Errorf("the card lacks %q:\n%s", tt.rows, md)
+			}
+		})
+	}
+}
+
 // TestFormatHookMarkdown_DuoFlowCallbackRowOnlyWhenSent verifies the card lists
 // the Duo flow callback with the value GitLab sent, and leaves the row out of
 // a hook whose answer carried no key, since off would be a claim nobody made.

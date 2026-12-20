@@ -1543,6 +1543,29 @@ func CapturedNestedUserBasics(capture *gitlabclient.ResponseCapture, decoded int
 type GroupHookExtra struct {
 	RepositoryUpdateEvents bool  `json:"repository_update_events"`
 	DuoFlowCallbackEnabled *bool `json:"duo_flow_callback_enabled"`
+	HookDeliveryLogging
+}
+
+// HookDeliveryLogging says which deliveries of a webhook GitLab records in its
+// recent events. The project, the group and the system hook entities send both
+// keys from GitLab 19.7 and client-go models neither on any of the three, so
+// each is a pointer: an older instance sends no key, and that is not a hook
+// that records nothing.
+type HookDeliveryLogging struct {
+	LogSuccessfulDeliveries *bool `json:"log_successful_deliveries,omitempty"`
+	LogFailedDeliveries     *bool `json:"log_failed_deliveries,omitempty"`
+}
+
+// CapturedHookDeliveryLogging reads both keys off the answer to a request for
+// one hook.
+func CapturedHookDeliveryLogging(capture *gitlabclient.ResponseCapture) (HookDeliveryLogging, error) {
+	return capturedOne[HookDeliveryLogging](capture)
+}
+
+// CapturedHooksDeliveryLogging reads the same off a list answer, one per hook
+// in order.
+func CapturedHooksDeliveryLogging(capture *gitlabclient.ResponseCapture, decoded int) ([]HookDeliveryLogging, error) {
+	return capturedList[HookDeliveryLogging](capture, decoded, "hooks")
 }
 
 // CapturedGroupHook reads that key off the answer to a request for one hook.

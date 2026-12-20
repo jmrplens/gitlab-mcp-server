@@ -198,6 +198,8 @@ func FormatHookMarkdown(h HookOutput) string {
 	c.Bool("SSL Verification", h.EnableSSLVerification)
 	c.Bool("Token Present", h.TokenPresent)
 	c.Bool("Signing Token Present", h.SigningTokenPresent)
+	c.BoolPtr("Log Successful Deliveries", h.LogSuccessfulDeliveries)
+	c.BoolPtr("Log Failed Deliveries", h.LogFailedDeliveries)
 	c.Field("Events", enabledEvents(h))
 	c.Field("Alert Status", h.AlertStatus)
 	c.Time("Disabled Until", h.DisabledUntil)

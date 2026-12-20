@@ -249,6 +249,9 @@ func TestAdmin_InstanceMetadata(t *testing.T) {
 
 	const planName = "default"
 	current := harness.Do[planlimits.GetOutput](s, actionAdminPlanLimitsGet, map[string]any{"plan_name": planName})
+	if e.GitLabAtLeast(19, 7) && (current.CIPipelineInputsCount == nil || current.GitEgressLimitMode == nil) {
+		e.T.Errorf("plan_limits_get answered no pipeline inputs limit or Git egress mode on a 19.7 instance: %+v", current.PlanLimitItem)
+	}
 	original := current.PyPiMaxFileSize
 	raised := original + 1
 	e.Defer("restore plan limit", func(ctx context.Context) error {

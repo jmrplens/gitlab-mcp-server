@@ -96,6 +96,8 @@ func FormatHookMarkdown(item HookItem) *mcp.CallToolResult {
 	c.Count("Organization ID", item.OrganizationID)
 	c.Bool("Token Present", item.TokenPresent)
 	c.Bool("Signing Token Present", item.SigningTokenPresent)
+	c.BoolPtr("Log Successful Deliveries", item.LogSuccessfulDeliveries)
+	c.BoolPtr("Log Failed Deliveries", item.LogFailedDeliveries)
 	c.Time("Created At", item.CreatedAt)
 	writeRedactedKeys(c, "URL Variables", urlVariableKeys(item.URLVariables))
 	writeRedactedKeys(c, "Custom Headers", customHeaderKeys(item.CustomHeaders))

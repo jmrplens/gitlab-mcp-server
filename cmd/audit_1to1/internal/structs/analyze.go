@@ -627,6 +627,8 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"groups.DetailOutput.web_based_commit_signing_enabled":                  docGroupsGet,
 	"groups.HookOutput.repository_update_events":                            docGroupHooks,
 	"groups.HookOutput.duo_flow_callback_enabled":                           docGroupHooks,
+	"groups.HookOutput.log_successful_deliveries":                           docGroupHooks,
+	"groups.HookOutput.log_failed_deliveries":                               docGroupHooks,
 
 	"issues.BasicOutput.blocking_issues_count": docIssuesList,
 	"issues.BasicOutput.start_date":            docIssuesList,
@@ -655,6 +657,8 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"projects.Output.web_based_commit_signing_enabled":             docProjectsGet,
 	"projects.Output.ci_skip_branch_pipelines_for_mrs":             docProjectsGet,
 	"projects.HookOutput.duo_flow_callback_enabled":                docProjectHooks,
+	"projects.HookOutput.log_successful_deliveries":                docProjectHooks,
+	"projects.HookOutput.log_failed_deliveries":                    docProjectHooks,
 	"projects.ApprovalRuleOutput.coverage_minimum_threshold":       docMRApprovals,
 	"projects.ProjectUserOutput.locked":                            docProjectUsersList,
 	"projects.ProjectUserOutput.public_email":                      docProjectUsersList,

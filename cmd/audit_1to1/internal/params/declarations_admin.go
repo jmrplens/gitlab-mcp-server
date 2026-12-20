@@ -24,8 +24,10 @@ func adminDeclarations() []paramDeclaration {
 	}
 	upstream("PUT /application/plan_limits",
 		"lib/api/admin/plan_limits.rb declares these limits on the update and ChangePlanLimitOptions models none of them",
-		"ci_job_variables_count", "ci_pipeline_variables_count", "ci_variable_file_value_size", "ci_variable_value_size",
-		"draft_notes_per_merge_request", "integration_executions", "integration_executions_datadog", "organization_hooks",
+		"ci_group_variables_count", "ci_job_variables_count", "ci_pipeline_inputs_count",
+		"ci_pipeline_schedule_variables_count", "ci_pipeline_variables_count", "ci_project_variables_count",
+		"ci_variable_file_value_size", "ci_variable_value_size", "draft_notes_per_merge_request",
+		"git_egress_bytes_per_month", "git_egress_limit_mode", "integration_executions", "integration_executions_datadog", "organization_hooks",
 		"swift_max_file_size")
 	const reasonGeoSite = "ee/lib/api/geo_sites.rb declares these settings on a site's create and edit, " +
 		"and CreateGeoSitesOptions and EditGeoSiteOptions model none of them"
@@ -47,6 +49,10 @@ func adminDeclarations() []paramDeclaration {
 		"admin.system_hook_set_url_variable and admin.system_hook_set_custom_header write them one at a time"
 	upstream("POST /hooks", reasonHookArrays, "custom_headers", "url_variables")
 	upstream("PUT /hooks/:hook_id", reasonHookArrays, "custom_headers", "url_variables")
+	const reasonHookLogging = "lib/api/system_hooks.rb declares which deliveries a system hook records, from GitLab 19.7, " +
+		"on its create and edit, and AddHookOptions and EditHookOptions model neither param"
+	upstream("POST /hooks", reasonHookLogging, "log_failed_deliveries", "log_successful_deliveries")
+	upstream("PUT /hooks/:hook_id", reasonHookLogging, "log_failed_deliveries", "log_successful_deliveries")
 	upstream("GET /usage_data/metric_definitions",
 		"lib/api/usage_data.rb declares include_paths on the metric definitions, "+
 			"and UsageDataService.GetMetricDefinitionsAsYAML takes no options",

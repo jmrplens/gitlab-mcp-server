@@ -23,6 +23,7 @@ func groupsDeclarations() []paramDeclaration {
 			"(optional_params_ee and optional_update_params_ee) declare on PUT /groups/:id at v19.6.1-ee " +
 			"and Groups::UpdateService applies"
 		reasonGroupHook = "client-go's AddGroupHookOptions and EditGroupHookOptions do not model duo_flow_callback_enabled, " +
+			"nor the log_successful_deliveries and log_failed_deliveries of GitLab 19.7, " +
 			"which ee/lib/api/group_hooks.rb declares on the create and the edit of a group hook"
 		reasonGroupProjects = "client-go's ListGroupProjectsOptions models neither the custom_attributes filter nor " +
 			"include_ancestor_groups, which lib/api/groups.rb reads on GET :id/projects (project_finder_params into " +
@@ -74,8 +75,10 @@ func groupsDeclarations() []paramDeclaration {
 		"lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
 		"resource_access_token_notify_inherited",
 		"show_diff_preview_in_email", "tool_approval_for_session_availability")
-	add("POST /groups/:id/hooks", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")
-	add("PUT /groups/:id/hooks/:hook_id", categoryUpstream, reasonGroupHook, "duo_flow_callback_enabled")
+	for _, route := range []string{"POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
+		add(route, categoryUpstream, reasonGroupHook,
+			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")
+	}
 	add("GET /groups/:id/projects", categoryUpstream, reasonGroupProjects, "custom_attributes", "include_ancestor_groups")
 	add("GET /groups/:id/projects/shared", categoryUpstream, reasonGroupSharedProjects, "custom_attributes")
 	for _, route := range []string{"GET /groups/:id", "GET /groups/:id/groups/shared", "GET /groups/:id/invited_groups"} {

@@ -244,14 +244,16 @@ func TestGet_OlderInstance_ReadsTheLimitsItDidNotSendAsZero(t *testing.T) {
 }
 
 // TestPlanLimitRoutes_TheLimitsClientGoDoesNotModel_AreReadOffTheCapture
-// verifies the nine limits lib/api/entities/plan_limit.rb exposes that
+// verifies the fifteen limits lib/api/entities/plan_limit.rb exposes that
 // client-go's PlanLimit does not model are published by both routes, each
 // from its own key, read off the captured answer.
 func TestPlanLimitRoutes_TheLimitsClientGoDoesNotModel_AreReadOffTheCapture(t *testing.T) {
 	const body = `{"ci_pipeline_variables_count":1200,"ci_variable_value_size":131072,` +
 		`"ci_variable_file_value_size":1048576,"ci_job_variables_count":1000,"draft_notes_per_merge_request":200,` +
 		`"organization_hooks":50,"swift_max_file_size":104857600,"integration_executions":500,` +
-		`"integration_executions_datadog":3000}`
+		`"integration_executions_datadog":3000,"ci_pipeline_inputs_count":20,"ci_project_variables_count":8000,` +
+		`"ci_group_variables_count":30000,"ci_pipeline_schedule_variables_count":1300,` +
+		`"git_egress_bytes_per_month":107374182400,"git_egress_limit_mode":"hard"}`
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, body)
 	}))
@@ -260,7 +262,9 @@ func TestPlanLimitRoutes_TheLimitsClientGoDoesNotModel_AreReadOffTheCapture(t *t
 		"ci_variable_file_value_size": new(int64(1048576)), "ci_job_variables_count": new(int64(1000)),
 		"draft_notes_per_merge_request": new(int64(200)), "organization_hooks": new(int64(50)),
 		"swift_max_file_size": new(int64(104857600)), "integration_executions": new(int64(500)),
-		"integration_executions_datadog": new(int64(3000)),
+		"integration_executions_datadog": new(int64(3000)), "ci_pipeline_inputs_count": new(int64(20)),
+		"ci_project_variables_count": new(int64(8000)), "ci_group_variables_count": new(int64(30000)),
+		"ci_pipeline_schedule_variables_count": new(int64(1300)), "git_egress_bytes_per_month": new(int64(107374182400)),
 	}
 	got := func(item PlanLimitItem) map[string]*int64 {
 		return map[string]*int64{
@@ -268,7 +272,18 @@ func TestPlanLimitRoutes_TheLimitsClientGoDoesNotModel_AreReadOffTheCapture(t *t
 			"ci_variable_file_value_size": item.CIVariableFileValueSize, "ci_job_variables_count": item.CIJobVariablesCount,
 			"draft_notes_per_merge_request": item.DraftNotesPerMergeRequest, "organization_hooks": item.OrganizationHooks,
 			"swift_max_file_size": item.SwiftMaxFileSize, "integration_executions": item.IntegrationExecutions,
-			"integration_executions_datadog": item.IntegrationExecutionsDatadog,
+			"integration_executions_datadog": item.IntegrationExecutionsDatadog, "ci_pipeline_inputs_count": item.CIPipelineInputsCount,
+			"ci_project_variables_count": item.CIProjectVariablesCount, "ci_group_variables_count": item.CIGroupVariablesCount,
+			"ci_pipeline_schedule_variables_count": item.CIPipelineScheduleVariablesCount, "git_egress_bytes_per_month": item.GitEgressBytesPerMonth,
+		}
+	}
+	check := func(t *testing.T, item PlanLimitItem) {
+		t.Helper()
+		if !reflect.DeepEqual(got(item), want) {
+			t.Errorf("limits = %+v, want %+v", got(item), want)
+		}
+		if item.GitEgressLimitMode == nil || *item.GitEgressLimitMode != "hard" {
+			t.Errorf("git_egress_limit_mode = %v, want hard", item.GitEgressLimitMode)
 		}
 	}
 	t.Run("get", func(t *testing.T) {
@@ -276,18 +291,14 @@ func TestPlanLimitRoutes_TheLimitsClientGoDoesNotModel_AreReadOffTheCapture(t *t
 		if err != nil {
 			t.Fatalf(fmtUnexpErr, err)
 		}
-		if !reflect.DeepEqual(got(out.PlanLimitItem), want) {
-			t.Errorf("limits = %+v, want %+v", got(out.PlanLimitItem), want)
-		}
+		check(t, out.PlanLimitItem)
 	})
 	t.Run("change", func(t *testing.T) {
 		out, err := Change(t.Context(), client, ChangeInput{PlanName: "default"})
 		if err != nil {
 			t.Fatalf(fmtUnexpErr, err)
 		}
-		if !reflect.DeepEqual(got(out.PlanLimitItem), want) {
-			t.Errorf("limits = %+v, want %+v", got(out.PlanLimitItem), want)
-		}
+		check(t, out.PlanLimitItem)
 	})
 }
 
