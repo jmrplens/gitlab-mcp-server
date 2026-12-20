@@ -559,6 +559,16 @@ var upstreamWaits = []Entry{
 		Reason:     "client-go has no method for POST /projects/:id/catalog/publish, which GitLab mounts for the CLI tools that publish a component project's release and leaves out of doc/api, so ci_catalog.publish sends it through NewRequest",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"cicatalog.getBundled"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /ci/catalog/bundled_components"},
+			NoMethodFor{Route: "GET /ci/catalog/bundled_components/component"},
+			NoMethodFor{Route: "GET /ci/catalog/bundled_components/version"},
+		},
+		Reason: "client-go models none of the bundled components of the GitLab-maintained catalog resources, which GitLab 19.7 added (lib/api/ci/catalog.rb), so the ci_catalog.bundled_* actions send each read through NewRequest",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"enterpriseusers.Update"},
 		Predicates: []Predicate{NoMethodFor{Route: "PATCH /groups/:/enterprise_users/:"}},
@@ -629,6 +639,7 @@ var upstreamWaits = []Entry{
 			NoMethodFor{Route: "POST /user/support_pin"},
 			NoMethodFor{Route: "GET /users/:/support_pin"},
 			NoMethodFor{Route: "POST /users/:/support_pin/revoke"},
+			NoMethodFor{Route: "DELETE /users/:/phone_number"},
 			NoMethodFor{Route: "POST /users/:/follow"},
 			NoMethodFor{Route: "POST /users/:/unfollow"},
 			NoMethodFor{Route: "GET /users/:/followers"},
@@ -738,8 +749,10 @@ var upstreamWaits = []Entry{
 		Sites: []string{
 			"compliancepolicy.listCatalog", "compliancepolicy.listPolicies", "compliancepolicy.getPolicy",
 			"compliancepolicy.createPolicy", "compliancepolicy.updatePolicy", "compliancepolicy.deletePolicy",
+			"compliancepolicy.GetToolCallSnapshot",
 		},
 		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /projects/:/security/policy_store/ai_tool_call_snapshot"},
 			NoMethodFor{Route: "GET /security/policy_store/triggers"},
 			NoMethodFor{Route: "GET /security/policy_store/actions"},
 			NoMethodFor{Route: "GET /security/policy_store/rules"},
@@ -757,7 +770,7 @@ var upstreamWaits = []Entry{
 			LacksKey{Type: "ListOptions", Key: "lifecycle_state"},
 			LacksKey{Type: "ListOptions", Key: "namespace_ids"},
 		},
-		Reason: "client-go models none of the policy store, the Ultimate experiment GitLab 19.3 added (ee/lib/api/govern/policies.rb): the three catalogs of triggers, actions and rule kinds, and the list, read, create, update and delete of a group's and an organization's policies. The compliance_policy.store_* actions send each route through NewRequest, the listings with trigger_type, lifecycle_state and the organization's namespace_ids beside client-go's ListOptions, and decode the Govern entities into types of their own",
+		Reason: "client-go models none of the policy store, the Ultimate experiment GitLab 19.3 added (ee/lib/api/govern/policies.rb): the three catalogs of triggers, actions and rule kinds, the list, read, create, update and delete of a group's and an organization's policies, and the snapshot of a project's AI agent tool call policies 19.7 added. The compliance_policy.store_* actions send each route through NewRequest, the listings with trigger_type, lifecycle_state and the organization's namespace_ids beside client-go's ListOptions, and decode the Govern entities into types of their own",
 	},
 	{
 		Category: CategoryUpstream,
@@ -1061,6 +1074,22 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category:   CategoryUpstream,
+		Sites:      []string{"dependencyfirewall.EvaluateCache"},
+		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/dependency_firewall/evaluate_cache"}},
+		Reason:     "client-go models the Dependency Firewall evaluation of one package and not the evaluation of a job's cached packages GitLab 19.7 added, so project.dependency_firewall_evaluate_cache sends it through NewRequest",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"importservice.ImportFromGitHub", "importservice.RestoreGitHubUpdates"},
+		Predicates: []Predicate{
+			NoMethodFor{Route: "POST /projects/:/import/github/sync/restore"},
+			LacksKey{Type: "ImportRepositoryFromGitHubOptionalStagesOptions", Key: "continuous_sync"},
+			FieldKind{Type: "ImportRepositoryFromGitHubOptions", Field: "OptionalStages", Kind: "ImportRepositoryFromGitHubOptionalStagesOptions"},
+		},
+		Reason: "client-go's ImportService models neither the continuous_sync stage of a GitHub import nor the restore of the updates it keeps, both added in GitLab 19.7 (lib/api/import_github.rb, ee/lib/ee/api/import_github.rb), so admin.import_github sets the stage in the body client-go built and admin.import_restore_github_updates sends its request through NewRequest",
+	},
+	{
+		Category:   CategoryUpstream,
 		Sites:      []string{"secretsmanager.CreateProjectAccessToken"},
 		Predicates: []Predicate{NoMethodFor{Route: "POST /projects/:/secrets_manager/access_token"}},
 		Reason:     "client-go does not model the Secrets Manager API, so project.secrets_manager_token_create sends POST /projects/:id/secrets_manager/access_token through NewRequest",
@@ -1313,12 +1342,14 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"common.pinOfflineExportsSetting"},
+		Sites:    []string{"common.pinOfflineSetting"},
 		Predicates: []Predicate{
 			LacksKey{Type: "Settings", Key: "offline_transfer_exports_enabled"},
 			LacksKey{Type: "UpdateSettingsOptions", Key: "offline_transfer_exports_enabled"},
+			LacksKey{Type: "Settings", Key: "offline_transfer_imports_enabled"},
+			LacksKey{Type: "UpdateSettingsOptions", Key: "offline_transfer_imports_enabled"},
 		},
-		Reason: "client-go's Settings and UpdateSettingsOptions do not model offline_transfer_exports_enabled, the application setting GitLab serves the offline transfer exports behind, so the offline export scenario reads and writes it through NewRequest",
+		Reason: "client-go's Settings and UpdateSettingsOptions model neither offline_transfer_exports_enabled nor offline_transfer_imports_enabled, the application settings GitLab serves the offline transfers behind, so the offline export and import scenarios read and write them through NewRequest",
 	},
 	{
 		Category:   CategoryUpstream,
@@ -1483,15 +1514,17 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
-		Sites:    []string{"bulkimports.OfflineExportList", "bulkimports.sendOffline"},
+		Sites:    []string{"bulkimports.listOffline", "bulkimports.sendOffline"},
 		Predicates: []Predicate{
+			NoMethodFor{Route: "GET /offline_imports"},
+			NoMethodFor{Route: "POST /offline_exports/:/cancel"},
 			NoMethodFor{Route: "GET /offline_exports"},
 			NoMethodFor{Route: "GET /offline_exports/:"},
 			NoMethodFor{Route: "POST /offline_exports"},
 			NoMethodFor{Route: "POST /offline_imports"},
 			LacksKey{Type: "ListOptions", Key: "Status"},
 		},
-		Reason: "client-go's BulkImportsService drives the direct transfer and models none of the offline transfer (lib/api/offline_transfers.rb), so the admin.offline_export_* and admin.offline_import_create actions send each route through NewRequest, the list with status beside client-go's ListOptions",
+		Reason: "client-go's BulkImportsService drives the direct transfer and models none of the offline transfer (lib/api/offline_transfers.rb), so the admin.offline_export_* and admin.offline_import_* actions send each route through NewRequest, the lists with status beside client-go's ListOptions",
 	},
 	{
 		Category: CategoryUpstream,

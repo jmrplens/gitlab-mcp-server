@@ -62,6 +62,10 @@ func TestCompliancePolicy_Settings_ReadAndTheUpdateRefusals(t *testing.T) {
 // off by default (doc/api/policy_store.md).
 const flagPolicyStore = "security_policies_v2"
 
+// flagToolCallSnapshot is the flag of the AI tool call policy snapshot, off by
+// default too and asked beside the policy store's.
+const flagToolCallSnapshot = "ai_tool_call_policy_snapshot"
+
 // defaultOrganizationID is the organization a self-managed instance creates
 // on install and puts every user and group in.
 const defaultOrganizationID = int64(1)
@@ -174,6 +178,31 @@ func TestCompliancePolicy_PolicyStore_CatalogsAndAnOrganizationPolicysLife(t *te
 		}, harness.FailureForbidden)
 		harness.Refused(s, actionPolicyStoreGroupUpdate, withParams(groupPolicy, map[string]any{"mode": "warn"}), harness.FailureForbidden)
 		harness.Refused(s, actionPolicyStoreGroupDelete, groupPolicy, harness.FailureForbidden)
+	})
+}
+
+// TestCompliancePolicy_ToolCallSnapshot_NamesItsFlagAndItsOptIn reads the AI
+// agent tool call policies of a project on both sides of the two feature
+// flags GitLab 19.7 serves them behind. With a flag off GitLab answers 404 and
+// the refusal names it. With both on it answers 403, since the project's
+// top-level group has not opted in to the experiment, which only the group's
+// settings page does, so a snapshot is out of this suite's reach.
+func TestCompliancePolicy_ToolCallSnapshot_NamesItsFlagAndItsOptIn(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate), harness.GitLabAtLeast(19, 7)), harness.Locks(harness.LockInstanceGlobal))
+	project := fixture.NewProject(e, fixture.InGroup(fixture.NewGroup(e)))
+	params := map[string]any{"project_id": project.IDParam()}
+
+	if !fixture.ReadFeature(e, flagToolCallSnapshot).On() {
+		text := harness.Refused(e.On(harness.SurfaceDynamic), actionPolicyStoreToolCallSnapshot, params, harness.FailureNotFound)
+		assertMentions(e, "the snapshot refused with its flag off", text, flagToolCallSnapshot, flagPolicyStore)
+	}
+
+	enablePolicyStoreSetting(e)
+	fixture.PinFeature(e, flagPolicyStore, true)
+	fixture.PinFeature(e, flagToolCallSnapshot, true)
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		text := harness.Refused(e.On(surface), actionPolicyStoreToolCallSnapshot, params, harness.FailureForbidden)
+		assertMentions(e, "the snapshot of a group that has not opted in", text, "opted in to the policy store experiment")
 	})
 }
 

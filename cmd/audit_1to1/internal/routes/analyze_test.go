@@ -1052,6 +1052,7 @@ var protocolRoots = []string{
 	"/virtual_registries/packages/maven/:id/*path/upload",
 	"/jobs/request", "/runners/managers",
 	"/ai/duo_workflows/", "/code_suggestions/", "/ai/third_party_agents/", "/mcp", "/orbit/mcp", "/ai/billable_usage/",
+	"/projects/:id/ai_agent/tool_call_evaluations", "/secret_detection/validity_checks_raw_token",
 }
 
 // conanReference is the path of a Conan v1 recipe reference on the
@@ -1065,10 +1066,11 @@ const terraformModule = "/packages/terraform/modules/v1/:module_namespace/:modul
 // protocolDownloads are the client-protocol routes whose summary says
 // download, each with what it serves in place of what a package or a model
 // version holds: the URL or the location a client fetches that content from,
-// or an index or a metadata document a client reads to find and resolve
-// packages. Any other client-protocol route whose summary says download is
+// an index or a metadata document a client reads to find and resolve
+// packages, or the checkout a CI job running a Duo session restores. Any other client-protocol route whose summary says download is
 // astray, and an entry that names no such route answers nothing.
 var protocolDownloads = map[string]string{
+	"GET /ai/duo_workflows/workflows/:workflow_id/capsules/:capsule_id/download":              "a session's checkout, which the job resuming it restores",
 	"GET " + conanReference + "/download_urls":                                                "the URLs of a recipe's files",
 	"GET " + conanReference + "/packages/:conan_package_reference/download_urls":              "the URLs of a package's files",
 	"GET /projects/:id" + conanReference + "/download_urls":                                   "the URLs of a recipe's files",
@@ -1082,8 +1084,8 @@ var protocolDownloads = map[string]string{
 }
 
 // TestRun_Repository_AdjudicatesEveryRouteNoActionReaches fixes the triage of
-// the routes no action reaches on the pinned record (19.6.1) and client-go
-// v3.56.1, where the two placeholder reassignment routes have left the tracked
+// the routes no action reaches on the pinned record (19.7.0) and client-go
+// v3.70.0, where the two placeholder reassignment routes have left the tracked
 // count, inherited from the decision on the service v3.37.0 added for them,
 // and so have a group's Markdown upload and the removal of a project shared
 // with a group, which v3.42.0 models and group.group_upload and
@@ -1223,7 +1225,10 @@ var protocolDownloads = map[string]string{
 // 1968), the WebSocket and server-side execution routes Workhorse turns into
 // a stream, the four routes that mint a token for an IDE client or a
 // third-party agent, GitLab's own MCP server and the Snowplow collector of
-// Duo's billing events.
+// Duo's billing events. The re-pin to 19.7 brought six more client-protocol
+// routes: the three of a Duo session's capsules, the evaluation a coding
+// agent's harness asks for before a tool call, the validity check a secret
+// scanner sends raw tokens to, and the Swift registry's.
 // No route is left a finding: a REST route whose operation an
 // action does over GraphQL is covered-by-graphql, a package manager's,
 // MLflow's, the GitLab Runner's, GitLab Duo's clients', an MCP client's or the
@@ -1261,7 +1266,7 @@ func TestRun_Repository_AdjudicatesEveryRouteNoActionReaches(t *testing.T) {
 			mislabeled = append(mislabeled, route.Route)
 		}
 	}
-	want := map[string]int{categoryClientProtocol: 176, categoryCoveredByGraphQL: 51}
+	want := map[string]int{categoryClientProtocol: 182, categoryCoveredByGraphQL: 51}
 	if !reflect.DeepEqual(categories, want) || len(issues) != 0 {
 		t.Errorf("declared %v under %d issues; want %v and no tracked route, so under no issue", categories, len(issues), want)
 	}

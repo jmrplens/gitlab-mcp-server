@@ -326,4 +326,7 @@ func init() {
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatGetMarkdown)
 	toolutil.RegisterMarkdown(FormatPublishMarkdown)
+	toolutil.RegisterMarkdown(FormatBundledComponentListMarkdown)
+	toolutil.RegisterMarkdown(FormatBundledComponentMarkdown)
+	toolutil.RegisterMarkdown(FormatBundledVersionMarkdown)
 }

@@ -457,16 +457,35 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 		Category: categoryDocumentedElsewhere,
 		Reason: "offline transfer exports are described only by the generated OpenAPI documents under doc/api/openapi, " +
 			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to, and no page under doc/api " +
-			"spells them as a line. lib/api/offline_transfers.rb mounts the list, the read and the creation, the live " +
-			"record holds them, and admin.offline_export_list, _get and _create send them.",
+			"spells them as a line. lib/api/offline_transfers.rb mounts the list, the read, the creation and, since 19.7, " +
+			"the cancel, the live record holds them, and admin.offline_export_list, _get, _create and _cancel send them.",
 	},
 	{
 		Shape:    "/offline_imports",
+		Methods:  []string{"GET", "POST"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "offline transfer imports are described only by the generated OpenAPI documents under doc/api/openapi, " +
+			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to; the live record holds the " +
+			"creation and the list 19.7 added, and admin.offline_import_create and admin.offline_import_list send them.",
+	},
+	{
+		Shape:    "/ci/catalog/bundled_components/...",
+		Methods:  []string{"GET"},
+		Category: categoryDocumentedElsewhere,
+		Reason: "the bundled components of the GitLab-maintained catalog resources are described only by the generated " +
+			"OpenAPI documents under doc/api/openapi and the permission table of " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md. lib/api/ci/catalog.rb mounts the list and the read of a " +
+			"component and of a version since 19.7, the live record holds them, and ci_catalog.bundled_component_list, " +
+			"bundled_component_get and bundled_version_get send them.",
+	},
+	{
+		Shape:    "/projects/*/dependency_firewall/evaluate_cache",
 		Methods:  []string{"POST"},
 		Category: categoryDocumentedElsewhere,
-		Reason: "an offline transfer import is described only by the generated OpenAPI documents under doc/api/openapi, " +
-			"which doc/user/import/gitlab_instances/offline-transfer-migrations.md links to; the live record holds it, and " +
-			"admin.offline_import_create sends it.",
+		Reason: "GitLab marks the evaluation of a job's cached packages hidden while it is an experiment " +
+			"(ee/lib/api/security/dependency_firewall/evaluations.rb:150), so no page under doc/api spells it, and lists it in " +
+			"doc/auth/tokens/fine_grained_access_tokens_rest.md and doc/ci/jobs/fine_grained_permissions.md; the live record " +
+			"holds it, and project.dependency_firewall_evaluate_cache sends it.",
 	},
 	{
 		Shape:    "/hooks/*/custom_headers/*",

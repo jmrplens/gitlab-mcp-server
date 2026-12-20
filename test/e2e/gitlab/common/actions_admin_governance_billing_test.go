@@ -30,6 +30,8 @@ const (
 	actionAdminUsageIncrement       harness.ActionID = "admin.usage_data_increment_counter"
 	actionAdminUsageIncrementUnique harness.ActionID = "admin.usage_data_increment_unique_users"
 	actionAdminOfflineExportList    harness.ActionID = "admin.offline_export_list"
+	actionAdminOfflineExportCancel  harness.ActionID = "admin.offline_export_cancel"
+	actionAdminOfflineImportList    harness.ActionID = "admin.offline_import_list"
 )
 
 // The record of a user's credit card validation, the one billing route the

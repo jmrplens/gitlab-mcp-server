@@ -179,6 +179,18 @@ func TestSupportPin_ReadsCreatesAndRevokes(t *testing.T) {
 	}
 }
 
+// TestDeletePhoneNumber_DeletesAndRefusesAMissingUser holds the deletion to
+// its route, and a missing user_id to a refusal that sends nothing.
+func TestDeletePhoneNumber_DeletesAndRefusesAMissingUser(t *testing.T) {
+	out, err := DeletePhoneNumber(t.Context(), newAccountClient(t), DeletePhoneNumberInput{UserID: 42})
+	if err != nil || !out.Deleted || out.UserID != 42 {
+		t.Errorf("DeletePhoneNumber() = %+v, %v; want user 42's number deleted", out, err)
+	}
+	if _, err = DeletePhoneNumber(t.Context(), refusingClient(t), DeletePhoneNumberInput{}); err == nil || !strings.Contains(err.Error(), "user_id") {
+		t.Errorf("DeletePhoneNumber() error = %v, want one naming user_id", err)
+	}
+}
+
 // TestSupportPinForUser_MissingUserID_SendsNothing verifies both
 // administrator actions refuse a missing user_id before any request.
 func TestSupportPinForUser_MissingUserID_SendsNothing(t *testing.T) {
@@ -228,6 +240,14 @@ func TestAccount_Refusals_CarryTheirHints(t *testing.T) {
 			_, err := SupportPinRevokeForUser(ctx, c, SupportPinForUserInput{UserID: 42})
 			return err
 		}, status: http.StatusNotFound, want: "seven days"},
+		{name: "phone number forbidden", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeletePhoneNumber(ctx, c, DeletePhoneNumberInput{UserID: 42})
+			return err
+		}, status: http.StatusForbidden, want: phoneNumberAdminHint},
+		{name: "phone number not found", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeletePhoneNumber(ctx, c, DeletePhoneNumberInput{UserID: 42})
+			return err
+		}, status: http.StatusNotFound, want: phoneNumberNotFoundHint},
 		{name: "counts server error", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := Counts(ctx, c, CountsInput{})
 			return err
@@ -284,6 +304,10 @@ func accountCalls() map[string]func(context.Context, *gitlabclient.Client) error
 			_, err := SupportPinGetForUser(ctx, c, SupportPinForUserInput{UserID: 42})
 			return err
 		},
+		"phone number delete": func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DeletePhoneNumber(ctx, c, DeletePhoneNumberInput{UserID: 42})
+			return err
+		},
 		"pin revoke for user": func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := SupportPinRevokeForUser(ctx, c, SupportPinForUserInput{UserID: 42})
 			return err
@@ -319,6 +343,7 @@ func TestFormatAccountMarkdown_RendersEachOutput(t *testing.T) {
 		{name: "counts", md: FormatCountsMarkdownString(CountsOutput{Todos: 6, ReviewRequestedMergeRequests: 5}), wants: []string{"User Counts", "6", "5", "user.todo_list"}},
 		{name: "own pin", md: FormatSupportPinMarkdownString(SupportPinOutput{Pin: "123456", ExpiresAt: "2026-12-10T00:00:00Z"}), wants: []string{"Support PIN", "`123456`"}},
 		{name: "user's pin", md: FormatSupportPinMarkdownString(SupportPinOutput{UserID: 42, Pin: "1"}), wants: []string{"User ID", "42"}},
+		{name: "phone number", md: FormatDeletePhoneNumberMarkdown(DeletePhoneNumberOutput{UserID: 42, Deleted: true}), wants: []string{"Phone Number Deleted", "42"}},
 		{name: "revoke", md: FormatSupportPinRevokeMarkdownString(SupportPinRevokeOutput{UserID: 42, Revoked: true}), wants: []string{"Support PIN Revoked", "42"}},
 	}
 	for _, tt := range tests {

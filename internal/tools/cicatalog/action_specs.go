@@ -15,18 +15,29 @@ import (
 // and the "cicatalog." the metadata spelled after the owner package resolved
 // to nothing on every surface.
 const (
-	actionCatalogList    = "ci_catalog.list"
-	actionCatalogGet     = "ci_catalog.get"
-	actionCatalogPublish = "ci_catalog.publish"
-	actionTemplateLint   = "template.lint"
-	actionReleaseCreate  = "release.create"
-	actionReleaseGet     = "release.get"
+	actionCatalogList          = "ci_catalog.list"
+	actionCatalogGet           = "ci_catalog.get"
+	actionCatalogPublish       = "ci_catalog.publish"
+	actionBundledComponentList = "ci_catalog.bundled_component_list"
+	actionBundledComponentGet  = "ci_catalog.bundled_component_get"
+	actionBundledVersionGet    = "ci_catalog.bundled_version_get"
+	actionTemplateLint         = "template.lint"
+	actionReleaseCreate        = "release.create"
+	actionReleaseGet           = "release.get"
+)
+
+// The individual tools of the bundled component reads.
+const (
+	toolBundledComponentList = "gitlab_ci_catalog_bundled_component_list"
+	toolBundledComponentGet  = "gitlab_ci_catalog_bundled_component_get"
+	toolBundledVersionGet    = "gitlab_ci_catalog_bundled_version_get"
 )
 
 // ActionSpecs returns canonical specs for CI/CD Catalog actions exposed as
-// MCP tools. The two reads are GraphQL-backed (CI/CD Catalog resources) and
-// the publish is a REST write; all three are projected into the dynamic,
-// meta, and individual surfaces by the action catalog (ADR-0004).
+// MCP tools. The two reads of the catalog are GraphQL-backed, and the publish
+// and the three reads of the bundled components are REST. All are projected
+// into the dynamic, meta, and individual surfaces by the action catalog
+// (ADR-0004).
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		// gitlab_list_catalog_resources — browse published CI/CD component projects in the catalog.
@@ -35,7 +46,26 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		catalogSpec("get", toolutil.RouteAction(client, Get), "gitlab_get_catalog_resource"),
 		// gitlab_ci_catalog_publish: publish an existing release as a catalog version.
 		catalogPublishSpec("publish", toolutil.RouteAction(client, Publish), "gitlab_ci_catalog_publish"),
+		// gitlab_ci_catalog_bundled_component_list: the bundled components of the GitLab-maintained resources.
+		catalogBundledSpec("bundled_component_list", toolutil.RouteAction(client, BundledComponentList), toolBundledComponentList),
+		// gitlab_ci_catalog_bundled_component_get: one bundled component with its content.
+		catalogBundledSpec("bundled_component_get", toolutil.RouteAction(client, BundledComponentGet), toolBundledComponentGet),
+		// gitlab_ci_catalog_bundled_version_get: the README and release date of one bundled version.
+		catalogBundledSpec("bundled_version_get", toolutil.RouteAction(client, BundledVersionGet), toolBundledVersionGet),
 	}
+}
+
+// catalogBundledSpec builds the [toolutil.ActionSpec] of a read of the
+// bundled components, which is REST and so carries no graphql tag.
+func catalogBundledSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
+	options := toolutil.ActionSpecOptions{
+		Tags:           []string{"ci_catalog", "component", "bundled"},
+		OpenWorld:      true,
+		OwnerPackage:   "cicatalog",
+		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+	}
+	decorateCatalogMeta(&options, individualTool)
+	return toolutil.NewReadActionSpec(name, route, options)
 }
 
 // catalogPublishSpec builds the [toolutil.ActionSpec] of the publish, a write
@@ -171,6 +201,28 @@ var catalogActionMeta = map[string]catalogActionMetaEntry{
 			toolutil.SchemaEnumOverride("metadata.components.component_type", componentTypes...),
 			toolutil.SchemaPatternOverride("version", publishVersionPattern),
 		},
+	},
+	toolBundledComponentList: {
+		usage:       "List the components of the GitLab-maintained catalog resources this instance bundles for other instances to copy, each with its server, project, version, name and checksum. For the components projects publish to the catalog, use " + actionCatalogList + ". GitLab 19.7 and later.",
+		aliases:     []string{"list bundled catalog components", "gitlab-maintained ci components", "bundled cicd components"},
+		related:     []string{actionBundledComponentGet, actionBundledVersionGet, actionCatalogList},
+		description: "List the bundled CI/CD Catalog components. Returns: each component's server, project path, version, name and SHA-256, with keyset pagination. See also: gitlab_ci_catalog_bundled_component_get, gitlab_ci_catalog_bundled_version_get, gitlab_list_catalog_resources.",
+		overrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("order_by", "id"),
+			toolutil.SchemaEnumOverride("sort", "asc"),
+		},
+	},
+	toolBundledComponentGet: {
+		usage:       "Read one bundled component of a GitLab-maintained catalog resource with its spec and content, by the server_fqdn, full_path, semver and name a row of " + actionBundledComponentList + " carries. GitLab 19.7 and later.",
+		aliases:     []string{"get bundled catalog component", "read bundled component content", "download gitlab-maintained component"},
+		related:     []string{actionBundledComponentList, actionBundledVersionGet, actionCatalogGet},
+		description: "Get one bundled CI/CD Catalog component. Returns: its server, project path, version, name, SHA-256, spec and content. See also: gitlab_ci_catalog_bundled_component_list, gitlab_ci_catalog_bundled_version_get.",
+	},
+	toolBundledVersionGet: {
+		usage:       "Read the description, release date and README of one bundled version of a GitLab-maintained catalog resource, by its server_fqdn, full_path and semver. GitLab 19.7 and later.",
+		aliases:     []string{"get bundled catalog version", "bundled component readme", "gitlab-maintained resource version"},
+		related:     []string{actionBundledComponentList, actionBundledComponentGet, actionCatalogGet},
+		description: "Get one bundled version of a GitLab-maintained CI/CD Catalog resource. Returns: its server, project path, name, description, version, release date and README. See also: gitlab_ci_catalog_bundled_component_list, gitlab_ci_catalog_bundled_component_get.",
 	},
 }
 

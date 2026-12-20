@@ -721,6 +721,7 @@ var secretNamedFieldExceptions = map[string]string{
 	"toolutil.KeysetPaginationInput.page_token":                  "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"workitemrest.CursorPage.page_token":                         "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"compliancepolicy.PolicyPageInput.page_token":                "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
+	"cicatalog.BundledComponentListInput.page_token":             "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"organizations.UserListInput.page_token":                     "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"packages.PipelineListInput.page_token":                      "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",
 	"pipelines.ListMineInput.page_token":                         "the opaque keyset cursor GitLab returned for the next page, which grants nothing a caller could not list again",

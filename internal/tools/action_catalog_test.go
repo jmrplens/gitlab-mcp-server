@@ -1001,8 +1001,11 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1151 = 1150 + issue.work_item_convert
-	// (Free). The 1150 = 1149 + group.organization_user_get
+	// dynamic catalog actions. 1156 = 1151 + ci_catalog.bundled_component_list,
+	// ci_catalog.bundled_component_get, ci_catalog.bundled_version_get,
+	// admin.offline_export_cancel and admin.offline_import_list (Free, GitLab
+	// 19.7). The 1151 = 1150 + issue.work_item_convert (Free). The
+	// 1150 = 1149 + group.organization_user_get
 	// (Free, GitLab 19.7). The 1149 = 1148 + pipeline.list_with_user (Free,
 	// client-go v3.69.0). The 1148 = 1147 +
 	// merge_request.rerequest_review (Free, client-go v3.62.0). The 1147
@@ -1114,8 +1117,12 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1151
+	expectedBaseDynamicCatalogActions = 1156
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1625 = 1617 + the five Free actions of GitLab 19.7 the base count names,
+	// admin.import_restore_github_updates and
+	// project.dependency_firewall_evaluate_cache (Premium) and
+	// compliance_policy.store_tool_call_snapshot (Ultimate). The
 	// 1617 = 1616 + issue.work_item_convert (Free). The
 	// 1616 = 1615 + group.organization_user_get (Free, GitLab 19.7). The
 	// 1615 = 1614 + group.organization_artifact_central_get (Premium, GitLab
@@ -1246,8 +1253,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1617
+	expectedEnterpriseDynamicCatalogActions = 1625
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1651 = 1642 + the eight the enterprise count names and
+	// user.delete_phone_number (GitLabDotComOnly, GitLab 19.7). The
 	// 1642 = 1641 + issue.work_item_convert (Free). The
 	// 1641 = 1640 + group.organization_user_get (Free, GitLab 19.7). The
 	// 1640 = 1639 + group.organization_artifact_central_get (Premium, GitLab
@@ -1308,7 +1317,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1642
+	expectedGitLabComEnterpriseCatalogActions = 1651
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

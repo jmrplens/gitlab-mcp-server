@@ -17,9 +17,11 @@ import (
 )
 
 // FeatureFlag is the GitLab feature flag the Dependency Firewall API is served
-// behind. It is named in the not-found hint so a caller on an instance without
-// it is told why the endpoint is missing rather than left with a bare 404.
-const FeatureFlag = "dependency_firewall_phase1"
+// behind, resolved for the project's top-level group. GitLab 19.6 replaced
+// dependency_firewall_phase1 with it. It is named in the not-found hint so a
+// caller on an instance without it is told why the endpoint is missing rather
+// than left with a bare 404.
+const FeatureFlag = "dependency_firewall_access"
 
 // maxCoordinateLength is the documented maximum length of the name and version
 // attributes ("Package name, maximum 255 characters"). Checking it here turns a
@@ -99,9 +101,9 @@ func toEvaluatePackageOutput(e *gitlab.PackageEvaluation) EvaluatePackageOutput 
 // verb is POST.
 //
 // A 404 is left for the action route to turn into an informational result
-// naming the feature flag: on an instance where dependency_firewall_phase1 is
-// off every project answers 404, and the bare status alone would read as "this
-// project does not exist".
+// naming the feature flag: on an instance where [FeatureFlag] is off every
+// project answers 404, and the bare status alone would read as "this project
+// does not exist".
 func EvaluatePackage(ctx context.Context, client *gitlabclient.Client, input EvaluatePackageInput) (EvaluatePackageOutput, error) {
 	if input.ProjectID == "" {
 		return EvaluatePackageOutput{}, toolutil.ErrFieldRequired("project_id")

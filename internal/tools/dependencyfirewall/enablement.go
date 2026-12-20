@@ -16,13 +16,6 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// EnablementFeatureFlag gates the enablement read: while it is off for the
-// project's top-level group, GitLab answers 404 for every project
-// (ee/lib/api/security/dependency_firewall/enablement.rb, which asks
-// ee/lib/security/dependency_firewall/availability.rb for the flag on the
-// project's root ancestor).
-const EnablementFeatureFlag = "dependency_firewall_access"
-
 // The enablement route, which client-go does not model, and the operation
 // its errors are wrapped with.
 const (
@@ -41,7 +34,7 @@ const EnablementEntityAnswer = "GitLab answered 404 with the route's entity, ena
 // A 404 without the entity is a project GitLab does not find for the caller,
 // or an instance that does not serve the route, and names no flag.
 const (
-	hintEnablementFlagOff = EnablementEntityAnswer + ", which it does for every project while the " + EnablementFeatureFlag +
+	hintEnablementFlagOff = EnablementEntityAnswer + ", which it does for every project while the " + FeatureFlag +
 		" feature flag is off for the project's top-level group, as it is by default; the read needs GitLab Premium or Ultimate"
 	hintEnablementNotFound = "GitLab found no project of that ID or path the caller can read (verify it with project.get), " +
 		"or the instance does not serve the route, which needs GitLab Premium or Ultimate"

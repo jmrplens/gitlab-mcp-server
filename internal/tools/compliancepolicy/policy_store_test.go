@@ -894,6 +894,7 @@ func TestActionSpecs_PolicyStoreRoutes_ReachTheirHandlers(t *testing.T) {
 		{"store_trigger_list", map[string]any{}, http.MethodGet, triggersRoute},
 		{"store_action_list", map[string]any{}, http.MethodGet, actionsRoute},
 		{"store_rule_list", map[string]any{}, http.MethodGet, rulesRoute},
+		{"store_tool_call_snapshot", map[string]any{"project_id": "team/app"}, http.MethodGet, snapshotRoute},
 		{"store_group_list", map[string]any{"group_id": "team/sub"}, http.MethodGet, groupStoreRoute},
 		{"store_group_get", map[string]any{"group_id": "team/sub", "policy_id": 7}, http.MethodGet, groupPolicyRoute},
 		{"store_group_create", map[string]any{"group_id": "team/sub", "name": "x", "trigger_type": "project.after_create", "rules": rules}, http.MethodPost, groupStoreRoute},
@@ -933,7 +934,7 @@ func TestActionSpecs_PolicyStore_DestructiveOnlyForDeletes(t *testing.T) {
 		}
 		t.Run(spec.Name, func(t *testing.T) {
 			isDelete := strings.HasSuffix(spec.Name, "_delete")
-			isRead := strings.HasSuffix(spec.Name, "_list") || strings.HasSuffix(spec.Name, "_get")
+			isRead := strings.HasSuffix(spec.Name, "_list") || strings.HasSuffix(spec.Name, "_get") || strings.HasSuffix(spec.Name, "_snapshot")
 			if spec.Destructive != isDelete {
 				t.Errorf("Destructive = %t, want %t", spec.Destructive, isDelete)
 			}

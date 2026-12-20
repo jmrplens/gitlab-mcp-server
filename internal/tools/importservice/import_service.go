@@ -52,6 +52,7 @@ type GitHubOptionalStagesInput struct {
 	SingleEndpointNotesImport *bool `json:"single_endpoint_notes_import,omitempty" jsonschema:"Import notes (comments) using the single-endpoint strategy for large repositories"`
 	AttachmentsImport         *bool `json:"attachments_import,omitempty" jsonschema:"Import Markdown attachments (images, files) referenced in descriptions and comments"`
 	CollaboratorsImport       *bool `json:"collaborators_import,omitempty" jsonschema:"Import collaborators (project members) from the GitHub repository"`
+	ContinuousSync            *bool `json:"continuous_sync,omitempty" jsonschema:"Keep the project updated from GitHub after the import, read-only while GitHub is the source of truth. GitLab keeps using the personal access token for it. Only for github.com and a Premium or Ultimate group, on GitLab 19.7 and later, which answers 422 otherwise"`
 }
 
 // GitHubImportOutput represents the output of a GitHub import operation.
@@ -95,7 +96,7 @@ func ImportFromGitHub(ctx context.Context, client *gitlabclient.Client, input Im
 			CollaboratorsImport:       input.OptionalStages.CollaboratorsImport,
 		}
 	}
-	result, _, err := client.GL().Import.ImportRepositoryFromGitHub(opts, gl.WithContext(ctx))
+	result, _, err := client.GL().Import.ImportRepositoryFromGitHub(opts, gl.WithContext(ctx), toolutil.EditJSONBody(continuousSyncEdit(input.OptionalStages)))
 	if err != nil {
 		return nil, toolutil.WrapErrWithStatusHint("gitlab_import_from_github", err, http.StatusBadRequest,
 			"personal_access_token must be a valid GitHub PAT with repo scope; repo_id is the GitHub numeric repo ID; target_namespace must exist in GitLab. Import is async, poll status with project.get")
@@ -113,6 +114,15 @@ func ImportFromGitHub(ctx context.Context, client *gitlabclient.Client, input Im
 		RelationType:          result.RelationType,
 		ImportWarning:         result.ImportWarning,
 	}, nil
+}
+
+// continuousSyncEdit writes the stages whole when they name continuous_sync,
+// which client-go's stage options do not model, and edits nothing otherwise.
+func continuousSyncEdit(stages *GitHubOptionalStagesInput) toolutil.BodyEdit {
+	if stages == nil || stages.ContinuousSync == nil {
+		return toolutil.BodyEdit{}
+	}
+	return toolutil.BodyEdit{Set: map[string]any{"optional_stages": stages}}
 }
 
 // Cancel GitHub Import.
@@ -389,4 +399,5 @@ func init() {
 	toolutil.RegisterMarkdown(func(out CancelledImportOutput) string { return FormatCancelledImport(&out) })
 	toolutil.RegisterMarkdown(func(out BitbucketCloudImportOutput) string { return FormatBitbucketCloudImport(&out) })
 	toolutil.RegisterMarkdown(func(out BitbucketServerImportOutput) string { return FormatBitbucketServerImport(&out) })
+	toolutil.RegisterMarkdown(FormatGitHubUpdatesMarkdown)
 }

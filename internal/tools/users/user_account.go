@@ -33,6 +33,10 @@ const (
 	opSupportPinCreate       = "user_support_pin_create"
 	opSupportPinGetForUser   = "user_support_pin_get_for_user"
 	opSupportPinRevokeForUsr = "user_support_pin_revoke_for_user"
+	opDeletePhoneNumber      = "user_delete_phone_number"
+	phoneNumberFormat        = "users/%d/phone_number"
+	phoneNumberAdminHint     = "deleting a user's phone number requires a GitLab.com administrator token"
+	phoneNumberNotFoundHint  = "GitLab found no user of that ID, or the user has no phone number. Only GitLab.com, from GitLab 19.7 on, keeps one"
 )
 
 // Preferences.
@@ -313,6 +317,38 @@ func SupportPinRevokeForUser(ctx context.Context, client *gitlabclient.Client, i
 	return SupportPinRevokeOutput{UserID: input.UserID, Revoked: true}, nil
 }
 
+// DeletePhoneNumberInput names the user whose phone number is deleted.
+type DeletePhoneNumberInput struct {
+	UserID int64 `json:"user_id" jsonschema:"User ID,required"`
+}
+
+// DeletePhoneNumberOutput is the result of the deletion, which GitLab answers
+// 204 with no body.
+type DeletePhoneNumberOutput struct {
+	toolutil.HintableOutput
+	UserID  int64 `json:"user_id"`
+	Deleted bool  `json:"deleted"`
+}
+
+// DeletePhoneNumber deletes the phone number a user gave for identity
+// verification (DELETE /users/:id/phone_number), as a GitLab.com
+// administrator.
+func DeletePhoneNumber(ctx context.Context, client *gitlabclient.Client, input DeletePhoneNumberInput) (DeletePhoneNumberOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return DeletePhoneNumberOutput{}, err
+	}
+	if input.UserID <= 0 {
+		return DeletePhoneNumberOutput{}, toolutil.ErrRequiredInt64(opDeletePhoneNumber, "user_id")
+	}
+	if _, err := accountDelete(ctx, client, fmt.Sprintf(phoneNumberFormat, input.UserID), nil, nil); err != nil {
+		if toolutil.IsPermissionRefusal(err) {
+			return DeletePhoneNumberOutput{}, toolutil.WrapErrWithHint(opDeletePhoneNumber, err, phoneNumberAdminHint)
+		}
+		return DeletePhoneNumberOutput{}, toolutil.WrapErrWithStatusHint(opDeletePhoneNumber, err, http.StatusNotFound, phoneNumberNotFoundHint)
+	}
+	return DeletePhoneNumberOutput{UserID: input.UserID, Deleted: true}, nil
+}
+
 // Markdown.
 
 // FormatPreferencesMarkdownString renders the caller's preferences as a card.
@@ -352,12 +388,15 @@ func FormatCountsMarkdownString(o CountsOutput) string {
 	return b.String()
 }
 
+// labelUserID labels the user a Support PIN or phone number card is about.
+const labelUserID = "User ID"
+
 // FormatSupportPinMarkdownString renders a Support PIN as a card.
 func FormatSupportPinMarkdownString(o SupportPinOutput) string {
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Support PIN")
 	if o.UserID != 0 {
-		card.Int("User ID", o.UserID)
+		card.Int(labelUserID, o.UserID)
 	}
 	// The PIN can be read again until it expires, so it is a code to copy
 	// rather than a secret shown once.
@@ -371,8 +410,18 @@ func FormatSupportPinMarkdownString(o SupportPinOutput) string {
 func FormatSupportPinRevokeMarkdownString(o SupportPinRevokeOutput) string {
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Support PIN Revoked")
-	card.Int("User ID", o.UserID)
+	card.Int(labelUserID, o.UserID)
 	card.Bool("Revoked", o.Revoked)
+	card.End()
+	return b.String()
+}
+
+// FormatDeletePhoneNumberMarkdown renders the deletion of a phone number.
+func FormatDeletePhoneNumberMarkdown(o DeletePhoneNumberOutput) string {
+	var b strings.Builder
+	card := toolutil.NewCard(&b, "Phone Number Deleted")
+	card.Int(labelUserID, o.UserID)
+	card.Bool("Deleted", o.Deleted)
 	card.End()
 	return b.String()
 }

@@ -157,6 +157,37 @@ func TestCICatalog_List(t *testing.T) {
 	})
 }
 
+// TestCICatalog_BundledComponents_ListedAndRead lists the bundled components
+// of the GitLab-maintained catalog resources, which GitLab 19.7 added, and
+// reads the first one and its version. An instance that bundles none answers
+// an empty list, and the two reads are then held to the refusal that says
+// where the four values of a component come from.
+func TestCICatalog_BundledComponents_ListedAndRead(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		out := harness.Do[cicatalog.BundledComponentListOutput](s, actionCICatalogBundledComponentList, map[string]any{"per_page": 2})
+		version := map[string]any{"server_fqdn": "gitlab.com", "full_path": "components/none", "semver": "0.0.1"}
+		if len(out.Components) == 0 {
+			e.T.Log("this instance bundles no component, so only the refusals of the two reads ran")
+			text := harness.Refused(s, actionCICatalogBundledVersionGet, version, harness.FailureNotFound)
+			assertMentions(e, "the version nothing bundles", text, string(actionCICatalogBundledComponentList))
+			harness.Refused(s, actionCICatalogBundledComponentGet, withParams(version, map[string]any{"name": "none"}), harness.FailureNotFound)
+			return
+		}
+		first := out.Components[0]
+		version = map[string]any{"server_fqdn": first.ServerFQDN, "full_path": first.FullPath, "semver": first.Semver}
+		component := harness.Do[cicatalog.BundledComponentOutput](s, actionCICatalogBundledComponentGet, withParams(version, map[string]any{"name": first.Name}))
+		if component.FileSHA256 != first.FileSHA256 || component.Content == "" {
+			e.T.Errorf("component = %s with %d bytes, want the listed %s with its content", component.FileSHA256, len(component.Content), first.FileSHA256)
+		}
+		if read := harness.Do[cicatalog.BundledVersionOutput](s, actionCICatalogBundledVersionGet, version); read.Semver != first.Semver {
+			e.T.Errorf("version = %q, want %q", read.Semver, first.Semver)
+		}
+	})
+}
+
 // TestDeployments_List lists a project's deployments on every surface.
 //
 // Replaces: TestMeta_Deployments

@@ -218,4 +218,5 @@ func init() {
 	toolutil.RegisterMarkdown(FormatRuleKindListMarkdown)   // RuleKindListOutput
 	toolutil.RegisterMarkdown(FormatPolicyListMarkdown)     // PolicyListOutput
 	toolutil.RegisterMarkdown(FormatPolicyMarkdown)         // PolicyOutput
+	toolutil.RegisterMarkdown(FormatToolCallSnapshotMarkdown)
 }

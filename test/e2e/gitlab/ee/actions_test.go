@@ -117,6 +117,7 @@ const (
 	actionPolicyStoreTriggerList        harness.ActionID = "compliance_policy.store_trigger_list"
 	actionPolicyStoreActionList         harness.ActionID = "compliance_policy.store_action_list"
 	actionPolicyStoreRuleList           harness.ActionID = "compliance_policy.store_rule_list"
+	actionPolicyStoreToolCallSnapshot   harness.ActionID = "compliance_policy.store_tool_call_snapshot"
 	actionPolicyStoreGroupList          harness.ActionID = "compliance_policy.store_group_list"
 	actionPolicyStoreGroupGet           harness.ActionID = "compliance_policy.store_group_get"
 	actionPolicyStoreGroupCreate        harness.ActionID = "compliance_policy.store_group_create"
@@ -530,10 +531,11 @@ const (
 	actionVulnerabilityOccurrenceList        harness.ActionID = "vulnerability.occurrence_list"
 )
 
-// The Dependency Firewall, whose one action is projected under the project
-// tool and so carries that domain rather than one of its own.
+// The Dependency Firewall, whose evaluations are projected under the project
+// tool and so carry that domain rather than one of their own.
 const (
-	actionDependencyFirewallEvaluate harness.ActionID = "project.dependency_firewall_evaluate"
+	actionDependencyFirewallEvaluate      harness.ActionID = "project.dependency_firewall_evaluate"
+	actionDependencyFirewallEvaluateCache harness.ActionID = "project.dependency_firewall_evaluate_cache"
 )
 
 // Access requests at group scope, approved at Minimal access.

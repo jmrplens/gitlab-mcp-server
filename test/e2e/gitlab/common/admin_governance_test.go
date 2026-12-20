@@ -46,6 +46,8 @@ const (
 	flagInstanceSSHCertificates = "instance_ssh_certificates"
 	flagOfflineTransferExports  = "offline_transfer_exports"
 	settingOfflineExports       = "offline_transfer_exports_enabled"
+	flagOfflineTransferImports  = "offline_transfer_imports"
+	settingOfflineImports       = "offline_transfer_imports_enabled"
 	eventWidgetCounter          = "i_code_review_merge_request_widget_terraform_count_view"
 	eventUniqueUser             = "i_quickactions_page"
 )
@@ -197,20 +199,39 @@ func TestAdminUsageData_Increments(t *testing.T) {
 // its own cache, about 61 s from the flag write, covers the setting's too.
 func TestAdminOfflineExports_List(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal), harness.Serial())
-	pinOfflineExportsSetting(e)
+	pinOfflineSetting(e, settingOfflineExports)
 	fixture.PinFeature(e, flagOfflineTransferExports, true)
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		listed := harness.Do[bulkimports.OfflineExportListOutput](s, actionAdminOfflineExportList, map[string]any{"sort": "asc"})
 		e.T.Logf("%s answered %d export(s)", actionAdminOfflineExportList, len(listed.Exports))
+		if e.GitLabAtLeast(19, 7) {
+			// No instance here can start an export, so the cancel is held to
+			// its refusal of an ID no export has.
+			harness.Refused(s, actionAdminOfflineExportCancel, map[string]any{"id": 2147483000}, harness.FailureNotFound)
+		}
 	})
 }
 
-// pinOfflineExportsSetting turns the offline transfer exports setting on for
-// the rest of the test and registers putting back what it found. client-go's
-// settings types do not model the setting, so it is read and written through
+// TestAdminOfflineImports_List turns the offline transfer imports on, flag
+// and setting, and lists the caller's imports on every surface, which GitLab
+// 19.7 added. The setting goes first for the reason
+// [TestAdminOfflineExports_List] gives.
+func TestAdminOfflineImports_List(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(19, 7)), harness.Locks(harness.LockInstanceGlobal), harness.Serial())
+	pinOfflineSetting(e, settingOfflineImports)
+	fixture.PinFeature(e, flagOfflineTransferImports, true)
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		listed := harness.Do[bulkimports.OfflineImportListOutput](e.On(surface), actionAdminOfflineImportList, map[string]any{"sort": "asc", "status": "finished"})
+		e.T.Logf("%s answered %d import(s)", actionAdminOfflineImportList, len(listed.Imports))
+	})
+}
+
+// pinOfflineSetting turns an offline transfer setting on for the rest of the
+// test and registers putting back what it found. client-go's settings types
+// do not model the two settings, so they are read and written through
 // NewRequest.
-func pinOfflineExportsSetting(e *harness.Env) {
+func pinOfflineSetting(e *harness.Env, setting string) {
 	e.T.Helper()
 	client := e.Client()
 	read, err := client.GL().NewRequest(http.MethodGet, "application/settings", nil, []gl.RequestOptionFunc{gl.WithContext(e.Ctx)})
@@ -221,18 +242,18 @@ func pinOfflineExportsSetting(e *harness.Env) {
 	if _, err = client.GL().Do(read, &before); err != nil {
 		e.T.Fatalf("reading the application settings: %v", err)
 	}
-	was, _ := before[settingOfflineExports].(bool)
+	was, _ := before[setting].(bool)
 	write := func(ctx context.Context, value bool) error {
-		req, buildErr := client.GL().NewRequest(http.MethodPut, "application/settings", map[string]any{settingOfflineExports: value}, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+		req, buildErr := client.GL().NewRequest(http.MethodPut, "application/settings", map[string]any{setting: value}, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 		if buildErr != nil {
 			return buildErr
 		}
 		_, doErr := client.GL().Do(req, nil)
 		return doErr
 	}
-	e.Defer("setting "+settingOfflineExports, func(ctx context.Context) error { return write(ctx, was) })
+	e.Defer("setting "+setting, func(ctx context.Context) error { return write(ctx, was) })
 	if err = write(e.Ctx, true); err != nil {
-		e.T.Fatalf("turning %s on: %v", settingOfflineExports, err)
+		e.T.Fatalf("turning %s on: %v", setting, err)
 	}
 }
 

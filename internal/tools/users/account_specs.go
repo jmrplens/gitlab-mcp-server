@@ -9,6 +9,13 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// gitLabDotComSpec marks an action whose route GitLab answers on GitLab.com
+// alone, so no other instance is offered it.
+func gitLabDotComSpec(spec toolutil.ActionSpec) toolutil.ActionSpec {
+	spec.GitLabDotComOnly = true
+	return spec
+}
+
 // The canonical IDs of the account actions this file declares, which their
 // Markdown hints and related actions name.
 const (
@@ -52,6 +59,8 @@ func accountActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		userReadSpec("support_pin_get_for_user", toolutil.RouteAction(client, SupportPinGetForUser), "gitlab_user_support_pin_get_for_user"),
 		// gitlab_user_support_pin_revoke_for_user: expire a user's Support PIN at once (admin-only, destructive).
 		userDeleteSpec("support_pin_revoke_for_user", toolutil.DestructiveAction(client, SupportPinRevokeForUser), "gitlab_user_support_pin_revoke_for_user"),
+		// gitlab_user_delete_phone_number: make a user verify a phone number again (admin-only, GitLab.com, destructive).
+		gitLabDotComSpec(userDeleteSpec("delete_phone_number", toolutil.DestructiveAction(client, DeletePhoneNumber), "gitlab_user_delete_phone_number")),
 		userUpdateSpec("follow", toolutil.RouteAction(client, Follow), "gitlab_user_follow"),
 		userUpdateSpec("unfollow", toolutil.RouteAction(client, Unfollow), "gitlab_user_unfollow"),
 		userReadSpec("followers", toolutil.RouteAction(client, Followers), "gitlab_user_followers"),
@@ -125,6 +134,12 @@ var accountToolMetadata = map[string]userToolMeta{
 		aliases:        []string{"revoke support pin", "expire user's support pin", "invalidate support pin"},
 		relatedActions: []string{actionUserSupportPinGetFor, actionUserGet},
 		description:    "Revoke a user's Support PIN (admin only). Returns: a confirmation naming the user. See also: gitlab_user_support_pin_get_for_user, gitlab_get_user.",
+	},
+	"gitlab_user_delete_phone_number": {
+		usage:          "Delete the phone number a user gave for identity verification, by user_id (GitLab.com administrators only, GitLab 19.7 and later). Destructive: when verification is required the user has to verify a phone number again, and GitLab records an audit event.",
+		aliases:        []string{"delete user phone number", "remove phone verification", "reset identity verification phone"},
+		relatedActions: []string{actionUserGet},
+		description:    "Delete a user's verified phone number (GitLab.com administrators only). Returns: a confirmation naming the user. See also: gitlab_get_user.",
 	},
 	"gitlab_user_follow": {
 		usage:          "Follow a user by user_id as the authenticated user, so their activity shows in the followed users' activity feed. Following a user already followed changes nothing and says so.",

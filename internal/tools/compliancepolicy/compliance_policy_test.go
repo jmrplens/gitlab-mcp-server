@@ -425,9 +425,9 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		http.NotFound(w, nil)
 	}))
 	specs := ActionSpecs(client)
-	// The two settings actions and the thirteen of the policy store.
-	if len(specs) != 15 {
-		t.Fatalf("len(ActionSpecs) = %d, want 15", len(specs))
+	// The two settings actions and the fourteen of the policy store.
+	if len(specs) != 16 {
+		t.Fatalf("len(ActionSpecs) = %d, want 16", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "compliancepolicy" || spec.IndividualTool.Name == "" {

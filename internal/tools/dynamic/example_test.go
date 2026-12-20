@@ -143,7 +143,8 @@ var severalPerValueParams = map[string]string{
 // matches that do not hold it, each with the reason, keyed as "action path".
 // A key no catalog serves any more fails the test.
 var formatBearingExemptions = map[string]string{
-	"project.dependency_firewall_evaluate version": "a package's version is free text to GitLab, any string of at most 255 characters, since each package type writes its own",
+	"project.dependency_firewall_evaluate_cache packages[].version": "a package's version is free text to GitLab, any string of at most 255 characters, since each package type writes its own",
+	"project.dependency_firewall_evaluate version":                  "a package's version is free text to GitLab, any string of at most 255 characters, since each package type writes its own",
 }
 
 // formatBearingKinds are the kinds of string GitLab checks the form of that a
