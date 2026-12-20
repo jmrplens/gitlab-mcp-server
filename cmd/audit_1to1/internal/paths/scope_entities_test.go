@@ -124,6 +124,33 @@ func TestTypedShapeCheck_ARouteTheRecordAnnotates_AnswersWithItsOwnEntity(t *tes
 	}
 }
 
+// TestTypedShapeCheck_AnAnnotatedSearchRoute_IsHeldToTheScopesEntity verifies
+// the exception to that: GitLab 19.7 annotates its search routes with every
+// entity their scopes select, of which the record keeps one, so on a route
+// that takes a scope the declaration decides and the annotation does not make
+// it stale.
+func TestTypedShapeCheck_AnAnnotatedSearchRoute_IsHeldToTheScopesEntity(t *testing.T) {
+	doc := searchRecord()
+	for i := range doc.Routes[:2] {
+		doc.Routes[i].Entity = blobEntity
+	}
+	widgets := blobRoutes("API::Entities::Widget")
+	stubTypeGrainInputs(t, structs.Pairings{
+		ClientGoDir: "/client-go",
+		Outputs:     []structs.OutputPairing{{Package: "search", MCPType: "Output", SDKType: "Widget"}},
+	}, nil, map[string][]sdkRoute{"Widget": widgets})
+
+	check := typedShapeCheck("", newOperationIndex(doc), newConditionIndex(doc), []publishedType{{Package: "internal/tools/search", Name: "Output", Fields: []string{"color"}}})
+
+	if check.Compared != 1 || len(check.Unsurfaced) != 0 || len(check.Unpublished) != 0 {
+		t.Errorf("check = %+v, want the type held to the widget its scope selects and to no blob", check)
+	}
+	scoped := []scopedEntity{{Method: "Search.Widgets", Scope: "widgets", Entity: "API::Entities::Widget"}}
+	if got := scopeDeclarationProblems(scoped, nil, map[string][]sdkRoute{"Search.Widgets": widgets}, newOperationIndex(doc), nil); len(got) != 0 {
+		t.Errorf("problems = %v, want none on an annotated route that takes a scope", got)
+	}
+}
+
 // TestTypedShapeCheck_AKeyAnAnnotatedRouteSends_IsCreditedToTheEntityItNames
 // verifies the order a key is credited in when a struct is answered by search
 // and by a route the record annotates. Routes are read in the order their
@@ -243,7 +270,7 @@ func TestScopeDeclarationProblems_WhatNoLongerDescribesTheTree_IsReported(t *tes
 		"scope declaration Search.Gone names a method client-go has no route for",
 		"scope declaration Search.Lost reaches GET /nowhere, which the record does not mount",
 		"scope declaration Search.Plain reaches GET /unscoped, which takes no scope",
-		"scope declaration Search.Widgets reaches GET /widgets, which the record now annotates with API::Entities::Widget",
+		"scope declaration Search.Widgets reaches GET /widgets, which takes no scope and the record annotates with API::Entities::Widget",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("problems =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

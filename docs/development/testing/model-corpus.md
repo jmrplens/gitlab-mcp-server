@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1609 |
+| Catalog actions named  | 313 of 1620 |
 | Catalog domains named  |    42 of 49 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -35,13 +35,13 @@ which is the ground the boundary test sanctions it on.
 | Domain                | Actions named | Actions in the catalog |
 | --------------------- | ------------: | ---------------------: |
 | access                |            13 |                     54 |
-| admin                 |             5 |                    183 |
+| admin                 |             5 |                    186 |
 | attestation           |             2 |                      3 |
 | audit_event           |             3 |                      6 |
 | branch                |             7 |                     14 |
-| ci_catalog            |             1 |                      3 |
+| ci_catalog            |             1 |                      6 |
 | ci_variable           |            10 |                     15 |
-| compliance_policy     |             2 |                     15 |
+| compliance_policy     |             2 |                     16 |
 | custom_emoji          |             2 |                      3 |
 | dependency            |             3 |                      6 |
 | dora_metrics          |             2 |                      3 |
@@ -50,9 +50,9 @@ which is the ground the boundary test sanctions it on.
 | external_status_check |             4 |                      8 |
 | feature_flags         |            10 |                     12 |
 | geo                   |             4 |                      9 |
-| group                 |            59 |                    222 |
+| group                 |            59 |                    224 |
 | group_scim            |             3 |                      4 |
-| issue                 |            19 |                    141 |
+| issue                 |            19 |                    142 |
 | job                   |             8 |                     26 |
 | member_role           |             4 |                      9 |
 | merge_request         |            11 |                     68 |
@@ -61,7 +61,7 @@ which is the ground the boundary test sanctions it on.
 | mr_review             |             9 |                     27 |
 | package               |             4 |                     84 |
 | pipeline              |            16 |                     37 |
-| project               |            37 |                    173 |
+| project               |            37 |                    174 |
 | project_alias         |             4 |                      4 |
 | release               |            10 |                     14 |
 | repository            |             6 |                     53 |

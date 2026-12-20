@@ -47,7 +47,6 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/files"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issuelinks"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
@@ -74,17 +73,16 @@ const (
 const (
 	wordsBranchCreate   = "Branch: Create"
 	wordsRepositoryRead = "Repository: Read"
-	wordsMetadataRead   = "Metadata: Read"
+	wordsVariableRead   = "Variable: Read"
 	wordsWorkItemRead   = "Work Item: Read"
 	wordsProjectRead    = "Project: Read"
 )
 
-// The stable sentences the server opens a fine-grained refusal with, one per
-// phase (internal/finegrained), which a scenario asserts the phase by.
-const (
-	refusalPhaseA = "is not available to a fine-grained personal access token"
-	refusalPhaseB = "this fine-grained personal access token was not granted"
-)
+// refusalPhaseB is the stable sentence the server opens a refusal the grant
+// decides with (internal/finegrained), which a scenario asserts the phase by.
+// The phase A one is the ee package's, whose tier alone holds an action no
+// fine-grained token reaches.
+const refusalPhaseB = "this fine-grained personal access token was not granted"
 
 // expectPhase holds a fine-grained session to what the instance's release
 // decides ([harness.Session.FineGrainedPhase]), and reports what its grant
@@ -108,18 +106,6 @@ func expectRefusedByGitLab(e *harness.Env, s *harness.Session, id harness.Action
 		e.T.Errorf("GitLab's refusal of %s does not name %s: %s", id, permission, firstLine(said))
 	}
 	return said
-}
-
-// expectDeniedWithheld asserts that an action no fine-grained token can run at
-// the recorded release is withheld, in the phase A words, naming the release
-// its verdict comes from and the reason given.
-func expectDeniedWithheld(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any, reason string) {
-	e.T.Helper()
-	said := harness.Withheld(s, id, params)
-	version := actiongrants.Table().DisplayVersion()
-	if !strings.Contains(said, refusalPhaseA) || !strings.Contains(said, version) || !strings.Contains(said, reason) {
-		e.T.Errorf("%s was withheld without saying %q, naming GitLab %s and %q: %s", id, refusalPhaseA, version, reason, said)
-	}
 }
 
 // expectNotGranted asserts what a call outside the grant gets: where the
@@ -217,17 +203,19 @@ func phaseName(judgement harness.FineGrainedJudgement) string {
 // not evaluate the grant (phase A, whatever the release), cannot read the
 // instance plan either and so detects its tier from the namespaces the user
 // holds, Free on every release (the case that proves the fallback from GitLab
-// 19.6 on, issue 1491), answers as the token's user, and
-// withholds what no fine-grained token can reach, saying it could not read the
-// version and what would let it.
+// 19.6 on, issue 1491), answers as the token's user, and leaves GitLab to
+// judge a read the grant does not hold. What phase A withholds is asserted in
+// the ee package: every action it withholds is an Ultimate one.
 func TestFineGrained_WithoutMetadataRead_StartsWithTheGrantUnjudged(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
-	harness.SurfacesWith(e, func(e *harness.Env) fixture.Token {
-		user := fixture.NewUser(e, "fgnometa")
-		return fixture.NewFineGrainedToken(e, user, fixture.StartupScopes()[0])
-	}, func(e *harness.Env, surface harness.Surface, token fixture.Token) {
-		s := e.Session(harness.ServerConfig{Surface: surface, Token: token.Value})
+	harness.SurfacesWith(e, func(e *harness.Env) grantedProjectFixture {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("fgnometa"))
+		user := developerOf(e, "fgnometa", project)
+		fixture.AwaitProjectAccess(e, user, project)
+		return grantedProjectFixture{project: project, token: fixture.NewFineGrainedToken(e, user, fixture.StartupScopes()[0])}
+	}, func(e *harness.Env, surface harness.Surface, f grantedProjectFixture) {
+		s := e.Session(harness.ServerConfig{Surface: surface, Token: f.token.Value})
 
 		authority := s.Authority()
 		if authority == nil || authority.Phase() != finegrained.PhaseUnknown || authority.Fallback() != finegrained.FallbackVersionUnreadable {
@@ -236,17 +224,14 @@ func TestFineGrained_WithoutMetadataRead_StartsWithTheGrantUnjudged(t *testing.T
 		if got := s.Tier(); got != edition.Free {
 			e.T.Errorf("the session detected tier %s, want %s from the user's namespaces", got, edition.Free)
 		}
-		if me := harness.Do[users.Output](s, actionUserCurrent, nil); me.ID != token.UserID {
-			e.T.Errorf("the session answered as user %d, want the token's owner %d", me.ID, token.UserID)
+		if me := harness.Do[users.Output](s, actionUserCurrent, nil); me.ID != f.token.UserID {
+			e.T.Errorf("the session answered as user %d, want the token's owner %d", me.ID, f.token.UserID)
 		}
-		// The arguments never reach GitLab: the refusal comes before any
-		// handler runs, so the project is a placeholder.
-		expectDeniedWithheld(e, s, actionBranchRuleList, map[string]any{"project_path": "a/b"}, wordsMetadataRead)
-		// The work item creation stood here while WorkItemType declared no
-		// fine-grained permission; GitLab 19.6 declares it, so the catalog
-		// listing, whose CiCatalogResource still declares none, takes its
-		// place.
-		expectDeniedWithheld(e, s, actionCICatalogList, map[string]any{"search": "must not be read"}, "CiCatalogResource")
+		// Every Free action is one some fine-grained token reaches since
+		// GitLab 19.7, so with the grant unjudged the server withholds none of
+		// them and GitLab answers the read the grant does not hold. What no
+		// token reaches is an Ultimate action, and the ee package asserts it.
+		expectRefusedByGitLab(e, s, actionProjectGet, map[string]any{"project_id": f.project.IDParam()}, wordsProjectRead)
 	})
 }
 
@@ -259,10 +244,9 @@ type projectGrantFixture struct {
 
 // TestFineGrained_ProjectGrant_ServesWhatItReachesAndWithholdsTheRest grants
 // project reads and work item writes on one project: a read and a write there
-// are served and run, a write the grant does not hold is withheld naming the
-// permission it lacks, a read of the user's other project goes to GitLab,
-// whose 403 naming the permission the answer carries, and what no
-// fine-grained token can reach is withheld whatever the grant holds.
+// are served and run, a write and a read the grant does not hold are withheld
+// naming the permission they lack, and a read of the user's other project goes
+// to GitLab, whose 403 naming the permission the answer carries.
 //
 // The fixture waits until the user sees the other project too, although the
 // grant does not name it: before the background job that refreshes the user's
@@ -301,7 +285,10 @@ func TestFineGrained_ProjectGrant_ServesWhatItReachesAndWithholdsTheRest(t *test
 		refused := expectRefusedByGitLab(e, s, actionIssueList, map[string]any{"project_id": f.other.IDParam()}, wordsWorkItemRead)
 		e.T.Logf("the read of the project outside the grant came back as: %s", firstLine(refused))
 
-		expectDeniedWithheld(e, s, actionBranchRuleList, map[string]any{"project_path": f.granted.Path}, "BranchRule")
+		// The read is one GitLab answers nobody anonymously, even on a public
+		// project: the server serves a read that one could reach, whatever the
+		// grant holds.
+		expectNotGranted(e, s, judgement.Calls, actionCIVariableList, here, wordsVariableRead)
 	})
 }
 
@@ -939,18 +926,21 @@ func TestFineGrainedProbes_UndeclaredMutation_IsRefusedWithTheGenericError(t *te
 	}
 }
 
-// TestFineGrainedProbes_CatalogListing_AnswersAnEmptyList measures what the
-// ci_catalog.list row rests on: CiCatalogResource declares no fine-grained
-// permission, so a fine-grained token, granted Project: Read on the
-// resource's project, reads none of the resources the classic token reads,
-// with no error. Up to GitLab 19.5 the type declared no ability either, so
-// GitLab redacted nothing and answered one null per resource (issue 1103);
-// 19.6 declares read_catalog_resource, so the listing redacts each resource
-// and answers an empty list, the other form of the same withholding. An older
-// instance, which the suite still runs against in phase A, is held to the
-// null per resource. Publishing the version needs a runner, as the catalog
+// grantReadCatalogResource is the assignable permission that grants a catalog
+// resource from GitLab 19.7 on, which defined it.
+const grantReadCatalogResource = "read_catalog_resource"
+
+// TestFineGrainedProbes_CatalogListing_FollowsTheCatalogResourceGrant measures
+// what the ci_catalog.list row rests on: a fine-grained token granted Project:
+// Read on the resource's project reads none of the resources the classic token
+// reads, with no error, and one granted Catalog Resource: Read there reads
+// the resource. Up to GitLab 19.6 CiCatalogResource declared no fine-grained
+// permission, so an older instance, which has none to grant, is held to the
+// withheld listing alone: an empty list at 19.6, where the type declares an
+// ability and GitLab redacts each resource, and one null per resource before
+// it (issue 1103). Publishing the version needs a runner, as the catalog
 // read's own scenario does.
-func TestFineGrainedProbes_CatalogListing_AnswersAnEmptyList(t *testing.T) {
+func TestFineGrainedProbes_CatalogListing_FollowsTheCatalogResourceGrant(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.NeedRunner), harness.Locks(harness.LockRunner))
 	if !e.DockerMode() {
 		e.Skipf("publishing a catalog version needs the compose-internal GitLab URL and a runner, which only the Docker stack provides")
@@ -982,5 +972,14 @@ func TestFineGrainedProbes_CatalogListing_AnswersAnEmptyList(t *testing.T) {
 	fine := fixture.ProbeGraphQL(e, token, document, variables)
 	if len(fine.Errors) > 0 || !strings.Contains(string(fine.Data["ciCatalogResources"]), want) {
 		t.Errorf("the fine-grained listing answered %s %v, want %s and no error", fine.Data["ciCatalogResources"], fine.Errors, wanted)
+	}
+	if !e.GitLabAtLeast(19, 7) {
+		return
+	}
+
+	granted := fixture.NewFineGrainedToken(e, user, withStartup(onProjects([]string{grantReadProject, grantReadCatalogResource}, project))...)
+	listed := fixture.ProbeGraphQL(e, granted, document, variables)
+	if len(listed.Errors) > 0 || !strings.Contains(string(listed.Data["ciCatalogResources"]), `"name":"`+project.Name+`"`) {
+		t.Errorf("the listing granted Catalog Resource: Read answered %s %v, want the resource and no error", listed.Data["ciCatalogResources"], listed.Errors)
 	}
 }

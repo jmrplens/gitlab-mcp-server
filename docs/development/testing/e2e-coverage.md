@@ -34,10 +34,10 @@ further down.
 
 ## Coverage
 
-| Runtime | Edition/tier        | Measured   | Catalog actions |           L1 |          L2 |          L3 | Test calls |
-| ------- | ------------------- | ---------- | --------------: | -----------: | ----------: | ----------: | ---------: |
-| `ce`    | community/free      | 2026-11-21 |             879 |  848 (96.5%) | 758 (86.2%) | 742 (84.4%) |       4483 |
-| `ee`    | enterprise/ultimate | 2026-11-21 |            1100 | 1045 (95.0%) | 955 (86.8%) | 939 (85.4%) |       5978 |
+| Runtime | Edition/tier        | Measured   | Catalog actions |           L1 |           L2 |           L3 | Test calls |
+| ------- | ------------------- | ---------- | --------------: | -----------: | -----------: | -----------: | ---------: |
+| `ce`    | community/free      | 2026-12-20 |            1156 | 1070 (92.6%) |  983 (85.0%) |  967 (83.7%) |       5834 |
+| `ee`    | enterprise/ultimate | 2026-12-20 |            1625 | 1457 (89.7%) | 1370 (84.3%) | 1353 (83.3%) |       8220 |
 
 The actions behind each level are listed by id in `docs/development/e2e-coverage.json`, under `levels.l1`, `levels.l2` and `levels.l3`.
 
@@ -45,10 +45,10 @@ The actions behind each level are listed by id in `docs/development/e2e-coverage
 
 | Runtime | Package  | Requires | Status  | GitLab    | Tier confirmed | Commit         |
 | ------- | -------- | -------- | ------- | --------- | -------------- | -------------- |
-| `ce`    | `ce`     | free     | started | 19.6.1    | no             | `ac4c6c801b9d` |
-| `ce`    | `common` | any      | started | 19.6.1    | no             | `ac4c6c801b9d` |
-| `ee`    | `common` | any      | started | 19.6.1-ee | yes            | `ac4c6c801b9d` |
-| `ee`    | `ee`     | licensed | started | 19.6.1-ee | yes            | `ac4c6c801b9d` |
+| `ce`    | `ce`     | free     | started | 19.7.0    | yes            | `2569fb1ce4de` |
+| `ce`    | `common` | any      | started | 19.7.0    | yes            | `2569fb1ce4de` |
+| `ee`    | `common` | any      | started | 19.7.0-ee | yes            | `2569fb1ce4de` |
+| `ee`    | `ee`     | licensed | started | 19.7.0-ee | yes            | `2569fb1ce4de` |
 
 A tier that is not confirmed is the fallback rather than an answer GitLab gave (from 19.6 the instance plan, before it a license, a namespace or a group), which means the catalog the share is divided by may hold actions that instance would refuse. From GitLab 19.6 an unlicensed instance answers the plan `free`, so a run recorded by the probe that reads it shows `yes` in the `ce` half there and `no` on a release before it, while a run recorded before issue 1491, on any release, shows `no`, as the commit column tells.
 
@@ -85,15 +85,15 @@ The server registers its resources, prompts, completions and subscribable kinds 
 
 | Surface      | asserted | unobserved | sweep-only | error-path-only | refused-only | preview-only | cleanup-only | unasserted | unservable | skipped | failed | absent |
 | ------------ | -------: | ---------: | ---------: | --------------: | -----------: | -----------: | -----------: | ---------: | ---------: | ------: | -----: | -----: |
-| `dynamic`    |      758 |          0 |         26 |              14 |           13 |            0 |            2 |          0 |          0 |       0 |      0 |     66 |
-| `meta`       |      821 |          0 |          5 |              12 |           14 |            0 |            0 |          0 |          0 |       0 |      0 |     27 |
-| `individual` |      759 |          0 |         23 |              12 |           13 |            0 |            2 |          0 |          4 |       0 |      0 |     66 |
+| `dynamic`    |      983 |          0 |         26 |              24 |           50 |            0 |            2 |          0 |          0 |       0 |      0 |     71 |
+| `meta`       |     1043 |          0 |          5 |              22 |           50 |            0 |            0 |          0 |          0 |       0 |      0 |     36 |
+| `individual` |      984 |          0 |         23 |              22 |           50 |            0 |            2 |          0 |          4 |       0 |      0 |     71 |
 
 What each capability surface served, which is what the `resources`, `prompts`, `completions` and `subscriptions` rows beneath are counted against (`tool_manifest` is counted per shape and capability surface, `elicitation` and `modes` per shape; none has a figure here):
 
 | Capability surface | Sessions | Shapes | Resources | Prompts | Completions | Subscribable kinds |
 | ------------------ | -------: | -----: | --------: | ------: | ----------: | -----------------: |
-| `full`             |       44 |      9 |        43 |      37 |         129 |                 26 |
+| `full`             |       49 |      9 |        43 |      37 |         129 |                 26 |
 | `minimal`          |       19 |      3 |         0 |       0 |           1 |                  0 |
 
 | Capability      | asserted | unobserved | sweep-only | error-path-only | refused-only | preview-only | cleanup-only | unasserted | unservable | skipped | failed | absent |
@@ -108,21 +108,21 @@ What each capability surface served, which is what the `resources`, `prompts`, `
 
 Called outside what any session listed, and so counted in none of the rows above:
 
-- `completions` `summarize_open_mrs issue_iid` on `full`: asserted, by `TestExcludeTools_RemovesTheActionFromEveryRequestPath`
+- `completions` `summarize_open_mrs issue_iid` on `full`: asserted, by `TestExcludeTools_RemovesTheActionFromEveryRequestPath/the_completion_for_its_argument_answers_nothing`
 
 ### ee
 
 | Surface      | asserted | unobserved | sweep-only | error-path-only | refused-only | preview-only | cleanup-only | unasserted | unservable | skipped | failed | absent |
 | ------------ | -------: | ---------: | ---------: | --------------: | -----------: | -----------: | -----------: | ---------: | ---------: | ------: | -----: | -----: |
-| `dynamic`    |      955 |          0 |         26 |              20 |           36 |            0 |            2 |          0 |          0 |       0 |      0 |     61 |
-| `meta`       |     1018 |          0 |          5 |              18 |           37 |            0 |            0 |          0 |          0 |       0 |      0 |     22 |
-| `individual` |      956 |          0 |         23 |              19 |           35 |            0 |            2 |          0 |          4 |       0 |      0 |     61 |
+| `dynamic`    |     1370 |          0 |         26 |              42 |          115 |            0 |            2 |          0 |          0 |       0 |      0 |     70 |
+| `meta`       |     1429 |          0 |          5 |              39 |          116 |            0 |            0 |          0 |          0 |       0 |      0 |     36 |
+| `individual` |     1370 |          0 |         23 |              40 |          115 |            0 |            2 |          0 |          4 |       0 |      0 |     71 |
 
 What each capability surface served, which is what the `resources`, `prompts`, `completions` and `subscriptions` rows beneath are counted against (`tool_manifest` is counted per shape and capability surface, `elicitation` and `modes` per shape; none has a figure here):
 
 | Capability surface | Sessions | Shapes | Resources | Prompts | Completions | Subscribable kinds |
 | ------------------ | -------: | -----: | --------: | ------: | ----------: | -----------------: |
-| `full`             |       53 |      9 |        43 |      37 |         129 |                 26 |
+| `full`             |       61 |      9 |        43 |      37 |         129 |                 26 |
 | `minimal`          |       19 |      3 |         0 |       0 |           1 |                  0 |
 
 | Capability      | asserted | unobserved | sweep-only | error-path-only | refused-only | preview-only | cleanup-only | unasserted | unservable | skipped | failed | absent |
@@ -137,7 +137,7 @@ What each capability surface served, which is what the `resources`, `prompts`, `
 
 Called outside what any session listed, and so counted in none of the rows above:
 
-- `completions` `summarize_open_mrs issue_iid` on `full`: asserted, by `TestExcludeTools_RemovesTheActionFromEveryRequestPath`
+- `completions` `summarize_open_mrs issue_iid` on `full`: asserted, by `TestExcludeTools_RemovesTheActionFromEveryRequestPath/the_completion_for_its_argument_answers_nothing`
 
 ## Refreshing this page
 

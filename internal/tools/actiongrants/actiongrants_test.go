@@ -169,6 +169,7 @@ var committedWithoutObject = map[string]string{
 	"group.epic_note_create":                 "toolutil.ExecGraphQLNoteMutation: the authority at the missing note",
 	"group.epic_note_update":                 "toolutil.ExecGraphQLNoteMutation: the authority at the missing note",
 	"group.epic_update":                      "epics.Update: " + workItemReadFirst,
+	"issue.work_item_convert":                "workitems.Convert: the authority at the missing work item",
 	"issue.work_item_create":                 "workitems.Create: toolutil.UnconfirmedWrite",
 	"orbit.exclude_group":                    "orbit.ExcludeGroup: the authority at the null group (read_group needed after the write)",
 	"orbit.start_trial":                      "orbit.StartTrial: the authority at the null group (read_group needed after the write)",

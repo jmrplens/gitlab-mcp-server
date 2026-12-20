@@ -35,7 +35,7 @@ Read-only actions: 0 of 5, the ones a deployment in read-only mode keeps. A toke
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
 
 | Action                                                                   | Individual                                  |
 | ------------------------------------------------------------------------ | ------------------------------------------- |
@@ -73,7 +73,7 @@ Also needs at least one of: `group_ids`; `project_ids`.
 - **Individual tool**: `gitlab_create_security_attribute`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `SecurityAttribute` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#security_attribute))
+- **Fine-grained token**: Security Attribute: Create at group; Security Attribute: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#security_attribute))
 - **Behavior**: writes, not idempotent
 
 | Parameter      | Type       | Mandatory | Description                   |
@@ -124,7 +124,7 @@ Also needs at least one of: `add_attribute_ids`; `remove_attribute_ids`.
 - **Individual tool**: `gitlab_update_security_attribute`
 - **Tier**: Ultimate
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Not reachable at this release: GitLab declares no fine-grained permission for `SecurityAttribute` in the answer, so the write commits and its answer is lost ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#security_attribute))
+- **Fine-grained token**: Security Attribute: Update at group; Security Attribute: Read at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#security_attribute))
 - **Behavior**: writes, idempotent
 
 | Parameter      | Type      | Mandatory | Description                                                |

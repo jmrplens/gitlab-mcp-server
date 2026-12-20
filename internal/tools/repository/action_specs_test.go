@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // action_specs_test.go holds the changelog actions' input schemas to the
-// semantic version GitLab requires of a release's version.
+// semantic version GitLab requires of a release's version, and the sha
+// guidance of the blob and archive actions to what their routes take.
 package repository
 
 import (
@@ -66,5 +67,55 @@ func TestActionSpecs_ChangelogVersion_IsHeldToTheSemanticVersionGitLabRequires(t
 				t.Errorf("semanticVersionPattern matches %q = %t, want %t", tc.value, got, tc.want)
 			}
 		})
+	}
+}
+
+// TestActionSpecs_SHAGuidance_NamesWhatEachRouteTakes verifies that every
+// repository action taking sha declares its own guidance for it, since none
+// of them takes only the full commit SHA the catalog's default asks for: GitLab
+// archives whatever ref the archive routes are given (lib/api/repositories.rb
+// sends params[:sha] to send_git_archive as the ref at v19.7.0-ee), and the
+// blob routes read a blob object by its id. An action without a declaration
+// would be served the default, which tells a model a branch name or a blob id
+// is wrong where it is the right value.
+func TestActionSpecs_SHAGuidance_NamesWhatEachRouteTakes(t *testing.T) {
+	want := map[string]string{
+		"archive":          "git_ref",
+		"archive_download": "git_ref",
+		"blob":             "blob_sha",
+		"raw_blob":         "blob_sha",
+	}
+	seen := map[string]bool{}
+	for _, spec := range ActionSpecs(nil) {
+		properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+		if _, takesSHA := properties["sha"]; !takesSHA {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			seen[spec.Name] = true
+			role, declared := want[spec.Name]
+			if !declared {
+				t.Fatalf("%s takes sha and this test does not say what it is", spec.Name)
+			}
+			guidance, ok := spec.ParameterGuidance["sha"]
+			if !ok {
+				t.Fatalf("%s declares no sha guidance, so it would be served the full commit SHA default", spec.Name)
+			}
+			if guidance.SemanticRole != role {
+				t.Errorf("%s sha SemanticRole = %q, want %q", spec.Name, guidance.SemanticRole, role)
+			}
+			if guidance.ValueSource == "" {
+				t.Errorf("%s sha ValueSource is empty", spec.Name)
+			}
+		})
+	}
+	var gone []string
+	for name := range want {
+		if !seen[name] {
+			gone = append(gone, name)
+		}
+	}
+	if len(gone) > 0 {
+		t.Errorf("%v no longer take sha; drop them from this test", gone)
 	}
 }

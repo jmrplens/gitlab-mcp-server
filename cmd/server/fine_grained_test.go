@@ -46,6 +46,9 @@ const withheldPrefix = "exists but is not available to a fine-grained personal a
 func individualFineGrainedShell(t *testing.T, client *gitlabclient.Client, cfg *config.ServerConfig) *serverShell {
 	t.Helper()
 	cfg.ToolSurface = config.ToolSurfaceIndividual
+	// Every action the table still denies a fine-grained token is an Ultimate
+	// one.
+	cfg.Tier, cfg.TierExplicit = edition.Ultimate, true
 	shell, err := newServerShell(t.Context(), client, cfg)
 	if err != nil {
 		t.Fatalf("newServerShell: %v", err)
@@ -252,7 +255,7 @@ func TestPrepareStdioCatalog_FineGrainedToken_AListingParkedAtStartupIsAlreadyNa
 	t.Cleanup(gitlab.Close)
 	cfg := &config.Config{
 		GitLabURL: gitlab.URL, GitLabToken: testToken, ToolSurface: config.ToolSurfaceIndividual,
-		TierExplicit: true, DisableRetries: true,
+		Tier: edition.Ultimate, TierExplicit: true, DisableRetries: true,
 	}
 	client, serverCfg, shell := newStdioStartupShell(t, cfg)
 	shell.server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {

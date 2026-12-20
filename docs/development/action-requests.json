@@ -4965,6 +4965,35 @@
       ]
     },
     {
+      "id": "admin.import_restore_github_updates",
+      "handlers": [
+        "importservice.RestoreGitHubUpdates"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/import/github/sync/restore",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "importservice.RestoreGitHubUpdates"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.knowledge_graph_namespace_disable",
       "handlers": [
         "searchadmin.DisableKGNamespace"
@@ -5537,6 +5566,35 @@
       ]
     },
     {
+      "id": "admin.offline_export_cancel",
+      "handlers": [
+        "bulkimports.OfflineExportCancel"
+      ],
+      "classic": "api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /offline_exports/:id/cancel",
+          "placeholders": {
+            "id": "id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "bulkimports.sendOffline"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "admin.offline_export_create",
       "handlers": [
         "bulkimports.OfflineExportCreate"
@@ -5607,7 +5665,7 @@
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
-            "bulkimports.OfflineExportList"
+            "bulkimports.listOffline"
           ]
         }
       ],
@@ -5634,6 +5692,32 @@
           "classic": "api",
           "sites": [
             "bulkimports.sendOffline"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "admin.offline_import_list",
+      "handlers": [
+        "bulkimports.OfflineImportList"
+      ],
+      "classic": "read_api",
+      "group_scopes": [
+        "admin_mode"
+      ],
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /offline_imports",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "bulkimports.listOffline"
           ]
         }
       ],
@@ -8717,6 +8801,75 @@
       ]
     },
     {
+      "id": "ci_catalog.bundled_component_get",
+      "handlers": [
+        "cicatalog.BundledComponentGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ci/catalog/bundled_components/component",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.getBundled"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "ci_catalog.bundled_component_list",
+      "handlers": [
+        "cicatalog.BundledComponentList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ci/catalog/bundled_components",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.getBundled"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "ci_catalog.bundled_version_get",
+      "handlers": [
+        "cicatalog.BundledVersionGet"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /ci/catalog/bundled_components/version",
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.getBundled"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "ci_catalog.get",
       "handlers": [
         "cicatalog.Get"
@@ -9579,6 +9732,32 @@
           "classic": "read_api",
           "sites": [
             "compliancepolicy.listCatalog"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "compliance_policy.store_tool_call_snapshot",
+      "handlers": [
+        "compliancepolicy.GetToolCallSnapshot"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/security/policy_store/ai_tool_call_snapshot",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "compliancepolicy.GetToolCallSnapshot"
           ]
         }
       ],
@@ -17450,6 +17629,39 @@
       ]
     },
     {
+      "id": "group.organization_artifact_central_get",
+      "handlers": [
+        "organizations.GetArtifactCentral"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query organization (ArtifactCentral.GetArtifactCentral)",
+          "root_fields": [
+            "organization"
+          ],
+          "positions": [
+            "organization",
+            "organization.artifactCentral"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "organizations.GetArtifactCentral"
+          ],
+          "sdk_methods": [
+            "ArtifactCentral.GetArtifactCentral"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "group.organization_create",
       "handlers": [
         "organizations.Create"
@@ -17513,6 +17725,33 @@
           },
           "class": "mandatory",
           "classic": "api",
+          "sites": [
+            "organizations.sendUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "group.organization_user_get",
+      "handlers": [
+        "organizations.GetUser"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "GET /organizations/:id/users/:user_id",
+          "placeholders": {
+            "id": "organization_id",
+            "user_id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "read_api",
           "sites": [
             "organizations.sendUser"
           ]
@@ -22988,6 +23227,60 @@
       "paths": [
         [
           0
+        ]
+      ]
+    },
+    {
+      "id": "issue.work_item_convert",
+      "handlers": [
+        "workitems.Convert"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query namespace (queryResolveWorkItemGID)",
+          "root_fields": [
+            "namespace"
+          ],
+          "positions": [
+            "namespace",
+            "namespace.workItem"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "epicworkitems.resolveGID"
+          ],
+          "directives": [
+            "mandatory: an epic action resolves the epic's work item ID here and then sends its own request with it, so both run on every call"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "mutation workItemConvert (mutationConvert)",
+          "root_fields": [
+            "workItemConvert"
+          ],
+          "positions": [
+            "workItemConvert",
+            "workItemConvert.workItem",
+            "workItemConvert.workItem.workItemType"
+          ],
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "workitems.Convert"
+          ],
+          "directives": [
+            "mandatory: the conversion is the action itself, sent on every call that resolved its work item"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0,
+          1
         ]
       ]
     },
@@ -33884,6 +34177,33 @@
           ],
           "sdk_methods": [
             "SecurityDependencyFirewall.EvaluatePackage"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "project.dependency_firewall_evaluate_cache",
+      "handlers": [
+        "dependencyfirewall.func literal",
+        "dependencyfirewall.EvaluateCache"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "POST /projects/:id/dependency_firewall/evaluate_cache",
+          "placeholders": {
+            "id": "project_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "dependencyfirewall.EvaluateCache"
           ]
         }
       ],
@@ -46449,6 +46769,32 @@
           ],
           "sdk_methods": [
             "Users.DeleteUserIdentity"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "user.delete_phone_number",
+      "handlers": [
+        "users.DeletePhoneNumber"
+      ],
+      "classic": "api",
+      "requests": [
+        {
+          "kind": "rest",
+          "route": "DELETE /users/:id/phone_number",
+          "placeholders": {
+            "id": "user_id"
+          },
+          "class": "mandatory",
+          "classic": "api",
+          "sites": [
+            "users.accountDelete"
           ]
         }
       ],

@@ -69,6 +69,18 @@ func (f mergeRequestFixture) params() map[string]any {
 	return map[string]any{"project_id": f.project.IDParam(), "merge_request_iid": f.mr.IID}
 }
 
+// awaitPrepared waits until GitLab has finished preparing the request. The
+// background job that prepares it records the issues its description refers
+// to, reading the description as it was when the job loaded the request, so a
+// description edited before the job ends can have its references deleted, and
+// nothing records them again.
+func (f mergeRequestFixture) awaitPrepared(e *harness.Env, s *harness.Session) {
+	e.T.Helper()
+	prepared := harness.Eventually(s, actionMergeRequestGet, f.params(), mergeRequestReadInterval, mergeRequestReadWait,
+		func(out mergerequests.Output) bool { return out.PreparedAt != "" })
+	e.T.Logf("request !%d was prepared at %s", f.mr.IID, prepared.PreparedAt)
+}
+
 // mergeRequestIIDs lists the iids of a request listing.
 func mergeRequestIIDs(listed []mergerequests.Output) []int64 {
 	ids := make([]int64, 0, len(listed))

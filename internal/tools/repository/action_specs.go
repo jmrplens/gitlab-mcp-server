@@ -47,6 +47,30 @@ func comparisonRefGuidance() map[string]toolutil.ParameterGuidance {
 	}
 }
 
+// archiveRefGuidance is the guidance of the sha both archive actions take,
+// which GitLab sends to Gitaly as the ref to archive, so a branch, a tag or
+// any commit SHA names it, unlike the full SHA the default asks for.
+func archiveRefGuidance() map[string]toolutil.ParameterGuidance {
+	return map[string]toolutil.ParameterGuidance{
+		"sha": {
+			SemanticRole:   "git_ref",
+			ValueSource:    "Branch, tag or commit SHA to archive. Omit it for the tip of the default branch.",
+			ExampleBinding: `params.sha:"main"`,
+		},
+	}
+}
+
+// blobSHAGuidance is the guidance of the sha the two blob reads take, which
+// names a blob object rather than the commit the default describes.
+func blobSHAGuidance() map[string]toolutil.ParameterGuidance {
+	return map[string]toolutil.ParameterGuidance{
+		"sha": {
+			SemanticRole: "blob_sha",
+			ValueSource:  "Blob SHA, the id of a file entry repository.tree lists. Not a commit SHA.",
+		},
+	}
+}
+
 func repositoryCompareSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	options := repositoryOptionsForAction("gitlab_repository_compare")
 	options.Usage = "Diff two refs to see what changed between them. Set params.from to the base ref and params.to to the target ref. Use for release diffs or pre-merge review."
@@ -99,11 +123,13 @@ func repositoryOptionsForAction(individualTool string) toolutil.ActionSpecOption
 		options.Usage = "Get blob metadata/content for a specific file path and ref. Use when you need one file's content or metadata after locating its path."
 		options.Aliases = []string{"get file blob", "show file content", "read repository blob"}
 		options.RelatedActions = []string{actionTree, actionRawBlob}
+		options.ParameterGuidance = blobSHAGuidance()
 		options.IndividualTool.Description = "Get a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or image data), and a content category (text/image/binary). See also: gitlab_repository_raw_blob, gitlab_repository_tree."
 	case "gitlab_repository_raw_blob":
 		options.Usage = "Fetch the raw, unparsed bytes of a blob identified by its SHA. Use when you already have the blob SHA (e.g. from the tree) and want exact file content rather than metadata."
 		options.Aliases = []string{"get raw blob by sha", "fetch blob bytes", "download blob content", "read raw blob"}
 		options.RelatedActions = []string{actionBlob, actionTree}
+		options.ParameterGuidance = blobSHAGuidance()
 		options.IndividualTool.Description = "Get the raw content of a git blob by SHA. Returns: blob SHA, byte size, decoded text content (or image data), and a content category (text/image/binary). See also: gitlab_repository_blob, gitlab_repository_tree."
 	case "gitlab_repository_contributors":
 		options.Usage = "List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase."
@@ -122,6 +148,7 @@ func repositoryOptionsForAction(individualTool string) toolutil.ActionSpecOption
 		options.Usage = "Build a downloadable archive URL (zip/tar.gz/tar.bz2/tar) for a repository ref or SHA. Use to export a snapshot of the source tree at a point in time."
 		options.Aliases = []string{"download repository as zip", "export source snapshot", "get tarball url", "archive repo at ref"}
 		options.RelatedActions = []string{actionTree, actionTagList}
+		options.ParameterGuidance = archiveRefGuidance()
 		options.IndividualTool.Description = "Build the download URL for a repository archive. Returns: the project, ref/SHA, format, the subdirectory when one was asked for, and the archive download URL (binary content is not returned). See also: gitlab_repository_tree, gitlab_tag_list."
 	case "gitlab_repository_changelog_generate":
 		options.Usage = "Render changelog notes for a version range from conventional commits without committing them. Use to preview release notes before writing them to a changelog file."
@@ -159,6 +186,7 @@ func decorateReachedRouteMeta(options *toolutil.ActionSpecOptions, individualToo
 			toolutil.SchemaEnumOverride("format", "bz2", "gz", "tar", "tar.bz2", "tar.gz", "tb2", "tbz", "tbz2", "tgz", "zip"),
 			toolutil.SchemaEnumOverride("ref_type", "heads", "tags"),
 		}
+		options.ParameterGuidance = archiveRefGuidance()
 		options.IndividualTool.Description = "Download a repository archive of a ref, optionally of one subdirectory and without some paths. Returns: the archive base64-encoded with its media type, format and size, up to 32 MiB. See also: gitlab_repository_archive, gitlab_repository_tree."
 	case "gitlab_repository_snapshot_download":
 		options.Usage = "Download a snapshot of a project's Git repository (or of its wiki's, with wiki=true) as GitLab streams it: an uncompressed tar of the repository directory, for recovering what git clone no longer can. Administrator only, returned base64-encoded up to 32 MiB."

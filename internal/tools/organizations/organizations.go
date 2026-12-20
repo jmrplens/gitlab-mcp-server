@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,6 +59,10 @@ var errOneUser = errors.New("send exactly one of user_id and username to name th
 // errNegativeUserID refuses an add whose user_id is below zero, an ID no
 // user has, before anything is sent.
 var errNegativeUserID = errors.New("user_id must be > 0 when it is sent")
+
+// errNonPositiveUserID refuses a get, update or remove whose user_id is a
+// number below one, which names no user by ID or by username.
+var errNonPositiveUserID = errors.New("user_id must be an ID above 0 or a username")
 
 // The hints a refusal carries. Each names what GitLab's own answer means
 // for the route, since most of them answer on a self-managed instance, which
@@ -355,6 +360,13 @@ func TransferUsers(ctx context.Context, client *gitlabclient.Client, input Trans
 	if len(input.UserIDs) > maxTransferredUsersPerRun {
 		return fmt.Errorf("%s: user_ids holds %d IDs, and GitLab transfers at most %d in one call", opTransferUsers, len(input.UserIDs), maxTransferredUsersPerRun)
 	}
+	// GitLab refuses the whole batch when one ID names no user, so an ID
+	// below one is refused here, by its position, before anything is sent.
+	for i, id := range input.UserIDs {
+		if id <= 0 {
+			return fmt.Errorf("%s: user_ids[%d] is %d, and every ID must be above 0", opTransferUsers, i, id)
+		}
+	}
 	path := fmt.Sprintf(organizationTransferPath, input.OrganizationID)
 	return sendVoid(ctx, client, opTransferUsers, http.MethodPost, path, &transferBody{UserIDs: input.UserIDs}, hintTransferUsers)
 }
@@ -479,8 +491,15 @@ func requireUser(ctx context.Context, op string, organizationID int64, userID to
 	if err := requireOrganization(ctx, op, organizationID); err != nil {
 		return err
 	}
-	if strings.TrimSpace(userID.String()) == "" {
+	named := strings.TrimSpace(userID.String())
+	if named == "" {
 		return toolutil.ErrRequiredString(op, paramUserID)
+	}
+	// GitLab reads a value of digits as an ID and anything else as a
+	// username, and no username starts with "-" or "+", so a value that
+	// reads as an integer below one names nobody either way.
+	if id, err := strconv.ParseInt(named, 10, 64); err == nil && id <= 0 {
+		return toolutil.WrapErrWithMessage(op, errNonPositiveUserID)
 	}
 	return nil
 }

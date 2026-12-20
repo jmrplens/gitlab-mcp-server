@@ -34,7 +34,7 @@ Read-only actions: 19 of 37, the ones a deployment in read-only mode keeps. A to
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)).
 
 | Action                                                                                     | Individual                                          |
 | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
@@ -729,10 +729,12 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Pipeline: Read at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#pipeline))
 - **Behavior**: read-only, idempotent
 
-| Parameter     | Type             | Mandatory | Description                    |
-| ------------- | ---------------- | --------- | ------------------------------ |
-| `pipeline_id` | `integer`        | yes       | Pipeline ID to retrieve        |
-| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path |
+| Parameter     | Type             | Mandatory | Description                                                                                                    |
+| ------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `pipeline_id` | `integer`        | yes       | Pipeline ID to retrieve                                                                                        |
+| `project_id`  | `string/integer` | yes       | Project ID or URL-encoded path                                                                                 |
+| `page`        | `integer`        | no        | Page number to fetch, 1-based. GitLab 19.7 and later. Leave it and per_page out to read every variable at once |
+| `per_page`    | `integer`        | no        | Variables per page, at most 100. GitLab 19.7 and later. Leave it and page out to read every variable at once   |
 
 ### `pipeline.wait`
 

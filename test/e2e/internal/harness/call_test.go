@@ -660,7 +660,7 @@ func TestClassify_FineGrainedRefusal_IsItsOwnClassOnBothPhases(t *testing.T) {
 		authority *finegrained.Authority
 		action    string
 	}{
-		{name: "phase A, an action no fine-grained token runs", authority: phaseA, action: "branch.rule_list"},
+		{name: "phase A, an action no fine-grained token runs", authority: phaseA, action: "security_finding.list"},
 		{name: "phase B, an action the grant does not reach", authority: phaseB, action: "issue.create"},
 	}
 	for _, tc := range cases {

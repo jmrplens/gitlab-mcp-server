@@ -15,7 +15,7 @@ A partir de Premium el proyecto trae también reglas y ajustes de aprobación, r
 
 `project.transfer` necesita el rol Owner en el proyecto y permiso para crear proyectos en el namespace de destino. Desde GitLab 19.4 GitLab aplica la transferencia en segundo plano (GitLab 19.0 a 19.3 lo hacen cuando está activada la feature flag `groups_and_projects_async_transfer`): responde con el proyecto donde aún está, y un worker lo mueve, comprobando allí que ningún proyecto pendiente de borrado ocupa el nombre o la ruta en el namespace de destino y que las imágenes de contenedor y los paquetes npm del proyecto permiten el traslado. GitLab 19.5 comprueba que el nombre y la ruta están libres con la propia petición, algo que 19.4 deja al worker. La acción vuelve a leer el proyecto cada 2 segundos durante un máximo de 45 segundos. GitLab informa de un traslado fallido solo con una tarea pendiente (to-do) de acción `transfer_failed` para el usuario que lo pidió, que la acción convierte en un error que cita el motivo que GitLab 19.5 y posteriores guardan en la tarea; un traslado que para entonces ni se ha completado ni ha fallado se responde con `transfer_queued` activado. Vuelve a leer el proyecto más tarde con `project.get`, busca esa tarea con `user.todo_list` y no envíes la transferencia otra vez, porque GitLab ejecuta también una segunda transferencia mientras la primera está en cola.
 
-`project.dependency_firewall_evaluate` es un experimento que GitLab 19.4 introdujo detrás de la feature flag `dependency_firewall_phase1`, desactivada por defecto, y mientras está desactivada cada proyecto de la instancia responde 404; la acción responde a ese 404 nombrando primero la flag. Con la flag activada, GitLab evalúa un paquete solo para un proyecto en el que el Dependency Firewall está activado, y responde 422 (`dependency_firewall_not_enforced`) para cualquier otro: en una instancia self-managed lo activa un administrador en Admin > Settings > Security and compliance > Dependency firewall, que ninguna API configura, y en GitLab.com lo activa un Owner en los ajustes de seguridad del grupo de nivel superior. Hasta que llegue un veredicto, trata el paquete como no evaluado y no como permitido.
+`project.dependency_firewall_evaluate` es un experimento que GitLab 19.4 introdujo detrás de la feature flag `dependency_firewall_access` (`dependency_firewall_phase1` en GitLab 19.4 y 19.5), desactivada por defecto, y mientras está desactivada cada proyecto de la instancia responde 404; la acción responde a ese 404 nombrando primero la flag. Con la flag activada, GitLab evalúa un paquete solo para un proyecto en el que el Dependency Firewall está activado, y responde 422 (`dependency_firewall_not_enforced`) para cualquier otro: en una instancia self-managed lo activa un administrador en Admin > Settings > Security and compliance > Dependency firewall, que ninguna API configura, y en GitLab.com lo activa un Owner en los ajustes de seguridad del grupo de nivel superior. Hasta que llegue un veredicto, trata el paquete como no evaluado y no como permitido. `project.dependency_firewall_evaluate_cache` evalúa en una sola llamada los paquetes que un job restauró de su caché, en GitLab 19.7 y posteriores, y necesita además la feature flag `dependency_firewall_cache_evaluation`.
 
 ## Preguntas de ejemplo
 
@@ -32,195 +32,196 @@ A partir de Premium el proyecto trae también reglas y ajustes de aprobación, r
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 175:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 176:
 
 - **Free**: 146 en una instancia autogestionada, 148 en GitLab.com
-- **Premium**: 171 en una instancia autogestionada, 173 en GitLab.com
-- **Ultimate**: 173 en una instancia autogestionada, 175 en GitLab.com
+- **Premium**: 172 en una instancia autogestionada, 174 en GitLab.com
+- **Ultimate**: 174 en una instancia autogestionada, 176 en GitLab.com
 
-Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: 72 de las 173 que sirve una instancia autogestionada, y 74 de las 175 que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven 71 de las 173 en una instancia autogestionada, y 73 de las 175 en GitLab.com.
+Acciones de solo lectura, las que conserva un despliegue en modo de solo lectura: 73 de las 174 que sirve una instancia autogestionada, y 75 de las 176 que sirve GitLab.com. A un token con `read_api` y sin `api` se le sirven 71 de las 174 en una instancia autogestionada, y 73 de las 176 en GitLab.com.
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
 
-| Acción                                                                                 | Nivel             | Individual                                       |
-| -------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
-| [`project.approval_config_change`](#projectapproval_config_change)                     | Premium           | `gitlab_project_approval_config_change`          |
-| [`project.approval_config_get`](#projectapproval_config_get)                           | Premium           | `gitlab_project_approval_config_get`             |
-| [`project.approval_rule_create`](#projectapproval_rule_create)                         | Premium           | `gitlab_project_approval_rule_create`            |
-| [`project.approval_rule_delete`](#projectapproval_rule_delete)                         | Premium           | `gitlab_project_approval_rule_delete`            |
-| [`project.approval_rule_get`](#projectapproval_rule_get)                               | Premium           | `gitlab_project_approval_rule_get`               |
-| [`project.approval_rule_list`](#projectapproval_rule_list)                             | Premium           | `gitlab_project_approval_rule_list`              |
-| [`project.approval_rule_update`](#projectapproval_rule_update)                         | Premium           | `gitlab_project_approval_rule_update`            |
-| [`project.approval_setting_get`](#projectapproval_setting_get)                         | Premium           | `gitlab_project_approval_setting_get`            |
-| [`project.approval_setting_rule_create`](#projectapproval_setting_rule_create)         | Premium           | `gitlab_project_approval_setting_rule_create`    |
-| [`project.approval_setting_rule_delete`](#projectapproval_setting_rule_delete)         | Premium           | `gitlab_project_approval_setting_rule_delete`    |
-| [`project.approval_setting_rule_update`](#projectapproval_setting_rule_update)         | Premium           | `gitlab_project_approval_setting_rule_update`    |
-| [`project.archive`](#projectarchive)                                                   | Free              | `gitlab_project_archive`                         |
-| [`project.badge_add`](#projectbadge_add)                                               | Free              | `gitlab_add_project_badge`                       |
-| [`project.badge_delete`](#projectbadge_delete)                                         | Free              | `gitlab_delete_project_badge`                    |
-| [`project.badge_edit`](#projectbadge_edit)                                             | Free              | `gitlab_edit_project_badge`                      |
-| [`project.badge_get`](#projectbadge_get)                                               | Free              | `gitlab_get_project_badge`                       |
-| [`project.badge_list`](#projectbadge_list)                                             | Free              | `gitlab_list_project_badges`                     |
-| [`project.badge_preview`](#projectbadge_preview)                                       | Free              | `gitlab_preview_project_badge`                   |
-| [`project.board_create`](#projectboard_create)                                         | Free              | `gitlab_board_create`                            |
-| [`project.board_delete`](#projectboard_delete)                                         | Free              | `gitlab_board_delete`                            |
-| [`project.board_get`](#projectboard_get)                                               | Free              | `gitlab_board_get`                               |
-| [`project.board_list`](#projectboard_list)                                             | Free              | `gitlab_board_list`                              |
-| [`project.board_list_create`](#projectboard_list_create)                               | Free              | `gitlab_board_list_create`                       |
-| [`project.board_list_delete`](#projectboard_list_delete)                               | Free              | `gitlab_board_list_delete`                       |
-| [`project.board_list_get`](#projectboard_list_get)                                     | Free              | `gitlab_board_list_get`                          |
-| [`project.board_list_list`](#projectboard_list_list)                                   | Free              | `gitlab_board_list_lists`                        |
-| [`project.board_list_update`](#projectboard_list_update)                               | Free              | `gitlab_board_list_update`                       |
-| [`project.board_update`](#projectboard_update)                                         | Free              | `gitlab_board_update`                            |
-| [`project.clear_runner_cache`](#projectclear_runner_cache)                             | Free              | `gitlab_project_clear_runner_cache`              |
-| [`project.create`](#projectcreate)                                                     | Free              | `gitlab_project_create`                          |
-| [`project.create_for_user`](#projectcreate_for_user)                                   | Free              | `gitlab_project_create_for_user`                 |
-| [`project.create_fork_relation`](#projectcreate_fork_relation)                         | Free              | `gitlab_project_create_fork_relation`            |
-| [`project.delete`](#projectdelete)                                                     | Free              | `gitlab_project_delete`                          |
-| [`project.delete_fork_relation`](#projectdelete_fork_relation)                         | Free              | `gitlab_project_delete_fork_relation`            |
-| [`project.delete_shared_group`](#projectdelete_shared_group)                           | Free              | `gitlab_project_delete_shared_group`             |
-| [`project.dependency_firewall_enablement`](#projectdependency_firewall_enablement)     | Premium           | `gitlab_project_dependency_firewall_enablement`  |
-| [`project.dependency_firewall_evaluate`](#projectdependency_firewall_evaluate)         | Premium           | `gitlab_project_dependency_firewall_evaluate`    |
-| [`project.download_avatar`](#projectdownload_avatar)                                   | Free              | `gitlab_project_download_avatar`                 |
-| [`project.export_download`](#projectexport_download)                                   | Free              | `gitlab_download_project_export`                 |
-| [`project.export_schedule`](#projectexport_schedule)                                   | Free              | `gitlab_schedule_project_export`                 |
-| [`project.export_status`](#projectexport_status)                                       | Free              | `gitlab_get_project_export_status`               |
-| [`project.fork`](#projectfork)                                                         | Free              | `gitlab_project_fork`                            |
-| [`project.get`](#projectget)                                                           | Free              | `gitlab_project_get`                             |
-| [`project.google_cloud_integration_script`](#projectgoogle_cloud_integration_script)   | Free (GitLab.com) | `gitlab_project_google_cloud_integration_script` |
-| [`project.google_cloud_runner_script`](#projectgoogle_cloud_runner_script)             | Free (GitLab.com) | `gitlab_project_google_cloud_runner_script`      |
-| [`project.hook_add`](#projecthook_add)                                                 | Free              | `gitlab_project_hook_add`                        |
-| [`project.hook_delete`](#projecthook_delete)                                           | Free              | `gitlab_project_hook_delete`                     |
-| [`project.hook_delete_custom_header`](#projecthook_delete_custom_header)               | Free              | `gitlab_project_hook_delete_custom_header`       |
-| [`project.hook_delete_url_variable`](#projecthook_delete_url_variable)                 | Free              | `gitlab_project_hook_delete_url_variable`        |
-| [`project.hook_edit`](#projecthook_edit)                                               | Free              | `gitlab_project_hook_edit`                       |
-| [`project.hook_event_list`](#projecthook_event_list)                                   | Free              | `gitlab_project_hook_event_list`                 |
-| [`project.hook_event_resend`](#projecthook_event_resend)                               | Free              | `gitlab_project_hook_event_resend`               |
-| [`project.hook_get`](#projecthook_get)                                                 | Free              | `gitlab_project_hook_get`                        |
-| [`project.hook_list`](#projecthook_list)                                               | Free              | `gitlab_project_hook_list`                       |
-| [`project.hook_set_custom_header`](#projecthook_set_custom_header)                     | Free              | `gitlab_project_hook_set_custom_header`          |
-| [`project.hook_set_url_variable`](#projecthook_set_url_variable)                       | Free              | `gitlab_project_hook_set_url_variable`           |
-| [`project.hook_test`](#projecthook_test)                                               | Free              | `gitlab_project_hook_test`                       |
-| [`project.import_from_file`](#projectimport_from_file)                                 | Free              | `gitlab_import_project_from_file`                |
-| [`project.import_from_s3`](#projectimport_from_s3)                                     | Free              | `gitlab_project_import_from_s3`                  |
-| [`project.import_from_url`](#projectimport_from_url)                                   | Free              | `gitlab_project_import_from_url`                 |
-| [`project.import_git`](#projectimport_git)                                             | Free              | `gitlab_project_import_git`                      |
-| [`project.import_status`](#projectimport_status)                                       | Free              | `gitlab_get_project_import_status`               |
-| [`project.integration_delete`](#projectintegration_delete)                             | Free              | `gitlab_delete_integration`                      |
-| [`project.integration_delete_group`](#projectintegration_delete_group)                 | Free              | `gitlab_delete_group_integration`                |
-| [`project.integration_delete_group_datadog`](#projectintegration_delete_group_datadog) | Free              | `gitlab_delete_group_datadog_integration`        |
-| [`project.integration_get`](#projectintegration_get)                                   | Free              | `gitlab_get_integration`                         |
-| [`project.integration_get_group`](#projectintegration_get_group)                       | Free              | `gitlab_get_group_integration`                   |
-| [`project.integration_get_group_datadog`](#projectintegration_get_group_datadog)       | Free              | `gitlab_get_group_datadog_integration`           |
-| [`project.integration_list`](#projectintegration_list)                                 | Free              | `gitlab_list_integrations`                       |
-| [`project.integration_list_group`](#projectintegration_list_group)                     | Free              | `gitlab_list_group_integrations`                 |
-| [`project.integration_set`](#projectintegration_set)                                   | Free              | `gitlab_set_integration`                         |
-| [`project.integration_set_group`](#projectintegration_set_group)                       | Free              | `gitlab_set_group_integration`                   |
-| [`project.integration_set_group_datadog`](#projectintegration_set_group_datadog)       | Free              | `gitlab_set_group_datadog_integration`           |
-| [`project.integration_set_jira`](#projectintegration_set_jira)                         | Free              | `gitlab_set_jira_integration`                    |
-| [`project.jira_connect_subscribe`](#projectjira_connect_subscribe)                     | Free              | `gitlab_project_jira_connect_subscribe`          |
-| [`project.label_create`](#projectlabel_create)                                         | Free              | `gitlab_label_create`                            |
-| [`project.label_delete`](#projectlabel_delete)                                         | Free              | `gitlab_label_delete`                            |
-| [`project.label_get`](#projectlabel_get)                                               | Free              | `gitlab_label_get`                               |
-| [`project.label_list`](#projectlabel_list)                                             | Free              | `gitlab_label_list`                              |
-| [`project.label_promote`](#projectlabel_promote)                                       | Free              | `gitlab_label_promote`                           |
-| [`project.label_subscribe`](#projectlabel_subscribe)                                   | Free              | `gitlab_label_subscribe`                         |
-| [`project.label_unsubscribe`](#projectlabel_unsubscribe)                               | Free              | `gitlab_label_unsubscribe`                       |
-| [`project.label_update`](#projectlabel_update)                                         | Free              | `gitlab_label_update`                            |
-| [`project.languages`](#projectlanguages)                                               | Free              | `gitlab_project_languages`                       |
-| [`project.list`](#projectlist)                                                         | Free              | `gitlab_project_list`                            |
-| [`project.list_forks`](#projectlist_forks)                                             | Free              | `gitlab_project_list_forks`                      |
-| [`project.list_groups`](#projectlist_groups)                                           | Free              | `gitlab_project_list_groups`                     |
-| [`project.list_invited_groups`](#projectlist_invited_groups)                           | Free              | `gitlab_project_list_invited_groups`             |
-| [`project.list_starrers`](#projectlist_starrers)                                       | Free              | `gitlab_project_list_starrers`                   |
-| [`project.list_user_contributed`](#projectlist_user_contributed)                       | Free              | `gitlab_project_list_user_contributed`           |
-| [`project.list_user_projects`](#projectlist_user_projects)                             | Free              | `gitlab_project_list_user_projects`              |
-| [`project.list_user_starred`](#projectlist_user_starred)                               | Free              | `gitlab_project_list_user_starred`               |
-| [`project.list_users`](#projectlist_users)                                             | Free              | `gitlab_project_list_users`                      |
-| [`project.member_add`](#projectmember_add)                                             | Free              | `gitlab_project_member_add`                      |
-| [`project.member_delete`](#projectmember_delete)                                       | Free              | `gitlab_project_member_delete`                   |
-| [`project.member_direct_list`](#projectmember_direct_list)                             | Free              | `gitlab_project_member_direct_list`              |
-| [`project.member_edit`](#projectmember_edit)                                           | Free              | `gitlab_project_member_edit`                     |
-| [`project.member_get`](#projectmember_get)                                             | Free              | `gitlab_project_member_get`                      |
-| [`project.member_import`](#projectmember_import)                                       | Free              | `gitlab_project_member_import`                   |
-| [`project.member_inherited`](#projectmember_inherited)                                 | Free              | `gitlab_project_member_get_inherited`            |
-| [`project.members`](#projectmembers)                                                   | Free              | `gitlab_project_members_list`                    |
-| [`project.milestone_burndown`](#projectmilestone_burndown)                             | Premium           | `gitlab_milestone_burndown_events`               |
-| [`project.milestone_create`](#projectmilestone_create)                                 | Free              | `gitlab_milestone_create`                        |
-| [`project.milestone_delete`](#projectmilestone_delete)                                 | Free              | `gitlab_milestone_delete`                        |
-| [`project.milestone_get`](#projectmilestone_get)                                       | Free              | `gitlab_milestone_get`                           |
-| [`project.milestone_issues`](#projectmilestone_issues)                                 | Free              | `gitlab_milestone_issues`                        |
-| [`project.milestone_list`](#projectmilestone_list)                                     | Free              | `gitlab_milestone_list`                          |
-| [`project.milestone_merge_requests`](#projectmilestone_merge_requests)                 | Free              | `gitlab_milestone_merge_requests`                |
-| [`project.milestone_promote`](#projectmilestone_promote)                               | Free              | `gitlab_milestone_promote`                       |
-| [`project.milestone_update`](#projectmilestone_update)                                 | Free              | `gitlab_milestone_update`                        |
-| [`project.mirror_add`](#projectmirror_add)                                             | Free              | `gitlab_add_project_mirror`                      |
-| [`project.mirror_delete`](#projectmirror_delete)                                       | Free              | `gitlab_delete_project_mirror`                   |
-| [`project.mirror_edit`](#projectmirror_edit)                                           | Free              | `gitlab_edit_project_mirror`                     |
-| [`project.mirror_force_push`](#projectmirror_force_push)                               | Free              | `gitlab_force_push_mirror_update`                |
-| [`project.mirror_get`](#projectmirror_get)                                             | Free              | `gitlab_get_project_mirror`                      |
-| [`project.mirror_get_public_key`](#projectmirror_get_public_key)                       | Free              | `gitlab_get_project_mirror_public_key`           |
-| [`project.mirror_list`](#projectmirror_list)                                           | Free              | `gitlab_list_project_mirrors`                    |
-| [`project.pages_access`](#projectpages_access)                                         | Free              | `gitlab_pages_access`                            |
-| [`project.pages_domain_create`](#projectpages_domain_create)                           | Free              | `gitlab_pages_domain_create`                     |
-| [`project.pages_domain_delete`](#projectpages_domain_delete)                           | Free              | `gitlab_pages_domain_delete`                     |
-| [`project.pages_domain_get`](#projectpages_domain_get)                                 | Free              | `gitlab_pages_domain_get`                        |
-| [`project.pages_domain_list`](#projectpages_domain_list)                               | Free              | `gitlab_pages_domain_list`                       |
-| [`project.pages_domain_list_all`](#projectpages_domain_list_all)                       | Free              | `gitlab_pages_domain_list_all`                   |
-| [`project.pages_domain_update`](#projectpages_domain_update)                           | Free              | `gitlab_pages_domain_update`                     |
-| [`project.pages_domain_verify`](#projectpages_domain_verify)                           | Free              | `gitlab_pages_domain_verify`                     |
-| [`project.pages_get`](#projectpages_get)                                               | Free              | `gitlab_pages_get`                               |
-| [`project.pages_unpublish`](#projectpages_unpublish)                                   | Free              | `gitlab_pages_unpublish`                         |
-| [`project.pages_update`](#projectpages_update)                                         | Free              | `gitlab_pages_update`                            |
-| [`project.pull_mirror_configure`](#projectpull_mirror_configure)                       | Premium           | `gitlab_project_pull_mirror_configure`           |
-| [`project.pull_mirror_get`](#projectpull_mirror_get)                                   | Premium           | `gitlab_project_pull_mirror_get`                 |
-| [`project.push_rule_add`](#projectpush_rule_add)                                       | Premium           | `gitlab_project_add_push_rule`                   |
-| [`project.push_rule_delete`](#projectpush_rule_delete)                                 | Premium           | `gitlab_project_delete_push_rule`                |
-| [`project.push_rule_edit`](#projectpush_rule_edit)                                     | Premium           | `gitlab_project_edit_push_rule`                  |
-| [`project.push_rule_get`](#projectpush_rule_get)                                       | Premium           | `gitlab_project_get_push_rules`                  |
-| [`project.relation_import`](#projectrelation_import)                                   | Free              | `gitlab_project_relation_import`                 |
-| [`project.relation_import_status`](#projectrelation_import_status)                     | Free              | `gitlab_project_relation_import_status`          |
-| [`project.relations_export_download`](#projectrelations_export_download)               | Free              | `gitlab_project_relations_export_download`       |
-| [`project.relations_export_schedule`](#projectrelations_export_schedule)               | Free              | `gitlab_project_relations_export_schedule`       |
-| [`project.relations_export_status`](#projectrelations_export_status)                   | Free              | `gitlab_project_relations_export_status`         |
-| [`project.repository_size_recalculate`](#projectrepository_size_recalculate)           | Free              | `gitlab_project_repository_size_recalculate`     |
-| [`project.repository_storage_get`](#projectrepository_storage_get)                     | Free              | `gitlab_project_repository_storage_get`          |
-| [`project.restore`](#projectrestore)                                                   | Free              | `gitlab_project_restore`                         |
-| [`project.secrets_manager_token_create`](#projectsecrets_manager_token_create)         | Premium           | `gitlab_project_secrets_manager_token_create`    |
-| [`project.security_settings_get`](#projectsecurity_settings_get)                       | Ultimate          | `gitlab_get_project_security_settings`           |
-| [`project.security_settings_update`](#projectsecurity_settings_update)                 | Ultimate          | `gitlab_update_project_secret_push_protection`   |
-| [`project.service_account_create`](#projectservice_account_create)                     | Free              | `gitlab_project_service_account_create`          |
-| [`project.service_account_delete`](#projectservice_account_delete)                     | Free              | `gitlab_project_service_account_delete`          |
-| [`project.service_account_get`](#projectservice_account_get)                           | Free              | `gitlab_project_service_account_get`             |
-| [`project.service_account_list`](#projectservice_account_list)                         | Free              | `gitlab_project_service_account_list`            |
-| [`project.service_account_pat_create`](#projectservice_account_pat_create)             | Free              | `gitlab_project_service_account_pat_create`      |
-| [`project.service_account_pat_list`](#projectservice_account_pat_list)                 | Free              | `gitlab_project_service_account_pat_list`        |
-| [`project.service_account_pat_revoke`](#projectservice_account_pat_revoke)             | Free              | `gitlab_project_service_account_pat_revoke`      |
-| [`project.service_account_pat_rotate`](#projectservice_account_pat_rotate)             | Free              | `gitlab_project_service_account_pat_rotate`      |
-| [`project.service_account_update`](#projectservice_account_update)                     | Free              | `gitlab_project_service_account_update`          |
-| [`project.share_location_list`](#projectshare_location_list)                           | Free              | `gitlab_project_share_location_list`             |
-| [`project.share_with_group`](#projectshare_with_group)                                 | Free              | `gitlab_project_share_with_group`                |
-| [`project.star`](#projectstar)                                                         | Free              | `gitlab_project_star`                            |
-| [`project.start_housekeeping`](#projectstart_housekeeping)                             | Free              | `gitlab_project_start_housekeeping`              |
-| [`project.start_mirroring`](#projectstart_mirroring)                                   | Premium           | `gitlab_project_start_mirroring`                 |
-| [`project.statistics_get`](#projectstatistics_get)                                     | Free              | `gitlab_get_project_statistics`                  |
-| [`project.target_branch_rule_create`](#projecttarget_branch_rule_create)               | Premium           | `gitlab_project_create_target_branch_rule`       |
-| [`project.target_branch_rule_delete`](#projecttarget_branch_rule_delete)               | Premium           | `gitlab_project_delete_target_branch_rule`       |
-| [`project.target_branch_rule_list`](#projecttarget_branch_rule_list)                   | Premium           | `gitlab_project_list_target_branch_rules`        |
-| [`project.transfer`](#projecttransfer)                                                 | Free              | `gitlab_project_transfer`                        |
-| [`project.transfer_location_list`](#projecttransfer_location_list)                     | Free              | `gitlab_project_transfer_location_list`          |
-| [`project.unarchive`](#projectunarchive)                                               | Free              | `gitlab_project_unarchive`                       |
-| [`project.unstar`](#projectunstar)                                                     | Free              | `gitlab_project_unstar`                          |
-| [`project.update`](#projectupdate)                                                     | Free              | `gitlab_project_update`                          |
-| [`project.upload`](#projectupload)                                                     | Free              | `gitlab_project_upload`                          |
-| [`project.upload_avatar`](#projectupload_avatar)                                       | Free              | `gitlab_project_upload_avatar`                   |
-| [`project.upload_delete`](#projectupload_delete)                                       | Free              | `gitlab_project_upload_delete`                   |
-| [`project.upload_delete_by_secret`](#projectupload_delete_by_secret)                   | Free              | `gitlab_project_upload_delete_by_secret`         |
-| [`project.upload_download`](#projectupload_download)                                   | Free              | `gitlab_project_upload_download`                 |
-| [`project.upload_download_by_secret`](#projectupload_download_by_secret)               | Free              | `gitlab_project_upload_download_by_secret`       |
-| [`project.upload_list`](#projectupload_list)                                           | Free              | `gitlab_project_upload_list`                     |
+| Acción                                                                                     | Nivel             | Individual                                          |
+| ------------------------------------------------------------------------------------------ | ----------------- | --------------------------------------------------- |
+| [`project.approval_config_change`](#projectapproval_config_change)                         | Premium           | `gitlab_project_approval_config_change`             |
+| [`project.approval_config_get`](#projectapproval_config_get)                               | Premium           | `gitlab_project_approval_config_get`                |
+| [`project.approval_rule_create`](#projectapproval_rule_create)                             | Premium           | `gitlab_project_approval_rule_create`               |
+| [`project.approval_rule_delete`](#projectapproval_rule_delete)                             | Premium           | `gitlab_project_approval_rule_delete`               |
+| [`project.approval_rule_get`](#projectapproval_rule_get)                                   | Premium           | `gitlab_project_approval_rule_get`                  |
+| [`project.approval_rule_list`](#projectapproval_rule_list)                                 | Premium           | `gitlab_project_approval_rule_list`                 |
+| [`project.approval_rule_update`](#projectapproval_rule_update)                             | Premium           | `gitlab_project_approval_rule_update`               |
+| [`project.approval_setting_get`](#projectapproval_setting_get)                             | Premium           | `gitlab_project_approval_setting_get`               |
+| [`project.approval_setting_rule_create`](#projectapproval_setting_rule_create)             | Premium           | `gitlab_project_approval_setting_rule_create`       |
+| [`project.approval_setting_rule_delete`](#projectapproval_setting_rule_delete)             | Premium           | `gitlab_project_approval_setting_rule_delete`       |
+| [`project.approval_setting_rule_update`](#projectapproval_setting_rule_update)             | Premium           | `gitlab_project_approval_setting_rule_update`       |
+| [`project.archive`](#projectarchive)                                                       | Free              | `gitlab_project_archive`                            |
+| [`project.badge_add`](#projectbadge_add)                                                   | Free              | `gitlab_add_project_badge`                          |
+| [`project.badge_delete`](#projectbadge_delete)                                             | Free              | `gitlab_delete_project_badge`                       |
+| [`project.badge_edit`](#projectbadge_edit)                                                 | Free              | `gitlab_edit_project_badge`                         |
+| [`project.badge_get`](#projectbadge_get)                                                   | Free              | `gitlab_get_project_badge`                          |
+| [`project.badge_list`](#projectbadge_list)                                                 | Free              | `gitlab_list_project_badges`                        |
+| [`project.badge_preview`](#projectbadge_preview)                                           | Free              | `gitlab_preview_project_badge`                      |
+| [`project.board_create`](#projectboard_create)                                             | Free              | `gitlab_board_create`                               |
+| [`project.board_delete`](#projectboard_delete)                                             | Free              | `gitlab_board_delete`                               |
+| [`project.board_get`](#projectboard_get)                                                   | Free              | `gitlab_board_get`                                  |
+| [`project.board_list`](#projectboard_list)                                                 | Free              | `gitlab_board_list`                                 |
+| [`project.board_list_create`](#projectboard_list_create)                                   | Free              | `gitlab_board_list_create`                          |
+| [`project.board_list_delete`](#projectboard_list_delete)                                   | Free              | `gitlab_board_list_delete`                          |
+| [`project.board_list_get`](#projectboard_list_get)                                         | Free              | `gitlab_board_list_get`                             |
+| [`project.board_list_list`](#projectboard_list_list)                                       | Free              | `gitlab_board_list_lists`                           |
+| [`project.board_list_update`](#projectboard_list_update)                                   | Free              | `gitlab_board_list_update`                          |
+| [`project.board_update`](#projectboard_update)                                             | Free              | `gitlab_board_update`                               |
+| [`project.clear_runner_cache`](#projectclear_runner_cache)                                 | Free              | `gitlab_project_clear_runner_cache`                 |
+| [`project.create`](#projectcreate)                                                         | Free              | `gitlab_project_create`                             |
+| [`project.create_for_user`](#projectcreate_for_user)                                       | Free              | `gitlab_project_create_for_user`                    |
+| [`project.create_fork_relation`](#projectcreate_fork_relation)                             | Free              | `gitlab_project_create_fork_relation`               |
+| [`project.delete`](#projectdelete)                                                         | Free              | `gitlab_project_delete`                             |
+| [`project.delete_fork_relation`](#projectdelete_fork_relation)                             | Free              | `gitlab_project_delete_fork_relation`               |
+| [`project.delete_shared_group`](#projectdelete_shared_group)                               | Free              | `gitlab_project_delete_shared_group`                |
+| [`project.dependency_firewall_enablement`](#projectdependency_firewall_enablement)         | Premium           | `gitlab_project_dependency_firewall_enablement`     |
+| [`project.dependency_firewall_evaluate`](#projectdependency_firewall_evaluate)             | Premium           | `gitlab_project_dependency_firewall_evaluate`       |
+| [`project.dependency_firewall_evaluate_cache`](#projectdependency_firewall_evaluate_cache) | Premium           | `gitlab_project_dependency_firewall_evaluate_cache` |
+| [`project.download_avatar`](#projectdownload_avatar)                                       | Free              | `gitlab_project_download_avatar`                    |
+| [`project.export_download`](#projectexport_download)                                       | Free              | `gitlab_download_project_export`                    |
+| [`project.export_schedule`](#projectexport_schedule)                                       | Free              | `gitlab_schedule_project_export`                    |
+| [`project.export_status`](#projectexport_status)                                           | Free              | `gitlab_get_project_export_status`                  |
+| [`project.fork`](#projectfork)                                                             | Free              | `gitlab_project_fork`                               |
+| [`project.get`](#projectget)                                                               | Free              | `gitlab_project_get`                                |
+| [`project.google_cloud_integration_script`](#projectgoogle_cloud_integration_script)       | Free (GitLab.com) | `gitlab_project_google_cloud_integration_script`    |
+| [`project.google_cloud_runner_script`](#projectgoogle_cloud_runner_script)                 | Free (GitLab.com) | `gitlab_project_google_cloud_runner_script`         |
+| [`project.hook_add`](#projecthook_add)                                                     | Free              | `gitlab_project_hook_add`                           |
+| [`project.hook_delete`](#projecthook_delete)                                               | Free              | `gitlab_project_hook_delete`                        |
+| [`project.hook_delete_custom_header`](#projecthook_delete_custom_header)                   | Free              | `gitlab_project_hook_delete_custom_header`          |
+| [`project.hook_delete_url_variable`](#projecthook_delete_url_variable)                     | Free              | `gitlab_project_hook_delete_url_variable`           |
+| [`project.hook_edit`](#projecthook_edit)                                                   | Free              | `gitlab_project_hook_edit`                          |
+| [`project.hook_event_list`](#projecthook_event_list)                                       | Free              | `gitlab_project_hook_event_list`                    |
+| [`project.hook_event_resend`](#projecthook_event_resend)                                   | Free              | `gitlab_project_hook_event_resend`                  |
+| [`project.hook_get`](#projecthook_get)                                                     | Free              | `gitlab_project_hook_get`                           |
+| [`project.hook_list`](#projecthook_list)                                                   | Free              | `gitlab_project_hook_list`                          |
+| [`project.hook_set_custom_header`](#projecthook_set_custom_header)                         | Free              | `gitlab_project_hook_set_custom_header`             |
+| [`project.hook_set_url_variable`](#projecthook_set_url_variable)                           | Free              | `gitlab_project_hook_set_url_variable`              |
+| [`project.hook_test`](#projecthook_test)                                                   | Free              | `gitlab_project_hook_test`                          |
+| [`project.import_from_file`](#projectimport_from_file)                                     | Free              | `gitlab_import_project_from_file`                   |
+| [`project.import_from_s3`](#projectimport_from_s3)                                         | Free              | `gitlab_project_import_from_s3`                     |
+| [`project.import_from_url`](#projectimport_from_url)                                       | Free              | `gitlab_project_import_from_url`                    |
+| [`project.import_git`](#projectimport_git)                                                 | Free              | `gitlab_project_import_git`                         |
+| [`project.import_status`](#projectimport_status)                                           | Free              | `gitlab_get_project_import_status`                  |
+| [`project.integration_delete`](#projectintegration_delete)                                 | Free              | `gitlab_delete_integration`                         |
+| [`project.integration_delete_group`](#projectintegration_delete_group)                     | Free              | `gitlab_delete_group_integration`                   |
+| [`project.integration_delete_group_datadog`](#projectintegration_delete_group_datadog)     | Free              | `gitlab_delete_group_datadog_integration`           |
+| [`project.integration_get`](#projectintegration_get)                                       | Free              | `gitlab_get_integration`                            |
+| [`project.integration_get_group`](#projectintegration_get_group)                           | Free              | `gitlab_get_group_integration`                      |
+| [`project.integration_get_group_datadog`](#projectintegration_get_group_datadog)           | Free              | `gitlab_get_group_datadog_integration`              |
+| [`project.integration_list`](#projectintegration_list)                                     | Free              | `gitlab_list_integrations`                          |
+| [`project.integration_list_group`](#projectintegration_list_group)                         | Free              | `gitlab_list_group_integrations`                    |
+| [`project.integration_set`](#projectintegration_set)                                       | Free              | `gitlab_set_integration`                            |
+| [`project.integration_set_group`](#projectintegration_set_group)                           | Free              | `gitlab_set_group_integration`                      |
+| [`project.integration_set_group_datadog`](#projectintegration_set_group_datadog)           | Free              | `gitlab_set_group_datadog_integration`              |
+| [`project.integration_set_jira`](#projectintegration_set_jira)                             | Free              | `gitlab_set_jira_integration`                       |
+| [`project.jira_connect_subscribe`](#projectjira_connect_subscribe)                         | Free              | `gitlab_project_jira_connect_subscribe`             |
+| [`project.label_create`](#projectlabel_create)                                             | Free              | `gitlab_label_create`                               |
+| [`project.label_delete`](#projectlabel_delete)                                             | Free              | `gitlab_label_delete`                               |
+| [`project.label_get`](#projectlabel_get)                                                   | Free              | `gitlab_label_get`                                  |
+| [`project.label_list`](#projectlabel_list)                                                 | Free              | `gitlab_label_list`                                 |
+| [`project.label_promote`](#projectlabel_promote)                                           | Free              | `gitlab_label_promote`                              |
+| [`project.label_subscribe`](#projectlabel_subscribe)                                       | Free              | `gitlab_label_subscribe`                            |
+| [`project.label_unsubscribe`](#projectlabel_unsubscribe)                                   | Free              | `gitlab_label_unsubscribe`                          |
+| [`project.label_update`](#projectlabel_update)                                             | Free              | `gitlab_label_update`                               |
+| [`project.languages`](#projectlanguages)                                                   | Free              | `gitlab_project_languages`                          |
+| [`project.list`](#projectlist)                                                             | Free              | `gitlab_project_list`                               |
+| [`project.list_forks`](#projectlist_forks)                                                 | Free              | `gitlab_project_list_forks`                         |
+| [`project.list_groups`](#projectlist_groups)                                               | Free              | `gitlab_project_list_groups`                        |
+| [`project.list_invited_groups`](#projectlist_invited_groups)                               | Free              | `gitlab_project_list_invited_groups`                |
+| [`project.list_starrers`](#projectlist_starrers)                                           | Free              | `gitlab_project_list_starrers`                      |
+| [`project.list_user_contributed`](#projectlist_user_contributed)                           | Free              | `gitlab_project_list_user_contributed`              |
+| [`project.list_user_projects`](#projectlist_user_projects)                                 | Free              | `gitlab_project_list_user_projects`                 |
+| [`project.list_user_starred`](#projectlist_user_starred)                                   | Free              | `gitlab_project_list_user_starred`                  |
+| [`project.list_users`](#projectlist_users)                                                 | Free              | `gitlab_project_list_users`                         |
+| [`project.member_add`](#projectmember_add)                                                 | Free              | `gitlab_project_member_add`                         |
+| [`project.member_delete`](#projectmember_delete)                                           | Free              | `gitlab_project_member_delete`                      |
+| [`project.member_direct_list`](#projectmember_direct_list)                                 | Free              | `gitlab_project_member_direct_list`                 |
+| [`project.member_edit`](#projectmember_edit)                                               | Free              | `gitlab_project_member_edit`                        |
+| [`project.member_get`](#projectmember_get)                                                 | Free              | `gitlab_project_member_get`                         |
+| [`project.member_import`](#projectmember_import)                                           | Free              | `gitlab_project_member_import`                      |
+| [`project.member_inherited`](#projectmember_inherited)                                     | Free              | `gitlab_project_member_get_inherited`               |
+| [`project.members`](#projectmembers)                                                       | Free              | `gitlab_project_members_list`                       |
+| [`project.milestone_burndown`](#projectmilestone_burndown)                                 | Premium           | `gitlab_milestone_burndown_events`                  |
+| [`project.milestone_create`](#projectmilestone_create)                                     | Free              | `gitlab_milestone_create`                           |
+| [`project.milestone_delete`](#projectmilestone_delete)                                     | Free              | `gitlab_milestone_delete`                           |
+| [`project.milestone_get`](#projectmilestone_get)                                           | Free              | `gitlab_milestone_get`                              |
+| [`project.milestone_issues`](#projectmilestone_issues)                                     | Free              | `gitlab_milestone_issues`                           |
+| [`project.milestone_list`](#projectmilestone_list)                                         | Free              | `gitlab_milestone_list`                             |
+| [`project.milestone_merge_requests`](#projectmilestone_merge_requests)                     | Free              | `gitlab_milestone_merge_requests`                   |
+| [`project.milestone_promote`](#projectmilestone_promote)                                   | Free              | `gitlab_milestone_promote`                          |
+| [`project.milestone_update`](#projectmilestone_update)                                     | Free              | `gitlab_milestone_update`                           |
+| [`project.mirror_add`](#projectmirror_add)                                                 | Free              | `gitlab_add_project_mirror`                         |
+| [`project.mirror_delete`](#projectmirror_delete)                                           | Free              | `gitlab_delete_project_mirror`                      |
+| [`project.mirror_edit`](#projectmirror_edit)                                               | Free              | `gitlab_edit_project_mirror`                        |
+| [`project.mirror_force_push`](#projectmirror_force_push)                                   | Free              | `gitlab_force_push_mirror_update`                   |
+| [`project.mirror_get`](#projectmirror_get)                                                 | Free              | `gitlab_get_project_mirror`                         |
+| [`project.mirror_get_public_key`](#projectmirror_get_public_key)                           | Free              | `gitlab_get_project_mirror_public_key`              |
+| [`project.mirror_list`](#projectmirror_list)                                               | Free              | `gitlab_list_project_mirrors`                       |
+| [`project.pages_access`](#projectpages_access)                                             | Free              | `gitlab_pages_access`                               |
+| [`project.pages_domain_create`](#projectpages_domain_create)                               | Free              | `gitlab_pages_domain_create`                        |
+| [`project.pages_domain_delete`](#projectpages_domain_delete)                               | Free              | `gitlab_pages_domain_delete`                        |
+| [`project.pages_domain_get`](#projectpages_domain_get)                                     | Free              | `gitlab_pages_domain_get`                           |
+| [`project.pages_domain_list`](#projectpages_domain_list)                                   | Free              | `gitlab_pages_domain_list`                          |
+| [`project.pages_domain_list_all`](#projectpages_domain_list_all)                           | Free              | `gitlab_pages_domain_list_all`                      |
+| [`project.pages_domain_update`](#projectpages_domain_update)                               | Free              | `gitlab_pages_domain_update`                        |
+| [`project.pages_domain_verify`](#projectpages_domain_verify)                               | Free              | `gitlab_pages_domain_verify`                        |
+| [`project.pages_get`](#projectpages_get)                                                   | Free              | `gitlab_pages_get`                                  |
+| [`project.pages_unpublish`](#projectpages_unpublish)                                       | Free              | `gitlab_pages_unpublish`                            |
+| [`project.pages_update`](#projectpages_update)                                             | Free              | `gitlab_pages_update`                               |
+| [`project.pull_mirror_configure`](#projectpull_mirror_configure)                           | Premium           | `gitlab_project_pull_mirror_configure`              |
+| [`project.pull_mirror_get`](#projectpull_mirror_get)                                       | Premium           | `gitlab_project_pull_mirror_get`                    |
+| [`project.push_rule_add`](#projectpush_rule_add)                                           | Premium           | `gitlab_project_add_push_rule`                      |
+| [`project.push_rule_delete`](#projectpush_rule_delete)                                     | Premium           | `gitlab_project_delete_push_rule`                   |
+| [`project.push_rule_edit`](#projectpush_rule_edit)                                         | Premium           | `gitlab_project_edit_push_rule`                     |
+| [`project.push_rule_get`](#projectpush_rule_get)                                           | Premium           | `gitlab_project_get_push_rules`                     |
+| [`project.relation_import`](#projectrelation_import)                                       | Free              | `gitlab_project_relation_import`                    |
+| [`project.relation_import_status`](#projectrelation_import_status)                         | Free              | `gitlab_project_relation_import_status`             |
+| [`project.relations_export_download`](#projectrelations_export_download)                   | Free              | `gitlab_project_relations_export_download`          |
+| [`project.relations_export_schedule`](#projectrelations_export_schedule)                   | Free              | `gitlab_project_relations_export_schedule`          |
+| [`project.relations_export_status`](#projectrelations_export_status)                       | Free              | `gitlab_project_relations_export_status`            |
+| [`project.repository_size_recalculate`](#projectrepository_size_recalculate)               | Free              | `gitlab_project_repository_size_recalculate`        |
+| [`project.repository_storage_get`](#projectrepository_storage_get)                         | Free              | `gitlab_project_repository_storage_get`             |
+| [`project.restore`](#projectrestore)                                                       | Free              | `gitlab_project_restore`                            |
+| [`project.secrets_manager_token_create`](#projectsecrets_manager_token_create)             | Premium           | `gitlab_project_secrets_manager_token_create`       |
+| [`project.security_settings_get`](#projectsecurity_settings_get)                           | Ultimate          | `gitlab_get_project_security_settings`              |
+| [`project.security_settings_update`](#projectsecurity_settings_update)                     | Ultimate          | `gitlab_update_project_secret_push_protection`      |
+| [`project.service_account_create`](#projectservice_account_create)                         | Free              | `gitlab_project_service_account_create`             |
+| [`project.service_account_delete`](#projectservice_account_delete)                         | Free              | `gitlab_project_service_account_delete`             |
+| [`project.service_account_get`](#projectservice_account_get)                               | Free              | `gitlab_project_service_account_get`                |
+| [`project.service_account_list`](#projectservice_account_list)                             | Free              | `gitlab_project_service_account_list`               |
+| [`project.service_account_pat_create`](#projectservice_account_pat_create)                 | Free              | `gitlab_project_service_account_pat_create`         |
+| [`project.service_account_pat_list`](#projectservice_account_pat_list)                     | Free              | `gitlab_project_service_account_pat_list`           |
+| [`project.service_account_pat_revoke`](#projectservice_account_pat_revoke)                 | Free              | `gitlab_project_service_account_pat_revoke`         |
+| [`project.service_account_pat_rotate`](#projectservice_account_pat_rotate)                 | Free              | `gitlab_project_service_account_pat_rotate`         |
+| [`project.service_account_update`](#projectservice_account_update)                         | Free              | `gitlab_project_service_account_update`             |
+| [`project.share_location_list`](#projectshare_location_list)                               | Free              | `gitlab_project_share_location_list`                |
+| [`project.share_with_group`](#projectshare_with_group)                                     | Free              | `gitlab_project_share_with_group`                   |
+| [`project.star`](#projectstar)                                                             | Free              | `gitlab_project_star`                               |
+| [`project.start_housekeeping`](#projectstart_housekeeping)                                 | Free              | `gitlab_project_start_housekeeping`                 |
+| [`project.start_mirroring`](#projectstart_mirroring)                                       | Premium           | `gitlab_project_start_mirroring`                    |
+| [`project.statistics_get`](#projectstatistics_get)                                         | Free              | `gitlab_get_project_statistics`                     |
+| [`project.target_branch_rule_create`](#projecttarget_branch_rule_create)                   | Premium           | `gitlab_project_create_target_branch_rule`          |
+| [`project.target_branch_rule_delete`](#projecttarget_branch_rule_delete)                   | Premium           | `gitlab_project_delete_target_branch_rule`          |
+| [`project.target_branch_rule_list`](#projecttarget_branch_rule_list)                       | Premium           | `gitlab_project_list_target_branch_rules`           |
+| [`project.transfer`](#projecttransfer)                                                     | Free              | `gitlab_project_transfer`                           |
+| [`project.transfer_location_list`](#projecttransfer_location_list)                         | Free              | `gitlab_project_transfer_location_list`             |
+| [`project.unarchive`](#projectunarchive)                                                   | Free              | `gitlab_project_unarchive`                          |
+| [`project.unstar`](#projectunstar)                                                         | Free              | `gitlab_project_unstar`                             |
+| [`project.update`](#projectupdate)                                                         | Free              | `gitlab_project_update`                             |
+| [`project.upload`](#projectupload)                                                         | Free              | `gitlab_project_upload`                             |
+| [`project.upload_avatar`](#projectupload_avatar)                                           | Free              | `gitlab_project_upload_avatar`                      |
+| [`project.upload_delete`](#projectupload_delete)                                           | Free              | `gitlab_project_upload_delete`                      |
+| [`project.upload_delete_by_secret`](#projectupload_delete_by_secret)                       | Free              | `gitlab_project_upload_delete_by_secret`            |
+| [`project.upload_download`](#projectupload_download)                                       | Free              | `gitlab_project_upload_download`                    |
+| [`project.upload_download_by_secret`](#projectupload_download_by_secret)                   | Free              | `gitlab_project_upload_download_by_secret`          |
+| [`project.upload_list`](#projectupload_list)                                               | Free              | `gitlab_project_upload_list`                        |
 
 ### `project.approval_config_change`
 
@@ -1059,6 +1060,22 @@ Además necesita al menos uno de estos: `name`; `path`.
 | `project_id` | `string/integer`                                                                                          | sí        | Project ID or URL-encoded path                                                                                                                                          |
 | `version`    | `string`                                                                                                  | sí        | Package version, maximum 255 characters                                                                                                                                 |
 
+### `project.dependency_firewall_evaluate_cache`
+
+> Evaluate up to 1000 package coordinates against a project's Dependency Firewall policies (Premium, experimental). Returns: the strictest outcome, how many packages were evaluated and each one a policy warned about or blocked. See also: [`project.dependency_firewall_evaluate`](#projectdependency_firewall_evaluate).
+
+- **Meta-herramienta**: `gitlab_project`, acción `dependency_firewall_evaluate_cache`
+- **Herramienta individual**: `gitlab_project_dependency_firewall_evaluate_cache`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`
+- **Token de grano fino**: Dependency Firewall Evaluation: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                       |
+| ------------ | ---------------- | --------- | ----------------------------------------------------------------- |
+| `packages`   | `object[]`       | sí        | The packages found in the restored cache, 1 to 1000 distinct ones |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                    |
+
 ### `project.download_avatar`
 
 > Download a project's avatar. Returns: the avatar image content. See also: [`project.upload_avatar`](#projectupload_avatar), [`project.get`](#projectget).
@@ -1751,11 +1768,11 @@ Además necesita al menos uno de estos: `name`; `path`.
 - **Token de grano fino**: Integration: Update en proyecto o grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                                                                                                                                                                                   |
-| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                                                |
-| `slug`       | `string`         | sí        | Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields                                                                                                                                  |
-| `config`     | `object`         | no        | Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password |
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `slug`       | `string`         | sí        | Integration slug to configure (e.g. slack, harbor, jenkins, google-play). See doc/api/integrations.md for the full list and each integration's config fields                                                                                                                                                                                                                                                                                                                                        |
+| `config`     | `object`         | no        | Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables |
 
 ### `project.integration_set_group`
 
@@ -1774,11 +1791,11 @@ Además necesita al menos uno de estos: `name`; `path`.
 - **Token de grano fino**: Integration: Update en proyecto o grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, destructiva (necesita confirmación), no idempotente
 
-| Parámetro  | Tipo             | Requerido | Descripción                                                                                                                                             |
-| ---------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                                                            |
-| `slug`     | `string`         | sí        | Integration slug to configure (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list and each integration's config fields |
-| `config`   | `object`         | no        | Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body)                   |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                                                                             |
+| `slug`     | `string`         | sí        | Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields                                                                                      |
+| `config`   | `object`         | no        | Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables |
 
 ### `project.integration_set_group_datadog`
 
@@ -2948,12 +2965,12 @@ Además necesita al menos uno de estos: `user_id`; `username`.
 - **Token de grano fino**: Page: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#project))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                     | Tipo             | Requerido | Descripción                                                                                       |
-| ----------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------- |
-| `project_id`                  | `string/integer` | sí        | Project ID or URL-encoded path                                                                    |
-| `pages_https_only`            | `boolean`        | no        | Enforce HTTPS for Pages                                                                           |
-| `pages_primary_domain`        | `string`         | no        | Primary domain for Pages. Pass an empty string to remove it. Omit the field to leave it untouched |
-| `pages_unique_domain_enabled` | `boolean`        | no        | Enable unique domain for Pages                                                                    |
+| Parámetro                     | Tipo             | Requerido | Descripción                                                                                                                                                                                                                          |
+| ----------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `project_id`                  | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                                                                                       |
+| `pages_https_only`            | `boolean`        | no        | Enforce HTTPS for Pages                                                                                                                                                                                                              |
+| `pages_primary_domain`        | `string`         | no        | Primary domain for Pages, as the URL of one of the project's Pages domains, scheme included, such as [`https://docs.example.com`](https://docs.example.com). Pass an empty string to remove it. Omit the field to leave it untouched |
+| `pages_unique_domain_enabled` | `boolean`        | no        | Enable unique domain for Pages                                                                                                                                                                                                       |
 
 ### `project.pull_mirror_configure`
 

@@ -16,6 +16,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/hashicorp/go-retryablehttp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
@@ -234,6 +237,10 @@ func TestOrganization_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme", Avatar: &AvatarInput{ContentBase64: "aGVsbG8="}})
 			return err
 		}, want: "avatar.filename"},
+		{name: "create with an avatar that is not base64", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme", Avatar: &AvatarInput{Filename: "logo.png", ContentBase64: "!!!"}})
+			return err
+		}, want: "invalid base64 content"},
 		{name: "delete without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
 			return Delete(ctx, c, OrganizationInput{})
 		}, want: paramOrganizationID},
@@ -241,16 +248,29 @@ func TestOrganization_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := Restore(ctx, c, OrganizationInput{})
 			return err
 		}, want: paramOrganizationID},
+		{name: "transfer without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
+			return TransferUsers(ctx, c, TransferUsersInput{UserIDs: []int64{7}})
+		}, want: paramOrganizationID},
 		{name: "transfer without users", call: func(ctx context.Context, c *gitlab.Client) error {
 			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 1})
 		}, want: "user_ids"},
 		{name: "transfer of too many users", call: func(ctx context.Context, c *gitlab.Client) error {
 			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 1, UserIDs: tooMany})
 		}, want: "at most 50"},
+		{name: "transfer of a zero ID", call: func(ctx context.Context, c *gitlab.Client) error {
+			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 1, UserIDs: []int64{7, 0}})
+		}, want: "user_ids[1] is 0"},
+		{name: "transfer of a negative ID", call: func(ctx context.Context, c *gitlab.Client) error {
+			return TransferUsers(ctx, c, TransferUsersInput{OrganizationID: 1, UserIDs: []int64{-3}})
+		}, want: "user_ids[0] is -3"},
 		{name: "list without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListUsers(ctx, c, UserListInput{})
 			return err
 		}, want: paramOrganizationID},
+		{name: "list with a page_token that carries a credential", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 1, PageToken: "https://gitlab.example/api/v4/organizations/1/users?cursor=abc&private_token=secret"})
+			return err
+		}, want: "page_token carries private_token"},
 		{name: "add without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := AddUser(ctx, c, UserAddInput{Username: "jdoe"})
 			return err
@@ -286,6 +306,17 @@ func TestOrganization_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "remove without a user", call: func(ctx context.Context, c *gitlab.Client) error {
 			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1})
 		}, want: paramUserID},
+		{name: "get of user ID zero", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1, UserID: "0"})
+			return err
+		}, want: "an ID above 0 or a username"},
+		{name: "update of a negative user ID", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "-7", AccessLevel: "owner"})
+			return err
+		}, want: "an ID above 0 or a username"},
+		{name: "remove of a negative user ID with spaces", call: func(ctx context.Context, c *gitlab.Client) error {
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: " -1 "})
+		}, want: "an ID above 0 or a username"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -473,5 +504,64 @@ func TestOrganization_EndedContext_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 	if err := Delete(ctx, nil, OrganizationInput{OrganizationID: 1}); !errors.Is(err, context.Canceled) {
 		t.Errorf("delete error = %v, want context.Canceled", err)
+	}
+}
+
+// TestOrganization_RequestNotBuilt_ReturnsTheErrorAndSendsNothing holds
+// every way a handler builds its request (the JSON create, the multipart
+// create, the restore, a user read and a request whose answer is not read)
+// to the error client-go reports when it cannot build one. Each path is
+// formatted from integers or an escaped segment and each body is a plain
+// struct, so no input makes the build fail; a default request option of the
+// client can, since client-go applies those to every request it builds and
+// stops at the first that refuses.
+func TestOrganization_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	tests := []struct {
+		name       string
+		call       func(context.Context, *gitlab.Client) error
+		wantMethod string
+		wantPath   string
+	}{
+		{name: "create", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme"})
+			return err
+		}, wantMethod: http.MethodPost, wantPath: "/api/v4/organizations"},
+		{name: "create with an avatar", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme", Avatar: &AvatarInput{Filename: "logo.png", ContentBase64: "aGVsbG8="}})
+			return err
+		}, wantMethod: http.MethodPost, wantPath: "/api/v4/organizations"},
+		{name: "restore", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := Restore(ctx, c, OrganizationInput{OrganizationID: 2})
+			return err
+		}, wantMethod: http.MethodPost, wantPath: "/api/v4/organizations/2/restore"},
+		{name: "user get", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1, UserID: "7"})
+			return err
+		}, wantMethod: http.MethodGet, wantPath: "/api/v4/organizations/1/users/7"},
+		{name: "delete", call: func(ctx context.Context, c *gitlab.Client) error {
+			return Delete(ctx, c, OrganizationInput{OrganizationID: 2})
+		}, wantMethod: http.MethodDelete, wantPath: "/api/v4/organizations/2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			errRefused := errors.New("request option refused")
+			var method, path string
+			refuse := func(req *retryablehttp.Request) error {
+				method, path = req.Method, req.URL.EscapedPath()
+				return errRefused
+			}
+			if err := gl.WithRequestOptions(refuse)(client.GL()); err != nil {
+				t.Fatalf("installing the refusing request option: %v", err)
+			}
+
+			err := tt.call(t.Context(), client)
+			if !errors.Is(err, errRefused) {
+				t.Fatalf("error = %v, want it to wrap %v", err, errRefused)
+			}
+			if method != tt.wantMethod || path != tt.wantPath {
+				t.Errorf("request built = %s %s, want %s %s", method, path, tt.wantMethod, tt.wantPath)
+			}
+		})
 	}
 }

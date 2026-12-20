@@ -9,7 +9,9 @@ tableOfContents:
 
 {/*Generado por cmd/gen_tool_reference a partir del catálogo de acciones y de cmd/gen_tool_reference/domains.json. Edita esos y ejecuta make gen-tool-reference.*/}
 
-El catálogo de CI/CD lista los proyectos que publican componentes de CI/CD reutilizables, las piezas que un pipeline incorpora con `include:component`. `ci_catalog.list` busca y ordena los recursos publicados y `ci_catalog.get` lee uno, con los componentes y entradas de su última versión y sus versiones recientes. El catálogo lo sirve la API GraphQL de GitLab, y las dos acciones solo leen.
+El catálogo de CI/CD lista los proyectos que publican componentes de CI/CD reutilizables, las piezas que un pipeline incorpora con `include:component`. `ci_catalog.list` busca y ordena los recursos publicados y `ci_catalog.get` lee uno, con los componentes y entradas de su última versión y sus versiones recientes. Las dos solo leen, a través de la API GraphQL de GitLab. `ci_catalog.publish` publica un release existente de un proyecto de componentes como versión de su recurso del catálogo.
+
+`ci_catalog.bundled_component_list`, `ci_catalog.bundled_component_get` y `ci_catalog.bundled_version_get` leen los componentes mantenidos por GitLab que una instancia incluye para que otras los copien, con su especificación y su contenido. Necesitan GitLab 19.7 o posterior.
 
 ## Preguntas de ejemplo
 
@@ -19,25 +21,81 @@ El catálogo de CI/CD lista los proyectos que publican componentes de CI/CD reut
 
 ## Cómo llamarlo
 
-- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `ci_catalog.get`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
-- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_ci_catalog` con `action` igual al nombre de la acción, como `get`, y sus parámetros en `params`.
-- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_get_catalog_resource`, pasándole directamente sus parámetros.
+- **Dinámica**, la superficie predeterminada: llama a `gitlab_execute_action` con `action` igual al ID de la acción, como `ci_catalog.bundled_component_get`, y sus parámetros en `params`. `gitlab_find_action` encuentra un ID a partir de una descripción de la tarea.
+- **Meta** (`GITLAB_MCP_TOOL_SURFACE=meta`): llama a `gitlab_ci_catalog` con `action` igual al nombre de la acción, como `bundled_component_get`, y sus parámetros en `params`.
+- **Individual** (`GITLAB_MCP_TOOL_SURFACE=individual`): llama a la herramienta propia de la acción, como `gitlab_ci_catalog_bundled_component_get`, pasándole directamente sus parámetros.
 
 ## Disponibilidad
 
 Todos los niveles sirven el grupo completo, tanto en instancias autogestionadas como en GitLab.com.
 
-Acciones de solo lectura: 2 de 3, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 2 de las 3.
+Acciones de solo lectura: 5 de 6, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 5 de las 6.
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`.
 
-| Acción                                     | Individual                      |
-| ------------------------------------------ | ------------------------------- |
-| [`ci_catalog.get`](#ci_catalogget)         | `gitlab_get_catalog_resource`   |
-| [`ci_catalog.list`](#ci_cataloglist)       | `gitlab_list_catalog_resources` |
-| [`ci_catalog.publish`](#ci_catalogpublish) | `gitlab_ci_catalog_publish`     |
+| Acción                                                                   | Individual                                 |
+| ------------------------------------------------------------------------ | ------------------------------------------ |
+| [`ci_catalog.bundled_component_get`](#ci_catalogbundled_component_get)   | `gitlab_ci_catalog_bundled_component_get`  |
+| [`ci_catalog.bundled_component_list`](#ci_catalogbundled_component_list) | `gitlab_ci_catalog_bundled_component_list` |
+| [`ci_catalog.bundled_version_get`](#ci_catalogbundled_version_get)       | `gitlab_ci_catalog_bundled_version_get`    |
+| [`ci_catalog.get`](#ci_catalogget)                                       | `gitlab_get_catalog_resource`              |
+| [`ci_catalog.list`](#ci_cataloglist)                                     | `gitlab_list_catalog_resources`            |
+| [`ci_catalog.publish`](#ci_catalogpublish)                               | `gitlab_ci_catalog_publish`                |
+
+### `ci_catalog.bundled_component_get`
+
+> Get one bundled CI/CD Catalog component. Returns: its server, project path, version, name, SHA-256, spec and content. See also: [`ci_catalog.bundled_component_list`](#ci_catalogbundled_component_list), [`ci_catalog.bundled_version_get`](#ci_catalogbundled_version_get).
+
+- **Meta-herramienta**: `gitlab_ci_catalog`, acción `bundled_component_get`
+- **Herramienta individual**: `gitlab_ci_catalog_bundled_component_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Catalog Bundled Resource: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo     | Requerido | Descripción                                                            |
+| ------------- | -------- | --------- | ---------------------------------------------------------------------- |
+| `full_path`   | `string` | sí        | Full path of the catalog resource project, such as components/sast     |
+| `name`        | `string` | sí        | Name of the component, such as sast                                    |
+| `semver`      | `string` | sí        | Semantic version, such as 1.2.0                                        |
+| `server_fqdn` | `string` | sí        | Host name of the server that published the version, such as gitlab.com |
+
+### `ci_catalog.bundled_component_list`
+
+> List the bundled CI/CD Catalog components. Returns: each component's server, project path, version, name and SHA-256, with keyset pagination. See also: [`ci_catalog.bundled_component_get`](#ci_catalogbundled_component_get), [`ci_catalog.bundled_version_get`](#ci_catalogbundled_version_get), [`ci_catalog.list`](#ci_cataloglist).
+
+- **Meta-herramienta**: `gitlab_ci_catalog`, acción `bundled_component_list`
+- **Herramienta individual**: `gitlab_ci_catalog_bundled_component_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Catalog Bundled Resource: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                      |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `order_by`   | `string` (`id`)  | no        | Field to order the components by: id, the default and the one GitLab takes                                                       |
+| `page_token` | `string`         | no        | Next page of the listing: the next_page_token of the previous response, passed back unchanged. Leave it empty for the first page |
+| `per_page`   | `integer`        | no        | Components per page, 1 to 100 (default 20)                                                                                       |
+| `sort`       | `string` (`asc`) | no        | Sort direction: asc, the default and the one GitLab takes                                                                        |
+
+### `ci_catalog.bundled_version_get`
+
+> Get one bundled version of a GitLab-maintained CI/CD Catalog resource. Returns: its server, project path, name, description, version, release date and README. See also: [`ci_catalog.bundled_component_list`](#ci_catalogbundled_component_list), [`ci_catalog.bundled_component_get`](#ci_catalogbundled_component_get).
+
+- **Meta-herramienta**: `gitlab_ci_catalog`, acción `bundled_version_get`
+- **Herramienta individual**: `gitlab_ci_catalog_bundled_version_get`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`)
+- **Token de grano fino**: Catalog Bundled Resource: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro     | Tipo     | Requerido | Descripción                                                            |
+| ------------- | -------- | --------- | ---------------------------------------------------------------------- |
+| `full_path`   | `string` | sí        | Full path of the catalog resource project, such as components/sast     |
+| `semver`      | `string` | sí        | Semantic version, such as 1.2.0                                        |
+| `server_fqdn` | `string` | sí        | Host name of the server that published the version, such as gitlab.com |
 
 ### `ci_catalog.get`
 
@@ -47,7 +105,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_get_catalog_resource`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
+- **Token de grano fino**: Catalog Resource: Read en proyecto; se sirve vacío: `ciCatalogResource { versions }` (sin Catalog Resource: Read en proyecto), `ciCatalogResource { versions { nodes { author } } }` (sin User: Read en usuario), `ciCatalogResource { versions { nodes { commit } } }` (sin Code: Read en proyecto), `ciCatalogResource { latestVersion }` (sin Catalog Resource: Read en proyecto) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro   | Tipo     | Requerido | Descripción                                                                                                                                |
@@ -63,7 +121,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Herramienta individual**: `gitlab_list_catalog_resources`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `read_api` (o `api`)
-- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `CiCatalogResource`, del que está hecha la respuesta ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
+- **Token de grano fino**: Catalog Resource: Read en proyecto; se sirve vacío: `ciCatalogResources { nodes { versions } }` (sin Catalog Resource: Read en proyecto) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#ci_catalog))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro | Tipo                                                                                                                                                                                               | Requerido | Descripción                                                                                                                                                                               |

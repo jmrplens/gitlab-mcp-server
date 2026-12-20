@@ -278,7 +278,7 @@ func TestTokenScope_FineGrainedTokenIsListedWhatUnknownScopesAreLessWhatNoGrantR
 
 	fake := startFakeGitLab(t)
 	fake.scopes = []string{"granular"}
-	env := baseEnv(fake.URL)
+	env := phaseAEnv(fake.URL)
 	env["GITLAB_MCP_TOOL_SURFACE"] = "individual"
 	s := startSession(t, env)
 	slices.Sort(missing)
@@ -302,13 +302,23 @@ const withheldPrefix = "exists but is not available to a fine-grained personal a
 
 // phaseAWithheldAction and phaseAWithheldTool name an action no fine-grained
 // token reaches at the release the table records, and its individual tool:
-// ci_catalog.list reads CiCatalogResource, a GraphQL type that declares no
-// fine-grained permission. custom_emoji.list was the example until GitLab 19.5
-// declared CustomEmoji.
+// security_finding.list reads PipelineSecurityReportFinding, a GraphQL type
+// that declares no fine-grained permission. custom_emoji.list was the example
+// until GitLab 19.5 declared CustomEmoji, and ci_catalog.list until 19.7
+// declared CiCatalogResource. Every action still denied is an Ultimate one, so
+// a session that names one is started by phaseAEnv.
 const (
-	phaseAWithheldAction = "ci_catalog.list"
-	phaseAWithheldTool   = "gitlab_list_catalog_resources"
+	phaseAWithheldAction = "security_finding.list"
+	phaseAWithheldTool   = "gitlab_list_security_findings"
 )
+
+// phaseAEnv is the environment of a session whose tier serves the actions the
+// table denies every fine-grained token.
+func phaseAEnv(gitlabURL string) map[string]string {
+	env := baseEnv(gitlabURL)
+	env["GITLAB_MCP_TIER"] = "ultimate"
+	return env
+}
 
 // TestTokenScope_FineGrainedToken_PhaseAWithholdsWithTheVersionNamed verifies,
 // on the default surface, that an action no fine-grained token can reach is
@@ -319,13 +329,13 @@ const (
 // nothing of the kind.
 func TestTokenScope_FineGrainedToken_PhaseAWithholdsWithTheVersionNamed(t *testing.T) {
 	want := `gitlab_execute_action: action "` + phaseAWithheldAction + `" ` + withheldPrefix +
-		`GitLab ` + actiongrants.Table().DisplayVersion() + ` declares no fine-grained permission on the GraphQL type CiCatalogResource this action reads, ` +
+		`GitLab ` + actiongrants.Table().DisplayVersion() + ` declares no fine-grained permission on the GraphQL type PipelineSecurityReportFinding this action reads, ` +
 		`and removes the items from such a list.`
 	call := `{"name":"gitlab_execute_action","arguments":{"action":"` + phaseAWithheldAction + `","params":{}}}`
 
 	fake := startFakeGitLab(t)
 	fake.scopes = []string{"granular"}
-	s := startSession(t, baseEnv(fake.URL))
+	s := startSession(t, phaseAEnv(fake.URL))
 	if text := resultText(t, s.call(t, request(1, "tools/call", call))); !strings.HasPrefix(text, want) {
 		t.Errorf("%s under a fine-grained token = %q, want it to begin %q", phaseAWithheldAction, text, want)
 	}
@@ -349,7 +359,7 @@ func TestTokenScope_FineGrainedToken_PhaseAWithholdsWithTheVersionNamed(t *testi
 		t.Errorf("withheld block = %+v", detail.Withheld)
 	}
 
-	unknown := startSession(t, baseEnv(startFakeGitLab(t).URL))
+	unknown := startSession(t, phaseAEnv(startFakeGitLab(t).URL))
 	if text := resultText(t, unknown.call(t, request(1, "tools/call", call))); strings.Contains(text, "fine-grained") {
 		t.Errorf("a token whose scopes are unknown was answered as a fine-grained one: %q", text)
 	}
@@ -366,7 +376,7 @@ func TestTokenScope_FineGrainedToken_ADegradedStartIsJudgedOnceGitLabAnswers(t *
 	fake := startFakeGitLab(t)
 	fake.scopes = []string{"granular"}
 	fake.down.Store(true)
-	env := baseEnv(fake.URL)
+	env := phaseAEnv(fake.URL)
 	// No request is made at the start, so the first call's is the client's
 	// first lazy initialization, which nothing has put into its cooldown.
 	env["GITLAB_MCP_IGNORE_SCOPES"] = "true"
@@ -407,7 +417,7 @@ func TestTokenScope_FineGrainedToken_TheFirstListingIsAlreadyNarrowed(t *testing
 	fake := startFakeGitLab(t)
 	fake.scopes = []string{"granular"}
 	fake.versionHold = make(chan struct{})
-	env := baseEnv(fake.URL)
+	env := phaseAEnv(fake.URL)
 	env["GITLAB_MCP_TOOL_SURFACE"] = "individual"
 	s := startSession(t, env)
 
@@ -532,7 +542,7 @@ func individualListing(t *testing.T, scopes []string) map[string]any {
 	t.Helper()
 	fake := startFakeGitLab(t)
 	fake.scopes = scopes
-	env := baseEnv(fake.URL)
+	env := phaseAEnv(fake.URL)
 	env["GITLAB_MCP_TOOL_SURFACE"] = "individual"
 	s := startSession(t, env)
 
