@@ -3323,7 +3323,7 @@ Parameter guidance:
 - deployment_approve_or_reject.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - deployment_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - deployment_create.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix). Avoid: Use "sha" for an exact commit hash, not "ref".
-- deployment_create.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- deployment_create.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - deployment_create.status: initial_deployment_status. Source: One of running, success, failed, or canceled. GitLab 19 rejects 'created' on create with 400 'status does not have a valid value'. Avoid: 'created' is a stored deployment status but is not accepted when creating a deployment on GitLab 19
 - deployment_create.tag: ref_is_tag_flag. Source: Derive from the ref type: false for branch refs, true for tag refs. GitLab 19 rejects the request with 400 'tag is missing' when the field is omitted.
 - deployment_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -8065,7 +8065,7 @@ Parameter guidance:
 - approval_reset.merge_request_iid: merge_request_iid. Source: Merge request number visible in the project, usually from the URL or prior MR list output. Avoid: Use the project-scoped merge_request_iid, not the merge request's global database ID.
 - approval_reset.project_id: scope_project. Source: Project ID or full namespace path that owns the merge request. Avoid: Use the MR's parent project here, not a group path or the merge request's global ID.
 - approve.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- approve.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- approve.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - cancel_auto_merge.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - commits.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - context_commits_create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -8108,7 +8108,7 @@ Parameter guidance:
 - merge.auto_merge: merge_scheduling. Source: Set true only when the user asks to merge when the pipeline succeeds or enable auto-merge. Avoid: Do not call pipeline.wait for merge-when-pipeline-succeeds requests. Use merge_request.merge with auto_merge=true.
 - merge.merge_request_iid: merge_request_iid. Source: Project-scoped MR IID from merge_request.list or merge_request.get. Avoid: Do not use pipeline_id. merge_request.merge requires merge_request_iid.
 - merge.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- merge.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- merge.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - merge_ref.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - participants.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - pipelines.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -8125,7 +8125,7 @@ Parameter guidance:
 - time_estimate_set.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - time_stats.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - unapprove.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- unapprove.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- unapprove.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - unsubscribe.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - update.milestone_id: milestone_id. Source: Milestone ID (project- or group-scoped, depending on the endpoint).
 - update.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -9284,7 +9284,7 @@ Action guidance:
 Parameter guidance:
 - cargo_crate_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - composer_archive_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- composer_archive_download.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- composer_archive_download.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - conan_package_file_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - conan_ping.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - conan_recipe_file_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -10153,16 +10153,16 @@ Parameter guidance:
 - get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - latest.project_id: scope_project. Source: Project whose latest pipeline is requested.
 - latest.ref: git_ref. Source: Branch or tag to scope the latest pipeline to. Defaults to the project default branch.
-- latest.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- latest.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - list.project_id: scope_project. Source: Project ID or full path that owns the pipeline history.
 - list.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix). Avoid: Use "sha" for an exact commit hash, not "ref".
-- list.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- list.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - list.status: pipeline_status_filter. Source: Pipeline status requested by the task, such as failed, running, or success.
 - list_mine.page_token: keyset_continuation. Source: The next_page_token of the previous page, passed back unchanged. Avoid: This list has no page number. page_token is the only way to the next page.
 - list_mine.source: pipeline_source_filter. Source: Pipeline source requested by the task, such as push, web, schedule or merge_request_event. Avoid: Child pipelines appear only with source parent_pipeline.
 - list_with_user.project_path: scope_project. Source: Full path of the project, the path_with_namespace project.get answers. Avoid: GitLab's GraphQL API takes no numeric project ID. Pass the full path.
 - list_with_user.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix). Avoid: Use "sha" for an exact commit hash, not "ref".
-- list_with_user.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- list_with_user.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - list_with_user.username: pipeline_user_filter. Source: Username, without the @, of the user whose pipelines the task asks for.
 - resource_group_current_job.key: resource_group_key. Source: Resource group key from resource group list output.
 - resource_group_current_job.project_id: scope_project. Source: Project ID or path that owns the resource groups.
@@ -12737,12 +12737,12 @@ Action guidance:
 Parameter guidance:
 - archive.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - archive.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- archive.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- archive.sha: git_ref. Source: Branch, tag or commit SHA to archive. Omit it for the tip of the default branch.
 - archive_download.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
 - archive_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- archive_download.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- archive_download.sha: git_ref. Source: Branch, tag or commit SHA to archive. Omit it for the tip of the default branch.
 - blob.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- blob.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- blob.sha: blob_sha. Source: Blob SHA, the id of a file entry repository.tree lists. Not a commit SHA.
 - blob_batch.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - changed_paths.from: git_ref. Source: Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.
 - changed_paths.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -12850,7 +12850,7 @@ Parameter guidance:
 - list_submodules.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - merge_base.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - raw_blob.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- raw_blob.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- raw_blob.sha: blob_sha. Source: Blob SHA, the id of a file entry repository.tree lists. Not a commit SHA.
 - read_submodule_file.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - read_submodule_file.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - snapshot_download.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -16964,7 +16964,7 @@ Parameter guidance:
 - list_project_mr_checks.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - retry_project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - set_project_mr_status.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- set_project_mr_status.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- set_project_mr_status.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - update_project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 
 Manage external status checks for MRs and projects. CRUD checks and set/retry status.
@@ -17354,7 +17354,7 @@ Action guidance:
 - list_project: List every merge train in a project. Use when the prompt asks for all merge trains, active trains, or completed trains in a known project, optionally filtered by scope and sorted.
 Parameter guidance:
 - add.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
-- add.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- add.sha: commit_sha. Source: Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.
 - get.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - list_branch.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - list_project.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").

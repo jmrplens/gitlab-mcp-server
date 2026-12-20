@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,507 |
-| Unit test functions                                   | 24,345 |
+| Total test functions                                  | 26,509 |
+| Unit test functions                                   | 24,347 |
 | E2E test functions                                    |  2,162 |
 | cmd test functions                                    |  6,472 |
 | Test files (internal/)                                |    982 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,486 | 54.6% |
 | `TestFunc` (no underscore)             |    961 |  3.6% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,060 | 41.7% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,062 | 41.7% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,506 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,507 |        284 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            474 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,893 |        681 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (205) |         12,894 |        681 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,162 |        544 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,472 |        555 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,507** |  **2,081** |                                                                                                 |
+| **Total**               |     **26,509** |  **2,081** |                                                                                                 |
 
 ### Core Packages
 
@@ -92,8 +92,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,556 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,506** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,557 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,507** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -121,7 +121,7 @@
 | accesstokens      |   123 |    99.7% |    20 |
 | containerregistry |   123 |   100.0% |    16 |
 | mrapprovals       |   122 |    99.3% |    10 |
-| repository        |   117 |    99.1% |    16 |
+| repository        |   118 |    99.1% |    16 |
 | groupmembers      |   116 |    99.1% |    17 |
 | pipelineschedules |   116 |    99.7% |    12 |
 
@@ -289,7 +289,7 @@
 | protectedpackages        |         45 |          2 |   100.0% |         4 |
 | releaselinks             |         72 |          2 |   100.0% |         6 |
 | releases                 |        109 |          4 |   100.0% |         8 |
-| repository               |        117 |          6 |    99.1% |        16 |
+| repository               |        118 |          6 |    99.1% |        16 |
 | repositorysubmodules     |         86 |          5 |   100.0% |         3 |
 | resourceevents           |        141 |          6 |    99.0% |        20 |
 | resourcegroups           |         28 |          1 |   100.0% |         5 |
@@ -337,7 +337,7 @@
 | workitems                |        160 |          7 |   100.0% |         7 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,893** |    **681** |          | **1,636** |
+| **Total**                | **12,894** |    **681** |          | **1,636** |
 
 </details>
 

@@ -1593,6 +1593,26 @@ func TestDefaultScopeParameterGuidance_KnownNames_ReturnsGuidance(t *testing.T) 
 	}
 }
 
+// TestDefaultScopeParameterGuidance_SHA_AsksForTheFullCommitSHA verifies
+// that the default guidance of a sha param asks for the full commit SHA and
+// never offers an abbreviated one. GitLab compares the value as stored: the
+// pipeline filters query where(sha:) (Ci::Pipeline.for_sha at v19.7.0-ee)
+// and the merge request checks compare it with the head SHA, so a short SHA
+// answers an empty page or a 409 where the guidance used to promise a match.
+func TestDefaultScopeParameterGuidance_SHA_AsksForTheFullCommitSHA(t *testing.T) {
+	got := defaultScopeParameterGuidance("sha", nil).ValueSource
+	for _, want := range []string{"Full commit SHA", "40 hex characters", "64 in a SHA-256 repository", "short SHA can match nothing"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(got, want) {
+				t.Errorf("sha ValueSource = %q, want it to contain %q", got, want)
+			}
+		})
+	}
+	if strings.Contains(got, "or short") {
+		t.Errorf("sha ValueSource = %q offers a short SHA, which GitLab's exact match never finds", got)
+	}
+}
+
 // TestDefaultScopeParameterGuidance_IntegerScope_AsksForTheNumericID verifies
 // that a project_id or group_id the schema declares as an integer, alone or
 // beside null, is guided to its numeric ID and never offered a URL-encoded

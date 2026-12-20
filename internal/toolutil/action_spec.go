@@ -647,9 +647,15 @@ func defaultScopeParameterGuidance(name string, props map[string]any) ParameterG
 			ValueSource:  "Tag name (without the \"refs/tags/\" prefix).",
 		}
 	case "sha":
+		// The pipeline filters query where(sha:) and the merge request
+		// checks compare a sha with the head SHA, so an abbreviated one
+		// answers an empty page or a 409 there. Other routes resolve it
+		// or store it as given, and a full SHA is right on all of them.
+		// An action whose sha also takes a ref or names a blob declares
+		// its own guidance.
 		return ParameterGuidance{
 			SemanticRole: "commit_sha",
-			ValueSource:  "Full or short commit SHA that uniquely identifies a commit.",
+			ValueSource:  "Full commit SHA, 40 hex characters (64 in a SHA-256 repository). Pipeline filters and merge request checks compare it exactly, so a short SHA can match nothing.",
 		}
 	case "path":
 		return ParameterGuidance{
