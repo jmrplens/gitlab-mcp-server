@@ -1114,6 +1114,8 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1149
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1615 = 1614 + group.organization_artifact_central_get (Premium, GitLab
+	// 19.7). The
 	// 1614 = 1613 + pipeline.list_with_user (Free, client-go v3.69.0). The
 	// 1613 = 1610 + orbit.instance_start_trial, orbit.exclude_group and
 	// orbit.unexclude_group (Premium), the Orbit administrator writes GitLab
@@ -1240,8 +1242,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1614
+	expectedEnterpriseDynamicCatalogActions = 1615
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1640 = 1639 + group.organization_artifact_central_get (Premium, GitLab
+	// 19.7). The
 	// 1639 = 1638 + pipeline.list_with_user (Free, client-go v3.69.0). The
 	// 1638 = 1641 - orbit.instance_start_trial, orbit.exclude_group and
 	// orbit.unexclude_group, which GitLab refuses on GitLab.com and the catalog
@@ -1298,7 +1302,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1639
+	expectedGitLabComEnterpriseCatalogActions = 1640
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

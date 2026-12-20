@@ -39,10 +39,9 @@ const (
 // awaitingPinFields names, for each service declared AWAITING_SCHEMA_PIN,
 // the GraphQL field as "Type.field" that the pinned gitlab.com schema has to
 // serve before an action can be built over the service. Every such
-// declaration has an entry here, and no other does.
-var awaitingPinFields = map[string]string{
-	"ArtifactCentral": "Organization.artifactCentral",
-}
+// declaration has an entry here, and no other does. None waits since the pin
+// of 2026-12-19, which serves Organization.artifactCentral.
+var awaitingPinFields = map[string]string{}
 
 // certificateClusters is the shared reason behind the three cluster services.
 // GitLab deprecated the certificate-based Kubernetes integration for the agent
@@ -111,8 +110,9 @@ var declaredServices = map[string]declaration{
 	// group.application_* and group.placeholder_reassignment_* actions called
 	// them (issue 1605).
 
-	// AWAITING_SCHEMA_PIN
-	"ArtifactCentral": {awaitingSchemaPin, "client-go v3.66.0 added GetArtifactCentral, which reads Query.organization.artifactCentral with the X-GitLab-Organization-ID header; GitLab serves the field from 19.7 on, Enterprise Edition only and marked experimental, and neither the gitlab.com schema pinned on 2026-11-21 nor the 19.6.1 release schema has it, so a handler's document would fail the test transport's validation; an action over it follows the re-pin that brings the field"},
+	// AWAITING_SCHEMA_PIN: none today. ArtifactCentral was declared here from
+	// client-go v3.66.0 until the pin of 2026-12-19 brought its field and
+	// group.organization_artifact_central_get called it.
 }
 
 // staleAwaitingPinDeclarations lists the AWAITING_SCHEMA_PIN declarations

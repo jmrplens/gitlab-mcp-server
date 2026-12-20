@@ -14,45 +14,57 @@ const ownerPackage = "organizations"
 // The action names the specs declare and the individual tools they project
 // to, named domain first as every new action is.
 const (
-	nameCreate        = "organization_create"
-	nameDelete        = "organization_delete"
-	nameUserList      = "organization_user_list"
-	nameUserAdd       = "organization_user_add"
-	nameUserUpdate    = "organization_user_update"
-	nameUserRemove    = "organization_user_remove"
-	nameRestore       = "organization_restore"
-	nameTransferUsers = "organization_transfer_users"
+	nameCreate             = "organization_create"
+	nameDelete             = "organization_delete"
+	nameUserList           = "organization_user_list"
+	nameUserAdd            = "organization_user_add"
+	nameUserUpdate         = "organization_user_update"
+	nameUserRemove         = "organization_user_remove"
+	nameRestore            = "organization_restore"
+	nameTransferUsers      = "organization_transfer_users"
+	nameArtifactCentralGet = "organization_artifact_central_get"
 
-	toolCreate        = "gitlab_group_organization_create"
-	toolDelete        = "gitlab_group_organization_delete"
-	toolUserList      = "gitlab_group_organization_user_list"
-	toolUserAdd       = "gitlab_group_organization_user_add"
-	toolUserUpdate    = "gitlab_group_organization_user_update"
-	toolUserRemove    = "gitlab_group_organization_user_remove"
-	toolRestore       = "gitlab_admin_organization_restore"
-	toolTransferUsers = "gitlab_admin_organization_transfer_users"
+	toolCreate             = "gitlab_group_organization_create"
+	toolDelete             = "gitlab_group_organization_delete"
+	toolUserList           = "gitlab_group_organization_user_list"
+	toolUserAdd            = "gitlab_group_organization_user_add"
+	toolUserUpdate         = "gitlab_group_organization_user_update"
+	toolUserRemove         = "gitlab_group_organization_user_remove"
+	toolRestore            = "gitlab_admin_organization_restore"
+	toolTransferUsers      = "gitlab_admin_organization_transfer_users"
+	toolArtifactCentralGet = "gitlab_group_organization_artifact_central_get"
 )
 
-// The canonical IDs of the eight actions, which the hints and the related
-// actions name: six in the gitlab_group catalog group and the two an
-// administrator calls in gitlab_admin.
+// The canonical IDs of the actions, which the hints and the related actions
+// name: the two an administrator calls in gitlab_admin, and the others in the
+// gitlab_group catalog group.
 const (
-	groupDomain         = "group."
-	actionCreate        = groupDomain + nameCreate
-	actionDelete        = groupDomain + nameDelete
-	actionUserList      = groupDomain + nameUserList
-	actionUserAdd       = groupDomain + nameUserAdd
-	actionUserUpdate    = groupDomain + nameUserUpdate
-	actionUserRemove    = groupDomain + nameUserRemove
-	actionRestore       = "admin." + nameRestore
-	actionTransferUsers = "admin." + nameTransferUsers
+	groupDomain              = "group."
+	actionCreate             = groupDomain + nameCreate
+	actionDelete             = groupDomain + nameDelete
+	actionUserList           = groupDomain + nameUserList
+	actionUserAdd            = groupDomain + nameUserAdd
+	actionUserUpdate         = groupDomain + nameUserUpdate
+	actionUserRemove         = groupDomain + nameUserRemove
+	actionArtifactCentralGet = groupDomain + nameArtifactCentralGet
+	actionRestore            = "admin." + nameRestore
+	actionTransferUsers      = "admin." + nameTransferUsers
 )
 
-// ActionSpecs returns the canonical specs of the six organization actions
-// any caller can make, which join the gitlab_group catalog group. All are
-// Free.
+// artifactCentralSpec is the spec of the Artifact Central read, the one
+// organization action that needs a paid tier.
+func artifactCentralSpec(client *gitlabclient.Client) toolutil.ActionSpec {
+	spec := toolutil.NewReadActionSpec(nameArtifactCentralGet, toolutil.RouteAction(client, GetArtifactCentral), options(nameArtifactCentralGet, toolArtifactCentralGet))
+	spec.Edition = "premium"
+	return spec
+}
+
+// ActionSpecs returns the canonical specs of the organization actions any
+// caller can make, which join the gitlab_group catalog group. All are Free
+// but the Artifact Central read, which is Premium.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
+		artifactCentralSpec(client),
 		toolutil.NewCreateActionSpec(nameCreate, toolutil.RouteAction(client, Create), options(nameCreate, toolCreate)),
 		toolutil.NewDeleteActionSpec(nameDelete, toolutil.DestructiveVoidAction(client, Delete), options(nameDelete, toolDelete)),
 		toolutil.NewReadActionSpec(nameUserList, toolutil.RouteAction(client, ListUsers), options(nameUserList, toolUserList)),
@@ -129,7 +141,7 @@ var metadata = map[string]specMeta{
 	nameUserList: {
 		usage:       "List the users of an organization with their username, whether each is a bot, and the access level each holds (default or owner), ordered by order_by and sort, a page at a time by cursor. On a self-managed instance every user belongs to the default organization, ID 1." + experimentNote,
 		aliases:     []string{"list organization users", "organization members", "who is in the organization", "organization owners"},
-		related:     []string{actionUserUpdate, actionUserAdd, actionUserRemove},
+		related:     []string{actionUserUpdate, actionUserAdd, actionUserRemove, actionArtifactCentralGet},
 		description: "List the users of a GitLab organization. Returns: each user's id, username, bot flag and access level, with pagination by next_page_token. See also: gitlab_group_organization_user_update, gitlab_group_organization_user_add.",
 		overrides: []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("order_by", "id"),
@@ -155,6 +167,12 @@ var metadata = map[string]specMeta{
 		aliases:     []string{"remove user from organization", "delete organization user", "organization remove member", "revoke organization access"},
 		related:     []string{actionUserList, actionUserAdd},
 		description: "Remove a user from a GitLab organization. Returns: a removal confirmation. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_add.",
+	},
+	nameArtifactCentralGet: {
+		usage:       "Get the Artifact Central of an organization: its UUID, slug, status and when it was provisioned. Artifact Central is GitLab's organization-level store of packages and images, named Artifact Registry before 19.7, and not the container or package registry of a project. Needs GitLab 19.7 or later, where it is a beta an instance has to enable and GitLab marks its API an experiment.",
+		aliases:     []string{"artifact central", "artifact registry of an organization", "organization artifact central status", "is artifact central activated"},
+		related:     []string{actionUserList},
+		description: "Get the Artifact Central of a GitLab organization (Premium, GitLab 19.7 or later). Returns: its id, slug, status and creation time. See also: gitlab_group_organization_user_list.",
 	},
 	nameRestore: {
 		usage:       "Restore an organization that group.organization_delete soft-deleted, by its ID. Administrator only. GitLab answers 400 for an organization that is not soft-deleted.",

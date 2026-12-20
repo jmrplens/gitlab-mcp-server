@@ -45,6 +45,21 @@ func TestFormatUserMarkdown(t *testing.T) {
 	}
 }
 
+// TestFormatArtifactCentralMarkdown covers the card of an organization's
+// Artifact Central.
+func TestFormatArtifactCentralMarkdown(t *testing.T) {
+	got := FormatArtifactCentralMarkdown(ArtifactCentralOutput{
+		OrganizationID: 3, ID: "0b5c", Slug: "acme", Status: "active", CreatedAt: "2026-12-01T10:00:00Z",
+	})
+	for _, want := range []string{"Artifact Central", "`0b5c`", "`acme`", "active", actionUserList} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(got, want) {
+				t.Errorf("card lacks %q:\n%s", want, got)
+			}
+		})
+	}
+}
+
 // TestFormatUserListMarkdown covers the table, its escaping, the next page
 // it names and the empty page.
 func TestFormatUserListMarkdown(t *testing.T) {
