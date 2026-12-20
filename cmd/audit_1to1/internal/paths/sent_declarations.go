@@ -224,6 +224,10 @@ const (
 	// superproject it reads for its own use.
 	repositorySubmodulesPkg = toolsDir + "/repositorysubmodules"
 	mrBasicEntity           = "API::Entities::MergeRequestBasic"
+	// mrEntity is the single merge request entity, which the related merge
+	// requests of an issue and the merge request a note's position names
+	// present.
+	mrEntity = "API::Entities::MergeRequest"
 )
 
 // The context commit answers: why the commit types meet the list's entity at
@@ -638,6 +642,13 @@ const reasonRenderHTMLNeverPassed = "lib/api/entities/merge_request_basic.rb exp
 	"parameter, so Grape passes the option on neither and the keys have never been on either response. The single-merge-request GET does declare it, " +
 	"which is where the same two keys are published rather than declared."
 
+// reasonRelatedMROptions answers the three keys of a single merge request that
+// the related merge requests of an issue never carry.
+const reasonRelatedMROptions = "lib/api/entities/merge_request.rb exposes rebase_in_progress, diverged_commits_count and first_contribution only when " +
+	"the presenter is given include_rebase_in_progress, include_diverged_commits_count and include_first_contribution. " +
+	"GET /projects/:id/issues/:issue_iid/related_merge_requests passes none of the three (lib/api/issues.rb:653 at v19.7.0-ee) and declares no param for " +
+	"one, so the keys have never been on its response. merge_request.get asks for all three and publishes them."
+
 // reasonIncludeSubscribedTurnedOff answers `subscribed` on the related issue
 // the issue links list renders.
 //
@@ -880,6 +891,13 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// GitLab adds.
 	{Package: issuesPkg, Entity: mrBasicEntity, Field: "title_html", Category: categoryOptionNeverPassed, Reason: reasonRenderHTMLNeverPassed},
 	{Package: issuesPkg, Entity: mrBasicEntity, Field: "description_html", Category: categoryOptionNeverPassed, Reason: reasonRenderHTMLNeverPassed},
+
+	// The related merge requests of an issue are rendered with the entity of a
+	// single merge request, whose three keys below each wait on an option that
+	// route passes to no presenter.
+	{Package: issuesPkg, Entity: mrEntity, Field: "diverged_commits_count", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
+	{Package: issuesPkg, Entity: mrEntity, Field: "first_contribution", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
+	{Package: issuesPkg, Entity: mrEntity, Field: "rebase_in_progress", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
 
 	// avatar_path on the four types that publish a user. The user entities
 	// inherit it from UserBasic, so it is the same option and the same answer
@@ -1256,8 +1274,8 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 
 	// The merge request the two note packages read to compare its diff_refs
 	// with the position, and the diffs they list for the position pre-check.
-	{Package: mrDiscussionsPkg, Entity: "API::Entities::MergeRequest", Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionSnapshot},
-	{Package: mrDraftNotesPkg, Entity: "API::Entities::MergeRequest", Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionSnapshot},
+	{Package: mrDiscussionsPkg, Entity: mrEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionSnapshot},
+	{Package: mrDraftNotesPkg, Entity: mrEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionSnapshot},
 	{Package: mrDiscussionsPkg, Entity: "API::Entities::Diff", Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionPreCheck},
 	{Package: mrDraftNotesPkg, Entity: "API::Entities::Diff", Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonPositionPreCheck},
 

@@ -514,7 +514,7 @@ var issueActionMeta = map[string]issueActionMetaEntry{
 		usage:       "List merge requests related to this issue (those mentioning it), a broader set than the closing MRs.",
 		aliases:     []string{"list mrs related to issue", "merge requests mentioning issue", "mrs related to issue", "merge requests that mention issue"},
 		related:     []string{actionIssueGet, actionMRGet, actionIssueMRsClosing},
-		description: "List MRs related to this issue. Returns: related merge requests with state, author, and branches. See also: gitlab_issue_get, gitlab_issue_mrs_closing.",
+		description: "List MRs related to this issue. Returns: related merge requests with state, author, branches, diff refs, pipelines and whether the caller can merge each. See also: gitlab_issue_get, gitlab_issue_mrs_closing.",
 	},
 }
 

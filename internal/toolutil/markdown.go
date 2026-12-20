@@ -1155,7 +1155,10 @@ type NoteMarkdownOptions struct {
 	Title             string
 	IncludeInternal   bool
 	IncludeResolvable bool
-	Hints             []string
+	// QuickActionMessages are GitLab's messages about the quick actions in the
+	// body of a note it kept, the refusals among them and not told apart.
+	QuickActionMessages []string
+	Hints               []string
 }
 
 // FormatNoteMarkdown renders a single GitLab note as a card: the author as a
@@ -1191,6 +1194,7 @@ func FormatNoteMarkdown(note NoteMarkdown, opts NoteMarkdownOptions) string {
 		c.Markdown("Resolved By", MdUserHandle(note.ResolvedBy))
 	}
 	c.Text("Body", note.Body)
+	c.Text("Quick Actions", strings.Join(opts.QuickActionMessages, "\n"))
 	writeQuickActionsSection(c, note.QuickActions)
 	if note.EventGID != "" {
 		c.Note(resourceEventNote)

@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1266,7 +1267,11 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 		deleted int64
 	}{
 		{name: "create", write: func() (Output, error) {
-			return Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "/label ~bug"})
+			if len(out.Summary) != 0 {
+				t.Errorf("summary = %q, want it in quick_actions_status alone", out.Summary)
+			}
+			return out.Output, err
 		}},
 		{name: "update", deleted: 100, write: func() (Output, error) {
 			return Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, NoteID: 100, Body: "/label ~bug"})
@@ -1280,6 +1285,51 @@ func TestWrites_CommandsOnlyBody_PublishTheCommandsAndNoNote(t *testing.T) {
 			}
 			testutil.AssertNoteCommandsOnly(t, out, FormatOutputMarkdown(out), tc.deleted)
 		})
+	}
+}
+
+// TestCreate_QuickActionSummary_IsPublishedWithTheNote verifies that what
+// GitLab 19.7 answers about the quick actions of a note it kept, a refusal
+// included, is published beside the note and shown on its card, and that a
+// note without any says nothing of them.
+func TestCreate_QuickActionSummary_IsPublishedWithTheNote(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		want       []string
+		card       string
+	}{
+		{
+			"with messages", `{"id":100,"body":"Done","summary":["Closed this issue.","Could not apply status command."]}`,
+			[]string{"Closed this issue.", "Could not apply status command."},
+			"- **Quick Actions**:\n  > Closed this issue.\n  > Could not apply status command.\n",
+		},
+		{"without", `{"id":100,"body":"Done"}`, nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusCreated, tc.body)
+			}))
+			out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "Done\n/status done"})
+			if err != nil || out.ID != 100 || !slices.Equal(out.Summary, tc.want) {
+				t.Fatalf("Create() = note %d, summary %q, %v; want note 100 and %q", out.ID, out.Summary, err, tc.want)
+			}
+			md := FormatCreateMarkdown(out)
+			if strings.Contains(md, "Quick Actions") != (tc.card != "") || !strings.Contains(md, tc.card) {
+				t.Errorf("card = %q, want %q in it", md, tc.card)
+			}
+		})
+	}
+}
+
+// TestCreate_UnreadableSummary_IsTheOperationsError verifies that a summary in
+// a type GitLab never sends is reported rather than dropped.
+func TestCreate_UnreadableSummary_IsTheOperationsError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":100,"body":"Done","summary":{"0":"x"}}`)
+	}))
+	out, err := Create(t.Context(), client, CreateInput{ProjectID: testProjectID, IssueIID: 10, Body: "Done"})
+	if err == nil || !strings.Contains(err.Error(), "issueNoteCreate") || out.ID != 0 {
+		t.Errorf("Create() = %+v, %v; want the decode error of the operation", out, err)
 	}
 }
 

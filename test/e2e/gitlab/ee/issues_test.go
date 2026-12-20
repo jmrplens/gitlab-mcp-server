@@ -258,6 +258,79 @@ func TestWorkItems_Update_WeightNullRemovesTheWeight(t *testing.T) {
 	})
 }
 
+// The names two of the statuses every namespace starts with have, the second
+// written as GitLab does not, since it matches a name whatever its case.
+const (
+	statusInProgress      = "In progress"
+	statusInProgressLower = "in progress"
+)
+
+// TestWorkItems_StatusName_SetsTheStatusByItsName creates a work item with a
+// status given by name and moves another to it on every surface, which
+// client-go can only do by the status ID, and holds an unknown name to
+// GitLab's refusal and a name beside a status to this server's. The project
+// is in a group, since GitLab offers no status in a personal namespace.
+func TestWorkItems_StatusName_SetsTheStatusByItsName(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wistatus"), fixture.InGroup(fixture.NewGroup(e)))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"full_path": project.Path}
+		created := harness.Do[workitems.GetOutput](s, actionWorkItemCreate, withParams(params, map[string]any{
+			"work_item_type_id": string(gl.WorkItemTypeIssue), "title": e.Name("wistatus"), "status_name": statusInProgressLower,
+		}))
+		if created.WorkItem.Status != statusInProgress {
+			e.T.Errorf("work_item_create answered the status %q, want %q", created.WorkItem.Status, statusInProgress)
+		}
+
+		issue := fixture.NewIssue(e, project, e.Name("wistatus"))
+		item := withParams(params, map[string]any{"work_item_iid": issue.IID})
+		moved := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, withParams(item, map[string]any{"status_name": statusInProgress}))
+		if moved.WorkItem.Status != statusInProgress {
+			e.T.Errorf("work_item_update answered the status %q, want %q", moved.WorkItem.Status, statusInProgress)
+		}
+		both := harness.ExpectToolError(s, actionWorkItemUpdate,
+			withParams(item, map[string]any{"status": "DONE", "status_name": statusInProgress}), "status_name")
+		e.T.Logf("the status beside its name was refused: %s", firstLine(both))
+		unknown := harness.ExpectToolError(s, actionWorkItemUpdate, withParams(item, map[string]any{"status_name": "no such status"}), "")
+		e.T.Logf("the unknown status name was refused: %s", firstLine(unknown))
+	})
+}
+
+// TestWorkItems_Update_StaleLockVersion_IsRefused retitles an issue of its
+// own on every surface with the lock_version the read answered, then sends
+// the same version again: GitLab 19.7 refuses the second title, and the read
+// after it still shows the first.
+func TestWorkItems_Update_StaleLockVersion_IsRefused(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wilock"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		issue := fixture.NewIssue(e, project, e.Name("wilock"))
+		item := map[string]any{"full_path": project.Path, "work_item_iid": issue.IID}
+
+		read := harness.Do[workitems.GetOutput](s, actionWorkItemGet, item).WorkItem
+		if read.LockVersion == nil {
+			e.T.Fatalf("work_item_get answered %+v, want its lock_version", read)
+		}
+		first := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate,
+			withParams(item, map[string]any{"title": "first retitle", "lock_version": *read.LockVersion})).WorkItem
+		if first.Title != "first retitle" || first.LockVersion == nil || *first.LockVersion == *read.LockVersion {
+			e.T.Errorf("work_item_update answered %+v, want the new title and a later lock_version than %d", first, *read.LockVersion)
+		}
+		stale := harness.ExpectToolError(s, actionWorkItemUpdate,
+			withParams(item, map[string]any{"title": "second retitle", "lock_version": *read.LockVersion}), "retry with the lock_version it returns")
+		e.T.Logf("the stale lock_version was refused: %s", firstLine(stale))
+		if kept := harness.Do[workitems.GetOutput](s, actionWorkItemGet, item).WorkItem; kept.Title != "first retitle" {
+			e.T.Errorf("work_item_get answered the title %q after the refused retitle, want the first", kept.Title)
+		}
+	})
+}
+
 // weightIs reports whether a published weight is present and equal to want.
 func weightIs(weight *int64, want int64) bool {
 	return weight != nil && *weight == want

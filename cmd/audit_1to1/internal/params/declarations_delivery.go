@@ -87,6 +87,8 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("POST /projects/:id/merge_requests/:merge_request_iid/pipelines", categoryUpstream,
 		"CreateMergeRequestPipeline takes no options, so it cannot send async", "async")
 	declare("PUT /projects/:id/merge_requests/:merge_request_iid/merge", categoryUpstream, "AcceptMergeRequestOptions lacks skip_merge_train", "skip_merge_train")
+	declare("POST /projects/:id/merge_requests/:merge_request_iid/draft_notes/bulk_publish", categoryUpstream,
+		"PublishAllDraftNotesOptions lacks ids, which GitLab 19.7 added", "ids")
 	declare("POST /projects/:id/merge_requests/:merge_request_iid/approval_rules", categoryUpstream, reasonMRRules, "usernames")
 	declare("PUT /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id", categoryUpstream, reasonMRRules, "remove_hidden_groups", "usernames")
 	declare("PUT /groups/:id/merge_request_approval_setting", categoryUpstream,
@@ -117,6 +119,7 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("GET /projects/:id/repository/commits", categoryUpstream, reasonCommits, "follow", "order")
 	declare("GET /projects/:id/repository/commits/:sha/merge_requests", categoryUpstream,
 		"ListMergeRequestsByCommit takes no options, so it cannot send state", "state")
+	declare("POST /projects/:id/repository/commits", categoryUpstream, "CreateCommitOptions lacks allow_empty", "allow_empty")
 	declare("POST /projects/:id/repository/commits/:sha/revert", categoryUpstream, "RevertCommitOptions lacks dry_run", "dry_run")
 	declare("GET /projects/:id/repository/contributors", categoryUpstream, "ListContributorsOptions lacks ref", "ref")
 	declare("GET /projects/:id/repository/changelog", categoryUpstream, reasonChangelog, "config_file_ref")

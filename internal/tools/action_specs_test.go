@@ -1311,6 +1311,7 @@ const (
 	reasonMilestoneTitle    = "a title lib/api/helpers/milestones_helpers.rb resolves to a milestone and skips when blank, so an empty one names nothing; milestone_id 0 is what unassigns the milestone"
 	reasonEpicLookup        = "the handler reads the epic's global ID before it sends the mutation, which the probe's generic answer cannot give; the epics package's tests hold its clears (issue 1302)"
 	reasonWorkItemLookup    = "the handler reads the work item's global ID, or asks for confirmation, before it sends the mutation, which the probe cannot give; the workitems package's tests hold its clears (issue 1303)"
+	reasonWorkItemLock      = "the version the update is locked to, a condition of the write rather than a stored value; 0 is a version and is sent as one, which the package's own tests hold"
 	reasonWebhookURL        = "a webhook delivers to its URL, which GitLab requires"
 	reasonBadgeURL          = "GitLab validates a badge's link and image URLs as addresses and an empty one is not (app/models/badge.rb)"
 	reasonServiceAccount    = "a service account has a name and a username"
@@ -1434,6 +1435,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.epic_update.color":                                  clearUnexercised(reasonEpicLookup),
 	"group.epic_update.description":                            clearUnexercised(reasonEpicLookup),
 	"group.epic_update.due_date":                               clearUnexercised(reasonEpicLookup),
+	"group.epic_update.lock_version":                           clearNotStored(reasonWorkItemLock),
 	"group.epic_update.milestone_id":                           clearUnexercised(reasonEpicLookup),
 	"group.epic_update.parent_id":                              clearUnexercised(reasonEpicLookup),
 	"group.epic_update.remove_label_ids":                       clearNotStored(reasonLabelOperation),
@@ -1477,10 +1479,12 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"issue.work_item_update.description":                       clearUnexercised(reasonWorkItemLookup),
 	"issue.work_item_update.due_date":                          clearUnexercised(reasonWorkItemLookup),
 	"issue.work_item_update.iteration_id":                      clearUnexercised(reasonWorkItemLookup),
+	"issue.work_item_update.lock_version":                      clearNotStored(reasonWorkItemLock),
 	"issue.work_item_update.milestone_id":                      clearUnexercised(reasonWorkItemLookup),
 	"issue.work_item_update.parent_id":                         clearUnexercised(reasonWorkItemLookup),
 	"issue.work_item_update.remove_label_ids":                  clearNotStored(reasonLabelOperation),
 	"issue.work_item_update.start_date":                        clearUnexercised(reasonWorkItemLookup),
+	"issue.work_item_update.status_name":                       clearRequired("a work item of a type that has statuses always has one, so there is none to clear it to"),
 	"issue.work_item_update.title":                             clearRequired("a work item has a title"),
 	"issue.work_item_update.weight":                            clearUnexercised(reasonWorkItemLookup),
 	"merge_request.approval_rule_update.name":                  clearRequired("an approval rule has a name"),

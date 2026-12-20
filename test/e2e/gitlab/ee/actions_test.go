@@ -472,6 +472,13 @@ const (
 // licensed instance: the iteration and the health status.
 const actionWorkItemUpdate harness.ActionID = "issue.work_item_update"
 
+// The read and the create beside it, whose documents select widgets a
+// Community Edition schema does not define.
+const (
+	actionWorkItemGet    harness.ActionID = "issue.work_item_get"
+	actionWorkItemCreate harness.ActionID = "issue.work_item_create"
+)
+
 // Runner controllers, their tokens and their scopes.
 const (
 	actionRunnerControllerList                harness.ActionID = "runner.controller_list"

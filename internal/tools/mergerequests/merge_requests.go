@@ -501,6 +501,7 @@ type UpdateInput struct {
 	DiscussionLocked   *bool                `json:"discussion_locked,omitempty"   jsonschema:"Lock discussions on the merge request"`
 	AllowCollaboration *bool                `json:"allow_collaboration,omitempty" jsonschema:"Allow commits from upstream members who can merge to target branch"`
 	StateEvent         string               `json:"state_event,omitempty"         jsonschema:"State transition (close, reopen)"`
+	LockVersion        *int64               `json:"lock_version,omitempty"        jsonschema:"The lock_version merge_request.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -597,6 +598,7 @@ func ToOutput(m *gl.MergeRequest, extra toolutil.MergeRequestExtra) Output {
 	out.LatestBuildStartedAt = toolutil.FormatTimePtr(m.LatestBuildStartedAt)
 	out.LatestBuildFinishedAt = toolutil.FormatTimePtr(m.LatestBuildFinishedAt)
 	out.FirstDeployedToProductionAt = toolutil.FormatTimePtr(m.FirstDeployedToProductionAt)
+	out.LockVersion = m.LockVersion
 	return out
 }
 
@@ -976,6 +978,7 @@ func buildUpdateOpts(input UpdateInput) (*gl.UpdateMergeRequestOptions, toolutil
 	if input.AllowCollaboration != nil {
 		opts.AllowCollaboration = input.AllowCollaboration
 	}
+	opts.LockVersion = input.LockVersion
 	return opts, nulls, nil
 }
 
@@ -1022,7 +1025,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 			return Output{}, toolutil.WrapErrWithHint("mrUpdate", err,
 				"verify project_id and merge_request_iid. Use merge_request.list to check available MRs")
 		}
-		return Output{}, toolutil.WrapErrWithMessage("mrUpdate", err)
+		return Output{}, toolutil.WrapErrWithStatusHint("mrUpdate", err, http.StatusConflict,
+			"the title or description changed after the merge request was read. Label and state changes of this request may already be applied. Read it again with merge_request.get and retry with the lock_version it returns")
 	}
 	return mergeRequestOutput("mrUpdate", mr, captured)
 }

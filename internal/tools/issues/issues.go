@@ -152,6 +152,11 @@ type Output struct {
 	ImportedFrom string `json:"imported_from,omitempty"`
 	Severity     string `json:"severity,omitempty"`
 	TaskStatus   string `json:"task_status,omitempty"`
+	// LockVersion is what lib/api/entities/issue_details.rb adds from GitLab
+	// 19.7 on: the answers of the project routes that read, create and update
+	// one issue. A listing never carries it. 0 is the version of an issue
+	// whose title and description were never changed, so it is published.
+	LockVersion *int64 `json:"lock_version,omitempty"`
 }
 
 // GetInput defines parameters for retrieving a single issue.
@@ -231,6 +236,7 @@ type UpdateInput struct {
 	Weight           toolutil.Nullable[int64] `json:"weight,omitzero"         tier:"premium" jsonschema:"Issue weight, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched"`
 	DiscussionLocked *bool                    `json:"discussion_locked,omitempty" jsonschema:"Lock discussions on this issue"`
 	UpdatedAt        string                   `json:"updated_at,omitempty"    jsonschema:"Update timestamp override (ISO 8601/RFC 3339, requires admin permissions)"`
+	LockVersion      *int64                   `json:"lock_version,omitempty"  jsonschema:"The lock_version issue.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -414,6 +420,7 @@ func ToOutput(issue *gl.Issue, extra toolutil.IssueExtra) Output {
 	out.ImportedFrom = extra.ImportedFrom
 	out.Severity = extra.Severity
 	out.TaskStatus = extra.TaskStatus
+	out.LockVersion = issue.LockVersion
 	return out
 }
 
@@ -754,6 +761,7 @@ func buildUpdateOpts(input UpdateInput) (*gl.UpdateIssueOptions, error) {
 		return nil, fmt.Errorf("issueUpdate: %w", err)
 	}
 	opts.UpdatedAt = updatedAt
+	opts.LockVersion = input.LockVersion
 	return opts, nil
 }
 
@@ -790,7 +798,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 			return Output{}, toolutil.WrapErrWithHint("issueUpdate", err,
 				"verify project_id and issue_iid. Use issue.list to check available issues")
 		}
-		return Output{}, toolutil.WrapErrWithMessage("issueUpdate", err)
+		return Output{}, toolutil.WrapErrWithStatusHint("issueUpdate", err, http.StatusConflict,
+			"the title or description changed after the issue was read. Label and state changes of this request may already be applied. Read the issue again with issue.get and retry with the lock_version it returns")
 	}
 	return issueOutput("issueUpdate", issue, captured)
 }
@@ -1544,8 +1553,9 @@ func GetParticipants(ctx context.Context, client *gitlabclient.Client, input Par
 	return ParticipantsOutput{Participants: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
-// RelatedMROutput mirrors gl.BasicMergeRequest, the merge-request object
-// returned by the closing-MR and related-MR issue endpoints. Per the 1:1 audit
+// RelatedMROutput mirrors gl.BasicMergeRequest, the merge-request object the
+// closing-MR issue endpoint returns, and what [RelatedMRDetailOutput], the
+// row of the related-MR one, shares with it. Per the 1:1 audit
 // policy it surfaces every SDK field with the correct type: user objects
 // (author, assignee, assignees, reviewers, merge_user, merged_by, closed_by)
 // are full *toolutil.BasicUserOutput/[]*toolutil.BasicUserOutput rather than flattened
@@ -1617,11 +1627,65 @@ type RelatedMROutput struct {
 	WorkInProgress       bool   `json:"work_in_progress"`
 }
 
-// RelatedMRsOutput holds a paginated list of merge requests related to an issue.
+// RelatedMRsOutput holds a paginated list of the merge requests that close an
+// issue on merge.
 type RelatedMRsOutput struct {
 	toolutil.HintableOutput
 	MergeRequests []RelatedMROutput         `json:"merge_requests"`
 	Pagination    toolutil.PaginationOutput `json:"pagination"`
+}
+
+// RelatedMRDetailOutput is one merge request the related-MR endpoint returns.
+// That route presents API::Entities::MergeRequest, the entity of a single
+// merge request, where the closing-MR one presents MergeRequestBasic, so its
+// rows carry what only the former sends. client-go decodes both routes into
+// BasicMergeRequest, so the keys here are read from the captured response
+// (ADR-0021).
+type RelatedMRDetailOutput struct {
+	RelatedMROutput
+	ChangesCount                string                           `json:"changes_count,omitempty"`
+	MergeError                  string                           `json:"merge_error,omitempty"`
+	DiffRefs                    *toolutil.DiffRefsOutput         `json:"diff_refs,omitempty"`
+	User                        *toolutil.MergeRequestUserOutput `json:"user,omitempty"`
+	Pipeline                    *toolutil.PipelineInfoOutput     `json:"pipeline,omitempty"`
+	HeadPipeline                *toolutil.PipelineOutput         `json:"head_pipeline,omitempty"`
+	LatestBuildStartedAt        string                           `json:"latest_build_started_at,omitempty"`
+	LatestBuildFinishedAt       string                           `json:"latest_build_finished_at,omitempty"`
+	FirstDeployedToProductionAt string                           `json:"first_deployed_to_production_at,omitempty"`
+	// LockVersion is sent from GitLab 19.7 on.
+	LockVersion *int64 `json:"lock_version,omitempty"`
+}
+
+// RelatedMRsDetailOutput holds a paginated list of the merge requests related
+// to an issue.
+type RelatedMRsDetailOutput struct {
+	toolutil.HintableOutput
+	MergeRequests []RelatedMRDetailOutput   `json:"merge_requests"`
+	Pagination    toolutil.PaginationOutput `json:"pagination"`
+}
+
+// relatedMRDetail is what a related merge request carries beyond client-go's
+// BasicMergeRequest, under the names and types client-go's MergeRequest gives
+// the same keys.
+type relatedMRDetail struct {
+	ChangesCount                string               `json:"changes_count"`
+	MergeError                  string               `json:"merge_error"`
+	DiffRefs                    *relatedMRDiffRefs   `json:"diff_refs"`
+	User                        *gl.MergeRequestUser `json:"user"`
+	Pipeline                    *gl.PipelineInfo     `json:"pipeline"`
+	HeadPipeline                *gl.Pipeline         `json:"head_pipeline"`
+	LatestBuildStartedAt        *time.Time           `json:"latest_build_started_at"`
+	LatestBuildFinishedAt       *time.Time           `json:"latest_build_finished_at"`
+	FirstDeployedToProductionAt *time.Time           `json:"first_deployed_to_production_at"`
+	LockVersion                 *int64               `json:"lock_version"`
+}
+
+// relatedMRDiffRefs is the diff_refs object of a merge request, null until
+// GitLab has created its first diff.
+type relatedMRDiffRefs struct {
+	BaseSHA  string `json:"base_sha"`
+	HeadSHA  string `json:"head_sha"`
+	StartSHA string `json:"start_sha"`
 }
 
 // basicMRToOutput converts a gl.BasicMergeRequest into the full-fidelity
@@ -1706,6 +1770,51 @@ func relatedMRsOutput(op string, mrs []*gl.BasicMergeRequest, resp *gl.Response,
 	return RelatedMRsOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
+// relatedMRsDetailOutput is [relatedMRsOutput] for the related-MR endpoint,
+// whose rows also carry the keys only a single merge request's entity sends.
+// The two decodes read the same bytes the SDK's did, so once the first one
+// holds its count to the SDK's the second cannot differ from it.
+func relatedMRsDetailOutput(op string, mrs []*gl.BasicMergeRequest, resp *gl.Response, capture *gitlabclient.ResponseCapture) (RelatedMRsDetailOutput, error) {
+	extras, err := toolutil.CapturedMergeRequests(capture, len(mrs))
+	if err != nil {
+		return RelatedMRsDetailOutput{}, toolutil.WrapErr(op, err)
+	}
+	var details []relatedMRDetail
+	if err = capture.Decode(&details); err != nil {
+		return RelatedMRsDetailOutput{}, toolutil.WrapErr(op, err)
+	}
+	out := make([]RelatedMRDetailOutput, len(mrs))
+	for i, mr := range mrs {
+		out[i] = relatedMRDetailOutput(mr, extras[i], details[i])
+	}
+	toolutil.FillEmbeddedUsers(capture, &out)
+	return RelatedMRsDetailOutput{MergeRequests: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
+}
+
+// relatedMRDetailOutput converts one merge request of the related-MR endpoint.
+func relatedMRDetailOutput(mr *gl.BasicMergeRequest, extra toolutil.MergeRequestExtra, detail relatedMRDetail) RelatedMRDetailOutput {
+	out := RelatedMRDetailOutput{
+		RelatedMROutput:             basicMRToOutput(mr, extra),
+		ChangesCount:                detail.ChangesCount,
+		MergeError:                  detail.MergeError,
+		User:                        toolutil.NewMergeRequestUserOutput(detail.User),
+		Pipeline:                    toolutil.NewPipelineInfoOutput(detail.Pipeline),
+		HeadPipeline:                toolutil.NewPipelineOutput(detail.HeadPipeline, extra.HeadPipeline),
+		LatestBuildStartedAt:        toolutil.FormatTimePtr(detail.LatestBuildStartedAt),
+		LatestBuildFinishedAt:       toolutil.FormatTimePtr(detail.LatestBuildFinishedAt),
+		FirstDeployedToProductionAt: toolutil.FormatTimePtr(detail.FirstDeployedToProductionAt),
+		LockVersion:                 detail.LockVersion,
+	}
+	if detail.DiffRefs != nil {
+		out.DiffRefs = &toolutil.DiffRefsOutput{
+			BaseSHA:  detail.DiffRefs.BaseSHA,
+			HeadSHA:  detail.DiffRefs.HeadSHA,
+			StartSHA: detail.DiffRefs.StartSHA,
+		}
+	}
+	return out
+}
+
 // mrListOptions captures the shared list-query parameters for the issue <->
 // merge request link list helpers so the closing-MR and related-MR handlers
 // can build the underlying gl.ListOptions once. GitLab pages both lists by
@@ -1733,25 +1842,32 @@ type issueMergeRequestsListArgs struct {
 	list      func(string, int64, mrListOptions, ...gl.RequestOptionFunc) ([]*gl.BasicMergeRequest, *gl.Response, error)
 }
 
-// listIssueMergeRequests validates the inputs, invokes the supplied list
-// function (closing or related MRs), and converts the result into a
-// [RelatedMRsOutput] with pagination metadata.
-func listIssueMergeRequests(ctx context.Context, args issueMergeRequestsListArgs) (RelatedMRsOutput, error) {
+// issueMergeRequestsPage is what GitLab answered to one of the two lists, for
+// the caller to convert by the entity its route presents.
+type issueMergeRequestsPage struct {
+	mrs      []*gl.BasicMergeRequest
+	resp     *gl.Response
+	captured *gitlabclient.ResponseCapture
+}
+
+// listIssueMergeRequests validates the inputs and invokes the supplied list
+// function (closing or related MRs).
+func listIssueMergeRequests(ctx context.Context, args issueMergeRequestsListArgs) (issueMergeRequestsPage, error) {
 	if err := ctx.Err(); err != nil {
-		return RelatedMRsOutput{}, err
+		return issueMergeRequestsPage{}, err
 	}
 	if args.projectID == "" {
-		return RelatedMRsOutput{}, fmt.Errorf("%s: project_id is required", args.operation)
+		return issueMergeRequestsPage{}, fmt.Errorf("%s: project_id is required", args.operation)
 	}
 	if args.issueIID <= 0 {
-		return RelatedMRsOutput{}, toolutil.ErrRequiredInt64(args.operation, "issue_iid")
+		return issueMergeRequestsPage{}, toolutil.ErrRequiredInt64(args.operation, "issue_iid")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := args.list(string(args.projectID), args.issueIID, args.listOpts, gl.WithContext(ctx))
 	if err != nil {
-		return RelatedMRsOutput{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusNotFound, args.hint)
+		return issueMergeRequestsPage{}, toolutil.WrapErrWithStatusHint(args.operation, err, http.StatusNotFound, args.hint)
 	}
-	return relatedMRsOutput(args.operation, mrs, resp, captured)
+	return issueMergeRequestsPage{mrs: mrs, resp: resp, captured: captured}, nil
 }
 
 // ListMRsClosingInput defines parameters for listing MRs that close an issue on merge.
@@ -1763,7 +1879,7 @@ type ListMRsClosingInput struct {
 
 // ListMRsClosing retrieves merge requests that will close this issue on merge.
 func ListMRsClosing(ctx context.Context, client *gitlabclient.Client, input ListMRsClosingInput) (RelatedMRsOutput, error) {
-	return listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
+	page, err := listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
 		projectID: input.ProjectID, issueIID: input.IssueIID,
 		listOpts:  mrListOptions{pagination: input.PaginationInput},
 		operation: "issueListMRsClosing",
@@ -1774,6 +1890,10 @@ func ListMRsClosing(ctx context.Context, client *gitlabclient.Client, input List
 			return client.GL().Issues.ListMergeRequestsClosingIssue(projectID, issueIID, listOptions, opts...)
 		},
 	})
+	if err != nil {
+		return RelatedMRsOutput{}, err
+	}
+	return relatedMRsOutput("issueListMRsClosing", page.mrs, page.resp, page.captured)
 }
 
 // ListMRsRelatedInput defines parameters for listing MRs related to an issue.
@@ -1784,8 +1904,8 @@ type ListMRsRelatedInput struct {
 }
 
 // ListMRsRelated retrieves merge requests related to this issue.
-func ListMRsRelated(ctx context.Context, client *gitlabclient.Client, input ListMRsRelatedInput) (RelatedMRsOutput, error) {
-	return listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
+func ListMRsRelated(ctx context.Context, client *gitlabclient.Client, input ListMRsRelatedInput) (RelatedMRsDetailOutput, error) {
+	page, err := listIssueMergeRequests(ctx, issueMergeRequestsListArgs{
 		projectID: input.ProjectID, issueIID: input.IssueIID,
 		listOpts:  mrListOptions{pagination: input.PaginationInput},
 		operation: "issueListMRsRelated",
@@ -1796,4 +1916,8 @@ func ListMRsRelated(ctx context.Context, client *gitlabclient.Client, input List
 			return client.GL().Issues.ListMergeRequestsRelatedToIssue(projectID, issueIID, listOptions, opts...)
 		},
 	})
+	if err != nil {
+		return RelatedMRsDetailOutput{}, err
+	}
+	return relatedMRsDetailOutput("issueListMRsRelated", page.mrs, page.resp, page.captured)
 }

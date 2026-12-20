@@ -149,6 +149,7 @@ const (
 	actionWorkItemList     harness.ActionID = "issue.work_item_list"
 	actionWorkItemGet      harness.ActionID = "issue.work_item_get"
 	actionWorkItemUpdate   harness.ActionID = "issue.work_item_update"
+	actionWorkItemConvert  harness.ActionID = "issue.work_item_convert"
 	actionWorkItemDelete   harness.ActionID = "issue.work_item_delete"
 )
 

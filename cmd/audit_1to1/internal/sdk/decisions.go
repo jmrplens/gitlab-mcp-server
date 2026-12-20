@@ -250,6 +250,11 @@ var graphqlDecisions = map[string]decision{
 		Replaces: []string{"TerraformStates.List"},
 	},
 
+	// KEEP: the wrapper has no method for this one operation. Every other work
+	// item action goes through WorkItems; the change of type is a mutation of
+	// its own, and it retires when client-go models workItemConvert.
+	"workitems.Convert": {Decision: decisionKeep, Reason: "GitLab changes a work item's type with the workItemConvert mutation alone, and WorkItems wraps no method for it: UpdateWorkItemOptions carries no type, since WorkItemUpdateInput takes none"},
+
 	// KEEP: client-go's Orbit service wraps the REST routes GitLab.com removed
 	// on 2026-10-27 and -28 (gitlab-org/gitlab!265633, !264745, !265998 and
 	// !266009), and GitLab answers each of these through GraphQL instead, which

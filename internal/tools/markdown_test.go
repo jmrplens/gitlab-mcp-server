@@ -1698,10 +1698,12 @@ var allMarkdownFixtureData = []markdownFixture{
 	{"issues.TimeStatsOutput", issues.TimeStatsOutput{HumanTimeEstimate: "1h"}},
 	{"issues.ParticipantsOutput", issues.ParticipantsOutput{Participants: []issues.ParticipantOutput{{Username: "u"}}}},
 	{"issues.RelatedMRsOutput", issues.RelatedMRsOutput{MergeRequests: []issues.RelatedMROutput{{IID: 1}}}},
+	{"issues.RelatedMRsDetailOutput", issues.RelatedMRsDetailOutput{MergeRequests: []issues.RelatedMRDetailOutput{{IID: 1}}}},
 	{"issues.ListGroupOutput", issues.ListGroupOutput{Issues: []issues.Output{{IID: 1}}, Pagination: toolutil.PaginationOutput{TotalItems: 1}}},
 
 	// Issue Notes
 	{"issuenotes.Output", issuenotes.Output{ID: 1, Body: "note"}},
+	{"issuenotes.CreateOutput", issuenotes.CreateOutput{ID: 1, Body: "note"}},
 	{"issuenotes.ListOutput", issuenotes.ListOutput{Notes: []issuenotes.Output{{ID: 1}}, Pagination: toolutil.PaginationOutput{TotalItems: 1}}},
 
 	// Issue Links

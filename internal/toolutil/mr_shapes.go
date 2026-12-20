@@ -118,6 +118,10 @@ type MergeRequestOutput struct {
 	Reference            string `json:"reference,omitempty"`
 	TitleHTML            string `json:"title_html,omitempty"`
 	DescriptionHTML      string `json:"description_html,omitempty"`
+	// LockVersion is sent with a single merge request from GitLab 19.7 on and
+	// never with a listed one. 0 is the version of a merge request whose title
+	// and description were never changed, so it is published.
+	LockVersion *int64 `json:"lock_version,omitempty"`
 }
 
 // ApplyExtra fills the keys read off the captured response.

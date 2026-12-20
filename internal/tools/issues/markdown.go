@@ -231,6 +231,16 @@ func FormatRelatedMRsMarkdown(out RelatedMRsOutput, heading string) string {
 	return b.String()
 }
 
+// FormatRelatedMRsDetailMarkdown renders the merge requests related to an
+// issue as the same table, whose columns every related merge request has.
+func FormatRelatedMRsDetailMarkdown(out RelatedMRsDetailOutput) string {
+	rows := make([]RelatedMROutput, len(out.MergeRequests))
+	for i := range out.MergeRequests {
+		rows[i] = out.MergeRequests[i].RelatedMROutput
+	}
+	return FormatRelatedMRsMarkdown(RelatedMRsOutput{MergeRequests: rows, Pagination: out.Pagination}, "Related MRs")
+}
+
 // mrStateCell renders a merge request state with its emoji, the way every
 // merge request row in the tree shows it.
 func mrStateCell(state string) string {
@@ -410,6 +420,7 @@ func init() {
 	toolutil.RegisterMarkdown(FormatTodoMarkdown)
 	toolutil.RegisterMarkdown(FormatTimeStatsMarkdown)
 	toolutil.RegisterMarkdown(FormatParticipantsMarkdown)
-	toolutil.RegisterMarkdown(func(v RelatedMRsOutput) string { return FormatRelatedMRsMarkdown(v, "Related MRs") })
+	toolutil.RegisterMarkdown(func(v RelatedMRsOutput) string { return FormatRelatedMRsMarkdown(v, "Closing MRs") })
+	toolutil.RegisterMarkdown(FormatRelatedMRsDetailMarkdown)
 	toolutil.RegisterMarkdown(FormatListGroupMarkdown)
 }

@@ -420,3 +420,64 @@ func TestWorkItemNullOption_UnreadableBody_IsAnError(t *testing.T) {
 		}
 	})
 }
+
+// TestWorkItemStatusNameOption_ReachesTheStatusWidget verifies a status name
+// is written into the status widget of the mutation client-go sends, beside
+// the rest of its input, and that no name asks for no option at all.
+func TestWorkItemStatusNameOption_ReachesTheStatusWidget(t *testing.T) {
+	t.Run("a name", func(t *testing.T) {
+		input := sendWorkItemUpdate(t, &gl.UpdateWorkItemOptions{Title: new("Kept")}, WorkItemStatusNameOption("In review"))
+		if widget := widgetOf(t, input, "statusWidget"); !reflect.DeepEqual(widget, map[string]any{"name": "In review"}) {
+			t.Errorf("statusWidget = %#v, want the name alone", widget)
+		}
+		if input["title"] != "Kept" {
+			t.Errorf("title = %#v, want the title set beside the status", input["title"])
+		}
+	})
+	t.Run("no name", func(t *testing.T) {
+		if WorkItemStatusNameOption("") != nil {
+			t.Error("WorkItemStatusNameOption(\"\") returned an option, want none")
+		}
+	})
+}
+
+// TestWorkItemLockRefusal_ExplainsOnlyWhatTheVersionCanCause verifies which
+// failures of an update sent with a lock_version get a hint about it: a
+// reason the payload gave gets the read to repeat, a release without the
+// field gets a retry without it, and a refusal of the request, a top-level
+// error and an item GitLab did not find keep the handler's own error.
+func TestWorkItemLockRefusal_ExplainsOnlyWhatTheVersionCanCause(t *testing.T) {
+	const readHint = "Read it again with issue.work_item_get"
+	answered := &gl.Response{Response: &http.Response{StatusCode: http.StatusOK}}
+	refused := &gl.Response{Response: &http.Response{StatusCode: http.StatusForbidden}}
+	topLevel := func(text string) error { return &gl.GraphQLResponseError{Err: errors.New(text)} }
+	cases := []struct {
+		name string
+		resp *gl.Response
+		err  error
+		want string
+	}{
+		{"a reason in the payload", answered, errors.New("edited by somebody"), readHint},
+		{"a release without the field", answered, topLevel("invalid value for lockVersion (Field is not defined on WorkItemUpdateInput)"), "Retry without lock_version"},
+		{"another top-level error", answered, topLevel("Access denied"), ""},
+		{"a refused request", refused, errors.New("403 Forbidden"), ""},
+		{"no answer", nil, errors.New("connection refused"), ""},
+		{"an answer without its HTTP response", &gl.Response{}, errors.New("connection refused"), ""},
+		{"the update answered no item", answered, gl.ErrNotFound, ""},
+		{"the lookup found no item", answered, gl.ErrEmptyResponse, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := WorkItemLockRefusal("update", tc.resp, tc.err, readHint)
+			if tc.want == "" {
+				if got != nil {
+					t.Errorf("WorkItemLockRefusal() = %v, want the handler's own error kept", got)
+				}
+				return
+			}
+			if got == nil || !strings.Contains(got.Error(), tc.want) || !errors.Is(got, tc.err) {
+				t.Errorf("WorkItemLockRefusal() = %v, want one wrapping %v that says %q", got, tc.err, tc.want)
+			}
+		})
+	}
+}

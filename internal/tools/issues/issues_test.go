@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"reflect"
@@ -2379,20 +2380,30 @@ func TestFormatRelatedMRsMarkdown_HeadingCountsTheTotal(t *testing.T) {
 	}
 }
 
-// TestRelatedMRsMarkdownRegistry verifies RelatedMRsOutput uses the registered default heading.
+// TestRelatedMRsMarkdownRegistry verifies that each of the two list outputs is
+// registered under the heading of its own route, with the same row.
 func TestRelatedMRsMarkdownRegistry(t *testing.T) {
-	result := toolutil.MarkdownForResult(RelatedMRsOutput{
-		MergeRequests: []RelatedMROutput{{IID: 7, Title: "Fix", State: "opened"}},
-	})
-	if result == nil {
-		t.Fatal("MarkdownForResult(RelatedMRsOutput) returned nil")
-	}
-	text, ok := result.Content[0].(*mcp.TextContent)
-	if !ok {
-		t.Fatalf("content[0] = %T, want TextContent", result.Content[0])
-	}
-	if !strings.Contains(text.Text, "Related MRs") {
-		t.Fatalf("markdown = %q, want Related MRs heading", text.Text)
+	row := RelatedMROutput{IID: 7, Title: "Fix", State: "opened"}
+	for _, tt := range []struct {
+		heading string
+		output  any
+	}{
+		{"Closing MRs", RelatedMRsOutput{MergeRequests: []RelatedMROutput{row}}},
+		{"Related MRs", RelatedMRsDetailOutput{MergeRequests: []RelatedMRDetailOutput{{RelatedMROutput: row}}}},
+	} {
+		t.Run(tt.heading, func(t *testing.T) {
+			result := toolutil.MarkdownForResult(tt.output)
+			if result == nil {
+				t.Fatalf("MarkdownForResult(%T) returned nil", tt.output)
+			}
+			text, ok := result.Content[0].(*mcp.TextContent)
+			if !ok {
+				t.Fatalf("content[0] = %T, want TextContent", result.Content[0])
+			}
+			if want := FormatRelatedMRsMarkdown(RelatedMRsOutput{MergeRequests: []RelatedMROutput{row}}, tt.heading); text.Text != want {
+				t.Errorf("markdown = %q, want %q", text.Text, want)
+			}
+		})
 	}
 }
 
@@ -5033,13 +5044,19 @@ func TestListIssueMergeRequests_SentKeys_ReachEveryRow(t *testing.T) {
 	tests := []struct {
 		name    string
 		segment string
-		call    func(*gitlabclient.Client) (RelatedMRsOutput, error)
+		call    func(*gitlabclient.Client) ([]RelatedMROutput, error)
 	}{
-		{"closing", "/closed_by", func(c *gitlabclient.Client) (RelatedMRsOutput, error) {
-			return ListMRsClosing(context.Background(), c, ListMRsClosingInput{ProjectID: testProjectID, IssueIID: 10})
+		{"closing", "/closed_by", func(c *gitlabclient.Client) ([]RelatedMROutput, error) {
+			out, err := ListMRsClosing(context.Background(), c, ListMRsClosingInput{ProjectID: testProjectID, IssueIID: 10})
+			return out.MergeRequests, err
 		}},
-		{"related", "/related_merge_requests", func(c *gitlabclient.Client) (RelatedMRsOutput, error) {
-			return ListMRsRelated(context.Background(), c, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+		{"related", "/related_merge_requests", func(c *gitlabclient.Client) ([]RelatedMROutput, error) {
+			out, err := ListMRsRelated(context.Background(), c, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+			rows := make([]RelatedMROutput, len(out.MergeRequests))
+			for i := range out.MergeRequests {
+				rows[i] = out.MergeRequests[i].RelatedMROutput
+			}
+			return rows, err
 		}},
 	}
 	for _, tt := range tests {
@@ -5051,19 +5068,143 @@ func TestListIssueMergeRequests_SentKeys_ReachEveryRow(t *testing.T) {
 				}
 				http.NotFound(w, r)
 			}))
-			out, err := tt.call(client)
+			rows, err := tt.call(client)
 			if err != nil {
 				t.Fatalf("%s unexpected error: %v", tt.name, err)
 			}
-			if len(out.MergeRequests) != 1 {
-				t.Fatalf("%s returned %d rows, want 1", tt.name, len(out.MergeRequests))
+			if len(rows) != 1 {
+				t.Fatalf("%s returned %d rows, want 1", tt.name, len(rows))
 			}
-			row := out.MergeRequests[0]
+			row := rows[0]
 			if row.ApprovalsBeforeMerge == nil || *row.ApprovalsBeforeMerge != 2 {
 				t.Errorf("ApprovalsBeforeMerge = %v, want 2", row.ApprovalsBeforeMerge)
 			}
 			if row.MergeStatus != "can_be_merged" || row.Reference != "!20" || !row.WorkInProgress {
 				t.Errorf("captured keys = %q/%q/%t, want can_be_merged/!20/true", row.MergeStatus, row.Reference, row.WorkInProgress)
+			}
+		})
+	}
+}
+
+// TestListMRsRelated_SingleMergeRequestKeys_ReachTheOutput verifies that a
+// related merge request carries what GitLab's entity of a single merge request
+// adds to a listed one, which client-go's BasicMergeRequest drops, and that a
+// row without those keys, the answer of a project whose builds the caller
+// cannot read, publishes none of them.
+func TestListMRsRelated_SingleMergeRequestKeys_ReachTheOutput(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != pathIssue10+"/related_merge_requests" {
+			http.NotFound(w, r)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[{
+			"id":200,"iid":20,"changes_count":"1000+","merge_error":"squash failed","lock_version":0,
+			"diff_refs":{"base_sha":"b1","head_sha":"h1","start_sha":"s1"},"user":{"can_merge":true},
+			"pipeline":{"id":31,"status":"success"},
+			"head_pipeline":{"id":32,"status":"running","duration":0,"queued_duration":4},
+			"latest_build_started_at":"2026-12-01T10:00:00Z","latest_build_finished_at":"2026-12-01T11:00:00Z",
+			"first_deployed_to_production_at":"2026-12-01T12:00:00Z"
+		},{"id":201,"iid":21,"diff_refs":null}]`)
+	}))
+	out, err := ListMRsRelated(t.Context(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+	if err != nil || len(out.MergeRequests) != 2 {
+		t.Fatalf("ListMRsRelated() = %d rows, %v; want 2", len(out.MergeRequests), err)
+	}
+	row := out.MergeRequests[0]
+	if row.HeadPipeline == nil || row.Pipeline == nil || row.DiffRefs == nil || row.User == nil || row.LockVersion == nil {
+		t.Fatalf("row = %+v, want its pipelines, diff refs, user and lock version", row)
+	}
+	for _, tt := range []struct{ name, got, want string }{
+		{"changes_count", row.ChangesCount, "1000+"},
+		{"merge_error", row.MergeError, "squash failed"},
+		{"latest_build_started_at", row.LatestBuildStartedAt, "2026-12-01T10:00:00Z"},
+		{"latest_build_finished_at", row.LatestBuildFinishedAt, "2026-12-01T11:00:00Z"},
+		{"first_deployed_to_production_at", row.FirstDeployedToProductionAt, "2026-12-01T12:00:00Z"},
+		{"diff_refs", fmt.Sprint(*row.DiffRefs), fmt.Sprint(toolutil.DiffRefsOutput{BaseSHA: "b1", HeadSHA: "h1", StartSHA: "s1"})},
+		{"pipeline", fmt.Sprintf("%d %s", row.Pipeline.ID, row.Pipeline.Status), "31 success"},
+		{"head_pipeline", fmt.Sprintf("%d %s", row.HeadPipeline.ID, row.HeadPipeline.Status), "32 running"},
+		{"user", strconv.FormatBool(row.User.CanMerge), "true"},
+		{"lock_version", strconv.FormatInt(*row.LockVersion, 10), "0"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.got != tt.want {
+				t.Errorf("%s = %q, want %q", tt.name, tt.got, tt.want)
+			}
+		})
+	}
+	t.Run("a row without them", func(t *testing.T) {
+		if bare := out.MergeRequests[1]; !reflect.DeepEqual(bare, RelatedMRDetailOutput{RelatedMROutput: bare.RelatedMROutput}) {
+			t.Errorf("row = %+v, want none of the keys", bare)
+		}
+	})
+}
+
+// TestListMRsRelated_UnreadableDetail_IsTheOperationsError verifies that a key
+// only the single merge request's entity sends, in a type it never has, fails
+// the list rather than being dropped from it. client-go does not model the key
+// on a listed merge request, so its own decode accepts the same body.
+func TestListMRsRelated_UnreadableDetail_IsTheOperationsError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":200,"iid":20,"changes_count":{}}]`)
+	}))
+	out, err := ListMRsRelated(t.Context(), client, ListMRsRelatedInput{ProjectID: testProjectID, IssueIID: 10})
+	if err == nil || !strings.Contains(err.Error(), "issueListMRsRelated") || len(out.MergeRequests) != 0 {
+		t.Errorf("ListMRsRelated() = %+v, %v; want the decode error of the operation", out, err)
+	}
+}
+
+// TestLockVersion_IsPublishedAndSent verifies both halves of the optimistic
+// lock GitLab 19.7 added to issues: the version a read answers with is
+// published, 0 included and absent when GitLab did not send one, and the one
+// an update is given reaches the body.
+func TestLockVersion_IsPublishedAndSent(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		want       *int64
+	}{
+		{"version 0", `{"id":1,"iid":10,"lock_version":0}`, new(int64(0))},
+		{"a later version", `{"id":1,"iid":10,"lock_version":3}`, new(int64(3))},
+		{"not sent", `{"id":1,"iid":10}`, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := Get(t.Context(), client, GetInput{ProjectID: testProjectID, IssueIID: 10})
+			if err != nil || !reflect.DeepEqual(out.LockVersion, tt.want) {
+				t.Errorf("Get() lock_version = %v, %v; want %v", out.LockVersion, err, tt.want)
+			}
+		})
+	}
+	for name, version := range map[string]*int64{"sends 0": new(int64(0)), "sends nothing": nil} {
+		t.Run("an update "+name, func(t *testing.T) {
+			client, body := captureBody(t, http.MethodPut, pathIssue10, http.StatusOK, issueJSONMinimal)
+			if _, err := Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, Title: "New", LockVersion: version}); err != nil {
+				t.Fatalf("Update() error = %v", err)
+			}
+			sent, present := body["lock_version"]
+			if present != (version != nil) || (present && fmt.Sprint(sent) != "0") {
+				t.Errorf("body lock_version = %v (present %t), want it only as given", sent, present)
+			}
+		})
+	}
+}
+
+// TestUpdate_StaleLockVersion_SaysHowToRetry verifies that the 409 GitLab
+// answers a stale lock_version with tells the caller to read the issue again,
+// and that another refusal does not.
+func TestUpdate_StaleLockVersion_SaysHowToRetry(t *testing.T) {
+	for _, tt := range []struct {
+		status int
+		hinted bool
+	}{{http.StatusConflict, true}, {http.StatusBadRequest, false}} {
+		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, IssueIID: 10, Title: "New", LockVersion: new(int64(1))})
+			if err == nil || strings.Contains(err.Error(), "retry with the lock_version it returns") != tt.hinted {
+				t.Errorf("Update() error = %v, want the retry hint: %t", err, tt.hinted)
 			}
 		})
 	}
@@ -5427,7 +5568,7 @@ func TestListMRsRelated_CapturedKeys_PairEachRowWithItsOwnMergeRequest(t *testin
 		{21, "!21", "cannot_be_merged"},
 	} {
 		t.Run(tt.reference, func(t *testing.T) {
-			var row *RelatedMROutput
+			var row *RelatedMRDetailOutput
 			for i := range out.MergeRequests {
 				if out.MergeRequests[i].IID == tt.iid {
 					row = &out.MergeRequests[i]
@@ -6611,12 +6752,12 @@ func TestStatusHints_EachStatusPicksItsOwnRemedy(t *testing.T) {
 			if !strings.Contains(err.Error(), "Suggestion: ") || !strings.Contains(err.Error(), tt.hint) {
 				t.Errorf("at %d error = %q, want the remedy %q", tt.status, err.Error(), tt.hint)
 			}
-			err = tt.call(context.Background(), answer(http.StatusConflict))
+			err = tt.call(context.Background(), answer(http.StatusTeapot))
 			if err == nil {
-				t.Fatal("expected an error at 409, got nil")
+				t.Fatal("expected an error at 418, got nil")
 			}
 			if strings.Contains(err.Error(), "Suggestion: ") {
-				t.Errorf("at 409 error = %q, want no remedy for a status no branch names", err.Error())
+				t.Errorf("at 418 error = %q, want no remedy for a status no branch names", err.Error())
 			}
 		})
 	}

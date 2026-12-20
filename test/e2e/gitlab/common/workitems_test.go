@@ -20,6 +20,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -183,6 +184,43 @@ func workItemLifecycleOnCommunity(e *harness.Env, surface harness.Surface, proje
 // workItemTaskTypeName is the type a child work item is created as, since an
 // Issue may hold a Task and not another Issue.
 const workItemTaskTypeName = "Task"
+
+// TestWorkItems_Convert_IssueBecomesATask converts an issue of its own into
+// a Task on every surface: the conversion removes what the new type has no
+// widget for, so it is refused until it is confirmed, and the confirmed one
+// answers the same iid with the new type, which the listing then shows. It
+// runs whole on Community Edition, since this server writes the document
+// itself and selects nothing licensed.
+func TestWorkItems_Convert_IssueBecomesATask(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wiconvert"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := map[string]any{"full_path": project.Path}
+		types := harness.Do[workitems.WorkItemTypeListOutput](s, actionWorkItemTypeList, params)
+		taskType, found := workItemTypeID(types.Types, workItemTaskTypeName)
+		if !found {
+			e.T.Fatalf("the project's work item types do not hold %s: %+v", workItemTaskTypeName, types.Types)
+		}
+		title := e.Name("convert")
+		issue := fixture.NewIssue(e, project, title)
+		conversion := withParams(params, map[string]any{"work_item_iid": issue.IID, "work_item_type_id": taskType})
+
+		unconfirmed := harness.Refused(s, actionWorkItemConvert, conversion, harness.FailureNeedsConfirmation, harness.WithoutConfirmation())
+		e.T.Logf("the unconfirmed conversion was refused: %s", firstLine(unconfirmed))
+		converted := harness.Do[workitems.ConvertOutput](s, actionWorkItemConvert, conversion)
+		if converted.IID != issue.IID || converted.Title != title || converted.Type != workItemTaskTypeName || converted.WorkItemTypeID != taskType {
+			e.T.Errorf("work_item_convert answered %+v, want #%d %q as a %s", converted, issue.IID, title, workItemTaskTypeName)
+		}
+
+		listed := harness.Do[workitems.ListOutput](s, actionWorkItemList, withParams(params, map[string]any{"iids": []string{strconv.FormatInt(issue.IID, 10)}}))
+		if len(listed.WorkItems) != 1 || listed.WorkItems[0].Type != workItemTaskTypeName {
+			e.T.Errorf("work_item_list answered %+v, want the one item as a %s", listed.WorkItems, workItemTaskTypeName)
+		}
+	})
+}
 
 // TestWorkItems_Update_RemovesParentMilestoneAndDueDate creates a Task under
 // an Issue with a milestone and a due date on every surface, then removes all

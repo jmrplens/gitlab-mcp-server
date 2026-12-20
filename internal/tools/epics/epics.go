@@ -571,7 +571,8 @@ type UpdateInput struct {
 	HealthStatus *string                  `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it"`
 	// ClearHealthStatus removes the health status, which "" cannot: the
 	// served enum takes non-empty strings only (issue 1508).
-	ClearHealthStatus bool `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
+	ClearHealthStatus bool   `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
+	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version group.epic_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -1381,8 +1382,14 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if askErr := confirmUpdateRemovals(ctx, client, input); askErr != nil {
 		return Output{}, askErr
 	}
-	wi, _, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals)
+	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals)
 	if err != nil {
+		if input.LockVersion != nil {
+			if refused := toolutil.WorkItemLockRefusal("epicUpdate", resp, err,
+				"Read the epic again with group.epic_get and retry with the lock_version it returns"); refused != nil {
+				return Output{}, refused
+			}
+		}
 		return Output{}, toolutil.WrapErrWithStatusHint("epicUpdate", err, http.StatusBadRequest,
 			"state_event must be 'close' or 'reopen'; verify iid with group.epic_list")
 	}
@@ -1398,7 +1405,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // removes a date and clear_health_status the health status, which client-go
 // cannot send by itself. An empty description is sent as one.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
-	opts := &gl.UpdateWorkItemOptions{}
+	opts := &gl.UpdateWorkItemOptions{LockVersion: input.LockVersion}
 	if input.Title != "" {
 		opts.Title = &input.Title
 	}

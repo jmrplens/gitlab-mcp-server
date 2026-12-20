@@ -72,6 +72,7 @@ const (
 	docProjectHooks     = "project_webhooks.md"
 	docNamespaces       = "namespaces.md"
 	docIssuesList       = "issues.md#list-issues"
+	docIssueRelatedMRs  = "issues.md#list-all-merge-requests-related-to-an-issue"
 	docProjectsGet      = "projects.md#get-a-single-project"
 	docProjectUsersList = "projects.md#list-a-projects-users"
 	// The personal access tokens page prints last_used_ips in its list
@@ -720,6 +721,24 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	"issues.RelatedMROutput.merge_status":                   docMergeRequests,
 	"issues.RelatedMROutput.reference":                      docMergeRequests,
 	"issues.RelatedMROutput.work_in_progress":               docMergeRequests,
+
+	// The related merge requests of an issue are rendered with the entity of a
+	// single one, and client-go decodes them into BasicMergeRequest. lock_version
+	// is documented on the single reads and exposed by the same entity.
+	"issues.RelatedMRDetailOutput.approvals_before_merge":          docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.merge_status":                    docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.reference":                       docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.work_in_progress":                docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.changes_count":                   docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.diff_refs":                       docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.first_deployed_to_production_at": docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.head_pipeline":                   docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.latest_build_finished_at":        docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.latest_build_started_at":         docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.lock_version":                    docMergeRequests,
+	"issues.RelatedMRDetailOutput.merge_error":                     docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.pipeline":                        docIssueRelatedMRs,
+	"issues.RelatedMRDetailOutput.user":                            docIssueRelatedMRs,
 
 	// users: what GitLab's user entities send on a user that client-go's User
 	// declares on no field of its own, read from the captured response

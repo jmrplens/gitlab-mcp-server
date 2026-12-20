@@ -101,6 +101,15 @@ func mapStatusToID(s string) gl.WorkItemStatusID {
 	}
 }
 
+// checkStatusInputs refuses a status sent both by its ID and by its name,
+// which GitLab's status widget takes one of.
+func checkStatusInputs(status, name string) error {
+	if status != "" && name != "" {
+		return errors.New("status and status_name cannot be sent together: send status for one of the five default statuses, or status_name for any status of the namespace by its name")
+	}
+	return nil
+}
+
 // workItemToItem maps work item to item between API and evaluator models.
 func workItemToItem(wi *gl.WorkItem) WorkItemItem {
 	item := WorkItemItem{
@@ -563,7 +572,8 @@ type CreateInput struct {
 	Weight         *int64             `json:"weight,omitempty" tier:"premium" jsonschema:"Weight of the work item"`
 	HealthStatus   string             `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk)"`
 	Color          string             `json:"color,omitempty" tier:"premium" jsonschema:"Color hex code (e.g. #fefefe)"`
-	Status         string             `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE"`
+	Status         string             `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace"`
+	StatusName     string             `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later"`
 	DueDate        string             `json:"due_date,omitempty" jsonschema:"Due date (YYYY-MM-DD)"`
 	StartDate      string             `json:"start_date,omitempty" jsonschema:"Start date (YYYY-MM-DD)"`
 	CreatedAt      string             `json:"created_at,omitempty" jsonschema:"Creation timestamp to record instead of now. ISO 8601 date-time such as 2025-01-01T00:00:00Z. GitLab accepts it from instance administrators and project owners only"`
@@ -592,7 +602,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return GetOutput{}, askErr
 	}
 
-	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx))
+	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
+		toolutil.WorkItemStatusNameOption(input.StatusName))
 	if err != nil {
 		// A creation GitLab ran and answered without the work item, null with
 		// no error or nulled by its non-null type, which client-go reports as
@@ -628,6 +639,9 @@ func pagination(resp *gl.Response) toolutil.GraphQLPaginationOutput {
 // that owns it, global ID wrapping included, so every field here is a plain
 // numeric ID or a plain string.
 func buildCreateOptions(input CreateInput) (*gl.CreateWorkItemOptions, error) {
+	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+		return nil, err
+	}
 	opts := &gl.CreateWorkItemOptions{
 		Title: input.Title,
 	}
@@ -731,7 +745,9 @@ type UpdateInput struct {
 	ClearHealthStatus bool   `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
 	IterationID       *int64 `json:"iteration_id,omitempty" tier:"premium" jsonschema:"Global ID of the iteration. Pass 0 to remove the work item from its iteration. Omit the field to leave it untouched"`
 	Color             string `json:"color,omitempty" tier:"premium" jsonschema:"Color hex code (e.g. #fefefe)"`
-	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE"`
+	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace"`
+	StatusName        string `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later"`
+	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version issue.work_item_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the handler reads
@@ -764,8 +780,15 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err := confirmListClearing(ctx, client, input); err != nil {
 		return GetOutput{}, err
 	}
-	wi, _, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals)
+	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
+		toolutil.WorkItemStatusNameOption(input.StatusName))
 	if err != nil {
+		if input.LockVersion != nil {
+			if refused := toolutil.WorkItemLockRefusal("update_work_item", resp, err,
+				"Read the work item again with issue.work_item_get and retry with the lock_version it returns"); refused != nil {
+				return GetOutput{}, refused
+			}
+		}
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("update_work_item", err, http.StatusBadRequest,
 			"verify full_path + iid with issue.work_item_list; only widget-supported fields can be updated for the type; state_event values: close|reopen")
 	}
@@ -783,7 +806,10 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // since the description widget takes "" and client-go sends whatever pointer
 // it is handed.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
-	opts := &gl.UpdateWorkItemOptions{Description: input.Description}
+	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+		return nil, nil, err
+	}
+	opts := &gl.UpdateWorkItemOptions{Description: input.Description, LockVersion: input.LockVersion}
 	if input.Title != "" {
 		opts.Title = &input.Title
 	}
