@@ -187,5 +187,5 @@ gitlab-mcp-server/
 │   ├── skills/                  # 18 reusable skill templates
 │   └── instructions/            # 8 coding standard instruction files
 ├── Makefile                     # Build, test, lint targets
-└── VERSION                      # Semantic version (3.9.0)
+└── VERSION                      # Semantic version (3.10.0)
 ```
