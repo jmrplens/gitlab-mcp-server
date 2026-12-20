@@ -86,6 +86,9 @@ func TestGroupHooks_Lifecycle_AddListGetEditDelete(t *testing.T) {
 		if added.ID == 0 || added.URL != hookInitialURL || added.Name == "" {
 			e.T.Fatalf("hook_add answered %+v, want a named hook on %s with an ID", added, hookInitialURL)
 		}
+		if e.GitLabAtLeast(19, 7) && (added.LogSuccessfulDeliveries == nil || added.LogFailedDeliveries == nil) {
+			e.T.Errorf("hook_add answered no delivery logging on a 19.7 instance: %+v", added.HookDeliveryLogging)
+		}
 		hook := withParams(params, map[string]any{"hook_id": added.ID})
 
 		listed := harness.Do[groups.HookListOutput](s, actionGroupHookList, params)

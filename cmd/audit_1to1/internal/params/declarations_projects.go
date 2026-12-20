@@ -23,7 +23,8 @@ func projectsDeclarations() []paramDeclaration {
 			"ProjectsFinder#by_marked_for_deletion_on applies (issue 1598)"
 		reasonUnmodeledApprovalRule = "client-go's CreateProjectLevelRuleOptions and UpdateProjectLevelRuleOptions lack this param, " +
 			"which ee/lib/api/helpers/project_approval_rules_helpers.rb declares and the rule services apply (issue 1598)"
-		reasonUnmodeledHook = "client-go's AddProjectHookOptions and EditProjectHookOptions lack duo_flow_callback_enabled, " +
+		reasonUnmodeledHook = "client-go's AddProjectHookOptions and EditProjectHookOptions lack duo_flow_callback_enabled " +
+			"and the log_successful_deliveries and log_failed_deliveries of GitLab 19.7, " +
 			"which lib/api/project_hooks.rb declares on the project hook create and update and " +
 			"lib/api/helpers/web_hooks_helpers.rb validates before the hook is saved (issue 1598)"
 		reasonDuoCodeReviewOnCreate = "ee/lib/ee/api/helpers/projects_helpers.rb filter_duo_code_review_decision_attributes! " +
@@ -71,8 +72,10 @@ func projectsDeclarations() []paramDeclaration {
 	add("POST /projects/:id/approval_rules", categoryUpstream, reasonUnmodeledApprovalRule, ruleParams...)
 	add("PUT /projects/:id/approval_rules/:approval_rule_id", categoryUpstream, reasonUnmodeledApprovalRule,
 		append(ruleParams, "remove_hidden_groups")...)
-	add("POST /projects/:id/hooks", categoryUpstream, reasonUnmodeledHook, "duo_flow_callback_enabled")
-	add("PUT /projects/:id/hooks/:hook_id", categoryUpstream, reasonUnmodeledHook, "duo_flow_callback_enabled")
+	for _, route := range []string{"POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id"} {
+		add(route, categoryUpstream, reasonUnmodeledHook,
+			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")
+	}
 	add("POST /projects/:id/share", categoryUpstream,
 		"client-go's ShareWithGroupOptions lacks member_role_id, which share_project_params_ee in "+
 			"ee/lib/ee/api/helpers/projects_helpers.rb declares and the EE Projects::GroupLinks::CreateService "+

@@ -38,6 +38,11 @@ type HookItem struct {
 	OrganizationID         int64              `json:"organization_id,omitempty"`
 	TokenPresent           bool               `json:"token_present"`
 	SigningTokenPresent    bool               `json:"signing_token_present"`
+	// HookDeliveryLogging says which deliveries GitLab records in the hook's
+	// recent events. lib/api/entities/system_hook.rb sends both keys from
+	// 19.7 and client-go's Hook models neither, so they are read from the
+	// captured answer (ADR-0021).
+	toolutil.HookDeliveryLogging
 }
 
 // HookURLVariable represents a masked URL variable configured on a system hook.
@@ -176,8 +181,18 @@ type DeleteURLVariableInput struct {
 
 // Helpers.
 
+// capturedItem finishes a handler that answers with one hook, reading the keys
+// client-go does not model off the captured answer.
+func capturedItem(op string, h *gl.Hook, captured *gitlabclient.ResponseCapture) (HookItem, error) {
+	logging, err := toolutil.CapturedHookDeliveryLogging(captured)
+	if err != nil {
+		return HookItem{}, toolutil.WrapErr(op, err)
+	}
+	return toItem(h, logging), nil
+}
+
 // toItem converts the GitLab API response to the tool output format.
-func toItem(h *gl.Hook) HookItem {
+func toItem(h *gl.Hook, logging toolutil.HookDeliveryLogging) HookItem {
 	createdAt := ""
 	if h.CreatedAt != nil {
 		createdAt = h.CreatedAt.Format(time.RFC3339)
@@ -203,6 +218,7 @@ func toItem(h *gl.Hook) HookItem {
 		OrganizationID:         h.OrganizationID,
 		TokenPresent:           h.TokenPresent,
 		SigningTokenPresent:    h.SigningTokenPresent,
+		HookDeliveryLogging:    logging,
 	}
 }
 
@@ -330,14 +346,19 @@ func hookEditOptions(input EditInput) *gl.EditHookOptions {
 
 // List retrieves one page of the instance's system hooks.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	hooks, resp, err := client.GL().SystemHooks.ListHooks(gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("system_hook_list", err, http.StatusForbidden,
 			"requires administrator access; system hooks are instance-wide and only available on self-managed instances")
 	}
+	logging, err := toolutil.CapturedHooksDeliveryLogging(captured, len(hooks))
+	if err != nil {
+		return ListOutput{}, toolutil.WrapErr("system_hook_list", err)
+	}
 	items := make([]HookItem, 0, len(hooks))
-	for _, h := range hooks {
-		items = append(items, toItem(h))
+	for i, h := range hooks {
+		items = append(items, toItem(h, logging[i]))
 	}
 	return ListOutput{Hooks: items, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
@@ -347,12 +368,17 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	if input.ID <= 0 {
 		return GetOutput{}, toolutil.ErrRequiredInt64("system_hook_get", "id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	hook, _, err := client.GL().SystemHooks.GetHook(input.ID, gl.WithContext(ctx))
 	if err != nil {
 		return GetOutput{}, toolutil.WrapErrWithStatusHint("system_hook_get", err, http.StatusNotFound,
 			"verify hook_id with admin.system_hook_list; admin-only on self-managed instances")
 	}
-	return GetOutput{Hook: toItem(hook)}, nil
+	item, err := capturedItem("system_hook_get", hook, captured)
+	if err != nil {
+		return GetOutput{}, err
+	}
+	return GetOutput{Hook: item}, nil
 }
 
 // Add creates a new system hook.
@@ -362,12 +388,17 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (AddO
 	}
 	opts := hookAddOptions(input)
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	hook, _, err := client.GL().SystemHooks.AddHook(opts, gl.WithContext(ctx))
 	if err != nil {
 		return AddOutput{}, toolutil.WrapErrWithStatusHint("system_hook_add", err, http.StatusBadRequest,
 			"requires administrator; url must be HTTP(S) and reachable from the instance; token is shared secret for X-Gitlab-Token header; enable specific event flags (push_events, tag_push_events, merge_requests_events, etc.)")
 	}
-	return AddOutput{Hook: toItem(hook)}, nil
+	item, err := capturedItem("system_hook_add", hook, captured)
+	if err != nil {
+		return AddOutput{}, err
+	}
+	return AddOutput{Hook: item}, nil
 }
 
 // Edit updates an existing system hook. An edit that redirects the hook or
@@ -383,12 +414,17 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ed
 	}
 	opts := hookEditOptions(input)
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	hook, _, err := client.GL().SystemHooks.EditHook(input.ID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return EditOutput{}, toolutil.WrapErrWithStatusHint("system_hook_edit", err, http.StatusNotFound,
 			"verify hook_id with admin.system_hook_list; admin-only on self-managed instances; unset fields keep current values")
 	}
-	return EditOutput{Hook: toItem(hook)}, nil
+	item, err := capturedItem("system_hook_edit", hook, captured)
+	if err != nil {
+		return EditOutput{}, err
+	}
+	return EditOutput{Hook: item}, nil
 }
 
 // Test triggers a test event for a system hook.

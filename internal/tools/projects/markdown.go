@@ -314,6 +314,8 @@ func FormatHookMarkdown(out HookOutput) string {
 	c.Bool("SSL Verification", out.EnableSSLVerification)
 	c.Bool("Token Present", out.TokenPresent)
 	c.Bool("Signing Token Present", out.SigningTokenPresent)
+	c.BoolPtr("Log Successful Deliveries", out.LogSuccessfulDeliveries)
+	c.BoolPtr("Log Failed Deliveries", out.LogFailedDeliveries)
 	events := c.Table("Event Triggers", "Event", "Enabled")
 	for _, ev := range hookEvents(out) {
 		events.Row(toolutil.EscapeMdTableCell(ev.name), toolutil.BoolEmoji(ev.on))

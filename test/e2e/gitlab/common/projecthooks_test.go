@@ -87,6 +87,9 @@ func TestProjectHooks_Lifecycle_HeadersVariablesAndDelivery(t *testing.T) {
 		if added.ID == 0 || added.URL != receiver || !added.PushEvents || added.Name != name {
 			e.T.Fatalf("hook_add answered %+v, want a push hook named %q at %s with an ID", added, name, receiver)
 		}
+		if e.GitLabAtLeast(19, 7) && (added.LogSuccessfulDeliveries == nil || added.LogFailedDeliveries == nil) {
+			e.T.Errorf("hook_add answered no delivery logging on a 19.7 instance: %+v", added.HookDeliveryLogging)
+		}
 		hook := withParams(params, map[string]any{"hook_id": added.ID})
 
 		listed := harness.Do[projects.ListHooksOutput](s, actionProjectHookList, params)

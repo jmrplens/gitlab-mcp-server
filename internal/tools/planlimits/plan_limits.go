@@ -50,33 +50,46 @@ type PlanLimitItem struct {
 	WebHookCallsLow                  int64         `json:"web_hook_calls_low"`
 	WebHookCallsMid                  int64         `json:"web_hook_calls_mid"`
 	LimitsHistory                    LimitsHistory `json:"limits_history,omitzero"`
-	// The nine limits the entity exposes that client-go's PlanLimit does not
-	// model, read from the captured response (ADR-0021): absent from an
-	// instance older than the limit, which sends no key for it.
-	CIPipelineVariablesCount     *int64 `json:"ci_pipeline_variables_count,omitempty"`
-	CIVariableValueSize          *int64 `json:"ci_variable_value_size,omitempty"`
-	CIVariableFileValueSize      *int64 `json:"ci_variable_file_value_size,omitempty"`
-	CIJobVariablesCount          *int64 `json:"ci_job_variables_count,omitempty"`
-	DraftNotesPerMergeRequest    *int64 `json:"draft_notes_per_merge_request,omitempty"`
-	OrganizationHooks            *int64 `json:"organization_hooks,omitempty"`
-	SwiftMaxFileSize             *int64 `json:"swift_max_file_size,omitempty"`
-	IntegrationExecutions        *int64 `json:"integration_executions,omitempty"`
-	IntegrationExecutionsDatadog *int64 `json:"integration_executions_datadog,omitempty"`
+	// The fifteen limits the entity exposes that client-go's PlanLimit does
+	// not model, read from the captured response (ADR-0021): absent from an
+	// instance older than the limit, which sends no key for it. GitLab 19.7
+	// added the last six.
+	CIPipelineVariablesCount         *int64  `json:"ci_pipeline_variables_count,omitempty"`
+	CIVariableValueSize              *int64  `json:"ci_variable_value_size,omitempty"`
+	CIVariableFileValueSize          *int64  `json:"ci_variable_file_value_size,omitempty"`
+	CIJobVariablesCount              *int64  `json:"ci_job_variables_count,omitempty"`
+	DraftNotesPerMergeRequest        *int64  `json:"draft_notes_per_merge_request,omitempty"`
+	OrganizationHooks                *int64  `json:"organization_hooks,omitempty"`
+	SwiftMaxFileSize                 *int64  `json:"swift_max_file_size,omitempty"`
+	IntegrationExecutions            *int64  `json:"integration_executions,omitempty"`
+	IntegrationExecutionsDatadog     *int64  `json:"integration_executions_datadog,omitempty"`
+	CIPipelineInputsCount            *int64  `json:"ci_pipeline_inputs_count,omitempty"`
+	CIProjectVariablesCount          *int64  `json:"ci_project_variables_count,omitempty"`
+	CIGroupVariablesCount            *int64  `json:"ci_group_variables_count,omitempty"`
+	CIPipelineScheduleVariablesCount *int64  `json:"ci_pipeline_schedule_variables_count,omitempty"`
+	GitEgressBytesPerMonth           *int64  `json:"git_egress_bytes_per_month,omitempty"`
+	GitEgressLimitMode               *string `json:"git_egress_limit_mode,omitempty"`
 }
 
 // planLimitExtra is what lib/api/entities/plan_limit.rb sends that client-go's
 // PlanLimit does not model, decoded from the captured answer of either plan
 // limit route.
 type planLimitExtra struct {
-	CIPipelineVariablesCount     *int64 `json:"ci_pipeline_variables_count"`
-	CIVariableValueSize          *int64 `json:"ci_variable_value_size"`
-	CIVariableFileValueSize      *int64 `json:"ci_variable_file_value_size"`
-	CIJobVariablesCount          *int64 `json:"ci_job_variables_count"`
-	DraftNotesPerMergeRequest    *int64 `json:"draft_notes_per_merge_request"`
-	OrganizationHooks            *int64 `json:"organization_hooks"`
-	SwiftMaxFileSize             *int64 `json:"swift_max_file_size"`
-	IntegrationExecutions        *int64 `json:"integration_executions"`
-	IntegrationExecutionsDatadog *int64 `json:"integration_executions_datadog"`
+	CIPipelineVariablesCount         *int64  `json:"ci_pipeline_variables_count"`
+	CIVariableValueSize              *int64  `json:"ci_variable_value_size"`
+	CIVariableFileValueSize          *int64  `json:"ci_variable_file_value_size"`
+	CIJobVariablesCount              *int64  `json:"ci_job_variables_count"`
+	DraftNotesPerMergeRequest        *int64  `json:"draft_notes_per_merge_request"`
+	OrganizationHooks                *int64  `json:"organization_hooks"`
+	SwiftMaxFileSize                 *int64  `json:"swift_max_file_size"`
+	IntegrationExecutions            *int64  `json:"integration_executions"`
+	IntegrationExecutionsDatadog     *int64  `json:"integration_executions_datadog"`
+	CIPipelineInputsCount            *int64  `json:"ci_pipeline_inputs_count"`
+	CIProjectVariablesCount          *int64  `json:"ci_project_variables_count"`
+	CIGroupVariablesCount            *int64  `json:"ci_group_variables_count"`
+	CIPipelineScheduleVariablesCount *int64  `json:"ci_pipeline_schedule_variables_count"`
+	GitEgressBytesPerMonth           *int64  `json:"git_egress_bytes_per_month"`
+	GitEgressLimitMode               *string `json:"git_egress_limit_mode"`
 }
 
 // LimitsHistory is the change history GitLab keeps for four of a plan's
@@ -151,6 +164,12 @@ func capturedPlanLimit(op string, limits *gl.PlanLimit, captured *gitlabclient.R
 	item.SwiftMaxFileSize = extra.SwiftMaxFileSize
 	item.IntegrationExecutions = extra.IntegrationExecutions
 	item.IntegrationExecutionsDatadog = extra.IntegrationExecutionsDatadog
+	item.CIPipelineInputsCount = extra.CIPipelineInputsCount
+	item.CIProjectVariablesCount = extra.CIProjectVariablesCount
+	item.CIGroupVariablesCount = extra.CIGroupVariablesCount
+	item.CIPipelineScheduleVariablesCount = extra.CIPipelineScheduleVariablesCount
+	item.GitEgressBytesPerMonth = extra.GitEgressBytesPerMonth
+	item.GitEgressLimitMode = extra.GitEgressLimitMode
 	return item, nil
 }
 

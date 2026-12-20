@@ -1068,6 +1068,14 @@ func TestCapturedSplitReaders_ReadOneObjectEach(t *testing.T) {
 			x, e := CapturedGroupHook(c)
 			return x.RepositoryUpdateEvents, e
 		}},
+		{"group hook delivery logging", `{"log_successful_deliveries":true}`, func(c *gitlabclient.ResponseCapture) (bool, error) {
+			x, e := CapturedGroupHook(c)
+			return x.LogSuccessfulDeliveries != nil && *x.LogSuccessfulDeliveries && x.LogFailedDeliveries == nil, e
+		}},
+		{"hook delivery logging", `{"log_successful_deliveries":false,"log_failed_deliveries":true}`, func(c *gitlabclient.ResponseCapture) (bool, error) {
+			x, e := CapturedHookDeliveryLogging(c)
+			return x.LogSuccessfulDeliveries != nil && !*x.LogSuccessfulDeliveries && x.LogFailedDeliveries != nil && *x.LogFailedDeliveries, e
+		}},
 		{"project approval rule", `{"coverage_minimum_threshold":80}`, func(c *gitlabclient.ResponseCapture) (bool, error) {
 			x, e := CapturedProjectApprovalRule(c)
 			return x.CoverageMinimumThreshold != nil && *x.CoverageMinimumThreshold == 80, e
@@ -1082,6 +1090,12 @@ func TestCapturedSplitReaders_ReadOneObjectEach(t *testing.T) {
 			}
 		})
 	}
+}
+
+// logsOnlyFailedDeliveries reports whether a hook said it records failed
+// deliveries and left out the key for the successful ones.
+func logsOnlyFailedDeliveries(hook HookDeliveryLogging) bool {
+	return hook.LogFailedDeliveries != nil && *hook.LogFailedDeliveries && hook.LogSuccessfulDeliveries == nil
 }
 
 // TestCapturedSplitListReaders_ReadAndHoldTheCount verifies the list readers
@@ -1122,6 +1136,10 @@ func TestCapturedSplitListReaders_ReadAndHoldTheCount(t *testing.T) {
 		{"group hooks", `[{"repository_update_events":true}]`, func(c *gitlabclient.ResponseCapture, n int) (bool, error) {
 			x, e := CapturedGroupHooks(c, n)
 			return len(x) == 1 && x[0].RepositoryUpdateEvents, e
+		}},
+		{"hooks delivery logging", `[{"log_failed_deliveries":true}]`, func(c *gitlabclient.ResponseCapture, n int) (bool, error) {
+			x, e := CapturedHooksDeliveryLogging(c, n)
+			return len(x) == 1 && logsOnlyFailedDeliveries(x[0]), e
 		}},
 		{"project approval rules", `[{"coverage_minimum_threshold":90}]`, func(c *gitlabclient.ResponseCapture, n int) (bool, error) {
 			x, e := CapturedProjectApprovalRules(c, n)

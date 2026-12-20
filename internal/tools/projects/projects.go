@@ -2294,6 +2294,9 @@ type HookOutput struct {
 	// SDK's fields and is absent from an older instance's answer rather than
 	// reported off.
 	DuoFlowCallbackEnabled *bool `json:"duo_flow_callback_enabled,omitempty"`
+	// HookDeliveryLogging says which deliveries project.hook_event_list can
+	// find, sent from 19.7 and read beside the SDK's fields too.
+	toolutil.HookDeliveryLogging
 }
 
 // HookURLVariable mirrors gl.HookURLVariable, a webhook URL variable. The value
@@ -2392,11 +2395,12 @@ func projectHookCustomHeadersToOutput(headers []*gl.HookCustomHeader) []HookCust
 }
 
 // projectHookAPI is a project hook as GitLab answers it: client-go's
-// ProjectHook and duo_flow_callback_enabled, which GitLab 19.4 added and
-// ProjectHook does not model.
+// ProjectHook, duo_flow_callback_enabled, which GitLab 19.4 added, and the two
+// delivery logging keys GitLab 19.7 added, none of which ProjectHook models.
 type projectHookAPI struct {
 	gl.ProjectHook
 	DuoFlowCallbackEnabled *bool `json:"duo_flow_callback_enabled"`
+	toolutil.HookDeliveryLogging
 }
 
 func projectHooksPath(projectID string) string {
@@ -2424,6 +2428,7 @@ func doProjectRequest[T any](ctx context.Context, client *gitlabclient.Client, m
 func hookOutputFromAPI(h *projectHookAPI) HookOutput {
 	out := hookOutputFromGL(&h.ProjectHook)
 	out.DuoFlowCallbackEnabled = h.DuoFlowCallbackEnabled
+	out.HookDeliveryLogging = h.HookDeliveryLogging
 	return out
 }
 

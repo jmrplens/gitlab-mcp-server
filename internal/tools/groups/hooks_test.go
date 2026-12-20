@@ -1258,6 +1258,8 @@ func TestGetHook_PublishesEachFlagOnItsOwn(t *testing.T) {
 		{key: "signing_token_present", want: HookOutput{ID: 10, SigningTokenPresent: true}},
 		{key: "repository_update_events", want: HookOutput{ID: 10, RepositoryUpdateEvents: true}},
 		{key: "duo_flow_callback_enabled", want: HookOutput{ID: 10, DuoFlowCallbackEnabled: new(true)}},
+		{key: "log_successful_deliveries", want: HookOutput{ID: 10, HookDeliveryLogging: toolutil.HookDeliveryLogging{LogSuccessfulDeliveries: new(true)}}},
+		{key: "log_failed_deliveries", want: HookOutput{ID: 10, HookDeliveryLogging: toolutil.HookDeliveryLogging{LogFailedDeliveries: new(true)}}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			out := getDistinctHook(t, `{"id":10,"`+tc.key+`":true}`)

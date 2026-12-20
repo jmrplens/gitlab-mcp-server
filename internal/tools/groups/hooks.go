@@ -172,6 +172,9 @@ type HookOutput struct {
 	// does not model it, so it is read from the captured answer too, and is
 	// absent from an older instance's answer rather than reported off.
 	DuoFlowCallbackEnabled *bool `json:"duo_flow_callback_enabled,omitempty"`
+	// HookDeliveryLogging says which deliveries group.hook_event_list can
+	// find, sent from 19.7 and read from the captured answer too.
+	toolutil.HookDeliveryLogging
 }
 
 // HookListOutput holds a paginated list of group hooks.
@@ -196,6 +199,7 @@ func hookToOutput(h *gl.GroupHook, extra toolutil.GroupHookExtra) HookOutput {
 	out := HookOutput{
 		RepositoryUpdateEvents:    extra.RepositoryUpdateEvents,
 		DuoFlowCallbackEnabled:    extra.DuoFlowCallbackEnabled,
+		HookDeliveryLogging:       extra.HookDeliveryLogging,
 		ID:                        h.ID,
 		URL:                       h.URL,
 		Name:                      h.Name,

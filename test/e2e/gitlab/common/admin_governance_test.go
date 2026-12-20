@@ -139,6 +139,10 @@ func TestAdminSystemHook_CustomHeaders(t *testing.T) {
 		if !slices.ContainsFunc(read.Hook.CustomHeaders, func(h systemhooks.HookCustomHeader) bool { return h.Key == "X-E2e-Token" }) {
 			e.T.Errorf("the hook does not carry the custom header after the set: %+v", read.Hook.CustomHeaders)
 		}
+		// From 19.7 a hook says which of its deliveries GitLab records.
+		if e.GitLabAtLeast(19, 7) && (read.Hook.LogSuccessfulDeliveries == nil || read.Hook.LogFailedDeliveries == nil) {
+			e.T.Errorf("%s answered no delivery logging on a 19.7 instance: %+v", actionAdminSystemHookGet, read.Hook.HookDeliveryLogging)
+		}
 		harness.DoVoid(s, actionAdminSystemHookDelHeader, header)
 		harness.DoVoid(s, actionAdminSystemHookDelete, map[string]any{"id": added.Hook.ID})
 	})
