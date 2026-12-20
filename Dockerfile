@@ -77,10 +77,14 @@ FROM alpine:3.25.1@sha256:d9cf96350ec9866cddd85dd2e5aabdde338cd3171de5cac73f2d3f
 # to create its destination's parent gives the directory the file's mode, and
 # a directory without its execute bit cannot be entered by appuser.
 #
-# alpine 3.25.1 carries zlib 1.4-r0, OpenSSL 3.5.10-r0 and busybox 1.38.0-r9,
-# the fixes the apk upgrade of 3.24.4 took from the repository, so no base
-# package is upgraded here.
-RUN apk add --no-cache ca-certificates tzdata && \
+# alpine 3.25.1 carries zlib 1.4-r0 and OpenSSL 3.5.10-r0, the fixes the apk
+# upgrade of 3.24.4 took from the repository. Its busybox is 1.38.0-r9, and
+# CVE-2026-124747 (HIGH) is fixed in 1.38.0-r12, which no alpine image ships
+# yet, so busybox, busybox-binsh and ssl_client, the three packages built
+# from it, are upgraded from Alpine's repository. Drop the upgrade with the
+# alpine bump that carries busybox 1.38.0-r12 or later.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client && \
+	apk add --no-cache ca-certificates tzdata && \
 	addgroup -S -g 10001 appgroup && \
 	adduser -S -u 10001 -G appgroup -h /home/appuser appuser && \
 	install -d -m 0755 /usr/share/licenses/gitlab-mcp-server
