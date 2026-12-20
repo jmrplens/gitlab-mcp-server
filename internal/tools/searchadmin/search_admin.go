@@ -98,10 +98,11 @@ type MigrationListOutput struct {
 }
 
 // RolloutOutput is the ID of the background job GitLab queued for a rollout
-// or a rollback.
+// or a rollback, left out when GitLab queued none: from 19.7 both routes
+// check their parameters, do nothing and answer {}.
 type RolloutOutput struct {
 	toolutil.HintableOutput
-	JobID string `json:"job_id"`
+	JobID string `json:"job_id,omitempty"`
 }
 
 // KGNamespace is one namespace the Knowledge Graph indexes, as
@@ -157,30 +158,32 @@ func GetMigration(ctx context.Context, client *gitlabclient.Client, input Migrat
 // RolloutNamespaces queues the rollout of Elasticsearch indexing to a
 // percentage of a plan's namespaces, through PUT
 // /elasticsearch_indexed_namespaces/rollout. A percentage below the one
-// already rolled out changes nothing.
+// already rolled out changes nothing, and from GitLab 19.7 none does.
 func RolloutNamespaces(ctx context.Context, client *gitlabclient.Client, input RolloutInput) (RolloutOutput, error) {
-	if err := requireRollout(ctx, opRollout, input); err != nil {
-		return RolloutOutput{}, err
-	}
-	var jobID string
-	if err := send(ctx, client, opRollout, http.MethodPut, rolloutPath, input, &jobID); err != nil {
-		return RolloutOutput{}, err
-	}
-	return RolloutOutput{JobID: jobID}, nil
+	return queueRollout(ctx, client, opRollout, rolloutPath, input)
 }
 
 // RollbackNamespaces queues the rollback of Elasticsearch indexing to a
 // percentage of a plan's namespaces, through PUT
 // /elasticsearch_indexed_namespaces/rollback, removing the rest from the
-// index. A percentage above the one rolled out changes nothing.
+// index. A percentage above the one rolled out changes nothing, and from
+// GitLab 19.7 none does.
 func RollbackNamespaces(ctx context.Context, client *gitlabclient.Client, input RolloutInput) (RolloutOutput, error) {
-	if err := requireRollout(ctx, opRollback, input); err != nil {
+	return queueRollout(ctx, client, opRollback, rollbackPath, input)
+}
+
+// queueRollout sends a rollout or a rollback and publishes the ID of the job
+// GitLab queued. The answer is that ID as a bare string until 19.6 and an
+// empty object from 19.7, which queues nothing.
+func queueRollout(ctx context.Context, client *gitlabclient.Client, op, path string, input RolloutInput) (RolloutOutput, error) {
+	if err := requireRollout(ctx, op, input); err != nil {
 		return RolloutOutput{}, err
 	}
-	var jobID string
-	if err := send(ctx, client, opRollback, http.MethodPut, rollbackPath, input, &jobID); err != nil {
+	var answer any
+	if err := send(ctx, client, op, http.MethodPut, path, input, &answer); err != nil {
 		return RolloutOutput{}, err
 	}
+	jobID, _ := answer.(string)
 	return RolloutOutput{JobID: jobID}, nil
 }
 

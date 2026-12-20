@@ -35,7 +35,7 @@ func TestFormatOutputMarkdown(t *testing.T) {
 
 // TestFormatUserMarkdown covers the card of one organization user.
 func TestFormatUserMarkdown(t *testing.T) {
-	got := FormatUserMarkdown(UserOutput{ID: 7, Username: "jdoe", AccessLevel: "owner", OrganizationID: 1})
+	got := FormatUserMarkdown(UserOutput{UserID: 7, Username: "jdoe", AccessLevel: "owner", OrganizationID: 1})
 	for _, want := range []string{"Organization User: jdoe", "owner", actionUserUpdate} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(got, want) {
@@ -71,7 +71,7 @@ func TestFormatUserListMarkdown(t *testing.T) {
 	t.Run("rows", func(t *testing.T) {
 		got := FormatUserListMarkdown(UserListOutput{
 			OrganizationID: 1,
-			Users:          []UserOutput{{ID: 7, Username: "jd|oe", AccessLevel: "owner"}, {ID: 8, Username: "bot", Bot: true, AccessLevel: "default"}},
+			Users:          []UserOutput{{UserID: 7, Username: "jd|oe", AccessLevel: "owner"}, {UserID: 8, Username: "bot", Bot: true, AccessLevel: "default"}},
 			Pagination:     toolutil.PaginationOutput{NextPageToken: "https://gitlab.example/api/v4/organizations/1/users?cursor=abc", HasMore: true},
 		})
 		for _, want := range []string{"Organization 1 Users", "jd&#124;oe", "owner", "default", actionUserUpdate} {

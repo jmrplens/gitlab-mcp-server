@@ -5,6 +5,8 @@ package usagedata
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,19 +32,41 @@ type GetServicePingInput struct{}
 // disabled does (it answers {}): written as null they failed the output
 // schema, which types them as objects, and the individual surface answered
 // the call with a protocol error instead of a result.
+//
+// A count is published as GitLab sends it: nearly every one is a number, and a
+// licensed instance sends some as an object, the AI audit events broken down
+// by event name among them, and some as a boolean or a string
+// (ee/config/metrics/counts_all, value_type).
 type GetServicePingOutput struct {
 	toolutil.HintableOutput
 	RecordedAt string            `json:"recorded_at"`
 	License    map[string]string `json:"license,omitempty"`
-	Counts     map[string]int64  `json:"counts,omitempty"`
+	Counts     map[string]any    `json:"counts,omitempty"`
+}
+
+// servicePingAnswer is the report as GitLab sends it.
+type servicePingAnswer struct {
+	RecordedAt *time.Time        `json:"recorded_at"`
+	License    map[string]string `json:"license"`
+	Counts     map[string]any    `json:"counts"`
 }
 
 // GetServicePing retrieves service ping data (admin-only).
+//
+// client-go types every count as an int64, so its decoding fails whole on a
+// report that holds one GitLab sends as anything else. The report is read from
+// the captured response instead (ADR-0021), and the SDK's failure to decode an
+// answer it received is not reported.
 func GetServicePing(ctx context.Context, client *gitlabclient.Client, _ GetServicePingInput) (GetServicePingOutput, error) {
-	data, _, err := client.GL().UsageData.GetServicePing(gl.WithContext(ctx))
-	if err != nil {
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	_, _, err := client.GL().UsageData.GetServicePing(gl.WithContext(ctx))
+	if _, undecoded := errors.AsType[*json.UnmarshalTypeError](err); err != nil && !undecoded {
 		return GetServicePingOutput{}, toolutil.WrapErrWithStatusHint("get_service_ping", err, http.StatusForbidden,
 			"requires administrator access; only available on self-managed instances; service ping must be enabled in admin settings")
+	}
+	var data servicePingAnswer
+	if err = captured.DecodeValue(&data); err != nil {
+		return GetServicePingOutput{}, toolutil.WrapErr("get_service_ping", err)
 	}
 	recordedAt := ""
 	if data.RecordedAt != nil {
@@ -378,16 +402,6 @@ func TrackEvents(ctx context.Context, client *gitlabclient.Client, input TrackEv
 
 // sortedKeys sorts keys deterministically.
 func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// sortedKeysInt64 sorts keys int 64 deterministically.
-func sortedKeysInt64(m map[string]int64) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

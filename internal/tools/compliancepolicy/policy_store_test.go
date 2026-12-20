@@ -42,16 +42,19 @@ const groupPolicyAnswer = `{
 	"rules":[{"type":"custom","value":"package governance"},{"type":"calendar","value":{"days":["monday"]}}],
 	"policy_rego":"package governance\n","actions":[{"type":"block"},{"type":"require_approval","value":{"approvals":2}}],
 	"policy_scope":{"match_mode":"any","projects":{"including":[12]}},"scope_dimensions":["projects"],
-	"scope_rego":"package gitlab.scope\n","mode":"enforce","lifecycle_state":"active",
+	"scope_rego":"package gitlab.scope\n",
+	"violation_details":[{"path":"project.settings.visibility","expected":"private"},{"path":"project.settings.squash_option"}],
+	"mode":"enforce","lifecycle_state":"active",
 	"created_at":"2026-08-07T13:56:32.985Z","updated_at":"2026-08-07T14:02:47.198Z"
 }`
 
 // organizationPolicyAnswer is an organization-wide policy: no group, no
-// description, no compiled Rego and no structured scope, each sent as null.
+// description, no compiled Rego, no structured scope and no violation details
+// derived yet, each sent as null.
 const organizationPolicyAnswer = `{
 	"id":7,"organization_id":1,"namespace_id":null,"name":"Org wide","description":null,"version":1,
 	"trigger_type":"deployment_requested","rules":[],"policy_rego":null,"actions":[],"policy_scope":null,
-	"scope_dimensions":null,"scope_rego":"package gitlab.scope\n","mode":"warn","lifecycle_state":"disabled",
+	"scope_dimensions":null,"violation_details":null,"scope_rego":"package gitlab.scope\n","mode":"warn","lifecycle_state":"disabled",
 	"created_at":"2026-08-07T13:56:32.985Z","updated_at":"2026-08-07T13:56:32.985Z"
 }`
 
@@ -227,6 +230,63 @@ func TestListOrganizationPolicies_SendsThePage(t *testing.T) {
 	}
 }
 
+// TestListPolicies_PageToken_FollowsTheNextPageOfGitLab197 asserts that both
+// listings page the way GitLab 19.7 does: the token of X-Next-Page-Token is
+// published as next_page_token, even one of digits alone that X-Next-Page
+// repeats and would read as a page number, and passed back it is the only
+// position the request carries, since 19.7 answers 400 to page.
+func TestListPolicies_PageToken_FollowsTheNextPageOfGitLab197(t *testing.T) {
+	calls := map[string]func(context.Context, *gitlabclient.Client, PolicyPageInput) (PolicyListOutput, error){
+		"group": func(ctx context.Context, c *gitlabclient.Client, page PolicyPageInput) (PolicyListOutput, error) {
+			return ListGroupPolicies(ctx, c, GroupPolicyListInput{GroupID: "team/sub", PolicyPageInput: page})
+		},
+		"organization": func(ctx context.Context, c *gitlabclient.Client, page PolicyPageInput) (PolicyListOutput, error) {
+			return ListOrganizationPolicies(ctx, c, OrganizationPolicyListInput{OrganizationID: 1, PolicyPageInput: page})
+		},
+	}
+	for name, list := range calls {
+		t.Run(name, func(t *testing.T) {
+			var got url.Values
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = r.URL.Query()
+				w.Header().Set("X-Per-Page", "1")
+				if !got.Has("page_token") {
+					w.Header().Set("X-Next-Page-Token", "41")
+					w.Header().Set("X-Next-Page", "41")
+				}
+				testutil.RespondJSON(w, http.StatusOK, "["+groupPolicyAnswer+"]")
+			}))
+			first, err := list(t.Context(), client, PolicyPageInput{PerPage: 1})
+			if err != nil {
+				t.Fatalf("first page error: %v", err)
+			}
+			assertExactQuery(t, got, url.Values{"per_page": {"1"}})
+			if want := (toolutil.PaginationOutput{PerPage: 1, HasMore: true, NextPageToken: "41"}); first.Pagination != want {
+				t.Fatalf("Pagination = %+v, want %+v", first.Pagination, want)
+			}
+			last, err := list(t.Context(), client, PolicyPageInput{PerPage: 1, PageToken: first.Pagination.NextPageToken})
+			if err != nil {
+				t.Fatalf("second page error: %v", err)
+			}
+			assertExactQuery(t, got, url.Values{"per_page": {"1"}, "page_token": {"41"}})
+			if want := (toolutil.PaginationOutput{PerPage: 1}); last.Pagination != want {
+				t.Errorf("Pagination of the last page = %+v, want %+v", last.Pagination, want)
+			}
+		})
+	}
+}
+
+// TestListPolicies_PageRefused_SaysHowToPage asserts that the 400 GitLab 19.7
+// answers page with names page_token, and not the limits of a policy a
+// listing never sent.
+func TestListPolicies_PageRefused_SaysHowToPage(t *testing.T) {
+	client, _ := recordingClient(t, http.StatusBadRequest, `{"message":"400 Bad request - page is not supported, use page_token"}`)
+	_, err := ListGroupPolicies(t.Context(), client, GroupPolicyListInput{GroupID: "team/sub", Page: 2})
+	if err == nil || !strings.Contains(err.Error(), hintPolicyStoreListing) || strings.Contains(err.Error(), hintPolicyStoreInvalid) {
+		t.Errorf("error = %v, want the hint of a refused listing alone", err)
+	}
+}
+
 // TestGetPolicy_DecodesEveryAttribute asserts that a group policy and an
 // organization policy are read from their own routes and that every attribute
 // of the entity reaches the output: times in RFC 3339, rule values of both
@@ -250,7 +310,7 @@ func TestGetPolicy_DecodesEveryAttribute(t *testing.T) {
 		}
 		assertSent(t, got, http.MethodGet, organizationPolicy)
 		if out.NamespaceID != nil || out.Description != "" || out.PolicyRego != "" || out.PolicyScope != nil ||
-			out.ScopeDimensions != nil || out.Rules == nil || out.Actions == nil || out.LifecycleState != "disabled" {
+			out.ScopeDimensions != nil || out.ViolationDetails != nil || out.Rules == nil || out.Actions == nil || out.LifecycleState != "disabled" {
 			t.Errorf("policy = %+v, want the nulls empty and the entry lists []", out)
 		}
 	})
@@ -268,6 +328,7 @@ func assertGroupPolicyScalars(t *testing.T, out PolicyOutput) {
 	}
 	scalars := out
 	scalars.NamespaceID, scalars.Rules, scalars.Actions, scalars.PolicyScope, scalars.ScopeDimensions = nil, nil, nil, nil, nil
+	scalars.ViolationDetails = nil
 	if !reflect.DeepEqual(scalars, want) {
 		t.Errorf("policy = %+v, want %+v", scalars, want)
 	}
@@ -296,6 +357,12 @@ func assertGroupPolicyEntries(t *testing.T, out PolicyOutput) {
 	}
 	if !reflect.DeepEqual(out.Actions, wantActions) {
 		t.Errorf("Actions = %#v, want %#v", out.Actions, wantActions)
+	}
+	wantDetails := []ViolationDetailOutput{
+		{Path: "project.settings.visibility", Expected: "private"}, {Path: "project.settings.squash_option"},
+	}
+	if !reflect.DeepEqual(out.ViolationDetails, wantDetails) {
+		t.Errorf("ViolationDetails = %#v, want %#v", out.ViolationDetails, wantDetails)
 	}
 }
 

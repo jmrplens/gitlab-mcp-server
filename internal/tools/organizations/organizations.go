@@ -4,7 +4,9 @@
 package organizations
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -26,7 +28,7 @@ const (
 	organizationRestorePath   = "organizations/%d/restore"
 	organizationTransferPath  = "organizations/%d/transfer_users"
 	organizationUsersPath     = "organizations/%d/users"
-	organizationUserPath      = "organizations/%d/users/%d"
+	organizationUserPath      = "organizations/%d/users/%s"
 	paramOrganizationID       = "organization_id"
 	paramUserID               = "user_id"
 	maxTransferredUsersPerRun = 50
@@ -39,6 +41,7 @@ const (
 	opRestore       = "organization_restore"
 	opTransferUsers = "organization_transfer_users"
 	opUserList      = "organization_user_list"
+	opUserGet       = "organization_user_get"
 	opUserAdd       = "organization_user_add"
 	opUserUpdate    = "organization_user_update"
 	opUserRemove    = "organization_user_remove"
@@ -48,21 +51,31 @@ const (
 // Organizations::OrganizationUser enumerates them.
 var userAccessLevels = []string{"default", "owner"}
 
+// errOneUser refuses an add that names its user in neither way or in both,
+// as POST /organizations/:id/users does.
+var errOneUser = errors.New("send exactly one of user_id and username to name the user")
+
+// errNegativeUserID refuses an add whose user_id is below zero, an ID no
+// user has, before anything is sent.
+var errNegativeUserID = errors.New("user_id must be > 0 when it is sent")
+
 // The hints a refusal carries. Each names what GitLab's own answer means
 // for the route, since most of them answer on a self-managed instance, which
 // holds the default organization only.
 const (
 	hintNotFound      = "verify organization_id (a self-managed instance holds the default organization, ID 1); GitLab answers 404 for an organization it does not hold"
-	hintUserNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and user_id; GitLab answers 404 for an organization or a user it does not hold"
-	hintNameNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and username; GitLab answers 404 for an organization or a user it does not hold"
+	hintUserNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and user_id; GitLab answers 404 for an organization or a user it does not hold, for a user who is not in the organization, and before 19.7 for a username in user_id"
+	hintNameNotFound  = "verify organization_id (a self-managed instance holds the default organization, ID 1) and the username or user ID given; GitLab answers 404 for an organization or a user it does not hold"
 	hintCreate        = "GitLab creates organizations only on GitLab.com: a self-managed instance refuses every caller with 403. On GitLab.com, path must be unique and visibility one GitLab accepts"
 	hintDelete        = "only an owner of the organization can delete it, and the default organization (ID 1) cannot be deleted"
 	hintRestore       = "only an administrator can restore an organization, and GitLab restores only one that was soft-deleted with group.organization_delete"
 	hintTransferUsers = "only an administrator can transfer users; user_ids holds at most 50 IDs, and GitLab refuses a transfer of users who are already in the target organization"
-	hintUserList      = "order_by is id, sort is asc or desc, and page_token must be the next_page_token of the previous response of this action, passed back unchanged; GitLab answers 403 to a caller who cannot read the organization's users"
-	hintUserAdd       = "a user belongs to one organization: on a self-managed instance every user is already in the default organization, which GitLab answers with 400; adding a user requires the organization's owner role"
-	hintUserUpdate    = "access_level is default or owner, and changing it requires the organization's owner role or administrator access"
-	hintUserRemove    = "GitLab refuses to remove a user from their home organization, which on a self-managed instance is the default one for everybody; removing a user requires the organization's owner role"
+	hintUserList      = "leave order_by out on GitLab 19.6, which names its one value id where 19.7 and later name it user_id; sort is asc or desc, and page_token must be the next_page_token of the previous response of this action, passed back unchanged; " + readUsersNote
+	hintUserGet       = readUsersNote
+	hintUserAdd       = "a user belongs to one organization: on a self-managed instance every user is already in the default organization, which GitLab answers with 400; adding a user requires the organization's owner role, and before GitLab 19.7 the user is named by username only"
+	hintUserUpdate    = "access_level is default or owner, the last owner cannot be demoted, and changing a level requires the organization's owner role or administrator access"
+	hintUserRemove    = "GitLab refuses to remove a user from their home organization, which on a self-managed instance is the default one for everybody, from the only organization they are in, and the last owner of one; removing anybody but yourself requires the organization's owner role or administrator access"
+	readUsersNote     = "reading an organization's users takes an administrator of the instance or of the organization, unless the instance lets every member read them"
 )
 
 // Output is one organization as API::Entities::Organizations::Organization
@@ -107,21 +120,25 @@ func toOutput(o organizationResponse) Output {
 // UserOutput is one user of an organization as
 // API::Entities::Organizations::OrganizationUser renders it: the user's ID,
 // username, whether the account is a bot, and the access level it holds in
-// the organization.
+// the organization, which GitLab 19.7 and later leave out for a caller who
+// is neither an administrator nor an auditor of the instance nor an
+// administrator of the organization.
 type UserOutput struct {
 	toolutil.HintableOutput
-	ID          int64  `json:"id"`
+	UserID      int64  `json:"user_id"`
 	Username    string `json:"username"`
 	Bot         bool   `json:"bot"`
-	AccessLevel string `json:"access_level"`
+	AccessLevel string `json:"access_level,omitempty"`
 	// OrganizationID is the organization the call named, so the card's
 	// next steps can name it; GitLab does not send it.
 	OrganizationID int64 `json:"organization_id"`
 }
 
-// userResponse decodes the entity.
+// userResponse decodes the entity. GitLab 19.7 renamed the key that carries
+// the user's ID from id to user_id, so both are read.
 type userResponse struct {
 	ID          int64  `json:"id"`
+	UserID      int64  `json:"user_id"`
 	Username    string `json:"username"`
 	Bot         bool   `json:"bot"`
 	AccessLevel string `json:"access_level"`
@@ -183,7 +200,7 @@ type transferBody struct {
 // UserListInput lists the users of an organization.
 type UserListInput struct {
 	OrganizationID int64  `json:"organization_id"      jsonschema:"ID of the organization. A self-managed instance holds the default organization, ID 1,required"`
-	OrderBy        string `json:"order_by,omitempty"   jsonschema:"Field to order the users by (id, the default)"`
+	OrderBy        string `json:"order_by,omitempty"   jsonschema:"Field to order the users by (user_id, the default). GitLab 19.6 names the same order id and refuses this one, so leave it out there"`
 	Sort           string `json:"sort,omitempty"       jsonschema:"Sort direction: asc (the default) or desc"`
 	PerPage        int    `json:"per_page,omitempty"   jsonschema:"Users per page, 20 by default"`
 	PageToken      string `json:"page_token,omitempty" jsonschema:"Next page of the listing: the next_page_token of the previous response of this action, passed back unchanged. Leave it empty for the first page. GitLab pages this list by cursor only, so it has no page number"`
@@ -206,24 +223,34 @@ type userListQuery struct {
 // serves.
 const keysetPagination = "keyset"
 
-// UserAddInput adds a user to an organization.
+// UserAddInput adds a user, named by ID or by username, to an organization.
 type UserAddInput struct {
 	OrganizationID int64  `json:"organization_id"        jsonschema:"ID of the organization,required"`
-	Username       string `json:"username"               jsonschema:"Username of the user to add,required"`
+	UserID         int64  `json:"user_id,omitempty"      jsonschema:"ID of the user to add. Send exactly one of user_id and username. Needs GitLab 19.7 or later"`
+	Username       string `json:"username,omitempty"     jsonschema:"Username of the user to add. Send exactly one of user_id and username"`
 	AccessLevel    string `json:"access_level,omitempty" jsonschema:"Access level the user gets: default (the default) or owner"`
 }
 
 // userAddBody is the body of an add.
 type userAddBody struct {
-	Username    string `json:"username"`
+	UserID      int64  `json:"user_id,omitempty"`
+	Username    string `json:"username,omitempty"`
 	AccessLevel string `json:"access_level,omitempty"`
+}
+
+// UserGetInput names the user to read, by ID or by username, as every path
+// that names a user of an organization takes one from 19.7, the release that
+// added this read.
+type UserGetInput struct {
+	OrganizationID int64                `json:"organization_id" jsonschema:"ID of the organization. A self-managed instance holds the default organization, ID 1,required"`
+	UserID         toolutil.StringOrInt `json:"user_id"         jsonschema:"ID or username of the user,required"`
 }
 
 // UserUpdateInput changes a user's access level in an organization.
 type UserUpdateInput struct {
-	OrganizationID int64  `json:"organization_id" jsonschema:"ID of the organization,required"`
-	UserID         int64  `json:"user_id"         jsonschema:"ID of the user, as group.organization_user_list answers it,required"`
-	AccessLevel    string `json:"access_level"    jsonschema:"Access level the user gets: default or owner,required"`
+	OrganizationID int64                `json:"organization_id" jsonschema:"ID of the organization,required"`
+	UserID         toolutil.StringOrInt `json:"user_id"         jsonschema:"ID of the user, as group.organization_user_list answers it, or the username, which needs GitLab 19.7 or later,required"`
+	AccessLevel    string               `json:"access_level"    jsonschema:"Access level the user gets: default or owner,required"`
 }
 
 // userUpdateBody is the body of an update.
@@ -233,8 +260,8 @@ type userUpdateBody struct {
 
 // UserRemoveInput names the user to remove from an organization.
 type UserRemoveInput struct {
-	OrganizationID int64 `json:"organization_id" jsonschema:"ID of the organization,required"`
-	UserID         int64 `json:"user_id"         jsonschema:"ID of the user to remove, as group.organization_user_list answers it,required"`
+	OrganizationID int64                `json:"organization_id" jsonschema:"ID of the organization,required"`
+	UserID         toolutil.StringOrInt `json:"user_id"         jsonschema:"ID of the user to remove, as group.organization_user_list answers it, or the username, which needs GitLab 19.7 or later,required"`
 }
 
 // Create creates an organization, through POST /organizations. With an
@@ -365,17 +392,38 @@ func ListUsers(ctx context.Context, client *gitlabclient.Client, input UserListI
 	return out, nil
 }
 
+// GetUser reads one user of an organization, through GET
+// /organizations/:id/users/:user_id, which GitLab added in 19.7.
+func GetUser(ctx context.Context, client *gitlabclient.Client, input UserGetInput) (UserOutput, error) {
+	if err := requireUser(ctx, opUserGet, input.OrganizationID, input.UserID); err != nil {
+		return UserOutput{}, err
+	}
+	user, err := sendUser(ctx, client, opUserGet, http.MethodGet, userPath(input.OrganizationID, input.UserID), nil, hintUserGet)
+	if err != nil {
+		return UserOutput{}, err
+	}
+	return toUserOutput(user, input.OrganizationID), nil
+}
+
 // AddUser adds a user to an organization, through POST
 // /organizations/:id/users.
 func AddUser(ctx context.Context, client *gitlabclient.Client, input UserAddInput) (UserOutput, error) {
 	if err := requireOrganization(ctx, opUserAdd, input.OrganizationID); err != nil {
 		return UserOutput{}, err
 	}
-	if strings.TrimSpace(input.Username) == "" {
-		return UserOutput{}, toolutil.ErrRequiredString(opUserAdd, "username")
+	if input.UserID < 0 {
+		return UserOutput{}, toolutil.WrapErrWithMessage(opUserAdd, errNegativeUserID)
+	}
+	namedByID, namedByName := input.UserID != 0, strings.TrimSpace(input.Username) != ""
+	if namedByID == namedByName {
+		return UserOutput{}, toolutil.WrapErrWithMessage(opUserAdd, errOneUser)
 	}
 	path := fmt.Sprintf(organizationUsersPath, input.OrganizationID)
-	user, err := sendUser(ctx, client, opUserAdd, http.MethodPost, path, &userAddBody{Username: input.Username, AccessLevel: input.AccessLevel}, hintUserAdd)
+	body := userAddBody{UserID: input.UserID, AccessLevel: input.AccessLevel}
+	if namedByName {
+		body.Username = input.Username
+	}
+	user, err := sendUser(ctx, client, opUserAdd, http.MethodPost, path, &body, hintUserAdd)
 	if err != nil {
 		return UserOutput{}, err
 	}
@@ -391,8 +439,7 @@ func UpdateUser(ctx context.Context, client *gitlabclient.Client, input UserUpda
 	if strings.TrimSpace(input.AccessLevel) == "" {
 		return UserOutput{}, toolutil.ErrRequiredString(opUserUpdate, "access_level")
 	}
-	path := fmt.Sprintf(organizationUserPath, input.OrganizationID, input.UserID)
-	user, err := sendUser(ctx, client, opUserUpdate, http.MethodPut, path, &userUpdateBody{AccessLevel: input.AccessLevel}, hintUserUpdate)
+	user, err := sendUser(ctx, client, opUserUpdate, http.MethodPut, userPath(input.OrganizationID, input.UserID), &userUpdateBody{AccessLevel: input.AccessLevel}, hintUserUpdate)
 	if err != nil {
 		return UserOutput{}, err
 	}
@@ -405,8 +452,13 @@ func RemoveUser(ctx context.Context, client *gitlabclient.Client, input UserRemo
 	if err := requireUser(ctx, opUserRemove, input.OrganizationID, input.UserID); err != nil {
 		return err
 	}
-	path := fmt.Sprintf(organizationUserPath, input.OrganizationID, input.UserID)
-	return sendVoid(ctx, client, opUserRemove, http.MethodDelete, path, nil, hintUserRemove)
+	return sendVoid(ctx, client, opUserRemove, http.MethodDelete, userPath(input.OrganizationID, input.UserID), nil, hintUserRemove)
+}
+
+// userPath is the path of one user of an organization, with the user's ID or
+// username escaped as the one segment it is.
+func userPath(organizationID int64, userID toolutil.StringOrInt) string {
+	return fmt.Sprintf(organizationUserPath, organizationID, toolutil.EscapePathSegment(userID.String()))
 }
 
 // requireOrganization refuses, before any request, a call that has ended or
@@ -423,12 +475,12 @@ func requireOrganization(ctx context.Context, op string, organizationID int64) e
 
 // requireUser is requireOrganization for an action that names a user of the
 // organization as well.
-func requireUser(ctx context.Context, op string, organizationID, userID int64) error {
+func requireUser(ctx context.Context, op string, organizationID int64, userID toolutil.StringOrInt) error {
 	if err := requireOrganization(ctx, op, organizationID); err != nil {
 		return err
 	}
-	if userID <= 0 {
-		return toolutil.ErrRequiredInt64(op, paramUserID)
+	if strings.TrimSpace(userID.String()) == "" {
+		return toolutil.ErrRequiredString(op, paramUserID)
 	}
 	return nil
 }
@@ -460,9 +512,10 @@ func sendVoid(ctx context.Context, client *gitlabclient.Client, op, method, path
 	return nil
 }
 
-// toUserOutput converts a decoded organization user.
+// toUserOutput converts a decoded organization user, whose ID arrived under
+// user_id or, before 19.7, under id.
 func toUserOutput(u userResponse, organizationID int64) UserOutput {
-	return UserOutput{ID: u.ID, Username: u.Username, Bot: u.Bot, AccessLevel: u.AccessLevel, OrganizationID: organizationID}
+	return UserOutput{UserID: cmp.Or(u.UserID, u.ID), Username: u.Username, Bot: u.Bot, AccessLevel: u.AccessLevel, OrganizationID: organizationID}
 }
 
 // refusal wraps what GitLab refused a request with: a 404 with the hint
@@ -479,12 +532,12 @@ func refusal(op string, err error, hint string) error {
 }
 
 // notFoundHint is the hint a 404 carries, naming only the identifiers the
-// action sends: the organization and the user for the two actions that put
-// a user_id in the path, the organization and the username for the add,
-// the action's own hint for the create, which names no organization, and
-// the organization alone for every other action.
+// action sends: the organization and the user for the three actions that put
+// a user_id in the path, the organization and the name the user was given by
+// for the add, the action's own hint for the create, which names no
+// organization, and the organization alone for every other action.
 func notFoundHint(op, hint string) string {
-	if op == opUserUpdate || op == opUserRemove {
+	if op == opUserGet || op == opUserUpdate || op == opUserRemove {
 		return hintUserNotFound
 	}
 	if op == opUserAdd {

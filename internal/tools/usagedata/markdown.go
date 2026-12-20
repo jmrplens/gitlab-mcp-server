@@ -4,8 +4,10 @@
 package usagedata
 
 import (
+	"encoding/json"
 	"fmt"
-	"strconv"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -48,12 +50,12 @@ func FormatServicePingMarkdown(out GetServicePingOutput) string {
 		}
 	}
 
-	keys := sortedKeysInt64(out.Counts)
+	keys := slices.Sorted(maps.Keys(out.Counts))
 	if len(keys) > 0 {
 		shown := min(len(keys), maxRenderedMetrics)
 		table := c.Table("Counts", "Metric", "Count")
 		for _, key := range keys[:shown] {
-			table.Row(toolutil.EscapeMdTableCell(key), strconv.FormatInt(out.Counts[key], 10))
+			table.Row(toolutil.EscapeMdTableCell(key), countCell(out.Counts[key]))
 		}
 		c.Note(truncationNote(shown, len(keys), "metrics"))
 	}
@@ -63,6 +65,17 @@ func FormatServicePingMarkdown(out GetServicePingOutput) string {
 		toolutil.HintAction(actionMetricDefinitions, "look a metric key up in the definitions"),
 	)
 	return b.String()
+}
+
+// countCell renders one count for a table cell: a number, a boolean or a
+// string as it reads, and an object, a count broken down by some key, as its
+// JSON. Every value came out of a JSON document, so it encodes back into one.
+func countCell(count any) string {
+	if breakdown, ok := count.(map[string]any); ok {
+		encoded, _ := json.Marshal(breakdown) //nolint:errchkjson // decoded from JSON, so it encodes.
+		return toolutil.MdCodeSpanCell(string(encoded))
+	}
+	return toolutil.EscapeMdTableCell(fmt.Sprint(count))
 }
 
 // FormatNonSQLMetricsMarkdown renders the non-SQL half of the Service Ping

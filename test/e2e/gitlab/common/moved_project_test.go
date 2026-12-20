@@ -5,10 +5,10 @@
 
 // moved_project_test.go covers a project named by a path it no longer has.
 // GitLab keeps a redirect from every path a project had and follows a GET
-// through it, and find_project! refuses every other method that names the
-// project by an old path with 405, a HEAD included, whose answer has no body
-// to say why. The server describes that refusal as what it is, so a model
-// retries with the ID (issue 1133).
+// through it, and from 19.7 a HEAD, and find_project! refuses every other
+// method that names the project by an old path with 405. Up to 19.6 a HEAD is
+// refused too, and its answer has no body to say why. The server describes
+// that refusal as what it is, so a model retries with the ID (issue 1133).
 
 package common
 
@@ -28,11 +28,13 @@ const movedProjectRetry = "retry with the numeric project ID or the current path
 
 // TestProject_MovedOldPath_ReadsFollowAndWritesNameTheRetry renames a
 // project's path on every surface and then names it by the path it had: the
-// read follows the redirect and answers the current path and ID; a file
-// create, the file metadata read (a HEAD), a merge and an auto-merge cancel
-// are refused, each with the description that names the retry, and the merge
-// of a draft is not explained by the draft, which GitLab never looked at; the
-// file create named by the ID then commits.
+// read follows the redirect and answers the current path and ID, and a file
+// read finds README.md, whose extension GitLab's redirect carries twice; a
+// file create, a merge and an auto-merge cancel are refused, each with the
+// description that names the retry, and the merge of a draft is not explained
+// by the draft, which GitLab never looked at; the file create named by the ID
+// then commits. The file metadata read is a HEAD, which is read like the file
+// from GitLab 19.7 on and refused like the writes before it.
 func TestProject_MovedOldPath_ReadsFollowAndWritesNameTheRetry(t *testing.T) {
 	e := harness.New(t)
 
@@ -59,7 +61,16 @@ func TestProject_MovedOldPath_ReadsFollowAndWritesNameTheRetry(t *testing.T) {
 		path := string(surface) + "/moved.txt"
 		file := map[string]any{"file_path": path, "branch": f.project.DefaultBranch, "content": "written by the ID\n", "commit_message": "chore: add " + path}
 		harness.ExpectToolError(s, actionRepositoryFileCreate, withParams(byOldPath, file), movedProjectRetry)
-		harness.ExpectToolError(s, actionRepositoryFileMetadata, withParams(byOldPath, map[string]any{"file_path": "README.md", "ref": f.project.DefaultBranch}), movedProjectRetry)
+
+		readme := withParams(byOldPath, map[string]any{"file_path": "README.md", "ref": f.project.DefaultBranch})
+		if got := harness.Do[files.Output](s, actionRepositoryFileGet, readme); got.FilePath != "README.md" {
+			e.T.Errorf("file get by the old path answered %q, want README.md", got.FilePath)
+		}
+		if !e.GitLabAtLeast(19, 7) {
+			harness.ExpectToolError(s, actionRepositoryFileMetadata, readme, movedProjectRetry)
+		} else if got := harness.Do[files.MetaDataOutput](s, actionRepositoryFileMetadata, readme); got.FilePath != "README.md" || got.BlobID == "" {
+			e.T.Errorf("file metadata by the old path answered %+v, want README.md and its blob", got)
+		}
 
 		// A draft is a blocker the merge's pre-fetch reads through the
 		// redirect, so a merge that explained the 405 by the merge request's

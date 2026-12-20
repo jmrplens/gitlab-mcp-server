@@ -1289,12 +1289,14 @@ type GroupExtra struct {
 	BuiltInProjectTemplatesEnabled         *bool                          `json:"built_in_project_templates_enabled"`
 	LockBuiltInProjectTemplatesEnabled     *bool                          `json:"lock_built_in_project_templates_enabled"`
 	DuoNamespaceAccessRules                []DuoNamespaceAccessRuleOutput `json:"duo_namespace_access_rules"`
-	// DuoCodeReviewDepthAllowed and DuoCodeReviewDefaultDepth are the Code
-	// Review Flow depth settings ee/lib/ee/api/entities/group.rb sends from
-	// 19.6 to a caller who may administer the group, while the beta's flag
-	// is on (groups.md).
-	DuoCodeReviewDepthAllowed *bool   `json:"duo_code_review_depth_allowed"`
-	DuoCodeReviewDefaultDepth *string `json:"duo_code_review_default_depth"`
+	// DuoCodeReviewLevelAllowed and DuoCodeReviewDefaultLevel are the Code
+	// Review Flow level settings ee/lib/ee/api/entities/group.rb sends from
+	// 19.7 to a caller who may administer the group. 19.6 sent them as
+	// duo_code_review_depth_allowed and duo_code_review_default_depth behind
+	// a flag, with standard for what 19.7 names lite, so its spelling is not
+	// read: its value would be published as the other level.
+	DuoCodeReviewLevelAllowed *bool   `json:"duo_code_review_level_allowed"`
+	DuoCodeReviewDefaultLevel *string `json:"duo_code_review_default_level"`
 }
 
 // GroupDetailExtra is [GroupExtra] plus what only lib/api/entities/group_detail.rb
@@ -1451,13 +1453,13 @@ type ProjectExtra struct {
 	// duo_code_review_decisions feature flag is on for the project and its
 	// Duo code review is available (Ultimate, projects.md).
 	DuoCodeReviewDecisionsEnabled *bool `json:"duo_code_review_decisions_enabled"`
-	// DuoCodeReviewDepthAllowed and DuoCodeReviewDefaultDepth are the Code
-	// Review Flow depth settings, sent from 19.6 as a beta behind a feature
-	// flag, and DuoScheduledAutomationsEnabled is whether Duo scheduled
-	// automations are on, sent from 19.6 on a project licensed for
-	// ai_workflows (projects.md).
-	DuoCodeReviewDepthAllowed      *bool   `json:"duo_code_review_depth_allowed"`
-	DuoCodeReviewDefaultDepth      *string `json:"duo_code_review_default_depth"`
+	// DuoCodeReviewLevelAllowed and DuoCodeReviewDefaultLevel are the Code
+	// Review Flow level settings, a beta sent under these names from 19.7
+	// (see [GroupExtra] for what 19.6 sent), and
+	// DuoScheduledAutomationsEnabled is whether Duo scheduled automations are
+	// on, sent from 19.6 on a project licensed for ai_workflows (projects.md).
+	DuoCodeReviewLevelAllowed      *bool   `json:"duo_code_review_level_allowed"`
+	DuoCodeReviewDefaultLevel      *string `json:"duo_code_review_default_level"`
 	DuoScheduledAutomationsEnabled *bool   `json:"duo_scheduled_automations_enabled"`
 }
 

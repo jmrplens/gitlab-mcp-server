@@ -149,6 +149,7 @@ func FormatPolicyMarkdown(out PolicyOutput) string {
 	}
 	writeEntries(c, "Rules", out.Rules)
 	writeEntries(c, "Actions", out.Actions)
+	writeViolationDetails(c, out.ViolationDetails)
 	if len(out.PolicyScope) > 0 {
 		c.Fence("Policy scope", "json", policyJSON(out.PolicyScope))
 	}
@@ -181,6 +182,22 @@ func writeEntries(c *toolutil.Card, title string, entries []PolicyEntryOutput) {
 			value = toolutil.MdCodeSpanCell(policyJSON(e.Value))
 		}
 		table.Row(toolutil.MdCodeSpanCell(e.Type), value)
+	}
+}
+
+// writeViolationDetails writes the context paths a policy's rules constrain
+// as a table, the compliant value as JSON, or a dash when the rules name none.
+func writeViolationDetails(c *toolutil.Card, details []ViolationDetailOutput) {
+	if len(details) == 0 {
+		return
+	}
+	table := c.Table("Violation details", "Path", "Expected")
+	for _, d := range details {
+		expected := "-"
+		if d.Expected != nil {
+			expected = toolutil.MdCodeSpanCell(policyJSON(d.Expected))
+		}
+		table.Row(toolutil.MdCodeSpanCell(d.Path), expected)
 	}
 }
 

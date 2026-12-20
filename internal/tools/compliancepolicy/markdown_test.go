@@ -84,13 +84,17 @@ func TestFormatPolicyMarkdown_FollowsThePolicyWithItsScopesActions(t *testing.T)
 		Actions:         []PolicyEntryOutput{{Type: "block"}},
 		PolicyScope:     map[string]any{"match_mode": "any"},
 		ScopeDimensions: []string{"projects"},
-		PolicyRego:      "package governance\n", ScopeRego: "package gitlab.scope\n",
+		ViolationDetails: []ViolationDetailOutput{
+			{Path: "project.settings.visibility", Expected: "private"}, {Path: "project.settings.squash_option"},
+		},
+		PolicyRego: "package governance\n", ScopeRego: "package gitlab.scope\n",
 		CreatedAt: "2026-08-07T13:56:32Z",
 	}
 	got := FormatPolicyMarkdown(policy)
 	if missing := missingFrom(got,
 		"## Policy: Block", "**Group ID**: 5", "`project.after_create`", "keeps settings", "projects",
 		"### Rules", `"package governance"`, `{"days":["monday"]}`, "### Actions", "| `block` | - |",
+		"### Violation details", "| `project.settings.visibility` | `\"private\"` |", "| `project.settings.squash_option` | - |",
 		`{"match_mode":"any"}`, "```rego", actionStoreGroupUpdate, actionStoreGroupList,
 	); len(missing) > 0 {
 		t.Errorf("markdown does not contain %q:\n%s", missing, got)

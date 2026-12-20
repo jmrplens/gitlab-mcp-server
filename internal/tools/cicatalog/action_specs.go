@@ -39,9 +39,10 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 }
 
 // catalogPublishSpec builds the [toolutil.ActionSpec] of the publish, a write
-// that is not idempotent: GitLab publishes a release once and refuses the
-// second call, so a retry of a call whose answer was lost reads as a failure
-// rather than as the same outcome. The route is REST, so it carries no
+// that is not idempotent: GitLab publishes a release once, and up to 19.6, or
+// with ci_release_cli_catalog_publish_option on, refuses the second call, so a
+// retry of a call whose answer was lost can read as a failure rather than as
+// the same outcome. The route is REST, so it carries no
 // graphql tag, and the discovery metadata comes from [catalogActionMeta] as
 // the reads' does.
 func catalogPublishSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -160,8 +161,8 @@ var catalogActionMeta = map[string]catalogActionMetaEntry{
 	},
 	"gitlab_ci_catalog_publish": {
 		usage: "Publish an existing release of a component project as a version of the CI/CD Catalog, by the release's tag (a semantic version such as 1.0.0). " +
-			"The project must already be a catalog resource with a description, a README.md and at least one component under templates/ at the release's commit, the caller must be the release's author with the Developer role, and a release is published once. " +
-			"A release created on a project that is already a catalog resource is published on creation, so this is for a release made before the project became one, or one an instance with the ci_release_cli_catalog_publish_option flag left unpublished. " +
+			"The project must already be a catalog resource with a description, a README.md and at least one component under templates/ at the release's commit, the caller must be the release's author with the Developer role, and a release is published once: publishing one that already is gets refused, or from GitLab 19.7 answered with its catalog page unless the instance enables ci_release_cli_catalog_publish_option. " +
+			"A release created on a project that is already a catalog resource is published on creation, so this is for a release made before the project became one, or one an instance with that flag left unpublished. " +
 			"Omit metadata to have GitLab read the components from the repository, or pass metadata.components to publish the names, specs and types given instead.",
 		aliases:     []string{"publish catalog version", "publish component release to catalog", "release ci/cd component to catalog", "publish cicd catalog resource version"},
 		related:     []string{actionCatalogGet, actionReleaseCreate, actionReleaseGet},

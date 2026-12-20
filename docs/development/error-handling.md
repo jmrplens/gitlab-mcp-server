@@ -295,9 +295,9 @@ of a connection whose node type declares neither does the same.
 ### Why a 405 can name the project's path
 
 GitLab keeps a redirect from every path a project had, and `find_project!` in
-`lib/api/helpers.rb` follows a GET through it and, once it has found that the
-caller can read the project, refuses every other method that names the
-project by an old path with 405 and the message
+`lib/api/helpers.rb` follows a GET through it, and a HEAD too from GitLab 19.7,
+and, once it has found that the caller can read the project, refuses every
+other method that names the project by an old path with 405 and the message
 `Non GET methods are not allowed for moved projects`. Most project endpoints
 look `:id` up through it; the few that use `find_project` follow the redirect
 for every method.
@@ -314,11 +314,19 @@ path is followed without the token, a private project is answered 404, and
 `project.get` cannot name the ID; the project has to be found by its ID or its
 current path another way.
 
+GitLab builds that `Location` around the project's ID and gets the rest of the
+path wrong: it appends the path's extension once more, so `README.md` is sent
+on as `README.md.md`, and writes a space as a plus sign. The same policy puts
+back the path the request asked for (`restoreMovedProjectPath`), since a file
+read by the old path was answered 404 otherwise, and from 19.7, where the HEAD
+is followed too, `branch.exists` would have reported a branch such as `v1.0`
+as missing.
+
 `IsMovedProjectRefusal` in `internal/toolutil/moved_project.go` reads the
 refusal two ways: a 405 whose body carries that message, read from the body
 rather than from client-go's `{message: ...}` rendering, and a 405 answered to
-a HEAD request whose project segment is a path, because GitLab refuses a HEAD
-the same way and its answer has no body. `project_moved?` is false for a
+a HEAD request whose project segment is a path, because GitLab up to 19.6
+refuses a HEAD the same way and its answer has no body. `project_moved?` is false for a
 numeric ID, so a HEAD by ID is never this refusal, and every other 405 (a
 merge request that cannot be merged, a token of the wrong kind) keeps the
 status sentence. `ClassifyError` describes the refusal as a path the project no

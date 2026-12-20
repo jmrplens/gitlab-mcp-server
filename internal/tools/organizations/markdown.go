@@ -39,7 +39,7 @@ func FormatOutputMarkdown(out Output) string {
 func FormatUserMarkdown(out UserOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Organization User: "+out.Username)
-	c.Int("User ID", out.ID)
+	c.Int("User ID", out.UserID)
 	c.Field("Username", out.Username)
 	c.Field("Access Level", out.AccessLevel)
 	c.Bool("Bot", out.Bot)
@@ -62,7 +62,7 @@ func FormatUserListMarkdown(out UserListOutput) string {
 	b.WriteString(toolutil.MarkdownTableHeader("User ID", "Username", "Access Level", "Bot"))
 	for _, u := range out.Users {
 		b.WriteString(toolutil.MarkdownTableRow(
-			strconv.FormatInt(u.ID, 10),
+			strconv.FormatInt(u.UserID, 10),
 			toolutil.EscapeMdTableCell(u.Username),
 			toolutil.EscapeMdTableCell(u.AccessLevel),
 			toolutil.BoolEmoji(u.Bot),

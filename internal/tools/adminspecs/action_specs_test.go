@@ -637,6 +637,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	slices.Sort(overridden)
 
 	want := []string{
+		"active_context_dead_queue_replay",
 		"active_context_namespace_update",
 		"broadcast_message_create",
 		"broadcast_message_update",

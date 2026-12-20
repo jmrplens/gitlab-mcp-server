@@ -59,9 +59,13 @@ func TestFormatKGMarkdown_TableCardAndEmptyList(t *testing.T) {
 	}
 }
 
-// TestFormatRolloutMarkdown_ShowsTheJob holds the card to the job ID.
-func TestFormatRolloutMarkdown_ShowsTheJob(t *testing.T) {
-	if md := FormatRolloutMarkdown(RolloutOutput{JobID: "abc"}); !strings.Contains(md, "`abc`") {
+// TestFormatRolloutMarkdown_JobOrNone_SaysWhichItWas holds the card to the
+// job ID, and to saying that nothing changed when GitLab queued no job.
+func TestFormatRolloutMarkdown_JobOrNone_SaysWhichItWas(t *testing.T) {
+	if md := FormatRolloutMarkdown(RolloutOutput{JobID: "abc"}); !strings.Contains(md, "`abc`") || !strings.Contains(md, "Job Queued") {
 		t.Errorf("markdown = %s", md)
+	}
+	if md := FormatRolloutMarkdown(RolloutOutput{}); !strings.Contains(md, "queued no job") || strings.Contains(md, "Job Queued") {
+		t.Errorf("markdown without a job = %s", md)
 	}
 }

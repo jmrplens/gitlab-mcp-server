@@ -12,12 +12,13 @@ package common
 
 import "github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 
-// The organization actions: the six on the group domain and the two an
+// The organization actions: the seven on the group domain and the two an
 // administrator calls on the admin one.
 const (
 	actionOrganizationCreate        harness.ActionID = "group.organization_create"
 	actionOrganizationDelete        harness.ActionID = "group.organization_delete"
 	actionOrganizationUserList      harness.ActionID = "group.organization_user_list"
+	actionOrganizationUserGet       harness.ActionID = "group.organization_user_get"
 	actionOrganizationUserAdd       harness.ActionID = "group.organization_user_add"
 	actionOrganizationUserUpdate    harness.ActionID = "group.organization_user_update"
 	actionOrganizationUserRemove    harness.ActionID = "group.organization_user_remove"

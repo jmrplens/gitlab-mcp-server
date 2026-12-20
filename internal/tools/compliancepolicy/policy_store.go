@@ -63,9 +63,15 @@ const (
 const (
 	hintPolicyStoreNotFound = "GitLab answers 404 while the policy store experiment is off (the security_policies_v2 feature flag, the instance's policy store setting, or the organization's opt-in) as well as for a policy, group or organization it does not find: check those, then list the scope's policies for the policy_id"
 	hintPolicyStoreRefused  = "the policy store needs an Ultimate license, a group opted in to the experiment, and the Owner role on the group or ownership of the organization (an auditor or an administrator may read), and an administrator may do everything"
-	hintPolicyStoreInvalid  = "GitLab refused the policy: name at most 255 characters and unique in the organization, trigger_type one compliance_policy.store_trigger_list returns (a group policy only the three project triggers, Project settings change requested, Project created and Project transferred), each rule and action type one compliance_policy.store_rule_list or compliance_policy.store_action_list returns, at most 5 rules and 5 actions of 4096 bytes each, a custom rule's value Rego that parses, and not both policy_scope and scope_rego"
+	hintPolicyStoreInvalid  = "GitLab refused the policy: name at most 255 characters and unique in the organization, trigger_type one compliance_policy.store_trigger_list returns (a group policy not the deployment and environment ones, which carry no group), each rule type custom, setting_validation or, from GitLab 19.7, ai_tool_call_control (19.6 took calendar and environment too, 19.7 refuses them), each action type one compliance_policy.store_action_list returns, at most 5 rules and 5 actions of 4096 bytes each, a custom rule's value Rego that parses and reads only what the trigger carries, and not both policy_scope and scope_rego. A policy on the AI agent tool call trigger takes only custom and ai_tool_call_control rules, only block and ask_user actions, and mode enforce"
+	hintPolicyStoreListing  = "GitLab refused the listing: from GitLab 19.7 it is paged by page_token and refuses page, so pass the next_page_token of the previous response as page_token, and keep per_page between 1 and 100"
 	hintPolicyStoreDefault  = "GitLab.com refuses an organization-wide policy in its default organization, which groups without an organization of their own share: create the policy in a group instead"
 )
+
+// nextPageTokenHeader names the next page of a policy listing from GitLab
+// 19.7 on. GitLab repeats the token under X-Next-Page, where 19.6 sent a page
+// number, and writes no Link header.
+const nextPageTokenHeader = "X-Next-Page-Token" //#nosec G101 -- the name of a header, not a credential
 
 // TriggerListInput takes nothing: the triggers are the same for every caller.
 type TriggerListInput struct{}
@@ -111,7 +117,7 @@ type RuleKindListOutput struct {
 
 // RuleInput is one rule of a policy.
 type RuleInput struct {
-	Type  string `json:"type" jsonschema:"Rule kind, one ID compliance_policy.store_rule_list returns (custom, calendar, environment, setting_validation),required"`
+	Type  string `json:"type" jsonschema:"Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either,required"`
 	Value any    `json:"value,omitempty" jsonschema:"What the rule evaluates: Rego source as a string for a custom rule, an object for every other kind"`
 }
 
@@ -119,7 +125,7 @@ type RuleInput struct {
 // configuration passed to GitLab as sent, so a safe-mode preview redacts
 // every member of it whose name reads as a credential.
 type ActionInput struct {
-	Type  string         `json:"type" jsonschema:"Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail),required"`
+	Type  string         `json:"type" jsonschema:"Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user),required"`
 	Value map[string]any `json:"value,omitempty" jsonschema:"Configuration the action uses, as an object" secret:"names"`
 }
 
@@ -129,32 +135,43 @@ type PolicyEntryOutput struct {
 	Value any    `json:"value,omitempty"`
 }
 
+// ViolationDetailOutput is one context path a policy's rules constrain, with
+// the compliant value when the rules name one.
+type ViolationDetailOutput struct {
+	Path     string `json:"path"`
+	Expected any    `json:"expected,omitempty"`
+}
+
 // PolicyOutput is one policy of the policy store, as
-// API::Entities::Govern::Policy renders it.
+// API::Entities::Govern::Policy renders it. ViolationDetails arrives from
+// GitLab 19.7 on: GitLab derives it from the rules, and answers null for a
+// policy saved before it did, which an empty list is not.
 type PolicyOutput struct {
 	toolutil.HintableOutput
-	ID              int64               `json:"id"`
-	OrganizationID  int64               `json:"organization_id"`
-	NamespaceID     *int64              `json:"namespace_id"`
-	Name            string              `json:"name"`
-	Description     string              `json:"description,omitempty"`
-	Version         int64               `json:"version"`
-	TriggerType     string              `json:"trigger_type"`
-	Rules           []PolicyEntryOutput `json:"rules"`
-	PolicyRego      string              `json:"policy_rego,omitempty"`
-	Actions         []PolicyEntryOutput `json:"actions"`
-	PolicyScope     map[string]any      `json:"policy_scope,omitempty"`
-	ScopeRego       string              `json:"scope_rego,omitempty"`
-	ScopeDimensions []string            `json:"scope_dimensions,omitempty"`
-	Mode            string              `json:"mode"`
-	LifecycleState  string              `json:"lifecycle_state"`
-	CreatedAt       string              `json:"created_at,omitempty"`
-	UpdatedAt       string              `json:"updated_at,omitempty"`
+	ID               int64                   `json:"id"`
+	OrganizationID   int64                   `json:"organization_id"`
+	NamespaceID      *int64                  `json:"namespace_id"`
+	Name             string                  `json:"name"`
+	Description      string                  `json:"description,omitempty"`
+	Version          int64                   `json:"version"`
+	TriggerType      string                  `json:"trigger_type"`
+	Rules            []PolicyEntryOutput     `json:"rules"`
+	PolicyRego       string                  `json:"policy_rego,omitempty"`
+	Actions          []PolicyEntryOutput     `json:"actions"`
+	PolicyScope      map[string]any          `json:"policy_scope,omitempty"`
+	ScopeRego        string                  `json:"scope_rego,omitempty"`
+	ScopeDimensions  []string                `json:"scope_dimensions,omitempty"`
+	ViolationDetails []ViolationDetailOutput `json:"violation_details,omitzero"`
+	Mode             string                  `json:"mode"`
+	LifecycleState   string                  `json:"lifecycle_state"`
+	CreatedAt        string                  `json:"created_at,omitempty"`
+	UpdatedAt        string                  `json:"updated_at,omitempty"`
 }
 
 // PolicyListOutput holds a page of the policies of a group or an
 // organization. GitLab never counts the policies, so the pagination says
-// whether another page follows and no total.
+// whether another page follows, by number on GitLab 19.6 and by
+// next_page_token from 19.7, and no total.
 type PolicyListOutput struct {
 	toolutil.HintableOutput
 	Policies   []PolicyOutput            `json:"policies"`
@@ -167,7 +184,22 @@ type GroupPolicyListInput struct {
 	GroupID        toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	TriggerType    string               `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns"`
 	LifecycleState string               `json:"lifecycle_state,omitempty" jsonschema:"Return only active policies (GitLab's default), only disabled ones, or all of them"`
+	PolicyPageInput
+}
+
+// PolicyPageInput is the page of a policy listing. GitLab 19.7 replaced page
+// with page_token and answers 400 to page, while 19.6 pages by number and
+// knows no token, so both are offered and each release is sent what its own
+// previous response named: next_page_token or next_page.
+type PolicyPageInput struct {
 	toolutil.PaginationInput
+	PageToken string `json:"page_token,omitempty" jsonschema:"Next page on GitLab 19.7 and later: the next_page_token of the previous response, passed back unchanged. GitLab 19.7 refuses page, which only an older GitLab that answered next_page takes. Leave both out for the first page"`
+}
+
+// apply puts the page on a listing's query.
+func (in PolicyPageInput) apply(opts *gl.ListOptions) {
+	toolutil.ApplyListOptions(opts, in.PaginationInput, toolutil.KeysetPaginationInput{})
+	opts.PageToken = in.PageToken
 }
 
 // OrganizationPolicyListInput names the organization whose policies are
@@ -177,7 +209,7 @@ type OrganizationPolicyListInput struct {
 	TriggerType    string  `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns"`
 	LifecycleState string  `json:"lifecycle_state,omitempty" jsonschema:"Return only active policies (GitLab's default), only disabled ones, or all of them"`
 	NamespaceIDs   []int64 `json:"namespace_ids,omitempty" jsonschema:"Return only the policies of these namespaces, usually a group and its ancestors, plus the organization-wide ones. Up to 21 IDs"`
-	toolutil.PaginationInput
+	PolicyPageInput
 }
 
 // GroupPolicyGetInput names one policy of a group.
@@ -202,7 +234,7 @@ type OrganizationPolicyDeleteInput = OrganizationPolicyGetInput
 // in an organization.
 type PolicyCreateFields struct {
 	Name           string         `json:"name" jsonschema:"Name of the policy, at most 255 characters and unique in the organization,required"`
-	TriggerType    string         `json:"trigger_type" jsonschema:"Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred),required"`
+	TriggerType    string         `json:"trigger_type" jsonschema:"Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group,required"`
 	Rules          []RuleInput    `json:"rules" jsonschema:"Rules of the policy, at least one and at most 5,required"`
 	Actions        []ActionInput  `json:"actions,omitempty" jsonschema:"Actions the policy takes, at most 5"`
 	Description    string         `json:"description,omitempty" jsonschema:"Description of the policy, at most 4096 characters"`
@@ -217,7 +249,7 @@ type PolicyCreateFields struct {
 type PolicyUpdateFields struct {
 	Name           *string         `json:"name,omitempty" jsonschema:"New name, at most 255 characters and unique in the organization"`
 	Description    *string         `json:"description,omitempty" jsonschema:"New description, at most 4096 characters"`
-	TriggerType    *string         `json:"trigger_type,omitempty" jsonschema:"New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred)"`
+	TriggerType    *string         `json:"trigger_type,omitempty" jsonschema:"New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group"`
 	Rules          *[]RuleInput    `json:"rules,omitempty" jsonschema:"Rules that replace the stored ones, at most 5"`
 	Actions        *[]ActionInput  `json:"actions,omitempty" jsonschema:"Actions that replace the stored ones, at most 5"`
 	Mode           *string         `json:"mode,omitempty" jsonschema:"New enforcement mode"`
@@ -288,10 +320,12 @@ type policyResponse struct {
 	LifecycleState  string         `json:"lifecycle_state"`
 	CreatedAt       *time.Time     `json:"created_at"`
 	UpdatedAt       *time.Time     `json:"updated_at"`
+
+	ViolationDetails []ViolationDetailOutput `json:"violation_details"`
 }
 
-// policyListQuery is the query of a policy listing: the offset pagination
-// client-go's ListOptions encodes and the three filters GitLab declares, each
+// policyListQuery is the query of a policy listing: the page client-go's
+// ListOptions encodes and the three filters GitLab declares, each
 // sent only when set. namespace_ids is the organization listing's alone.
 type policyListQuery struct {
 	gl.ListOptions
@@ -355,7 +389,7 @@ func ListGroupPolicies(ctx context.Context, client *gitlabclient.Client, in Grou
 		return PolicyListOutput{}, toolutil.WrapErrWithMessage(opListGroupPolicies, toolutil.ErrFieldRequired("group_id"))
 	}
 	query := policyListQuery{TriggerType: in.TriggerType, LifecycleState: in.LifecycleState}
-	toolutil.ApplyListOptions(&query.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
+	in.apply(&query.ListOptions)
 	return listPolicies(ctx, client, opListGroupPolicies, groupPolicyStorePathFormat, groupScope(in.GroupID), &query)
 }
 
@@ -366,7 +400,7 @@ func ListOrganizationPolicies(ctx context.Context, client *gitlabclient.Client, 
 		return PolicyListOutput{}, toolutil.ErrRequiredInt64(opListOrganizationPolicies, "organization_id")
 	}
 	query := policyListQuery{TriggerType: in.TriggerType, LifecycleState: in.LifecycleState, NamespaceIDs: in.NamespaceIDs}
-	toolutil.ApplyListOptions(&query.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
+	in.apply(&query.ListOptions)
 	return listPolicies(ctx, client, opListOrganizationPolicies, organizationPolicyStorePathFormat, organizationScope(in.OrganizationID), &query)
 }
 
@@ -485,13 +519,28 @@ func listPolicies(ctx context.Context, client *gitlabclient.Client, op, pathForm
 	var page []policyResponse
 	resp, err := client.GL().Do(req, &page)
 	if err != nil {
+		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
+			return PolicyListOutput{}, toolutil.WrapErrWithHint(op, err, hintPolicyStoreListing)
+		}
 		return PolicyListOutput{}, policyStoreError(op, err)
 	}
-	out := PolicyListOutput{Policies: make([]PolicyOutput, 0, len(page)), Pagination: toolutil.PaginationFromResponse(resp)}
+	out := PolicyListOutput{Policies: make([]PolicyOutput, 0, len(page)), Pagination: policyPagination(resp)}
 	for i := range page {
 		out.Policies = append(out.Policies, toPolicyOutput(&page[i]))
 	}
 	return out, nil
+}
+
+// policyPagination reads the page of a policy listing: the page numbers of
+// GitLab 19.6, or the token 19.7 names the next page by. The token sits in
+// X-Next-Page too, where a token of digits alone would read as a page number,
+// so a response that names one has no next page.
+func policyPagination(resp *gl.Response) toolutil.PaginationOutput {
+	page := toolutil.PaginationFromResponse(resp)
+	if token := resp.Header.Get(nextPageTokenHeader); token != "" {
+		page.NextPage, page.NextPageToken, page.HasMore = 0, token, true
+	}
+	return page
 }
 
 // getPolicy reads one policy of the scope pathFormat names.
@@ -669,7 +718,8 @@ func toPolicyOutput(p *policyResponse) PolicyOutput {
 	out := PolicyOutput{
 		ID: p.ID, OrganizationID: p.OrganizationID, NamespaceID: p.NamespaceID, Name: p.Name,
 		Version: p.Version, TriggerType: p.TriggerType, PolicyScope: p.PolicyScope,
-		ScopeDimensions: p.ScopeDimensions, Mode: p.Mode, LifecycleState: p.LifecycleState,
+		ScopeDimensions: p.ScopeDimensions, ViolationDetails: p.ViolationDetails,
+		Mode: p.Mode, LifecycleState: p.LifecycleState,
 		Rules: toEntries(p.Rules), Actions: toEntries(p.Actions),
 		CreatedAt: toolutil.RFC3339Ptr(p.CreatedAt), UpdatedAt: toolutil.RFC3339Ptr(p.UpdatedAt),
 	}
