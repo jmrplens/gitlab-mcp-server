@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.9.0 | up to 1634 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.9.0 | up to 1635 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1634 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1609.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1635 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1610.
 Grouped by domain:
 
 ### access (8 tools)
@@ -15354,7 +15354,7 @@ List the groups and projects the personal access token used for this request rea
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### pipeline (32 tools)
+### pipeline (33 tools)
 
 #### gitlab_pipeline_cancel
 
@@ -15468,6 +15468,28 @@ List the pipelines the authenticated user triggered across projects, newest firs
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100
 - `sort` (string): Sort direction: desc, the only direction GitLab accepts here and its default
 - `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_pipeline_list_with_user
+
+List a project's pipelines with the user who triggered each one. Returns: pipeline IDs, names, statuses, sources, refs, SHAs, timing and the user, with page cursors. See also: gitlab_pipeline_list, gitlab_pipeline_list_mine, gitlab_pipeline_get.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `project_path` (string) (required): Full path of the project (e.g. my-group/my-project). GitLab takes no numeric ID here
+- `ref` (string): Filter by branch or tag name
+- `scope` (string): Filter by scope (running, pending, finished, branches, tags)
+- `sha` (string): Filter by commit SHA
+- `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline
+- `status` (string): Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled)
+- `updated_after` (string): Return pipelines updated after date (ISO 8601 format, e.g. 2026-01-01T00:00:00Z)
+- `updated_before` (string): Return pipelines updated before date (ISO 8601 format, e.g. 2026-12-31T23:59:59Z)
+- `username` (string): Filter by username that triggered the pipeline
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

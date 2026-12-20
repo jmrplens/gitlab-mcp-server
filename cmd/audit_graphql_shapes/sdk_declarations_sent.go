@@ -20,6 +20,7 @@ const jointMergeRequest = "gitlab-org/api/client-go!3063 (closed unmerged on 202
 var (
 	achievementsService       = sdkService("Achievements")
 	mergeRequestsService      = sdkService("MergeRequests")
+	pipelinesService          = sdkService("Pipelines")
 	scanProfilesService       = sdkService("SecurityScanProfiles")
 	securityAttributesService = sdkService("SecurityAttributes")
 	securityCategoriesService = sdkService("SecurityCategories")
@@ -44,6 +45,10 @@ func referenceObject(service, schemaType, object, how, surface string) sentDecla
 		Reason: sdkReference(object, how, surface),
 	}
 }
+
+// usersSurface is the surface a user object a client-go document names by
+// the shared basic fragment is answered with.
+const usersSurface = "the users surface, which gitlab_user publishes"
 
 // recorded is a field this server would publish if client-go selected it, a
 // gap in client-go that the declaration tracks until a bump closes it.
@@ -96,6 +101,7 @@ func declaredSDKSent() []sentDeclaration {
 	return slices.Concat(
 		achievementsSDKSent(),
 		mergeRequestsSDKSent(),
+		pipelinesSDKSent(),
 		scanProfilesSDKSent(),
 		securitySDKSent(),
 		terraformSDKSent(),
@@ -128,7 +134,7 @@ func achievementsSDKSent() []sentDeclaration {
 		referenceObject(achievementsService, "UserCore", "user",
 			"the shared basic user fragment (id, username, name, state, avatar, page and "+
 				"creation time; the award and revoke documents select the id until that client-go change)",
-			"the users surface, which gitlab_user publishes"),
+			usersSurface),
 	)
 }
 
@@ -431,7 +437,7 @@ func workItemsSDKSent() []sentDeclaration {
 		referenceObject(workItemsService, "Namespace", "namespace", "its full path, which is how every work item method names one",
 			"the group and project surface, which gitlab_group and gitlab_project publish"),
 		referenceObject(workItemsService, "UserCore", "user", "the shared basic user fragment (id, username, name, state, avatar, page and creation time)",
-			"the users surface, which gitlab_user publishes"),
+			usersSurface),
 	)
 	for _, field := range []string{"linkCreatedAt", "linkUpdatedAt", "workItemState"} {
 		declarations = append(declarations, recordedField(workItemsService, "LinkedWorkItemType", field, leftOut))
@@ -530,6 +536,191 @@ func workItemWidgetsSDKSent() []sentDeclaration {
 	}
 	for _, field := range []string{"isFixed", "dueDateSourcingMilestone", "dueDateSourcingWorkItem", "startDateSourcingMilestone", "startDateSourcingWorkItem"} {
 		declarations = append(declarations, recordedField(workItemsService, "WorkItemWidgetStartAndDueDate", field, leftOut))
+	}
+	return declarations
+}
+
+// pipelinesSDKSent answers the pipelines service, whose one document, the list
+// client-go v3.69.0 added, selects a pipeline's identity, status, source, ref,
+// commit, name and times, and the shared basic fragment of its user. The
+// evidence its reasons cite is the source of GitLab 19.6.1-ee, beside the
+// 16.5.0-ee source for the release client-go documents the method from.
+func pipelinesSDKSent() []sentDeclaration {
+	return slices.Concat(
+		pipelinesPublishedSDKSent(),
+		pipelinesActionSDKSent(),
+		pipelinesViewSDKSent(),
+		pipelinesWithheldSDKSent(),
+		pipelinesRecordedSDKSent(),
+	)
+}
+
+// pipelineField answers one field of a pipeline the list does not select.
+func pipelineField(field, category, reason string) sentDeclaration {
+	return sentDeclaration{Package: pipelinesService, SchemaType: "Pipeline", Field: field, Category: category, Reason: reason}
+}
+
+// pipelinesPublishedSDKSent answers the fields pipeline.get publishes, and
+// the ones that say again what the list's own row or its arguments say.
+func pipelinesPublishedSDKSent() []sentDeclaration {
+	declarations := make([]sentDeclaration, 0, 14)
+	for _, published := range []struct{ field, as string }{
+		{"beforeSha", "before_sha"},
+		{"committedAt", "committed_at"},
+		{"coverage", "coverage"},
+		{"detailedStatus", "detailed_status"},
+		{"duration", "duration"},
+		{"path", "web_url, the absolute address of the page this is the relative path of"},
+		{"queuedDuration", "queued_duration"},
+		{"yamlErrorMessages", "yaml_errors"},
+	} {
+		declarations = append(declarations, pipelineField(published.field, categoryPublishedElsewhere,
+			"pipeline.get publishes it for one pipeline as "+published.as+", from the REST entity "+
+				"(lib/api/entities/ci/pipeline.rb), and the list's next steps name that action."))
+	}
+	return append(declarations,
+		pipelineField("yamlErrors", categoryPublishedElsewhere,
+			"Whether yamlErrorMessages holds anything (yaml_errors? on the pipeline), which the presence of "+
+				"pipeline.get's yaml_errors says."),
+		pipelineField("active", categoryRestated,
+			"Whether the status is one of the running or waiting ones (Ci::HasStatus#active?), computed from the status "+
+				"each row carries."),
+		pipelineField("complete", categoryRestated,
+			"Whether the status is a final one (Ci::HasStatus#complete?), computed from the status each row carries."),
+		pipelineField("child", categoryRestated,
+			"Ci::Pipeline#child? is true only of a pipeline whose source is parent_pipeline, and each row carries its "+
+				"source."),
+		pipelineField("project", categoryRestated,
+			"The project the caller named by project_path: the list is that project's, and its fields are the project "+
+				"domain's surface, published by project.get."),
+		referenceObject(pipelinesService, "UserCore", "user",
+			"the shared basic user fragment (id, username, name, state, avatar, page and creation time)",
+			usersSurface),
+	)
+}
+
+// pipelinesActionSDKSent answers the collections and reports under a
+// pipeline that an action of this server lists or reads by its ID.
+func pipelinesActionSDKSent() []sentDeclaration {
+	// The actions that answer more than one of the fields below.
+	const (
+		commitGet = "repository.commit_get"
+		jobList   = "job.list"
+	)
+	declarations := make([]sentDeclaration, 0, 13)
+	for _, reached := range []struct{ field, what, action string }{
+		{"commit", "The commit the row's sha names", commitGet},
+		{"commitAuthorName", "The author of the commit the row's sha names", commitGet},
+		{"commitPath", "The address of the commit the row's sha names", commitGet},
+		{"commitTitle", "The title of the commit the row's sha names", commitGet},
+		{"downstream", "The pipelines this one triggered, each under the trigger job that did", "job.list_bridges"},
+		{"job", "One job of the pipeline", "job.get"},
+		{"jobArtifacts", "The artifacts of the pipeline's jobs, each listed under its job", jobList},
+		{"jobs", "The pipeline's jobs", jobList},
+		{"manualVariables", "The variables the pipeline was run with", "pipeline.variables"},
+		{"securityReportFindings", "The findings of the pipeline's security reports", "security_finding.list"},
+		{"securityReportSummary", "The counts of the pipeline's security reports", "vulnerability.pipeline_security_summary"},
+		{"stages", "The pipeline's stages, each job naming its own", jobList},
+		{"testReportSummary", "The summary of the pipeline's test report", "pipeline.test_report_summary"},
+	} {
+		declarations = append(declarations, pipelineField(reached.field, categorySeparateAction,
+			reached.what+", which "+reached.action+" answers; a list of pipelines carrying it would page a second "+
+				"collection, or read a second object, inside every row."))
+	}
+	return declarations
+}
+
+// pipelinesViewSDKSent answers what GitLab computes for its pipeline pages:
+// the controls they draw, the HTML they print, and what the viewer may do.
+func pipelinesViewSDKSent() []sentDeclaration {
+	const control = "The pipeline page reads it to decide which button to draw"
+	return []sentDeclaration{
+		pipelineField("cancelable", categoryAffordance, control+": cancel. pipeline.cancel answers whether it can be."),
+		pipelineField("retryable", categoryAffordance, control+": retry. pipeline.retry answers whether it can be."),
+		pipelineField("hasManualActions", categoryAffordance,
+			control+": the menu of manual jobs, which job.list answers as the jobs whose status is manual."),
+		pipelineField("hasScheduledActions", categoryAffordance,
+			control+": the menu of delayed jobs, which job.list answers as the jobs whose status is scheduled."),
+		pipelineField("commitAuthorGravatar", categoryWebRendering,
+			"The forty-pixel Gravatar address of the commit's author, the picture the pipeline table draws."),
+		pipelineField("refText", categoryWebRendering,
+			"A sentence of HTML links Ci::PipelinePresenter#ref_text writes for the page header, naming the ref the row "+
+				"carries or the merge requests related to it."),
+		pipelineField("triggeredByPath", categoryWebRendering,
+			"The relative address of the parent pipeline's page, empty for any pipeline that is not a child "+
+				"(Ci::PipelinePresenter#triggered_by_path)."),
+		pipelineField("userPermissions", categoryViewer,
+			"What the token's own user may do with the pipeline, which says nothing about the pipeline itself."),
+		pipelineField("troubleshootJobWithAi", categoryViewer,
+			"Whether the token's own user may ask GitLab Duo about the pipeline's jobs, resolved from the current user's "+
+				"abilities."),
+	}
+}
+
+// pipelinesWithheldSDKSent answers the fields the one document cannot name
+// for every instance or every row it is sent for: one GitLab defines in ee/
+// alone, marks an experiment, no longer fills or resolves once per request.
+func pipelinesWithheldSDKSent() []sentDeclaration {
+	const source = "ee/app/graphql/ee/types/ci/pipeline_type.rb"
+	declarations := make([]sentDeclaration, 0, 9)
+	for _, paid := range []struct{ field, what string }{
+		{"codeQualityReportSummary", "The counts of the pipeline's Code Quality report"},
+		{"codeQualityReports", "The degradations of the pipeline's Code Quality report"},
+		{"computeMinutes", "The compute minutes the pipeline consumed"},
+		{"dastProfile", "The DAST profile the pipeline ran with"},
+	} {
+		declarations = append(declarations, pipelineField(paid.field, categoryTierAboveDomain,
+			paid.what+". GitLab defines the field in "+source+", so a Community instance refuses a document naming it, "+
+				"and the one document client-go sends is sent to every edition."))
+	}
+	return append(declarations,
+		experimentField(pipelinesService, "Pipeline", "enabledSecurityScans", "18.3", source),
+		experimentField(pipelinesService, "Pipeline", "enabledPartialSecurityScans", "18.3", source),
+		experimentField(pipelinesService, "Pipeline", "duoWorkflows", "19.3", source),
+		pipelineField("duoWorkflowLinks", categoryResolvedOncePerRequest,
+			"GitLab resolves the Duo sessions linked to a pipeline for one pipeline per request (FieldCallCount, limit 1, "+
+				"in "+source+"), and refuses the second row of a list naming them."),
+		pipelineField("warningMessages", categoryNeverSentHere,
+			"GitLab keeps no warning message of a pipeline created in 19.5 or later, and the field's own description "+
+				"says the list is then always empty (app/graphql/types/ci/pipeline_type.rb)."),
+	)
+}
+
+// pipelinesRecordedSDKSent answers the fields no action of this server
+// publishes and this list would, if client-go selected them: the ones every
+// release client-go documents the method for serves, and the ones GitLab added
+// after the oldest of them.
+func pipelinesRecordedSDKSent() []sentDeclaration {
+	const inDefault = ". GitLab has served the field since before 16.5, the release client-go documents the method " +
+		"from, so it could join the document, and whether a client-go merge request adds it is not yet decided."
+	const newer = ". The 16.5 schema, the oldest client-go documents the method for, does not define the field, and " +
+		"GitLab refuses a whole document that names a field it does not have, so selecting it would stop the list on " +
+		"that release."
+	declarations := make([]sentDeclaration, 0, 17)
+	for _, gap := range []struct{ field, what string }{
+		{"configSource", "where the pipeline's configuration was read from"},
+		{"failureReason", "why a pipeline that failed before its jobs ran did"},
+		{"latest", "whether the pipeline's commit is still the head of its ref"},
+		{"mergeRequest", "the merge request the pipeline is attached to"},
+		{"mergeRequestEventType", "whether a merge request pipeline ran on the branch or on the merged result"},
+		{"refPath", "the full ref, refs/heads/ or refs/tags/ and the name, which tells a tag from a branch"},
+		{"sourceJob", "the trigger job of another pipeline that started this one"},
+		{"stuck", "whether a job of the pipeline waits for a runner that none can be"},
+		{"totalJobs", "how many jobs the pipeline has"},
+		{"upstream", "the pipeline that triggered this one"},
+		{"usesNeeds", "whether a job of the pipeline declares needs"},
+		{"warnings", "whether a job that was allowed to fail did"},
+	} {
+		declarations = append(declarations, recordedField(pipelinesService, "Pipeline", gap.field, gap.what+inDefault))
+	}
+	for _, later := range []struct{ field, what string }{
+		{"errorMessages", "The errors GitLab kept of the pipeline's creation"},
+		{"failedJobsCount", "How many of the pipeline's jobs failed"},
+		{"pipelineSchedule", "The schedule that started the pipeline"},
+		{"trigger", "Whether a trigger token started the pipeline"},
+		{"type", "Whether the pipeline is one of a branch, a tag, a merge request, a merged result or a merge train"},
+	} {
+		declarations = append(declarations, pipelineField(later.field, categoryNewerThanFloor, later.what+newer))
 	}
 	return declarations
 }

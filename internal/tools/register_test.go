@@ -358,6 +358,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1610 = 1609 + pipeline.list_with_user (Free, client-go v3.69.0). The
 		// 1609 = 1606 + orbit.instance_start_trial, orbit.exclude_group and
 		// orbit.unexclude_group (Premium), the Orbit administrator writes GitLab
 		// serves only on a self-managed or Dedicated instance and the catalog
@@ -425,7 +426,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1609
+		const expectedTools = 1610
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {
@@ -441,6 +442,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 			t.Fatalf(fmtListToolsErr, err)
 		}
 		t.Logf("CE tool count: %d", len(result.Tools))
+		// 1145 = 1144 + pipeline.list_with_user (Free, client-go v3.69.0). The
 		// 1144 = 1143 + merge_request.rerequest_review (Free, client-go
 		// v3.62.0). The 1143 was 1124 + the nineteen Free actions of R-ROUTE layer S7
 		// (issues 1952 and 1950). The 1124 was 1100 + the twenty-four Free admin actions of R-ROUTE layer
@@ -479,7 +481,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// (group_webhooks.md and merge request dependencies are
 		// Premium/Ultimate). See cmd/audit_edition_tier. The base moved from
 		// 861 with the 7 work item saved view actions, which are Free.
-		const expectedTools = 1144
+		const expectedTools = 1145
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

@@ -1931,8 +1931,8 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	specs := ActionSpecs(client)
 	byTool := pipelineSpecsByTool(t, specs)
 
-	if len(specs) != 13 {
-		t.Fatalf("len(ActionSpecs) = %d, want 13", len(specs))
+	if len(specs) != 14 {
+		t.Fatalf("len(ActionSpecs) = %d, want 14", len(specs))
 	}
 	if len(byTool) != len(specs) {
 		t.Fatalf("unique individual tools = %d, want %d", len(byTool), len(specs))
@@ -1959,6 +1959,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	}{
 		{"list", "gitlab_pipeline_list", map[string]any{"project_id": "1"}},
 		{"list_mine", "gitlab_pipeline_list_mine", map[string]any{}},
+		{"list_with_user", "gitlab_pipeline_list_with_user", map[string]any{"project_path": "g/p"}},
 		{"get", "gitlab_pipeline_get", map[string]any{"project_id": "1", "pipeline_id": 1}},
 		{"cancel", "gitlab_pipeline_cancel", map[string]any{"project_id": "1", "pipeline_id": 1}},
 		{"retry", "gitlab_pipeline_retry", map[string]any{"project_id": "1", "pipeline_id": 1}},
@@ -2010,6 +2011,11 @@ func newPipelinesRouteSpecs(t *testing.T) map[string]toolutil.ActionSpec {
 	// The caller's pipelines across projects
 	handler.HandleFunc("GET /api/v4/pipelines", func(w http.ResponseWriter, r *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[`+pipelineJSON+`]`)
+	})
+
+	// A project's pipelines with the user of each, over GraphQL
+	handler.HandleFunc("POST /api/graphql", func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, `{"project":{"pipelines":{"nodes":[],"pageInfo":{"hasNextPage":false,"hasPreviousPage":false}}}}`)
 	})
 
 	// Latest pipeline (specific path registered before generic /pipelines/{id})

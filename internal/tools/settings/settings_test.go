@@ -881,7 +881,7 @@ func TestFormatGetMarkdown_EveryCuratedKey_RendersUnderTheCategoryThatOwnsIt(t *
 // the exchange said the change had not been made, and the model reported the
 // instance reconfigured. Measured against the pinned live record (19.6.1), the
 // PUT route declares 762 top-level params and the options struct of client-go
-// v3.68.0 models 520 of them, sixty-nine of which v3.68.0 added.
+// v3.70.0 models 520 of them, sixty-nine of which v3.68.0 added.
 func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.T) {
 	var asked atomic.Bool
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

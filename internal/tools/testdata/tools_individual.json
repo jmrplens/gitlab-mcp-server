@@ -239096,6 +239096,263 @@
     }
   },
   {
+    "name": "gitlab_pipeline_list_with_user",
+    "description": "List a project's pipelines with the user who triggered each one. Returns: pipeline IDs, names, statuses, sources, refs, SHAs, timing and the user, with page cursors. See also: gitlab_pipeline_list, gitlab_pipeline_list_mine, gitlab_pipeline_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "description": "Cursor for forward pagination (from previous response end_cursor)",
+          "type": "string"
+        },
+        "before": {
+          "description": "Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted",
+          "type": "string"
+        },
+        "first": {
+          "description": "Number of items to return (default 20, max 100)",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "last": {
+          "description": "Number of items to return from the end of the range (backward pagination). Cannot be combined with first",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "project_path": {
+          "description": "Full path of the project (e.g. my-group/my-project). GitLab takes no numeric ID here",
+          "type": "string"
+        },
+        "ref": {
+          "description": "Filter by branch or tag name",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Filter by scope (running, pending, finished, branches, tags)",
+          "enum": [
+            "running",
+            "pending",
+            "finished",
+            "branches",
+            "tags"
+          ],
+          "type": "string"
+        },
+        "sha": {
+          "description": "Filter by commit SHA",
+          "type": "string"
+        },
+        "source": {
+          "description": "Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline",
+          "enum": [
+            "api",
+            "chat",
+            "container_registry_push",
+            "dependency_management_security_update",
+            "duo_workflow",
+            "external",
+            "external_pull_request_event",
+            "merge_request_event",
+            "ondemand_dast_scan",
+            "ondemand_dast_validation",
+            "parent_pipeline",
+            "pipeline",
+            "pipeline_execution_policy_schedule",
+            "push",
+            "schedule",
+            "security_orchestration_policy",
+            "trigger",
+            "unknown",
+            "web",
+            "webide"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "description": "Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled)",
+          "enum": [
+            "created",
+            "waiting_for_resource",
+            "preparing",
+            "waiting_for_callback",
+            "pending",
+            "running",
+            "success",
+            "failed",
+            "canceling",
+            "canceled",
+            "skipped",
+            "manual",
+            "scheduled"
+          ],
+          "type": "string"
+        },
+        "updated_after": {
+          "description": "Return pipelines updated after date (ISO 8601 format, e.g. 2026-01-01T00:00:00Z)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Return pipelines updated before date (ISO 8601 format, e.g. 2026-12-31T23:59:59Z)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "username": {
+          "description": "Filter by username that triggered the pipeline",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_path"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "end_cursor": {
+              "type": "string"
+            },
+            "has_next_page": {
+              "type": "boolean"
+            },
+            "has_previous_page": {
+              "type": "boolean"
+            },
+            "start_cursor": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "has_next_page",
+            "has_previous_page"
+          ],
+          "type": "object"
+        },
+        "pipelines": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "finished_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "iid": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "sha": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "user": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar_url": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "state",
+                  "avatar_url",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "iid",
+              "status",
+              "source",
+              "ref",
+              "sha",
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "pipelines",
+        "pagination"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_pipeline_retry",
     "description": "Retry failed and canceled jobs in a pipeline. Returns: updated pipeline metadata after re-queuing jobs. See also: gitlab_pipeline_get, gitlab_pipeline_cancel, gitlab_job_list_project.",
     "inputSchema": {

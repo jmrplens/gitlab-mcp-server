@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Full Reference
 
-> Version 3.9.0 | up to 1634 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.9.0 | up to 1635 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Dynamic Toolset
 
@@ -10031,6 +10031,7 @@ Action guidance:
 - latest: Get the latest pipeline of a ref, the pipeline GitLab ran for the commit at its head, using the default branch when ref is omitted. Use when the exact pipeline_id is unknown and you need the current run of a branch or tag. When that commit has no pipeline on the ref (a push still being processed, or a commit workflow:rules skipped), returns instead the newest pipeline on the same ref, or the first under any filters or ordering passed, with head_sha and fallback_note saying it ran for an earlier commit.
 - list: List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines.
 - list_mine: List the pipelines the authenticated user triggered, across every project it can still read, newest first. Use when the task asks for my recent pipelines without naming a project. Child pipelines are left out unless source=parent_pipeline. GitLab pages this list by cursor only: pass back next_page_token as page_token for the next page.
+- list_with_user: List one project's pipelines with the user who triggered each one, newest first. Use when the task asks who ran the pipelines, which pipeline.list does not answer. Takes the full project path, never a numeric ID, and pages by cursor: pass back end_cursor as after. For a filter on name, creation date or YAML errors, or another order, use pipeline.list.
 - resource_group_current_job: Get the job that holds a resource group's lock by key, or learn that no job holds it. Needs GitLab 18.6 or later, which is where GitLab added the route. On an older instance, read the queue with pipeline.resource_group_upcoming_jobs instead.
 - resource_group_edit: Update one resource group process mode by key.
 - resource_group_get: Get one resource group by key.
@@ -10078,6 +10079,10 @@ Parameter guidance:
 - list.status: pipeline_status_filter. Source: Pipeline status requested by the task, such as failed, running, or success.
 - list_mine.page_token: keyset_continuation. Source: The next_page_token of the previous page, passed back unchanged. Avoid: This list has no page number. page_token is the only way to the next page.
 - list_mine.source: pipeline_source_filter. Source: Pipeline source requested by the task, such as push, web, schedule or merge_request_event. Avoid: Child pipelines appear only with source parent_pipeline.
+- list_with_user.project_path: scope_project. Source: Full path of the project, the path_with_namespace project.get answers. Avoid: GitLab's GraphQL API takes no numeric project ID. Pass the full path.
+- list_with_user.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix). Avoid: Use "sha" for an exact commit hash, not "ref".
+- list_with_user.sha: commit_sha. Source: Full or short commit SHA that uniquely identifies a commit.
+- list_with_user.username: pipeline_user_filter. Source: Username, without the @, of the user whose pipelines the task asks for.
 - resource_group_current_job.key: resource_group_key. Source: Resource group key from resource group list output.
 - resource_group_current_job.project_id: scope_project. Source: Project ID or path that owns the resource groups.
 - resource_group_edit.key: resource_group_key. Source: Resource group key from resource group list output.
@@ -10247,6 +10252,14 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
 ```json
 {"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"has_more":{"type":"boolean"},"next_page":{"type":"integer"},"next_page_token":{"type":"string"},"page":{"type":"integer"},"per_page":{"type":"integer"},"prev_page":{"type":"integer"},"total_items":{"type":"integer"},"total_pages":{"type":"integer"}},"required":["page","per_page","total_items","total_pages","next_page","prev_page","has_more"],"type":"object"},"pipelines":{"items":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"detailed_status":{"additionalProperties":false,"properties":{"details_path":{"type":"string"},"favicon":{"type":"string"},"group":{"type":"string"},"has_details":{"type":"boolean"},"icon":{"type":"string"},"illustration":{"additionalProperties":false,"properties":{"image":{"type":"string"}},"type":["null","object"]},"label":{"type":"string"},"text":{"type":"string"},"tooltip":{"type":"string"}},"required":["icon","text","label","group","tooltip","has_details"],"type":["null","object"]},"duration":{"type":["null","integer"]},"finished_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"merge_request":{"additionalProperties":false,"properties":{"iid":{"type":"integer"},"title":{"type":"string"},"web_url":{"type":"string"}},"required":["iid","title","web_url"],"type":["null","object"]},"name":{"type":"string"},"project":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"description":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"name_with_namespace":{"type":"string"},"path":{"type":"string"},"path_with_namespace":{"type":"string"}},"required":["id","name","name_with_namespace","path","path_with_namespace"],"type":["null","object"]},"project_id":{"type":"integer"},"queued_duration":{"type":["null","integer"]},"ref":{"type":"string"},"sha":{"type":"string"},"source":{"type":"string"},"started_at":{"type":"string"},"status":{"type":"string"},"updated_at":{"type":"string"},"web_url":{"type":"string"}},"required":["id","iid","project_id","status","source","ref","sha","web_url"],"type":"object"},"type":["null","array"]}},"required":["pipelines","pagination"],"type":"object"}
+```
+
+</details>
+
+<details><summary>list_with_user</summary>
+
+```json
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"pagination":{"additionalProperties":false,"properties":{"end_cursor":{"type":"string"},"has_next_page":{"type":"boolean"},"has_previous_page":{"type":"boolean"},"start_cursor":{"type":"string"}},"required":["has_next_page","has_previous_page"],"type":"object"},"pipelines":{"items":{"additionalProperties":false,"properties":{"created_at":{"type":"string"},"finished_at":{"type":"string"},"id":{"type":"integer"},"iid":{"type":"integer"},"name":{"type":"string"},"ref":{"type":"string"},"sha":{"type":"string"},"source":{"type":"string"},"started_at":{"type":"string"},"status":{"type":"string"},"updated_at":{"type":"string"},"user":{"additionalProperties":false,"properties":{"avatar_url":{"type":"string"},"created_at":{"type":"string"},"id":{"type":"integer"},"name":{"type":"string"},"state":{"type":"string"},"username":{"type":"string"},"web_url":{"type":"string"}},"required":["id","username","name","state","avatar_url","web_url"],"type":["null","object"]}},"required":["id","iid","status","source","ref","sha","created_at","updated_at"],"type":"object"},"type":["null","array"]}},"required":["pipelines","pagination"],"type":"object"}
 ```
 
 </details>
@@ -18692,7 +18705,7 @@ Actions (3): exclude_group, instance_start_trial, unexclude_group
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1634 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1609.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1635 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1610.
 Grouped by domain:
 
 ### access (8 tools)
@@ -34042,7 +34055,7 @@ List the groups and projects the personal access token used for this request rea
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
-### pipeline (32 tools)
+### pipeline (33 tools)
 
 #### gitlab_pipeline_cancel
 
@@ -34156,6 +34169,28 @@ List the pipelines the authenticated user triggered across projects, newest firs
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100
 - `sort` (string): Sort direction: desc, the only direction GitLab accepts here and its default
 - `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_pipeline_list_with_user
+
+List a project's pipelines with the user who triggered each one. Returns: pipeline IDs, names, statuses, sources, refs, SHAs, timing and the user, with page cursors. See also: gitlab_pipeline_list, gitlab_pipeline_list_mine, gitlab_pipeline_get.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `first` (integer): Number of items to return (default 20, max 100)
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `project_path` (string) (required): Full path of the project (e.g. my-group/my-project). GitLab takes no numeric ID here
+- `ref` (string): Filter by branch or tag name
+- `scope` (string): Filter by scope (running, pending, finished, branches, tags)
+- `sha` (string): Filter by commit SHA
+- `source` (string): Filter by pipeline source (api, chat, container_registry_push, dependency_management_security_update, duo_workflow, external, external_pull_request_event, merge_request_event, ondemand_dast_scan, ondemand_dast_validation, parent_pipeline, pipeline, pipeline_execution_policy_schedule, push, schedule, security_orchestration_policy, trigger, unknown, web, webide). Child pipelines are left out unless source is parent_pipeline
+- `status` (string): Filter by status (created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, scheduled)
+- `updated_after` (string): Return pipelines updated after date (ISO 8601 format, e.g. 2026-01-01T00:00:00Z)
+- `updated_before` (string): Return pipelines updated before date (ISO 8601 format, e.g. 2026-12-31T23:59:59Z)
+- `username` (string): Filter by username that triggered the pipeline
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 

@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.9.0 | up to 1634 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.9.0 | up to 1635 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -205,7 +205,7 @@ Actions (84): cargo_crate_download, composer_archive_download, conan_package_fil
 
 Manage GitLab CI/CD pipelines plus trigger tokens, resource groups (mutual-exclusion locks), JUnit test reports, and pipeline schedules.
 
-Actions (36): cancel, create, delete, get, latest, list, list_mine, resource_group_current_job, resource_group_edit, resource_group_get, resource_group_list, resource_group_upcoming_jobs, retry, schedule_create, schedule_create_variable, schedule_delete, schedule_delete_variable, schedule_edit_variable, schedule_get, schedule_get_variable, schedule_list, schedule_list_triggered_pipelines, schedule_run, schedule_take_ownership, schedule_update, test_report, test_report_summary, trigger_create, trigger_delete, trigger_get, trigger_list, trigger_run, trigger_update, update_metadata, variables, wait
+Actions (37): cancel, create, delete, get, latest, list, list_mine, list_with_user, resource_group_current_job, resource_group_edit, resource_group_get, resource_group_list, resource_group_upcoming_jobs, retry, schedule_create, schedule_create_variable, schedule_delete, schedule_delete_variable, schedule_edit_variable, schedule_get, schedule_get_variable, schedule_list, schedule_list_triggered_pipelines, schedule_run, schedule_take_ownership, schedule_update, test_report, test_report_summary, trigger_create, trigger_delete, trigger_get, trigger_list, trigger_run, trigger_update, update_metadata, variables, wait
 
 ### gitlab_project
 
@@ -465,7 +465,7 @@ Actions (28): ai_detection_update, archive_export_create, archive_export_downloa
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1634 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1635 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -1602,6 +1602,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1634 tools, one per operation
 - gitlab_pipeline_latest: Get the latest pipeline of a ref (the default branch when ref is omitted): the one GitLab ran for the commit at its head, or, when that commit has none on the r...
 - gitlab_pipeline_list: List project pipelines with filters and pagination.
 - gitlab_pipeline_list_mine: List the pipelines the authenticated user triggered across projects, newest first.
+- gitlab_pipeline_list_with_user: List a project's pipelines with the user who triggered each one.
 - gitlab_pipeline_retry: Retry failed and canceled jobs in a pipeline.
 - gitlab_pipeline_schedule_create: Create a pipeline schedule.
 - gitlab_pipeline_schedule_create_variable: Create a pipeline schedule variable.

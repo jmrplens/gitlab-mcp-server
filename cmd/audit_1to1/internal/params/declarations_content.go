@@ -11,7 +11,7 @@ package params
 func contentDeclarations() []paramDeclaration {
 	// Reasons, local so the coverage profile, which marks function bodies
 	// only, sees them. Every GitLab path and line is read at v19.6.1-ee, the
-	// release the live record pins, and every client-go struct at v3.68.0.
+	// release the live record pins, and every client-go struct at v3.70.0.
 	const (
 		reasonWikiNoteConfidential = "lib/api/notes.rb:158 declares confidential on the creation of a note of every noteable, a wiki " +
 			"page's included (Helpers::NotesHelpers.noteable_types names WikiPage::Meta), as the deprecated name of internal, " +

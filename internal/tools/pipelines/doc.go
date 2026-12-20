@@ -24,7 +24,10 @@
 //
 // # GitLab API References
 //
-// The package wraps the GitLab Pipelines API:
+// The package wraps the GitLab Pipelines API, and reads the pipelines of a
+// project with the user of each from the Project.pipelines field of GitLab's
+// GraphQL API, since the REST list answers no user:
 //
 //   - https://docs.gitlab.com/api/pipelines/
+//   - https://docs.gitlab.com/api/graphql/reference/objects/#project
 package pipelines

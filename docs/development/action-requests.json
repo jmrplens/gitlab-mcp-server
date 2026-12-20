@@ -31838,6 +31838,42 @@
       ]
     },
     {
+      "id": "pipeline.list_with_user",
+      "handlers": [
+        "pipelines.ListWithUser"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query project (listProjectPipelinesWithUserQuery)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.pipelines",
+            "project.pipelines.nodes",
+            "project.pipelines.nodes.user",
+            "project.pipelines.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "pipelines.ListWithUser"
+          ],
+          "sdk_methods": [
+            "Pipelines.ListProjectPipelinesWithUser"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
       "id": "pipeline.resource_group_current_job",
       "handlers": [
         "resourcegroups.CurrentJob"

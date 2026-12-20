@@ -19674,6 +19674,28 @@
     },
     {
       "package": "internal/tools/pipelines",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query ListProjectPipelinesWithUser project",
+      "variables": [
+        "after",
+        "before",
+        "first",
+        "last",
+        "projectPath",
+        "ref",
+        "scope",
+        "sha",
+        "source",
+        "status",
+        "updatedAfter",
+        "updatedBefore",
+        "username"
+      ]
+    },
+    {
+      "package": "internal/tools/pipelines",
       "kind": "rest",
       "method": "GET",
       "path": "/pipelines",

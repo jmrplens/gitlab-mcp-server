@@ -1187,44 +1187,45 @@ This table judges fine-grained tokens alone. The scope a classic personal access
 
 ## `pipeline`
 
-| Action                                       | Needs                                                                                              | Served empty |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------ |
-| `pipeline.cancel`                            | Pipeline: Update at project                                                                        |              |
-| `pipeline.create`                            | Pipeline: Create at project                                                                        |              |
-| `pipeline.delete`                            | Pipeline: Delete at project                                                                        |              |
-| `pipeline.get`                               | Pipeline: Read at project                                                                          |              |
-| `pipeline.latest`                            | Pipeline: Read at project. Some calls also need: Project: Read at project; Commit: Read at project |              |
-| `pipeline.list`                              | Pipeline: Read at project                                                                          |              |
-| `pipeline.list_mine`                         | Pipeline: Read at user                                                                             |              |
-| `pipeline.resource_group_current_job`        | Job: Read, Resource Group: Read at project                                                         |              |
-| `pipeline.resource_group_edit`               | Resource Group: Update at project                                                                  |              |
-| `pipeline.resource_group_get`                | Resource Group: Read at project                                                                    |              |
-| `pipeline.resource_group_list`               | Resource Group: Read at project                                                                    |              |
-| `pipeline.resource_group_upcoming_jobs`      | Job: Read, Resource Group: Read at project                                                         |              |
-| `pipeline.retry`                             | Pipeline: Update at project                                                                        |              |
-| `pipeline.schedule_create`                   | Pipeline Schedule: Create at project                                                               |              |
-| `pipeline.schedule_create_variable`          | Pipeline Schedule: Update at project                                                               |              |
-| `pipeline.schedule_delete`                   | Pipeline Schedule: Delete at project                                                               |              |
-| `pipeline.schedule_delete_variable`          | Pipeline Schedule: Update at project                                                               |              |
-| `pipeline.schedule_edit_variable`            | Pipeline Schedule: Update at project                                                               |              |
-| `pipeline.schedule_get`                      | Pipeline Schedule: Read at project                                                                 |              |
-| `pipeline.schedule_get_variable`             | Pipeline Schedule: Read at project                                                                 |              |
-| `pipeline.schedule_list`                     | Pipeline Schedule: Read at project                                                                 |              |
-| `pipeline.schedule_list_triggered_pipelines` | Pipeline: Read, Pipeline Schedule: Read at project                                                 |              |
-| `pipeline.schedule_run`                      | Pipeline Schedule: Read at project; Pipeline Schedule: Update at project                           |              |
-| `pipeline.schedule_take_ownership`           | Pipeline Schedule: Update at project                                                               |              |
-| `pipeline.schedule_update`                   | Pipeline Schedule: Update at project                                                               |              |
-| `pipeline.test_report`                       | Pipeline: Read at project                                                                          |              |
-| `pipeline.test_report_summary`               | Pipeline: Read at project                                                                          |              |
-| `pipeline.trigger_create`                    | Trigger: Create at project                                                                         |              |
-| `pipeline.trigger_delete`                    | Trigger: Delete at project                                                                         |              |
-| `pipeline.trigger_get`                       | Trigger: Read at project                                                                           |              |
-| `pipeline.trigger_list`                      | Trigger: Read at project                                                                           |              |
-| `pipeline.trigger_run`                       | a request GitLab does not judge by the grant                                                       |              |
-| `pipeline.trigger_update`                    | Trigger: Update at project                                                                         |              |
-| `pipeline.update_metadata`                   | Pipeline: Update at project                                                                        |              |
-| `pipeline.variables`                         | Pipeline: Read at project                                                                          |              |
-| `pipeline.wait`                              | Pipeline: Read at project                                                                          |              |
+| Action                                       | Needs                                                                                              | Served empty                                                            |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `pipeline.cancel`                            | Pipeline: Update at project                                                                        |                                                                         |
+| `pipeline.create`                            | Pipeline: Create at project                                                                        |                                                                         |
+| `pipeline.delete`                            | Pipeline: Delete at project                                                                        |                                                                         |
+| `pipeline.get`                               | Pipeline: Read at project                                                                          |                                                                         |
+| `pipeline.latest`                            | Pipeline: Read at project. Some calls also need: Project: Read at project; Commit: Read at project |                                                                         |
+| `pipeline.list`                              | Pipeline: Read at project                                                                          |                                                                         |
+| `pipeline.list_mine`                         | Pipeline: Read at user                                                                             |                                                                         |
+| `pipeline.list_with_user`                    | Project: Read at project; Pipeline: Read at project                                                | `project { pipelines { nodes { user } } }` (without User: Read at user) |
+| `pipeline.resource_group_current_job`        | Job: Read, Resource Group: Read at project                                                         |                                                                         |
+| `pipeline.resource_group_edit`               | Resource Group: Update at project                                                                  |                                                                         |
+| `pipeline.resource_group_get`                | Resource Group: Read at project                                                                    |                                                                         |
+| `pipeline.resource_group_list`               | Resource Group: Read at project                                                                    |                                                                         |
+| `pipeline.resource_group_upcoming_jobs`      | Job: Read, Resource Group: Read at project                                                         |                                                                         |
+| `pipeline.retry`                             | Pipeline: Update at project                                                                        |                                                                         |
+| `pipeline.schedule_create`                   | Pipeline Schedule: Create at project                                                               |                                                                         |
+| `pipeline.schedule_create_variable`          | Pipeline Schedule: Update at project                                                               |                                                                         |
+| `pipeline.schedule_delete`                   | Pipeline Schedule: Delete at project                                                               |                                                                         |
+| `pipeline.schedule_delete_variable`          | Pipeline Schedule: Update at project                                                               |                                                                         |
+| `pipeline.schedule_edit_variable`            | Pipeline Schedule: Update at project                                                               |                                                                         |
+| `pipeline.schedule_get`                      | Pipeline Schedule: Read at project                                                                 |                                                                         |
+| `pipeline.schedule_get_variable`             | Pipeline Schedule: Read at project                                                                 |                                                                         |
+| `pipeline.schedule_list`                     | Pipeline Schedule: Read at project                                                                 |                                                                         |
+| `pipeline.schedule_list_triggered_pipelines` | Pipeline: Read, Pipeline Schedule: Read at project                                                 |                                                                         |
+| `pipeline.schedule_run`                      | Pipeline Schedule: Read at project; Pipeline Schedule: Update at project                           |                                                                         |
+| `pipeline.schedule_take_ownership`           | Pipeline Schedule: Update at project                                                               |                                                                         |
+| `pipeline.schedule_update`                   | Pipeline Schedule: Update at project                                                               |                                                                         |
+| `pipeline.test_report`                       | Pipeline: Read at project                                                                          |                                                                         |
+| `pipeline.test_report_summary`               | Pipeline: Read at project                                                                          |                                                                         |
+| `pipeline.trigger_create`                    | Trigger: Create at project                                                                         |                                                                         |
+| `pipeline.trigger_delete`                    | Trigger: Delete at project                                                                         |                                                                         |
+| `pipeline.trigger_get`                       | Trigger: Read at project                                                                           |                                                                         |
+| `pipeline.trigger_list`                      | Trigger: Read at project                                                                           |                                                                         |
+| `pipeline.trigger_run`                       | a request GitLab does not judge by the grant                                                       |                                                                         |
+| `pipeline.trigger_update`                    | Trigger: Update at project                                                                         |                                                                         |
+| `pipeline.update_metadata`                   | Pipeline: Update at project                                                                        |                                                                         |
+| `pipeline.variables`                         | Pipeline: Read at project                                                                          |                                                                         |
+| `pipeline.wait`                              | Pipeline: Read at project                                                                          |                                                                         |
 
 ## `project`
 

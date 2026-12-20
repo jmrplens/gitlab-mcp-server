@@ -85,7 +85,7 @@ type UpdateOutput struct {
 // Update modifies application settings (admin-only).
 //
 // It accepts a map of setting keys and values and sends them through
-// client-go's UpdateSettingsOptions. At client-go v3.68.0 that struct models
+// client-go's UpdateSettingsOptions. At client-go v3.70.0 that struct models
 // 520 of the 762 top-level params GitLab 19.6.1's PUT route declares (v3.68.0
 // added seventy-two settings, nearly all of them rate limits), and
 // encoding/json drops a member the target does not carry without a word, so
@@ -214,7 +214,7 @@ func unsendableSettingKeys(patch map[string]any) (unmodeled, undeclared []string
 
 // undeclaredSettingKeys are the settings client-go's update options model and
 // GitLab's PUT /application/settings does not declare, as the pinned live
-// record of GitLab 19.6.1 and client-go v3.68.0 have them. GitLab's handler
+// record of GitLab 19.6.1 and client-go v3.70.0 have them. GitLab's handler
 // reads the declared params alone, so a patch naming one of these beside a
 // setting it takes is applied without it and answered 200. Three came with
 // client-go v3.68.0, which models them for a later GitLab than the record's:

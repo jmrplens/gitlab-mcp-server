@@ -12,11 +12,12 @@ import (
 )
 
 const (
-	actionPipelineGet    = "pipeline.get"
-	actionPipelineList   = "pipeline.list"
-	actionPipelineRetry  = "pipeline.retry"
-	actionPipelineCancel = "pipeline.cancel"
-	actionJobListProject = "job.list_project"
+	actionPipelineGet      = "pipeline.get"
+	actionPipelineList     = "pipeline.list"
+	actionPipelineListMine = "pipeline.list_mine"
+	actionPipelineRetry    = "pipeline.retry"
+	actionPipelineCancel   = "pipeline.cancel"
+	actionJobListProject   = "job.list_project"
 
 	paramPipelineID = "pipeline_id"
 )
@@ -26,6 +27,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 	return []toolutil.ActionSpec{
 		pipelineReadSpec("list", toolutil.RouteAction(client, List), "gitlab_pipeline_list"),
 		pipelineReadSpec("list_mine", toolutil.RouteAction(client, ListMine), "gitlab_pipeline_list_mine"),
+		pipelineReadSpec("list_with_user", toolutil.RouteAction(client, ListWithUser), "gitlab_pipeline_list_with_user"),
 		pipelineReadSpec("get", pipelineGetRoute(client), "gitlab_pipeline_get").
 			WithEmbeddedResource("gitlab://project/{project_id}/pipeline/{pipeline_id}"),
 		pipelineUpdateSpec("cancel", toolutil.RouteAction(client, Cancel), "gitlab_pipeline_cancel"),
@@ -134,7 +136,7 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 	case "list":
 		options.Usage = "List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines."
 		options.Aliases = []string{"list pipelines", "show project pipelines", "find pipelines"}
-		options.RelatedActions = []string{actionPipelineGet, "pipeline.latest", actionJobListProject}
+		options.RelatedActions = []string{actionPipelineGet, "pipeline.latest", "pipeline.list_with_user", actionJobListProject}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": {
 				SemanticRole:   "scope_project",
@@ -176,6 +178,29 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 			toolutil.SchemaEnumOverride("source", pipelineSourceValues...),
 			toolutil.SchemaEnumOverride("order_by", "created_at"),
 			toolutil.SchemaEnumOverride("sort", "desc"),
+		}
+	case "list_with_user":
+		options.Usage = "List one project's pipelines with the user who triggered each one, newest first. Use when the task asks who ran the pipelines, which pipeline.list does not answer. Takes the full project path, never a numeric ID, and pages by cursor: pass back end_cursor as after. For a filter on name, creation date or YAML errors, or another order, use pipeline.list."
+		options.Aliases = []string{"list pipelines with user", "who triggered the pipelines", "pipelines and who ran them"}
+		options.RelatedActions = []string{actionPipelineList, actionPipelineListMine, actionPipelineGet, actionJobListProject}
+		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+			"project_path": {
+				SemanticRole:     "scope_project",
+				ValueSource:      "Full path of the project, the path_with_namespace project.get answers.",
+				ExampleBinding:   `params.project_path:"group/project"`,
+				CommonConfusions: []string{"GitLab's GraphQL API takes no numeric project ID. Pass the full path."},
+			},
+			"username": {
+				SemanticRole:   "pipeline_user_filter",
+				ValueSource:    "Username, without the @, of the user whose pipelines the task asks for.",
+				ExampleBinding: `params.username:"jsmith"`,
+			},
+		}
+		options.IndividualTool.Description = "List a project's pipelines with the user who triggered each one. Returns: pipeline IDs, names, statuses, sources, refs, SHAs, timing and the user, with page cursors. See also: gitlab_pipeline_list, gitlab_pipeline_list_mine, gitlab_pipeline_get."
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("status", pipelineStatusValues...),
+			toolutil.SchemaEnumOverride("scope", "running", "pending", "finished", "branches", "tags"),
+			toolutil.SchemaEnumOverride("source", pipelineSourceValues...),
 		}
 	case "get":
 		options.Usage = "Get one pipeline by project_id and pipeline_id. Use this when the target pipeline is already known and you need detailed status, ref, source, and web URL fields."
