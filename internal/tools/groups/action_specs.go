@@ -368,7 +368,7 @@ func groupOptionsForAction(individualTool string) toolutil.ActionSpecOptions {
 		}
 		options.IndividualTool.Description = "List the members of a GitLab group (direct and inherited). Returns: members with username, access level, and seat/role metadata. See also: gitlab_group_get, gitlab_group_projects, gitlab_group_member_add."
 	case "gitlab_group_projects":
-		options.Usage = "List the projects that belong to a group. Use include_subgroups, archived, visibility, topic, and ordering when the user asks which projects live under a group."
+		options.Usage = "List the projects that belong to a group. Use include_subgroups, archived, visibility, topic, and ordering when the user asks which projects live under a group. For a long list on GitLab 19.7 and later, set pagination to keyset with order_by=id and follow next_page_token when the answer carries one: the instance serves keyset pages there behind the feature flag keyset_pagination_on_group_projects_api, off by default, and answers numbered pages otherwise."
 		options.Aliases = []string{"list group projects", "show projects in group", "group repositories"}
 		options.RelatedActions = []string{actionGroupGet, actionGroupSubgroups, "group.transfer_project"}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

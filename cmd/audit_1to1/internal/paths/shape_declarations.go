@@ -77,18 +77,6 @@ const (
 	categorySharedTypeFilledElsewhere = "shared-type-field-only-another-package-fills"
 )
 
-// reasonBillableMemberPresented answers the five seat keys held against the
-// billable member type. It is the other direction of the join
-// [reasonBillableMemberEntity] answers, and one mistake: the route's
-// annotation.
-const reasonBillableMemberPresented = "ee/lib/ee/api/members.rb describes GET /groups/:id/billable_members with " +
-	"`success ::API::Entities::Member` and presents `with: ::API::Entities::BillableMember`, which is UserBasic plus " +
-	"last_activity_on, membership_type, removable, created_at, is_last_owner (from last_owner?) and last_login_at (from " +
-	"current_sign_in_at), in ee/lib/api/entities/billable_member.rb. The record holds that entity with every one of those " +
-	"keys, and the join holds this type against Member instead, because Member is what the route says it answers with. " +
-	"group_members.md prints the keys in the example body of \"List all billable group members\", and client-go's " +
-	"BillableGroupMember models them."
-
 // reasonUserAdminAddresses answers the two sign-in addresses on the user type.
 const reasonUserAdminAddresses = "lib/api/users.rb describes GET /users/:id with `success Entities::UserProfile` and presents " +
 	"`can_read_admin_user_data? ? Entities::UserDetailsWithAdmin : Entities::UserProfile`. UserDetailsWithAdmin " +
@@ -114,15 +102,6 @@ const reasonEventTargetURL = "no events route sends it: lib/api/entities/event.r
 	"toolutil.BuildTargetURL from those two keys and the web_url GET /projects/:id answers with for the event's project, " +
 	"so it is a link this server adds to what the event names, and it is empty for a target type the builder has no " +
 	"path segment for. A user's contribution events (internal/tools/users) are linked by EnrichContributionEventURLs as well."
-
-// reasonPipelineNamePresented answers name on the pipeline list row.
-const reasonPipelineNamePresented = "lib/api/ci/pipelines.rb describes GET /projects/:id/pipelines with " +
-	"`model: Entities::Ci::PipelineBasic` and presents `with: Entities::Ci::PipelineBasicWithMetadata`, which is " +
-	"PipelineBasic plus name (lib/api/entities/ci/pipeline_basic_with_metadata.rb). pipelines.md prints name in the " +
-	"example body of \"List project pipelines\", and client-go's PipelineInfo models it. The other two routes the type " +
-	"is filled from send no name: GET /projects/:id/merge_requests/:merge_request_iid/pipelines presents PipelineBasic " +
-	"and the POST at the same path presents Pipeline (lib/api/merge_requests.rb), so the field is tagged omitempty and " +
-	"is absent from every row those routes filled rather than published empty."
 
 // reasonDeploymentLabelDetails answers label_details on the deployment merge
 // request type.
@@ -175,21 +154,9 @@ var declaredShapeFields = []shapeDeclaration{
 			"key the record carries today.",
 	},
 
-	// The five seat keys of a billable member, named one by one rather than
-	// with a splat: every other key of the type is judged against Member as
-	// well, and a splat would swallow a real finding among them.
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Field: "is_last_owner", Category: categoryAnnotationNotPresented, Reason: reasonBillableMemberPresented},
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Field: "last_activity_on", Category: categoryAnnotationNotPresented, Reason: reasonBillableMemberPresented},
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Field: "last_login_at", Category: categoryAnnotationNotPresented, Reason: reasonBillableMemberPresented},
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Field: "membership_type", Category: categoryAnnotationNotPresented, Reason: reasonBillableMemberPresented},
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Field: "removable", Category: categoryAnnotationNotPresented, Reason: reasonBillableMemberPresented},
-
 	// The two sign-in addresses GitLab sends an administrator.
 	{Package: usersPkg, Type: "Output", Field: "current_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
 	{Package: usersPkg, Type: "Output", Field: "last_sign_in_ip", Category: categoryAnnotationNotPresented, Reason: reasonUserAdminAddresses},
-
-	// The pipeline name the project list sends.
-	{Package: toolsDir + "/pipelines", Type: "Output", Field: "name", Category: categoryAnnotationNotPresented, Reason: reasonPipelineNamePresented},
 
 	// label_details on the two types whose lists pass with_labels_details to
 	// the presenter, and on the deployment merge request list, which shares
@@ -234,10 +201,6 @@ var declaredShapeFields = []shapeDeclaration{
 	{Package: mergeRequestsPkg, Type: "ReviewerOutput", Field: "locked", Category: categoryServerShape, Reason: reasonReviewerFlattened},
 	{Package: mergeRequestsPkg, Type: "ReviewerOutput", Field: "public_email", Category: categoryServerShape, Reason: reasonReviewerFlattened},
 	{Package: mergeRequestsPkg, Type: "ReviewerOutput", Field: "review_state", Category: categoryServerShape, Reason: reasonReviewerFlattened},
-
-	// The project starrers, whose route annotates a user and presents the star.
-	{Package: projectsPkg, Type: "StarrerOutput", Field: "starred_since", Category: categoryAnnotationNotPresented, Reason: reasonStarrerPresented},
-	{Package: projectsPkg, Type: "StarrerOutput", Field: "user", Category: categoryAnnotationNotPresented, Reason: reasonStarrerPresented},
 
 	// The keys a tag's signature merges in from the signature's own entity.
 	{Package: toolsDir + "/tags", Type: "SignatureOutput", Field: "verification_status", Category: categoryRecordSilent, Reason: reasonTagSignatureMerged},
@@ -287,12 +250,6 @@ const reasonReviewerFlattened = "GET /projects/:id/merge_requests/:merge_request
 	"Entities::MergeRequestReviewer, the reviewer under user beside state and created_at. mergerequests.ReviewerOutput " +
 	"publishes the user's keys one level up and the reviewer's state as review_state, since the user has a state of its own. " +
 	"The values are GitLab's own."
-
-// reasonStarrerPresented answers the two keys of a project's starrer.
-const reasonStarrerPresented = "lib/api/projects.rb describes GET /projects/:id/starrers with `model: Entities::UserBasic` and " +
-	"presents `with: Entities::UserStarsProject` (line 865), which is starred_since and the user under user " +
-	"(lib/api/entities/user_stars_project.rb). The record holds the route under the annotated user, so the two keys the " +
-	"presented entity has read as keys no response carries."
 
 // reasonTagSignatureMerged answers the keys a tag's signature merges in.
 const reasonTagSignatureMerged = "lib/api/entities/tag_signature.rb exposes signature_type and then the signature through a " +

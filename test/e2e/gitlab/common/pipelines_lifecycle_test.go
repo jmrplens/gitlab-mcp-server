@@ -99,6 +99,10 @@ func inspectPipeline(e *harness.Env, s *harness.Session, project fixture.Project
 	if !slices.ContainsFunc(variables.Variables, func(v pipelines.VariableOutput) bool { return v.Key == "E2E_SURFACE" && v.Value == string(surface) }) {
 		e.T.Errorf("the variables of pipeline %d do not hold E2E_SURFACE=%s: %+v", created.ID, surface, variables.Variables)
 	}
+	paged := harness.Do[pipelines.VariablesOutput](s, actionPipelineVariables, withParams(byID, map[string]any{"page": 1, "per_page": 1}))
+	if e.GitLabAtLeast(19, 7) && (len(paged.Variables) != 1 || paged.Pagination.PerPage != 1) {
+		e.T.Errorf("the first page of one variable of pipeline %d is %+v, want one variable and per_page 1", created.ID, paged)
+	}
 	name := e.Name("renamed")
 	renamed := harness.Do[pipelines.DetailOutput](s, actionPipelineUpdateMetadata, withParams(byID, map[string]any{"name": name}))
 	if renamed.ID != created.ID || renamed.Name != name {

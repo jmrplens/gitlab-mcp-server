@@ -66,6 +66,13 @@ const (
 	categoryGraphQLBacked = "graphql-backed"
 )
 
+// unpaginatedSibling declares an action in the endpoint-declares-no-page
+// category: its own route is not paginated, and a sibling of its package reads
+// one that is.
+func unpaginatedSibling(pkg, action, reason string) paginationDeclaration {
+	return paginationDeclaration{Package: pkg, Action: action, Category: categoryEndpointNotPaginated, Reason: reason}
+}
+
 // declaredUnpaginatedCollections holds every collection-reading action the
 // package-grain join reports that GitLab does not paginate.
 //
@@ -120,6 +127,21 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"group link of a group in one array. The endpoint that matched is GET /groups/:id/saml_users, the SAML " +
 			"user list of the same package, which is paginated.",
 	},
+	unpaginatedSibling(toolsDir+"/groupsaml", "group.saml_identity_list",
+		"GET /groups/:id/saml/identities declares no page and no per_page, and its handler presents "+
+			"group.saml_provider.identities without paginate (ee/lib/api/provider_identity.rb): GitLab renders every "+
+			"SAML identity of a group in one array. The endpoint that matched is GET /groups/:id/saml_users, as it is "+
+			"for the group links."),
+	unpaginatedSibling(toolsDir+"/groupwikis", "group.wiki_list",
+		"a group's wiki pages come from GET /groups/:id/wikis, which the record holds with with_content and no "+
+			"page and no per_page: the handler is the one a project's wiki has (lib/api/wikis.rb) and answers every page "+
+			"of the wiki in one response. What put this on the list is GET /groups/:id/wiki_pages/:noteable_id/notes, "+
+			"the comments of a page, which GitLab does paginate."),
+	unpaginatedSibling(toolsDir+"/clusteragents", "admin.cluster_agent_url_config_list",
+		"GET /projects/:id/cluster_agents/:agent_id/url_configurations declares no page and no per_page, and its "+
+			"handler presents an array of the agent's one URL configuration, or an empty one "+
+			"(ee/lib/api/clusters/agent_url_configurations.rb, at most one per agent). What put this on the list is the "+
+			"agent list and the agent token list of the same package, which GitLab does paginate."),
 	{
 		Package:  toolsDir + "/milestones",
 		Action:   "project.milestone_burndown",
@@ -129,15 +151,6 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"(ee/lib/ee/api/milestone_responses.rb): GitLab sends every event of the milestone in one array. The " +
 			"endpoints that matched are the milestone list and the milestone's issues and merge requests, which the " +
 			"same package reads and GitLab paginates.",
-	},
-	{
-		Package:  toolsDir + "/pipelines",
-		Action:   "pipeline.variables",
-		Category: categoryEndpointNotPaginated,
-		Reason: "GET /projects/:id/pipelines/:pipeline_id/variables declares neither param, which is worth reading " +
-			"beside the three CI variable list endpoints that do (project, group and instance), and its handler " +
-			"presents pipeline.variables without paginate (lib/api/ci/pipelines.rb). The variables a pipeline ran " +
-			"with are fixed at the moment it started and GitLab sends all of them.",
 	},
 	{
 		Package:  toolsDir + "/projects",
@@ -337,6 +350,11 @@ var declaredKeysetRoutes = []keysetRouteDeclaration{
 		Route:    "GET /groups",
 		Category: categoryKeysetNotFollowable,
 		Reason:   "the record finds paginate_with_strategies through present_groups_with_pagination_strategies (lib/api/groups.rb:181), and that helper returns present_groups, which pages by offset with paginate (lib/api/groups.rb:152), whenever current_user is present (line 171). Only an anonymous request reaches the keyset branch, and this server always signs in, so pagination=keyset and its cursor are ignored.",
+	},
+	{
+		Route:    "GET /groups/:id/projects/shared",
+		Category: categoryKeysetNotFollowable,
+		Reason:   "the record finds paginate_with_strategies through find_group_projects (lib/api/groups.rb:146 at v19.7.0-ee), the helper the group project list shares, and that helper reaches it only when its caller passes keyset: true. This route calls it without the argument (lib/api/groups.rb:747), so it always pages by offset with paginate and a pagination=keyset sent here is answered with an ordinary offset page.",
 	},
 	{
 		Route:    "GET /groups/:id/service_accounts/:user_id/personal_access_tokens",

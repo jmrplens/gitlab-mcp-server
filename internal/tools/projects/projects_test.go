@@ -5583,6 +5583,35 @@ func TestGet_DuoSettingsOf19_6_AreReadOffTheCapture(t *testing.T) {
 	}
 }
 
+// TestGet_AIGovernanceEnabled_IsReadOffTheCapture verifies whether AI
+// Governance is on for the project, which GitLab sends from 19.7 on the read of
+// one project and client-go's Project does not model, reaches the output as
+// sent, false included, and stays absent on an answer without it.
+func TestGet_AIGovernanceEnabled_IsReadOffTheCapture(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		payload string
+		want    *bool
+	}{
+		{"on", `{"id":42,"ai_governance_enabled":true}`, new(true)},
+		{"off", `{"id":42,"ai_governance_enabled":false}`, new(false)},
+		{"not sent", `{"id":42}`, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.payload)
+			}))
+			out, err := Get(context.Background(), client, GetInput{ProjectID: "42"})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if !reflect.DeepEqual(out.AIGovernanceEnabled, tt.want) {
+				t.Errorf("AIGovernanceEnabled = %v, want %v", out.AIGovernanceEnabled, tt.want)
+			}
+		})
+	}
+}
+
 // TestUpdate_AutomaticRebaseEnabled_ReachesTheOptionOnlyWhenGiven verifies the
 // automatic rebase setting is sent as the caller gave it, false included, and
 // left out of the options when the caller did not name it, so an update of

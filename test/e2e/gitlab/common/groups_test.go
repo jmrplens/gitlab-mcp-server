@@ -52,6 +52,10 @@ func TestGroup_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 		if got.ID != created.ID || got.FullPath != created.FullPath {
 			e.T.Errorf("group get answered %d at %q, want %d at %q", got.ID, got.FullPath, created.ID, created.FullPath)
 		}
+		// GitLab 19.7 says whether a group is on its way out beside the date.
+		if sent := got.DeletionScheduled != nil; sent != e.GitLabAtLeast(19, 7) || (sent && *got.DeletionScheduled) {
+			e.T.Errorf("group get answered marked_for_deletion %v, want it false from GitLab 19.7 and absent before", got.DeletionScheduled)
+		}
 
 		updated := harness.Do[groups.DetailOutput](s, actionGroupUpdate, withParams(params, map[string]any{"name": "Renamed " + name, "description": "renamed by the e2e suite"}))
 		if updated.ID != created.ID || updated.Name != "Renamed "+name || updated.Description != "renamed by the e2e suite" {

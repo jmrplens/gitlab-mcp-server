@@ -491,6 +491,9 @@ type Output struct {
 	DuoCodeReviewLevelAllowed      *bool   `json:"duo_code_review_level_allowed,omitempty" tier:"premium"`
 	DuoCodeReviewDefaultLevel      *string `json:"duo_code_review_default_level,omitempty" tier:"premium"`
 	DuoScheduledAutomationsEnabled *bool   `json:"duo_scheduled_automations_enabled,omitempty" tier:"premium"`
+	// Whether AI Governance is on for the project, sent from 19.7 by the read
+	// of one project to the Developer role and above and to an auditor.
+	AIGovernanceEnabled *bool `json:"ai_governance_enabled,omitempty"`
 }
 
 // GetInput defines parameters for retrieving a project.
@@ -963,6 +966,7 @@ func ToOutput(p *gl.Project, extra toolutil.ProjectExtra) Output {
 		DuoCodeReviewLevelAllowed:              extra.DuoCodeReviewLevelAllowed,
 		DuoCodeReviewDefaultLevel:              extra.DuoCodeReviewDefaultLevel,
 		DuoScheduledAutomationsEnabled:         extra.DuoScheduledAutomationsEnabled,
+		AIGovernanceEnabled:                    extra.AIGovernanceEnabled,
 	}
 	if p.MarkedForDeletionOn != nil {
 		out.MarkedForDeletionOn = time.Time(*p.MarkedForDeletionOn).Format(time.DateOnly)

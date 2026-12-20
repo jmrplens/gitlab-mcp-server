@@ -1234,8 +1234,16 @@ func CapturedInstanceUsers(capture *gitlabclient.ResponseCapture, decoded int) (
 //
 // The four minimum-access-level keys are gated on the
 // dap_group_customizable_permissions feature flag, so each is omitted rather
-// than sent empty when the flag is off.
+// than sent empty when the flag is off. The four pointers are keys an answer
+// can lack: GitLab sends the file attachments setting on a top-level group of
+// GitLab.com alone and the external agent one, from 19.7, on a top-level group
+// alone, and an older instance sends neither web_search_enabled nor
+// require_sandbox.
 type AISettingsOutput struct {
+	WebSearchEnabled                    *bool  `json:"web_search_enabled,omitempty"`
+	DuoWorkflowFileAttachmentsEnabled   *bool  `json:"duo_workflow_file_attachments_enabled,omitempty"`
+	ExternalAgentAuditContentEnabled    *bool  `json:"external_agent_audit_event_content_enabled,omitempty"`
+	RequireSandbox                      *bool  `json:"require_sandbox,omitempty"`
 	DuoAgentPlatformEnabled             bool   `json:"duo_agent_platform_enabled"`
 	DuoWorkflowMCPEnabled               bool   `json:"duo_workflow_mcp_enabled"`
 	FoundationalAgentsDefaultEnabled    bool   `json:"foundational_agents_default_enabled"`
@@ -1297,6 +1305,10 @@ type GroupExtra struct {
 	// read: its value would be published as the other level.
 	DuoCodeReviewLevelAllowed *bool   `json:"duo_code_review_level_allowed"`
 	DuoCodeReviewDefaultLevel *string `json:"duo_code_review_default_level"`
+	// DuoCodeSuggestionsEnabled and its lock are sent from 19.7 to a caller
+	// who may administer a group with licensed AI features.
+	DuoCodeSuggestionsEnabled     *bool `json:"duo_code_suggestions_enabled"`
+	LockDuoCodeSuggestionsEnabled *bool `json:"lock_duo_code_suggestions_enabled"`
 }
 
 // GroupDetailExtra is [GroupExtra] plus what only lib/api/entities/group_detail.rb
@@ -1328,6 +1340,10 @@ type GroupDetailExtra struct {
 	RequireTwoFactorAuthenticationFromAncestor *bool `json:"require_two_factor_authentication_from_ancestor"`
 	DuoRemoteFlowsEnabled                      *bool `json:"duo_remote_flows_enabled"`
 	LockDuoRemoteFlowsEnabled                  *bool `json:"lock_duo_remote_flows_enabled"`
+	// DeletionScheduled is sent on every group from 19.7: whether the group
+	// or one of its ancestors is scheduled for deletion, or it is being
+	// deleted, where marked_for_deletion_on names the group's own date alone.
+	DeletionScheduled *bool `json:"marked_for_deletion"`
 }
 
 // CapturedGroup reads, off the captured answer to a request for one group,
@@ -1461,6 +1477,9 @@ type ProjectExtra struct {
 	DuoCodeReviewLevelAllowed      *bool   `json:"duo_code_review_level_allowed"`
 	DuoCodeReviewDefaultLevel      *string `json:"duo_code_review_default_level"`
 	DuoScheduledAutomationsEnabled *bool   `json:"duo_scheduled_automations_enabled"`
+	// AIGovernanceEnabled is sent from 19.7 on the read of one project alone,
+	// to the Developer role and above or an auditor, whatever the license.
+	AIGovernanceEnabled *bool `json:"ai_governance_enabled"`
 }
 
 // CapturedProject reads, off the captured answer to a request that renders the

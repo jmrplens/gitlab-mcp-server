@@ -426,9 +426,13 @@ const reasonGroupScopedUserRoutes = "the three group-scoped user endpoints prese
 	"answers with. All six reach this type only because it decodes the same gl.User those endpoints do, and internal/tools/users is " +
 	"the package those routes fill."
 
-// memberEntity is the entity the billable members route annotates and the one
-// internal/tools/groupmembers really publishes on its member output.
-const memberEntity = "API::Entities::Member"
+// The two entities internal/tools/groupmembers publishes: a membership, and a
+// user who costs a seat, which the billable members route annotates as what it
+// presents from 19.7 on.
+const (
+	memberEntity         = "API::Entities::Member"
+	billableMemberEntity = "API::Entities::BillableMember"
+)
 
 // accessRequesterEntity is what the access-request routes present: UserBasic
 // merged in, and requested_at.
@@ -493,31 +497,6 @@ const (
 		"member lists declare that parameter and the access-request routes do not, so a member can carry the key and an access request cannot. " +
 		"The difference is per route set, not per entity: both render through the same Member."
 )
-
-// reasonBillableMemberEntity answers the ten membership keys the record reads
-// against the billable members list.
-//
-// It is one reason for ten fields because it is one mistake: the route's desc
-// annotates a different entity than its handler presents, so every key the
-// annotated entity adds beyond the presented one is reported at once. The
-// record itself holds both entities and settles it. API::Entities::Member
-// carries access_level, created_by, expires_at, the two identities,
-// is_using_seat, override, membership_state, member_role and, since 19.4,
-// two_factor_enabled;
-// API::Entities::BillableMember carries none of them and carries
-// last_activity_on, membership_type, removable, is_last_owner and last_login_at
-// instead, which client-go's BillableGroupMember models and this type
-// publishes. The other direction of the join reports those same five as
-// unpublished for the same reason, which is the second half of the proof.
-//
-// The four keys both entities do share, from the UserBasic each inherits, are
-// published rather than declared: locked, public_email, avatar_path and
-// custom_attributes are on a billable member exactly as they are on a member.
-const reasonBillableMemberEntity = "ee/lib/ee/api/members.rb describes GET /groups/:id/billable_members with Entities::Member and presents " +
-	"::API::Entities::BillableMember, which inherits UserBasic and adds the seat keys rather than the membership ones. " +
-	"A billable member is a user who costs a seat and not a membership record: it has no access level, no expiry, no " +
-	"creator and no role, so this key has never been on that response. The record holds both entities and only the " +
-	"route's annotation is wrong."
 
 // The two entities client-go drags in front of the merge request output type,
 // each named by the one service method that puts it there.
@@ -826,28 +805,11 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 			"pending-invitation object is what the GET at the same path lists. The shape declaration for the other " +
 			"direction of this join records the same thing.",
 	},
-	// The ten membership keys the billable members list is read against.
-	// Named one by one rather than with a splat: internal/tools/groupmembers
-	// also publishes API::Entities::Member on its own Output, where a finding
-	// is real, and a splat over the entity would swallow that too. The tenth,
-	// which Member exposes since 19.4 and groupmembers.Output publishes, is
-	// narrowed to the billable member type for the same reason.
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "access_level", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "created_by", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "expires_at", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "group_saml_identity", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "group_scim_identity", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "is_using_seat", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "member_role", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "membership_state", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Entity: memberEntity, Field: "override", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-	{Package: groupMembersPkg, Type: "BillableMemberOutput", Entity: memberEntity, Field: "two_factor_enabled", Category: categoryDocumentedNotSent, Reason: reasonBillableMemberEntity},
-
 	// The two user keys UserBasic gates behind a presenter option, across the
 	// three member-family packages whose routes never pass one. Each entry is
-	// keyed by the entity the finding was read on, so the groupmembers pair
-	// answers that package's member output and its billable member output
-	// together: neither route set declares either option.
+	// keyed by the entity the finding was read on, so groupmembers has one pair
+	// for its member output and one for its billable member output: neither
+	// route set declares either option.
 	// The release warnings only POST /projects/:id/releases passes
 	// (lib/api/releases.rb), which the group release list never sends.
 	{Package: toolsDir + "/groupreleases", Entity: "API::Entities::Release", Field: "warnings", Category: categoryOptionNeverPassed, Reason: reasonGroupReleaseWarningsNeverPassed},
@@ -856,6 +818,8 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: accessRequestsPkg, Entity: accessRequesterEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
 	{Package: groupMembersPkg, Entity: memberEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: groupMembersPkg, Entity: memberEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
+	{Package: groupMembersPkg, Entity: billableMemberEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
+	{Package: groupMembersPkg, Entity: billableMemberEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
 	{Package: groupsPkg, Entity: memberEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: groupsPkg, Entity: memberEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
 
@@ -1399,15 +1363,6 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 			"publishes that date once, as last_activity_on.",
 	},
 
-	// The project starrers, whose route annotates a user and presents the star.
-	{
-		Package: projectsPkg, Type: "StarrerOutput", Entity: userBasicEntity, Field: declaredSegment, Category: categoryDocumentedNotSent,
-		Reason: "lib/api/projects.rb describes GET /projects/:id/starrers with `model: Entities::UserBasic` and presents " +
-			"`with: Entities::UserStarsProject` (line 865), which is starred_since and the user under user " +
-			"(lib/api/entities/user_stars_project.rb). None of UserBasic's keys is at the top of the response; they are under " +
-			"user, which projects.StarrerOutput publishes as ProjectUserOutput.",
-	},
-
 	// The search scopes, held to the entity each selects since the scope
 	// declarations gave their routes one. GET /search and the group and
 	// project search routes declare neither only_path nor
@@ -1677,13 +1632,14 @@ func declaredConfirmations() []sentDeclaration {
 			"auto_duo_code_review_enabled", "avatar_url", "built_in_project_templates_enabled", "created_at",
 			"crm_enabled", "default_branch", "default_branch_protection", "default_branch_protection_defaults",
 			"duo_code_review_decisions_enabled", "duo_code_review_default_level", "duo_code_review_level_allowed",
-			"duo_core_features_enabled", "duo_features_enabled",
+			"duo_code_suggestions_enabled", "duo_core_features_enabled", "duo_features_enabled",
 			"duo_namespace_access_rules", "duo_remote_flows_enabled", "emails_disabled",
 			"emails_enabled", "experiment_features_enabled", "extra_shared_runners_minutes_limit",
 			"file_template_project_id", "ip_restriction_ranges", "ldap_access", "ldap_cn", "ldap_group_links",
-			"lfs_enabled", "lock_built_in_project_templates_enabled", "lock_duo_features_enabled",
-			"lock_duo_remote_flows_enabled", "lock_math_rendering_limits_enabled", "lock_require_sha_for_merge",
-			"lock_resource_access_token_notify_inherited", "marked_for_deletion_on",
+			"lfs_enabled", "lock_built_in_project_templates_enabled", "lock_duo_code_suggestions_enabled",
+			"lock_duo_features_enabled", "lock_duo_remote_flows_enabled", "lock_math_rendering_limits_enabled",
+			"lock_require_sha_for_merge", "lock_resource_access_token_notify_inherited", "marked_for_deletion",
+			"marked_for_deletion_on",
 			"math_rendering_limits_enabled", "max_artifacts_size", "membership_lock", "mentions_disabled",
 			"only_allow_merge_if_all_discussions_are_resolved", "only_allow_merge_if_pipeline_succeeds",
 			"organization_id", "parent_id", "prevent_forking_outside_group", "prevent_sharing_groups_outside_hierarchy",
@@ -1798,7 +1754,7 @@ func declaredCompactRows() []sentDeclaration {
 			"warn_about_potentially_unwanted_characters", "web_based_commit_signing_enabled", "wiki_access_level",
 			"wiki_enabled"),
 		compactRow(projectDiscoveryPkg, "ResolveOutput", projectWithAccessEntity, reasonResolvedProject,
-			"_links", "allow_merge_on_skipped_pipeline", "allow_pipeline_trigger_approve_deployment", "analytics_access_level",
+			"_links", "ai_governance_enabled", "allow_merge_on_skipped_pipeline", "allow_pipeline_trigger_approve_deployment", "analytics_access_level",
 			"approvals_before_merge", "archived", "auto_cancel_pending_pipelines", "auto_devops_deploy_strategy",
 			"auto_devops_enabled", "auto_duo_code_review_enabled", "autoclose_referenced_issues", "automatic_rebase_enabled",
 			"avatar_url", "build_git_strategy", "build_timeout", "builds_access_level", "can_create_merge_request_in",

@@ -54,6 +54,7 @@ var pagedWithoutOptions = []string{
 	"MergeRequests.GetMergeRequestReviewers",
 	"MergeRequests.ListMergeRequestPipelines",
 	"PagesDomains.ListAllPagesDomains",
+	"Pipelines.GetPipelineVariables",
 	"ProjectAliases.ListProjectAliases",
 	"ResourceGroup.GetAllResourceGroupsForAProject",
 	"ResourceGroup.ListUpcomingJobsForASpecificResourceGroup",
@@ -1222,6 +1223,12 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category:   CategoryUpstream,
+		Sites:      []string{"groups.groupProjectsIDBounds"},
+		Predicates: lacksKeys("ListGroupProjectsOptions", "id_after", "id_before"),
+		Reason:     "ListGroupProjectsOptions models neither id_after nor id_before, the filters GitLab 19.7 added to GET /groups/:id/projects (lib/api/groups.rb), so group.projects adds them to the query through a request option, each only when set",
+	},
+	{
+		Category:   CategoryUpstream,
 		Sites:      []string{"groups.CertClusterDiscover"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /discover-cert-based-clusters"}},
 		Reason:     "client-go has no method for GET /discover-cert-based-clusters, the temporary route lib/api/cluster_discovery.rb mounts to find the certificate-based clusters left in a group's hierarchy, so group.cert_cluster_discover sends it through NewRequest and decodes the two maps of the DiscoveredClusters entity into a type of the package's own",
@@ -1297,7 +1304,7 @@ var upstreamWaits = []Entry{
 		Category:   CategoryUpstream,
 		Sites:      []string{"toolutil.PaginationRequestOption"},
 		Predicates: takesNoOptions(pagedWithoutOptions...),
-		Reason:     "sixteen client-go methods of a paginated list take no options struct, so every action that lists through one writes page and per_page into the query through a request option, without which it could only ever ask for the first page",
+		Reason:     "seventeen client-go methods of a paginated list take no options struct, so every action that lists through one writes page and per_page into the query through a request option, without which it could only ever ask for the first page",
 	},
 	{
 		Category:   CategoryUpstream,

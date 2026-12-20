@@ -257,7 +257,7 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 		options.ParameterGuidance = pipelineIDGuidance()
 		options.IndividualTool.Description = "Delete a pipeline and all its jobs. Returns: a success status and confirmation message. See also: gitlab_pipeline_get, gitlab_pipeline_list, gitlab_pipeline_cancel."
 	case "variables":
-		options.Usage = "List the variables used to run a pipeline by project_id and pipeline_id. Use to inspect the runtime variable overrides a pipeline executed with. Requires Maintainer+ role."
+		options.Usage = "List the variables used to run a pipeline by project_id and pipeline_id. Use to inspect the runtime variable overrides a pipeline executed with. Without page and per_page every variable comes in one answer. Requires Maintainer+ role."
 		options.Aliases = []string{"pipeline variables", "show pipeline variables", "get pipeline variables"}
 		options.RelatedActions = []string{actionPipelineGet, "pipeline.create", actionJobListProject}
 		options.ParameterGuidance = pipelineIDGuidance()

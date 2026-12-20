@@ -580,7 +580,7 @@ func TestGetVariables_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := GetVariables(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+	out, err := GetVariables(context.Background(), client, VariablesInput{ProjectID: "42", PipelineID: 10})
 	if err != nil {
 		t.Fatalf("GetVariables() unexpected error: %v", err)
 	}
@@ -602,9 +602,46 @@ func TestGetVariables_UndecodableRaw_IsAnError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[{"key":"CI_VAR","value":"hello","variable_type":"env_var","raw":"yes"}]`)
 	}))
-	_, err := GetVariables(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+	_, err := GetVariables(context.Background(), client, VariablesInput{ProjectID: "42", PipelineID: 10})
 	if err == nil || !strings.Contains(err.Error(), "pipelineGetVariables") {
 		t.Fatalf("GetVariables() error = %v, want one naming pipelineGetVariables", err)
+	}
+}
+
+// TestGetVariables_Pagination_IsAskedForOnlyWhenGiven verifies the two
+// pagination parameters GitLab 19.7 adds to the route reach it as given, and
+// that a call with neither sends neither: the route has no default for them,
+// so one this server sent of its own accord would cut the list to a page.
+func TestGetVariables_Pagination_IsAskedForOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		input     VariablesInput
+		wantQuery string
+		answer    testutil.PaginationHeaders
+		want      toolutil.PaginationOutput
+	}{
+		{name: "neither", input: VariablesInput{ProjectID: "42", PipelineID: 10}},
+		{
+			name: "a page", input: VariablesInput{ProjectID: "42", PipelineID: 10, Page: 2, PerPage: 1}, wantQuery: "page=2&per_page=1",
+			answer: testutil.PaginationHeaders{Page: "2", PerPage: "1", Total: "3", TotalPages: "3", NextPage: "3", PrevPage: "1"},
+			want:   toolutil.PaginationOutput{Page: 2, PerPage: 1, TotalItems: 3, TotalPages: 3, NextPage: 3, PrevPage: 1, HasMore: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != pathPipeline10+"/variables" || r.URL.Query().Encode() != tc.wantQuery {
+					t.Errorf("request = %s?%s, want the pipeline's variables with query %q", r.URL.Path, r.URL.RawQuery, tc.wantQuery)
+				}
+				testutil.RespondJSONWithPagination(w, http.StatusOK, `[{"key":"CI_VAR","value":"hello","variable_type":"env_var","raw":false}]`, tc.answer)
+			}))
+			out, err := GetVariables(context.Background(), client, tc.input)
+			if err != nil {
+				t.Fatalf("GetVariables() unexpected error: %v", err)
+			}
+			if len(out.Variables) != 1 || out.Pagination != tc.want {
+				t.Errorf("output = %+v, want one variable and pagination %+v", out, tc.want)
+			}
+		})
 	}
 }
 
@@ -613,7 +650,7 @@ func TestGetVariables_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
-	_, err := GetVariables(context.Background(), client, GetInput{PipelineID: 10})
+	_, err := GetVariables(context.Background(), client, VariablesInput{PipelineID: 10})
 	if err == nil {
 		t.Fatal(msgErrEmptyProjectID)
 	}
@@ -813,8 +850,14 @@ func TestPipelineIDRequired_Validation(t *testing.T) {
 		{"Retry_negative", func() error { _, e := Retry(ctx, client, ActionInput{ProjectID: pid, PipelineID: -3}); return e }},
 		{"Delete_zero", func() error { return Delete(ctx, client, DeleteInput{ProjectID: pid, PipelineID: 0}) }},
 		{"Delete_negative", func() error { return Delete(ctx, client, DeleteInput{ProjectID: pid, PipelineID: -2}) }},
-		{"GetVariables_zero", func() error { _, e := GetVariables(ctx, client, GetInput{ProjectID: pid, PipelineID: 0}); return e }},
-		{"GetVariables_negative", func() error { _, e := GetVariables(ctx, client, GetInput{ProjectID: pid, PipelineID: -1}); return e }},
+		{"GetVariables_zero", func() error {
+			_, e := GetVariables(ctx, client, VariablesInput{ProjectID: pid, PipelineID: 0})
+			return e
+		}},
+		{"GetVariables_negative", func() error {
+			_, e := GetVariables(ctx, client, VariablesInput{ProjectID: pid, PipelineID: -1})
+			return e
+		}},
 		{"GetTestReport_zero", func() error { _, e := GetTestReport(ctx, client, GetInput{ProjectID: pid, PipelineID: 0}); return e }},
 		{"GetTestReport_negative", func() error { _, e := GetTestReport(ctx, client, GetInput{ProjectID: pid, PipelineID: -1}); return e }},
 		{"GetTestReportSummary_zero", func() error {
@@ -1195,7 +1238,7 @@ func TestDelete_CancelledContext(t *testing.T) {
 func TestGetVariables_CancelledContext(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	ctx := testutil.CancelledCtx(t)
-	_, err := GetVariables(ctx, client, GetInput{ProjectID: "42", PipelineID: 10})
+	_, err := GetVariables(ctx, client, VariablesInput{ProjectID: "42", PipelineID: 10})
 	if err == nil {
 		t.Fatal(errExpCancelledNil)
 	}
@@ -1310,7 +1353,7 @@ func TestGetVariables_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
-	_, err := GetVariables(context.Background(), client, GetInput{ProjectID: "42", PipelineID: 10})
+	_, err := GetVariables(context.Background(), client, VariablesInput{ProjectID: "42", PipelineID: 10})
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
