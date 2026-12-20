@@ -63,7 +63,7 @@ type permissionRow struct {
 
 // permissionRows is every customizable permission a member role can carry, in
 // the order the table prints them: the twenty client-go models, then the
-// twenty-eight read from the captured response.
+// thirty-three read from the captured response.
 //
 // A table rather than a run of calls because the second half grows whenever
 // GitLab adds a customizable permission, which is most releases, and a list is
@@ -118,6 +118,11 @@ func permissionRows(o Output) []permissionRow {
 		{"Archive Subgroup", o.ArchiveSubgroup},
 		{"Pull Container Image", o.PullContainerImage},
 		{"Push Container Image", o.PushContainerImage},
+		{"Dismiss Vulnerability", o.DismissVulnerability},
+		{"Read Container Registry Protection Rule", o.ReadContainerRegistryProtectionRule},
+		{"Read Package Protection Rule", o.ReadPackageProtectionRule},
+		{"Update Vulnerability Severity", o.UpdateVulnerabilitySeverity},
+		{"Update Vulnerability Status", o.UpdateVulnerabilityStatus},
 	}
 }
 

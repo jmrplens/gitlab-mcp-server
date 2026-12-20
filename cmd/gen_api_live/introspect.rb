@@ -338,9 +338,10 @@ end
 # serves an SSH key with a user under it. Recording the annotation faithfully
 # is what lets an audit hold it against something else and notice.
 #
-# No route in 19.3.1-ee names more than one distinct model, so a single name is
-# the shape rather than a simplification; a second one would be dropped, which
-# is why it is counted instead.
+# No route up to 19.6.1-ee names more than one distinct model. Eight of
+# 19.7.0-ee do: the three search routes, which annotate every entity a scope can
+# answer with, and five that answer with one of two. The first name is recorded
+# and the rest are dropped, so the number named is counted beside it.
 def entity_of(description)
   return [nil, 0] if description.nil?
 
@@ -1002,14 +1003,8 @@ class KeysetWalk
     last_keyword = Array(calldata[:kw_arg]).last
     path = state.path
     line = state.line
-    # paginate_with_strategies is given CursorPager's cursor whenever the call
-    # does not pass `use_cursor: false`, which assumes a relation whose model
-    # declares keyset orderings: the model is not in the instructions, and on
-    # one declaring none GitLab answers 405 instead (see the section above).
     if called == :paginate_with_strategies && on_self?(calldata)
-      without_cursor = last_keyword == :use_cursor && literal_before(state.body, index) == [true, false]
-      site("paginate_with_strategies", path, line, state.via, flags,
-        without_cursor ? @paginators["pager"] : @paginators["cursor_pager"])
+      site("paginate_with_strategies", path, line, state.via, flags, strategies_paginator(state, index, last_keyword))
     elsif called == :execute && last_keyword == :gitaly_pagination && literal_before(state.body, index) == [true, true]
       site("gitaly_pagination", path, line, state.via, flags, @paginators["gitaly_keyset_pager"])
     elsif called == :add_next_page_header
@@ -1023,6 +1018,16 @@ class KeysetWalk
       token = page_token_of(path, line_text(path, line))
       site("next_page_token_header", path, line, state.via, flags, [token]) if token
     end
+  end
+
+  # strategies_paginator is the paginator a call to paginate_with_strategies
+  # is given. It is CursorPager's cursor whenever the call does not pass
+  # `use_cursor: false`, which assumes a relation whose model declares keyset
+  # orderings: the model is not in the instructions, and on one declaring none
+  # GitLab answers 405 instead (see the section above).
+  def strategies_paginator(state, index, last_keyword)
+    without_cursor = last_keyword == :use_cursor && literal_before(state.body, index) == [true, false]
+    without_cursor ? @paginators["pager"] : @paginators["cursor_pager"]
   end
 end
 

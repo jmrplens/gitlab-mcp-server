@@ -61,7 +61,7 @@ func TestAccessLevelSets_HoldWhatGitLabAccepts(t *testing.T) {
 		{name: "ldap", set: LDAPGroupLinkAccessLevels, want: []int{5, 10, 15, 20, 25, 30, 40, 50}},
 		{name: "access tokens", set: AccessTokenAccessLevels, want: []int{10, 15, 20, 25, 30, 40, 50}},
 		{name: "broadcast targets", set: BroadcastTargetAccessLevels, want: []int{10, 15, 20, 30, 40, 50}},
-		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: []int{10, 15, 20, 25, 30, 40}},
+		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: []int{5, 10, 15, 20, 25, 30, 40}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,7 +106,7 @@ func TestAccessLevelSet_Choices_NamesEachLevelOnceAndWhereMinimalAccessIsGranted
 		{name: "group", set: GroupAccessLevels, want: "5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner"},
 		{name: "ldap", set: LDAPGroupLinkAccessLevels, want: "5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner"},
 		{name: "broadcast targets", set: BroadcastTargetAccessLevels, want: "10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner"},
-		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: "10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer"},
+		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: "5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

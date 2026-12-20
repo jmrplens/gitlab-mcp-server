@@ -39,16 +39,15 @@ type ListGroupInput struct {
 // consumes, so the SDK Options literal is attributed here rather than to the
 // permission-only [Permissions] fragment.
 //
-// base_access_level accepts 10, 15, 20, 25, 30 and 40,
-// [toolutil.CustomRoleBaseAccessLevels]: the route declares
-// Gitlab::Access.all_values and MemberRole validates the level against
-// options_for_custom_roles, which has no Owner, so a role on Owner is refused
-// though doc/api/member_roles.md lists it (issue 1280). Minimal access (5) is
-// in the model's set and not in the route's: the served prose used to offer
-// it, and GitLab refuses it.
+// base_access_level accepts 5, 10, 15, 20, 25, 30 and 40,
+// [toolutil.CustomRoleBaseAccessLevels]: from 19.7 the route declares the set
+// MemberRole validates against, options_for_custom_roles, which has Minimal
+// access and no Owner (issue 1280). An earlier route declares
+// Gitlab::Access.all_values, so it refuses Minimal access (5) before the model
+// sees it, which the descriptions say.
 type CreateInstanceInput struct {
 	Name            string `json:"name,omitempty"    jsonschema:"Name of the custom role. GitLab names a role created without one"`
-	BaseAccessLevel int    `json:"base_access_level" jsonschema:"Base access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). A custom role extends no other level,required"`
+	BaseAccessLevel int    `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
 }
@@ -57,7 +56,7 @@ type CreateInstanceInput struct {
 type CreateGroupInput struct {
 	GroupID         toolutil.StringOrInt `json:"group_id"          jsonschema:"Group ID or URL-encoded path,required"`
 	Name            string               `json:"name,omitempty"    jsonschema:"Name of the custom role. GitLab names a role created without one"`
-	BaseAccessLevel int                  `json:"base_access_level" jsonschema:"Base access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). A custom role extends no other level,required"`
+	BaseAccessLevel int                  `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string               `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
 }

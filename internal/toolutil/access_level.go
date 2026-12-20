@@ -105,15 +105,16 @@ var (
 		gl.GuestPermissions, gl.PlannerPermissions, gl.ReporterPermissions,
 		gl.DeveloperPermissions, gl.MaintainerPermissions, gl.OwnerPermissions,
 	}}
-	// CustomRoleBaseAccessLevels is what a custom role can extend: the route
-	// declares Gitlab::Access.all_values and MemberRole validates the level
-	// against options_for_custom_roles, which drops Owner, so Guest to
-	// Maintainer is what both accept. doc/api/member_roles.md lists Owner as
-	// well, and GitLab refuses it.
-	CustomRoleBaseAccessLevels = AccessLevelSet{levels: []gl.AccessLevelValue{
+	// CustomRoleBaseAccessLevels is what a custom role can extend: from 19.7
+	// the route declares MemberRole::LEVELS, the options_for_custom_roles the
+	// model validates against, which holds Minimal access and no Owner. The
+	// route of an earlier GitLab declares Gitlab::Access.all_values instead,
+	// which has no Minimal access, so 5 is refused there and the rest is what
+	// both releases accept.
+	CustomRoleBaseAccessLevels = AccessLevelSet{levels: withMinimalAccess([]gl.AccessLevelValue{
 		gl.GuestPermissions, gl.PlannerPermissions, gl.ReporterPermissions, gl.SecurityManagerPermissions,
 		gl.DeveloperPermissions, gl.MaintainerPermissions,
-	}}
+	})}
 )
 
 // Levels returns the set's levels in GitLab's order, as a slice of the

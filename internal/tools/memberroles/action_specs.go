@@ -164,11 +164,11 @@ const memberRoleIDBinding = "params.member_role_id:42"
 
 // baseAccessLevelConfusion is the shared CommonConfusions note for the
 // base_access_level parameter on the create actions. The set is
-// [toolutil.CustomRoleBaseAccessLevels], Guest to Maintainer: what the route's
-// values: and MemberRole's own validation both accept. Minimal access (5) and
-// Owner (50) are each refused by one of the two, so offering either sent a
-// value GitLab refuses.
-var baseAccessLevelConfusion = []string{"Use a valid numeric level (10/15/20/25/30/40). 0, 5=Minimal access, 50=Owner and 60=Admin are not accepted, and do not pass role names like Developer."}
+// [toolutil.CustomRoleBaseAccessLevels], Minimal access to Maintainer: what
+// the route's values: and MemberRole's own validation both accept from 19.7
+// on. Owner (50) is refused at every release and Minimal access (5) before
+// 19.7.
+var baseAccessLevelConfusion = []string{"Use a valid numeric level (5/10/15/20/25/30/40, and 5=Minimal access only from GitLab 19.7 on). 0, 50=Owner and 60=Admin are not accepted, and do not pass role names like Developer."}
 
 // baseAccessLevelSource is the shared ValueSource of the same parameter.
 var baseAccessLevelSource = fmt.Sprintf("Numeric base access level the custom role extends: %s.", toolutil.CustomRoleBaseAccessLevels.Choices())

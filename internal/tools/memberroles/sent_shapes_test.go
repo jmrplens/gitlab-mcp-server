@@ -14,7 +14,7 @@ import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
 
-// roleCaptureBody is one member role carrying all twenty-eight keys, with
+// roleCaptureBody is one member role carrying all thirty-three keys, with
 // alternating values so a reader that mapped two fields to one key would show
 // the wrong answer rather than the same one twice.
 const roleCaptureBody = `{
@@ -46,7 +46,12 @@ const roleCaptureBody = `{
 	"update_security_scan_profiles": true,
 	"archive_subgroup": false,
 	"pull_container_image": true,
-	"push_container_image": false
+	"push_container_image": false,
+	"dismiss_vulnerability": true,
+	"read_container_registry_protection_rule": false,
+	"read_package_protection_rule": true,
+	"update_vulnerability_severity": false,
+	"update_vulnerability_status": true
 }`
 
 // capturedRolePermissions pairs each key with the field it must have landed
@@ -81,6 +86,12 @@ func capturedRolePermissions(extra roleExtra) map[string]*bool {
 		"archive_subgroup":                extra.ArchiveSubgroup,
 		"pull_container_image":            extra.PullContainerImage,
 		"push_container_image":            extra.PushContainerImage,
+
+		"dismiss_vulnerability":                   extra.DismissVulnerability,
+		"read_container_registry_protection_rule": extra.ReadContainerRegistryProtectionRule,
+		"read_package_protection_rule":            extra.ReadPackageProtectionRule,
+		"update_vulnerability_severity":           extra.UpdateVulnerabilitySeverity,
+		"update_vulnerability_status":             extra.UpdateVulnerabilityStatus,
 	}
 }
 
@@ -115,10 +126,16 @@ var wantRolePermissions = map[string]bool{
 	"archive_subgroup":                false,
 	"pull_container_image":            true,
 	"push_container_image":            false,
+
+	"dismiss_vulnerability":                   true,
+	"read_container_registry_protection_rule": false,
+	"read_package_protection_rule":            true,
+	"update_vulnerability_severity":           false,
+	"update_vulnerability_status":             true,
 }
 
 // TestCapturedRole_ReadsEveryPermissionTheEntitySends drives the reader over a
-// body carrying all twenty-eight keys and checks each lands on its own field
+// body carrying all thirty-three keys and checks each lands on its own field
 // with the value the body gave it.
 func TestCapturedRole_ReadsEveryPermissionTheEntitySends(t *testing.T) {
 	extra, err := capturedRole(gitlabclient.CapturedBody([]byte(roleCaptureBody)))
