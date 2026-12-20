@@ -427,14 +427,28 @@ type VariableOutput struct {
 	Raw          bool   `json:"raw"`
 }
 
-// VariablesOutput holds a list of pipeline variables.
+// VariablesInput defines parameters for reading a pipeline's variables. The
+// two pagination fields are the route's own from GitLab 19.7, which gives them
+// no default: a request with neither is answered with every variable, as every
+// request to an older instance is, so their descriptions are not the shared
+// ones, which promise a page of 20.
+type VariablesInput struct {
+	ProjectID  toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
+	PipelineID int64                `json:"pipeline_id"        jsonschema:"Pipeline ID to retrieve,required"`
+	Page       int                  `json:"page,omitempty"     jsonschema:"Page number to fetch, 1-based. GitLab 19.7 and later. Leave it and per_page out to read every variable at once"`
+	PerPage    int                  `json:"per_page,omitempty" jsonschema:"Variables per page, at most 100. GitLab 19.7 and later. Leave it and page out to read every variable at once"`
+}
+
+// VariablesOutput holds a list of pipeline variables, with the pagination of
+// the page when the caller asked for one.
 type VariablesOutput struct {
 	toolutil.HintableOutput
-	Variables []VariableOutput `json:"variables"`
+	Variables  []VariableOutput          `json:"variables"`
+	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
 // GetVariables retrieves the variables for a specific pipeline.
-func GetVariables(ctx context.Context, client *gitlabclient.Client, input GetInput) (VariablesOutput, error) {
+func GetVariables(ctx context.Context, client *gitlabclient.Client, input VariablesInput) (VariablesOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return VariablesOutput{}, err
 	}
@@ -444,7 +458,8 @@ func GetVariables(ctx context.Context, client *gitlabclient.Client, input GetInp
 	if input.PipelineID <= 0 {
 		return VariablesOutput{}, toolutil.ErrRequiredInt64("pipelineGetVariables", "pipeline_id")
 	}
-	vars, _, err := client.GL().Pipelines.GetPipelineVariables(string(input.ProjectID), input.PipelineID, gl.WithContext(ctx))
+	vars, resp, err := client.GL().Pipelines.GetPipelineVariables(string(input.ProjectID), input.PipelineID, gl.WithContext(ctx),
+		toolutil.PaginationRequestOption(toolutil.PaginationInput{Page: input.Page, PerPage: input.PerPage}))
 	if err != nil {
 		return VariablesOutput{}, toolutil.WrapErrWithStatusHint("pipelineGetVariables", err, http.StatusNotFound,
 			"verify pipeline_id with pipeline.list. Reading variables requires Maintainer+ role on the project")
@@ -458,7 +473,7 @@ func GetVariables(ctx context.Context, client *gitlabclient.Client, input GetInp
 			Raw:          v.Raw,
 		}
 	}
-	return VariablesOutput{Variables: out}, nil
+	return VariablesOutput{Variables: out, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
 
 // CreateInput defines parameters for creating a new pipeline.

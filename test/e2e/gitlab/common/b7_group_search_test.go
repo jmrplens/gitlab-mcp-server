@@ -28,6 +28,7 @@ import (
 type groupSearchFixture struct {
 	group   fixture.Group
 	project fixture.Project
+	second  fixture.Project
 	sibling fixture.Group
 }
 
@@ -67,6 +68,71 @@ func TestGroupSearch_FixtureGroup_FindsItByNameAndListsWhatItHolds(t *testing.T)
 		held := harness.Do[groups.ListProjectsOutput](s, actionGroupProjects, map[string]any{"group_id": f.group.IDParam()})
 		if projects := groupProjectIDs(held.Projects); !containsID(projects, f.project.ID) {
 			e.T.Errorf("the group lists the projects %v, want project %d among them", projects, f.project.ID)
+		}
+	})
+}
+
+// groupProjectsKeysetFlag is the feature flag GitLab 19.7 serves keyset pages
+// of a group's projects behind, off by default.
+const groupProjectsKeysetFlag = "keyset_pagination_on_group_projects_api"
+
+// TestGroupProjects_Keyset_FollowsTheToken follows a group's two projects one
+// row at a time by keyset, which GitLab serves on this listing from 19.7 while
+// its feature flag is on.
+func TestGroupProjects_Keyset_FollowsTheToken(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(19, 7)))
+	fixture.PinFeature(e, groupProjectsKeysetFlag, true)
+
+	harness.SurfacesWith(e, func(e *harness.Env) groupSearchFixture {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("keyset"))
+		return groupSearchFixture{
+			group:   group,
+			project: fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("first")),
+			second:  fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("second")),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f groupSearchFixture) {
+		s := e.On(surface)
+		args := map[string]any{"group_id": f.group.IDParam(), "pagination": "keyset", "order_by": "id", "sort": "asc", "per_page": 1}
+		first := harness.Do[groups.ListProjectsOutput](s, actionGroupProjects, args)
+		if ids := groupProjectIDs(first.Projects); len(ids) != 1 || ids[0] != f.project.ID || first.Pagination.NextPageToken == "" {
+			e.T.Fatalf("the first keyset page is %v with token %q, want project %d and a token", ids, first.Pagination.NextPageToken, f.project.ID)
+		}
+		next := withParams(args, map[string]any{"page_token": first.Pagination.NextPageToken})
+		second := harness.Do[groups.ListProjectsOutput](s, actionGroupProjects, next)
+		if ids := groupProjectIDs(second.Projects); len(ids) != 1 || ids[0] != f.second.ID {
+			e.T.Errorf("the second keyset page is %v, want project %d", ids, f.second.ID)
+		}
+	})
+}
+
+// TestGroupProjects_IDBounds_LeaveOutTheOtherProject lists a group's two
+// projects above the first one's ID and below the second's, which GitLab
+// filters by from 19.7 whatever the pagination.
+func TestGroupProjects_IDBounds_LeaveOutTheOtherProject(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) groupSearchFixture {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("bounds"))
+		return groupSearchFixture{
+			group:   group,
+			project: fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("first")),
+			second:  fixture.NewProject(e, fixture.InGroup(group), fixture.WithNamePrefix("second")),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f groupSearchFixture) {
+		s := e.On(surface)
+		for _, bound := range []struct {
+			param       string
+			value, want int64
+		}{
+			{param: "id_after", value: f.project.ID, want: f.second.ID},
+			{param: "id_before", value: f.second.ID, want: f.project.ID},
+		} {
+			e.Run(bound.param, func(e *harness.Env) {
+				listed := harness.Do[groups.ListProjectsOutput](s.In(e), actionGroupProjects, map[string]any{"group_id": f.group.IDParam(), bound.param: bound.value})
+				if ids := groupProjectIDs(listed.Projects); len(ids) != 1 || ids[0] != bound.want {
+					e.T.Errorf("%s=%d lists the projects %v, want project %d alone", bound.param, bound.value, ids, bound.want)
+				}
+			})
 		}
 	})
 }

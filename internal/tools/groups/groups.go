@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
+	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
@@ -118,6 +120,10 @@ type Output struct {
 	// 19.7 to a caller who may administer the group (groups.md).
 	DuoCodeReviewLevelAllowed *bool   `json:"duo_code_review_level_allowed,omitempty" tier:"premium"`
 	DuoCodeReviewDefaultLevel *string `json:"duo_code_review_default_level,omitempty" tier:"premium"`
+	// Whether GitLab Duo Code Suggestions is on for the group, and whether
+	// every descendant group is held to it, sent from 19.7 to the same caller.
+	DuoCodeSuggestionsEnabled     *bool `json:"duo_code_suggestions_enabled,omitempty" tier:"premium"`
+	LockDuoCodeSuggestionsEnabled *bool `json:"lock_duo_code_suggestions_enabled,omitempty" tier:"premium"`
 }
 
 // DetailOutput is a group as every route that answers with one group renders
@@ -167,6 +173,10 @@ type DetailOutput struct {
 	RequireTwoFactorAuthenticationFromAncestor *bool `json:"require_two_factor_authentication_from_ancestor,omitempty"`
 	DuoRemoteFlowsEnabled                      *bool `json:"duo_remote_flows_enabled,omitempty" tier:"premium"`
 	LockDuoRemoteFlowsEnabled                  *bool `json:"lock_duo_remote_flows_enabled,omitempty" tier:"premium"`
+	// Sent on every group from 19.7: whether the group or one of its
+	// ancestors is scheduled for deletion, or the group is being deleted,
+	// where marked_for_deletion_on is the group's own date alone.
+	DeletionScheduled *bool `json:"marked_for_deletion,omitempty"`
 }
 
 // StatisticsOutput mirrors gl.Statistics (the statistics object, returned when
@@ -431,6 +441,8 @@ func ToOutput(g *gl.Group, extra toolutil.GroupExtra) Output {
 	out.AllowPersonalSnippets = extra.AllowPersonalSnippets
 	out.DuoCodeReviewLevelAllowed = extra.DuoCodeReviewLevelAllowed
 	out.DuoCodeReviewDefaultLevel = extra.DuoCodeReviewDefaultLevel
+	out.DuoCodeSuggestionsEnabled = extra.DuoCodeSuggestionsEnabled
+	out.LockDuoCodeSuggestionsEnabled = extra.LockDuoCodeSuggestionsEnabled
 	return out
 }
 
@@ -505,6 +517,7 @@ func ToDetailOutput(g *gl.Group, extra toolutil.GroupDetailExtra) DetailOutput {
 	out.RequireTwoFactorAuthenticationFromAncestor = extra.RequireTwoFactorAuthenticationFromAncestor
 	out.DuoRemoteFlowsEnabled = extra.DuoRemoteFlowsEnabled
 	out.LockDuoRemoteFlowsEnabled = extra.LockDuoRemoteFlowsEnabled
+	out.DeletionScheduled = extra.DeletionScheduled
 	return out
 }
 
@@ -1303,7 +1316,10 @@ type ListProjectsInput struct {
 	WithIssuesEnabled        *bool                `json:"with_issues_enabled,omitempty"        jsonschema:"Limit to projects with issues enabled"`
 	WithMergeRequestsEnabled *bool                `json:"with_merge_requests_enabled,omitempty" jsonschema:"Limit to projects with merge requests enabled"`
 	WithSecurityReports      *bool                `json:"with_security_reports,omitempty"      tier:"ultimate" jsonschema:"Limit to projects with security reports (Ultimate)"`
+	IDAfter                  int64                `json:"id_after,omitempty"                   jsonschema:"Return projects with ID greater than this value. GitLab reads it from 19.7 and ignores it before"`
+	IDBefore                 int64                `json:"id_before,omitempty"                  jsonschema:"Return projects with ID less than this value. GitLab reads it from 19.7 and ignores it before"`
 	toolutil.PaginationInput
+	toolutil.KeysetPaginationInput
 }
 
 // ProjectItem is one project of a group as a compact row: what names it and
@@ -1712,7 +1728,7 @@ func ListProjects(ctx context.Context, client *gitlabclient.Client, input ListPr
 	}
 
 	opts := &gl.ListGroupProjectsOptions{}
-	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}
@@ -1765,13 +1781,34 @@ func ListProjects(ctx context.Context, client *gitlabclient.Client, input ListPr
 		opts.WithSecurityReports = input.WithSecurityReports
 	}
 
-	projects, resp, err := client.GL().Groups.ListGroupProjects(string(input.GroupID), opts, gl.WithContext(ctx))
+	// The ID bounds go before the continuation, which replaces the whole query
+	// with that of GitLab's own link, one of the bounds included.
+	projects, resp, err := client.GL().Groups.ListGroupProjects(string(input.GroupID), opts, gl.WithContext(ctx),
+		groupProjectsIDBounds(input.IDAfter, input.IDBefore), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListProjectsOutput{}, toolutil.WrapErrWithStatusHint("groupListProjects", err, http.StatusNotFound,
 			"verify group_id with group.get. Use include_subgroups=true to also list projects in descendant groups")
 	}
 
 	return ListProjectsOutput{Projects: projectItemsFromGroup(projects, input.Simple), Pagination: toolutil.PaginationFromResponse(resp)}, nil
+}
+
+// groupProjectsIDBounds adds id_after and id_before to the query client-go
+// encoded, the two filters GitLab 19.7 added to GET /groups/:id/projects
+// (lib/api/groups.rb) and ListGroupProjectsOptions does not model. Each is
+// sent only when the caller set it.
+func groupProjectsIDBounds(after, before int64) gl.RequestOptionFunc {
+	return func(req *retryablehttp.Request) error {
+		query := req.URL.Query()
+		if after > 0 {
+			query.Set("id_after", strconv.FormatInt(after, 10))
+		}
+		if before > 0 {
+			query.Set("id_before", strconv.FormatInt(before, 10))
+		}
+		req.URL.RawQuery = query.Encode()
+		return nil
+	}
 }
 
 // ---------------------------------------------------------------------------

@@ -194,7 +194,7 @@ func FormatVariablesMarkdown(out VariablesOutput) string {
 		return toolutil.EmptyMessage("pipeline variables")
 	}
 	var b strings.Builder
-	toolutil.WriteListHeading(&b, "Pipeline Variables", len(out.Variables), toolutil.PaginationOutput{})
+	toolutil.WriteListHeading(&b, "Pipeline Variables", len(out.Variables), out.Pagination)
 	b.WriteString(toolutil.MarkdownTableHeader("Key", "Value", "Type", "Raw"))
 	for _, v := range out.Variables {
 		b.WriteString(toolutil.MarkdownTableRow(
@@ -204,7 +204,7 @@ func FormatVariablesMarkdown(out VariablesOutput) string {
 			toolutil.BoolEmoji(v.Raw),
 		))
 	}
-	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+	toolutil.WriteListFooter(&b, out.Pagination, false,
 		toolutil.HintAction(actionPipelineGet, "see the pipeline these variables ran"),
 	)
 	return b.String()

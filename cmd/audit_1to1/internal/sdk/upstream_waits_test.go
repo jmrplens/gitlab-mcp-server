@@ -1547,7 +1547,7 @@ type witnessCaller struct {
 // epic list an author with two keys EpicAuthor lacks: each is a reason the
 // raw read cannot go back to client-go, and none was a predicate, so a pin
 // modeling only the keys the entry named would have called the read
-// obsolete. The sixteen methods PaginationRequestOption pages take no
+// obsolete. The seventeen methods PaginationRequestOption pages take no
 // options and wait on client-go like the upload and certificate lists, and
 // the project hook forwarder is called with the struct and verb each hook
 // action sends, which R-PARAM reads in place of its any. The bump stack
@@ -1627,8 +1627,8 @@ func TestRun_Repository_HoldsEveryKeyARawRequestCarriesBesideClientGo(t *testing
 	})
 	t.Run("paging without options", func(t *testing.T) {
 		paging := bySite["request-option toolutil.PaginationRequestOption"]
-		if want := []string{"upstream toolutil.PaginationRequestOption"}; len(paging.PassedTo) != 16 || !slices.Equal(paging.AnsweredBy, want) {
-			t.Errorf("PaginationRequestOption is handed to %q and answered by %q, want sixteen methods and %q", paging.PassedTo, paging.AnsweredBy, want)
+		if want := []string{"upstream toolutil.PaginationRequestOption"}; len(paging.PassedTo) != 17 || !slices.Equal(paging.AnsweredBy, want) {
+			t.Errorf("PaginationRequestOption is handed to %q and answered by %q, want seventeen methods and %q", paging.PassedTo, paging.AnsweredBy, want)
 		}
 	})
 	checkTerraformLockOptions(t, bySite)
@@ -1674,7 +1674,7 @@ func TestRun_Repository_EveryWorkaroundIsAnsweredAndEveryEntryHolds(t *testing.T
 				found.Form, found.Site, found.AnsweredBy, found.UnansweredKeys, found.UnansweredNeeds, found.UnansweredMethods, found.KeysUnread)
 		}
 	}
-	want := map[string]int{formRawRequest: 220, formRequestOption: 17, formBodyEdit: 10, formFixtureRawRequest: 4, formScenarioRawRequest: 8}
+	want := map[string]int{formRawRequest: 220, formRequestOption: 18, formBodyEdit: 10, formFixtureRawRequest: 4, formScenarioRawRequest: 8}
 	if !reflect.DeepEqual(forms, want) {
 		t.Errorf("forms = %v, want %v", forms, want)
 	}

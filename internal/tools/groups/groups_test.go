@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -4560,11 +4561,108 @@ func TestGet_PublishesEachFlagOnItsOwn(t *testing.T) {
 		{key: "require_two_factor_authentication_from_ancestor", want: DetailOutput{ID: 61, RequireTwoFactorAuthenticationFromAncestor: new(true)}},
 		{key: "duo_remote_flows_enabled", want: DetailOutput{ID: 61, DuoRemoteFlowsEnabled: new(true)}},
 		{key: "lock_duo_remote_flows_enabled", want: DetailOutput{ID: 61, LockDuoRemoteFlowsEnabled: new(true)}},
+		{key: "duo_code_suggestions_enabled", want: DetailOutput{ID: 61, DuoCodeSuggestionsEnabled: new(true)}},
+		{key: "lock_duo_code_suggestions_enabled", want: DetailOutput{ID: 61, LockDuoCodeSuggestionsEnabled: new(true)}},
+		{key: "marked_for_deletion", want: DetailOutput{ID: 61, DeletionScheduled: new(true)}},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			out := getDistinctGroup(t, `{"id":61,"`+tc.key+`":true}`)
 			if !reflect.DeepEqual(out, tc.want) {
 				t.Errorf("Get() published %+v, want %+v", out, tc.want)
+			}
+		})
+	}
+}
+
+// TestGet_AISettings_PublishesEachKeyOnItsOwn verifies the four AI settings
+// GitLab can leave out of a group's ai_settings are published each from its
+// own key, a false one included, and absent when the answer has none.
+func TestGet_AISettings_PublishesEachKeyOnItsOwn(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		keys string
+		want toolutil.AISettingsOutput
+	}{
+		{name: "web_search_enabled", keys: `"web_search_enabled":true`, want: toolutil.AISettingsOutput{WebSearchEnabled: new(true)}},
+		{name: "duo_workflow_file_attachments_enabled", keys: `"duo_workflow_file_attachments_enabled":true`, want: toolutil.AISettingsOutput{DuoWorkflowFileAttachmentsEnabled: new(true)}},
+		{name: "external_agent_audit_event_content_enabled", keys: `"external_agent_audit_event_content_enabled":false`, want: toolutil.AISettingsOutput{ExternalAgentAuditContentEnabled: new(false)}},
+		{name: "require_sandbox", keys: `"require_sandbox":true`, want: toolutil.AISettingsOutput{RequireSandbox: new(true)}},
+		{name: "none", keys: "", want: toolutil.AISettingsOutput{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := getDistinctGroup(t, `{"id":61,"ai_settings":{`+tc.keys+`}}`)
+			if !reflect.DeepEqual(out.AISettings, &tc.want) {
+				t.Errorf("Get() ai_settings = %+v, want %+v", out.AISettings, tc.want)
+			}
+		})
+	}
+}
+
+// TestListProjects_KeysetPage_FollowsTheNextPageToken verifies that a group's
+// projects can be followed past a keyset page in both directions: GitLab
+// serves one from 19.7 when the rows are ordered by id, and its next link
+// carries id_after when they ascend and id_before when they descend.
+func TestListProjects_KeysetPage_FollowsTheNextPageToken(t *testing.T) {
+	for _, tc := range []struct {
+		sort, param string
+	}{
+		{sort: "asc", param: "id_after"},
+		{sort: "desc", param: "id_before"},
+	} {
+		t.Run(tc.sort, func(t *testing.T) {
+			listing := &testutil.KeysetListing{
+				Path: "/api/v4/groups/99/projects", Param: tc.param, Value: "2",
+				First:  `[{"id":1,"name":"a"},{"id":2,"name":"b"}]`,
+				Second: `[{"id":3,"name":"c"}]`,
+			}
+			client := testutil.NewTestClient(t, listing)
+			testutil.FollowKeyset(t, listing, func(token string) (testutil.KeysetPage, error) {
+				out, err := ListProjects(context.Background(), client, ListProjectsInput{
+					GroupID: "99", OrderBy: "id", Sort: tc.sort, Pagination: "keyset", PageToken: token,
+				})
+				return testutil.KeysetPage{Token: out.Pagination.NextPageToken, HasMore: out.Pagination.HasMore, Rows: len(out.Projects)}, err
+			})
+		})
+	}
+}
+
+// TestListProjects_IDBounds_ReachTheQueryOnlyWhenSet verifies that each of
+// the two ID filters GitLab 19.7 reads reaches the query under its own name
+// beside what client-go encodes, and that neither is sent when the caller
+// leaves it out.
+func TestListProjects_IDBounds_ReachTheQueryOnlyWhenSet(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		after, before int64
+		want          map[string]string
+	}{
+		{name: "neither", want: map[string]string{}},
+		{name: "after", after: 41, want: map[string]string{"id_after": "41"}},
+		{name: "before", before: 97, want: map[string]string{"id_before": "97"}},
+		{name: "both", after: 41, before: 97, want: map[string]string{"id_after": "41", "id_before": "97"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var query url.Values
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query = r.URL.Query()
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := ListProjects(context.Background(), client, ListProjectsInput{
+				GroupID: "99", Search: "app", IDAfter: tc.after, IDBefore: tc.before,
+			}); err != nil {
+				t.Fatalf("ListProjects() unexpected error: %v", err)
+			}
+			got := map[string]string{}
+			for _, name := range []string{"id_after", "id_before"} {
+				if query.Has(name) {
+					got[name] = query.Get(name)
+				}
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("the request carries the ID bounds %v, want %v", got, tc.want)
+			}
+			if query.Get("search") != "app" {
+				t.Errorf("search = %q, want the filter client-go encoded to survive", query.Get("search"))
 			}
 		})
 	}
