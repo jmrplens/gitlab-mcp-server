@@ -71,17 +71,11 @@ type releaseDeclaration struct {
 // documents this pass accepts, so the release they are sent to is the one
 // that judged them.
 //
-// The one entry is client-go's: the release refusing a document of client-go
-// that no action sends costs this server nothing on that release.
+// Nor is any of client-go's since the 19.7 pin: GetArtifactCentral was the last
+// entry, while the release had no Organization.artifactCentral. The table stays
+// for the next document client-go adds ahead of the release.
 func releaseDeclarations() []releaseDeclaration {
-	return []releaseDeclaration{{
-		Package:   graphqldocs.SDKImportPath,
-		Document:  "an inline document",
-		Operation: "GetArtifactCentral",
-		Reason: "client-go v3.66.0 added ArtifactCentral.GetArtifactCentral, which reads Organization.artifactCentral; " +
-			"GitLab serves the field from 19.7 on, so 19.6.1 refuses the query, and no action of this server calls the " +
-			"method: the 1:1 sdk scope declares the ArtifactCentral service AWAITING_SCHEMA_PIN until the pins bring the field",
-	}}
+	return nil
 }
 
 // operationName returns the name of the first operation the document text

@@ -440,6 +440,13 @@ func TestRouteAuthorizationProblems_HoldsEachRouteToTheShapesGitLabReads(t *test
 	})
 }
 
+// strayTargets is the refusal of a per_target directive that does not name a
+// boundary type alone.
+func strayTargets(count int, sites string) string {
+	return fmt.Sprintf("%d GraphQL directives carry per_target without a boundary type alone (%s): GitLab checks the "+
+		"permissions on each target's own project or group, and a reader cannot tell which a grant has to cover", count, sites)
+}
+
 // graphQLAt is a GraphQL half holding one directive list at each of the four
 // places a directive can be declared: a type, a mutation's class, a mutation's
 // field and an object field.
@@ -521,6 +528,32 @@ func TestDirectiveProblems_HoldsEveryDirectiveToTheShapesGitLabReads(t *testing.
 			name:       "a parent_authorizes permission GitLab does not define",
 			directives: []apilive.Directive{{SkipReason: apilive.SkipParentAuthorizes, ParentAuthorizes: []string{"read_nothing"}}},
 			want:       []string{notDefined(4, sites(" read_nothing"))},
+		},
+		{
+			name: "per_target naming a boundary type alone passes",
+			directives: []apilive.Directive{
+				{Permissions: []string{"read_project"}, BoundaryType: "project", PerTarget: true},
+				{Permissions: []string{"read_project"}, BoundaryType: "group", PerTarget: true},
+			},
+		},
+		{
+			name:       "per_target with no boundary type",
+			directives: []apilive.Directive{{Permissions: []string{"read_project"}, PerTarget: true}},
+			want:       []string{strayTargets(4, sites(""))},
+		},
+		{
+			name: "per_target beside a boundary read from the object",
+			directives: []apilive.Directive{
+				{Permissions: []string{"read_project"}, BoundaryType: "project", Boundary: "project", PerTarget: true},
+			},
+			want: []string{strayTargets(4, sites(""))},
+		},
+		{
+			name: "per_target beside a boundary read from an argument",
+			directives: []apilive.Directive{
+				{Permissions: []string{"read_project"}, BoundaryType: "project", BoundaryArgument: "full_path", PerTarget: true},
+			},
+			want: []string{strayTargets(4, sites(""))},
 		},
 		{
 			name:       "an argument nothing reads",
@@ -763,7 +796,12 @@ func TestShapeProblems_HoldsTheGraphQLShapesAndThePublicSetToWhatAReaderNeeds(t 
 				d.Granular.PublicAnonymous.Source = apilive.PublicSourceFixture
 			},
 		},
-		{name: "no public set passes", mutate: func(d *apilive.Document) { d.Granular.PublicAnonymous = nil }},
+		{
+			name:   "no public set, and no reason for it",
+			mutate: func(d *apilive.Document) { d.Granular.PublicAnonymous = nil },
+			want: []string{`it holds no public anonymous set (""): the introspection could not evaluate what GitLab serves an ` +
+				"anonymous caller, and every reader would leave a public read for GitLab to judge"},
+		},
 		{name: "no vocabulary is not judged here", mutate: func(d *apilive.Document) { d.Granular = nil }},
 		{name: "no GraphQL half is not judged here", mutate: func(d *apilive.Document) { d.GraphQLAuthz = nil }},
 		{

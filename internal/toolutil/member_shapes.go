@@ -144,6 +144,12 @@ type MemberRoleExtra struct {
 	ArchiveSubgroup    *bool `json:"archive_subgroup,omitempty"`
 	PullContainerImage *bool `json:"pull_container_image,omitempty"`
 	PushContainerImage *bool `json:"push_container_image,omitempty"`
+	// The five customizable permissions 19.7 adds.
+	DismissVulnerability                *bool `json:"dismiss_vulnerability,omitempty"`
+	ReadContainerRegistryProtectionRule *bool `json:"read_container_registry_protection_rule,omitempty"`
+	ReadPackageProtectionRule           *bool `json:"read_package_protection_rule,omitempty"`
+	UpdateVulnerabilitySeverity         *bool `json:"update_vulnerability_severity,omitempty"`
+	UpdateVulnerabilityStatus           *bool `json:"update_vulnerability_status,omitempty"`
 }
 
 // MemberRoleOutput mirrors the member_role object a member carries. Custom

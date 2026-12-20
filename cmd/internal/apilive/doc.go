@@ -41,4 +41,8 @@
 // one (keyset.go): GitLab reads pagination=keyset without declaring it, so
 // only the code a route reaches can say, and the introspection walks that
 // code inside the booted image.
+//
+// Since schema version 9 a GraphQL directive says whether its permissions are
+// checked per target (per_target, GitLab 19.7), and a route handing its next
+// page's token back in X-Next-Page-Token is one of the keyset sites.
 package apilive

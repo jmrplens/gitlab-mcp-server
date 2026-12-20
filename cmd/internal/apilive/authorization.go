@@ -219,7 +219,9 @@ type Granular struct {
 	// PublicAnonymous is what an anonymous caller may do on a public project
 	// and group, which GitLab serves to a token whatever its grant holds.
 	// Absent when the evaluation could not run, which PublicAnonymousError
-	// then explains.
+	// then explains and cmd/gen_api_live refuses to write: a reader without
+	// the set lets GitLab judge every public read, and nobody would find that
+	// out from a filter's behavior.
 	PublicAnonymous      *PublicAnonymous `json:"public_anonymous,omitempty"`
 	PublicAnonymousError string           `json:"public_anonymous_error,omitempty"`
 	// FlagDefaultEnabled is whether fine-grained tokens are on unless an
@@ -395,7 +397,14 @@ type Directive struct {
 	// its parent's directives locate (Types::BaseField#parent_authorizes_check).
 	// Empty on a skip that declares none, which nothing checks.
 	ParentAuthorizes []string `json:"parent_authorizes,omitempty"`
-	UnknownKeys      []string `json:"unknown_keys,omitempty"`
+	// PerTarget is set on a mutation that checks its permissions on the
+	// project or group of every target it resolves (GitLab 19.7 on), instead
+	// of on one boundary its arguments locate
+	// (Mutations::BaseMutation#authorize_granular_token_targets!). The
+	// requirement reads the same as any other directive's: the permissions,
+	// at whichever of the declared boundary types each target is.
+	PerTarget   bool     `json:"per_target,omitempty"`
+	UnknownKeys []string `json:"unknown_keys,omitempty"`
 }
 
 // SkipParentAuthorizes is the skip reason under which a type's

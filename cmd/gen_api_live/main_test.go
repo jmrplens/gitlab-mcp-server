@@ -663,64 +663,53 @@ func TestRunGenerate_AFineGrainedShapeNothingReads_IsRefusedAfterTheConditions(t
 	}
 }
 
-// TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn verifies the fifth
-// line a regeneration or a gate prints, after the four figures lines, and
-// that it is printed only when the public set is missing.
-//
-// A record without one is legitimate, so nothing refuses it; the line is the
-// only place a person learns that every reader will then let GitLab judge a
-// public read, and why the introspection could not evaluate the set.
-func TestReport_ARecordWithNoPublicSet_SaysWhyOnALineOfItsOwn(t *testing.T) {
-	payload := wholeEnough()
+// TestReport_PrintsTheFiveFiguresLines verifies the lines a regeneration or a
+// gate prints, in the order a person reads them: provenance, the fine-grained
+// figures, and the keyset, authentication and values counts.
+func TestReport_PrintsTheFiveFiguresLines(t *testing.T) {
 	doc := apilive.Document{
-		Source:   apilive.Source{Image: "gitlab/gitlab-ee:19.4.1-ee.0", Version: "19.4.1-ee", RetrievedAt: "2026-10-01", Routes: 3},
-		Granular: payload.Granular,
+		Source: apilive.Source{Image: "gitlab/gitlab-ee:19.4.1-ee.0", Version: "19.4.1-ee", RetrievedAt: "2026-10-01", Routes: 3},
 	}
 	doc.Source.AuthorizationCounts = apilive.AuthorizationCounts{AuthorizedRoutes: 2, SkippedRoutes: 1}
 	doc.Source.KeysetRoutes = 1
 	doc.Source.AuthenticatingRoutes = 2
-	figures := "gen_api_live: " + doc.Source.String() + "\n" +
+	want := "gen_api_live: " + doc.Source.String() + "\n" +
 		"gen_api_live: " + doc.Source.AuthorizationCounts.String() + "\n" +
 		"gen_api_live: 1 routes reach a keyset paginator, 0 of them only behind a feature flag GitLab ships off\n" +
 		"gen_api_live: 2 routes refuse an anonymous request before they serve, and no public project or group serves " +
 		"them to a fine-grained token its grant does not cover\n" +
 		"gen_api_live: 0 params declare a values: set and 0 a values: rule (a range or a lambda)\n"
+	stdout := captureStdout(t)
 
-	for _, testCase := range []struct {
-		name   string
-		mutate func(*apilive.Document)
-		want   string
-	}{
-		{name: "a record with a public set prints its figures", mutate: func(*apilive.Document) {}, want: figures},
-		{
-			name: "a record whose public set could not be evaluated says why",
-			mutate: func(d *apilive.Document) {
-				granular := *d.Granular
-				granular.PublicAnonymous = nil
-				granular.PublicAnonymousError = "ActiveRecord::RecordInvalid: Path has already been taken"
-				d.Granular = &granular
-			},
-			want: figures + "gen_api_live: no public anonymous set: ActiveRecord::RecordInvalid: Path has already been taken\n",
-		},
-		{
-			// The missing block is the gate's to refuse; the report has
-			// nothing of it to say a second time.
-			name:   "a record with no vocabulary at all says nothing of a public set",
-			mutate: func(d *apilive.Document) { d.Granular = nil },
-			want:   figures,
-		},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			stdout := captureStdout(t)
-			reported := doc
-			testCase.mutate(&reported)
+	report(doc)
 
-			report(reported)
+	if said := stdout(); said != want {
+		t.Errorf("stdout = %q, want %q", said, want)
+	}
+}
 
-			if said := stdout(); said != testCase.want {
-				t.Errorf("stdout = %q, want %q", said, testCase.want)
-			}
-		})
+// TestRunGenerate_ANonEvaluatedPublicSet_IsRefusedWithItsError verifies that a
+// run whose image answered everything but the anonymous policy writes nothing
+// and names what GitLab raised. GitLab 19.7 was the first to do it, with a
+// group policy reading settings an unsaved group does not have, and the record
+// used to be written with one line on stdout to say so.
+func TestRunGenerate_ANonEvaluatedPublicSet_IsRefusedWithItsError(t *testing.T) {
+	payload := wholeEnough()
+	payload.Granular.PublicAnonymous = nil
+	payload.Granular.PublicAnonymousError = "NoMethodError: undefined method 'duo_features_enabled' for nil"
+	dir := t.TempDir()
+
+	err := runGenerate(dir, dumpFrom{path: writeDump(t, payload)}, "gitlab/gitlab-ee:latest", false)
+
+	want := "refusing to write a record whose fine-grained authorization cannot be read:\n  " +
+		"it holds no public anonymous set (NoMethodError: undefined method 'duo_features_enabled' for nil): the " +
+		"introspection could not evaluate what GitLab serves an anonymous caller, and every reader would leave a " +
+		"public read for GitLab to judge"
+	if err == nil || err.Error() != want {
+		t.Errorf("runGenerate = %v, want %q", err, want)
+	}
+	if _, statErr := os.Stat(apilive.Path(dir)); statErr == nil {
+		t.Error("a refused record was written anyway")
 	}
 }
 

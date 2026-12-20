@@ -30,7 +30,7 @@ const (
 	groupLinkNoAccess = "the SAML and LDAP group link routes declare values_with_minimal_access at v19.5.0-ee, Minimal access (5) to Owner (50), so 0 (No access) is refused though doc/api/saml.md and group_ldap_links.md list it"
 	// memberRoleBaseLevels: a custom role is based on a role a member can
 	// hold, below Owner.
-	memberRoleBaseLevels = "the create route declares Gitlab::Access.all_values and MemberRole validates the level against options_for_custom_roles at v19.5.0-ee, so Guest (10) to Maintainer (40) is what both accept: 0, 5 (Minimal access), 50 (Owner) and 60 (Admin) are each refused by one of the two, though doc/api/member_roles.md lists 50"
+	memberRoleBaseLevels = "the create route declares MemberRole::LEVELS, which is options_for_custom_roles, at v19.7.0-ee, so Minimal access (5) to Maintainer (40) is what it accepts: 0, 50 (Owner) and 60 (Admin) are refused"
 	// broadcastTargetLevels: the roles a banner can target.
 	broadcastTargetLevels = "the routes declare target_access_levels with values: System::BroadcastMessage::ALLOWED_TARGET_ACCESS_LEVELS at v19.5.0-ee, Guest, Planner, Reporter, Developer, Maintainer and Owner; 0, 5 (Minimal access), 25 (Security Manager) and 60 (Admin) are AccessLevelValue constants outside it, though doc/api/broadcast_messages.md lists 25"
 	// minAccessLevelFilter: the list filters take the membership roles a
@@ -123,7 +123,6 @@ func buildAcceptedEnumGaps() map[string]string {
 		"groupsaml.AddInput.access_level=60":                 membershipNoAdmin,
 
 		"memberroles.CreateInstanceInput.base_access_level=0":  memberRoleBaseLevels,
-		"memberroles.CreateInstanceInput.base_access_level=5":  memberRoleBaseLevels,
 		"memberroles.CreateInstanceInput.base_access_level=50": memberRoleBaseLevels,
 		"memberroles.CreateInstanceInput.base_access_level=60": memberRoleBaseLevels,
 
@@ -179,7 +178,6 @@ func buildAcceptedEnumGaps() map[string]string {
 		// The group member role is built by the instance one's builder, and
 		// the two access token creates in a helper handed an intermediate.
 		"memberroles.CreateGroupInput.base_access_level=0":  memberRoleBaseLevels,
-		"memberroles.CreateGroupInput.base_access_level=5":  memberRoleBaseLevels,
 		"memberroles.CreateGroupInput.base_access_level=50": memberRoleBaseLevels,
 		"memberroles.CreateGroupInput.base_access_level=60": memberRoleBaseLevels,
 		"accesstokens.GroupCreateInput.access_level=0":      resourceTokenLevels,

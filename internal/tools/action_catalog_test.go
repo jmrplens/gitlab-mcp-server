@@ -3291,9 +3291,9 @@ var (
 	// a broadcast message targets System::BroadcastMessage::
 	// ALLOWED_TARGET_ACCESS_LEVELS, which has no Security Manager.
 	membershipBroadcastLevels = membershipLevels{levels: []int{10, 15, 20, 30, 40, 50}}
-	// a custom role extends what Grape's all_values and the model's
-	// options_for_custom_roles both hold, which leaves Owner out.
-	membershipCustomRoleLevels = membershipLevels{levels: []int{10, 15, 20, 25, 30, 40}}
+	// a custom role extends what the model's options_for_custom_roles hold,
+	// which the route declares from 19.7 on: Minimal access, and no Owner.
+	membershipCustomRoleLevels = membershipLevels{levels: []int{5, 10, 15, 20, 25, 30, 40}}
 )
 
 // membershipLevelParamNames are the names GitLab gives a parameter that takes

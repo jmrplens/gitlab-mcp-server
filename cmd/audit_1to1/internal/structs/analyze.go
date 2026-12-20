@@ -125,7 +125,7 @@ const (
 	// `default: false` and no condition. The names are in no source a scan
 	// could read, which is why the committed live record is where they came
 	// from.
-	docMemberRolePermissions = "member_roles.md (ee/lib/api/entities/member_role.rb exposes every ::MemberRole.all_customizable_permissions entry with default: false and no condition; the page prints four of the forty-eight in its examples and refers to user/custom_roles/abilities.md for the rest)"
+	docMemberRolePermissions = "member_roles.md (ee/lib/api/entities/member_role.rb exposes every ::MemberRole.all_customizable_permissions entry with default: false and no condition; the page prints four of the fifty-three in its examples and refers to user/custom_roles/abilities.md for the rest)"
 	// The twelve keys API::Entities::Ci::Pipeline adds to the basic entity
 	// reach pipelines.Output through one route, the merge request pipeline
 	// creation, so its section on doc/api/merge_requests.md is the citation
@@ -841,11 +841,13 @@ var memberRolePermissions = []string{
 	"admin_protected_branch", "admin_protected_environments", "admin_runners",
 	"admin_security_attributes", "apply_security_scan_profiles", "archive_subgroup",
 	"create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
-	"pull_container_image", "push_container_image", "read_admin_cicd", "read_admin_groups",
-	"read_admin_monitoring", "read_admin_projects", "read_admin_subscription", "read_admin_users",
-	"read_agent_artifacts", "read_compliance_dashboard", "read_crm_contact",
+	"dismiss_vulnerability", "pull_container_image", "push_container_image", "read_admin_cicd",
+	"read_admin_groups", "read_admin_monitoring", "read_admin_projects", "read_admin_subscription",
+	"read_admin_users", "read_agent_artifacts", "read_compliance_dashboard",
+	"read_container_registry_protection_rule", "read_crm_contact", "read_package_protection_rule",
 	"read_security_attribute", "read_security_scan_profiles", "read_virtual_registry",
 	"update_sec_ai_workflow_settings", "update_security_scan_profiles",
+	"update_vulnerability_severity", "update_vulnerability_status",
 }
 
 // withMemberRolePermissions adds to entries one declaration for each pair of

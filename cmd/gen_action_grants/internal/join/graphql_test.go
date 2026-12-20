@@ -116,6 +116,28 @@ func TestParentChecks_ReadWhatGitLab196ChecksOnAFieldReturningAParentAuthorizedT
 	}
 }
 
+// TestDirectiveGroups_APerTargetMutation_NeedsItsPermissionsAtEitherDeclaredBoundary
+// verifies the join of the directives GitLab 19.7 writes on a mutation that
+// checks its token on every target it resolves
+// (Mutations::BaseMutation#authorize_granular_token_targets!). Each target is
+// a project or a group and GitLab asks for the permission there, so the
+// requirement is one group held at either boundary: a grant covering only
+// projects passes for projects, which the table must not refuse beforehand.
+func TestDirectiveGroups_APerTargetMutation_NeedsItsPermissionsAtEitherDeclaredBoundary(t *testing.T) {
+	t.Parallel()
+	got := directiveGroups([]apilive.Directive{
+		{Permissions: []string{"apply_security_scan_profiles"}, BoundaryType: "project", PerTarget: true},
+		{Permissions: []string{"apply_security_scan_profiles"}, BoundaryType: "group", PerTarget: true},
+	})
+
+	want := requirement{
+		perms: []string{"apply_security_scan_profiles"}, any: finegrained.BoundaryProject | finegrained.BoundaryGroup,
+	}
+	if len(got) != 1 || got[0].key() != want.key() {
+		t.Errorf("directiveGroups() = %+v, want only %+v", got, want)
+	}
+}
+
 // TestJudge_AFieldWithADirectiveOfItsOwn_RunsNoParentCheck verifies the
 // parent check is the fallback of a field declaring nothing: a field with
 // its own directive is checked by that directive alone, and one skipping by

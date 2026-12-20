@@ -86,10 +86,10 @@ type UpdateOutput struct {
 //
 // It accepts a map of setting keys and values and sends them through
 // client-go's UpdateSettingsOptions. At client-go v3.70.0 that struct models
-// 520 of the 762 top-level params GitLab 19.6.1's PUT route declares (v3.68.0
+// 523 of the 827 top-level params GitLab 19.7.0's PUT route declares (v3.68.0
 // added seventy-two settings, nearly all of them rate limits), and
 // encoding/json drops a member the target does not carry without a word, so
-// a patch naming one of the other 242
+// a patch naming one of the other 304
 // used to be sent with that key missing, answered 200, and reported to the
 // model as a reconfiguration that never happened. The keys it does not model
 // are therefore named and the whole patch refused before anything is sent: a
@@ -214,12 +214,9 @@ func unsendableSettingKeys(patch map[string]any) (unmodeled, undeclared []string
 
 // undeclaredSettingKeys are the settings client-go's update options model and
 // GitLab's PUT /application/settings does not declare, as the pinned live
-// record of GitLab 19.6.1 and client-go v3.70.0 have them. GitLab's handler
+// record of GitLab 19.7.0 and client-go v3.70.0 have them. GitLab's handler
 // reads the declared params alone, so a patch naming one of these beside a
-// setting it takes is applied without it and answered 200. Three came with
-// client-go v3.68.0, which models them for a later GitLab than the record's:
-// notes_update_limit, and the two project_repositories_compare limits that
-// client-go documents for GitLab 19.7.
+// setting it takes is applied without it and answered 200.
 //
 // The list is written out because the server does not carry the record, and
 // TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare
@@ -243,9 +240,6 @@ var undeclaredSettingKeys = map[string]struct{}{
 	"help_text":                                            {},
 	"housekeeping_bitmaps_enabled":                         {},
 	"in_product_marketing_emails_enabled":                  {},
-	"notes_update_limit":                                   {},
-	"project_repositories_compare_limit":                   {},
-	"project_repositories_compare_unauthenticated_limit":   {},
 	"pseudonymizer_enabled":                                {},
 	"repository_storages":                                  {},
 	"send_user_confirmation_email":                         {},

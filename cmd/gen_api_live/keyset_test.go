@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -411,6 +412,62 @@ func TestKeysetProblems_EachRule_NamesWhatItRefuses(t *testing.T) {
 
 			assertProblems(t, keysetProblems(doc), testCase.want)
 		})
+	}
+}
+
+// pageTokenSource is introspect.rb's page_token_of, which runs on its own.
+func pageTokenSource(t *testing.T) string {
+	t.Helper()
+	start := strings.Index(introspectScript, "\ndef page_token_of(")
+	if start < 0 {
+		t.Fatal("introspect.rb defines no page_token_of")
+	}
+	end := strings.Index(introspectScript[start:], "\nend\n")
+	if end < 0 {
+		t.Fatal("introspect.rb's page_token_of is never closed")
+	}
+	return introspectScript[start : start+end+len("\nend\n")]
+}
+
+// TestPageTokenOf_RubyForms_NameTheParameterTheHeaderIsSentBackAs runs
+// introspect.rb's page_token_of itself, with Ruby, over each way a route
+// writes a header: the token named by a constant of the file or by a string,
+// which names page_token, and a header that carries no token, which names
+// nothing. The policy store writes the token a second time under X-Next-Page
+// for a client that predates it, which is not the parameter GitLab reads.
+// Without Ruby on the path the test is skipped.
+func TestPageTokenOf_RubyForms_NameTheParameterTheHeaderIsSentBackAs(t *testing.T) {
+	t.Parallel()
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Skip("ruby is not installed")
+	}
+	script := pageTokenSource(t) + `
+# TOKEN_HEADER = 'X-Next-Commented-Token'
+TOKEN_HEADER = 'X-Next-Page-Token'
+PAGE_HEADER = 'X-Next-Page'
+[
+  "header TOKEN_HEADER, token",
+  "header 'X-Next-Page-Token', finder.next_cursor",
+  'header("X-Next-Page-Token", token)',
+  "header PAGE_HEADER, token",
+  "header UNKNOWN_HEADER, token",
+  "header 'X-Per-Page', per_page",
+  "header name, value",
+].each { |line| puts page_token_of(__FILE__, line).inspect }
+puts page_token_of(nil, "header TOKEN_HEADER, token").inspect
+`
+	path := filepath.Join(t.TempDir(), "page_token.rb")
+	if err = os.WriteFile(path, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(t.Context(), ruby, "-W0", path).CombinedOutput()
+	if err != nil {
+		t.Fatalf("ruby %s: %v\n%s", path, err, out)
+	}
+	want := []string{`"page_token"`, `"page_token"`, `"page_token"`, "nil", "nil", "nil", "nil", "nil"}
+	if got := strings.Fields(string(out)); !reflect.DeepEqual(got, want) {
+		t.Errorf("page_token_of read the lines as %q, want %q", got, want)
 	}
 }
 

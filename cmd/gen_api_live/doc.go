@@ -61,8 +61,10 @@
 //     granted, which differ for seventeen at 19.4.1;
 //   - the anonymous policy evaluated on an unsaved public project, with every
 //     feature enabled and every licensed feature made available, and on an
-//     unsaved public group, which is what GitLab serves a token beyond its
-//     grant; the role file is a lower bound of it;
+//     unsaved public group with its namespace settings, which is what GitLab
+//     serves a token beyond its grant; the role file is a lower bound of it,
+//     and an evaluation that fails is refused with the error GitLab raised
+//     rather than recorded as a set nobody could produce;
 //   - every GraphQL object type with whether the granular check runs on it,
 //     its abilities, its directives and the signature of every object-typed
 //     field, every union and interface with its possible types, every
@@ -119,7 +121,12 @@
 //     `cursor`: the work item routes of 19.6, offset behind an opaque cursor.
 //     The context paginate_with_strategies builds for its own keyset page,
 //     in lib/api/helpers/pagination_strategies.rb, is not one: the helper's
-//     call is the site, and the gate refuses a record that says otherwise.
+//     call is the site, and the gate refuses a record that says otherwise;
+//   - a route handing the token of its next page back in a header it writes
+//     itself, X-Next-Page-Token, with no Link beside it: the policy store
+//     listings of 19.7, which refuse a page number with 400. The parameter is
+//     what the header's name says after X-Next-. Recorded since schema
+//     version 9.
 //
 // Each site is located, quoted, and named with the helpers the walk went
 // through to reach it and the feature flags it is behind, with their defaults:
@@ -182,6 +189,15 @@
 // refuse a record with fewer valued params than the floor in values.go, which
 // is an introspection that does not read them, and a param carrying both a set
 // and a rule; the source block carries the count as valued_params.
+//
+// Since schema version 9 a directive also carries per_target, the argument
+// GitLab 19.7 added to GranularScope: a mutation declaring it checks its
+// permissions on the project or the group of every target it resolves, where
+// any other checks them on the one boundary its arguments name. A version 8
+// script refuses to write a record from 19.7, since it reads every argument of
+// a directive or none. -check refuses a per_target directive that names no
+// boundary type, or names a boundary or a boundary argument beside it, as
+// GitLab's own validator does.
 //
 // # What it cannot give
 //

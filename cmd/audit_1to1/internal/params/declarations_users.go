@@ -58,9 +58,11 @@ func usersDeclarations() []paramDeclaration {
 			"admin_ai_catalog_item", "admin_ai_catalog_item_consumer", "admin_integrations", "admin_protected_branch",
 			"admin_protected_environments", "admin_runners", "admin_security_attributes", "apply_security_scan_profiles",
 			"archive_subgroup", "create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
-			"pull_container_image", "push_container_image", "read_agent_artifacts", "read_compliance_dashboard",
-			"read_crm_contact", "read_security_attribute", "read_security_scan_profiles", "read_virtual_registry",
-			"update_sec_ai_workflow_settings", "update_security_scan_profiles")
+			"dismiss_vulnerability", "pull_container_image", "push_container_image", "read_agent_artifacts",
+			"read_compliance_dashboard", "read_container_registry_protection_rule", "read_crm_contact",
+			"read_package_protection_rule", "read_security_attribute", "read_security_scan_profiles",
+			"read_virtual_registry", "update_sec_ai_workflow_settings", "update_security_scan_profiles",
+			"update_vulnerability_severity", "update_vulnerability_status")
 		add(route, categoryDeclaredNotApplied, reasonMemberRoleAdmin,
 			"read_admin_cicd", "read_admin_groups", "read_admin_monitoring", "read_admin_projects",
 			"read_admin_subscription", "read_admin_users")

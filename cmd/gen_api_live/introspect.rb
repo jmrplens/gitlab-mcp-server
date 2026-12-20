@@ -97,7 +97,16 @@ require "set"
 # any value of its type, while in version 7 the same absence meant "not
 # recorded"; a reader taking one for the other would hold no published enum to
 # anything and find every one agreeing with GitLab.
-SCHEMA_VERSION = 8
+#
+# Version 9 records a directive's `per_target`. From GitLab 19.7 a mutation
+# declaring it checks its permissions on the project or group of every target
+# it resolves rather than on one boundary read from its arguments
+# (Mutations::BaseMutation#authorize_granular_token_targets!), while in version
+# 8 the argument was one nothing read. It also records a page token a route
+# hands back in a header of its own (next_page_token_header below), which a
+# version 8 script did not walk: a reader taking one record for the other would
+# page such a route by number, which GitLab refuses.
+SCHEMA_VERSION = 9
 
 # ---------------------------------------------------------------------------
 # Entities
@@ -329,9 +338,10 @@ end
 # serves an SSH key with a user under it. Recording the annotation faithfully
 # is what lets an audit hold it against something else and notice.
 #
-# No route in 19.3.1-ee names more than one distinct model, so a single name is
-# the shape rather than a simplification; a second one would be dropped, which
-# is why it is counted instead.
+# No route up to 19.6.1-ee names more than one distinct model. Eight of
+# 19.7.0-ee do: the three search routes, which annotate every entity a scope can
+# answer with, and five that answer with one of two. The first name is recorded
+# and the rest are dropped, so the number named is counted beside it.
 def entity_of(description)
   return [nil, 0] if description.nil?
 
@@ -575,7 +585,7 @@ end
 # page can be served, not a promise that one is: see paginate_with_strategies
 # below.
 #
-# Six shapes call one, each recorded under its own name:
+# Seven shapes serve one, each recorded under its own name:
 #
 #   paginate_with_strategies - the helper (lib/api/helpers/pagination_strategies.rb)
 #       that pages by keyset when pagination=keyset: CursorPager, asked by
@@ -606,6 +616,12 @@ end
 #       records with the cursor that call is asked by, and recorded there too
 #       it would hand every route the helper serves, the project list's
 #       `use_cursor: false` among them, a cursor it is never asked by.
+#   next_page_token_header - a route handing back the token of the next page
+#       in a header it writes itself, X-Next-Page-Token, and no Link at all:
+#       the policy store listings of 19.7 (ee/lib/api/govern/policies.rb),
+#       whose engine pages and which refuse a page number with 400. The
+#       parameter is the header's name without its X-Next- prefix, which is
+#       how GitLab names the one it reads back.
 #
 # The walk follows calls on the endpoint itself, which is what a helper call
 # is, and never calls on another object: a finder or a service that pages by
@@ -647,6 +663,24 @@ class CursorProbe
 
   def request
     Struct.new(:url).new("http://probe.invalid/api/v4/probe")
+  end
+end
+
+# GitalyFinderProbe is the finder GitalyKeysetPager is handed when it is asked,
+# below, which parameter its next link names: a full page of one record with a
+# page after it. The pager reads per_page from 19.7 on, since a finder can ask
+# Gitaly for less than the caller did.
+class GitalyFinderProbe
+  def execute(gitaly_pagination:)
+    [gitaly_pagination]
+  end
+
+  def next_cursor
+    "probe-next"
+  end
+
+  def per_page
+    1
   end
 end
 
@@ -693,7 +727,7 @@ def keyset_paginators_document
   end
 
   gitaly_probe = CursorProbe.new(per_page: 1)
-  ::Gitlab::Pagination::GitalyKeysetPager.new(gitaly_probe, nil).send(:apply_headers, [nil], "probe-next")
+  ::Gitlab::Pagination::GitalyKeysetPager.new(gitaly_probe, nil).send(:paginate_via_gitaly, GitalyFinderProbe.new)
 
   {
     "cursor_pager" => cursor_of(cursor_probe).sort,
@@ -775,6 +809,24 @@ def next_link_keys(text, line)
   return [] unless assigned_at
 
   hash_keys(balanced_from(text, text.index("{", assigned_at)))
+end
+
+# page_token_of names the parameter a header a route writes is sent back as,
+# or nil when the header carries no page token. The header is named at the call
+# by a string or by a constant assigned one in the same file, read from the
+# text because a constant of an anonymous helper module resolves only where the
+# helper was written.
+def page_token_of(path, line)
+  named = line[/\bheader[\s(]+(['"][\w-]+['"]|[A-Z][A-Z0-9_]*)\s*,/, 1]
+  return nil unless named
+
+  if named.match?(/\A[A-Z]/)
+    return nil unless path && File.readable?(path)
+
+    named = File.read(path)[/^\s*#{named}\s*=\s*(['"][\w-]+['"])/, 1].to_s
+  end
+  token = named.delete(%q('"))[/\AX-Next-((?:\w+-)*Token)\z/i, 1]
+  token&.downcase&.tr("-", "_")
 end
 
 # KeysetWalk collects the keyset sites one route's block reaches.
@@ -951,14 +1003,8 @@ class KeysetWalk
     last_keyword = Array(calldata[:kw_arg]).last
     path = state.path
     line = state.line
-    # paginate_with_strategies is given CursorPager's cursor whenever the call
-    # does not pass `use_cursor: false`, which assumes a relation whose model
-    # declares keyset orderings: the model is not in the instructions, and on
-    # one declaring none GitLab answers 405 instead (see the section above).
     if called == :paginate_with_strategies && on_self?(calldata)
-      without_cursor = last_keyword == :use_cursor && literal_before(state.body, index) == [true, false]
-      site("paginate_with_strategies", path, line, state.via, flags,
-        without_cursor ? @paginators["pager"] : @paginators["cursor_pager"])
+      site("paginate_with_strategies", path, line, state.via, flags, strategies_paginator(state, index, last_keyword))
     elsif called == :execute && last_keyword == :gitaly_pagination && literal_before(state.body, index) == [true, true]
       site("gitaly_pagination", path, line, state.via, flags, @paginators["gitaly_keyset_pager"])
     elsif called == :add_next_page_header
@@ -968,7 +1014,20 @@ class KeysetWalk
     elsif called == :keyset_paginate
       cursor = line_text(path, line)[/keyset_paginate\(\s*cursor:\s*params\[:(\w+)\]/, 1]
       site("keyset_paginate", path, line, state.via, flags, cursor ? [cursor] : [])
+    elsif called == :header && on_self?(calldata)
+      token = page_token_of(path, line_text(path, line))
+      site("next_page_token_header", path, line, state.via, flags, [token]) if token
     end
+  end
+
+  # strategies_paginator is the paginator a call to paginate_with_strategies
+  # is given. It is CursorPager's cursor whenever the call does not pass
+  # `use_cursor: false`, which assumes a relation whose model declares keyset
+  # orderings: the model is not in the instructions, and on one declaring none
+  # GitLab answers 405 instead (see the section above).
+  def strategies_paginator(state, index, last_keyword)
+    without_cursor = last_keyword == :use_cursor && literal_before(state.body, index) == [true, false]
+    without_cursor ? @paginators["pager"] : @paginators["cursor_pager"]
   end
 end
 
@@ -1389,10 +1448,14 @@ end
 # project feature enabled, and saves neither. Enabled is the widest level a
 # public project serves, so the set read from them over-approximates any public
 # project whose settings serve less, which on REST is GitLab's own 403.
+#
+# The group is given its namespace settings, which GitLab creates when it saves
+# one and the policies of 19.7 read without asking whether they are there.
 def public_subjects
   organization = ::Organizations::Organization.first
   group = ::Group.new(name: "public", path: "public", organization: organization,
     visibility_level: ::Gitlab::VisibilityLevel::PUBLIC)
+  group.build_namespace_settings unless group.namespace_settings
   project = ::Project.new(name: "public", path: "public", namespace: group, organization: organization,
     visibility_level: ::Gitlab::VisibilityLevel::PUBLIC)
   feature = project.build_project_feature
@@ -1411,8 +1474,8 @@ end
 # because the role file is a lower bound: ProjectPolicy derives read_issue_link,
 # read_work_item, read_design and read_attestation from other abilities on a
 # public project, and the file names none of them. A permission that raises is
-# not guessed at: the block is left out and the error recorded, and a reader
-# then has no public set to rely on.
+# not guessed at: the block is left out and the error recorded, and the
+# generator refuses to write a record without one, naming the error.
 def public_anonymous_document
   license_everything
   permissions = ASSIGNABLE.all_permissions.map(&:to_sym).uniq.sort
@@ -1434,10 +1497,12 @@ GRANULAR_SCOPE = ::Directives::Authz::GranularScope
 # name as unknown, so an argument a later release adds is seen.
 # parent_authorizes arrived in 19.6: the permissions a type skipped with that
 # reason needs, checked by every field that returns it on the boundary of the
-# field's parent.
+# field's parent. per_target arrived in 19.7: the mutation checks its
+# permissions on the project or group of every target it resolves. It is the
+# one argument that is not text, and is recorded as the boolean it is.
 GRANULAR_DIRECTIVE_ARGUMENTS = %w[
   permissions boundary_type boundary boundary_argument requirement_group assignable_when skip_reason
-  parent_authorizes
+  parent_authorizes per_target
 ].freeze
 
 def directive_of(directive)
@@ -1448,7 +1513,12 @@ def directive_of(directive)
 
     name = key.to_s
     if GRANULAR_DIRECTIVE_ARGUMENTS.include?(name)
-      out[name] = value.is_a?(Array) ? value.map(&:to_s) : value.to_s
+      out[name] =
+        case value
+        when Array then value.map(&:to_s)
+        when true, false then value
+        else value.to_s
+        end
     else
       unknown << name
     end

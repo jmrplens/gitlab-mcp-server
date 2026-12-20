@@ -66,6 +66,12 @@ const (
 	// call's [PaginatorStrategies] site already records with the cursor
 	// that call is asked by.
 	PaginatorCursorContext = "cursor_request_context"
+	// PaginatorNextPageToken is a route handing back the token of its next
+	// page in a header it writes itself, X-Next-Page-Token, with no Link: the
+	// group and organization policy store listings of GitLab 19.7, whose
+	// engine pages and which refuse a page number with 400. Nothing asks the
+	// route for pagination=keyset, since the token is the only way it pages.
+	PaginatorNextPageToken = "next_page_token_header"
 )
 
 // StrategiesHelperFile is where paginate_with_strategies is defined, whose
@@ -96,6 +102,7 @@ func Paginators() []string {
 	return []string{
 		PaginatorStrategies, PaginatorGitalyKeysetPager, PaginatorGitalyPagination,
 		PaginatorHeaderBuilder, PaginatorKeysetPaginate, PaginatorCursorContext,
+		PaginatorNextPageToken,
 	}
 }
 
