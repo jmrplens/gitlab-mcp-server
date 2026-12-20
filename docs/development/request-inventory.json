@@ -2200,7 +2200,9 @@
       "body": [
         "audience",
         "expires_in",
-        "organization_id"
+        "organization_id",
+        "resource",
+        "scope"
       ]
     },
     {
@@ -2362,7 +2364,8 @@
       "body": [
         "connection_id",
         "queue_shard_count",
-        "queue_shard_limit"
+        "queue_shard_limit",
+        "retry_queue_shard_count"
       ],
       "identifiers": {
         ":collection_id": 1
@@ -2413,7 +2416,8 @@
       "method": "POST",
       "path": "/admin/active_context/dead_queue/replay",
       "body": [
-        "queue"
+        "source_queue",
+        "target_queue"
       ]
     },
     {
@@ -4517,6 +4521,27 @@
       "package": "internal/tools/bulkimports",
       "kind": "rest",
       "method": "POST",
+      "path": "/offline_exports/:offline_export_id/cancel",
+      "identifiers": {
+        ":offline_export_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/offline_imports",
+      "query": [
+        "page",
+        "per_page",
+        "sort",
+        "status"
+      ]
+    },
+    {
+      "package": "internal/tools/bulkimports",
+      "kind": "rest",
+      "method": "POST",
       "path": "/offline_imports",
       "body": [
         "aws_s3_configuration",
@@ -4551,6 +4576,42 @@
         "s3_compatible_configuration[endpoint]",
         "s3_compatible_configuration[path_style]",
         "s3_compatible_configuration[region]"
+      ]
+    },
+    {
+      "package": "internal/tools/cicatalog",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ci/catalog/bundled_components",
+      "query": [
+        "cursor",
+        "order_by",
+        "pagination",
+        "per_page",
+        "sort"
+      ]
+    },
+    {
+      "package": "internal/tools/cicatalog",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ci/catalog/bundled_components/component",
+      "query": [
+        "full_path",
+        "name",
+        "semver",
+        "server_fqdn"
+      ]
+    },
+    {
+      "package": "internal/tools/cicatalog",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/ci/catalog/bundled_components/version",
+      "query": [
+        "full_path",
+        "semver",
+        "server_fqdn"
       ]
     },
     {
@@ -5610,6 +5671,7 @@
       "query": [
         "lifecycle_state",
         "page",
+        "page_token",
         "per_page",
         "trigger_type"
       ],
@@ -5705,6 +5767,7 @@
         "lifecycle_state",
         "namespace_ids[]",
         "page",
+        "page_token",
         "per_page",
         "trigger_type"
       ],
@@ -5789,6 +5852,15 @@
       "identifiers": {
         ":organization_id": 1,
         ":policy_store_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/compliancepolicy",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/security/policy_store/ai_tool_call_snapshot",
+      "identifiers": {
+        ":project_id": 2
       }
     },
     {
@@ -6822,7 +6894,8 @@
       "path": "/projects/:project_id/dependency_list_exports",
       "body": [
         "export_type",
-        "send_email"
+        "send_email",
+        "separate_component_group_and_name"
       ],
       "identifiers": {
         ":project_id": 2
@@ -6849,6 +6922,23 @@
       ],
       "identifiers": {
         ":project_id": 3
+      }
+    },
+    {
+      "package": "internal/tools/dependencyfirewall",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/dependency_firewall/evaluate_cache",
+      "body": [
+        "packages"
+      ],
+      "members": [
+        "packages[][ecosystem]",
+        "packages[][name]",
+        "packages[][version]"
+      ],
+      "identifiers": {
+        ":project_id": 1
       }
     },
     {
@@ -12132,11 +12222,14 @@
       "query": [
         "active",
         "archived",
+        "id_after",
+        "id_before",
         "include_subgroups",
         "min_access_level",
         "order_by",
         "owned",
         "page",
+        "pagination",
         "per_page",
         "search",
         "simple",
@@ -13416,6 +13509,7 @@
       "members": [
         "optional_stages[attachments_import]",
         "optional_stages[collaborators_import]",
+        "optional_stages[continuous_sync]",
         "optional_stages[single_endpoint_notes_import]"
       ]
     },
@@ -13436,6 +13530,18 @@
       "body": [
         "personal_access_token"
       ]
+    },
+    {
+      "package": "internal/tools/importservice",
+      "kind": "rest",
+      "method": "POST",
+      "path": "/projects/:project_id/import/github/sync/restore",
+      "body": [
+        "personal_access_token"
+      ],
+      "identifiers": {
+        ":project_id": 1
+      }
     },
     {
       "package": "internal/tools/instancesshcerts",
@@ -13569,6 +13675,24 @@
       "package": "internal/tools/integrations",
       "kind": "rest",
       "method": "GET",
+      "path": "/groups/:group_id/integrations/slack",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "PUT",
+      "path": "/groups/:group_id/integrations/slack",
+      "identifiers": {
+        ":group_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
       "path": "/groups/my-group/integrations"
     },
     {
@@ -13662,7 +13786,7 @@
       "method": "GET",
       "path": "/projects/:project_id/integrations",
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -14054,7 +14178,7 @@
       "method": "GET",
       "path": "/projects/:project_id/services/slack",
       "identifiers": {
-        ":project_id": 1
+        ":project_id": 2
       }
     },
     {
@@ -14866,6 +14990,7 @@
         "epic_id",
         "issue_type",
         "labels",
+        "lock_version",
         "milestone",
         "milestone_id",
         "remove_labels",
@@ -16679,6 +16804,7 @@
         "description",
         "discussion_locked",
         "labels",
+        "lock_version",
         "merge_after",
         "milestone",
         "milestone_id",
@@ -18665,6 +18791,16 @@
     },
     {
       "package": "internal/tools/organizations",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query GetArtifactCentral organization",
+      "variables": [
+        "id"
+      ]
+    },
+    {
+      "package": "internal/tools/organizations",
       "kind": "rest",
       "method": "POST",
       "path": "/organizations",
@@ -18729,6 +18865,7 @@
       "path": "/organizations/:organization_id/users",
       "body": [
         "access_level",
+        "user_id",
         "username"
       ],
       "identifiers": {
@@ -18748,6 +18885,16 @@
     {
       "package": "internal/tools/organizations",
       "kind": "rest",
+      "method": "GET",
+      "path": "/organizations/:organization_id/users/:user_id",
+      "identifiers": {
+        ":organization_id": 1,
+        ":user_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
       "method": "PUT",
       "path": "/organizations/:organization_id/users/:user_id",
       "body": [
@@ -18756,6 +18903,24 @@
       "identifiers": {
         ":organization_id": 1,
         ":user_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/organizations/:organization_id/users/ghost",
+      "identifiers": {
+        ":organization_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/organizations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/organizations/:organization_id/users/jdoe",
+      "identifiers": {
+        ":organization_id": 1
       }
     },
     {
@@ -19860,6 +20025,10 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/pipelines/:pipeline_id/variables",
+      "query": [
+        "page",
+        "per_page"
+      ],
       "identifiers": {
         ":pipeline_id": 2,
         ":project_id": 2
@@ -26508,9 +26677,16 @@
       "path": "/user/applications",
       "body": [
         "confidential",
+        "granular_scopes",
         "name",
         "redirect_uri",
         "scopes"
+      ],
+      "members": [
+        "granular_scopes[][access]",
+        "granular_scopes[][group_ids]",
+        "granular_scopes[][permissions]",
+        "granular_scopes[][project_ids]"
       ]
     },
     {
@@ -26537,8 +26713,15 @@
       "method": "PUT",
       "path": "/user/applications/:application_id",
       "body": [
+        "granular_scopes",
         "name",
         "scopes"
+      ],
+      "members": [
+        "granular_scopes[][access]",
+        "granular_scopes[][group_ids]",
+        "granular_scopes[][permissions]",
+        "granular_scopes[][project_ids]"
       ],
       "identifiers": {
         ":application_id": 1
@@ -26664,6 +26847,7 @@
         "apns_environment",
         "app_version",
         "bundle_id",
+        "content_key",
         "device_name",
         "device_token",
         "locale",
@@ -27058,6 +27242,15 @@
         "per_page",
         "type"
       ],
+      "identifiers": {
+        ":user_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/users",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/users/:user_id/phone_number",
       "identifiers": {
         ":user_id": 1
       }
@@ -29604,6 +29797,17 @@
       "kind": "graphql",
       "method": "POST",
       "path": "/graphql",
+      "operation": "mutation workItemConvert",
+      "variables": [
+        "id",
+        "workItemTypeId"
+      ]
+    },
+    {
+      "package": "internal/tools/workitems",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
       "operation": "query GetWorkItem namespace",
       "variables": [
         "fullPath",
@@ -29686,6 +29890,17 @@
         "updatedBefore",
         "weight",
         "weightWildcardId"
+      ]
+    },
+    {
+      "package": "internal/tools/workitems",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
+      "operation": "query namespace",
+      "variables": [
+        "fullPath",
+        "iid"
       ]
     },
     {

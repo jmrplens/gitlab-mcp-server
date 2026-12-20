@@ -26,7 +26,8 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 )
 
-// The two credentials, and the tools the assertions name: ci_catalog.list
+// The two credentials, and the tools the assertions name: security_finding.list,
+// an Ultimate action, so the servers that name it are started at that tier,
 // reads a GraphQL type the release the table records declares no fine-grained
 // permission on, so no fine-grained token runs it, and issue.create is a REST
 // write GitLab judges against the grant. The release is read from the table
@@ -34,15 +35,15 @@ import (
 const (
 	phaseAClassicToken = "glpat-classic-unknown-scopes"
 	phaseAFineToken    = "glpat-fine-grained-phase-a"
-	withheldTool       = "gitlab_list_catalog_resources"
-	withheldAction     = "ci_catalog.list"
+	withheldTool       = "gitlab_list_security_findings"
+	withheldAction     = "security_finding.list"
 	servedWriteTool    = "gitlab_issue_create"
 )
 
 // phaseAWithheldFor is the answer the fine-grained token is given for
 // withheldAction.
-var phaseAWithheldFor = `action "ci_catalog.list" exists but is not available to a fine-grained personal access token: ` +
-	`GitLab ` + actiongrants.Table().DisplayVersion() + ` declares no fine-grained permission on the GraphQL type CiCatalogResource this action reads`
+var phaseAWithheldFor = `action "security_finding.list" exists but is not available to a fine-grained personal access token: ` +
+	`GitLab ` + actiongrants.Table().DisplayVersion() + ` declares no fine-grained permission on the GraphQL type PipelineSecurityReportFinding this action reads`
 
 // phaseAGitLab is a stand-in that knows one classic token, whose scopes it
 // does not describe, and one fine-grained token, which it describes as GitLab
@@ -197,7 +198,7 @@ func manifestEntriesAs(t *testing.T, srv *server, token string) []string {
 // GitLab, which judges it against the grant.
 func TestFineGrained_TwoCredentialsOnOneShape_PhaseAIsDecidedPerRequest(t *testing.T) {
 	gitlab := startPhaseAGitLab(t)
-	srv := startServer(t, nil, "--gitlab-url="+gitlab.URL, "--tool-surface=individual", "--capability-surface=full")
+	srv := startServer(t, nil, "--gitlab-url="+gitlab.URL, "--tier=ultimate", "--tool-surface=individual", "--capability-surface=full")
 
 	classic := listedAs(t, srv, phaseAClassicToken)
 	fine := listedAs(t, srv, phaseAFineToken)
@@ -259,7 +260,7 @@ func TestFineGrained_WithheldCall_EachRevision_CarriesTheResultTypeTheServedCall
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			gitlab := startPhaseAGitLab(t)
-			srv := startServer(t, nil, "--gitlab-url="+gitlab.URL, "--tool-surface=individual")
+			srv := startServer(t, nil, "--gitlab-url="+gitlab.URL, "--tier=ultimate", "--tool-surface=individual")
 
 			served := callResultAs(t, srv, tc.name, phaseAFineToken, servedWriteTool, `{"project_id":"42","title":"sent"}`, nil)
 			if isError, _ := served["isError"].(bool); isError {
@@ -289,7 +290,7 @@ func TestFineGrained_WithheldCall_EachRevision_CarriesTheResultTypeTheServedCall
 // writes is.
 func TestFineGrained_WithheldExecute_ModernRevision_IsLabeledLikeAServedCall(t *testing.T) {
 	gitlab := startPhaseAGitLab(t)
-	srv := startServer(t, nil, "--gitlab-url="+gitlab.URL)
+	srv := startServer(t, nil, "--gitlab-url="+gitlab.URL, "--tier=ultimate")
 
 	arguments := fmt.Sprintf(`{"action":%q,"params":{}}`, withheldAction)
 	refused := callResultAs(t, srv, protocolVersion, phaseAFineToken, "gitlab_execute_action", arguments,

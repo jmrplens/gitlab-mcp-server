@@ -224,25 +224,28 @@ Which writes can be answered this way is the fine-grained table's to say, and
 `TestTable_WritesAnsweredWithoutTheirObject_AreEachAnswered` in
 `internal/tools/actiongrants` holds the list (`committedWithoutObject`) to it,
 so a regeneration that adds one fails until its handler is looked at. There
-are 32 at 19.6.1, against 27 at 19.5.0 and at 19.4.1, in two kinds that moved
-between them:
+are 37 at 19.7.0, against 27 at 19.5.0 and at 19.4.1, and a write is there for
+one of two reasons:
 
-- The four the table denies as committed and then answered `null`, whose
-  payload type declares nothing: the security attribute and security
-  category creations and updates (`security_attribute.create`,
-  `security_attribute.update`, `security_category.create` and
-  `security_category.update`). They are withheld from every session that
-  carries an authority, in every phase, so their handlers' answer is for a
-  table recorded from a later release that stops withholding one while a
-  grant can still leave the object out. 19.6 did that for twelve of the 19
-  denied at 19.5.0: the five achievement writes, `group.epic_create`,
-  `issue.work_item_create`, the four saved view writes and
-  `project.target_branch_rule_create` are served now and keep the answer
-  they had, `toolutil.UnconfirmedWrite`. Three more, the achievement
-  creation, update and deletion, left the list, since the 19.6.1 table no
-  longer says GitLab can answer them without their object.
-- The 28 the table serves whose mutation passes a grant that cannot read
-  the object on its answer spine: those twelve; the four vulnerability state
+- The table denies it as committed and then answered `null`, since its
+  payload type declares nothing. None is at 19.7.0. Such a write is withheld
+  from every session that carries an authority, in every phase, so its
+  handler's answer is for a table recorded from a later release that stops
+  withholding it while a grant can still leave the object out. 19.6 did that
+  for twelve of the 19 denied at 19.5.0 (the five achievement writes,
+  `group.epic_create`, `issue.work_item_create`, the four saved view writes
+  and `project.target_branch_rule_create`), and 19.7 for the last four, the
+  security attribute and security category creations and updates
+  (`security_attribute.create`, `security_attribute.update`,
+  `security_category.create` and `security_category.update`). All sixteen
+  are served now and keep the answer they had, `toolutil.UnconfirmedWrite`.
+  Three more, the achievement creation, update and deletion, left the list at
+  19.6, since the table no longer says GitLab can answer them without their
+  object.
+- The table serves it and its mutation passes a grant that cannot read
+  the object on its answer spine, which is all 37: those sixteen; the five
+  Orbit writes of GitLab.com, whose group or user preferences are read after
+  the write; the four vulnerability state
   changes, since Vulnerability: Update does not grant `read_vulnerability`;
   the two epic note edits, since Work Item: Update does not grant
   `read_note`; since 19.5 declares `CustomEmoji`, the two custom emoji

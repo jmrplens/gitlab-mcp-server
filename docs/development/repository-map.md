@@ -174,9 +174,9 @@ gitlab-mcp-server/
 │   ├── internal/dockerrun/      # The Docker orchestrator (`e2e` tag, `go run -tags e2e ./test/e2e/internal/dockerrun ce|ee -- <go test args>`): the images, the stack, readiness, provisioning (the Rails runner snippets are Ruby kept as Go strings), the runner, the Bitbucket fixture, the EE license, the release and skip gates, the coverage stamps and the teardown, which make test-e2e-ce, test-e2e-ee, test-e2e-docs and the modeleval targets run (issue 1114, item 6)
 │   ├── internal/harness/        # The one route from a test to a server: the binary, the session, the fixtures, the ledger, the waits, the surfaces and the coverage shards. Carries `e2e`, so only the packages below can import it
 │   └── gitlab/                  # The suite that drives the real binary against a real GitLab, one package per runtime
-│       ├── common/              # What any instance serves (176 test files)
-│       ├── ce/                  # What only an unlicensed instance does (7)
-│       └── ee/                  # Premium and Ultimate (49)
+│       ├── common/              # What any instance serves (208 test files)
+│       ├── ce/                  # What only an unlicensed instance does (8)
+│       └── ee/                  # Premium and Ultimate (80)
 ├── plan/                        # Untracked working area for plans and audit reports: ignored by git and never committed. `make check-plan-untracked` (a CI step beside the em dash check) fails on a file force-added there
 ├── vex/                         # gitlab-mcp-server.openvex.json, the OpenVEX document stating which advisories against a module in the dependency set do not affect the server and why; GoReleaser lists it in the signed checksums.txt and attaches it to every GitHub release under that name, and cmd/audit_vex holds it to the dependency set (make check-vex)
 ├── mcpb/                        # Claude Desktop extension (.mcpb) manifest, icon and linux/launch.sh, the Linux entry point that picks the amd64 or arm64 binary by uname -m (derived per OS, packed, measured and checked by cmd/release_packages, one bundle per operating system plus the universal one; tests in scripts/mcpb_launch_sh_test.go for the launcher, and cmd/release_packages for the manifest, the derivation, the checks, the size limits and the files it packs from both dist/ layouts)

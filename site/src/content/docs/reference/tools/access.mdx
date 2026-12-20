@@ -38,7 +38,7 @@ Read-only actions: 20 of 54, the ones a deployment in read-only mode keeps. A to
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
 
 | Action                                                                               | Tier    | Individual                                       |
 | ------------------------------------------------------------------------------------ | ------- | ------------------------------------------------ |
@@ -685,7 +685,7 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 
 ### `access.token_exchange`
 
-> Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: [`access.token_personal_self_associations`](#accesstoken_personal_self_associations).
+> Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type, granted lifetime in seconds and, for an audience bound to a resource, the granted scope. See also: [`access.token_personal_self_associations`](#accesstoken_personal_self_associations).
 
 - **Meta-tool**: `gitlab_access`, action `token_exchange`
 - **Individual tool**: `gitlab_token_exchange`
@@ -694,11 +694,13 @@ Also needs at least one of: `access_level`; `expires_at`; `member_role_id`.
 - **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#access))
 - **Behavior**: writes, not idempotent
 
-| Parameter         | Type      | Mandatory | Description                                                                                                                                           |
-| ----------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audience`        | `string`  | yes       | Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller   |
-| `expires_in`      | `integer` | no        | Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries |
-| `organization_id` | `integer` | no        | ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one                                   |
+| Parameter         | Type      | Mandatory | Description                                                                                                                                                                                                                                                                              |
+| ----------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audience`        | `string`  | yes       | Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller                                                                                                                                      |
+| `expires_in`      | `integer` | no        | Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries                                                                                                                                    |
+| `organization_id` | `integer` | no        | ID of the organization to mint the token for. Needed for Artifact Central (audience gitlab-artifact-registry) when the caller belongs to more than one                                                                                                                                   |
+| `resource`        | `string`  | no        | Global ID of the resource the token grants access to, such as `gid://gitlab/Project/1`. The gitlab-gitregister audience also takes the full path of the project. Required for the gitlab-repositories and gitlab-gitregister audiences and ignored for the others. GitLab 19.7 and later |
+| `scope`           | `string`  | no        | Actions to grant on the resource, separated by a space: read, write or both (default read). Read only for the gitlab-repositories and gitlab-gitregister audiences. GitLab 19.7 and later                                                                                                |
 
 ### `access.token_group_create`
 

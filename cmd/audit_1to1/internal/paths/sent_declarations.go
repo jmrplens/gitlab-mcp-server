@@ -649,6 +649,33 @@ const reasonRelatedMROptions = "lib/api/entities/merge_request.rb exposes rebase
 	"GET /projects/:id/issues/:issue_iid/related_merge_requests passes none of the three (lib/api/issues.rb:653 at v19.7.0-ee) and declares no param for " +
 	"one, so the keys have never been on its response. merge_request.get asks for all three and publishes them."
 
+// reasonRelatedMRSubscribed answers the one key the single merge request
+// entity defaults to sending that the related merge requests never carry.
+const reasonRelatedMRSubscribed = "lib/api/entities/merge_request.rb exposes subscribed unless the presenter is told not to, and " +
+	"GET /projects/:id/issues/:issue_iid/related_merge_requests passes include_subscribed: false (lib/api/issues.rb:657 at v19.7.0-ee), so the " +
+	"key has never been on its response. merge_request.get publishes it."
+
+// reasonClosingMREntity answers the single merge request entity on the row of
+// the merge requests that close an issue, which shares client-go's
+// BasicMergeRequest with the related ones.
+const reasonClosingMREntity = "GET /projects/:id/issues/:issue_iid/closed_by is the one route that fills RelatedMROutput on its own, and it presents " +
+	"MergeRequestBasic (lib/api/issues.rb:679 at v19.7.0-ee). The MergeRequest entity comes from the related merge requests of an issue, which " +
+	"fill RelatedMRDetailOutput, and that type publishes what the entity adds."
+
+// issueNoteWithSummaryEntity is the issue note a create answers with from
+// GitLab 19.7 on: the Note with a message per quick action it ran.
+const issueNoteWithSummaryEntity = "API::Entities::IssueNoteWithCommandSummary"
+
+const reasonIssueNoteSummary = "POST /projects/:id/issues/:issue_iid/notes is the one route that presents IssueNoteWithCommandSummary " +
+	"(lib/api/notes.rb:46 and :196 at v19.7.0-ee), and issuenotes.CreateOutput, which issue.note_create answers with, publishes its summary off " +
+	"the captured response. Every other note route presents Note, which carries none; they share client-go's Note with it."
+
+// reasonDatadogFilter answers the filter of a chat integration on the Datadog
+// item of a group.
+const reasonDatadogFilter = "lib/api/entities/integration.rb exposes filter only for an integration that is a " +
+	"Integrations::Base::ChatNotification, and Integrations::Datadog is not one, so the two group Datadog " +
+	"routes never send it. The integration actions that reach a chat integration publish it."
+
 // reasonIncludeSubscribedTurnedOff answers `subscribed` on the related issue
 // the issue links list renders.
 //
@@ -825,6 +852,8 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// (lib/api/releases.rb), which the group release list never sends.
 	{Package: toolsDir + "/groupreleases", Entity: "API::Entities::Release", Field: "warnings", Category: categoryOptionNeverPassed, Reason: reasonGroupReleaseWarningsNeverPassed},
 
+	{Package: toolsDir + "/integrations", Type: "GroupDatadogItem", Entity: "API::Entities::Integration", Field: "filter", Category: categorySubclassCannotSatisfy, Reason: reasonDatadogFilter},
+
 	{Package: accessRequestsPkg, Entity: accessRequesterEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
 	{Package: accessRequestsPkg, Entity: accessRequesterEntity, Field: "custom_attributes", Category: categoryOptionNeverPassed, Reason: reasonCustomAttributesNeverPassed},
 	{Package: groupMembersPkg, Entity: memberEntity, Field: "avatar_path", Category: categoryOptionNeverPassed, Reason: reasonOnlyPathNeverPassed},
@@ -898,6 +927,21 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: issuesPkg, Entity: mrEntity, Field: "diverged_commits_count", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
 	{Package: issuesPkg, Entity: mrEntity, Field: "first_contribution", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
 	{Package: issuesPkg, Entity: mrEntity, Field: "rebase_in_progress", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
+	{Package: issuesPkg, Type: "RelatedMRDetailOutput", Entity: "API::Entities::MergeRequest", Field: "subscribed", Category: categoryOptionTurnedOff, Reason: reasonRelatedMRSubscribed},
+	{Package: issuesPkg, Type: "RelatedMROutput", Entity: "API::Entities::MergeRequest", Field: declaredSegment, Category: categorySDKRouteFillsAnotherType, Reason: reasonClosingMREntity},
+
+	// summary on the notes. GitLab 19.7 presents the issue note a caller
+	// creates with an entity of its own, which client-go decodes into the Note
+	// every note and discussion type here is filled from.
+	{Package: toolsDir + "/issuenotes", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categoryEntityPublishedElsewhere, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/commitdiscussions", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/groupwikis", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/issuediscussions", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/mrdiscussions", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/mrnotes", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/snippetdiscussions", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/snippetnotes", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
+	{Package: toolsDir + "/wikis", Entity: issueNoteWithSummaryEntity, Field: "summary", Category: categorySDKRouteFillsAnotherType, Reason: reasonIssueNoteSummary},
 
 	// avatar_path on the four types that publish a user. The user entities
 	// inherit it from UserBasic, so it is the same option and the same answer
@@ -991,6 +1035,16 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 		Category: categorySDKRouteFillsAnotherType,
 		Reason: "GET /groups/:id/epics/:epic_iid/issues is what renders EpicIssue, and internal/tools/epicissues is the " +
 			"package that calls it and publishes it. None of the fifteen issue routes sends the epic-link keys.",
+	},
+
+	// lock_version on the issue rows. 19.7 renders it on the issue a caller
+	// creates, reads or updates, through an entity of its own, and on no list.
+	{
+		Package: issuesPkg, Type: "BasicOutput", Entity: "API::Entities::IssueDetails", Field: "lock_version",
+		Category: categoryEntityPublishedElsewhere,
+		Reason: "From 19.7 the create, the read and the update of an issue present IssueDetails, the Issue plus the " +
+			"lock_version an update is checked against, and issues.Output publishes it. BasicOutput models IssueBasic, " +
+			"which carries none.",
 	},
 
 	// avatar_path on the participants of an issue and of a merge request, the

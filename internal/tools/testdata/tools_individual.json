@@ -271,6 +271,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -376,6 +382,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -383,6 +395,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -437,6 +455,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -777,6 +807,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -882,6 +918,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -889,6 +931,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -943,6 +991,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -5869,6 +5929,18 @@
             "id": {
               "type": "integer"
             },
+            "log_failed_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "log_successful_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "merge_requests_events": {
               "type": "boolean"
             },
@@ -5971,14 +6043,21 @@
           "type": "integer"
         },
         "queue_shard_count": {
-          "description": "Number of queue shards the collection's items are spread over",
+          "description": "Number of shards of the code and code backfill queues the collection's items are spread over. Not together with retry_queue_shard_count",
           "type": [
             "null",
             "integer"
           ]
         },
         "queue_shard_limit": {
-          "description": "Most queued items processed from each queue shard at a time",
+          "description": "Most queued items processed from each shard of the code queues at a time",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "retry_queue_shard_count": {
+          "description": "Number of shards of the code retry queue. Not together with queue_shard_count. Needs GitLab 19.7 or later",
           "type": [
             "null",
             "integer"
@@ -6305,13 +6384,23 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
-        "queue": {
-          "description": "Name of the queue the dead items are replayed into, such as retry_queue, second_retry_queue, code or code_backfill",
+        "source_queue": {
+          "description": "Queue the items are taken from: dead_queue, retry_queue or code_retry",
+          "enum": [
+            "dead_queue",
+            "retry_queue",
+            "code_retry"
+          ],
+          "type": "string"
+        },
+        "target_queue": {
+          "description": "Name of the queue the items are replayed into, such as retry_queue, code_retry, second_retry_queue, code or code_backfill",
           "type": "string"
         }
       },
       "required": [
-        "queue"
+        "source_queue",
+        "target_queue"
       ],
       "type": "object"
     },
@@ -6330,7 +6419,7 @@
             "array"
           ]
         },
-        "queue": {
+        "target_queue": {
           "type": "string"
         },
         "task_id": {
@@ -6339,7 +6428,7 @@
       },
       "required": [
         "enqueued",
-        "queue"
+        "target_queue"
       ],
       "type": "object"
     },
@@ -7646,6 +7735,32 @@
             "integer"
           ]
         },
+        "links": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "link": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "text",
+              "link"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "model_class": {
           "type": "string"
         },
@@ -7807,6 +7922,32 @@
           "type": [
             "null",
             "integer"
+          ]
+        },
+        "links": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "link": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "text",
+              "link"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "model_class": {
@@ -7994,6 +8135,32 @@
                 "type": [
                   "null",
                   "integer"
+                ]
+              },
+              "links": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "link": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "text",
+                    "link"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
                 ]
               },
               "model_class": {
@@ -8271,7 +8438,7 @@
   },
   {
     "name": "gitlab_admin_elasticsearch_namespace_rollback",
-    "description": "Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job. See also: gitlab_admin_elasticsearch_namespace_rollout.",
+    "description": "Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: gitlab_admin_elasticsearch_namespace_rollout.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -8325,9 +8492,6 @@
           ]
         }
       },
-      "required": [
-        "job_id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -8339,7 +8503,7 @@
   },
   {
     "name": "gitlab_admin_elasticsearch_namespace_rollout",
-    "description": "Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job. See also: gitlab_admin_elasticsearch_namespace_rollback.",
+    "description": "Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: gitlab_admin_elasticsearch_namespace_rollback.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -8388,9 +8552,6 @@
           ]
         }
       },
-      "required": [
-        "job_id"
-      ],
       "type": "object"
     },
     "annotations": {
@@ -8893,6 +9054,91 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_admin_import_restore_github_updates",
+    "description": "Restore a project's GitHub updates with a new token (Premium). Returns: which side owns the repository, whether the project is read-only and how current each type of data is. See also: gitlab_import_from_github, gitlab_project_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "personal_access_token": {
+          "description": "New GitHub personal access token, which GitLab stores in place of the old one. Treat as secret: do not log or store it, and redact it in telemetry/errors",
+          "type": "string",
+          "writeOnly": true
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "personal_access_token",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "last_checked_at": {
+                "type": "string"
+              },
+              "last_updated_at": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "final_pass_incomplete": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string"
+        },
+        "warning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "read_only",
+        "final_pass_incomplete"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
     }
   },
   {
@@ -10817,6 +11063,73 @@
     }
   },
   {
+    "name": "gitlab_admin_offline_export_cancel",
+    "description": "Cancel an offline transfer export. Returns: the export with its status after the call. See also: gitlab_admin_offline_export_get, gitlab_admin_offline_export_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "ID of the offline transfer export, from admin.offline_export_list",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "export_prefix": {
+          "type": "string"
+        },
+        "has_failures": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "source_hostname": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "has_failures"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
     "name": "gitlab_admin_offline_export_create",
     "description": "Start an offline transfer export. Requires confirmation. Returns: the export with id, status, bucket and export prefix. See also: gitlab_admin_offline_export_get, gitlab_admin_offline_import_create.",
     "inputSchema": {
@@ -11152,7 +11465,7 @@
           "type": "string"
         },
         "status": {
-          "description": "Return only the exports in this status: created, started, finished or failed",
+          "description": "Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled",
           "type": "string"
         }
       },
@@ -11536,6 +11849,141 @@
       "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_admin_offline_import_list",
+    "description": "List offline transfer imports. Returns: the imports with id, status, bucket, export prefix and failures, with pagination. See also: gitlab_admin_offline_import_create, gitlab_get_bulk_import.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "per_page": {
+          "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sort": {
+          "description": "Order of the imports by creation date: desc (the default) or asc",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "description": "Return only the imports in this status: created, started, finished, timeout, failed or canceled",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "imports": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "bucket": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "export_prefix": {
+                "type": "string"
+              },
+              "has_failures": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "has_failures"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_page": {
+              "type": "integer"
+            },
+            "next_page_token": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "per_page": {
+              "type": "integer"
+            },
+            "prev_page": {
+              "type": "integer"
+            },
+            "total_items": {
+              "type": "integer"
+            },
+            "total_pages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "per_page",
+            "total_items",
+            "total_pages",
+            "next_page",
+            "prev_page",
+            "has_more"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "imports",
+        "pagination"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -20645,6 +21093,12 @@
         "ci_active_jobs": {
           "type": "integer"
         },
+        "ci_group_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "ci_instance_level_variables": {
           "type": "integer"
         },
@@ -20656,6 +21110,18 @@
         },
         "ci_needs_size_limit": {
           "type": "integer"
+        },
+        "ci_pipeline_inputs_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "ci_pipeline_schedule_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "ci_pipeline_schedules": {
           "type": "integer"
@@ -20671,6 +21137,12 @@
         },
         "ci_project_subscriptions": {
           "type": "integer"
+        },
+        "ci_project_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "ci_registered_group_runners": {
           "type": "integer"
@@ -20710,6 +21182,18 @@
         },
         "generic_packages_max_file_size": {
           "type": "integer"
+        },
+        "git_egress_bytes_per_month": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "git_egress_limit_mode": {
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "helm_max_file_size": {
           "type": "integer"
@@ -20954,6 +21438,299 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_ci_catalog_bundled_component_get",
+    "description": "Get one bundled CI/CD Catalog component. Returns: its server, project path, version, name, SHA-256, spec and content. See also: gitlab_ci_catalog_bundled_component_list, gitlab_ci_catalog_bundled_version_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "full_path": {
+          "description": "Full path of the catalog resource project, such as components/sast",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the component, such as sast",
+          "type": "string"
+        },
+        "semver": {
+          "description": "Semantic version, such as 1.2.0",
+          "type": "string"
+        },
+        "server_fqdn": {
+          "description": "Host name of the server that published the version, such as gitlab.com",
+          "type": "string"
+        }
+      },
+      "required": [
+        "full_path",
+        "name",
+        "semver",
+        "server_fqdn"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "file_sha256": {
+          "type": "string"
+        },
+        "full_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "semver": {
+          "type": "string"
+        },
+        "server_fqdn": {
+          "type": "string"
+        },
+        "spec": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "server_fqdn",
+        "full_path",
+        "semver",
+        "name",
+        "file_sha256",
+        "content"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_ci_catalog_bundled_component_list",
+    "description": "List the bundled CI/CD Catalog components. Returns: each component's server, project path, version, name and SHA-256, with keyset pagination. See also: gitlab_ci_catalog_bundled_component_get, gitlab_ci_catalog_bundled_version_get, gitlab_list_catalog_resources.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "order_by": {
+          "description": "Field to order the components by: id, the default and the one GitLab takes",
+          "enum": [
+            "id"
+          ],
+          "type": "string"
+        },
+        "page_token": {
+          "description": "Next page of the listing: the next_page_token of the previous response, passed back unchanged. Leave it empty for the first page",
+          "type": "string"
+        },
+        "per_page": {
+          "description": "Components per page, 1 to 100 (default 20)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sort": {
+          "description": "Sort direction: asc, the default and the one GitLab takes",
+          "enum": [
+            "asc"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "file_sha256": {
+                "type": "string"
+              },
+              "full_path": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "semver": {
+                "type": "string"
+              },
+              "server_fqdn": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "server_fqdn",
+              "full_path",
+              "semver",
+              "name",
+              "file_sha256"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_page": {
+              "type": "integer"
+            },
+            "next_page_token": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "per_page": {
+              "type": "integer"
+            },
+            "prev_page": {
+              "type": "integer"
+            },
+            "total_items": {
+              "type": "integer"
+            },
+            "total_pages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "per_page",
+            "total_items",
+            "total_pages",
+            "next_page",
+            "prev_page",
+            "has_more"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "components",
+        "pagination"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_ci_catalog_bundled_version_get",
+    "description": "Get one bundled version of a GitLab-maintained CI/CD Catalog resource. Returns: its server, project path, name, description, version, release date and README. See also: gitlab_ci_catalog_bundled_component_list, gitlab_ci_catalog_bundled_component_get.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "full_path": {
+          "description": "Full path of the catalog resource project, such as components/sast",
+          "type": "string"
+        },
+        "semver": {
+          "description": "Semantic version, such as 1.2.0",
+          "type": "string"
+        },
+        "server_fqdn": {
+          "description": "Host name of the server that published the version, such as gitlab.com",
+          "type": "string"
+        }
+      },
+      "required": [
+        "full_path",
+        "semver",
+        "server_fqdn"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "full_path": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "readme": {
+          "type": "string"
+        },
+        "released_at": {
+          "type": "string"
+        },
+        "semver": {
+          "type": "string"
+        },
+        "server_fqdn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "server_fqdn",
+        "full_path",
+        "name",
+        "description",
+        "semver",
+        "released_at",
+        "readme"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
     }
   },
   {
@@ -25599,7 +26376,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail)",
+                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
                 "type": "string"
               },
               "value": {
@@ -25663,7 +26440,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns (custom, calendar, environment, setting_validation)",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
                 "type": "string"
               },
               "value": {
@@ -25685,7 +26462,7 @@
           "type": "string"
         },
         "trigger_type": {
-          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred)",
+          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
           "type": "string"
         }
       },
@@ -25801,6 +26578,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -26013,6 +26809,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -26062,6 +26877,10 @@
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
           "type": "integer"
+        },
+        "page_token": {
+          "description": "Next page on GitLab 19.7 and later: the next_page_token of the previous response, passed back unchanged. GitLab 19.7 refuses page, which only an older GitLab that answered next_page takes. Leave both out for the first page",
+          "type": "string"
         },
         "per_page": {
           "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
@@ -26235,6 +27054,25 @@
               },
               "version": {
                 "type": "integer"
+              },
+              "violation_details": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "expected": true,
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
@@ -26282,7 +27120,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail)",
+                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
                 "type": "string"
               },
               "value": {
@@ -26364,7 +27202,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns (custom, calendar, environment, setting_validation)",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
                 "type": "string"
               },
               "value": {
@@ -26389,7 +27227,7 @@
           ]
         },
         "trigger_type": {
-          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred)",
+          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
           "type": [
             "null",
             "string"
@@ -26506,6 +27344,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -26541,7 +27398,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail)",
+                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
                 "type": "string"
               },
               "value": {
@@ -26602,7 +27459,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns (custom, calendar, environment, setting_validation)",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
                 "type": "string"
               },
               "value": {
@@ -26624,7 +27481,7 @@
           "type": "string"
         },
         "trigger_type": {
-          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred)",
+          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
           "type": "string"
         }
       },
@@ -26740,6 +27597,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -26946,6 +27822,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -27002,6 +27897,10 @@
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
           "type": "integer"
+        },
+        "page_token": {
+          "description": "Next page on GitLab 19.7 and later: the next_page_token of the previous response, passed back unchanged. GitLab 19.7 refuses page, which only an older GitLab that answered next_page takes. Leave both out for the first page",
+          "type": "string"
         },
         "per_page": {
           "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
@@ -27175,6 +28074,25 @@
               },
               "version": {
                 "type": "integer"
+              },
+              "violation_details": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "expected": true,
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
@@ -27222,7 +28140,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail)",
+                "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
                 "type": "string"
               },
               "value": {
@@ -27301,7 +28219,7 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns (custom, calendar, environment, setting_validation)",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
                 "type": "string"
               },
               "value": {
@@ -27326,7 +28244,7 @@
           ]
         },
         "trigger_type": {
-          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes only the three project triggers (Project settings change requested, Project created, Project transferred)",
+          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
           "type": [
             "null",
             "string"
@@ -27443,6 +28361,25 @@
         },
         "version": {
           "type": "integer"
+        },
+        "violation_details": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "expected": true,
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -27511,6 +28448,216 @@
       },
       "required": [
         "rules"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_compliance_policy_store_tool_call_snapshot",
+    "description": "Read the AI agent tool call policies enforced on a project as patterns (Ultimate, experiment). Returns: each policy with its action, message and rules, and the rules only GitLab evaluates. See also: gitlab_compliance_policy_store_group_list, gitlab_compliance_policy_store_rule_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "policies": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "rules": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "blocked_patterns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "input_patterns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "operations": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "path_patterns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "rule_index": {
+                      "type": "integer"
+                    },
+                    "server_patterns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "tool_patterns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "rule_index",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "mode",
+              "action",
+              "rules"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "project": {
+          "additionalProperties": false,
+          "properties": {
+            "full_path": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "full_path"
+          ],
+          "type": "object"
+        },
+        "schema_version": {
+          "type": "integer"
+        },
+        "skipped_rules": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "policy_id": {
+                "type": "integer"
+              },
+              "rule_index": {
+                "type": "integer"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "policy_id",
+              "rule_index",
+              "type"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "project",
+        "policies",
+        "skipped_rules"
       ],
       "type": "object"
     },
@@ -28132,6 +29279,97 @@
     },
     "annotations": {
       "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "gitlab_convert_work_item",
+    "description": "Change the type of a work item by namespace path and IID. Returns: the work item with id, iid, its new type, state, title, web URL and lock version. Values the new type has no widget for are removed. Experimental. See also: gitlab_list_work_item_types, gitlab_get_work_item, gitlab_update_work_item.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirm": {
+          "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
+          "type": "boolean"
+        },
+        "full_path": {
+          "description": "Full path of the project or group (e.g. my-group/my-project)",
+          "type": "string"
+        },
+        "work_item_iid": {
+          "description": "Work item IID",
+          "type": "integer"
+        },
+        "work_item_type_id": {
+          "description": "Global ID of the type to convert to (e.g. gid://gitlab/WorkItems::Type/5 for Task)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "full_path",
+        "work_item_iid",
+        "work_item_type_id"
+      ],
+      "type": "object",
+      "x_destructive": true
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "iid": {
+          "type": "integer"
+        },
+        "lock_version": {
+          "description": "Version GitLab raises each time the work item is updated, 0 included as a valid version",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "state": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "description": "Name of the type the work item has now",
+          "type": "string"
+        },
+        "web_url": {
+          "type": "string"
+        },
+        "work_item_type_id": {
+          "description": "Global ID of the type the work item has now",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "iid",
+        "type",
+        "work_item_type_id",
+        "state",
+        "title"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": false
@@ -30166,7 +31404,7 @@
           ]
         },
         "base_access_level": {
-          "description": "Base access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). A custom role extends no other level",
+          "description": "Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level",
           "type": "integer"
         },
         "description": {
@@ -30412,6 +31650,12 @@
             "boolean"
           ]
         },
+        "dismiss_vulnerability": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "group_id": {
           "type": "integer"
         },
@@ -30532,6 +31776,12 @@
             "boolean"
           ]
         },
+        "read_container_registry_protection_rule": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_crm_contact": {
           "type": [
             "null",
@@ -30540,6 +31790,12 @@
         },
         "read_dependency": {
           "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_package_protection_rule": {
           "type": [
             "null",
             "boolean"
@@ -30598,6 +31854,18 @@
           ]
         },
         "update_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_severity": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_status": {
           "type": [
             "null",
             "boolean"
@@ -30982,7 +32250,7 @@
           ]
         },
         "base_access_level": {
-          "description": "Base access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). A custom role extends no other level",
+          "description": "Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level",
           "type": "integer"
         },
         "description": {
@@ -31220,6 +32488,12 @@
             "boolean"
           ]
         },
+        "dismiss_vulnerability": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "group_id": {
           "type": "integer"
         },
@@ -31340,6 +32614,12 @@
             "boolean"
           ]
         },
+        "read_container_registry_protection_rule": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_crm_contact": {
           "type": [
             "null",
@@ -31348,6 +32628,12 @@
         },
         "read_dependency": {
           "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_package_protection_rule": {
           "type": [
             "null",
             "boolean"
@@ -31406,6 +32692,18 @@
           ]
         },
         "update_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_severity": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_status": {
           "type": [
             "null",
             "boolean"
@@ -34782,7 +36080,7 @@
           "type": "string"
         },
         "status": {
-          "description": "Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE",
+          "description": "Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace",
           "enum": [
             "TODO",
             "IN_PROGRESS",
@@ -34790,6 +36088,10 @@
             "WONT_DO",
             "DUPLICATE"
           ],
+          "type": "string"
+        },
+        "status_name": {
+          "description": "Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later",
           "type": "string"
         },
         "title": {
@@ -38101,7 +39403,7 @@
   },
   {
     "name": "gitlab_dependency_project_export_create",
-    "description": "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). export_type cyclonedx_1_6_json needs GitLab 17.11. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
+    "description": "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM (Ultimate). export_type cyclonedx_1_6_json needs GitLab 17.11, and from 19.7 separate_component_group_and_name writes its component groups as a field of their own. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes. Returns: the export's ID, status, type and download URL. See also: gitlab_get_dependency_list_export, gitlab_download_dependency_list_export.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -38123,6 +39425,10 @@
         },
         "send_email": {
           "description": "Email the requesting user when the export completes (GitLab's default: false)",
+          "type": "boolean"
+        },
+        "separate_component_group_and_name": {
+          "description": "If true, a cyclonedx_1_6_json export writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). No other format reads it. GitLab 19.7 and later",
           "type": "boolean"
         }
       },
@@ -45756,6 +47062,12 @@
             "integer"
           ]
         },
+        "service_account_id": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "status": {
           "type": "string"
         },
@@ -45904,6 +47216,12 @@
           ]
         },
         "project_id": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "service_account_id": {
           "type": [
             "null",
             "integer"
@@ -46069,6 +47387,12 @@
           ]
         },
         "project_id": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "service_account_id": {
           "type": [
             "null",
             "integer"
@@ -47293,6 +48617,18 @@
             },
             "id": {
               "type": "integer"
+            },
+            "log_failed_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "log_successful_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "merge_requests_events": {
               "type": "boolean"
@@ -53473,6 +54809,13 @@
                   "array"
                 ]
               },
+              "lock_version": {
+                "description": "Version GitLab raises each time the child is updated, 0 included as a valid version. From GitLab 19.7, issue.work_item_update takes it to refuse a title or description somebody else changed since",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "moved_to_work_item_url": {
                 "type": "string"
               },
@@ -53757,6 +55100,13 @@
                 "type": [
                   "null",
                   "array"
+                ]
+              },
+              "lock_version": {
+                "description": "Version GitLab raises each time the child is updated, 0 included as a valid version. From GitLab 19.7, issue.work_item_update takes it to refuse a title or description somebody else changed since",
+                "type": [
+                  "null",
+                  "integer"
                 ]
               },
               "moved_to_work_item_url": {
@@ -58439,6 +59789,13 @@
           "type": [
             "null",
             "string"
+          ]
+        },
+        "lock_version": {
+          "description": "The lock_version group.epic_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "milestone_id": {
@@ -65376,6 +66733,10 @@
             "deployment_events": {
               "type": "boolean"
             },
+            "filter": {
+              "additionalProperties": true,
+              "type": "object"
+            },
             "id": {
               "type": "integer"
             },
@@ -66403,6 +67764,10 @@
             },
             "deployment_events": {
               "type": "boolean"
+            },
+            "filter": {
+              "additionalProperties": true,
+              "type": "object"
             },
             "id": {
               "type": "integer"
@@ -68589,6 +69954,12 @@
         "ci_active_jobs": {
           "type": "integer"
         },
+        "ci_group_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "ci_instance_level_variables": {
           "type": "integer"
         },
@@ -68600,6 +69971,18 @@
         },
         "ci_needs_size_limit": {
           "type": "integer"
+        },
+        "ci_pipeline_inputs_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "ci_pipeline_schedule_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "ci_pipeline_schedules": {
           "type": "integer"
@@ -68615,6 +69998,12 @@
         },
         "ci_project_subscriptions": {
           "type": "integer"
+        },
+        "ci_project_variables_count": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "ci_registered_group_runners": {
           "type": "integer"
@@ -68654,6 +70043,18 @@
         },
         "generic_packages_max_file_size": {
           "type": "integer"
+        },
+        "git_egress_bytes_per_month": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "git_egress_limit_mode": {
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "helm_max_file_size": {
           "type": "integer"
@@ -70747,9 +72148,7 @@
       "additionalProperties": false,
       "properties": {
         "counts": {
-          "additionalProperties": {
-            "type": "integer"
-          },
+          "additionalProperties": true,
           "type": "object"
         },
         "license": {
@@ -73021,6 +74420,18 @@
             "id": {
               "type": "integer"
             },
+            "log_failed_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "log_successful_deliveries": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "merge_requests_events": {
               "type": "boolean"
             },
@@ -75127,6 +76538,9 @@
         "revoked": {
           "type": "boolean"
         },
+        "role": {
+          "type": "string"
+        },
         "scopes": {
           "items": {
             "type": "string"
@@ -75273,6 +76687,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -75543,6 +76960,9 @@
               "revoked": {
                 "type": "boolean"
               },
+              "role": {
+                "type": "string"
+              },
               "scopes": {
                 "items": {
                   "type": "string"
@@ -75773,6 +77193,9 @@
         "revoked": {
           "type": "boolean"
         },
+        "role": {
+          "type": "string"
+        },
         "scopes": {
           "items": {
             "type": "string"
@@ -75924,6 +77347,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -81500,8 +82926,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -81523,6 +82961,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -81671,13 +83121,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -81823,6 +83279,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -81843,6 +83305,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -83472,8 +84940,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -83495,6 +84975,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -83643,13 +85135,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -83795,6 +85293,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -83815,6 +85319,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -84798,6 +86308,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "member_events": {
           "type": "boolean"
         },
@@ -85474,6 +86996,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "member_events": {
           "type": "boolean"
         },
@@ -85869,6 +87403,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "member_events": {
           "type": "boolean"
         },
@@ -86106,6 +87652,18 @@
               },
               "job_events": {
                 "type": "boolean"
+              },
+              "log_failed_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "log_successful_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "member_events": {
                 "type": "boolean"
@@ -87131,13 +88689,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -87260,6 +88824,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -89368,13 +90938,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -89497,6 +91073,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -90757,6 +92339,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -90862,6 +92450,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -90869,6 +92463,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -90923,6 +92523,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -91412,6 +93024,12 @@
                       "boolean"
                     ]
                   },
+                  "dismiss_vulnerability": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -91517,6 +93135,12 @@
                       "boolean"
                     ]
                   },
+                  "read_container_registry_protection_rule": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "read_crm_contact": {
                     "type": [
                       "null",
@@ -91524,6 +93148,12 @@
                     ]
                   },
                   "read_dependency": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "read_package_protection_rule": {
                     "type": [
                       "null",
                       "boolean"
@@ -91578,6 +93208,18 @@
                     ]
                   },
                   "update_security_scan_profiles": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_severity": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_status": {
                     "type": [
                       "null",
                       "boolean"
@@ -91994,6 +93636,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -92099,6 +93747,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -92106,6 +93760,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -92160,6 +93820,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -92506,6 +94178,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -92611,6 +94289,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -92618,6 +94302,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -92672,6 +94362,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -93018,6 +94720,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -93123,6 +94831,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -93130,6 +94844,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -93184,6 +94904,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -93535,6 +95267,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -93640,6 +95378,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -93647,6 +95391,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -93701,6 +95451,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -94047,6 +95809,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -94152,6 +95920,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -94159,6 +95933,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -94213,6 +95993,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -94729,6 +96521,12 @@
                       "boolean"
                     ]
                   },
+                  "dismiss_vulnerability": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -94834,6 +96632,12 @@
                       "boolean"
                     ]
                   },
+                  "read_container_registry_protection_rule": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "read_crm_contact": {
                     "type": [
                       "null",
@@ -94841,6 +96645,12 @@
                     ]
                   },
                   "read_dependency": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "read_package_protection_rule": {
                     "type": [
                       "null",
                       "boolean"
@@ -94895,6 +96705,18 @@
                     ]
                   },
                   "update_security_scan_profiles": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_severity": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_status": {
                     "type": [
                       "null",
                       "boolean"
@@ -96320,6 +98142,68 @@
     }
   },
   {
+    "name": "gitlab_group_organization_artifact_central_get",
+    "description": "Get the Artifact Central of a GitLab organization (Premium, GitLab 19.7 or later). Returns: its id, slug, status and creation time. See also: gitlab_group_organization_user_list.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "organization_id": {
+          "description": "ID of the organization. A self-managed instance holds the default organization, ID 1",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "organization_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "description": "When Artifact Central was provisioned, absent when the status is unknown",
+          "type": "string"
+        },
+        "id": {
+          "description": "Artifact Central's UUID for the namespace mapped to the organization, which is not a GitLab ID",
+          "type": "string"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "organization_id": {
+          "type": "integer"
+        },
+        "slug": {
+          "description": "Artifact Central's immutable identifier for the namespace, absent when the status is unknown",
+          "type": "string"
+        },
+        "status": {
+          "description": "active, suspended, limit_blocked, disabled, blocked, deleted, purged or unknown, which GitLab may add values to",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_group_organization_create",
     "description": "Create a GitLab organization (GitLab.com only). Returns: the organization's id, uuid, name, path, description, visibility, web URL and timestamps. See also: gitlab_group_organization_user_list, gitlab_group_organization_delete.",
     "inputSchema": {
@@ -96489,7 +98373,7 @@
   },
   {
     "name": "gitlab_group_organization_user_add",
-    "description": "Add a user to a GitLab organization. Returns: the user's id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_admin_organization_transfer_users.",
+    "description": "Add a user to a GitLab organization. Returns: the user's user_id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_admin_organization_transfer_users.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -96505,14 +98389,17 @@
           "description": "ID of the organization",
           "type": "integer"
         },
+        "user_id": {
+          "description": "ID of the user to add. Send exactly one of user_id and username. Needs GitLab 19.7 or later",
+          "type": "integer"
+        },
         "username": {
-          "description": "Username of the user to add",
+          "description": "Username of the user to add. Send exactly one of user_id and username",
           "type": "string"
         }
       },
       "required": [
-        "organization_id",
-        "username"
+        "organization_id"
       ],
       "type": "object"
     },
@@ -96524,9 +98411,6 @@
         },
         "bot": {
           "type": "boolean"
-        },
-        "id": {
-          "type": "integer"
         },
         "next_steps": {
           "items": {
@@ -96540,15 +98424,17 @@
         "organization_id": {
           "type": "integer"
         },
+        "user_id": {
+          "type": "integer"
+        },
         "username": {
           "type": "string"
         }
       },
       "required": [
-        "id",
+        "user_id",
         "username",
         "bot",
-        "access_level",
         "organization_id"
       ],
       "type": "object"
@@ -96561,15 +98447,82 @@
     }
   },
   {
+    "name": "gitlab_group_organization_user_get",
+    "description": "Get one user of a GitLab organization (GitLab 19.7 or later). Returns: the user's user_id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_update.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "organization_id": {
+          "description": "ID of the organization. A self-managed instance holds the default organization, ID 1",
+          "type": "integer"
+        },
+        "user_id": {
+          "description": "ID or username of the user",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "organization_id",
+        "user_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "access_level": {
+          "type": "string"
+        },
+        "bot": {
+          "type": "boolean"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "organization_id": {
+          "type": "integer"
+        },
+        "user_id": {
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "username",
+        "bot",
+        "organization_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "gitlab_group_organization_user_list",
-    "description": "List the users of a GitLab organization. Returns: each user's id, username, bot flag and access level, with pagination by next_page_token. See also: gitlab_group_organization_user_update, gitlab_group_organization_user_add.",
+    "description": "List the users of a GitLab organization. Returns: each user's user_id, username, bot flag and access level, with pagination by next_page_token. See also: gitlab_group_organization_user_get, gitlab_group_organization_user_update, gitlab_group_organization_user_add.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "order_by": {
-          "description": "Field to order the users by (id, the default)",
+          "description": "Field to order the users by (user_id, the default). GitLab 19.6 names the same order id and refuses this one, so leave it out there",
           "enum": [
-            "id"
+            "user_id"
           ],
           "type": "string"
         },
@@ -96665,9 +98618,6 @@
               "bot": {
                 "type": "boolean"
               },
-              "id": {
-                "type": "integer"
-              },
               "next_steps": {
                 "items": {
                   "type": "string"
@@ -96680,15 +98630,17 @@
               "organization_id": {
                 "type": "integer"
               },
+              "user_id": {
+                "type": "integer"
+              },
               "username": {
                 "type": "string"
               }
             },
             "required": [
-              "id",
+              "user_id",
               "username",
               "bot",
-              "access_level",
               "organization_id"
             ],
             "type": "object"
@@ -96728,8 +98680,11 @@
           "type": "integer"
         },
         "user_id": {
-          "description": "ID of the user to remove, as group.organization_user_list answers it",
-          "type": "integer"
+          "description": "ID of the user to remove, as group.organization_user_list answers it, or the username, which needs GitLab 19.7 or later",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -96773,7 +98728,7 @@
   },
   {
     "name": "gitlab_group_organization_user_update",
-    "description": "Update a user's access level in a GitLab organization. Returns: the user's id, username, bot flag and new access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_remove.",
+    "description": "Update a user's access level in a GitLab organization. Returns: the user's user_id, username, bot flag and new access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_remove.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -96790,8 +98745,11 @@
           "type": "integer"
         },
         "user_id": {
-          "description": "ID of the user, as group.organization_user_list answers it",
-          "type": "integer"
+          "description": "ID of the user, as group.organization_user_list answers it, or the username, which needs GitLab 19.7 or later",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -96810,9 +98768,6 @@
         "bot": {
           "type": "boolean"
         },
-        "id": {
-          "type": "integer"
-        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -96825,15 +98780,17 @@
         "organization_id": {
           "type": "integer"
         },
+        "user_id": {
+          "type": "integer"
+        },
         "username": {
           "type": "string"
         }
       },
       "required": [
-        "id",
+        "user_id",
         "username",
         "bot",
-        "access_level",
         "organization_id"
       ],
       "type": "object"
@@ -97131,6 +99088,14 @@
             "integer"
           ]
         },
+        "id_after": {
+          "description": "Return projects with ID greater than this value. GitLab reads it from 19.7 and ignores it before",
+          "type": "integer"
+        },
+        "id_before": {
+          "description": "Return projects with ID less than this value. GitLab reads it from 19.7 and ignores it before",
+          "type": "integer"
+        },
         "include_subgroups": {
           "description": "Include projects in subgroups",
           "type": "boolean"
@@ -97161,6 +99126,14 @@
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
           "type": "integer"
+        },
+        "page_token": {
+          "description": "Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.",
+          "type": "string"
+        },
+        "pagination": {
+          "description": "Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.",
+          "type": "string"
         },
         "per_page": {
           "description": "Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.",
@@ -100470,8 +102443,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -100493,6 +102478,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -100641,13 +102638,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -100793,6 +102796,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -100813,6 +102822,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -102469,13 +104484,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -102598,6 +104619,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -104854,13 +106881,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -104983,6 +107016,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -105566,13 +107605,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -105695,6 +107740,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -106079,8 +108130,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -106102,6 +108165,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -106250,13 +108325,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -106402,6 +108483,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -106422,6 +108509,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -107144,8 +109237,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -107167,6 +109272,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -107315,13 +109432,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -107467,6 +109590,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -107487,6 +109616,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -108069,8 +110204,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -108092,6 +110239,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -108240,13 +110399,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -108392,6 +110557,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -108412,6 +110583,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -109746,8 +111923,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -109769,6 +111958,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -109917,13 +112118,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -110069,6 +112276,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -110089,6 +112302,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -110674,8 +112893,20 @@
             "duo_agent_platform_enabled": {
               "type": "boolean"
             },
+            "duo_workflow_file_attachments_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "duo_workflow_mcp_enabled": {
               "type": "boolean"
+            },
+            "external_agent_audit_event_content_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "foundational_agents_default_enabled": {
               "type": "boolean"
@@ -110697,6 +112928,18 @@
             },
             "prompt_injection_protection_level": {
               "type": "string"
+            },
+            "require_sandbox": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "web_search_enabled": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           "required": [
@@ -110845,13 +113088,19 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_enabled": {
           "type": [
             "null",
             "boolean"
@@ -110997,6 +113246,12 @@
             "boolean"
           ]
         },
+        "lock_duo_code_suggestions_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_duo_features_enabled": {
           "type": "boolean"
         },
@@ -111017,6 +113272,12 @@
         },
         "lock_resource_access_token_notify_inherited": {
           "type": "boolean"
+        },
+        "marked_for_deletion": {
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "marked_for_deletion_on": {
           "type": "string"
@@ -114504,6 +116765,13 @@
                 "boolean"
               ]
             },
+            "continuous_sync": {
+              "description": "Keep the project updated from GitHub after the import, read-only while GitHub is the source of truth. GitLab keeps using the personal access token for it. Only for github.com and a Premium or Ultimate group, on GitLab 19.7 and later, which answers 422 otherwise",
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "single_endpoint_notes_import": {
               "description": "Import notes (comments) using the single-endpoint strategy for large repositories",
               "type": [
@@ -116196,6 +118464,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -116959,6 +119233,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -117463,6 +119743,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -117667,13 +119953,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -119414,6 +121700,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -120282,6 +122574,12 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "merge_requests_count": {
@@ -122931,6 +125229,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -123684,6 +125988,12 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "merge_requests_count": {
@@ -131160,6 +133470,12 @@
                   "array"
                 ]
               },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_requests_count": {
                 "type": "integer"
               },
@@ -132220,6 +134536,12 @@
                   "array"
                 ]
               },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_requests_count": {
                 "type": "integer"
               },
@@ -133276,6 +135598,12 @@
                 "type": [
                   "null",
                   "array"
+                ]
+              },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
                 ]
               },
               "merge_requests_count": {
@@ -134890,6 +137218,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -135853,7 +138187,7 @@
   },
   {
     "name": "gitlab_issue_mrs_related",
-    "description": "List MRs related to this issue. Returns: related merge requests with state, author, and branches. See also: gitlab_issue_get, gitlab_issue_mrs_closing.",
+    "description": "List MRs related to this issue. Returns: related merge requests with state, author, branches, diff refs, pipelines and whether the caller can merge each. See also: gitlab_issue_get, gitlab_issue_mrs_closing.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -136040,6 +138374,9 @@
               "blocking_discussions_resolved": {
                 "type": "boolean"
               },
+              "changes_count": {
+                "type": "string"
+              },
               "closed_at": {
                 "type": "string"
               },
@@ -136093,6 +138430,29 @@
               "detailed_merge_status": {
                 "type": "string"
               },
+              "diff_refs": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_sha": {
+                    "type": "string"
+                  },
+                  "head_sha": {
+                    "type": "string"
+                  },
+                  "start_sha": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "base_sha",
+                  "head_sha",
+                  "start_sha"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
               "discussion_locked": {
                 "type": "boolean"
               },
@@ -136102,11 +138462,207 @@
               "draft": {
                 "type": "boolean"
               },
+              "first_deployed_to_production_at": {
+                "type": "string"
+              },
               "force_remove_source_branch": {
                 "type": "boolean"
               },
               "has_conflicts": {
                 "type": "boolean"
+              },
+              "head_pipeline": {
+                "additionalProperties": false,
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "before_sha": {
+                    "type": "string"
+                  },
+                  "committed_at": {
+                    "type": "string"
+                  },
+                  "coverage": {
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "detailed_status": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "details_path": {
+                        "type": "string"
+                      },
+                      "favicon": {
+                        "type": "string"
+                      },
+                      "group": {
+                        "type": "string"
+                      },
+                      "has_details": {
+                        "type": "boolean"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "illustration": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "image": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "image"
+                        ],
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "tooltip": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "icon",
+                      "text",
+                      "label",
+                      "group",
+                      "tooltip",
+                      "has_details",
+                      "details_path",
+                      "favicon"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "duration": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "finished_at": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "iid": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "queued_duration": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "sha": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "started_at": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "tag": {
+                    "type": "boolean"
+                  },
+                  "updated_at": {
+                    "type": "string"
+                  },
+                  "user": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar_url": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "integer"
+                      },
+                      "locked": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "public_email": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "web_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "username",
+                      "name",
+                      "state",
+                      "avatar_url",
+                      "web_url"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "web_url": {
+                    "type": "string"
+                  },
+                  "yaml_errors": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "iid",
+                  "project_id",
+                  "status",
+                  "source",
+                  "ref",
+                  "name",
+                  "sha",
+                  "before_sha",
+                  "tag",
+                  "archived",
+                  "yaml_errors",
+                  "coverage",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
               },
               "id": {
                 "type": "integer"
@@ -136129,10 +138685,25 @@
                   "array"
                 ]
               },
+              "latest_build_finished_at": {
+                "type": "string"
+              },
+              "latest_build_started_at": {
+                "type": "string"
+              },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_after": {
                 "type": "string"
               },
               "merge_commit_sha": {
+                "type": "string"
+              },
+              "merge_error": {
                 "type": "string"
               },
               "merge_status": {
@@ -136280,6 +138851,59 @@
                   "title",
                   "description",
                   "state",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "pipeline": {
+                "additionalProperties": false,
+                "properties": {
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "integer"
+                  },
+                  "iid": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "type": "integer"
+                  },
+                  "ref": {
+                    "type": "string"
+                  },
+                  "sha": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "updated_at": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "iid",
+                  "project_id",
+                  "status",
+                  "source",
+                  "ref",
+                  "sha",
+                  "name",
                   "web_url"
                 ],
                 "type": [
@@ -136459,6 +139083,21 @@
               },
               "upvotes": {
                 "type": "integer"
+              },
+              "user": {
+                "additionalProperties": false,
+                "properties": {
+                  "can_merge": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "can_merge"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
               },
               "user_notes_count": {
                 "type": "integer"
@@ -145787,6 +148426,15 @@
             "array"
           ]
         },
+        "summary": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "system": {
           "type": "boolean"
         },
@@ -148262,6 +150910,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -149472,6 +152126,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -150432,6 +153092,12 @@
             "array"
           ]
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_requests_count": {
           "type": "integer"
         },
@@ -150755,6 +153421,13 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "description": "The lock_version issue.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "milestone": {
@@ -151343,6 +154016,12 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "merge_requests_count": {
@@ -171402,6 +174081,12 @@
               "latest_build_started_at": {
                 "type": "string"
               },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_after": {
                 "type": "string"
               },
@@ -174700,6 +177385,10 @@
               "deployment_events": {
                 "type": "boolean"
               },
+              "filter": {
+                "additionalProperties": true,
+                "type": "object"
+              },
               "id": {
                 "type": "integer"
               },
@@ -175282,6 +177971,12 @@
                   "boolean"
                 ]
               },
+              "dismiss_vulnerability": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "group_id": {
                 "type": "integer"
               },
@@ -175402,6 +178097,12 @@
                   "boolean"
                 ]
               },
+              "read_container_registry_protection_rule": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "read_crm_contact": {
                 "type": [
                   "null",
@@ -175410,6 +178111,12 @@
               },
               "read_dependency": {
                 "description": "Allow read dependency",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_package_protection_rule": {
                 "type": [
                   "null",
                   "boolean"
@@ -175468,6 +178175,18 @@
                 ]
               },
               "update_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_severity": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_status": {
                 "type": [
                   "null",
                   "boolean"
@@ -176881,6 +179600,12 @@
                   "boolean"
                 ]
               },
+              "dismiss_vulnerability": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "group_id": {
                 "type": "integer"
               },
@@ -177001,6 +179726,12 @@
                   "boolean"
                 ]
               },
+              "read_container_registry_protection_rule": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "read_crm_contact": {
                 "type": [
                   "null",
@@ -177009,6 +179740,12 @@
               },
               "read_dependency": {
                 "description": "Allow read dependency",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_package_protection_rule": {
                 "type": [
                   "null",
                   "boolean"
@@ -177067,6 +179804,18 @@
                 ]
               },
               "update_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_severity": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_status": {
                 "type": [
                   "null",
                   "boolean"
@@ -177147,6 +179896,10 @@
               },
               "deployment_events": {
                 "type": "boolean"
+              },
+              "filter": {
+                "additionalProperties": true,
+                "type": "object"
               },
               "id": {
                 "type": "integer"
@@ -184770,6 +187523,18 @@
               "id": {
                 "type": "integer"
               },
+              "log_failed_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "log_successful_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "merge_requests_events": {
                 "type": "boolean"
               },
@@ -188188,6 +190953,12 @@
             "boolean"
           ]
         },
+        "dismiss_vulnerability": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "group_id": {
           "type": "integer"
         },
@@ -188308,6 +191079,12 @@
             "boolean"
           ]
         },
+        "read_container_registry_protection_rule": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "read_crm_contact": {
           "type": [
             "null",
@@ -188316,6 +191093,12 @@
         },
         "read_dependency": {
           "description": "Allow read dependency",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "read_package_protection_rule": {
           "type": [
             "null",
             "boolean"
@@ -188374,6 +191157,18 @@
           ]
         },
         "update_security_scan_profiles": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_severity": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "update_vulnerability_status": {
           "type": [
             "null",
             "boolean"
@@ -188612,6 +191407,12 @@
                   "boolean"
                 ]
               },
+              "dismiss_vulnerability": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "group_id": {
                 "type": "integer"
               },
@@ -188732,6 +191533,12 @@
                   "boolean"
                 ]
               },
+              "read_container_registry_protection_rule": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "read_crm_contact": {
                 "type": [
                   "null",
@@ -188740,6 +191547,12 @@
               },
               "read_dependency": {
                 "description": "Allow read dependency",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "read_package_protection_rule": {
                 "type": [
                   "null",
                   "boolean"
@@ -188798,6 +191611,18 @@
                 ]
               },
               "update_security_scan_profiles": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_severity": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "update_vulnerability_status": {
                 "type": [
                   "null",
                   "boolean"
@@ -196463,6 +199288,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -198341,6 +201172,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -199326,6 +202163,12 @@
         },
         "latest_build_started_at": {
           "type": "string"
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "merge_after": {
           "type": "string"
@@ -210370,6 +213213,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -212763,6 +215612,12 @@
             "latest_build_started_at": {
               "type": "string"
             },
+            "lock_version": {
+              "type": [
+                "null",
+                "integer"
+              ]
+            },
             "merge_after": {
               "type": "string"
             },
@@ -214083,6 +216938,12 @@
               },
               "latest_build_started_at": {
                 "type": "string"
+              },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               },
               "merge_after": {
                 "type": "string"
@@ -215424,6 +218285,12 @@
               },
               "latest_build_started_at": {
                 "type": "string"
+              },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               },
               "merge_after": {
                 "type": "string"
@@ -216780,6 +219647,12 @@
               "latest_build_started_at": {
                 "type": "string"
               },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_after": {
                 "type": "string"
               },
@@ -217875,6 +220748,12 @@
         },
         "latest_build_started_at": {
           "type": "string"
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "merge_after": {
           "type": "string"
@@ -223351,6 +226230,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -225054,6 +227939,12 @@
         "latest_build_started_at": {
           "type": "string"
         },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "merge_after": {
           "type": "string"
         },
@@ -225570,6 +228461,13 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "lock_version": {
+          "description": "The lock_version merge_request.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "merge_after": {
@@ -226174,6 +229072,12 @@
         },
         "latest_build_started_at": {
           "type": "string"
+        },
+        "lock_version": {
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "merge_after": {
           "type": "string"
@@ -235942,6 +238846,9 @@
             "array"
           ]
         },
+        "pages_primary_domain": {
+          "type": "string"
+        },
         "primary_domain": {
           "type": "string"
         },
@@ -235953,7 +238860,8 @@
         "url",
         "is_unique_domain_enabled",
         "force_https",
-        "primary_domain"
+        "primary_domain",
+        "pages_primary_domain"
       ],
       "type": "object"
     },
@@ -236034,7 +238942,7 @@
           ]
         },
         "pages_primary_domain": {
-          "description": "Primary domain for Pages. Pass an empty string to remove it. Omit the field to leave it untouched",
+          "description": "Primary domain for Pages, as the URL of one of the project's Pages domains, scheme included, such as https://docs.example.com. Pass an empty string to remove it. Omit the field to leave it untouched",
           "type": [
             "null",
             "string"
@@ -236108,6 +239016,9 @@
             "array"
           ]
         },
+        "pages_primary_domain": {
+          "type": "string"
+        },
         "primary_domain": {
           "type": "string"
         },
@@ -236119,7 +239030,8 @@
         "url",
         "is_unique_domain_enabled",
         "force_https",
-        "primary_domain"
+        "primary_domain",
+        "pages_primary_domain"
       ],
       "type": "object"
     },
@@ -236289,6 +239201,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -236553,6 +239468,9 @@
               "revoked": {
                 "type": "boolean"
               },
+              "role": {
+                "type": "string"
+              },
               "scopes": {
                 "items": {
                   "type": "string"
@@ -236813,6 +239731,9 @@
         "revoked": {
           "type": "boolean"
         },
+        "role": {
+          "type": "string"
+        },
         "scopes": {
           "items": {
             "type": "string"
@@ -236954,6 +239875,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -243671,6 +246595,17 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "page": {
+          "description": "Page number to fetch, 1-based. GitLab 19.7 and later. Leave it and per_page out to read every variable at once",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "per_page": {
+          "description": "Variables per page, at most 100. GitLab 19.7 and later. Leave it and page out to read every variable at once",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
         "pipeline_id": {
           "description": "Pipeline ID to retrieve",
           "type": "integer"
@@ -243700,6 +246635,45 @@
             "null",
             "array"
           ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "has_more": {
+              "type": "boolean"
+            },
+            "next_page": {
+              "type": "integer"
+            },
+            "next_page_token": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer"
+            },
+            "per_page": {
+              "type": "integer"
+            },
+            "prev_page": {
+              "type": "integer"
+            },
+            "total_items": {
+              "type": "integer"
+            },
+            "total_pages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "per_page",
+            "total_items",
+            "total_pages",
+            "next_page",
+            "prev_page",
+            "has_more"
+          ],
+          "type": "object"
         },
         "variables": {
           "items": {
@@ -243733,7 +246707,8 @@
         }
       },
       "required": [
-        "variables"
+        "variables",
+        "pagination"
       ],
       "type": "object"
     },
@@ -244335,6 +247310,9 @@
         "revoked": {
           "type": "boolean"
         },
+        "role": {
+          "type": "string"
+        },
         "scopes": {
           "items": {
             "type": "string"
@@ -244481,6 +247459,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -244709,6 +247690,9 @@
               },
               "revoked": {
                 "type": "boolean"
+              },
+              "role": {
+                "type": "string"
               },
               "scopes": {
                 "items": {
@@ -244940,6 +247924,9 @@
         "revoked": {
           "type": "boolean"
         },
+        "role": {
+          "type": "string"
+        },
         "scopes": {
           "items": {
             "type": "string"
@@ -245091,6 +248078,9 @@
         },
         "revoked": {
           "type": "boolean"
+        },
+        "role": {
+          "type": "string"
         },
         "scopes": {
           "items": {
@@ -248265,6 +251255,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -248469,13 +251465,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -249932,6 +252928,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -250136,13 +253138,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -251556,6 +254558,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -251760,13 +254768,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -252647,6 +255655,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -252851,13 +255865,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -254049,6 +257063,9 @@
         "enabled": {
           "type": "boolean"
         },
+        "expires_at": {
+          "type": "string"
+        },
         "next_steps": {
           "items": {
             "type": "string"
@@ -254059,6 +257076,9 @@
           ]
         },
         "project_id": {
+          "type": "string"
+        },
+        "unreachable_fallback": {
           "type": "string"
         }
       },
@@ -254147,6 +257167,136 @@
       "required": [
         "outcome",
         "reason"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "gitlab_project_dependency_firewall_evaluate_cache",
+    "description": "Evaluate up to 1000 package coordinates against a project's Dependency Firewall policies (Premium, experimental). Returns: the strictest outcome, how many packages were evaluated and each one a policy warned about or blocked. See also: gitlab_project_dependency_firewall_evaluate.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "packages": {
+          "description": "The packages found in the restored cache, 1 to 1000 distinct ones",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "ecosystem": {
+                "description": "Package ecosystem: cargo, composer, conan, gem, golang, maven, npm, nuget, pub, pypi, or swift",
+                "enum": [
+                  "cargo",
+                  "composer",
+                  "conan",
+                  "gem",
+                  "golang",
+                  "maven",
+                  "npm",
+                  "nuget",
+                  "pub",
+                  "pypi",
+                  "swift"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "Package name, maximum 255 characters. For maven use the groupId:artifactId form",
+                "type": "string"
+              },
+              "version": {
+                "description": "Package version, maximum 255 characters",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ecosystem",
+              "name",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "project_id": {
+          "description": "Project ID or URL-encoded path",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "packages",
+        "project_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluated": {
+          "type": "integer"
+        },
+        "findings": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "ecosystem": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ecosystem",
+              "name",
+              "version",
+              "outcome",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "evaluated",
+        "findings"
       ],
       "type": "object"
     },
@@ -254880,6 +258030,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -255084,13 +258240,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -255987,6 +259143,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -256191,13 +259353,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -257442,6 +260604,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "merge_requests_events": {
           "type": "boolean"
         },
@@ -258093,6 +261267,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "merge_requests_events": {
           "type": "boolean"
         },
@@ -258546,6 +261732,18 @@
         "job_events": {
           "type": "boolean"
         },
+        "log_failed_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "merge_requests_events": {
           "type": "boolean"
         },
@@ -258776,6 +261974,18 @@
               },
               "job_events": {
                 "type": "boolean"
+              },
+              "log_failed_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "log_successful_deliveries": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "merge_requests_events": {
                 "type": "boolean"
@@ -261060,6 +264270,12 @@
                   "object"
                 ]
               },
+              "ai_governance_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "allow_merge_on_skipped_pipeline": {
                 "type": "boolean"
               },
@@ -261264,13 +264480,13 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
                 "type": [
                   "null",
                   "boolean"
@@ -262571,6 +265787,12 @@
                   "object"
                 ]
               },
+              "ai_governance_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "allow_merge_on_skipped_pipeline": {
                 "type": "boolean"
               },
@@ -262775,13 +265997,13 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
                 "type": [
                   "null",
                   "boolean"
@@ -264574,6 +267796,12 @@
                   "object"
                 ]
               },
+              "ai_governance_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "allow_merge_on_skipped_pipeline": {
                 "type": "boolean"
               },
@@ -264778,13 +268006,13 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
                 "type": [
                   "null",
                   "boolean"
@@ -266133,6 +269361,12 @@
                   "object"
                 ]
               },
+              "ai_governance_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "allow_merge_on_skipped_pipeline": {
                 "type": "boolean"
               },
@@ -266337,13 +269571,13 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
                 "type": [
                   "null",
                   "boolean"
@@ -267692,6 +270926,12 @@
                   "object"
                 ]
               },
+              "ai_governance_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "allow_merge_on_skipped_pipeline": {
                 "type": "boolean"
               },
@@ -267896,13 +271136,13 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
                 "type": [
                   "null",
                   "boolean"
@@ -269382,6 +272622,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -269487,6 +272733,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -269494,6 +272746,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -269548,6 +272806,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -270002,6 +273272,12 @@
                       "boolean"
                     ]
                   },
+                  "dismiss_vulnerability": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -270107,6 +273383,12 @@
                       "boolean"
                     ]
                   },
+                  "read_container_registry_protection_rule": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "read_crm_contact": {
                     "type": [
                       "null",
@@ -270114,6 +273396,12 @@
                     ]
                   },
                   "read_dependency": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "read_package_protection_rule": {
                     "type": [
                       "null",
                       "boolean"
@@ -270168,6 +273456,18 @@
                     ]
                   },
                   "update_security_scan_profiles": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_severity": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_status": {
                     "type": [
                       "null",
                       "boolean"
@@ -270612,6 +273912,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -270717,6 +274023,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -270724,6 +274036,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -270778,6 +274096,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -271143,6 +274473,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -271248,6 +274584,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -271255,6 +274597,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -271309,6 +274657,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -271674,6 +275034,12 @@
                 "boolean"
               ]
             },
+            "dismiss_vulnerability": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "group_id": {
               "type": "integer"
             },
@@ -271779,6 +275145,12 @@
                 "boolean"
               ]
             },
+            "read_container_registry_protection_rule": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "read_crm_contact": {
               "type": [
                 "null",
@@ -271786,6 +275158,12 @@
               ]
             },
             "read_dependency": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "read_package_protection_rule": {
               "type": [
                 "null",
                 "boolean"
@@ -271840,6 +275218,18 @@
               ]
             },
             "update_security_scan_profiles": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_severity": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "update_vulnerability_status": {
               "type": [
                 "null",
                 "boolean"
@@ -272297,6 +275687,12 @@
                       "boolean"
                     ]
                   },
+                  "dismiss_vulnerability": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -272402,6 +275798,12 @@
                       "boolean"
                     ]
                   },
+                  "read_container_registry_protection_rule": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "read_crm_contact": {
                     "type": [
                       "null",
@@ -272409,6 +275811,12 @@
                     ]
                   },
                   "read_dependency": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "read_package_protection_rule": {
                     "type": [
                       "null",
                       "boolean"
@@ -272463,6 +275871,18 @@
                     ]
                   },
                   "update_security_scan_profiles": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_severity": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "update_vulnerability_status": {
                     "type": [
                       "null",
                       "boolean"
@@ -273392,6 +276812,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -273596,13 +277022,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -277036,6 +280462,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -277240,13 +280672,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -278234,6 +281666,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -278438,13 +281876,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -279459,6 +282897,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -279663,13 +283107,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -280545,6 +283989,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -280749,13 +284199,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -282411,6 +285861,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -282615,13 +286071,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -283588,6 +287044,12 @@
             "object"
           ]
         },
+        "ai_governance_enabled": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "allow_merge_on_skipped_pipeline": {
           "type": "boolean"
         },
@@ -283792,13 +287254,13 @@
             "boolean"
           ]
         },
-        "duo_code_review_default_depth": {
+        "duo_code_review_default_level": {
           "type": [
             "null",
             "string"
           ]
         },
-        "duo_code_review_depth_allowed": {
+        "duo_code_review_level_allowed": {
           "type": [
             "null",
             "boolean"
@@ -304883,6 +308345,12 @@
               "latest_build_started_at": {
                 "type": "string"
               },
+              "lock_version": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
               "merge_after": {
                 "type": "string"
               },
@@ -307268,7 +310736,7 @@
       "properties": {
         "config": {
           "additionalProperties": true,
-          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body)",
+          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/group_integrations.md (sent verbatim as the request body). For example workday expects people_report_url, workforce_units_report_url and token_url, all three https, with client_id, client_secret and refresh_token. From GitLab 19.7 telegram also takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables",
           "properties": {},
           "type": "object"
         },
@@ -307284,7 +310752,7 @@
           ]
         },
         "slug": {
-          "description": "Integration slug to configure (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list and each integration's config fields",
+          "description": "Integration slug to configure (e.g. slack, jira, harbor). A group also takes workday, which a project does not: on a top-level group of GitLab.com with Ultimate, from GitLab 19.7, while the workday_integration feature flag is on. See doc/api/group_integrations.md for the supported list and each integration's config fields",
           "type": "string"
         }
       },
@@ -307324,6 +310792,10 @@
             },
             "deployment_events": {
               "type": "boolean"
+            },
+            "filter": {
+              "additionalProperties": true,
+              "type": "object"
             },
             "id": {
               "type": "integer"
@@ -307426,7 +310898,7 @@
       "properties": {
         "config": {
           "additionalProperties": true,
-          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password",
+          "description": "Integration configuration parameters as documented for the chosen slug in doc/api/integrations.md (sent verbatim as the request body). For example slack expects webhook. Harbor expects url, project_name, username, password. Jenkins expects jenkins_url, project_name, username, password. From GitLab 19.7 a chat integration also takes filter, the rules that narrow which events it posts about, telegram takes disable_link_previews, and datadog takes datadog_exclude_pipeline_variables",
           "properties": {},
           "type": "object"
         },
@@ -307482,6 +310954,10 @@
             },
             "deployment_events": {
               "type": "boolean"
+            },
+            "filter": {
+              "additionalProperties": true,
+              "type": "object"
             },
             "id": {
               "type": "integer"
@@ -307805,6 +311281,10 @@
             },
             "deployment_events": {
               "type": "boolean"
+            },
+            "filter": {
+              "additionalProperties": true,
+              "type": "object"
             },
             "id": {
               "type": "integer"
@@ -313549,13 +317029,19 @@
                   "boolean"
                 ]
               },
-              "duo_code_review_default_depth": {
+              "duo_code_review_default_level": {
                 "type": [
                   "null",
                   "string"
                 ]
               },
-              "duo_code_review_depth_allowed": {
+              "duo_code_review_level_allowed": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -313678,6 +317164,12 @@
                 "type": "boolean"
               },
               "lock_built_in_project_templates_enabled": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "lock_duo_code_suggestions_enabled": {
                 "type": [
                   "null",
                   "boolean"
@@ -316059,7 +319551,7 @@
   },
   {
     "name": "gitlab_token_exchange",
-    "description": "Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: gitlab_personal_access_token_self_associations.",
+    "description": "Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type, granted lifetime in seconds and, for an audience bound to a resource, the granted scope. See also: gitlab_personal_access_token_self_associations.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -316074,8 +319566,16 @@
           "type": "integer"
         },
         "organization_id": {
-          "description": "ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one",
+          "description": "ID of the organization to mint the token for. Needed for Artifact Central (audience gitlab-artifact-registry) when the caller belongs to more than one",
           "type": "integer"
+        },
+        "resource": {
+          "description": "Global ID of the resource the token grants access to, such as gid://gitlab/Project/1. The gitlab-gitregister audience also takes the full path of the project. Required for the gitlab-repositories and gitlab-gitregister audiences and ignored for the others. GitLab 19.7 and later",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Actions to grant on the resource, separated by a space: read, write or both (default read). Read only for the gitlab-repositories and gitlab-gitregister audiences. GitLab 19.7 and later",
+          "type": "string"
         }
       },
       "required": [
@@ -316103,6 +319603,9 @@
             "null",
             "array"
           ]
+        },
+        "scope": {
+          "type": "string"
         },
         "token": {
           "type": "string"
@@ -320033,6 +323536,13 @@
             "integer"
           ]
         },
+        "lock_version": {
+          "description": "The lock_version issue.work_item_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "milestone_id": {
           "description": "Global ID of the milestone. Pass 0 to remove the work item from its milestone. Omit the field to leave it untouched",
           "type": [
@@ -320073,7 +323583,7 @@
           "type": "string"
         },
         "status": {
-          "description": "Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE",
+          "description": "Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace",
           "enum": [
             "TODO",
             "IN_PROGRESS",
@@ -320081,6 +323591,10 @@
             "WONT_DO",
             "DUPLICATE"
           ],
+          "type": "string"
+        },
+        "status_name": {
+          "description": "Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later",
           "type": "string"
         },
         "title": {
@@ -320894,7 +324408,7 @@
   },
   {
     "name": "gitlab_user_application_create",
-    "description": "Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: gitlab_user_application_list, gitlab_user_application_update.",
+    "description": "Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL, scopes and, when declared, its granular scopes and any warning about them. See also: gitlab_user_application_list, gitlab_user_application_update.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -320903,6 +324417,64 @@
           "type": [
             "null",
             "boolean"
+          ]
+        },
+        "granular_scopes": {
+          "description": "Fine-grained permissions to declare on the application. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "access": {
+                "description": "Resources the scope reaches: personal_projects (the user's own projects), all_memberships (every project and group the user is a member of), selected_memberships (the projects and groups named in project_ids and group_ids), user (the user's own profile, tokens and namespaces) or instance",
+                "enum": [
+                  "personal_projects",
+                  "all_memberships",
+                  "selected_memberships",
+                  "user",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              "group_ids": {
+                "description": "IDs of the groups the scope reaches, and everything below each, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "permissions": {
+                "description": "Assignable permissions the scope grants, by GitLab's assignable name for each (read_project, create_merge_request, read_user), not the raw permissions an assignable one bundles",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "project_ids": {
+                "description": "IDs of the projects the scope reaches, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "access",
+              "permissions"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "name": {
@@ -321381,6 +324953,64 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "granular_scopes": {
+          "description": "Fine-grained permissions of the application, replacing the set it had. An empty array removes them, and leaving it out keeps them. A change of the set revokes each authorization of the application and the tokens issued with it. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "access": {
+                "description": "Resources the scope reaches: personal_projects (the user's own projects), all_memberships (every project and group the user is a member of), selected_memberships (the projects and groups named in project_ids and group_ids), user (the user's own profile, tokens and namespaces) or instance",
+                "enum": [
+                  "personal_projects",
+                  "all_memberships",
+                  "selected_memberships",
+                  "user",
+                  "instance"
+                ],
+                "type": "string"
+              },
+              "group_ids": {
+                "description": "IDs of the groups the scope reaches, and everything below each, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "permissions": {
+                "description": "Assignable permissions the scope grants, by GitLab's assignable name for each (read_project, create_merge_request, read_user), not the raw permissions an assignable one bundles",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "project_ids": {
+                "description": "IDs of the projects the scope reaches, with access selected_memberships only",
+                "items": {
+                  "type": "integer"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "access",
+              "permissions"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "id": {
           "description": "ID of the application, which differs from its application_id (the OAuth client ID)",
           "type": "integer"
@@ -323086,7 +326716,7 @@
   },
   {
     "name": "gitlab_user_push_subscription_register",
-    "description": "Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.",
+    "description": "Register a mobile device for push notifications. Returns: the subscription's ID, its creation time and whether GitLab holds a content key for the device. See also: gitlab_user_push_subscription_unregister, gitlab_user_preferences_update.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -323105,6 +326735,11 @@
         "bundle_id": {
           "description": "The application bundle identifier",
           "type": "string"
+        },
+        "content_key": {
+          "description": "A base64-encoded 32-byte key the device generated. With it GitLab sends the notification content encrypted with AES-256-GCM and a generic alert. Send it only when the answer reports content_key as missing. GitLab 19.7 and later",
+          "type": "string",
+          "writeOnly": true
         },
         "device_name": {
           "description": "A human-readable device name",
@@ -323144,6 +326779,9 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "content_key": {
+          "type": "string"
+        },
         "created_at": {
           "type": "string"
         },

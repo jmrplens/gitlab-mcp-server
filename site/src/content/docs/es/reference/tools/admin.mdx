@@ -28,19 +28,19 @@ Algunas funciones de nivel de proyecto también son acciones de este grupo: los 
 
 ## Disponibilidad
 
-Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 183:
+Cuántas de estas acciones sirve una instancia en cada nivel, de un total de 186:
 
-- **Free**: 137
-- **Premium**: 179
-- **Ultimate**: 183
+- **Free**: 139
+- **Premium**: 182
+- **Ultimate**: 186
 
 Solo se lista para un token que tenga `admin_mode`: el servidor quita el grupo de todas las superficies a un token cuyos ámbitos conoce y que no lo tiene.
 
-Acciones de solo lectura: 74 de 183, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 74 de las 183.
+Acciones de solo lectura: 75 de 186, las que conserva un despliegue en modo de solo lectura. A un token con `read_api` y sin `api` se le sirven 75 de las 186.
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
 | Acción                                                                                         | Nivel    | Individual                                            |
 | ---------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------- |
@@ -131,6 +131,7 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`admin.import_cancel_github`](#adminimport_cancel_github)                                     | Free     | `gitlab_cancel_github_import`                         |
 | [`admin.import_gists`](#adminimport_gists)                                                     | Free     | `gitlab_import_github_gists`                          |
 | [`admin.import_github`](#adminimport_github)                                                   | Free     | `gitlab_import_from_github`                           |
+| [`admin.import_restore_github_updates`](#adminimport_restore_github_updates)                   | Premium  | `gitlab_admin_import_restore_github_updates`          |
 | [`admin.knowledge_graph_namespace_disable`](#adminknowledge_graph_namespace_disable)           | Premium  | `gitlab_admin_knowledge_graph_namespace_disable`      |
 | [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable)             | Premium  | `gitlab_admin_knowledge_graph_namespace_enable`       |
 | [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list)                 | Premium  | `gitlab_admin_knowledge_graph_namespace_list`         |
@@ -151,10 +152,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 | [`admin.namespace_subscription_get`](#adminnamespace_subscription_get)                         | Premium  | `gitlab_admin_namespace_subscription_get`             |
 | [`admin.namespace_subscription_update`](#adminnamespace_subscription_update)                   | Premium  | `gitlab_admin_namespace_subscription_update`          |
 | [`admin.namespace_update`](#adminnamespace_update)                                             | Premium  | `gitlab_admin_namespace_update`                       |
+| [`admin.offline_export_cancel`](#adminoffline_export_cancel)                                   | Free     | `gitlab_admin_offline_export_cancel`                  |
 | [`admin.offline_export_create`](#adminoffline_export_create)                                   | Free     | `gitlab_admin_offline_export_create`                  |
 | [`admin.offline_export_get`](#adminoffline_export_get)                                         | Free     | `gitlab_admin_offline_export_get`                     |
 | [`admin.offline_export_list`](#adminoffline_export_list)                                       | Free     | `gitlab_admin_offline_export_list`                    |
 | [`admin.offline_import_create`](#adminoffline_import_create)                                   | Free     | `gitlab_admin_offline_import_create`                  |
+| [`admin.offline_import_list`](#adminoffline_import_list)                                       | Free     | `gitlab_admin_offline_import_list`                    |
 | [`admin.organization_restore`](#adminorganization_restore)                                     | Free     | `gitlab_admin_organization_restore`                   |
 | [`admin.organization_transfer_users`](#adminorganization_transfer_users)                       | Free     | `gitlab_admin_organization_transfer_users`            |
 | [`admin.plan_limits_change`](#adminplan_limits_change)                                         | Free     | `gitlab_change_plan_limits`                           |
@@ -239,12 +242,13 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Active Context Collection: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro           | Tipo             | Requerido | Descripción                                                                       |
-| ------------------- | ---------------- | --------- | --------------------------------------------------------------------------------- |
-| `collection_id`     | `string/integer` | sí        | Name or numeric ID of the collection                                              |
-| `connection_id`     | `integer`        | no        | ID of the connection the collection belongs to. Defaults to the active connection |
-| `queue_shard_count` | `integer`        | no        | Number of queue shards the collection's items are spread over                     |
-| `queue_shard_limit` | `integer`        | no        | Most queued items processed from each queue shard at a time                       |
+| Parámetro                 | Tipo             | Requerido | Descripción                                                                                                                             |
+| ------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `collection_id`           | `string/integer` | sí        | Name or numeric ID of the collection                                                                                                    |
+| `connection_id`           | `integer`        | no        | ID of the connection the collection belongs to. Defaults to the active connection                                                       |
+| `queue_shard_count`       | `integer`        | no        | Number of shards of the code and code backfill queues the collection's items are spread over. Not together with retry_queue_shard_count |
+| `queue_shard_limit`       | `integer`        | no        | Most queued items processed from each shard of the code queues at a time                                                                |
+| `retry_queue_shard_count` | `integer`        | no        | Number of shards of the code retry queue. Not together with queue_shard_count. Needs GitLab 19.7 or later                               |
 
 ### `admin.active_context_connection_activate`
 
@@ -313,9 +317,10 @@ Sin parámetros.
 - **Token de grano fino**: Active Context Dead Queue: Replay en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro | Tipo     | Requerido | Descripción                                                                                                        |
-| --------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
-| `queue`   | `string` | sí        | Name of the queue the dead items are replayed into, such as retry_queue, second_retry_queue, code or code_backfill |
+| Parámetro      | Tipo                                                 | Requerido | Descripción                                                                                                               |
+| -------------- | ---------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `source_queue` | `string` (`dead_queue`, `retry_queue`, `code_retry`) | sí        | Queue the items are taken from: dead_queue, retry_queue or code_retry                                                     |
+| `target_queue` | `string`                                             | sí        | Name of the queue the items are replayed into, such as retry_queue, code_retry, second_retry_queue, code or code_backfill |
 
 ### `admin.active_context_namespace_update`
 
@@ -1332,7 +1337,7 @@ Sin parámetros.
 
 ### `admin.elasticsearch_namespace_rollback`
 
-> Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job. See also: [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout).
+> Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: [`admin.elasticsearch_namespace_rollout`](#adminelasticsearch_namespace_rollout).
 
 - **Meta-herramienta**: `gitlab_admin`, acción `elasticsearch_namespace_rollback`
 - **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollback`
@@ -1348,7 +1353,7 @@ Sin parámetros.
 
 ### `admin.elasticsearch_namespace_rollout`
 
-> Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job. See also: [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback).
+> Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: [`admin.elasticsearch_namespace_rollback`](#adminelasticsearch_namespace_rollback).
 
 - **Meta-herramienta**: `gitlab_admin`, acción `elasticsearch_namespace_rollout`
 - **Herramienta individual**: `gitlab_admin_elasticsearch_namespace_rollout`
@@ -1693,6 +1698,22 @@ Sin parámetros.
 | `optional_stages`       | `object`                               | no        | Optional import stages to enable (each defaults to disabled when omitted)                                |
 | `timeout_strategy`      | `string` (`optimistic`, `pessimistic`) | no        | Timeout strategy (optimistic or pessimistic)                                                             |
 
+### `admin.import_restore_github_updates`
+
+> Restore a project's GitHub updates with a new token (Premium). Returns: which side owns the repository, whether the project is read-only and how current each type of data is. See also: [`admin.import_github`](#adminimport_github), [`project.get`](/gitlab-mcp-server/es/reference/tools/project/#projectget).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `import_restore_github_updates`
+- **Herramienta individual**: `gitlab_admin_import_restore_github_updates`
+- **Nivel**: Premium
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: GitHub Updates: Restore en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro               | Tipo             | Requerido | Descripción                                                                                                                                               |
+| ----------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal_access_token` | `string`         | sí        | New GitHub personal access token, which GitLab stores in place of the old one. Treat as secret: do not log or store it, and redact it in telemetry/errors |
+| `project_id`            | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                            |
+
 ### `admin.knowledge_graph_namespace_disable`
 
 > Disable the Knowledge Graph for a namespace. Requires confirmation. Returns: a confirmation that it was disabled. See also: [`admin.knowledge_graph_namespace_enable`](#adminknowledge_graph_namespace_enable), [`admin.knowledge_graph_namespace_list`](#adminknowledge_graph_namespace_list).
@@ -1856,7 +1877,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_create`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add-on Purchase: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                    |
@@ -1877,7 +1898,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_get`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add-on Purchase: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                    |
@@ -1893,7 +1914,7 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_admin_namespace_add_on_purchase_update`
 - **Nivel**: Premium
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Add On Purchase: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Add-on Purchase: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo             | Requerido | Descripción                                                                    |
@@ -2023,6 +2044,21 @@ Sin parámetros.
 | `gitlab_subscription_attributes`       | `object`         | no        | The namespace's subscription, changed with its plan settings |
 | `shared_runners_minutes_limit`         | `integer`        | no        | Compute minutes quota of the namespace                       |
 
+### `admin.offline_export_cancel`
+
+> Cancel an offline transfer export. Returns: the export with its status after the call. See also: [`admin.offline_export_get`](#adminoffline_export_get), [`admin.offline_export_list`](#adminoffline_export_list).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_export_cancel`
+- **Herramienta individual**: `gitlab_admin_offline_export_cancel`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Offline Export: Cancel en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: escribe, idempotente
+
+| Parámetro | Tipo      | Requerido | Descripción                                                       |
+| --------- | --------- | --------- | ----------------------------------------------------------------- |
+| `id`      | `integer` | sí        | ID of the offline transfer export, from admin.offline_export_list |
+
 ### `admin.offline_export_create`
 
 > Start an offline transfer export. Requires confirmation. Returns: the export with id, status, bucket and export prefix. See also: [`admin.offline_export_get`](#adminoffline_export_get), [`admin.offline_import_create`](#adminoffline_import_create).
@@ -2075,7 +2111,7 @@ Sin parámetros.
 | `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `sort`     | `string` (`asc`, `desc`) | no        | Order of the exports by creation date: desc (the default) or asc                                                      |
-| `status`   | `string`                 | no        | Return only the exports in this status: created, started, finished or failed                                          |
+| `status`   | `string`                 | no        | Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled             |
 
 ### `admin.offline_import_create`
 
@@ -2099,6 +2135,24 @@ Sin parámetros.
 | `gcs_hmac_configuration`      | `object`   | no        | Google Cloud Storage HMAC credentials. Pass exactly one of the five configurations                                                         |
 | `import_all`                  | `object`   | no        | Import every top-level group of the export. Pass this or entities                                                                          |
 | `s3_compatible_configuration` | `object`   | no        | MinIO or other S3-compatible credentials. Pass exactly one of the five configurations                                                      |
+
+### `admin.offline_import_list`
+
+> List offline transfer imports. Returns: the imports with id, status, bucket, export prefix and failures, with pagination. See also: [`admin.offline_import_create`](#adminoffline_import_create), [`admin.bulk_import_get`](#adminbulk_import_get).
+
+- **Meta-herramienta**: `gitlab_admin`, acción `offline_import_list`
+- **Herramienta individual**: `gitlab_admin_offline_import_list`
+- **Nivel**: Free
+- **Token clásico u OAuth**: `read_api` (o `api`); este servidor solo lista el grupo a un token que lleve además `admin_mode`
+- **Token de grano fino**: Import: Read en usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Comportamiento**: solo lectura, idempotente
+
+| Parámetro  | Tipo                     | Requerido | Descripción                                                                                                           |
+| ---------- | ------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `integer`                | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page` | `integer`                | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `sort`     | `string` (`asc`, `desc`) | no        | Order of the imports by creation date: desc (the default) or asc                                                      |
+| `status`   | `string`                 | no        | Return only the imports in this status: created, started, finished, timeout, failed or canceled                       |
 
 ### `admin.organization_restore`
 

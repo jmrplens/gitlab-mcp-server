@@ -90,6 +90,7 @@ func TestMergeRequestRelations_ClosedIssuesAndReviewers(t *testing.T) {
 		params := f.params()
 		issue := fixture.NewIssue(e, project, "closed by the merge request")
 
+		f.awaitPrepared(e, s)
 		description := fmt.Sprintf("Closes #%d", issue.IID)
 		described := harness.Do[mergerequests.Output](s, actionMergeRequestUpdate,
 			withParams(params, map[string]any{"description": description}))

@@ -28,118 +28,123 @@ Project and group access tokens, deploy tokens and deploy keys are on [Access to
 
 ## Availability
 
-Every tier serves the whole group, on self-managed instances and on GitLab.com alike.
+How many of these actions an instance serves at each tier, out of a total of 103:
 
-Read-only actions: 48 of 102, the ones a deployment in read-only mode keeps. A token with `read_api` and not `api` is served 48 of the 102.
+- **Free**: 102 on a self-managed instance, 103 on GitLab.com
+- **Premium**: 102 on a self-managed instance, 103 on GitLab.com
+- **Ultimate**: 102 on a self-managed instance, 103 on GitLab.com
+
+Read-only actions, the ones a deployment in read-only mode keeps: 48 of the 102 a self-managed instance serves, and 48 of the 103 GitLab.com serves. A token with `read_api` and not `api` is served 48 of the 102 on a self-managed instance, and 48 of the 103 on GitLab.com.
 
 ## Actions
 
-The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.6.1 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
+The description of each action, and of each of its parameters, is the text the server serves for it on the default surface, quoted as served. The token lines say what GitLab 19.7.0 requires of a token for the requests each action sends; on an instance with Admin Mode turned on, an action only an administrator may run also needs `admin_mode`. A destructive action runs only once confirmed, unless `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips that step: the dynamic surface needs `confirm: true` on `gitlab_execute_action`, and the other two take a `confirm` parameter or the client's prompt ([Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions)). A parameter followed by a tier in parentheses is served only from that tier on.
 
-| Action                                                                   | Individual                                 |
-| ------------------------------------------------------------------------ | ------------------------------------------ |
-| [`user.activate`](#useractivate)                                         | `gitlab_activate_user`                     |
-| [`user.activities`](#useractivities)                                     | `gitlab_get_user_activities`               |
-| [`user.add_email`](#useradd_email)                                       | `gitlab_add_email`                         |
-| [`user.add_email_for_user`](#useradd_email_for_user)                     | `gitlab_add_email_for_user`                |
-| [`user.add_gpg_key`](#useradd_gpg_key)                                   | `gitlab_add_gpg_key`                       |
-| [`user.add_gpg_key_for_user`](#useradd_gpg_key_for_user)                 | `gitlab_add_gpg_key_for_user`              |
-| [`user.add_ssh_key`](#useradd_ssh_key)                                   | `gitlab_add_ssh_key`                       |
-| [`user.add_ssh_key_for_user`](#useradd_ssh_key_for_user)                 | `gitlab_add_ssh_key_for_user`              |
-| [`user.application_create`](#userapplication_create)                     | `gitlab_user_application_create`           |
-| [`user.application_delete`](#userapplication_delete)                     | `gitlab_user_application_delete`           |
-| [`user.application_get`](#userapplication_get)                           | `gitlab_user_application_get`              |
-| [`user.application_list`](#userapplication_list)                         | `gitlab_user_application_list`             |
-| [`user.application_update`](#userapplication_update)                     | `gitlab_user_application_update`           |
-| [`user.approve`](#userapprove)                                           | `gitlab_approve_user`                      |
-| [`user.associations_count`](#userassociations_count)                     | `gitlab_get_user_associations_count`       |
-| [`user.avatar_get`](#useravatar_get)                                     | `gitlab_get_avatar`                        |
-| [`user.ban`](#userban)                                                   | `gitlab_ban_user`                          |
-| [`user.block`](#userblock)                                               | `gitlab_block_user`                        |
-| [`user.contribution_events`](#usercontribution_events)                   | `gitlab_list_user_contribution_events`     |
-| [`user.counts`](#usercounts)                                             | `gitlab_user_counts`                       |
-| [`user.create`](#usercreate)                                             | `gitlab_create_user`                       |
-| [`user.create_current_user_pat`](#usercreate_current_user_pat)           | `gitlab_create_current_user_pat`           |
-| [`user.create_impersonation_token`](#usercreate_impersonation_token)     | `gitlab_create_impersonation_token`        |
-| [`user.create_personal_access_token`](#usercreate_personal_access_token) | `gitlab_create_personal_access_token`      |
-| [`user.create_runner`](#usercreate_runner)                               | `gitlab_create_user_runner`                |
-| [`user.create_service_account`](#usercreate_service_account)             | `gitlab_create_service_account`            |
-| [`user.current`](#usercurrent)                                           | `gitlab_user_current`                      |
-| [`user.current_user_status`](#usercurrent_user_status)                   | `gitlab_current_user_status`               |
-| [`user.deactivate`](#userdeactivate)                                     | `gitlab_deactivate_user`                   |
-| [`user.delete`](#userdelete)                                             | `gitlab_delete_user`                       |
-| [`user.delete_email`](#userdelete_email)                                 | `gitlab_delete_email`                      |
-| [`user.delete_email_for_user`](#userdelete_email_for_user)               | `gitlab_delete_email_for_user`             |
-| [`user.delete_gpg_key`](#userdelete_gpg_key)                             | `gitlab_delete_gpg_key`                    |
-| [`user.delete_gpg_key_for_user`](#userdelete_gpg_key_for_user)           | `gitlab_delete_gpg_key_for_user`           |
-| [`user.delete_identity`](#userdelete_identity)                           | `gitlab_delete_user_identity`              |
-| [`user.delete_ssh_key`](#userdelete_ssh_key)                             | `gitlab_delete_ssh_key`                    |
-| [`user.delete_ssh_key_for_user`](#userdelete_ssh_key_for_user)           | `gitlab_delete_ssh_key_for_user`           |
-| [`user.disable_two_factor`](#userdisable_two_factor)                     | `gitlab_disable_two_factor`                |
-| [`user.emails`](#useremails)                                             | `gitlab_list_emails`                       |
-| [`user.emails_for_user`](#useremails_for_user)                           | `gitlab_list_emails_for_user`              |
-| [`user.event_list_contributions`](#userevent_list_contributions)         | `gitlab_user_contribution_event_list`      |
-| [`user.event_list_project`](#userevent_list_project)                     | `gitlab_project_event_list`                |
-| [`user.follow`](#userfollow)                                             | `gitlab_user_follow`                       |
-| [`user.followers`](#userfollowers)                                       | `gitlab_user_followers`                    |
-| [`user.following`](#userfollowing)                                       | `gitlab_user_following`                    |
-| [`user.get`](#userget)                                                   | `gitlab_get_user`                          |
-| [`user.get_email`](#userget_email)                                       | `gitlab_get_email`                         |
-| [`user.get_gpg_key`](#userget_gpg_key)                                   | `gitlab_get_gpg_key`                       |
-| [`user.get_gpg_key_for_user`](#userget_gpg_key_for_user)                 | `gitlab_get_gpg_key_for_user`              |
-| [`user.get_impersonation_token`](#userget_impersonation_token)           | `gitlab_get_impersonation_token`           |
-| [`user.get_ssh_key`](#userget_ssh_key)                                   | `gitlab_get_ssh_key`                       |
-| [`user.get_ssh_key_for_user`](#userget_ssh_key_for_user)                 | `gitlab_get_ssh_key_for_user`              |
-| [`user.get_status`](#userget_status)                                     | `gitlab_get_user_status`                   |
-| [`user.gpg_keys`](#usergpg_keys)                                         | `gitlab_list_gpg_keys`                     |
-| [`user.gpg_keys_for_user`](#usergpg_keys_for_user)                       | `gitlab_list_gpg_keys_for_user`            |
-| [`user.key_get_by_fingerprint`](#userkey_get_by_fingerprint)             | `gitlab_get_key_by_fingerprint`            |
-| [`user.key_get_with_user`](#userkey_get_with_user)                       | `gitlab_get_key_with_user`                 |
-| [`user.list`](#userlist)                                                 | `gitlab_list_users`                        |
-| [`user.list_impersonation_tokens`](#userlist_impersonation_tokens)       | `gitlab_list_impersonation_tokens`         |
-| [`user.list_service_accounts`](#userlist_service_accounts)               | `gitlab_list_service_accounts`             |
-| [`user.me`](#userme)                                                     | `gitlab_user_current`                      |
-| [`user.memberships`](#usermemberships)                                   | `gitlab_get_user_memberships`              |
-| [`user.modify`](#usermodify)                                             | `gitlab_modify_user`                       |
-| [`user.namespace_exists`](#usernamespace_exists)                         | `gitlab_namespace_exists`                  |
-| [`user.namespace_get`](#usernamespace_get)                               | `gitlab_namespace_get`                     |
-| [`user.namespace_list`](#usernamespace_list)                             | `gitlab_namespace_list`                    |
-| [`user.namespace_search`](#usernamespace_search)                         | `gitlab_namespace_search`                  |
-| [`user.notification_global_get`](#usernotification_global_get)           | `gitlab_notification_global_get`           |
-| [`user.notification_global_update`](#usernotification_global_update)     | `gitlab_notification_global_update`        |
-| [`user.notification_group_get`](#usernotification_group_get)             | `gitlab_notification_group_get`            |
-| [`user.notification_group_update`](#usernotification_group_update)       | `gitlab_notification_group_update`         |
-| [`user.notification_project_get`](#usernotification_project_get)         | `gitlab_notification_project_get`          |
-| [`user.notification_project_update`](#usernotification_project_update)   | `gitlab_notification_project_update`       |
-| [`user.preferences_get`](#userpreferences_get)                           | `gitlab_user_preferences_get`              |
-| [`user.preferences_update`](#userpreferences_update)                     | `gitlab_user_preferences_update`           |
-| [`user.push_subscription_register`](#userpush_subscription_register)     | `gitlab_user_push_subscription_register`   |
-| [`user.push_subscription_unregister`](#userpush_subscription_unregister) | `gitlab_user_push_subscription_unregister` |
-| [`user.reject`](#userreject)                                             | `gitlab_reject_user`                       |
-| [`user.revoke_gpg_key`](#userrevoke_gpg_key)                             | `gitlab_user_revoke_gpg_key`               |
-| [`user.revoke_gpg_key_for_user`](#userrevoke_gpg_key_for_user)           | `gitlab_user_revoke_gpg_key_for_user`      |
-| [`user.revoke_impersonation_token`](#userrevoke_impersonation_token)     | `gitlab_revoke_impersonation_token`        |
-| [`user.set_status`](#userset_status)                                     | `gitlab_set_user_status`                   |
-| [`user.ssh_keys`](#userssh_keys)                                         | `gitlab_list_ssh_keys`                     |
-| [`user.ssh_keys_for_user`](#userssh_keys_for_user)                       | `gitlab_list_ssh_keys_for_user`            |
-| [`user.support_pin_create`](#usersupport_pin_create)                     | `gitlab_user_support_pin_create`           |
-| [`user.support_pin_get`](#usersupport_pin_get)                           | `gitlab_user_support_pin_get`              |
-| [`user.support_pin_get_for_user`](#usersupport_pin_get_for_user)         | `gitlab_user_support_pin_get_for_user`     |
-| [`user.support_pin_revoke_for_user`](#usersupport_pin_revoke_for_user)   | `gitlab_user_support_pin_revoke_for_user`  |
-| [`user.todo_list`](#usertodo_list)                                       | `gitlab_todo_list`                         |
-| [`user.todo_mark_all_done`](#usertodo_mark_all_done)                     | `gitlab_todo_mark_all_done`                |
-| [`user.todo_mark_done`](#usertodo_mark_done)                             | `gitlab_todo_mark_done`                    |
-| [`user.unban`](#userunban)                                               | `gitlab_unban_user`                        |
-| [`user.unblock`](#userunblock)                                           | `gitlab_unblock_user`                      |
-| [`user.unfollow`](#userunfollow)                                         | `gitlab_user_unfollow`                     |
-| [`user.update_service_account`](#userupdate_service_account)             | `gitlab_update_instance_service_account`   |
-| [`user.update_status`](#userupdate_status)                               | `gitlab_user_update_status`                |
-| [`user.upload_avatar`](#userupload_avatar)                               | `gitlab_upload_user_avatar`                |
-| [`user.vscode_settings_delete_all`](#uservscode_settings_delete_all)     | `gitlab_user_vscode_settings_delete_all`   |
-| [`user.vscode_settings_get`](#uservscode_settings_get)                   | `gitlab_user_vscode_settings_get`          |
-| [`user.vscode_settings_list`](#uservscode_settings_list)                 | `gitlab_user_vscode_settings_list`         |
-| [`user.vscode_settings_manifest`](#uservscode_settings_manifest)         | `gitlab_user_vscode_settings_manifest`     |
-| [`user.vscode_settings_update`](#uservscode_settings_update)             | `gitlab_user_vscode_settings_update`       |
+| Action                                                                   | Tier              | Individual                                 |
+| ------------------------------------------------------------------------ | ----------------- | ------------------------------------------ |
+| [`user.activate`](#useractivate)                                         | Free              | `gitlab_activate_user`                     |
+| [`user.activities`](#useractivities)                                     | Free              | `gitlab_get_user_activities`               |
+| [`user.add_email`](#useradd_email)                                       | Free              | `gitlab_add_email`                         |
+| [`user.add_email_for_user`](#useradd_email_for_user)                     | Free              | `gitlab_add_email_for_user`                |
+| [`user.add_gpg_key`](#useradd_gpg_key)                                   | Free              | `gitlab_add_gpg_key`                       |
+| [`user.add_gpg_key_for_user`](#useradd_gpg_key_for_user)                 | Free              | `gitlab_add_gpg_key_for_user`              |
+| [`user.add_ssh_key`](#useradd_ssh_key)                                   | Free              | `gitlab_add_ssh_key`                       |
+| [`user.add_ssh_key_for_user`](#useradd_ssh_key_for_user)                 | Free              | `gitlab_add_ssh_key_for_user`              |
+| [`user.application_create`](#userapplication_create)                     | Free              | `gitlab_user_application_create`           |
+| [`user.application_delete`](#userapplication_delete)                     | Free              | `gitlab_user_application_delete`           |
+| [`user.application_get`](#userapplication_get)                           | Free              | `gitlab_user_application_get`              |
+| [`user.application_list`](#userapplication_list)                         | Free              | `gitlab_user_application_list`             |
+| [`user.application_update`](#userapplication_update)                     | Free              | `gitlab_user_application_update`           |
+| [`user.approve`](#userapprove)                                           | Free              | `gitlab_approve_user`                      |
+| [`user.associations_count`](#userassociations_count)                     | Free              | `gitlab_get_user_associations_count`       |
+| [`user.avatar_get`](#useravatar_get)                                     | Free              | `gitlab_get_avatar`                        |
+| [`user.ban`](#userban)                                                   | Free              | `gitlab_ban_user`                          |
+| [`user.block`](#userblock)                                               | Free              | `gitlab_block_user`                        |
+| [`user.contribution_events`](#usercontribution_events)                   | Free              | `gitlab_list_user_contribution_events`     |
+| [`user.counts`](#usercounts)                                             | Free              | `gitlab_user_counts`                       |
+| [`user.create`](#usercreate)                                             | Free              | `gitlab_create_user`                       |
+| [`user.create_current_user_pat`](#usercreate_current_user_pat)           | Free              | `gitlab_create_current_user_pat`           |
+| [`user.create_impersonation_token`](#usercreate_impersonation_token)     | Free              | `gitlab_create_impersonation_token`        |
+| [`user.create_personal_access_token`](#usercreate_personal_access_token) | Free              | `gitlab_create_personal_access_token`      |
+| [`user.create_runner`](#usercreate_runner)                               | Free              | `gitlab_create_user_runner`                |
+| [`user.create_service_account`](#usercreate_service_account)             | Free              | `gitlab_create_service_account`            |
+| [`user.current`](#usercurrent)                                           | Free              | `gitlab_user_current`                      |
+| [`user.current_user_status`](#usercurrent_user_status)                   | Free              | `gitlab_current_user_status`               |
+| [`user.deactivate`](#userdeactivate)                                     | Free              | `gitlab_deactivate_user`                   |
+| [`user.delete`](#userdelete)                                             | Free              | `gitlab_delete_user`                       |
+| [`user.delete_email`](#userdelete_email)                                 | Free              | `gitlab_delete_email`                      |
+| [`user.delete_email_for_user`](#userdelete_email_for_user)               | Free              | `gitlab_delete_email_for_user`             |
+| [`user.delete_gpg_key`](#userdelete_gpg_key)                             | Free              | `gitlab_delete_gpg_key`                    |
+| [`user.delete_gpg_key_for_user`](#userdelete_gpg_key_for_user)           | Free              | `gitlab_delete_gpg_key_for_user`           |
+| [`user.delete_identity`](#userdelete_identity)                           | Free              | `gitlab_delete_user_identity`              |
+| [`user.delete_phone_number`](#userdelete_phone_number)                   | Free (GitLab.com) | `gitlab_user_delete_phone_number`          |
+| [`user.delete_ssh_key`](#userdelete_ssh_key)                             | Free              | `gitlab_delete_ssh_key`                    |
+| [`user.delete_ssh_key_for_user`](#userdelete_ssh_key_for_user)           | Free              | `gitlab_delete_ssh_key_for_user`           |
+| [`user.disable_two_factor`](#userdisable_two_factor)                     | Free              | `gitlab_disable_two_factor`                |
+| [`user.emails`](#useremails)                                             | Free              | `gitlab_list_emails`                       |
+| [`user.emails_for_user`](#useremails_for_user)                           | Free              | `gitlab_list_emails_for_user`              |
+| [`user.event_list_contributions`](#userevent_list_contributions)         | Free              | `gitlab_user_contribution_event_list`      |
+| [`user.event_list_project`](#userevent_list_project)                     | Free              | `gitlab_project_event_list`                |
+| [`user.follow`](#userfollow)                                             | Free              | `gitlab_user_follow`                       |
+| [`user.followers`](#userfollowers)                                       | Free              | `gitlab_user_followers`                    |
+| [`user.following`](#userfollowing)                                       | Free              | `gitlab_user_following`                    |
+| [`user.get`](#userget)                                                   | Free              | `gitlab_get_user`                          |
+| [`user.get_email`](#userget_email)                                       | Free              | `gitlab_get_email`                         |
+| [`user.get_gpg_key`](#userget_gpg_key)                                   | Free              | `gitlab_get_gpg_key`                       |
+| [`user.get_gpg_key_for_user`](#userget_gpg_key_for_user)                 | Free              | `gitlab_get_gpg_key_for_user`              |
+| [`user.get_impersonation_token`](#userget_impersonation_token)           | Free              | `gitlab_get_impersonation_token`           |
+| [`user.get_ssh_key`](#userget_ssh_key)                                   | Free              | `gitlab_get_ssh_key`                       |
+| [`user.get_ssh_key_for_user`](#userget_ssh_key_for_user)                 | Free              | `gitlab_get_ssh_key_for_user`              |
+| [`user.get_status`](#userget_status)                                     | Free              | `gitlab_get_user_status`                   |
+| [`user.gpg_keys`](#usergpg_keys)                                         | Free              | `gitlab_list_gpg_keys`                     |
+| [`user.gpg_keys_for_user`](#usergpg_keys_for_user)                       | Free              | `gitlab_list_gpg_keys_for_user`            |
+| [`user.key_get_by_fingerprint`](#userkey_get_by_fingerprint)             | Free              | `gitlab_get_key_by_fingerprint`            |
+| [`user.key_get_with_user`](#userkey_get_with_user)                       | Free              | `gitlab_get_key_with_user`                 |
+| [`user.list`](#userlist)                                                 | Free              | `gitlab_list_users`                        |
+| [`user.list_impersonation_tokens`](#userlist_impersonation_tokens)       | Free              | `gitlab_list_impersonation_tokens`         |
+| [`user.list_service_accounts`](#userlist_service_accounts)               | Free              | `gitlab_list_service_accounts`             |
+| [`user.me`](#userme)                                                     | Free              | `gitlab_user_current`                      |
+| [`user.memberships`](#usermemberships)                                   | Free              | `gitlab_get_user_memberships`              |
+| [`user.modify`](#usermodify)                                             | Free              | `gitlab_modify_user`                       |
+| [`user.namespace_exists`](#usernamespace_exists)                         | Free              | `gitlab_namespace_exists`                  |
+| [`user.namespace_get`](#usernamespace_get)                               | Free              | `gitlab_namespace_get`                     |
+| [`user.namespace_list`](#usernamespace_list)                             | Free              | `gitlab_namespace_list`                    |
+| [`user.namespace_search`](#usernamespace_search)                         | Free              | `gitlab_namespace_search`                  |
+| [`user.notification_global_get`](#usernotification_global_get)           | Free              | `gitlab_notification_global_get`           |
+| [`user.notification_global_update`](#usernotification_global_update)     | Free              | `gitlab_notification_global_update`        |
+| [`user.notification_group_get`](#usernotification_group_get)             | Free              | `gitlab_notification_group_get`            |
+| [`user.notification_group_update`](#usernotification_group_update)       | Free              | `gitlab_notification_group_update`         |
+| [`user.notification_project_get`](#usernotification_project_get)         | Free              | `gitlab_notification_project_get`          |
+| [`user.notification_project_update`](#usernotification_project_update)   | Free              | `gitlab_notification_project_update`       |
+| [`user.preferences_get`](#userpreferences_get)                           | Free              | `gitlab_user_preferences_get`              |
+| [`user.preferences_update`](#userpreferences_update)                     | Free              | `gitlab_user_preferences_update`           |
+| [`user.push_subscription_register`](#userpush_subscription_register)     | Free              | `gitlab_user_push_subscription_register`   |
+| [`user.push_subscription_unregister`](#userpush_subscription_unregister) | Free              | `gitlab_user_push_subscription_unregister` |
+| [`user.reject`](#userreject)                                             | Free              | `gitlab_reject_user`                       |
+| [`user.revoke_gpg_key`](#userrevoke_gpg_key)                             | Free              | `gitlab_user_revoke_gpg_key`               |
+| [`user.revoke_gpg_key_for_user`](#userrevoke_gpg_key_for_user)           | Free              | `gitlab_user_revoke_gpg_key_for_user`      |
+| [`user.revoke_impersonation_token`](#userrevoke_impersonation_token)     | Free              | `gitlab_revoke_impersonation_token`        |
+| [`user.set_status`](#userset_status)                                     | Free              | `gitlab_set_user_status`                   |
+| [`user.ssh_keys`](#userssh_keys)                                         | Free              | `gitlab_list_ssh_keys`                     |
+| [`user.ssh_keys_for_user`](#userssh_keys_for_user)                       | Free              | `gitlab_list_ssh_keys_for_user`            |
+| [`user.support_pin_create`](#usersupport_pin_create)                     | Free              | `gitlab_user_support_pin_create`           |
+| [`user.support_pin_get`](#usersupport_pin_get)                           | Free              | `gitlab_user_support_pin_get`              |
+| [`user.support_pin_get_for_user`](#usersupport_pin_get_for_user)         | Free              | `gitlab_user_support_pin_get_for_user`     |
+| [`user.support_pin_revoke_for_user`](#usersupport_pin_revoke_for_user)   | Free              | `gitlab_user_support_pin_revoke_for_user`  |
+| [`user.todo_list`](#usertodo_list)                                       | Free              | `gitlab_todo_list`                         |
+| [`user.todo_mark_all_done`](#usertodo_mark_all_done)                     | Free              | `gitlab_todo_mark_all_done`                |
+| [`user.todo_mark_done`](#usertodo_mark_done)                             | Free              | `gitlab_todo_mark_done`                    |
+| [`user.unban`](#userunban)                                               | Free              | `gitlab_unban_user`                        |
+| [`user.unblock`](#userunblock)                                           | Free              | `gitlab_unblock_user`                      |
+| [`user.unfollow`](#userunfollow)                                         | Free              | `gitlab_user_unfollow`                     |
+| [`user.update_service_account`](#userupdate_service_account)             | Free              | `gitlab_update_instance_service_account`   |
+| [`user.update_status`](#userupdate_status)                               | Free              | `gitlab_user_update_status`                |
+| [`user.upload_avatar`](#userupload_avatar)                               | Free              | `gitlab_upload_user_avatar`                |
+| [`user.vscode_settings_delete_all`](#uservscode_settings_delete_all)     | Free              | `gitlab_user_vscode_settings_delete_all`   |
+| [`user.vscode_settings_get`](#uservscode_settings_get)                   | Free              | `gitlab_user_vscode_settings_get`          |
+| [`user.vscode_settings_list`](#uservscode_settings_list)                 | Free              | `gitlab_user_vscode_settings_list`         |
+| [`user.vscode_settings_manifest`](#uservscode_settings_manifest)         | Free              | `gitlab_user_vscode_settings_manifest`     |
+| [`user.vscode_settings_update`](#uservscode_settings_update)             | Free              | `gitlab_user_vscode_settings_update`       |
 
 ### `user.activate`
 
@@ -276,7 +281,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `user.application_create`
 
-> Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL and scopes. See also: [`user.application_list`](#userapplication_list), [`user.application_update`](#userapplication_update).
+> Create an OAuth application for the current user. Returns: its ID, OAuth client ID, client secret, name, callback URL, scopes and, when declared, its granular scopes and any warning about them. See also: [`user.application_list`](#userapplication_list), [`user.application_update`](#userapplication_update).
 
 - **Meta-tool**: `gitlab_user`, action `application_create`
 - **Individual tool**: `gitlab_user_application_create`
@@ -285,12 +290,13 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: OAuth Application: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
-| Parameter      | Type      | Mandatory | Description                                                                                                                                                                       |
-| -------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | `string`  | yes       | Name of the application                                                                                                                                                           |
-| `redirect_uri` | `string`  | yes       | Redirect URI of the application, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline |
-| `scopes`       | `string`  | yes       | Scopes available to the application, separated by spaces, such as api read_user                                                                                                   |
-| `confidential` | `boolean` | no        | If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it                         |
+| Parameter         | Type       | Mandatory | Description                                                                                                                                                                                         |
+| ----------------- | ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | `string`   | yes       | Name of the application                                                                                                                                                                             |
+| `redirect_uri`    | `string`   | yes       | Redirect URI of the application, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline                   |
+| `scopes`          | `string`   | yes       | Scopes available to the application, separated by spaces, such as api read_user                                                                                                                     |
+| `confidential`    | `boolean`  | no        | If true (the default), the application can store its client secret securely. Set false for a native mobile app or a single-page app, which cannot keep it                                           |
+| `granular_scopes` | `object[]` | no        | Fine-grained permissions to declare on the application. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later |
 
 ### `user.application_delete`
 
@@ -349,11 +355,12 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: OAuth Application: Update at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, idempotent
 
-| Parameter | Type      | Mandatory | Description                                                                        |
-| --------- | --------- | --------- | ---------------------------------------------------------------------------------- |
-| `id`      | `integer` | yes       | ID of the application, which differs from its application_id (the OAuth client ID) |
-| `name`    | `string`  | no        | New name of the application                                                        |
-| `scopes`  | `string`  | no        | New scopes of the application, separated by spaces, replacing the ones it had      |
+| Parameter         | Type       | Mandatory | Description                                                                                                                                                                                                                                                                                             |
+| ----------------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `integer`  | yes       | ID of the application, which differs from its application_id (the OAuth client ID)                                                                                                                                                                                                                      |
+| `granular_scopes` | `object[]` | no        | Fine-grained permissions of the application, replacing the set it had. An empty array removes them, and leaving it out keeps them. A change of the set revokes each authorization of the application and the tokens issued with it. Needs the granular_oauth_tokens feature flag. GitLab 19.7 and later |
+| `name`            | `string`   | no        | New name of the application                                                                                                                                                                                                                                                                             |
+| `scopes`          | `string`   | no        | New scopes of the application, separated by spaces, replacing the ones it had                                                                                                                                                                                                                           |
 
 ### `user.approve`
 
@@ -756,6 +763,21 @@ No parameters.
 | ---------- | --------- | --------- | ---------------------------------------------- |
 | `provider` | `string`  | yes       | The external provider name (e.g. ldap or saml) |
 | `user_id`  | `integer` | yes       | The ID of the user                             |
+
+### `user.delete_phone_number`
+
+> Delete a user's verified phone number (GitLab.com administrators only). Returns: a confirmation naming the user. See also: [`user.get`](#userget).
+
+- **Meta-tool**: `gitlab_user`, action `delete_phone_number`
+- **Individual tool**: `gitlab_user_delete_phone_number`
+- **Tier**: Free, GitLab.com only
+- **Classic or OAuth token**: `api`
+- **Fine-grained token**: Phone Number Validation: Delete at instance (offered only to administrators and on GitLab.com) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
+- **Behavior**: writes, destructive (needs confirmation), idempotent
+
+| Parameter | Type      | Mandatory | Description |
+| --------- | --------- | --------- | ----------- |
+| `user_id` | `integer` | yes       | User ID     |
 
 ### `user.delete_ssh_key`
 
@@ -1516,7 +1538,7 @@ No parameters.
 
 ### `user.push_subscription_register`
 
-> Register a mobile device for push notifications. Returns: the subscription's ID and creation time. See also: [`user.push_subscription_unregister`](#userpush_subscription_unregister), [`user.preferences_update`](#userpreferences_update).
+> Register a mobile device for push notifications. Returns: the subscription's ID, its creation time and whether GitLab holds a content key for the device. See also: [`user.push_subscription_unregister`](#userpush_subscription_unregister), [`user.preferences_update`](#userpreferences_update).
 
 - **Meta-tool**: `gitlab_user`, action `push_subscription_register`
 - **Individual tool**: `gitlab_user_push_subscription_register`
@@ -1525,16 +1547,17 @@ No parameters.
 - **Fine-grained token**: Mobile Push Subscription: Create at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#user))
 - **Behavior**: writes, not idempotent
 
-| Parameter          | Type                               | Mandatory | Description                                                                                                                         |
-| ------------------ | ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `device_token`     | `string`                           | yes       | The hexadecimal APNs device token                                                                                                   |
-| `apns_environment` | `string` (`production`, `sandbox`) | no        | The APNs environment the token was issued for: production (the default) or sandbox                                                  |
-| `app_version`      | `string`                           | no        | The installed application version                                                                                                   |
-| `bundle_id`        | `string`                           | no        | The application bundle identifier                                                                                                   |
-| `device_name`      | `string`                           | no        | A human-readable device name                                                                                                        |
-| `locale`           | `string`                           | no        | The device locale, such as en-US                                                                                                    |
-| `payload_mode`     | `string` (`full`, `id_only`)       | no        | full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full |
-| `platform`         | `string` (`ios`, `macos`)          | no        | The device platform: ios or macos. A new registration defaults to ios                                                               |
+| Parameter          | Type                               | Mandatory | Description                                                                                                                                                                                                                         |
+| ------------------ | ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_token`     | `string`                           | yes       | The hexadecimal APNs device token                                                                                                                                                                                                   |
+| `apns_environment` | `string` (`production`, `sandbox`) | no        | The APNs environment the token was issued for: production (the default) or sandbox                                                                                                                                                  |
+| `app_version`      | `string`                           | no        | The installed application version                                                                                                                                                                                                   |
+| `bundle_id`        | `string`                           | no        | The application bundle identifier                                                                                                                                                                                                   |
+| `content_key`      | `string`                           | no        | A base64-encoded 32-byte key the device generated. With it GitLab sends the notification content encrypted with AES-256-GCM and a generic alert. Send it only when the answer reports content_key as missing. GitLab 19.7 and later |
+| `device_name`      | `string`                           | no        | A human-readable device name                                                                                                                                                                                                        |
+| `locale`           | `string`                           | no        | The device locale, such as en-US                                                                                                                                                                                                    |
+| `payload_mode`     | `string` (`full`, `id_only`)       | no        | full sends the notification content in the push payload, id_only sends only record identifiers. A new registration defaults to full                                                                                                 |
+| `platform`         | `string` (`ios`, `macos`)          | no        | The device platform: ios or macos. A new registration defaults to ios                                                                                                                                                               |
 
 ### `user.push_subscription_unregister`
 

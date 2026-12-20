@@ -11,15 +11,16 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/structs"
 )
 
-// GitLab's search routes are annotated with no response entity, because the
-// entity is chosen by the scope a caller sends: lib/api/search.rb disables
-// the API/DescriptionSuccessResponse cop for the file ("search api responds
-// with multiple entity types"), maps each scope to its entity in
-// SCOPE_ENTITY, and presents the results with SCOPE_ENTITY[params[:scope]].
-// The live record therefore says nothing about what any search answers, and
-// every output type built from a search answer read as one the record gives no
-// schema for, which is how the code search result came to drop the blob id
-// GitLab sends and the wiki search to publish a wiki page nothing sends.
+// GitLab's search routes present the entity the scope a caller sends selects:
+// lib/api/search.rb maps each scope to its entity in SCOPE_ENTITY and
+// presents the results with SCOPE_ENTITY[params[:scope]]. Up to GitLab 19.6
+// the routes were annotated with no entity at all, and since 19.7 they are
+// annotated with every entity their scopes select, of which the live record
+// keeps the first by name. Either way the record does not say what one search
+// answers: every output type built from a search answer read as one it gives
+// no schema for, or would now read as a blob whatever its scope. That is how
+// the code search result came to drop the blob id GitLab sends and the wiki
+// search to publish a wiki page nothing sends.
 //
 // A client-go search method sends one scope, so the method names the entity.
 // scopedEntities says which, method by method, and the type grain holds a type
@@ -30,7 +31,7 @@ import (
 // client-go has.
 
 // scopedEntity is the entity one client-go method's answer is presented with
-// on a route GitLab annotates with none.
+// on a route that presents the entity its scope selects.
 type scopedEntity struct {
 	// Method is the client-go method, "Service.Method".
 	Method string
@@ -155,8 +156,10 @@ func isCaptured(projections []structs.ProjectionPairing) bool {
 
 // scopeDeclarationProblems holds both tables to the tree, as every declaration
 // table here is held: a scope declaration must name a method client-go has a
-// route for, an entity the record holds, and routes the record mounts with no
-// entity of their own and a scope parameter; a captured pairing must name a
+// route for, an entity the record holds, and routes the record mounts with a
+// scope parameter, whose annotation is then one entity of the several the
+// scope selects among (a route without one answers with the entity the record
+// names for it, or presents one no scope selects); a captured pairing must name a
 // type the package still publishes and methods client-go has a route for.
 // Each problem is a sentence, and the list is sorted.
 func scopeDeclarationProblems(scoped []scopedEntity, captured []capturedPairing, methodRoutes map[string][]sdkRoute, index *operationIndex, published []publishedType) []string {
@@ -203,16 +206,22 @@ func scopeProblems(declaration scopedEntity, methodRoutes map[string][]sdkRoute,
 			problems = append(problems, fmt.Sprintf("%s reaches %s, which the record does not mount", prefix, spelled))
 			continue
 		}
-		if found.Entity != "" {
-			problems = append(problems, fmt.Sprintf("%s reaches %s, which the record now annotates with %s", prefix, spelled, found.Entity))
+		if takesScope(found) {
 			continue
 		}
-		if !hasParam(found, "scope") {
-			problems = append(problems, fmt.Sprintf("%s reaches %s, which takes no scope", prefix, spelled))
+		if found.Entity != "" {
+			problems = append(problems, fmt.Sprintf("%s reaches %s, which takes no scope and the record annotates with %s", prefix, spelled, found.Entity))
+			continue
 		}
+		problems = append(problems, fmt.Sprintf("%s reaches %s, which takes no scope", prefix, spelled))
 	}
 	return problems
 }
+
+// takesScope reports whether a route takes the parameter that selects its
+// entity, so that a scope declaration says what it answers and the record's
+// annotation, when it has one, does not.
+func takesScope(found operation) bool { return hasParam(found, "scope") }
 
 // hasParam reports whether an operation declares a parameter.
 func hasParam(found operation, name string) bool {

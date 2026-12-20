@@ -31,7 +31,9 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/attestations"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securityattributes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/vulnerabilities"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
@@ -72,22 +74,26 @@ func fineGrainedPhaseOf(e *harness.Env, s *harness.Session) harness.FineGrainedJ
 }
 
 // expectWithheldFor asserts that an action no fine-grained token can run is
-// withheld in the phase A words, with the reason given.
-func expectWithheldFor(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any, reason string) {
+// withheld in the phase A words, naming the release its verdict comes from, the
+// permission the token lacks for the grant to be judged, and the element given.
+func expectWithheldFor(e *harness.Env, s *harness.Session, id harness.ActionID, params map[string]any, element string) {
 	e.T.Helper()
 	said := harness.Withheld(s, id, params)
-	if !strings.Contains(said, fineGrainedPhaseA) || !strings.Contains(said, reason) {
-		e.T.Errorf("%s was withheld without saying %q and %q: %s", id, fineGrainedPhaseA, reason, said)
+	for _, want := range []string{fineGrainedPhaseA, "GitLab " + actiongrants.Table().DisplayVersion(), "Metadata: Read", element} {
+		if !strings.Contains(said, want) {
+			e.T.Errorf("%s was withheld without saying %q: %s", id, want, said)
+		}
 	}
 }
 
 // TestFineGrained_LicensedActionsNoTokenReaches_AreWithheldWithTheReason
 // starts a session on a token that cannot read the instance's version, so its
-// grant is not evaluated (phase A), and asks for three licensed actions no
-// fine-grained token reaches at the recorded release: a security finding list
-// GitLab answers null, a security attribute write it commits and answers null,
-// and a vulnerability count it answers null. Each is withheld on every surface,
-// naming the GraphQL type and what would let the grant be judged. The
+// grant is not evaluated (phase A), and asks for the three actions no
+// fine-grained token reaches at the recorded release, all of them Ultimate
+// ones: a security finding list GitLab removes the findings from, a bulk
+// security attribute write whose mutation it refuses, and a pipeline's
+// security summary it answers null. Each is withheld on every surface, naming
+// the GraphQL type or mutation and what would let the grant be judged. The
 // arguments never reach GitLab, so they are placeholders.
 func TestFineGrained_LicensedActionsNoTokenReaches_AreWithheldWithTheReason(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)))
@@ -105,13 +111,14 @@ func TestFineGrained_LicensedActionsNoTokenReaches_AreWithheldWithTheReason(t *t
 		// The epic read stood here while Namespace declared no fine-grained
 		// permission; GitLab 19.6 declares it, so the security finding list,
 		// whose PipelineSecurityReportFinding still declares none, takes its
-		// place.
+		// place. GitLab 19.7 declares SecurityAttribute and
+		// VulnerabilitySeveritiesCount, which stood beside it, so the bulk
+		// write and the pipeline summary take theirs.
 		expectWithheldFor(e, s, actionSecurityFindingList, map[string]any{"project_path": "a/b", "pipeline_iid": "1"}, "PipelineSecurityReportFinding")
-		expectWithheldFor(e, s, actionSecurityAttributeCreate, map[string]any{
-			"namespace_id": 1, "category_id": 1,
-			"attributes": []map[string]any{{"name": "withheld", "description": "never created", "color": attributeColor}},
-		}, "SecurityAttribute")
-		expectWithheldFor(e, s, actionVulnerabilitySeverityCount, map[string]any{"project_path": "a/b"}, "VulnerabilitySeveritiesCount")
+		expectWithheldFor(e, s, actionSecurityAttributeBulkUpdate, map[string]any{
+			"project_ids": []int64{1}, "attribute_ids": []int64{1}, "mode": securityattributes.BulkUpdateModeAdd,
+		}, "bulkUpdateSecurityAttributes")
+		expectWithheldFor(e, s, actionVulnerabilityPipelineSecuritySummary, map[string]any{"project_path": "a/b", "pipeline_iid": "1"}, "SecurityReportSummary")
 	})
 }
 
@@ -309,12 +316,18 @@ func TestFineGrainedProbes_GroupWorkItem_ResolvesTheGroupBoundary(t *testing.T) 
 	}
 }
 
-// TestFineGrainedProbes_SeverityCount_IsNullWithNoError measures the read the
-// vulnerability count rests on: GitLab declares no fine-grained permission on
-// VulnerabilitySeveritiesCount, so a token granted the project's
-// vulnerabilities reads null with no error where the classic token reads the
-// counts.
-func TestFineGrainedProbes_SeverityCount_IsNullWithNoError(t *testing.T) {
+// fineGrantReadSecurityDashboard is the assignable permission that grants the
+// vulnerability counts from GitLab 19.7 on, which defined it.
+const fineGrantReadSecurityDashboard = "read_security_dashboard"
+
+// TestFineGrainedProbes_SeverityCount_FollowsTheSecurityDashboardGrant
+// measures the read the vulnerability count rests on: a token granted the
+// project's vulnerabilities reads null with no error where the classic token
+// reads the counts, and one granted Security Dashboard: Read beside them reads
+// what the classic token does. Up to GitLab 19.6 VulnerabilitySeveritiesCount
+// declared no fine-grained permission, so an older instance, which has no such
+// permission to grant, is held to the null alone.
+func TestFineGrainedProbes_SeverityCount_FollowsTheSecurityDashboardGrant(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)))
 	project := fixture.NewProject(e, fixture.WithNamePrefix("fgcount"))
 	user := fixture.NewUser(e, "fgcount")
@@ -334,6 +347,19 @@ func TestFineGrainedProbes_SeverityCount_IsNullWithNoError(t *testing.T) {
 	if len(fine.Errors) > 0 || !strings.Contains(string(fine.Data["project"]), `"vulnerabilitySeveritiesCount":null`) {
 		t.Errorf("the fine-grained count answered %s %v, want null with no error", fine.Data["project"], fine.Errors)
 	}
+	if !e.GitLabAtLeast(19, 7) {
+		return
+	}
+
+	granted := fixture.NewFineGrainedToken(e, user, append(fixture.StartupScopes(), fixture.GranularScope{
+		Access: fixture.AccessSelectedMemberships, ProjectIDs: []int64{project.ID},
+		Permissions: []string{fineGrantReadProject, fineGrantReadSecurityDashboard},
+	})...)
+	counted := fixture.ProbeGraphQL(e, granted, document, path)
+	if len(counted.Errors) > 0 || string(counted.Data["project"]) != string(classic.Data["project"]) {
+		t.Errorf("the count granted Security Dashboard: Read answered %s %v, want %s with no error, as the classic token reads it",
+			counted.Data["project"], counted.Errors, classic.Data["project"])
+	}
 }
 
 // fineGrantCreateSecurityAttribute is the assignable permission that grants
@@ -345,10 +371,12 @@ const fineGrantCreateSecurityAttribute = "create_security_attribute"
 // what the handler's probably-committed answer describes (issue 1103): a token
 // granted Security Attribute: Create on a group passes the mutation's own
 // check, so GitLab creates the attribute, and then checks each SecurityAttribute
-// the payload returns. That type declares no fine-grained permission at
-// 19.4.1, and the payload lists the attributes as non-null items, so one null
-// item nulls the whole list and GitLab's GraphQL library writes the error that
-// says so. The run's classic token then finds the attribute in its category.
+// the payload returns. That type declared no fine-grained permission up to
+// 19.6 and declares Security Attribute: Read since 19.7, which this grant does
+// not hold either, and the payload lists the attributes as non-null items, so
+// one null item nulls the whole list and GitLab's GraphQL library writes the
+// error that says so. The run's classic token then finds the attribute in its
+// category.
 func TestFineGrainedProbes_SecurityAttributeCreate_CommitsAndNullsTheList(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.Tier(edition.Ultimate)))
 	group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("fgsecattr"))

@@ -38,7 +38,7 @@ Acciones de solo lectura: 20 de 54, las que conserva un despliegue en modo de so
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)). Un parámetro seguido de un nivel entre paréntesis solo se sirve a partir de ese nivel.
 
 | Acción                                                                               | Nivel   | Individual                                       |
 | ------------------------------------------------------------------------------------ | ------- | ------------------------------------------------ |
@@ -685,7 +685,7 @@ Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_ro
 
 ### `access.token_exchange`
 
-> Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type and granted lifetime in seconds. See also: [`access.token_personal_self_associations`](#accesstoken_personal_self_associations).
+> Exchange this request's credential for a short-lived JWT of one modular service's audience. Returns: the access token, its type, issued token type, granted lifetime in seconds and, for an audience bound to a resource, the granted scope. See also: [`access.token_personal_self_associations`](#accesstoken_personal_self_associations).
 
 - **Meta-herramienta**: `gitlab_access`, acción `token_exchange`
 - **Herramienta individual**: `gitlab_token_exchange`
@@ -694,11 +694,13 @@ Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_ro
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro         | Tipo      | Requerido | Descripción                                                                                                                                           |
-| ----------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audience`        | `string`  | sí        | Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller   |
-| `expires_in`      | `integer` | no        | Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries |
-| `organization_id` | `integer` | no        | ID of the organization to mint the token for. Needed for Artifact Registry when the caller belongs to more than one                                   |
+| Parámetro         | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                              |
+| ----------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audience`        | `string`  | sí        | Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller                                                                                                                                      |
+| `expires_in`      | `integer` | no        | Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries                                                                                                                                    |
+| `organization_id` | `integer` | no        | ID of the organization to mint the token for. Needed for Artifact Central (audience gitlab-artifact-registry) when the caller belongs to more than one                                                                                                                                   |
+| `resource`        | `string`  | no        | Global ID of the resource the token grants access to, such as `gid://gitlab/Project/1`. The gitlab-gitregister audience also takes the full path of the project. Required for the gitlab-repositories and gitlab-gitregister audiences and ignored for the others. GitLab 19.7 and later |
+| `scope`           | `string`  | no        | Actions to grant on the resource, separated by a space: read, write or both (default read). Read only for the gitlab-repositories and gitlab-gitregister audiences. GitLab 19.7 and later                                                                                                |
 
 ### `access.token_group_create`
 

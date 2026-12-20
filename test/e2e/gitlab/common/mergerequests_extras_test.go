@@ -198,6 +198,7 @@ func TestMergeRequestExtras_ContextCommitsTodoAndRelatedIssues(t *testing.T) {
 		refusal := harness.ExpectToolError(s, actionMergeRequestCreateTodo, params, "already exists")
 		assertMentions(e, "the refusal of a second to-do", refusal, "user.todo_list")
 
+		f.mr.awaitPrepared(e, s)
 		description := fmt.Sprintf("Closes #%d (edited on the %s surface)", f.issue.IID, surface)
 		updated := harness.Do[mergerequests.Output](s, actionMergeRequestUpdate, withParams(params, map[string]any{"description": description}))
 		edited = true

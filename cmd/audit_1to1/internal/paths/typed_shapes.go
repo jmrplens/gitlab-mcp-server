@@ -708,6 +708,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 			// A route the record annotates with no entity answers with the one
 			// its handler presents, when presentedEntities reads it, or with
 			// none of a struct's keys.
+			scoped := route.Entity != ""
 			var answersNothing bool
 			route, answersNothing = presentedRoute(route)
 			answer, exact := index.routeAnswer(route)
@@ -721,12 +722,7 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 				described.searched(seen, route.operation())
 				continue
 			}
-			// A route GitLab annotates with no entity answers with the one a
-			// declaration names for the method reaching it, which is how a
-			// search answer is held to the entity its scope selects. A route
-			// the record annotates answers with its own: the record is
-			// GitLab's word for it.
-			byDeclaration := route.Entity != "" && answer.Entity == ""
+			byDeclaration := answersAsDeclared(route.Entity, scoped, answer)
 			if byDeclaration {
 				answer = index.as(answer, route.Entity)
 			}
@@ -755,6 +751,21 @@ func describe(lists [][]sdkRoute, index *operationIndex) describedResponses {
 	}
 	sort.Strings(described.Dropped)
 	return described
+}
+
+// answersAsDeclared reports whether a route answers with the entity a
+// declaration names for it rather than with the record's. A route GitLab
+// annotates with no entity answers with the one a declaration names for the
+// method reaching it, which is how a search answer is held to the entity its
+// scope selects. A route the record annotates answers with its own, the record
+// being GitLab's word for it, unless it takes the scope a declaration is made
+// for (scoped): the record then names one of the entities the scope selects
+// among.
+func answersAsDeclared(entity string, scoped bool, answer operation) bool {
+	if entity == "" {
+		return false
+	}
+	return answer.Entity == "" || scoped && takesScope(answer)
 }
 
 // routeAnswer is what the record mounts at a client-go route, and whether it

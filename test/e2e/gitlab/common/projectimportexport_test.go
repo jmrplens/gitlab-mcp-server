@@ -228,6 +228,7 @@ func importFinished(e *harness.Env, s *harness.Session, projectID int64) error {
 	// hiccup.
 	var lastErr error
 	consecutive := 0
+	reasonless := 0
 	err := harness.Poll(e.Ctx, importStatusInterval, importStatusWait, func() (bool, string, error) {
 		status, tryErr := harness.Try[projectimportexport.ImportStatusOutput](s, actionProjectImportStatus, params)
 		if tryErr != nil {
@@ -241,6 +242,16 @@ func importFinished(e *harness.Env, s *harness.Session, projectID int64) error {
 		consecutive = 0
 		last = status.ImportStatus
 		if last == "failed" {
+			// GitLab marks an import failed before it writes why:
+			// ProjectImportState#mark_as_failed runs fail_op, whose
+			// transition hooks send the completion notification, and only
+			// then writes last_error. A read in between finds the failure
+			// without its reason, which the round trip needs to tell a
+			// disabled source from any other failure, so it is read again.
+			if status.ImportError == "" && reasonless < importErrorLagReads {
+				reasonless++
+				return false, "status=failed, its reason not written yet", nil
+			}
 			return false, "", fmt.Errorf("the import failed: %s", status.ImportError)
 		}
 		return last == "finished", "status=" + last, nil
@@ -261,6 +272,12 @@ func importFinished(e *harness.Env, s *harness.Session, projectID int64) error {
 // the error, so a broken read costs one interval times this rather than the
 // whole window.
 const importStatusFailuresAllowed = 10
+
+// importErrorLagReads is how many reads of a failed import that carries no
+// reason yet are made before the failure is reported as it stands. On the
+// licensed run of 19.7.0 one read landed between the state and its reason,
+// and the round trip took the disabled source it retries for as a failure.
+const importErrorLagReads = 5
 
 // projectImportRateWait is how long an import GitLab refused for its project
 // import rate limit waits before the next attempt.

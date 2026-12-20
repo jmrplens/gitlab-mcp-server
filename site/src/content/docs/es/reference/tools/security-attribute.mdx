@@ -35,7 +35,7 @@ Acciones de solo lectura: 0 de 5, las que conserva un despliegue en modo de solo
 
 ## Acciones
 
-La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.6.1 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
+La descripción de cada acción, y la de cada uno de sus parámetros, es el texto que sirve el servidor para ella en la superficie predeterminada, citado tal cual; por eso está en inglés. Las líneas de token dicen lo que exige GitLab 19.7.0 a un token para las peticiones que envía cada acción; en una instancia con Admin Mode activado, una acción que solo puede ejecutar un administrador necesita además `admin_mode`. Una acción destructiva solo se ejecuta una vez confirmada, salvo que `GITLAB_MCP_YOLO_MODE` (o `AUTOPILOT`) se salte ese paso: la superficie dinámica necesita `confirm: true` en `gitlab_execute_action`, y las otras dos aceptan un parámetro `confirm` o la pregunta del cliente ([Acciones destructivas](/gitlab-mcp-server/es/operations/security/#acciones-destructivas)).
 
 | Acción                                                                   | Individual                                  |
 | ------------------------------------------------------------------------ | ------------------------------------------- |
@@ -73,7 +73,7 @@ Además necesita al menos uno de estos: `group_ids`; `project_ids`.
 - **Herramienta individual**: `gitlab_create_security_attribute`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `SecurityAttribute` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_attribute))
+- **Token de grano fino**: Security Attribute: Create en grupo; Security Attribute: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_attribute))
 - **Comportamiento**: escribe, no idempotente
 
 | Parámetro      | Tipo       | Requerido | Descripción                   |
@@ -124,7 +124,7 @@ Además necesita al menos uno de estos: `add_attribute_ids`; `remove_attribute_i
 - **Herramienta individual**: `gitlab_update_security_attribute`
 - **Nivel**: Ultimate
 - **Token clásico u OAuth**: `api`
-- **Token de grano fino**: No alcanzable en esta versión: GitLab no declara ningún permiso de grano fino para `SecurityAttribute` en la respuesta, así que la escritura se confirma y su respuesta se pierde ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_attribute))
+- **Token de grano fino**: Security Attribute: Update en grupo; Security Attribute: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#security_attribute))
 - **Comportamiento**: escribe, idempotente
 
 | Parámetro      | Tipo      | Requerido | Descripción                                                |

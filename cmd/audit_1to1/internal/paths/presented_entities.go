@@ -10,13 +10,13 @@ import (
 )
 
 // GitLab's live record names a route's entity from the `success` annotation of
-// its `desc` block, and a handler can present an entity without declaring one:
-// POST /groups/:id/restore presents API::Entities::GroupDetail and its desc
-// block names no model. The type grain dropped such a route, since the record
-// gives it no response to search, and a type filled from it was then held
-// against only some of its routes, which left every field none of the others
-// sends unjudged rather than not sent (issue 2021): only the dropped route
-// could have been the one to send it.
+// its `desc` block, and a handler can present an entity without declaring one,
+// as POST /groups/:id/restore did up to GitLab 19.6: it presented
+// API::Entities::GroupDetail and its desc block named no model. The type
+// grain dropped such a route, since the record gives it no response to search,
+// and a type filled from it was then held against only some of its routes,
+// which left every field none of the others sends unjudged rather than not
+// sent (issue 2021): only the dropped route could have been the one to send it.
 //
 // presentedEntities says, route by route, what such a handler answers with,
 // read from GitLab's source at the release the record was taken from. The type
@@ -50,24 +50,12 @@ type presentedEntity struct {
 // annotates with no entity and whose handler the type grain needs read.
 var presentedEntities = []presentedEntity{
 	{
-		Method: "POST", Path: "/groups/:id/restore", Entity: "API::Entities::GroupDetail",
-		Reason: "lib/api/groups.rb at v19.6.1-ee presents the restored group with ::API::Entities::GroupDetail (line 521)",
-	},
-	{
-		Method: "POST", Path: "/groups/:id/transfer", Entity: "API::Entities::GroupDetail",
-		Reason: "lib/api/groups.rb at v19.6.1-ee answers through enqueue_async_transfer, which presents the group with Entities::GroupDetail (line 296)",
-	},
-	{
 		Method: "POST", Path: "/projects/:id/merge_requests/:merge_request_iid/cancel_merge_when_pipeline_succeeds",
-		Reason: "lib/api/merge_requests.rb at v19.6.1-ee answers with what AutoMergeService#cancel returns (line 1003), a status hash and not the merge request, as the route's own description says",
-	},
-	{
-		Method: "GET", Path: "/projects/:id/merge_requests/:merge_request_iid/related_issues", Entity: "API::Entities::IssueBasic",
-		Reason: "lib/api/merge_requests.rb at v19.6.1-ee presents the issues with Entities::IssueBasic, an external tracker's with Entities::ExternalIssue, whose title and id IssueBasic sends too (lines 1116 and 1117)",
+		Reason: "lib/api/merge_requests.rb at v19.7.0-ee answers with what AutoMergeService#cancel returns (line 1082), a status hash and not the merge request, as the route's own description says",
 	},
 	{
 		Method: "GET", Path: "/projects/:id/releases/permalink/latest", Entity: "API::Entities::Release",
-		Reason: "lib/api/releases.rb at v19.6.1-ee redirects to GET /projects/:id/releases/:tag_name for the latest release's tag (line 240), which the record annotates with API::Entities::Release and client-go follows",
+		Reason: "lib/api/releases.rb at v19.7.0-ee redirects to GET /projects/:id/releases/:tag_name for the latest release's tag (line 248), which the record annotates with API::Entities::Release and client-go follows",
 	},
 }
 
