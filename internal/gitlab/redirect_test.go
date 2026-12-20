@@ -19,6 +19,8 @@ import (
 	"sync"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
@@ -795,4 +797,123 @@ func followOneRedirect(t *testing.T, location string) (*http.Response, error) {
 		t.Fatalf("http.NewRequestWithContext() unexpected error: %v", err)
 	}
 	return client.healthClient.Do(req)
+}
+
+// TestRestoreMovedProjectPath_OnlyTheProjectChanges verifies that the hop
+// GitLab sends a moved project's old path on keeps the path the request asked
+// for, and that no other hop is rewritten.
+//
+// The destinations are the ones GitLab 19.7.0 answers: it appends the path's
+// extension once more and writes a space as a plus sign, so following them as
+// written reads a file or a branch that does not exist. A hop that is not a
+// 301, a request that named the project by its ID, a destination that names
+// another project by a path or is no project route, and a chain with no
+// request behind it are left as they came.
+func TestRestoreMovedProjectPath_OnlyTheProjectChanges(t *testing.T) {
+	const instance = "https://gitlab.example.com"
+	tests := []struct {
+		name   string
+		status int
+		asked  string
+		dest   string
+		want   string
+	}{
+		{
+			name: "extension doubled", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/repository/files/docs%2FREADME.md?ref=main",
+			dest: "/api/v4/projects/42/repository/files/docs%2FREADME.md.md?ref=main", want: "/api/v4/projects/42/repository/files/docs%2FREADME.md?ref=main",
+		},
+		{
+			name: "space written as a plus sign", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/repository/files/my%20file",
+			dest: "/api/v4/projects/42/repository/files/my+file", want: "/api/v4/projects/42/repository/files/my%20file",
+		},
+		{
+			name: "relative URL root", status: http.StatusMovedPermanently, asked: "/gitlab/api/v4/projects/team%2fold/repository/branches/v1.0",
+			dest: "/gitlab/api/v4/projects/42/repository/branches/v1.0.0", want: "/gitlab/api/v4/projects/42/repository/branches/v1.0",
+		},
+		{
+			name: "the project itself, its path holding a dot", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold.io",
+			dest: "/api/v4/projects/42.io", want: "/api/v4/projects/42",
+		},
+		{
+			name: "found rather than moved", status: http.StatusFound, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "/api/v4/projects/42/a.md.md", want: "/api/v4/projects/42/a.md.md",
+		},
+		{
+			name: "asked by the ID", status: http.StatusMovedPermanently, asked: "/api/v4/projects/7/a.md",
+			dest: "/api/v4/projects/42/b.md", want: "/api/v4/projects/42/b.md",
+		},
+		{
+			name: "sent to a path", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "/api/v4/projects/team%2Fnew/b.md", want: "/api/v4/projects/team%2Fnew/b.md",
+		},
+		{
+			name: "sent off the project routes", status: http.StatusMovedPermanently, asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "/users/sign_in", want: "/users/sign_in",
+		},
+		{
+			name: "nothing redirected", asked: "/api/v4/projects/team%2Fold/a.md",
+			dest: "/api/v4/projects/42/a.md.md", want: "/api/v4/projects/42/a.md.md",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := newRedirectRequest(t, instance+tt.dest)
+			if tt.status != 0 {
+				req.Response = &http.Response{StatusCode: tt.status}
+			}
+			if err := credentialSafeRedirect(instance)(req, []*http.Request{newRedirectRequest(t, instance+tt.asked)}); err != nil {
+				t.Fatalf("policy() unexpected error: %v", err)
+			}
+			if got := req.URL.RequestURI(); got != tt.want {
+				t.Errorf("the hop goes to %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRestoreMovedProjectPath_OffTheInstance_IsLeftAsItCame verifies that a
+// hop that left the instance keeps the path the other host was named with:
+// the repair is for GitLab's own redirect, and a path chosen here has no
+// meaning on a host the instance sent the request to.
+func TestRestoreMovedProjectPath_OffTheInstance_IsLeftAsItCame(t *testing.T) {
+	req := newRedirectRequest(t, "https://elsewhere.example.net/api/v4/projects/42/repository/files/README.md.md")
+	req.Response = &http.Response{StatusCode: http.StatusMovedPermanently}
+	asked := newRedirectRequest(t, "https://gitlab.example.com/api/v4/projects/team%2Fold/repository/files/README.md")
+	if err := credentialSafeRedirect("https://gitlab.example.com")(req, []*http.Request{asked}); err != nil {
+		t.Fatalf("policy() unexpected error: %v", err)
+	}
+	if got, want := req.URL.Path, "/api/v4/projects/42/repository/files/README.md.md"; got != want {
+		t.Errorf("the hop goes to %q, want %q", got, want)
+	}
+}
+
+// TestRestoreMovedProjectPath_ThroughAClient_ReadsTheFile follows the
+// redirect with the client the tools use, against an instance that answers a
+// moved project's old path as GitLab does, and finds the file there.
+func TestRestoreMovedProjectPath_ThroughAClient_ReadsTheFile(t *testing.T) {
+	const size = "12"
+	instance := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.EscapedPath() {
+		case "/api/v4/projects/team%2Fold/repository/files/README.md":
+			w.Header().Set("Location", "/api/v4/projects/42/repository/files/README.md.md?"+r.URL.RawQuery)
+			w.WriteHeader(http.StatusMovedPermanently)
+		case "/api/v4/projects/42/repository/files/README.md":
+			w.Header().Set("X-Gitlab-Size", size)
+			w.Header().Set("X-Gitlab-File-Name", r.Header.Get("PRIVATE-TOKEN")+r.Method)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(instance.Close)
+	client, err := NewClient(&config.Config{GitLabURL: instance.URL, GitLabToken: "glpat-x", DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewClient() unexpected error: %v", err)
+	}
+	file, _, err := client.GL().RepositoryFiles.GetFileMetaData("team/old", "README.md", &gl.GetFileMetaDataOptions{Ref: new("main")}, gl.WithContext(t.Context()))
+	if err != nil {
+		t.Fatalf("GetFileMetaData() by the old path: %v", err)
+	}
+	if file.Size != 12 || file.FileName != "glpat-x"+http.MethodHead {
+		t.Errorf("GetFileMetaData() = %+v, want the file of project 42 read by a HEAD carrying the token", file)
+	}
 }

@@ -119,7 +119,7 @@ func FormatDeadQueueClearMarkdown(out DeadQueueClearOutput) string {
 func FormatDeadQueueReplayMarkdown(out DeadQueueReplayOutput) string {
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "ActiveContext Dead Queue Replay")
-	card.Code("Queue", out.Queue)
+	card.Code("Target queue", out.TargetQueue)
 	card.Bool("Enqueued", out.Enqueued)
 	card.Count("Task ID", out.TaskID)
 	if !out.Enqueued {

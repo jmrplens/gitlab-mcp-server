@@ -238,22 +238,32 @@ var (
 		},
 	}
 	storeTriggerGuidance = toolutil.ParameterGuidance{
-		SemanticRole:     "policy_trigger",
-		ValueSource:      "An id compliance_policy.store_trigger_list returns.",
-		ExampleBinding:   `params.trigger_type:"deployment_requested"`,
-		CommonConfusions: []string{"A group policy takes only the three project triggers that carry the group hierarchy: Project settings change requested, Project created and Project transferred, whose ids the trigger list gives."},
+		SemanticRole:   "policy_trigger",
+		ValueSource:    "An id compliance_policy.store_trigger_list returns.",
+		ExampleBinding: `params.trigger_type:"deployment_requested"`,
+		CommonConfusions: []string{
+			"A group policy takes only the triggers that carry the group hierarchy: Project settings change requested, Project created, Project transferred and, from GitLab 19.7, AI agent tool call requested, whose ids the trigger list gives.",
+			"The AI agent tool call trigger is listed only where the ai_agent_tool_call_policies feature flag is on for the whole instance, and its policies take mode enforce alone.",
+		},
 	}
 	storeRulesGuidance = toolutil.ParameterGuidance{
-		SemanticRole:     "policy_rules",
-		ValueSource:      "Entries of {type, value}: type an id compliance_policy.store_rule_list returns, value Rego source as a string for a custom rule and an object for any other kind.",
-		ExampleBinding:   `params.rules:[{"type":"custom","value":"package governance"}]`,
-		CommonConfusions: []string{"At most 5 entries of 4096 bytes each. A custom rule whose Rego does not parse is refused with its position."},
+		SemanticRole:   "policy_rules",
+		ValueSource:    "Entries of {type, value}: type an id compliance_policy.store_rule_list returns, value Rego source as a string for a custom rule and an object for any other kind.",
+		ExampleBinding: `params.rules:[{"type":"custom","value":"package governance"}]`,
+		CommonConfusions: []string{
+			"At most 5 entries of 4096 bytes each. A custom rule whose Rego does not parse is refused with its position.",
+			"GitLab 19.7 still lists the calendar and environment kinds and refuses a policy written with either. An update of a policy that already has one leaves rules out to keep it.",
+			"From GitLab 19.7 an update refuses an empty rules list, which 19.6 stored.",
+		},
 	}
 	storeActionsGuidance = toolutil.ParameterGuidance{
-		SemanticRole:     "policy_actions",
-		ValueSource:      "Entries of {type, value}: type an id compliance_policy.store_action_list returns, value an object.",
-		ExampleBinding:   `params.actions:[{"type":"block"}]`,
-		CommonConfusions: []string{"These are the actions the policy takes, not MCP actions, and at most 5 entries."},
+		SemanticRole:   "policy_actions",
+		ValueSource:    "Entries of {type, value}: type an id compliance_policy.store_action_list returns, value an object.",
+		ExampleBinding: `params.actions:[{"type":"block"}]`,
+		CommonConfusions: []string{
+			"These are the actions the policy takes, not MCP actions, and at most 5 entries.",
+			"ask_user, from GitLab 19.7, goes only with the AI agent tool call trigger, which takes no other action than it and block.",
+		},
 	}
 )
 
@@ -298,7 +308,7 @@ var policyStoreMeta = map[string]policyStoreActionMeta{
 		description: "List the rule kinds a policy store security policy can be built from. Returns: each rule kind's id and name. See also: gitlab_compliance_policy_store_trigger_list, gitlab_compliance_policy_store_action_list.",
 	},
 	toolStoreGroupList: {
-		usage:       "List the security policies a group stores in the policy store, filtered by trigger_type and lifecycle_state (active by default, disabled or all), with pagination that says whether another page follows and never a total. Requires the Owner role, an auditor or an administrator." + policyStoreExperiment,
+		usage:       "List the security policies a group stores in the policy store, filtered by trigger_type and lifecycle_state (active by default, disabled or all), with pagination that says whether another page follows and never a total: GitLab 19.7 and later name the next page in next_page_token, passed back as page_token, and refuse page. Requires the Owner role, an auditor or an administrator." + policyStoreExperiment,
 		aliases:     []string{"list group security policies", "group policy store", "show policies of a group"},
 		related:     []string{actionStoreGroupGet, actionStoreGroupCreate, actionStoreOrganizationList, actionStoreTriggerList},
 		description: "List the policy store security policies of a group. Returns: each policy's id, name, trigger, mode, lifecycle state and version, with pagination. See also: gitlab_compliance_policy_store_group_get, gitlab_compliance_policy_store_group_create.",
@@ -312,7 +322,7 @@ var policyStoreMeta = map[string]policyStoreActionMeta{
 		guidance:    storeGroupPolicyGuidance,
 	},
 	toolStoreGroupCreate: {
-		usage:       "Create a security policy in a group's policy store: a name, a trigger_type that carries the group hierarchy (one of the three project triggers: Project settings change requested, Project created or Project transferred), at least one rule, and optionally actions, mode (warn by default), lifecycle_state and policy_scope or scope_rego. Requires the Owner role or an administrator. Read the catalogs first for the ids." + policyStoreExperiment,
+		usage:       "Create a security policy in a group's policy store: a name, a trigger_type that carries the group hierarchy (Project settings change requested, Project created, Project transferred or, from GitLab 19.7, AI agent tool call requested), at least one rule, and optionally actions, mode (warn by default), lifecycle_state and policy_scope or scope_rego. Requires the Owner role or an administrator. Read the catalogs first for the ids." + policyStoreExperiment,
 		aliases:     []string{"create group security policy", "add policy to group policy store", "new group policy"},
 		related:     []string{actionStoreTriggerList, actionStoreRuleList, actionStoreActionList, actionStoreGroupList, actionStoreGroupUpdate},
 		description: "Create a policy store security policy in a group. Returns: the created policy with its compiled Rego and version 1. See also: gitlab_compliance_policy_store_trigger_list, gitlab_compliance_policy_store_group_list.",
@@ -333,7 +343,7 @@ var policyStoreMeta = map[string]policyStoreActionMeta{
 		guidance:    storeGroupPolicyGuidance,
 	},
 	toolStoreOrganizationList: {
-		usage:       "List the security policies an organization stores in the policy store, filtered by trigger_type, lifecycle_state (active by default, disabled or all) and namespace_ids (a group and its ancestors, which adds their group policies to the organization-wide ones), with pagination that says whether another page follows and never a total. Requires owning the organization or an administrator." + policyStoreExperiment,
+		usage:       "List the security policies an organization stores in the policy store, filtered by trigger_type, lifecycle_state (active by default, disabled or all) and namespace_ids (a group and its ancestors, which adds their group policies to the organization-wide ones), with pagination that says whether another page follows and never a total: GitLab 19.7 and later name the next page in next_page_token, passed back as page_token, and refuse page. Requires owning the organization or an administrator." + policyStoreExperiment,
 		aliases:     []string{"list organization security policies", "organization policy store", "show policies of an organization"},
 		related:     []string{actionStoreOrganizationGet, actionStoreOrganizationCreate, actionStoreGroupList, actionStoreTriggerList},
 		description: "List the policy store security policies of an organization. Returns: each policy's id, name, trigger, mode, lifecycle state and version, with pagination. See also: gitlab_compliance_policy_store_organization_get, gitlab_compliance_policy_store_organization_create.",

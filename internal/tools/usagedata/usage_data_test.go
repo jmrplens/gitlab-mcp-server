@@ -50,11 +50,55 @@ func TestGetServicePing(t *testing.T) {
 	if out.License["plan"] != "premium" {
 		t.Errorf("License[plan] = %q, want premium", out.License["plan"])
 	}
-	if out.Counts["users"] != 100 {
-		t.Errorf("Counts[users] = %d, want 100", out.Counts["users"])
+	if want := map[string]any{"users": json.Number("100"), "projects": json.Number("50")}; !reflect.DeepEqual(out.Counts, want) {
+		t.Errorf("Counts = %#v, want %#v", out.Counts, want)
 	}
-	if out.Counts["projects"] != 50 {
-		t.Errorf("Counts[projects] = %d, want 50", out.Counts["projects"])
+}
+
+// TestGetServicePing_CountsThatAreNotNumbers_ArePublishedAsGitLabSendsThem
+// verifies the report a licensed instance sends, in which a few counts are an
+// object, a boolean or a string: client-go types every count as an int64 and
+// fails to decode the whole report, which the handler reads from the captured
+// response instead, every digit of a large number kept.
+func TestGetServicePing_CountsThatAreNotNumbers_ArePublishedAsGitLabSendsThem(t *testing.T) {
+	const counts = `{"audit_events":9007199254740993,"count_ai_audit_events_by_event_name_monthly":{"duo_chat":3},"licenses_list_views":"7","orphaned_namespaces":true}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"recorded_at":"2026-01-15T10:00:00Z","license":{"plan":"ultimate"},"counts":`+counts+`}`)
+	}))
+	out, err := GetServicePing(t.Context(), client, GetServicePingInput{})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	published, err := json.Marshal(out.Counts)
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if string(published) != counts {
+		t.Errorf("Counts = %s, want %s", published, counts)
+	}
+	if out.RecordedAt != "2026-01-15T10:00:00Z" || out.License["plan"] != "ultimate" {
+		t.Errorf("RecordedAt = %q, License = %v: want the rest of the report beside the counts", out.RecordedAt, out.License)
+	}
+}
+
+// TestGetServicePing_AnswerThatIsNoReport_IsAnError verifies that an answer
+// neither client-go nor the handler can read is an error of the action: the
+// SDK's type mismatch is passed over only because the handler reads the same
+// answer itself.
+func TestGetServicePing_AnswerThatIsNoReport_IsAnError(t *testing.T) {
+	for _, testCase := range []struct{ name, body string }{
+		{name: "counts are a list", body: `{"counts":[1]}`},
+		{name: "not JSON", body: `<html></html>`},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, testCase.body)
+			}))
+			out, err := GetServicePing(t.Context(), client, GetServicePingInput{})
+			if err == nil || !strings.Contains(err.Error(), "get_service_ping") {
+				t.Errorf("GetServicePing() = %+v, %v, want an error naming the operation", out, err)
+			}
+		})
 	}
 }
 
@@ -617,12 +661,18 @@ const nonSQLMetricsHints = "\n---\n💡 **Next steps:**\n" +
 
 // TestFormatServicePingMarkdown_LicenseAndCounts_RendersTheWholeCard verifies
 // that the report renders as a card whose two keyed collections are tables
-// under their own headings, with the recording time in the display form.
+// under their own headings, with the recording time in the display form and a
+// count GitLab sends as an object written as its JSON.
 func TestFormatServicePingMarkdown_LicenseAndCounts_RendersTheWholeCard(t *testing.T) {
 	out := GetServicePingOutput{
 		RecordedAt: "2026-01-15T10:00:00Z",
 		License:    map[string]string{"plan": "premium"},
-		Counts:     map[string]int64{"users": 100},
+		Counts: map[string]any{
+			"by_event":  map[string]any{"duo|chat": json.Number("3")},
+			"list_view": "a|b",
+			"namespace": true,
+			"users":     json.Number("100"),
+		},
 	}
 
 	want := "## Service Ping Data\n\n" +
@@ -632,6 +682,9 @@ func TestFormatServicePingMarkdown_LicenseAndCounts_RendersTheWholeCard(t *testi
 		"| plan | premium |\n\n" +
 		"### Counts\n\n" +
 		"| Metric | Count |\n| --- | --- |\n" +
+		"| by_event | `{\"duo\\|chat\":3}` |\n" +
+		"| list_view | " + toolutil.EscapeMdTableCell("a|b") + " |\n" +
+		"| namespace | true |\n" +
 		"| users | 100 |\n" +
 		servicePingHints
 
@@ -989,7 +1042,7 @@ func TestFormatQueriesMarkdown_HostileIdentity_StaysInsideItsRows(t *testing.T) 
 // the counts table stops at the twenty rows the card shows and says how many
 // metrics the response carries.
 func TestFormatServicePingMarkdown_ManyCounts_SaysHowManyItLeftOut(t *testing.T) {
-	counts := make(map[string]int64, 25)
+	counts := make(map[string]any, 25)
 	for i := range 25 {
 		counts["metric_"+string(rune('a'+i))] = int64(i)
 	}

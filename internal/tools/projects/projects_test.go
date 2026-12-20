@@ -5516,7 +5516,7 @@ func TestGet_DuoSettingsOf19_6_AreReadOffTheCapture(t *testing.T) {
 		depth    *string
 		schedule *bool
 	}{
-		{"sent", `{"id":42,"duo_code_review_depth_allowed":true,"duo_code_review_default_depth":"lite",` +
+		{"sent", `{"id":42,"duo_code_review_level_allowed":true,"duo_code_review_default_level":"lite",` +
 			`"duo_scheduled_automations_enabled":false}`, new(true), new("lite"), new(false)},
 		{"not sent", `{"id":42}`, nil, nil, nil},
 	} {
@@ -5532,10 +5532,10 @@ func TestGet_DuoSettingsOf19_6_AreReadOffTheCapture(t *testing.T) {
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
-			if !reflect.DeepEqual(out.DuoCodeReviewDepthAllowed, tt.allowed) ||
-				!reflect.DeepEqual(out.DuoCodeReviewDefaultDepth, tt.depth) ||
+			if !reflect.DeepEqual(out.DuoCodeReviewLevelAllowed, tt.allowed) ||
+				!reflect.DeepEqual(out.DuoCodeReviewDefaultLevel, tt.depth) ||
 				!reflect.DeepEqual(out.DuoScheduledAutomationsEnabled, tt.schedule) {
-				t.Errorf("settings = %v, %v, %v; want %v, %v, %v", out.DuoCodeReviewDepthAllowed, out.DuoCodeReviewDefaultDepth,
+				t.Errorf("settings = %v, %v, %v; want %v, %v, %v", out.DuoCodeReviewLevelAllowed, out.DuoCodeReviewDefaultLevel,
 					out.DuoScheduledAutomationsEnabled, tt.allowed, tt.depth, tt.schedule)
 			}
 		})

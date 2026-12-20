@@ -82,8 +82,13 @@ func TestAdminActiveContext_ConnectionsAndDeadQueue(t *testing.T) {
 			{action: actionAdminACConnectionDeactivate, params: missing},
 			{action: actionAdminACCollectionUpdate, params: withParams(missing, map[string]any{"collection_id": "1", "queue_shard_limit": 100})},
 			{action: actionAdminACNamespaceUpdate, params: withParams(missing, map[string]any{"namespace_id": "1", "state": "ready"})},
-			{action: actionAdminACDeadQueueReplay, params: map[string]any{"queue": "retry_queue"}},
+			{action: actionAdminACDeadQueueReplay, params: map[string]any{"source_queue": "dead_queue", "target_queue": "retry_queue"}},
 		} {
+			// GitLab 19.7 replaced the replay's one queue param with the two
+			// sent here, and an older release refuses the call for them first.
+			if call.action == actionAdminACDeadQueueReplay && !e.GitLabAtLeast(19, 7) {
+				continue
+			}
 			e.Run(string(call.action), func(e *harness.Env) {
 				refusal := harness.Refused(s.In(e), call.action, call.params, harness.FailureNotFound)
 				e.T.Logf("%s naming no connection is refused: %s", call.action, firstLine(refusal))
@@ -320,11 +325,12 @@ func TestAdminSearchMigrations_RefusedWithoutIndexing(t *testing.T) {
 	})
 }
 
-// TestAdminElasticsearchRollout_ChangesNothing queues a rollout to 0% and a
-// rollback to 100% of the Ultimate plan's namespaces, on every surface. GitLab
-// only ever raises the indexed share on a rollout and lowers it on a rollback,
-// so neither changes which namespaces are indexed, and each answers the job it
-// queued. The rollout worker is instance-wide, so the scenario holds the
+// TestAdminElasticsearchRollout_ChangesNothing asks for a rollout to 0% and a
+// rollback to 100% of the Ultimate plan's namespaces, on every surface. From
+// GitLab 19.7 both routes check their parameters and queue no job. An older
+// one only ever raises the indexed share on a rollout and lowers it on a
+// rollback, so neither request changes which namespaces are indexed there
+// either. Its rollout worker is instance-wide, so the scenario holds the
 // instance lock and runs alone.
 func TestAdminElasticsearchRollout_ChangesNothing(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.Tier(edition.Premium), harness.NeedAdmin),
@@ -332,12 +338,9 @@ func TestAdminElasticsearchRollout_ChangesNothing(t *testing.T) {
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
 		rollout := harness.Do[searchadmin.RolloutOutput](s, actionAdminESRollout, map[string]any{"percentage": 0, "plan": "ultimate"})
-		if rollout.JobID == "" {
-			e.T.Errorf("%s answered %+v, want the ID of the job it queued", actionAdminESRollout, rollout)
-		}
 		rollback := harness.Do[searchadmin.RolloutOutput](s, actionAdminESRollback, map[string]any{"percentage": 100, "plan": "ultimate"})
-		if rollback.JobID == "" {
-			e.T.Errorf("%s answered %+v, want the ID of the job it queued", actionAdminESRollback, rollback)
+		if rollout.JobID != "" || rollback.JobID != "" {
+			e.T.Errorf("the rollout answered %+v and the rollback %+v, want no job from GitLab 19.7", rollout, rollback)
 		}
 	})
 }

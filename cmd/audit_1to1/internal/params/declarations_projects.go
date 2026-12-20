@@ -27,8 +27,8 @@ func projectsDeclarations() []paramDeclaration {
 			"which lib/api/project_hooks.rb declares on the project hook create and update and " +
 			"lib/api/helpers/web_hooks_helpers.rb validates before the hook is saved (issue 1598)"
 		reasonDuoCodeReviewOnCreate = "ee/lib/ee/api/helpers/projects_helpers.rb filter_duo_code_review_decision_attributes! " +
-			"and filter_duo_code_review_depth_attributes! delete duo_code_review_decisions_enabled, " +
-			"duo_code_review_depth_allowed and duo_code_review_default_depth unless params[:id] is present, " +
+			"and filter_duo_code_review_level_attributes! delete duo_code_review_decisions_enabled, " +
+			"duo_code_review_level_allowed and duo_code_review_default_level unless params[:id] is present, " +
 			"so a create applies none of them"
 		reasonCustomAttributesGet = "lib/api/projects.rb declares use :with_custom_attributes on GET /projects/:id, and the " +
 			"handler passes the project to with_custom_attributes (lib/api/helpers/custom_attributes.rb), which reads " +
@@ -50,11 +50,11 @@ func projectsDeclarations() []paramDeclaration {
 			"prevent_merge_without_jira_issue", "repository_object_format", "show_diff_preview_in_email",
 			"spp_repository_pipeline_access", "warn_about_potentially_unwanted_characters")
 		add(route, categoryDeclaredNotApplied, reasonDuoCodeReviewOnCreate,
-			"duo_code_review_decisions_enabled", "duo_code_review_default_depth", "duo_code_review_depth_allowed")
+			"duo_code_review_decisions_enabled", "duo_code_review_default_level", "duo_code_review_level_allowed")
 	}
 	add("PUT /projects/:id", categoryUpstream, reasonUnmodeledProjectEdit,
 		"ci_allow_fork_pipelines_to_run_in_parent_project", "ci_skip_branch_pipelines_for_mrs",
-		"duo_code_review_decisions_enabled", "duo_code_review_default_depth", "duo_code_review_depth_allowed",
+		"duo_code_review_decisions_enabled", "duo_code_review_default_level", "duo_code_review_level_allowed",
 		"duo_dependency_bump_breaking_changes_enabled", "duo_remote_flows_enabled", "fallback_approvals_required",
 		"feature_flags_minimum_role", "max_pipelines_per_merge_train", "security_policy_pipeline_must_succeed",
 		"show_diff_preview_in_email", "spp_repository_pipeline_access", "warn_about_potentially_unwanted_characters",

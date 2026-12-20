@@ -118,6 +118,11 @@ func TestCompliancePolicy_PolicyStore_CatalogsAndAnOrganizationPolicysLife(t *te
 		if !slices.ContainsFunc(actions.Actions, func(a compliancepolicy.CatalogEntryOutput) bool { return a.ID == "block" }) {
 			e.T.Errorf("actions = %+v, want block among them", actions.Actions)
 		}
+		// The AI agent tool call trigger and the action only it takes came
+		// with GitLab 19.7.
+		if e.GitLabAtLeast(19, 7) && !slices.ContainsFunc(actions.Actions, func(a compliancepolicy.CatalogEntryOutput) bool { return a.ID == "ask_user" }) {
+			e.T.Errorf("actions = %+v, want ask_user among them", actions.Actions)
+		}
 		rules := harness.Do[compliancepolicy.RuleKindListOutput](s, actionPolicyStoreRuleList, nil)
 		if !slices.ContainsFunc(rules.Rules, func(r compliancepolicy.CatalogEntryOutput) bool { return r.ID == "custom" }) {
 			e.T.Errorf("rules = %+v, want custom among them", rules.Rules)

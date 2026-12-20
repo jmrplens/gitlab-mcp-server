@@ -66,7 +66,7 @@ func groupsDeclarations() []paramDeclaration {
 		"resource_access_token_notify_inherited", "show_diff_preview_in_email", "tool_approval_for_session_availability")
 	add("PUT /groups/:id", categoryUpstream, reasonGroupUpdate,
 		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
-		"create_code_review_flow_consent", "duo_code_review_default_depth", "duo_code_review_depth_allowed",
+		"create_code_review_flow_consent", "duo_code_review_default_level", "duo_code_review_level_allowed",
 		"duo_core_features_enabled", "duo_custom_agents_availability", "duo_custom_flows_availability",
 		"duo_external_agents_availability", "duo_foundational_flows_availability", "duo_namespace_access_rules",
 		"duo_scheduled_automations_availability", "duo_template_project_id",

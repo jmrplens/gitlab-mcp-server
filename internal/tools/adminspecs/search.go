@@ -79,7 +79,8 @@ func searchSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		searchPremium(searchEnums(adminUpdateSpec("active_context_namespace_update", ownerActiveContext, toolutil.RouteAction(client, activecontext.UpdateNamespace), toolACNamespaceUpdate),
 			toolutil.SchemaEnumOverride("state", "pending", "ready"))),
 		searchPremium(adminDeleteSpec("active_context_dead_queue_clear", ownerActiveContext, toolutil.DestructiveAction(client, activecontext.ClearDeadQueue), toolACDeadQueueClear)),
-		searchPremium(adminCreateSpec("active_context_dead_queue_replay", ownerActiveContext, toolutil.RouteAction(client, activecontext.ReplayDeadQueue), toolACDeadQueueReplay)),
+		searchPremium(searchEnums(adminCreateSpec("active_context_dead_queue_replay", ownerActiveContext, toolutil.RouteAction(client, activecontext.ReplayDeadQueue), toolACDeadQueueReplay),
+			toolutil.SchemaEnumOverride("source_queue", "dead_queue", "retry_queue", "code_retry"))),
 		searchPremium(adminReadSpec("zoekt_node_list", ownerZoekt, toolutil.RouteAction(client, zoekt.ListNodes), toolZoektNodeList)),
 		searchPremium(adminReadSpec("zoekt_node_namespace_list", ownerZoekt, toolutil.RouteAction(client, zoekt.ListNodeNamespaces), toolZoektNodeNamespaceList)),
 		searchPremium(adminUpdateSpec("zoekt_node_namespace_assign", ownerZoekt, toolutil.RouteAction(client, zoekt.AssignNodeNamespace), toolZoektNodeNamespaceAssign)),
@@ -216,7 +217,7 @@ var searchMeta = map[string]adminActionMetaEntry{
 		guidance:    map[string]toolutil.ParameterGuidance{"connection_id": guidanceACConnectionID},
 	},
 	toolACCollectionUpdate: {
-		usage:       "Change the queue shard count, the queue shard limit or both of an ActiveContext collection, named by its name or ID, on the active connection unless connection_id names another. At least one of the two is required.",
+		usage:       "Change how many shards the code queues or the retry queue of an ActiveContext collection have, the shard limit of the code queues, or a count and the limit. The collection is named by its name or ID, on the active connection unless connection_id names another. At least one of the three is required, and the two shard counts cannot change in one call.",
 		aliases:     []string{"update active context collection", "active context queue shards", "semantic search collection options"},
 		related:     []string{actionACConnectionList, actionACNamespaceUpdate},
 		description: "Update an ActiveContext collection's queue options. Returns: the collection with its options. See also: gitlab_admin_active_context_connection_list.",
@@ -250,15 +251,20 @@ var searchMeta = map[string]adminActionMetaEntry{
 		description: "Clear the ActiveContext dead queue. Requires confirmation. Returns: how many items were cleared. See also: gitlab_admin_active_context_dead_queue_replay.",
 	},
 	toolACDeadQueueReplay: {
-		usage:       "Enqueue the background task that replays the ActiveContext dead queue's items into another queue, such as retry_queue or code, on the active connection. Nothing is enqueued while the dead queue is empty.",
+		usage:       "Enqueue the background task that replays the items of the ActiveContext dead queue, or of one of the two retry queues, into another queue, such as retry_queue or code, on the active connection. Nothing is enqueued while the source is the dead queue and it is empty. Needs GitLab 19.7 or later, which named the two queues apart.",
 		aliases:     []string{"replay active context dead queue", "retry failed indexing items", "requeue semantic search items"},
 		related:     []string{actionACDeadQueueClear, actionACConnectionList},
 		description: "Replay the ActiveContext dead queue. Returns: whether a task was enqueued, the target queue and the task ID. See also: gitlab_admin_active_context_dead_queue_clear.",
 		guidance: map[string]toolutil.ParameterGuidance{
-			"queue": {
+			"source_queue": {
 				SemanticRole:   "active_context_queue",
-				ValueSource:    "Name of an ActiveContext queue, such as retry_queue, second_retry_queue, code or code_backfill. GitLab's refusal lists the valid ones.",
-				ExampleBinding: `params.queue:"retry_queue"`,
+				ValueSource:    "dead_queue, for the items that failed to index, or the retry_queue or code_retry queue.",
+				ExampleBinding: `params.source_queue:"dead_queue"`,
+			},
+			"target_queue": {
+				SemanticRole:   "active_context_queue",
+				ValueSource:    "Name of an ActiveContext queue, such as retry_queue, code_retry, second_retry_queue, code or code_backfill. GitLab's refusal lists the valid ones.",
+				ExampleBinding: `params.target_queue:"retry_queue"`,
 			},
 		},
 	},
@@ -336,17 +342,17 @@ var searchMeta = map[string]adminActionMetaEntry{
 		},
 	},
 	toolESRollout: {
-		usage:       "Queue the rollout of Elasticsearch indexing to a percentage of one plan's namespaces. GitLab marks the route deprecated and meant for GitLab.com, and a percentage below the share already rolled out changes nothing.",
+		usage:       "Queue the rollout of Elasticsearch indexing to a percentage of one plan's namespaces on GitLab 19.6 and older, where a percentage below the share already rolled out changes nothing. From 19.7 GitLab accepts the request, does nothing and answers no job. The route is deprecated and meant for GitLab.com.",
 		aliases:     []string{"elasticsearch namespace rollout", "roll out advanced search indexing", "index namespaces percentage"},
 		related:     []string{actionESRollback, actionSearchMigrationList},
-		description: "Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job. See also: gitlab_admin_elasticsearch_namespace_rollback.",
+		description: "Roll out Elasticsearch indexing to a share of namespaces. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: gitlab_admin_elasticsearch_namespace_rollback.",
 		guidance:    map[string]toolutil.ParameterGuidance{"percentage": guidanceRolloutPercentage},
 	},
 	toolESRollback: {
-		usage:       "Queue the rollback of Elasticsearch indexing to a percentage of one plan's namespaces, removing the rest from the index. GitLab marks the route deprecated and meant for GitLab.com. Requires confirmation.",
+		usage:       "Queue the rollback of Elasticsearch indexing to a percentage of one plan's namespaces on GitLab 19.6 and older, removing the rest from the index. From 19.7 GitLab accepts the request, does nothing and answers no job. The route is deprecated and meant for GitLab.com. Requires confirmation.",
 		aliases:     []string{"elasticsearch namespace rollback", "roll back advanced search indexing", "unindex namespaces percentage"},
 		related:     []string{actionESRollout, actionSearchMigrationList},
-		description: "Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job. See also: gitlab_admin_elasticsearch_namespace_rollout.",
+		description: "Roll back Elasticsearch indexing to a share of namespaces. Requires confirmation. Returns: the ID of the queued job, left out from GitLab 19.7, which queues none. See also: gitlab_admin_elasticsearch_namespace_rollout.",
 		guidance:    map[string]toolutil.ParameterGuidance{"percentage": guidanceRolloutPercentage},
 	},
 	toolKGNamespaceList: {

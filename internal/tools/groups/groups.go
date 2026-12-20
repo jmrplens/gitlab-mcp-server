@@ -114,10 +114,10 @@ type Output struct {
 	// self-managed instance never sends either whatever its license.
 	WebBasedCommitSigningEnabled *bool `json:"web_based_commit_signing_enabled,omitempty" tier:"premium"`
 	AllowPersonalSnippets        *bool `json:"allow_personal_snippets,omitempty" tier:"premium"`
-	// The Code Review Flow depth settings, sent from 19.6 as a beta behind a
-	// feature flag to a caller who may administer the group (groups.md).
-	DuoCodeReviewDepthAllowed *bool   `json:"duo_code_review_depth_allowed,omitempty" tier:"premium"`
-	DuoCodeReviewDefaultDepth *string `json:"duo_code_review_default_depth,omitempty" tier:"premium"`
+	// The Code Review Flow level settings, a beta sent under these names from
+	// 19.7 to a caller who may administer the group (groups.md).
+	DuoCodeReviewLevelAllowed *bool   `json:"duo_code_review_level_allowed,omitempty" tier:"premium"`
+	DuoCodeReviewDefaultLevel *string `json:"duo_code_review_default_level,omitempty" tier:"premium"`
 }
 
 // DetailOutput is a group as every route that answers with one group renders
@@ -429,8 +429,8 @@ func ToOutput(g *gl.Group, extra toolutil.GroupExtra) Output {
 	out.DuoNamespaceAccessRules = extra.DuoNamespaceAccessRules
 	out.WebBasedCommitSigningEnabled = extra.WebBasedCommitSigningEnabled
 	out.AllowPersonalSnippets = extra.AllowPersonalSnippets
-	out.DuoCodeReviewDepthAllowed = extra.DuoCodeReviewDepthAllowed
-	out.DuoCodeReviewDefaultDepth = extra.DuoCodeReviewDefaultDepth
+	out.DuoCodeReviewLevelAllowed = extra.DuoCodeReviewLevelAllowed
+	out.DuoCodeReviewDefaultLevel = extra.DuoCodeReviewDefaultLevel
 	return out
 }
 

@@ -52,11 +52,11 @@ func TestFormatCards_ShowWhatGitLabAnswered(t *testing.T) {
 			want: []string{"Cleared", "0"},
 		},
 		{
-			name: "replay enqueued", md: FormatDeadQueueReplayMarkdown(DeadQueueReplayOutput{Enqueued: true, Queue: "retry_queue", TaskID: 12}),
+			name: "replay enqueued", md: FormatDeadQueueReplayMarkdown(DeadQueueReplayOutput{Enqueued: true, TargetQueue: "retry_queue", TaskID: 12}),
 			want: []string{"`retry_queue`", "12", actionDeadQueueReplay},
 		},
 		{
-			name: "replay of nothing", md: FormatDeadQueueReplayMarkdown(DeadQueueReplayOutput{Queue: "code"}),
+			name: "replay of nothing", md: FormatDeadQueueReplayMarkdown(DeadQueueReplayOutput{TargetQueue: "code"}),
 			want: []string{"`code`", toolutil.EmojiCross, "held nothing"},
 		},
 	}

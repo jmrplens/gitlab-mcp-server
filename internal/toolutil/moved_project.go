@@ -14,9 +14,10 @@ import (
 // movedProjectRefusalMessage is the message find_project! (lib/api/helpers.rb
 // at v19.4.1-ee) refuses a request with when it names a moved project by an
 // old path and is not a GET: GitLab keeps a redirect from every path a project
-// had and follows a GET through it, and an endpoint that looks the project up
-// through find_project!, which most do, answers every other method 405 once
-// it has found that the caller can read the project.
+// had and follows a GET through it, and a HEAD too from 19.7, and an endpoint
+// that looks the project up through find_project!, which most do, answers
+// every other method 405 once it has found that the caller can read the
+// project.
 const movedProjectRefusalMessage = "Non GET methods are not allowed for moved projects"
 
 // movedProjectDescription is what [ClassifyError] says about that refusal in
@@ -28,7 +29,7 @@ const movedProjectRefusalMessage = "Non GET methods are not allowed for moved pr
 //
 // It is one literal rather than a concatenation, for the reason
 // [UnattributedRequestMessage] gives.
-const movedProjectDescription = "method not allowed: the project was named by a path it no longer has, since it or a group above it was renamed or transferred. GitLab follows a GET to the project's new location and refuses every other method, HEAD included, that names it by an old path. Retry with the numeric project ID or the current path, both of which project.get returns for the old path"
+const movedProjectDescription = "method not allowed: the project was named by a path it no longer has, since it or a group above it was renamed or transferred. GitLab follows a GET to the project's new location, and a HEAD from GitLab 19.7, and refuses every other method that names it by an old path. Retry with the numeric project ID or the current path, both of which project.get returns for the old path"
 
 // projectsRoute is where the project segment of a REST path starts, matched
 // anywhere in the path so an instance served under a relative URL root is
@@ -41,8 +42,9 @@ const projectsRoute = "/api/v4/projects/"
 // project by a path.
 //
 // The HEAD is read by its request because its answer has no body to carry the
-// message, and find_project! refuses it all the same, since its check is for
-// a GET. Two of this server's reads are HEAD requests, the file metadata ones.
+// message, and up to GitLab 19.6 find_project! refuses it all the same, since
+// its check is for a GET alone there. This server's file metadata reads and
+// its branch check are HEAD requests.
 // project_moved? is false for a numeric ID, so a HEAD naming the project by
 // one is never this refusal, and neither is any other 405: GitLab also
 // answers 405 for a merge request that cannot be merged, a method a route

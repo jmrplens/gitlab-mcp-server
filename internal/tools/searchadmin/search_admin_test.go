@@ -122,6 +122,20 @@ func TestCalls_SendTheirRequest(t *testing.T) {
 			}
 			return err
 		}, want: request{method: http.MethodPut, path: "/api/v4/elasticsearch_indexed_namespaces/rollback", body: `{"percentage":100,"plan":"premium"}`}},
+		{name: "rollout GitLab 19.7 does nothing for", status: http.StatusOK, answer: `{}`, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			out, err := RolloutNamespaces(ctx, c, RolloutInput{Percentage: int64Ptr(40), Plan: "gold"})
+			if err == nil && out.JobID != "" {
+				return errors.New("a job ID published for an answer that names none")
+			}
+			return err
+		}, want: request{method: http.MethodPut, path: "/api/v4/elasticsearch_indexed_namespaces/rollout", body: `{"percentage":40,"plan":"gold"}`}},
+		{name: "rollback GitLab 19.7 does nothing for", status: http.StatusOK, answer: `{}`, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			out, err := RollbackNamespaces(ctx, c, RolloutInput{Percentage: int64Ptr(60), Plan: "silver"})
+			if err == nil && out.JobID != "" {
+				return errors.New("a job ID published for an answer that names none")
+			}
+			return err
+		}, want: request{method: http.MethodPut, path: "/api/v4/elasticsearch_indexed_namespaces/rollback", body: `{"percentage":60,"plan":"silver"}`}},
 		{name: "knowledge graph enable by path", status: http.StatusOK, answer: kgNamespaceBody, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			out, err := EnableKGNamespace(ctx, c, KGNamespaceInput{NamespaceID: "my-group"})
 			if err == nil && out.RootNamespaceID != 8 {

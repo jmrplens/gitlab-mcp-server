@@ -17,6 +17,7 @@ const (
 	nameCreate             = "organization_create"
 	nameDelete             = "organization_delete"
 	nameUserList           = "organization_user_list"
+	nameUserGet            = "organization_user_get"
 	nameUserAdd            = "organization_user_add"
 	nameUserUpdate         = "organization_user_update"
 	nameUserRemove         = "organization_user_remove"
@@ -27,6 +28,7 @@ const (
 	toolCreate             = "gitlab_group_organization_create"
 	toolDelete             = "gitlab_group_organization_delete"
 	toolUserList           = "gitlab_group_organization_user_list"
+	toolUserGet            = "gitlab_group_organization_user_get"
 	toolUserAdd            = "gitlab_group_organization_user_add"
 	toolUserUpdate         = "gitlab_group_organization_user_update"
 	toolUserRemove         = "gitlab_group_organization_user_remove"
@@ -43,6 +45,7 @@ const (
 	actionCreate             = groupDomain + nameCreate
 	actionDelete             = groupDomain + nameDelete
 	actionUserList           = groupDomain + nameUserList
+	actionUserGet            = groupDomain + nameUserGet
 	actionUserAdd            = groupDomain + nameUserAdd
 	actionUserUpdate         = groupDomain + nameUserUpdate
 	actionUserRemove         = groupDomain + nameUserRemove
@@ -68,6 +71,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		toolutil.NewCreateActionSpec(nameCreate, toolutil.RouteAction(client, Create), options(nameCreate, toolCreate)),
 		toolutil.NewDeleteActionSpec(nameDelete, toolutil.DestructiveVoidAction(client, Delete), options(nameDelete, toolDelete)),
 		toolutil.NewReadActionSpec(nameUserList, toolutil.RouteAction(client, ListUsers), options(nameUserList, toolUserList)),
+		toolutil.NewReadActionSpec(nameUserGet, toolutil.RouteAction(client, GetUser), options(nameUserGet, toolUserGet)),
 		toolutil.NewCreateActionSpec(nameUserAdd, toolutil.RouteAction(client, AddUser), options(nameUserAdd, toolUserAdd)),
 		toolutil.NewUpdateActionSpec(nameUserUpdate, toolutil.RouteAction(client, UpdateUser), options(nameUserUpdate, toolUserUpdate)),
 		toolutil.NewDeleteActionSpec(nameUserRemove, toolutil.DestructiveVoidAction(client, RemoveUser), options(nameUserRemove, toolUserRemove)),
@@ -139,31 +143,39 @@ var metadata = map[string]specMeta{
 		description: "Soft-delete a GitLab organization. Returns: a deletion confirmation. See also: gitlab_admin_organization_restore, gitlab_group_organization_create.",
 	},
 	nameUserList: {
-		usage:       "List the users of an organization with their username, whether each is a bot, and the access level each holds (default or owner), ordered by order_by and sort, a page at a time by cursor. On a self-managed instance every user belongs to the default organization, ID 1." + experimentNote,
+		usage:       "List the users of an organization with their username, whether each is a bot, and the access level each holds (default or owner), ordered by user ID in the direction sort names, a page at a time by cursor. On a self-managed instance every user belongs to the default organization, ID 1. Requires an administrator of the instance or of the organization, unless the instance lets members read the list, and only administrators and auditors are sent the access level from GitLab 19.7." + experimentNote,
 		aliases:     []string{"list organization users", "organization members", "who is in the organization", "organization owners"},
-		related:     []string{actionUserUpdate, actionUserAdd, actionUserRemove, actionArtifactCentralGet},
-		description: "List the users of a GitLab organization. Returns: each user's id, username, bot flag and access level, with pagination by next_page_token. See also: gitlab_group_organization_user_update, gitlab_group_organization_user_add.",
+		related:     []string{actionUserGet, actionUserUpdate, actionUserAdd, actionUserRemove, actionArtifactCentralGet},
+		description: "List the users of a GitLab organization. Returns: each user's user_id, username, bot flag and access level, with pagination by next_page_token. See also: gitlab_group_organization_user_get, gitlab_group_organization_user_update, gitlab_group_organization_user_add.",
 		overrides: []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("order_by", "id"),
+			toolutil.SchemaEnumOverride("order_by", "user_id"),
 			toolutil.SchemaEnumOverride("sort", "asc", "desc"),
 		},
 	},
+	nameUserGet: {
+		usage:       "Get one user of an organization, by ID or username, with whether the user is a bot and the access level held there (default or owner). GitLab answers 404 for a user who is not in the organization. Needs GitLab 19.7 or later. Requires an administrator of the instance or of the organization, unless the instance lets members read its users. GitLab marks the organization user API an experiment.",
+		aliases:     []string{"get organization user", "is user in organization", "organization access level of a user", "check organization owner"},
+		related:     []string{actionUserList, actionUserUpdate, actionUserRemove},
+		description: "Get one user of a GitLab organization (GitLab 19.7 or later). Returns: the user's user_id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_update.",
+	},
 	nameUserAdd: {
-		usage:       "Add a user, by username, to an organization with an access level (default or owner). A user belongs to one organization, so on a self-managed instance, where every user is in the default organization, GitLab refuses with 400. Requires the organization's owner role." + experimentNote,
+		usage:       "Add a user, named by username or, from GitLab 19.7, by user_id, to an organization with an access level (default or owner). A user belongs to one organization, so on a self-managed instance, where every user is in the default organization, GitLab refuses with 400. Requires the organization's owner role." + experimentNote,
 		aliases:     []string{"add user to organization", "invite user to organization", "organization add member", "grant organization access"},
 		related:     []string{actionUserList, actionUserUpdate, actionTransferUsers},
-		description: "Add a user to a GitLab organization. Returns: the user's id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_admin_organization_transfer_users.",
-		overrides:   accessLevelOverride(),
+		description: "Add a user to a GitLab organization. Returns: the user's user_id, username, bot flag and access level. See also: gitlab_group_organization_user_list, gitlab_admin_organization_transfer_users.",
+		// POST /organizations/:id/users takes the user's ID or username and
+		// refuses both and neither (lib/api/organizations.rb).
+		overrides: append(accessLevelOverride(), toolutil.SchemaOneOfRequired("user_id", "username")),
 	},
 	nameUserUpdate: {
-		usage:       "Change the access level (default or owner) a user holds in an organization, naming the user by the ID group.organization_user_list answers. Requires the organization's owner role or administrator access." + experimentNote,
+		usage:       "Change the access level (default or owner) a user holds in an organization, naming the user by the ID group.organization_user_list answers or, from GitLab 19.7, by username. The last owner cannot be demoted. Requires the organization's owner role or administrator access." + experimentNote,
 		aliases:     []string{"update organization user", "make organization owner", "change organization access level", "demote organization owner"},
 		related:     []string{actionUserList, actionUserRemove},
-		description: "Update a user's access level in a GitLab organization. Returns: the user's id, username, bot flag and new access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_remove.",
+		description: "Update a user's access level in a GitLab organization. Returns: the user's user_id, username, bot flag and new access level. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_remove.",
 		overrides:   accessLevelOverride(),
 	},
 	nameUserRemove: {
-		usage:       "Remove a user from an organization by user ID. Destructive. GitLab refuses to remove a user from their home organization, which on a self-managed instance is the default one for every user. Requires the organization's owner role." + experimentNote,
+		usage:       "Remove a user from an organization, with their group and project memberships in it, by user ID or, from GitLab 19.7, by username. Destructive. GitLab refuses to remove a user from their home organization, which on a self-managed instance is the default one for every user, from the only organization they are in, and the last owner of one. Requires the organization's owner role, except to remove yourself." + experimentNote,
 		aliases:     []string{"remove user from organization", "delete organization user", "organization remove member", "revoke organization access"},
 		related:     []string{actionUserList, actionUserAdd},
 		description: "Remove a user from a GitLab organization. Returns: a removal confirmation. See also: gitlab_group_organization_user_list, gitlab_group_organization_user_add.",

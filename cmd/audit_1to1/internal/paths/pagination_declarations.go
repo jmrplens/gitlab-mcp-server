@@ -66,10 +66,6 @@ const (
 	categoryGraphQLBacked = "graphql-backed"
 )
 
-// compliancePolicyPackage is the package of the three policy store catalogs
-// declared below.
-const compliancePolicyPackage = toolsDir + "/compliancepolicy"
-
 // declaredUnpaginatedCollections holds every collection-reading action the
 // package-grain join reports that GitLab does not paginate.
 //
@@ -180,29 +176,6 @@ var declaredUnpaginatedCollections = []paginationDeclaration{
 			"(lib/api/discussions.rb), as it does for a commit's. What put this on the list is GET " +
 			"/projects/:id/merge_requests/:noteable_id/discussions, the thread list mr_review.discussion_list reads, " +
 			"which GitLab does paginate.",
-	},
-	{
-		Package:  compliancePolicyPackage,
-		Action:   "compliance_policy.store_trigger_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "GET /security/policy_store/triggers declares no param at all, and its handler presents the constant " +
-			"::Gitlab::PolicyStore::Triggers::ALL with API::Entities::Govern::Trigger, without paginate " +
-			"(ee/lib/api/govern/policies.rb at v19.6.1-ee). What put this on the list is the group and organization " +
-			"policy listings of the same package, which GitLab does paginate.",
-	},
-	{
-		Package:  compliancePolicyPackage,
-		Action:   "compliance_policy.store_action_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "GET /security/policy_store/actions declares no param, and its handler presents the constant " +
-			"::Gitlab::PolicyStore::Actions::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
-	},
-	{
-		Package:  compliancePolicyPackage,
-		Action:   "compliance_policy.store_rule_list",
-		Category: categoryEndpointNotPaginated,
-		Reason: "GET /security/policy_store/rules declares no param, and its handler presents the constant " +
-			"::Gitlab::PolicyStore::Rules::ALL without paginate (ee/lib/api/govern/policies.rb), as the triggers' does.",
 	},
 	{
 		Package:  toolsDir + "/issuediscussions",

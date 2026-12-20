@@ -106,6 +106,10 @@ func TestWrites_SendTheirRequest(t *testing.T) {
 			_, err := UpdateCollection(ctx, c, CollectionUpdateInput{CollectionID: "1", QueueShardLimit: int64Ptr(500), ConnectionID: 3})
 			return err
 		}, want: request{method: http.MethodPut, path: "/api/v4/admin/active_context/collections/1", body: `{"queue_shard_limit":500,"connection_id":3}`}},
+		{name: "retry queue of a collection", answer: collectionAnswer, call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := UpdateCollection(ctx, c, CollectionUpdateInput{CollectionID: "1", RetryQueueShardCount: int64Ptr(2)})
+			return err
+		}, want: request{method: http.MethodPut, path: "/api/v4/admin/active_context/collections/1", body: `{"retry_queue_shard_count":2}`}},
 		{name: "enabled namespace", answer: namespaceBody, call: func(ctx context.Context, c *gitlabclient.Client) error {
 			out, err := UpdateNamespace(ctx, c, NamespaceUpdateInput{NamespaceID: "my-group", State: "pending"})
 			if err == nil && (out.NamespaceID != 9970 || out.State != "pending") {
@@ -143,12 +147,12 @@ func TestDeadQueue_SendsItsRequests(t *testing.T) {
 		t.Errorf("clear request = %+v", req)
 	}
 
-	replayed, err := ReplayDeadQueue(t.Context(), recordingClient(t, http.StatusCreated, `{"enqueued":true,"queue":"retry_queue","task_id":12}`, &got),
-		DeadQueueReplayInput{Queue: "retry_queue"})
-	if err != nil || !replayed.Enqueued || replayed.TaskID != 12 || replayed.Queue != "retry_queue" {
+	replayed, err := ReplayDeadQueue(t.Context(), recordingClient(t, http.StatusCreated, `{"enqueued":true,"target_queue":"retry_queue","task_id":12}`, &got),
+		DeadQueueReplayInput{SourceQueue: "dead_queue", TargetQueue: "retry_queue"})
+	if err != nil || !replayed.Enqueued || replayed.TaskID != 12 || replayed.TargetQueue != "retry_queue" {
 		t.Fatalf("replay = %+v, %v, want task 12 enqueued on retry_queue", replayed, err)
 	}
-	want := request{method: http.MethodPost, path: "/api/v4/admin/active_context/dead_queue/replay", body: `{"queue":"retry_queue"}`}
+	want := request{method: http.MethodPost, path: "/api/v4/admin/active_context/dead_queue/replay", body: `{"source_queue":"dead_queue","target_queue":"retry_queue"}`}
 	if req := got.Load().(request); req != want {
 		t.Errorf("replay request = %+v, want %+v", req, want)
 	}
@@ -170,7 +174,7 @@ func TestRefusals_CarryTheirHints(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {
 			var got atomic.Value
-			_, err := ReplayDeadQueue(t.Context(), recordingClient(t, tt.status, tt.body, &got), DeadQueueReplayInput{Queue: "x"})
+			_, err := ReplayDeadQueue(t.Context(), recordingClient(t, tt.status, tt.body, &got), DeadQueueReplayInput{SourceQueue: "dead_queue", TargetQueue: "x"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want one naming %q", err, tt.want)
 			}
@@ -250,8 +254,20 @@ func TestRefusals_SendNothing(t *testing.T) {
 			_, err := UpdateNamespace(ctx, client, NamespaceUpdateInput{NamespaceID: "1", State: "ready", ConnectionID: -1})
 			return err
 		}},
-		{name: "replay without a queue", want: paramQueue, call: func(ctx context.Context) error {
-			_, err := ReplayDeadQueue(ctx, client, DeadQueueReplayInput{Queue: " "})
+		{name: "collection changing both shard counts", want: "not both", call: func(ctx context.Context) error {
+			_, err := UpdateCollection(ctx, client, CollectionUpdateInput{CollectionID: "1", QueueShardCount: int64Ptr(1), RetryQueueShardCount: int64Ptr(1)})
+			return err
+		}},
+		{name: "replay without a source", want: paramSourceQueue, call: func(ctx context.Context) error {
+			_, err := ReplayDeadQueue(ctx, client, DeadQueueReplayInput{SourceQueue: " ", TargetQueue: "code"})
+			return err
+		}},
+		{name: "replay from a queue GitLab does not read", want: "must be one of: dead_queue, retry_queue, code_retry", call: func(ctx context.Context) error {
+			_, err := ReplayDeadQueue(ctx, client, DeadQueueReplayInput{SourceQueue: "code", TargetQueue: "code"})
+			return err
+		}},
+		{name: "replay without a target", want: paramTargetQueue, call: func(ctx context.Context) error {
+			_, err := ReplayDeadQueue(ctx, client, DeadQueueReplayInput{SourceQueue: "dead_queue", TargetQueue: " "})
 			return err
 		}},
 	}
@@ -342,7 +358,7 @@ func everyAction() map[string]func(context.Context, *gitlabclient.Client) error 
 			return err
 		},
 		"dead queue replay": func(ctx context.Context, c *gitlabclient.Client) error {
-			_, err := ReplayDeadQueue(ctx, c, DeadQueueReplayInput{Queue: "code"})
+			_, err := ReplayDeadQueue(ctx, c, DeadQueueReplayInput{SourceQueue: "retry_queue", TargetQueue: "code"})
 			return err
 		},
 	}

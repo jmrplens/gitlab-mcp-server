@@ -46,19 +46,30 @@ const (
 	paramCollectionID = "collection_id"
 	paramNamespaceID  = "namespace_id"
 	paramState        = "state"
-	paramQueue        = "queue"
+	paramSourceQueue  = "source_queue"
+	paramTargetQueue  = "target_queue"
 )
 
 // The hints of a refused ActiveContext request. GitLab answers 404 naming the
 // connection when none matches (or, for a call that names none, when no
 // connection is active), and names the collection or the enabled namespace
-// when the connection holds no such record; a replay's 400 lists the queues
-// it can target; 422 says why a collection's shard count cannot change.
+// when the connection holds no such record; a replay's 400 names the source
+// queue it refuses or lists the queues it can target; 422 says why a
+// collection's shard count cannot change.
 const (
 	hintNotFound     = "GitLab found no such ActiveContext connection, collection or enabled namespace: list the connections with admin.active_context_connection_list, and leave connection_id out to use the active one, which exists only once an administrator has configured a vector store for semantic code search"
-	hintReplayQueues = "GitLab's answer lists the queues a replay may target, such as retry_queue, second_retry_queue, code or code_backfill"
+	hintReplayQueues = "source_queue is dead_queue, retry_queue or code_retry, and GitLab's answer lists the queues target_queue may name, such as retry_queue, second_retry_queue, code or code_backfill; a refusal that says queue is missing comes from GitLab 19.6, whose replay this action does not speak"
 	hintAdmin        = "the ActiveContext API requires administrator access"
 )
+
+// replaySources is the queues GitLab replays items from: the values: list of
+// source_queue on POST /admin/active_context/dead_queue/replay
+// (ee/lib/api/admin/ai/active_context.rb).
+var replaySources = []string{"dead_queue", "retry_queue", "code_retry"}
+
+// errTwoShardCounts refuses a collection update that changes the shards of
+// the code queues and of the retry queue at once, as GitLab does.
+var errTwoShardCounts = errors.New("set queue_shard_count or retry_queue_shard_count, not both: GitLab changes the shards of one kind of queue per call")
 
 // namespaceStates is the indexing states GitLab moves an enabled namespace
 // to: the values: list of PUT /admin/active_context/code/enabled_namespaces
@@ -81,18 +92,20 @@ type ConnectionDeactivateInput struct {
 
 // CollectionUpdateInput names a collection and the queue options to change.
 type CollectionUpdateInput struct {
-	CollectionID    toolutil.StringOrInt `json:"collection_id"               jsonschema:"Name or numeric ID of the collection,required"`
-	QueueShardCount *int64               `json:"queue_shard_count,omitempty" jsonschema:"Number of queue shards the collection's items are spread over"`
-	QueueShardLimit *int64               `json:"queue_shard_limit,omitempty" jsonschema:"Most queued items processed from each queue shard at a time"`
-	ConnectionID    int64                `json:"connection_id,omitempty"     jsonschema:"ID of the connection the collection belongs to. Defaults to the active connection"`
+	CollectionID         toolutil.StringOrInt `json:"collection_id"                     jsonschema:"Name or numeric ID of the collection,required"`
+	QueueShardCount      *int64               `json:"queue_shard_count,omitempty"       jsonschema:"Number of shards of the code and code backfill queues the collection's items are spread over. Not together with retry_queue_shard_count"`
+	RetryQueueShardCount *int64               `json:"retry_queue_shard_count,omitempty" jsonschema:"Number of shards of the code retry queue. Not together with queue_shard_count. Needs GitLab 19.7 or later"`
+	QueueShardLimit      *int64               `json:"queue_shard_limit,omitempty"       jsonschema:"Most queued items processed from each shard of the code queues at a time"`
+	ConnectionID         int64                `json:"connection_id,omitempty"           jsonschema:"ID of the connection the collection belongs to. Defaults to the active connection"`
 }
 
 // collectionBody is the body of a collection's update: the path carries the
 // collection.
 type collectionBody struct {
-	QueueShardCount *int64 `json:"queue_shard_count,omitempty"`
-	QueueShardLimit *int64 `json:"queue_shard_limit,omitempty"`
-	ConnectionID    int64  `json:"connection_id,omitempty"`
+	QueueShardCount      *int64 `json:"queue_shard_count,omitempty"`
+	RetryQueueShardCount *int64 `json:"retry_queue_shard_count,omitempty"`
+	QueueShardLimit      *int64 `json:"queue_shard_limit,omitempty"`
+	ConnectionID         int64  `json:"connection_id,omitempty"`
 }
 
 // NamespaceUpdateInput names an enabled namespace and the indexing state to
@@ -106,9 +119,12 @@ type NamespaceUpdateInput struct {
 // DeadQueueClearInput takes nothing: GitLab clears the whole dead queue.
 type DeadQueueClearInput struct{}
 
-// DeadQueueReplayInput names the queue the dead queue's items go back to.
+// DeadQueueReplayInput names the queue the items are taken from, the dead
+// queue or, from GitLab 19.7, one of the two retry queues, and the queue they
+// go to.
 type DeadQueueReplayInput struct {
-	Queue string `json:"queue" jsonschema:"Name of the queue the dead items are replayed into, such as retry_queue, second_retry_queue, code or code_backfill,required"`
+	SourceQueue string `json:"source_queue" jsonschema:"Queue the items are taken from: dead_queue, retry_queue or code_retry,required"`
+	TargetQueue string `json:"target_queue" jsonschema:"Name of the queue the items are replayed into, such as retry_queue, code_retry, second_retry_queue, code or code_backfill,required"`
 }
 
 // Connection is one ActiveContext connection, the vector store an index is
@@ -162,13 +178,13 @@ type DeadQueueClearOutput struct {
 }
 
 // DeadQueueReplayOutput is GitLab's answer to a replay: whether it enqueued
-// the background task that replays the dead items, and the task's ID when it
-// did. Nothing is enqueued when the dead queue holds nothing.
+// the background task that replays the items, and the task's ID when it did.
+// Nothing is enqueued when the source is the dead queue and it holds nothing.
 type DeadQueueReplayOutput struct {
 	toolutil.HintableOutput
-	Enqueued bool   `json:"enqueued"`
-	Queue    string `json:"queue"`
-	TaskID   int64  `json:"task_id,omitempty"`
+	Enqueued    bool   `json:"enqueued"`
+	TargetQueue string `json:"target_queue"`
+	TaskID      int64  `json:"task_id,omitempty"`
 }
 
 // ListConnections lists every ActiveContext connection, through GET
@@ -217,8 +233,9 @@ func DeactivateConnection(ctx context.Context, client *gitlabclient.Client, inpu
 	return out, err
 }
 
-// UpdateCollection changes a collection's queue shard count, its queue shard
-// limit or both, through PUT /admin/active_context/collections/:id.
+// UpdateCollection changes the shard count of a collection's code queues or
+// of its retry queue, the code queues' shard limit, or a count and the limit,
+// through PUT /admin/active_context/collections/:id.
 func UpdateCollection(ctx context.Context, client *gitlabclient.Client, input CollectionUpdateInput) (Collection, error) {
 	if err := ctx.Err(); err != nil {
 		return Collection{}, err
@@ -230,14 +247,20 @@ func UpdateCollection(ctx context.Context, client *gitlabclient.Client, input Co
 	if err := toolutil.RejectTraversalArg(opCollectionUpdate, paramCollectionID, collection); err != nil {
 		return Collection{}, err
 	}
-	if input.QueueShardCount == nil && input.QueueShardLimit == nil {
-		return Collection{}, errors.New("set queue_shard_count, queue_shard_limit or both: GitLab refuses a collection update that changes neither")
+	if input.QueueShardCount == nil && input.RetryQueueShardCount == nil && input.QueueShardLimit == nil {
+		return Collection{}, errors.New("set queue_shard_count, retry_queue_shard_count or queue_shard_limit: GitLab refuses a collection update that changes none of them")
+	}
+	if input.QueueShardCount != nil && input.RetryQueueShardCount != nil {
+		return Collection{}, errTwoShardCounts
 	}
 	if input.ConnectionID < 0 {
 		return Collection{}, errOptionalID(opCollectionUpdate, paramConnectionID)
 	}
 	path := fmt.Sprintf(collectionPath, gl.PathEscape(collection))
-	body := collectionBody{QueueShardCount: input.QueueShardCount, QueueShardLimit: input.QueueShardLimit, ConnectionID: input.ConnectionID}
+	body := collectionBody{
+		QueueShardCount: input.QueueShardCount, RetryQueueShardCount: input.RetryQueueShardCount,
+		QueueShardLimit: input.QueueShardLimit, ConnectionID: input.ConnectionID,
+	}
 	var out Collection
 	err := send(ctx, client, opCollectionUpdate, http.MethodPut, path, body, &out)
 	return out, err
@@ -278,15 +301,23 @@ func ClearDeadQueue(ctx context.Context, client *gitlabclient.Client, _ DeadQueu
 	return out, err
 }
 
-// ReplayDeadQueue enqueues the background task that moves the dead queue's
-// items into another queue, through POST
-// /admin/active_context/dead_queue/replay, on the active connection.
+// ReplayDeadQueue enqueues the background task that moves the items of the
+// dead queue or of a retry queue into another queue, through POST
+// /admin/active_context/dead_queue/replay, on the active connection. GitLab
+// 19.7 replaced the route's one param, queue, with source_queue and
+// target_queue, and only these two are sent.
 func ReplayDeadQueue(ctx context.Context, client *gitlabclient.Client, input DeadQueueReplayInput) (DeadQueueReplayOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return DeadQueueReplayOutput{}, err
 	}
-	if strings.TrimSpace(input.Queue) == "" {
-		return DeadQueueReplayOutput{}, toolutil.ErrRequiredString(opDeadQueueReplay, paramQueue)
+	if strings.TrimSpace(input.SourceQueue) == "" {
+		return DeadQueueReplayOutput{}, toolutil.ErrRequiredString(opDeadQueueReplay, paramSourceQueue)
+	}
+	if !slices.Contains(replaySources, input.SourceQueue) {
+		return DeadQueueReplayOutput{}, toolutil.ErrInvalidEnum(paramSourceQueue, input.SourceQueue, replaySources)
+	}
+	if strings.TrimSpace(input.TargetQueue) == "" {
+		return DeadQueueReplayOutput{}, toolutil.ErrRequiredString(opDeadQueueReplay, paramTargetQueue)
 	}
 	var out DeadQueueReplayOutput
 	err := send(ctx, client, opDeadQueueReplay, http.MethodPost, deadQueueReplayPath, input, &out)

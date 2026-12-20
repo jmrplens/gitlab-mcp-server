@@ -85,7 +85,8 @@ type vscodeUpdateBody struct {
 
 // VSCodeManifestOutput is the manifest of the caller's synced settings,
 // API::VsCode::Settings::Entities::VsCodeManifest: the latest stored version
-// of each resource by name, and the session.
+// of each resource by name, and the session. Each version is published as the
+// bare ID, whatever release spelled it (see [vscodeVersionID]).
 type VSCodeManifestOutput struct {
 	toolutil.HintableOutput
 	Latest  map[string]string `json:"latest,omitempty"`
@@ -182,7 +183,19 @@ func VSCodeSettingsManifest(ctx context.Context, client *gitlabclient.Client, in
 	if _, err := accountGet(ctx, client, vscodePath(input.SettingsContextHash, "v1/manifest"), nil, &out); err != nil {
 		return VSCodeManifestOutput{}, toolutil.WrapErr(opVSCodeManifest, err)
 	}
+	for name, version := range out.Latest {
+		out.Latest[name] = vscodeVersionID(version)
+	}
 	return out, nil
+}
+
+// vscodeVersionID reads the version ID out of an entity tag. GitLab wrote the
+// bare UUID up to 19.6, both in the manifest and in the ETag header, and
+// writes it as a weak tag, W/"uuid", from 19.7 (lib/vs_code/settings.rb).
+// What the get action takes and a reference's URL ends with is the UUID at
+// every release.
+func vscodeVersionID(etag string) string {
+	return strings.Trim(strings.TrimPrefix(etag, "W/"), `"`)
 }
 
 // VSCodeSettingsList lists the references to a resource's stored versions
@@ -255,7 +268,7 @@ func VSCodeSettingsUpdate(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := VSCodeUpdateOutput{ResourceName: input.ResourceName, Stored: true}
 	if resp != nil {
-		out.ETag = strings.Trim(resp.Header.Get("Etag"), `"`)
+		out.ETag = vscodeVersionID(resp.Header.Get("Etag"))
 	}
 	return out, nil
 }

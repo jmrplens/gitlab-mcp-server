@@ -22,10 +22,11 @@ import (
 
 // TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal
 // lists the default organization's users, makes a fresh user its owner and
-// puts the user back, and holds the create, delete, restore, user transfer,
-// add and remove to GitLab's answer on an instance with one organization,
-// once per surface. The access level is instance-wide state, so the
-// scenario holds the instance lock.
+// puts the user back, reads that one user where GitLab serves the read, and
+// holds the create, delete, restore, user transfer, add and remove to
+// GitLab's answer on an instance with one organization, once per surface. The
+// access level is instance-wide state, so the scenario holds the instance
+// lock.
 func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *testing.T) {
 	// The user, restore and transfer routes of lib/api/organizations.rb are
 	// mounted from GitLab 19.6.
@@ -47,8 +48,17 @@ func TestOrganizations_DefaultOrganization_ListsUpdatesAndHoldsEachRefusal(t *te
 		}
 
 		raised := harness.Do[organizations.UserOutput](s, actionOrganizationUserUpdate, withParams(member, map[string]any{"access_level": "owner"}))
-		if raised.ID != user.ID || raised.AccessLevel != "owner" {
+		if raised.UserID != user.ID || raised.AccessLevel != "owner" {
 			e.T.Errorf("%s answered %+v, want user %d as owner", actionOrganizationUserUpdate, raised, user.ID)
+		}
+		// The read of one user, and a user named by username, came with 19.7.
+		if e.GitLabAtLeast(19, 7) {
+			read := harness.Do[organizations.UserOutput](s, actionOrganizationUserGet, withParams(organization, map[string]any{"user_id": user.Username}))
+			if read.UserID != user.ID || read.Username != user.Username || read.AccessLevel != "owner" {
+				e.T.Errorf("%s answered %+v, want user %d as owner", actionOrganizationUserGet, read, user.ID)
+			}
+			said := harness.ExpectToolError(s, actionOrganizationUserAdd, withParams(organization, map[string]any{"user_id": user.ID}), "already a member")
+			assertMentions(e, "the add of a member by ID", said, "belongs to one organization")
 		}
 		restored := harness.Do[organizations.UserOutput](s, actionOrganizationUserUpdate, withParams(member, map[string]any{"access_level": "default"}))
 		if restored.AccessLevel != "default" {

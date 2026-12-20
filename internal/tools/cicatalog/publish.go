@@ -75,6 +75,11 @@ type publishResponse struct {
 // publisher needs the Developer role, the right to create the release's tag,
 // and to be the release's author, since GitLab records the version as
 // published by the release's author and refuses any other user.
+//
+// A release already published is refused with 422 up to GitLab 19.6. From
+// 19.7 the route answers it with the version it has, unless the instance
+// enables ci_release_cli_catalog_publish_option, under which the second
+// publish is still refused.
 func Publish(ctx context.Context, client *gitlabclient.Client, input PublishInput) (PublishOutput, error) {
 	const op = "ci_catalog_publish"
 	if input.ProjectID == "" {

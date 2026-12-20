@@ -58,7 +58,7 @@ func importsDeclarations() []paramDeclaration {
 	}
 	declare(projectImportRoutes, reasonImportNotRestored,
 		"auto_duo_code_review_enabled", "avatar", "duo_code_review_decisions_enabled",
-		"duo_code_review_default_depth", "duo_code_review_depth_allowed",
+		"duo_code_review_default_level", "duo_code_review_level_allowed",
 		"duo_dependency_bump_breaking_changes_enabled", "duo_remote_flows_enabled", "duo_sast_fp_detection_enabled",
 		"duo_sast_vr_workflow_enabled", "duo_secret_detection_fp_enabled", "mr_default_target_self",
 		"prevent_merge_without_jira_issue", "show_diff_preview_in_email", "spp_repository_pipeline_access",

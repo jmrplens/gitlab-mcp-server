@@ -1,7 +1,7 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-// organizations_test.go covers the eight organization handlers: the route,
+// organizations_test.go covers the nine organization handlers: the route,
 // method, query and body each sends, the entity it publishes, the refusals
 // before any request, the hints GitLab's refusals carry, and the context
 // each request carries.
@@ -25,7 +25,7 @@ const organizationBody = `{"id":2,"uuid":"0b5c","name":"Acme","path":"acme","des
 	`"created_at":"2026-12-01T10:00:00Z","updated_at":"2026-12-02T10:00:00Z","web_url":"https://gitlab.example/-/organizations/acme","avatar_url":""}`
 
 // userBody is one API::Entities::Organizations::OrganizationUser.
-const userBody = `{"id":7,"username":"jdoe","bot":false,"access_level":"owner"}`
+const userBody = `{"user_id":7,"username":"jdoe","bot":false,"access_level":"owner"}`
 
 // recorded is what one request carried.
 type recorded struct {
@@ -75,12 +75,20 @@ func TestOrganization_Writes_SendTheRouteAndBody(t *testing.T) {
 			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, Username: "jdoe", AccessLevel: "owner"})
 			return err
 		}, want: recorded{method: http.MethodPost, path: "/api/v4/organizations/1/users"}, inBody: []string{`"username":"jdoe"`, `"access_level":"owner"`}},
+		{name: "user add by ID", response: userBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, UserID: 7, Username: " "})
+			return err
+		}, want: recorded{method: http.MethodPost, path: "/api/v4/organizations/1/users"}, inBody: []string{`{"user_id":7}`}},
+		{name: "user get by username", response: userBody, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1, UserID: "j/doe"})
+			return err
+		}, want: recorded{method: http.MethodGet, path: "/api/v4/organizations/1/users/j%2Fdoe"}},
 		{name: "user update", response: userBody, call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 7, AccessLevel: "default"})
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "7", AccessLevel: "default"})
 			return err
 		}, want: recorded{method: http.MethodPut, path: "/api/v4/organizations/1/users/7"}, inBody: []string{`"access_level":"default"`}},
 		{name: "user remove", call: func(ctx context.Context, c *gitlab.Client) error {
-			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: 7})
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: "7"})
 		}, want: recorded{method: http.MethodDelete, path: "/api/v4/organizations/1/users/7"}},
 	}
 	for _, tt := range tests {
@@ -122,8 +130,29 @@ func TestOrganization_Answers_PublishTheEntity(t *testing.T) {
 		t.Errorf("restore answered %+v, %v", restored, err)
 	}
 	added, err := AddUser(t.Context(), recordingClient(t, http.StatusCreated, userBody, &got), UserAddInput{OrganizationID: 1, Username: "jdoe"})
-	if err != nil || added.ID != 7 || added.Username != "jdoe" || added.OrganizationID != 1 || added.AccessLevel != "owner" {
+	if err != nil || added.UserID != 7 || added.Username != "jdoe" || added.OrganizationID != 1 || added.AccessLevel != "owner" {
 		t.Errorf("add answered %+v, %v", added, err)
+	}
+}
+
+// TestGetUser_ReadsTheUserIDUnderEitherKey holds a user to the ID GitLab
+// sends as user_id from 19.7 and sent as id in 19.6, and to no access level
+// for a caller GitLab does not send one to.
+func TestGetUser_ReadsTheUserIDUnderEitherKey(t *testing.T) {
+	tests := []struct {
+		name, body, wantLevel string
+	}{
+		{name: "19.7, access level withheld", body: `{"user_id":7,"username":"jdoe","bot":false}`},
+		{name: "19.6", body: `{"id":7,"username":"jdoe","bot":false,"access_level":"default"}`, wantLevel: "default"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got atomic.Value
+			user, err := GetUser(t.Context(), recordingClient(t, http.StatusOK, tt.body, &got), UserGetInput{OrganizationID: 1, UserID: "jdoe"})
+			if err != nil || user.UserID != 7 || user.Username != "jdoe" || user.OrganizationID != 1 || user.AccessLevel != tt.wantLevel {
+				t.Errorf("user = %+v, %v, want user 7 with access level %q", user, err, tt.wantLevel)
+			}
+		})
 	}
 }
 
@@ -159,9 +188,9 @@ func TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.Store(recorded{method: r.Method, path: r.URL.EscapedPath(), query: r.URL.RawQuery})
 		w.Header().Set("Link", `<https://gitlab.example/api/v4/organizations/1/users?cursor=abc&per_page=2>; rel="next"`)
-		testutil.RespondJSON(w, http.StatusOK, `[`+userBody+`,{"id":8,"username":"bot","bot":true,"access_level":"default"}]`)
+		testutil.RespondJSON(w, http.StatusOK, `[`+userBody+`,{"user_id":8,"username":"bot","bot":true,"access_level":"default"}]`)
 	}))
-	out, err := ListUsers(t.Context(), client, UserListInput{OrganizationID: 1, OrderBy: "id", PerPage: 2, Sort: "desc", PageToken: "xyz"})
+	out, err := ListUsers(t.Context(), client, UserListInput{OrganizationID: 1, OrderBy: "user_id", PerPage: 2, Sort: "desc", PageToken: "xyz"})
 	if err != nil {
 		t.Fatalf("error: %v", err)
 	}
@@ -169,7 +198,7 @@ func TestListUsers_Query_SendsTheCursorAndPublishesTheNextToken(t *testing.T) {
 	if sent.path != "/api/v4/organizations/1/users" {
 		t.Errorf("path = %s", sent.path)
 	}
-	for _, want := range []string{"pagination=keyset", "cursor=xyz", "order_by=id", "per_page=2", "sort=desc"} {
+	for _, want := range []string{"pagination=keyset", "cursor=xyz", "order_by=user_id", "per_page=2", "sort=desc"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(sent.query, want) {
 				t.Errorf("query %q lacks %q", sent.query, want)
@@ -222,16 +251,36 @@ func TestOrganization_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 			_, err := ListUsers(ctx, c, UserListInput{})
 			return err
 		}, want: paramOrganizationID},
-		{name: "add without a username", call: func(ctx context.Context, c *gitlab.Client) error {
+		{name: "add without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{Username: "jdoe"})
+			return err
+		}, want: paramOrganizationID},
+		{name: "add of nobody", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1})
 			return err
-		}, want: "username"},
+		}, want: "exactly one of user_id and username"},
+		{name: "add of a user named twice", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, UserID: 7, Username: "jdoe"})
+			return err
+		}, want: "exactly one of user_id and username"},
+		{name: "add of a negative user id", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, UserID: -7})
+			return err
+		}, want: "must be > 0"},
+		{name: "get without a user", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1})
+			return err
+		}, want: paramUserID},
+		{name: "get without an organization", call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{UserID: "7"})
+			return err
+		}, want: paramOrganizationID},
 		{name: "update without a user", call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, AccessLevel: "owner"})
 			return err
 		}, want: paramUserID},
 		{name: "update without an access level", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 7})
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "7"})
 			return err
 		}, want: "access_level"},
 		{name: "remove without a user", call: func(ctx context.Context, c *gitlab.Client) error {
@@ -285,11 +334,11 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			return err
 		}, want: "belongs to one organization"},
 		{name: "update with a bad level", status: http.StatusBadRequest, body: `{"message":"access_level does not have a valid value"}`, call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 7, AccessLevel: "x"})
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "7", AccessLevel: "x"})
 			return err
 		}, want: "default or owner"},
 		{name: "remove from the home organization", status: http.StatusBadRequest, body: `{"message":"You cannot delete a user from their home organization"}`, call: func(ctx context.Context, c *gitlab.Client) error {
-			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: 7})
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: "7"})
 		}, want: "home organization"},
 		{name: "an unknown organization", status: http.StatusNotFound, body: `{"message":"404 Organization Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := ListUsers(ctx, c, UserListInput{OrganizationID: 999})
@@ -300,16 +349,24 @@ func TestOrganization_Refusals_CarryTheRoutesHint(t *testing.T) {
 			return err
 		}, want: "passed back unchanged"},
 		{name: "an unknown user to update", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 999, AccessLevel: "owner"})
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "999", AccessLevel: "owner"})
 			return err
 		}, want: "and user_id"},
+		{name: "an unknown user to read", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1, UserID: "ghost"})
+			return err
+		}, want: "and user_id"},
+		{name: "a read by a plain member", status: http.StatusForbidden, body: `{"message":"403 Forbidden"}`, call: func(ctx context.Context, c *gitlab.Client) error {
+			_, err := GetUser(ctx, c, UserGetInput{OrganizationID: 1, UserID: "7"})
+			return err
+		}, want: readUsersNote},
 		{name: "an unknown user to remove", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
-			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: 999})
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: "999"})
 		}, want: "and user_id"},
 		{name: "an unknown username to add", status: http.StatusNotFound, body: `{"message":"404 User Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := AddUser(ctx, c, UserAddInput{OrganizationID: 1, Username: "ghost"})
 			return err
-		}, want: "and username"},
+		}, want: "and the username or user ID given"},
 		{name: "a create GitLab does not mount", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`, call: func(ctx context.Context, c *gitlab.Client) error {
 			_, err := Create(ctx, c, CreateInput{Name: "Acme", Path: "acme"})
 			return err
@@ -379,7 +436,7 @@ func TestOrganization_CarriesTheCallersContext(t *testing.T) {
 			return err
 		}},
 		{name: "update", call: func(ctx context.Context, c *gitlab.Client) error {
-			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: 7, AccessLevel: "owner"})
+			_, err := UpdateUser(ctx, c, UserUpdateInput{OrganizationID: 1, UserID: "7", AccessLevel: "owner"})
 			return err
 		}},
 		{name: "create with an avatar", call: func(ctx context.Context, c *gitlab.Client) error {
@@ -391,7 +448,7 @@ func TestOrganization_CarriesTheCallersContext(t *testing.T) {
 			return err
 		}},
 		{name: "remove", call: func(ctx context.Context, c *gitlab.Client) error {
-			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: 7})
+			return RemoveUser(ctx, c, UserRemoveInput{OrganizationID: 1, UserID: "7"})
 		}},
 	}
 	for _, tt := range tests {

@@ -2853,7 +2853,7 @@ const (
 	numericProjectFilePath = "projects/42/repository/files/README%2Emd"
 	genericNotAllowedBody  = `{"message":"405 Method Not Allowed"}`
 	movedProjectSemantic   = "method not allowed: the project was named by a path it no longer has, since it or a group above it was renamed or transferred. " +
-		"GitLab follows a GET to the project's new location and refuses every other method, HEAD included, that names it by an old path. " +
+		"GitLab follows a GET to the project's new location, and a HEAD from GitLab 19.7, and refuses every other method that names it by an old path. " +
 		"Retry with the numeric project ID or the current path, both of which project.get returns for the old path"
 )
 

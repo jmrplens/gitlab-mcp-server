@@ -51,6 +51,9 @@ type workItemRelationsFixture struct {
 	branch   string
 	mrIID    int64
 	children [2]int64
+	// serviceDesk is whether GitLab reports the project's Service Desk as
+	// enabled, which takes incoming email configured on the instance.
+	serviceDesk bool
 }
 
 // relationScopes are the two ways the scenario names the issue: by the
@@ -149,6 +152,11 @@ func newWorkItemRelationsFixture(e *harness.Env) workItemRelationsFixture {
 		e.T.Fatalf("linking issue #%d to #%d: %v", issue.IID, linked.IID, err)
 	}
 	f.award = fixture.NewIssueAward(e, project, issue.IID)
+	settings, _, settingsErr := gitlab.Projects.GetProject(project.ID, nil, gl.WithContext(e.Ctx))
+	if settingsErr != nil {
+		e.T.Fatalf("reading whether project %d has Service Desk enabled: %v", project.ID, settingsErr)
+	}
+	f.serviceDesk = settings.ServiceDeskEnabled
 	if _, _, err := gitlab.Issues.CreateTodo(project.ID, issue.IID, gl.WithContext(e.Ctx)); err != nil {
 		e.T.Fatalf("adding issue #%d to the to-do list: %v", issue.IID, err)
 	}
@@ -233,8 +241,16 @@ func assertRelationLists(e *harness.Env, s *harness.Session, a relationActions, 
 		e.T.Errorf("%s answered %+v, want the Zoom link %s", a.linkedResource, resources.LinkedResources, relationsZoomURL)
 	}
 
+	// From 19.7 GitLab adds no email participant to an issue of a project
+	// whose Service Desk is off, and the quick action says so only in its own
+	// answer. The Docker instance has Service Desk configured; another one may
+	// not, and lists nobody then.
 	emails := harness.Do[workitemrelations.EmailParticipantListOutput](s, a.email, params)
-	if !slices.ContainsFunc(emails.EmailParticipants, func(p workitemrelations.EmailParticipantOutput) bool { return p.Email == relationsEmail }) {
+	if !f.serviceDesk && !e.DockerMode() && e.GitLabAtLeast(19, 7) {
+		if len(emails.EmailParticipants) != 0 {
+			e.T.Errorf("%s answered %+v with Service Desk off, want nobody", a.email, emails.EmailParticipants)
+		}
+	} else if !slices.ContainsFunc(emails.EmailParticipants, func(p workitemrelations.EmailParticipantOutput) bool { return p.Email == relationsEmail }) {
 		e.T.Errorf("%s answered %+v, want %s", a.email, emails.EmailParticipants, relationsEmail)
 	}
 

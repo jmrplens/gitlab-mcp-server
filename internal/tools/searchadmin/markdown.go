@@ -72,9 +72,16 @@ func FormatMigrationMarkdown(m Migration) string {
 
 // FormatRolloutMarkdown renders the job GitLab queued for a rollout or a
 // rollback as the card of one object. Both directions answer the same
-// output, so the heading names neither.
+// output, so the heading names neither. Without a job the card says that
+// nothing changed, which is what GitLab 19.7 and newer answer.
 func FormatRolloutMarkdown(out RolloutOutput) string {
 	var b strings.Builder
+	if out.JobID == "" {
+		c := toolutil.NewCard(&b, "Elasticsearch Namespace Indexing Unchanged")
+		c.Note("GitLab accepted the request and queued no job: from 19.7 this deprecated route does nothing.")
+		c.End()
+		return b.String()
+	}
 	c := toolutil.NewCard(&b, "Elasticsearch Namespace Indexing Job Queued")
 	c.Code("Job ID", out.JobID)
 	c.End()

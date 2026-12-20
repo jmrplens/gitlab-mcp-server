@@ -35,12 +35,15 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
-// The database, table and worker class the scenarios read: every instance
-// has the main database and its projects table, and AuthorizedProjectsWorker
-// is the class GitLab's own API documentation uses for the concurrency limit.
+// The database, tables and worker class the scenarios read: every instance
+// has the main database with its projects and namespaces tables, the second of
+// which GitLab classifies as large, as it did the first until 19.7 moved it to
+// over_limit, and AuthorizedProjectsWorker is the class GitLab's own API
+// documentation uses for the concurrency limit.
 const (
 	mainDatabase        = "main"
 	dictionaryTable     = "projects"
+	largeTable          = "namespaces"
 	concurrencyWorker   = "AuthorizedProjectsWorker"
 	batchedOperationEnd = "finished"
 )
@@ -73,8 +76,8 @@ func TestAdminDatabase_MigrationsAndDictionary(t *testing.T) {
 		e.T.Logf("%s answered %d batched background migration(s)", actionAdminBBMList, len(migrations.Migrations))
 
 		tables := harness.Do[dbmigrations.DictionaryListOutput](s, actionAdminDictionaryTableList, map[string]any{"database_name": mainDatabase, "table_size": "large"})
-		if !slices.ContainsFunc(tables.Tables, func(table dbmigrations.DictionaryTable) bool { return table.TableName == dictionaryTable }) {
-			e.T.Errorf("%s answered %d large table(s) without %s", actionAdminDictionaryTableList, len(tables.Tables), dictionaryTable)
+		if !slices.ContainsFunc(tables.Tables, func(table dbmigrations.DictionaryTable) bool { return table.TableName == largeTable }) {
+			e.T.Errorf("%s answered %d large table(s) without %s", actionAdminDictionaryTableList, len(tables.Tables), largeTable)
 		}
 		table := harness.Do[dbmigrations.DictionaryTable](s, actionAdminDictionaryTableGet, map[string]any{"database_name": mainDatabase, "table_name": dictionaryTable})
 		if table.TableName != dictionaryTable || len(table.FeatureCategories) == 0 {

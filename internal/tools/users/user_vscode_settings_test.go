@@ -11,6 +11,7 @@ package users
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,6 +45,34 @@ func TestVSCodeSettings_ReadManifestReferencesAndResource(t *testing.T) {
 	setting, err := VSCodeSettingsGet(t.Context(), client, VSCodeResourceGetInput{ResourceName: "settings", ID: "uuid-1"})
 	if err != nil || !setting.Found || setting.Version != 2 || setting.MachineID == "" || !strings.Contains(setting.Content, "fontSize") {
 		t.Errorf("VSCodeSettingsGet() = %+v, %v; want the stored settings", setting, err)
+	}
+}
+
+// TestVSCodeSettings_WeakETag_ReadsAsTheBareID verifies the version ID reads
+// the same from the bare UUID GitLab wrote up to 19.6 and from the weak entity
+// tag it writes from 19.7, in the manifest and in the store's ETag header.
+func TestVSCodeSettings_WeakETag_ReadsAsTheBareID(t *testing.T) {
+	for _, etag := range []string{`uuid-3`, `"uuid-3"`, `W/"uuid-3"`} {
+		t.Run(etag, func(t *testing.T) {
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /api/v4/vscode/settings_sync/v1/manifest", func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"latest":{"settings":`+strconv.Quote(etag)+`},"session":"1"}`)
+			})
+			mux.HandleFunc("POST /api/v4/vscode/settings_sync/v1/resource/settings", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Etag", etag)
+				testutil.RespondJSON(w, http.StatusOK, `"OK"`)
+			})
+			client := testutil.NewTestClient(t, mux)
+
+			manifest, err := VSCodeSettingsManifest(t.Context(), client, VSCodeContextInput{})
+			if err != nil || manifest.Latest["settings"] != "uuid-3" {
+				t.Errorf("VSCodeSettingsManifest() = %+v, %v; want settings at uuid-3", manifest, err)
+			}
+			stored, err := VSCodeSettingsUpdate(t.Context(), client, VSCodeResourceUpdateInput{ResourceName: "settings", Content: "{}", Version: 2})
+			if err != nil || stored.ETag != "uuid-3" {
+				t.Errorf("VSCodeSettingsUpdate() = %+v, %v; want it stored as uuid-3", stored, err)
+			}
+		})
 	}
 }
 

@@ -60,6 +60,13 @@ services:
         pages_external_url 'http://pages.gitlab.localhost'
         gitlab_pages['enable'] = true
         gitlab_rails['pages_access_control'] = false
+        # Incoming email configured, with the wildcard address Service Desk
+        # needs, because from GitLab 19.7 an issue takes an email participant
+        # only in a project whose Service Desk is enabled. No mailbox is read:
+        # mail_room stays off, and the address is in a reserved domain.
+        gitlab_rails['incoming_email_enabled'] = true
+        gitlab_rails['incoming_email_address'] = 'incoming+%{key}@example.com'
+        mailroom['enable'] = false
     volumes:
       - gitlab-config:/etc/gitlab
       - gitlab-logs:/var/log/gitlab

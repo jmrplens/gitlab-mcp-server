@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -82,9 +83,65 @@ func credentialSafeRedirect(baseURL string) func(*http.Request, []*http.Request)
 				dropped = append(dropped, name)
 			}
 			logCredentialDrop(req, baseHost, baseHTTPS, dropped)
+			return nil
 		}
+		restoreMovedProjectPath(req, via)
 		return nil
 	}
+}
+
+// projectsRoute is where the project segment of a REST path starts, matched
+// anywhere in the path so an instance served under a relative URL root is
+// read too.
+const projectsRoute = "/api/v4/projects/"
+
+// restoreMovedProjectPath gives a redirect that answers a moved project's old
+// path the rest of the path the request asked for.
+//
+// GitLab answers such a request 301 with the route rebuilt around the
+// project's ID (url_with_project_id in lib/api/helpers.rb at v19.7.0-ee), and
+// rebuilds it wrongly in two ways: it appends the extension of the path once
+// more, so README.md is sent on as README.md.md, and it writes a space as a
+// plus sign, which a path does not read back as a space. The hop is then
+// answered 404 for a file or a branch that exists, which a file read reports
+// as a missing file and branch.exists as a missing branch. Only the project
+// changes in this redirect, so the new project's segment is kept and what
+// follows it comes from the request that was redirected.
+//
+// It touches nothing else: the hop has to be a 301, from a project named by a
+// path, whose slash client-go escapes, to one named by a numeric ID, which is
+// the one form that redirect has, and the caller applies it only to a hop
+// that stayed on the instance.
+func restoreMovedProjectPath(req *http.Request, via []*http.Request) {
+	if req.Response == nil || req.Response.StatusCode != http.StatusMovedPermanently || len(via) == 0 {
+		return
+	}
+	_, oldProject, asked, named := cutProjectPath(via[len(via)-1].URL)
+	prefix, newProject, _, moved := cutProjectPath(req.URL)
+	// A route that ends at the project gets the project path's own extension,
+	// so a project named site.example is sent on as 42.example.
+	newProject = strings.TrimSuffix(newProject, path.Ext(oldProject))
+	if !named || !moved || !strings.Contains(strings.ToUpper(oldProject), "%2F") || strings.Trim(newProject, "0123456789") != "" {
+		return
+	}
+	if next, err := req.URL.Parse(prefix + newProject + asked); err == nil {
+		req.URL.Path, req.URL.RawPath = next.Path, next.RawPath
+	}
+}
+
+// cutProjectPath splits the escaped path of a project route into what stands
+// before the project segment, the segment, and what follows it. It reports
+// false for a path that names no project.
+func cutProjectPath(u *url.URL) (prefix, project, rest string, ok bool) {
+	prefix, after, ok := strings.Cut(u.EscapedPath(), projectsRoute)
+	if !ok {
+		return "", "", "", false
+	}
+	project, rest = after, ""
+	if end := strings.IndexByte(after, '/'); end >= 0 {
+		project, rest = after[:end], after[end:]
+	}
+	return prefix + projectsRoute, project, rest, project != ""
 }
 
 // credentialScope reduces a configured base URL to the two facts the redirect

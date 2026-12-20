@@ -5,8 +5,8 @@
 
 // cicatalogpublish_test.go covers the publish of a component project's
 // release as a version of the CI/CD Catalog on every surface: a release made
-// before the project became a catalog resource, published by its tag, and the
-// refusal of a second publish of the same release.
+// before the project became a catalog resource, published by its tag, and what
+// a second publish of the same release answers.
 
 package common
 
@@ -28,7 +28,9 @@ const catalogPublishVersion = "1.0.0"
 
 // TestCICatalog_Publish_ReleaseMadeBeforeTheResource publishes, on each
 // surface, a release its project carried before it became a catalog resource,
-// and is then refused a second publish of the same release.
+// and publishes the same release again: up to GitLab 19.6 that is refused, and
+// from 19.7 it answers the version already published, since the flag
+// ci_release_cli_catalog_publish_option is off.
 //
 // The order is what makes the publish reachable without a runner: GitLab
 // publishes a release created on a project that is already a catalog
@@ -76,7 +78,12 @@ func TestCICatalog_Publish_ReleaseMadeBeforeTheResource(t *testing.T) {
 			e.T.Errorf("ci_catalog.publish answered catalog_url %q, want the catalog page ending %q", published.CatalogURL, want)
 		}
 
-		// GitLab publishes a release once and names the refusal.
-		harness.ExpectToolError(s, actionCICatalogPublish, params, "already been published")
+		if !e.GitLabAtLeast(19, 7) {
+			harness.ExpectToolError(s, actionCICatalogPublish, params, "already been published")
+			return
+		}
+		if again := harness.Do[cicatalog.PublishOutput](s, actionCICatalogPublish, params); again.CatalogURL != published.CatalogURL {
+			e.T.Errorf("a second publish answered catalog_url %q, want the version published first, %q", again.CatalogURL, published.CatalogURL)
+		}
 	})
 }
