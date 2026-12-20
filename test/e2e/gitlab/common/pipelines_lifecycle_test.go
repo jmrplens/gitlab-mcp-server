@@ -94,6 +94,7 @@ func inspectPipeline(e *harness.Env, s *harness.Session, project fixture.Project
 		e.T.Errorf("the pipeline listing does not hold %d: %v", created.ID, pipelineIDs(listed.Pipelines))
 	}
 	inspectMyPipelines(e, s, project, created)
+	inspectPipelineUsers(e, s, project, got)
 	variables := harness.Do[pipelines.VariablesOutput](s, actionPipelineVariables, byID)
 	if !slices.ContainsFunc(variables.Variables, func(v pipelines.VariableOutput) bool { return v.Key == "E2E_SURFACE" && v.Value == string(surface) }) {
 		e.T.Errorf("the variables of pipeline %d do not hold E2E_SURFACE=%s: %+v", created.ID, surface, variables.Variables)
@@ -139,6 +140,34 @@ func inspectMyPipelines(e *harness.Env, s *harness.Session, project fixture.Proj
 		ids = append(ids, p.ID)
 	}
 	e.T.Errorf("the run user's pipelines with source api do not hold %d: %v", created.ID, ids)
+}
+
+// inspectPipelineUsers reads the project's pipelines with the user of each,
+// which GitLab answers over GraphQL, and finds the pipeline the REST read
+// answered as created, triggered by the same user. The list is asked for by
+// the project's path, filtered to that user and to source api, so a filter
+// GitLab refused or read otherwise would leave the pipeline out.
+func inspectPipelineUsers(e *harness.Env, s *harness.Session, project fixture.Project, created pipelines.DetailOutput) {
+	e.T.Helper()
+
+	if created.User == nil {
+		e.T.Errorf("pipeline %d was answered with no user, so the list cannot be held to one", created.ID)
+		return
+	}
+	listed := harness.Do[pipelines.ListWithUserOutput](s, actionPipelineListWithUser, map[string]any{
+		"project_path": project.Path, "username": created.User.Username, "source": "api", "first": 100,
+	})
+	for _, p := range listed.Pipelines {
+		if p.ID != created.ID {
+			continue
+		}
+		if p.SHA != created.SHA || p.Ref != created.Ref || p.User == nil || p.User.ID != created.User.ID || p.User.Username != created.User.Username {
+			e.T.Errorf("pipeline %d is listed with its user as %+v (user %+v), want %s at %s by %s",
+				created.ID, p, p.User, created.Ref, fixture.ShortSHA(created.SHA), created.User.Username)
+		}
+		return
+	}
+	e.T.Errorf("the pipelines of %s by %s with source api do not hold %d: %+v", project.Path, created.User.Username, created.ID, listed.Pipelines)
 }
 
 // cancelAndRetryPipeline cancels the pipeline, waits for it to settle,

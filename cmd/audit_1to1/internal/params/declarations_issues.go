@@ -14,7 +14,7 @@ func issuesDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration, local so the coverage
 	// profile, which marks function bodies only, sees them. Every GitLab path
 	// and line is read at v19.6.1-ee, the release the live record pins, and
-	// every client-go struct at v3.68.0.
+	// every client-go struct at v3.70.0.
 	const (
 		reasonIssueListFilters = "ListIssuesOptions, ListGroupIssuesOptions and ListProjectIssuesOptions lack these filters, " +
 			"which lib/api/issues.rb declares through issues_params and issues_stats_params (the EE ones through " +

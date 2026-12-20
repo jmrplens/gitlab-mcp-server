@@ -1001,7 +1001,8 @@ func assertCatalogMissingAction(t *testing.T, catalog *actioncatalog.Catalog, ac
 
 const (
 	// expectedBaseDynamicCatalogActions identifies the expected base (Free tier)
-	// dynamic catalog actions. 1148 = 1147 +
+	// dynamic catalog actions. 1149 = 1148 + pipeline.list_with_user (Free,
+	// client-go v3.69.0). The 1148 = 1147 +
 	// merge_request.rerequest_review (Free, client-go v3.62.0). The 1147
 	// was 1128 + the nineteen Free actions of
 	// R-ROUTE layer S7: admin.ssh_cert_list, ssh_cert_create, ssh_cert_delete,
@@ -1111,8 +1112,9 @@ const (
 	// 858 was 872 −11 group webhooks −3 MR dependencies gated to Premium
 	// (group_webhooks.md and merge request dependencies are
 	// Premium/Ultimate). See cmd/audit_edition_tier.
-	expectedBaseDynamicCatalogActions = 1148
+	expectedBaseDynamicCatalogActions = 1149
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1614 = 1613 + pipeline.list_with_user (Free, client-go v3.69.0). The
 	// 1613 = 1610 + orbit.instance_start_trial, orbit.exclude_group and
 	// orbit.unexclude_group (Premium), the Orbit administrator writes GitLab
 	// serves only on a self-managed or Dedicated instance
@@ -1238,8 +1240,9 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1613
+	expectedEnterpriseDynamicCatalogActions = 1614
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
+	// 1639 = 1638 + pipeline.list_with_user (Free, client-go v3.69.0). The
 	// 1638 = 1641 - orbit.instance_start_trial, orbit.exclude_group and
 	// orbit.unexclude_group, which GitLab refuses on GitLab.com and the catalog
 	// serves only to a self-managed instance since issue 2083 (see the
@@ -1295,7 +1298,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1638
+	expectedGitLabComEnterpriseCatalogActions = 1639
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.
