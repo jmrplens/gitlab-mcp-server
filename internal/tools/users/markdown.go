@@ -328,6 +328,7 @@ func init() {
 	toolutil.RegisterMarkdown(FormatCountsMarkdownString)
 	toolutil.RegisterMarkdown(FormatSupportPinMarkdownString)
 	toolutil.RegisterMarkdown(FormatSupportPinRevokeMarkdownString)
+	toolutil.RegisterMarkdown(FormatDeletePhoneNumberMarkdown)
 	toolutil.RegisterMarkdown(FormatFollowMarkdownString)
 	toolutil.RegisterMarkdown(FormatFollowListMarkdownString)
 	toolutil.RegisterMarkdown(FormatUserApplicationMarkdownString)

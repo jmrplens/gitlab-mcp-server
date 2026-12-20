@@ -303,6 +303,7 @@ func baseSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminDeleteSpec("dependency_proxy_delete", ownerDependencyProxy, toolutil.DestructiveVoidAction(client, dependencyproxy.Purge), "gitlab_purge_dependency_proxy"),
 		adminCreateSpec("import_github", ownerImportService, toolutil.RouteAction(client, importservice.ImportFromGitHub), "gitlab_import_from_github"),
 		adminUpdateSpec("import_cancel_github", ownerImportService, toolutil.RouteAction(client, importservice.CancelGitHubImport), "gitlab_cancel_github_import"),
+		premiumSpec(adminUpdateSpec("import_restore_github_updates", ownerImportService, toolutil.RouteAction(client, importservice.RestoreGitHubUpdates), "gitlab_admin_import_restore_github_updates")),
 		adminCreateSpec("import_gists", ownerImportService, toolutil.RouteVoidAction(client, importservice.ImportGists), "gitlab_import_github_gists"),
 		adminCreateSpec("import_bitbucket", ownerImportService, toolutil.RouteAction(client, importservice.ImportFromBitbucketCloud), "gitlab_import_from_bitbucket_cloud"),
 		adminCreateSpec("import_bitbucket_server", ownerImportService, toolutil.RouteAction(client, importservice.ImportFromBitbucketServer), "gitlab_import_from_bitbucket_server"),
@@ -1306,6 +1307,12 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		aliases:     []string{"cancel github import", "stop github migration", "abort github import"},
 		related:     []string{actionImportGitHub, "admin.import_gists"},
 		description: "Cancel a GitHub import. Returns: the project with its updated import status. See also: gitlab_import_from_github, gitlab_import_github_gists.",
+	},
+	"gitlab_admin_import_restore_github_updates": {
+		usage:       "Reconnect the updates a project imported from GitHub with continuous sync receives, after GitLab disconnected them because the GitHub personal access token was revoked or expired. Pass a new token that can read the GitHub repository, which GitLab stores in place of the old one. GitLab 19.7 and later.",
+		aliases:     []string{"restore github updates", "reconnect github continuous sync", "replace expired github import token"},
+		related:     []string{actionImportGitHub, "project.get"},
+		description: "Restore a project's GitHub updates with a new token (Premium). Returns: which side owns the repository, whether the project is read-only and how current each type of data is. See also: gitlab_import_from_github, gitlab_project_get.",
 	},
 	"gitlab_import_github_gists": {
 		usage:       "Import the authenticated user's GitHub gists into GitLab snippets. Provide a GitHub personal access token.",

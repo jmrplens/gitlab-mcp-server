@@ -211,13 +211,42 @@ func init() {
 	toolutil.RegisterMarkdown(FormatEntityFailuresMarkdown)
 	toolutil.RegisterMarkdown(FormatOfflineExportListMarkdown)
 	toolutil.RegisterMarkdown(FormatOfflineExportMarkdown)
+	toolutil.RegisterMarkdown(FormatOfflineImportListMarkdown)
 }
 
-// The offline transfer actions the export table and card point to.
+// The offline transfer actions the tables and the export card point to, and
+// the label both tables and the card give the export prefix.
 const (
-	actionOfflineExportGet  = "admin.offline_export_get"
-	actionOfflineExportList = "admin.offline_export_list"
+	actionOfflineExportGet    = "admin.offline_export_get"
+	actionOfflineExportList   = "admin.offline_export_list"
+	actionOfflineImportCreate = "admin.offline_import_create"
+	labelExportPrefix         = "Export Prefix"
 )
+
+// FormatOfflineImportListMarkdown renders a page of offline transfer imports
+// as a table.
+func FormatOfflineImportListMarkdown(out OfflineImportListOutput) string {
+	if len(out.Imports) == 0 {
+		return toolutil.EmptyMessage("offline transfer imports")
+	}
+	var b strings.Builder
+	toolutil.WriteListHeading(&b, "Offline Transfer Imports", len(out.Imports), out.Pagination)
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Status", "Bucket", labelExportPrefix, "Failures", "Created"))
+	for _, i := range out.Imports {
+		b.WriteString(toolutil.MarkdownTableRow(
+			strconv.FormatInt(i.ID, 10),
+			toolutil.EscapeMdTableCell(i.Status),
+			toolutil.EscapeMdTableCell(i.Bucket),
+			toolutil.EscapeMdTableCell(i.ExportPrefix),
+			toolutil.BoolEmoji(i.HasFailures),
+			toolutil.FormatTime(i.CreatedAt),
+		))
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false,
+		toolutil.HintAction("admin.bulk_import_get", "follow one import by its ID"),
+		toolutil.HintAction(actionOfflineImportCreate, "import another export"))
+	return b.String()
+}
 
 // FormatOfflineExportListMarkdown renders a page of offline transfer exports
 // as a table.
@@ -227,7 +256,7 @@ func FormatOfflineExportListMarkdown(out OfflineExportListOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Offline Transfer Exports", len(out.Exports), out.Pagination)
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Status", "Bucket", "Export Prefix", "Failures", "Created"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Status", "Bucket", labelExportPrefix, "Failures", "Created"))
 	for _, e := range out.Exports {
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(e.ID, 10),
@@ -251,7 +280,7 @@ func FormatOfflineExportMarkdown(out OfflineExport) string {
 	c.Field("Status", out.Status)
 	c.Field("Source Hostname", out.SourceHostname)
 	c.Field("Bucket", out.Bucket)
-	c.Code("Export Prefix", out.ExportPrefix)
+	c.Code(labelExportPrefix, out.ExportPrefix)
 	c.Warn(labelHasFailures, out.HasFailures)
 	c.Time("Created", out.CreatedAt)
 	c.Time("Updated", out.UpdatedAt)

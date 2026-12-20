@@ -1,24 +1,28 @@
 // Copyright (c) 2026 José M. Requena Plens
 // SPDX-License-Identifier: MIT
 
-// Package dependencyfirewall implements the MCP tool for GitLab's Dependency
-// Firewall package evaluation endpoint.
+// Package dependencyfirewall implements the MCP tools for GitLab's Dependency
+// Firewall API.
 //
-// One handler wraps the single public endpoint:
+// One handler wraps each endpoint:
 //
-//   - EvaluatePackage — POST /api/v4/projects/:id/dependency_firewall/evaluate
+//   - EvaluatePackage: POST /api/v4/projects/:id/dependency_firewall/evaluate
+//   - GetEnablement: GET /api/v4/projects/:id/dependency_firewall/enablement
+//   - EvaluateCache: POST /api/v4/projects/:id/dependency_firewall/evaluate_cache
 //
-// The endpoint evaluates one package coordinate (ecosystem, name, version)
+// The first evaluates one package coordinate (ecosystem, name, version)
 // against the project's Dependency Firewall policies and answers with an
 // outcome of allowed, warned or blocked, plus the policy that produced a
-// warned or blocked outcome.
+// warned or blocked outcome. The last does so for up to a thousand packages a
+// CI/CD job restored from its cache, and is a route GitLab 19.7 serves behind
+// a feature flag of its own and leaves out of its documentation.
 //
 // Tier and availability, both taken from the API page rather than inferred:
-// "Tier: Premium, Ultimate" and "Offering: GitLab.com, GitLab Self-Managed,
-// GitLab Dedicated", so the action is gated at premium and is not GitLab.com
-// only. The API itself was "Introduced in GitLab 19.4 with a feature flag
-// named `dependency_firewall_phase1`. Disabled by default", and it is an
-// experiment. An instance that does not have the flag enabled answers 404 for
+// "Tier: Premium, Ultimate", so the actions are gated at premium, and they are
+// served on GitLab.com and on a self-managed instance. The API came with
+// GitLab 19.4 behind the `dependency_firewall_phase1` feature flag, which
+// GitLab 19.6 replaced with `dependency_firewall_access`, disabled by default.
+// An instance that does not have the flag enabled answers 404 for
 // every project, which is indistinguishable from a project the token cannot
 // see, so [EvaluatePackage] turns a 404 into an informational result naming
 // the flag instead of a bare error. That is the shape internal/tools/orbit

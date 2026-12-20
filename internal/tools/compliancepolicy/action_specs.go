@@ -19,6 +19,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		policyStoreReadSpec("store_trigger_list", toolutil.RouteAction(client, ListTriggers), toolStoreTriggerList),
 		policyStoreReadSpec("store_action_list", toolutil.RouteAction(client, ListActionKinds), toolStoreActionList),
 		policyStoreReadSpec("store_rule_list", toolutil.RouteAction(client, ListRuleKinds), toolStoreRuleList),
+		policyStoreReadSpec("store_tool_call_snapshot", toolutil.RouteAction(client, GetToolCallSnapshot), toolStoreToolCallSnapshot),
 		policyStoreListSpec("store_group_list", toolutil.RouteAction(client, ListGroupPolicies), toolStoreGroupList),
 		policyStoreReadSpec("store_group_get", toolutil.RouteAction(client, GetGroupPolicy), toolStoreGroupGet),
 		policyStoreCreateSpec("store_group_create", toolutil.RouteAction(client, CreateGroupPolicy), toolStoreGroupCreate),
@@ -96,6 +97,7 @@ const (
 	toolStoreTriggerList        = "gitlab_compliance_policy_store_trigger_list"
 	toolStoreActionList         = "gitlab_compliance_policy_store_action_list"
 	toolStoreRuleList           = "gitlab_compliance_policy_store_rule_list"
+	toolStoreToolCallSnapshot   = "gitlab_compliance_policy_store_tool_call_snapshot"
 	toolStoreGroupList          = "gitlab_compliance_policy_store_group_list"
 	toolStoreGroupGet           = "gitlab_compliance_policy_store_group_get"
 	toolStoreGroupCreate        = "gitlab_compliance_policy_store_group_create"
@@ -306,6 +308,12 @@ var policyStoreMeta = map[string]policyStoreActionMeta{
 		aliases:     []string{"list policy store rules", "security policy rule kinds", "what rules can a policy use"},
 		related:     []string{actionStoreTriggerList, actionStoreActionList, actionStoreGroupCreate, actionStoreOrganizationCreate},
 		description: "List the rule kinds a policy store security policy can be built from. Returns: each rule kind's id and name. See also: gitlab_compliance_policy_store_trigger_list, gitlab_compliance_policy_store_action_list.",
+	},
+	toolStoreToolCallSnapshot: {
+		usage:       "Read the AI agent tool call policies GitLab enforces on a project, compiled into regular expressions a coding agent can match its own commands, file operations and MCP calls against, with the action each takes (block or ask_user) and the rules only GitLab can evaluate. Requires at least the Developer role, GitLab 19.7 and later, the policy store experiment of the project's top-level group and the ai_tool_call_policy_snapshot feature flag.",
+		aliases:     []string{"ai tool call policies of a project", "agent tool call policy snapshot", "which commands does policy block for agents"},
+		related:     []string{actionStoreGroupList, actionStoreOrganizationList, actionStoreRuleList},
+		description: "Read the AI agent tool call policies enforced on a project as patterns (Ultimate, experiment). Returns: each policy with its action, message and rules, and the rules only GitLab evaluates. See also: gitlab_compliance_policy_store_group_list, gitlab_compliance_policy_store_rule_list.",
 	},
 	toolStoreGroupList: {
 		usage:       "List the security policies a group stores in the policy store, filtered by trigger_type and lifecycle_state (active by default, disabled or all), with pagination that says whether another page follows and never a total: GitLab 19.7 and later name the next page in next_page_token, passed back as page_token, and refuse page. Requires the Owner role, an auditor or an administrator." + policyStoreExperiment,

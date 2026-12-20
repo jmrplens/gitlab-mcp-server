@@ -50,6 +50,8 @@ const (
 	actionOfflineExportList   = "admin.offline_export_list"
 	actionOfflineExportGet    = "admin.offline_export_get"
 	actionOfflineExportCreate = "admin.offline_export_create"
+	actionOfflineExportCancel = "admin.offline_export_cancel"
+	actionOfflineImportList   = "admin.offline_import_list"
 	actionOfflineImportCreate = "admin.offline_import_create"
 )
 
@@ -75,6 +77,8 @@ const (
 	toolOfflineExportList   = "gitlab_admin_offline_export_list"
 	toolOfflineExportGet    = "gitlab_admin_offline_export_get"
 	toolOfflineExportCreate = "gitlab_admin_offline_export_create"
+	toolOfflineExportCancel = "gitlab_admin_offline_export_cancel"
+	toolOfflineImportList   = "gitlab_admin_offline_import_list"
 	toolOfflineImportCreate = "gitlab_admin_offline_import_create"
 )
 
@@ -104,6 +108,8 @@ func governanceSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		adminReadSpec("offline_export_list", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineExportList), toolOfflineExportList),
 		adminReadSpec("offline_export_get", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineExportGet), toolOfflineExportGet),
 		effectConfirmedCreateSpec("offline_export_create", ownerBulkImports, toolutil.DestructiveAction(client, bulkimports.OfflineExportCreate), toolOfflineExportCreate),
+		adminUpdateSpec("offline_export_cancel", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineExportCancel), toolOfflineExportCancel),
+		adminReadSpec("offline_import_list", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineImportList), toolOfflineImportList),
 		adminCreateSpec("offline_import_create", ownerBulkImports, toolutil.RouteAction(client, bulkimports.OfflineImportCreate), toolOfflineImportCreate),
 	}
 }
@@ -273,8 +279,20 @@ var governanceMeta = map[string]adminActionMetaEntry{
 	toolOfflineExportGet: {
 		usage:       "Get one offline transfer export by id, with its status, bucket and export prefix.",
 		aliases:     []string{"get offline export", "offline export status", "offline transfer export details"},
-		related:     []string{actionOfflineExportList, actionOfflineImportCreate},
+		related:     []string{actionOfflineExportList, actionOfflineExportCancel, actionOfflineImportCreate},
 		description: "Get an offline transfer export. Returns: the export with status, bucket, export prefix and failures. See also: gitlab_admin_offline_export_list.",
+	},
+	toolOfflineExportCancel: {
+		usage:       "Cancel an offline transfer export the caller started, by id. An export that already finished, failed or was canceled keeps its status, and jobs already running may finish. GitLab 19.7 and later.",
+		aliases:     []string{"cancel offline export", "stop offline export", "abort offline transfer export"},
+		related:     []string{actionOfflineExportGet, actionOfflineExportList, actionOfflineExportCreate},
+		description: "Cancel an offline transfer export. Returns: the export with its status after the call. See also: gitlab_admin_offline_export_get, gitlab_admin_offline_export_list.",
+	},
+	toolOfflineImportList: {
+		usage:       "List the offline transfer imports the caller started, newest first by default, optionally of one status. Needs the offline_transfer_imports feature flag and setting. GitLab 19.7 and later.",
+		aliases:     []string{"list offline imports", "offline transfer imports", "air gapped migration imports"},
+		related:     []string{actionOfflineImportCreate, actionBulkImportGet, actionOfflineExportList},
+		description: "List offline transfer imports. Returns: the imports with id, status, bucket, export prefix and failures, with pagination. See also: gitlab_admin_offline_import_create, gitlab_get_bulk_import.",
 	},
 	toolOfflineExportCreate: {
 		usage:       "Export groups and projects to an object storage bucket for an offline transfer to an instance that cannot reach this one. GitLab writes their content to the bucket named, with the credentials given. Requires confirmation.",
@@ -286,7 +304,7 @@ var governanceMeta = map[string]adminActionMetaEntry{
 	toolOfflineImportCreate: {
 		usage:       "Import an offline transfer export another instance wrote to an object storage bucket, by entities or the whole export with import_all. Needs the offline_transfer_imports feature flag and setting.",
 		aliases:     []string{"start offline import", "import from bucket", "offline transfer import"},
-		related:     []string{actionBulkImportGet, actionBulkImportEntList, actionOfflineExportCreate},
+		related:     []string{actionBulkImportGet, actionBulkImportEntList, actionOfflineImportList, actionOfflineExportCreate},
 		description: "Start an offline transfer import. Returns: the bulk import it runs as, with id, status and source type. See also: gitlab_get_bulk_import, gitlab_admin_offline_export_create.",
 		guidance:    map[string]toolutil.ParameterGuidance{"bucket": guidanceBucket},
 	},

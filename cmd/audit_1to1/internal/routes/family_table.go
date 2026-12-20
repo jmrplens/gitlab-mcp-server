@@ -279,6 +279,10 @@ var routeFamilies = []routeFamily{
 		"the repository's metadata files (repomd.xml and the primary, filelists and other indexes), which dnf and yum read to resolve packages"),
 	protocol("RPM repository", 1, on(http.MethodPost), "/projects/*/packages/rpm",
 		"the upload of a package"),
+	protocol("Swift Package Manager", 1, on(http.MethodGet), "/projects/*/packages/swift/*/*",
+		"the list of a package's releases in the Swift Package Registry protocol, which swift package reads to resolve a version. "+
+			"GitLab 19.7 mounts it behind the package_registry_swift_support feature flag before any upload route exists, so no "+
+			"package of the type can be there to read"),
 	protocol("RubyGems", 1, on(http.MethodGet), "/projects/*/packages/rubygems/*",
 		"the spec indexes (specs, latest_specs and prerelease_specs), which gem reads to find the gems a repository holds"),
 	protocol("RubyGems", 1, on(http.MethodGet), "/projects/*/packages/rubygems/quick/**",
@@ -342,8 +346,15 @@ var routeFamilies = []routeFamily{
 	// and reads, Duo Chat, the Git command helper, Code Suggestions' two
 	// reads and an external agent's sessions, and what is left is the
 	// protocol of Duo's own clients.
-	protocol(duoAgentPlatform, 18, on(), "/ai/duo_workflows/**",
-		"the service-to-service plumbing of a running flow, which skips the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth and which the flow's ai_workflows token or a user's api token calls (its details, checkpoints, events and catalog items read and written, its status patched, the Duo Code Review custom instructions read, a flow persisted by an agent, its audit events ingested and its token revoked), the WebSocket connection details GET /ws and the server-side execution POST /workflows/:workflow_id/execute, both Workhorse pre-authorizations (require_gitlab_workhorse!) that Workhorse turns into the client's WebSocket or its gRPC stream, and POST /direct_access, which mints the OAuth token and the AI gateway headers the GitLab Language Server and the Duo CLI open a session with (ee/lib/api/ai/duo_workflows/). An action gets no usable answer from the stream routes and would only put a credential minted for an IDE client in a model's context; duo.workflow_create, workflow_restart, workflow_resume, workflow_trace and the session file actions drive a flow"),
+	protocol("AI agent harness", 1, on(http.MethodPost), "/projects/*/ai_agent/tool_call_evaluations",
+		"a coding agent's harness asks whether the project's policies allow the tool call it is about to make, before it makes it, "+
+			"and stops or asks the user by the answer: a hidden experiment behind the ai_agent_tool_call_policies feature flag that "+
+			"also takes the ai_workflows scope. What the policies are is read by compliance_policy.store_tool_call_snapshot"),
+	protocol("Secret scanner", 1, on(http.MethodPost), "/secret_detection/validity_checks_raw_token",
+		"a secret scanning system sends up to a hundred secrets it found, in the clear, and GitLab answers which are live: a hidden "+
+			"experiment whose input is a batch of other people's credentials, which an action would put in a model's context"),
+	protocol(duoAgentPlatform, 21, on(), "/ai/duo_workflows/**",
+		"the service-to-service plumbing of a running flow, which skips the fine-grained check for ai_workflows_oauth_auth or ai_workflows_token_auth and which the flow's ai_workflows token or a user's api token calls (its details, checkpoints, events and catalog items read and written, its status patched, the Duo Code Review custom instructions read, a flow persisted by an agent, its audit events ingested and its token revoked), the session capsules 19.7 added, the tar of a session's checkout a CI job stores and the job that resumes the session finds and restores inside its sandbox (GET and POST /workflows/:workflow_id/capsules and GET /capsules/:capsule_id/download), the WebSocket connection details GET /ws and the server-side execution POST /workflows/:workflow_id/execute, both Workhorse pre-authorizations (require_gitlab_workhorse!) that Workhorse turns into the client's WebSocket or its gRPC stream, and POST /direct_access, which mints the OAuth token and the AI gateway headers the GitLab Language Server and the Duo CLI open a session with (ee/lib/api/ai/duo_workflows/). An action gets no usable answer from the stream routes and would only put a credential minted for an IDE client in a model's context; duo.workflow_create, workflow_restart, workflow_resume, workflow_trace and the session file actions drive a flow"),
 	protocol(duoAgentPlatform, 2, on(http.MethodPost), "/code_suggestions/*",
 		"POST /code_suggestions/connection_details and /direct_access return the AI gateway's address, headers and a short-lived token an IDE extension completes code with directly (ee/lib/api/code_suggestions.rb); duo.code_completion asks GitLab for completions and duo.code_suggestions_enabled checks the project"),
 	protocol(duoAgentPlatform, 1, on(http.MethodPost), "/ai/third_party_agents/direct_access",

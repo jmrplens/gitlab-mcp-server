@@ -24,8 +24,9 @@ const individualToolName = "gitlab_project_dependency_firewall_evaluate"
 // read.
 const enablementToolName = "gitlab_project_dependency_firewall_enablement"
 
-// ActionSpecs returns the canonical spec for the Dependency Firewall package
-// evaluation action.
+// ActionSpecs returns the canonical specs of the Dependency Firewall actions:
+// the evaluation of one package, the enablement read and the evaluation of
+// the packages a job restored from its cache.
 //
 // The action is gated at premium because the API page states "Tier: Premium,
 // Ultimate", and it is not marked GitLab.com only because the same page states
@@ -96,7 +97,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				"check dependency firewall enablement",
 			},
 			Tags:           []string{"project", "security", "dependency_firewall", "supply_chain"},
-			Usage:          "Read whether the Dependency Firewall is on for a project before evaluating packages against it, and what a client does with a package it cannot evaluate because GitLab is unreachable, until when. While the " + EnablementFeatureFlag + " feature flag is off, which it is by default, GitLab answers 404 for every project.",
+			Usage:          "Read whether the Dependency Firewall is on for a project before evaluating packages against it, and what a client does with a package it cannot evaluate because GitLab is unreachable, until when. While the " + FeatureFlag + " feature flag is off, which it is by default, GitLab answers 404 for every project.",
 			RelatedActions: []string{ActionEvaluate, "project.get"},
 			ParameterGuidance: map[string]toolutil.ParameterGuidance{
 				"project_id": {
@@ -114,6 +115,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				Description: "Read whether the Dependency Firewall is on for a project (Premium, experimental). Returns: the project and whether the firewall is enabled. See also: gitlab_project_dependency_firewall_evaluate.",
 			},
 		}),
+		evaluateCacheSpec(client),
 	}
 }
 
@@ -130,10 +132,10 @@ func ecosystemEnum() []any {
 // evaluateRoute wraps the evaluate handler so an HTTP 404 becomes an
 // informational result naming the feature flag instead of a bare error.
 //
-// The flag matters more here than a missing project does: while
-// dependency_firewall_phase1 is off, every project on the instance answers 404,
-// so a caller told only "not found" concludes the project is wrong and retries
-// with another one forever.
+// The flag matters more here than a missing project does: while [FeatureFlag]
+// is off, every project on the instance answers 404, so a caller told only
+// "not found" concludes the project is wrong and retries with another one
+// forever.
 func evaluateRoute(client *gitlabclient.Client) toolutil.ActionRoute {
 	return toolutil.RouteAction(client, EvaluatePackage).WrapNotFound(func(params map[string]any) any {
 		return notFoundOutput{ProjectID: projectIdentifier(params)}

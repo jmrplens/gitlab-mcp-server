@@ -87,7 +87,7 @@ func TestDependencyFirewall_Enablement_ReadsTheFirewallOff(t *testing.T) {
 			e.T.Logf("GitLab served the read: the firewall is off")
 		case harness.RefusedByGitLab(err):
 			assertMentions(e, "the enablement refused with the flag off", err.Error(),
-				dependencyfirewall.EnablementFeatureFlag, dependencyfirewall.EnablementEntityAnswer)
+				dependencyfirewall.FeatureFlag, dependencyfirewall.EnablementEntityAnswer)
 		default:
 			e.T.Errorf("dependency_firewall_enablement did not reach GitLab: %v", err)
 		}

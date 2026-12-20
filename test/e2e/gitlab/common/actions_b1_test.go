@@ -248,9 +248,12 @@ const (
 
 // The CI/CD catalog reads and the publish of a release as a catalog version.
 const (
-	actionCICatalogList    harness.ActionID = "ci_catalog.list"
-	actionCICatalogGet     harness.ActionID = "ci_catalog.get"
-	actionCICatalogPublish harness.ActionID = "ci_catalog.publish"
+	actionCICatalogList                 harness.ActionID = "ci_catalog.list"
+	actionCICatalogGet                  harness.ActionID = "ci_catalog.get"
+	actionCICatalogPublish              harness.ActionID = "ci_catalog.publish"
+	actionCICatalogBundledComponentList harness.ActionID = "ci_catalog.bundled_component_list"
+	actionCICatalogBundledComponentGet  harness.ActionID = "ci_catalog.bundled_component_get"
+	actionCICatalogBundledVersionGet    harness.ActionID = "ci_catalog.bundled_version_get"
 )
 
 // The deployment reads and the API deployment create.

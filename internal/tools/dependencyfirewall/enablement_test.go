@@ -45,12 +45,12 @@ func TestGetEnablement_Refusals_NameTheFlagOnlyForTheRoutesOwn404(t *testing.T) 
 		body          string
 		want, notWant string
 	}{
-		{name: "flag off", status: http.StatusNotFound, body: `{"enabled":false}`, want: EnablementFeatureFlag},
+		{name: "flag off", status: http.StatusNotFound, body: `{"enabled":false}`, want: FeatureFlag},
 		{name: "flag off says the entity", status: http.StatusNotFound, body: `{"enabled":false}`, want: EnablementEntityAnswer},
-		{name: "project not found", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`, want: "project.get", notWant: EnablementFeatureFlag},
-		{name: "route not mounted", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`, want: "does not serve the route", notWant: EnablementFeatureFlag},
-		{name: "empty 404", status: http.StatusNotFound, body: ``, want: "project.get", notWant: EnablementFeatureFlag},
-		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, want: "boom", notWant: EnablementFeatureFlag},
+		{name: "project not found", status: http.StatusNotFound, body: `{"message":"404 Project Not Found"}`, want: "project.get", notWant: FeatureFlag},
+		{name: "route not mounted", status: http.StatusNotFound, body: `{"error":"404 Not Found"}`, want: "does not serve the route", notWant: FeatureFlag},
+		{name: "empty 404", status: http.StatusNotFound, body: ``, want: "project.get", notWant: FeatureFlag},
+		{name: "server error", status: http.StatusInternalServerError, body: `{"message":"boom"}`, want: "boom", notWant: FeatureFlag},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

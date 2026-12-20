@@ -49,7 +49,7 @@ var offlineTransferExemption = actionExemption{
 		"with the credentials the call gives (lib/api/offline_transfers.rb): no Docker instance has one; with the flags " +
 		"and settings on, a Community Edition instance answers the export with 422 Unable to access object storage bucket " +
 		"after dialing out and an Enterprise Edition one with 404, and with no export there is no ID " +
-		"the read could name other than one GitLab answers with the generic 404. admin.offline_export_list has a scenario.",
+		"the read could name other than one GitLab answers with the generic 404. The two lists, and the cancel's refusal of an ID no export has, have scenarios.",
 }
 
 // orbitExclusionExemption is why no scenario excludes a group from Orbit or
@@ -97,6 +97,13 @@ var exemptedActions = map[string]actionExemption{
 	"admin.offline_export_get":    offlineTransferExemption,
 	"admin.offline_export_create": offlineTransferExemption,
 	"admin.offline_import_create": offlineTransferExemption,
+	"admin.import_restore_github_updates": {
+		Category: categoryNoFixture,
+		Reason: "POST /projects/:id/import/github/sync/restore reconnects a project imported from github.com with continuous " +
+			"sync, after GitLab disconnected it because GitHub refused the stored token (ee/lib/ee/api/import_github.rb): it " +
+			"needs a GitHub repository, a token GitHub then revokes and the github_continuous_import flag, and GitLab answers " +
+			"404 for any other project, as it does for one that does not exist.",
+	},
 	"vulnerability.sast_scan": {
 		Category: categoryNoFixture,
 		Reason: "POST /projects/:id/security_scans/sast/:sast_endpoint relays the file to GitLab.com's SAST scanner service " +

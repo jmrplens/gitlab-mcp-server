@@ -77,6 +77,47 @@ func TestOfflineExportList_SendsTheFiltersAndPublishesThePage(t *testing.T) {
 	}
 }
 
+// TestOfflineImportList_SendsTheFiltersAndPublishesThePage holds the import
+// list to its route and query, to the fields of its entity, and an answer of
+// null to an empty list.
+func TestOfflineImportList_SendsTheFiltersAndPublishesThePage(t *testing.T) {
+	var got atomic.Value
+	out, err := OfflineImportList(t.Context(), offlineClient(t, http.StatusOK, `[{"id":9,"status":"timeout","bucket":"transfer","export_prefix":"export_4","has_failures":true,"created_at":"2026-12-04T10:00:00Z","updated_at":"2026-12-04T10:01:00Z"}]`, &got),
+		OfflineImportListInput{Status: "timeout", Sort: "asc", Page: 2, PerPage: 5})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if req := got.Load().(offlineRequest); req.method != http.MethodGet || req.path != "/api/v4/offline_imports" || req.query != "page=2&per_page=5&sort=asc&status=timeout" {
+		t.Errorf("request = %+v", req)
+	}
+	want := OfflineImport{ID: 9, Status: "timeout", Bucket: "transfer", ExportPrefix: "export_4", HasFailures: true, CreatedAt: "2026-12-04T10:00:00Z", UpdatedAt: "2026-12-04T10:01:00Z"}
+	if len(out.Imports) != 1 || out.Imports[0] != want {
+		t.Errorf("output = %+v, want %+v", out.Imports, want)
+	}
+	if md := FormatOfflineImportListMarkdown(out); !strings.Contains(md, "| 9 | timeout | transfer | export_4 |") || !strings.Contains(md, "admin.bulk_import_get") {
+		t.Errorf("markdown = %s", md)
+	}
+	if empty := FormatOfflineImportListMarkdown(OfflineImportListOutput{}); empty != toolutil.EmptyMessage("offline transfer imports") {
+		t.Errorf("empty = %q", empty)
+	}
+}
+
+// TestOfflineExportCancel_SendsTheIDAndPublishesTheExport holds the cancel to
+// its route and to the export GitLab answers with.
+func TestOfflineExportCancel_SendsTheIDAndPublishesTheExport(t *testing.T) {
+	var got atomic.Value
+	out, err := OfflineExportCancel(t.Context(), offlineClient(t, http.StatusOK, `{"id":4,"status":"canceled","has_failures":false}`, &got), OfflineExportGetInput{ID: 4})
+	if err != nil {
+		t.Fatalf("error: %v", err)
+	}
+	if req := got.Load().(offlineRequest); req.method != http.MethodPost || req.path != "/api/v4/offline_exports/4/cancel" || req.body != "" {
+		t.Errorf("request = %+v", req)
+	}
+	if out.ID != 4 || out.Status != "canceled" {
+		t.Errorf("output = %+v, want export 4 canceled", out)
+	}
+}
+
 // TestOfflineExportGet_SendsTheID holds the read to its route and card.
 func TestOfflineExportGet_SendsTheID(t *testing.T) {
 	var got atomic.Value
@@ -362,6 +403,10 @@ func TestOfflineCreates_Refusals_SendNothing(t *testing.T) {
 			_, err := OfflineExportGet(ctx, client, OfflineExportGetInput{})
 			return err
 		}},
+		{name: "cancel without id", want: "id", call: func(ctx context.Context) error {
+			_, err := OfflineExportCancel(ctx, client, OfflineExportGetInput{})
+			return err
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -374,6 +419,9 @@ func TestOfflineCreates_Refusals_SendNothing(t *testing.T) {
 	cancel()
 	if _, err := OfflineExportList(ended, client, OfflineExportListInput{}); !errors.Is(err, context.Canceled) {
 		t.Errorf("error on an ended context = %v, want context.Canceled", err)
+	}
+	if _, err := OfflineExportCancel(ended, client, OfflineExportGetInput{ID: 4}); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancel on an ended context = %v, want context.Canceled", err)
 	}
 }
 
@@ -414,6 +462,14 @@ func TestOfflineRequests_CarryTheCallersContext(t *testing.T) {
 		}},
 		{name: "get", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := OfflineExportGet(ctx, c, OfflineExportGetInput{ID: 1})
+			return err
+		}},
+		{name: "cancel", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineExportCancel(ctx, c, OfflineExportGetInput{ID: 1})
+			return err
+		}},
+		{name: "import list", call: func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := OfflineImportList(ctx, c, OfflineImportListInput{})
 			return err
 		}},
 		{name: "export", call: func(ctx context.Context, c *gitlabclient.Client) error {

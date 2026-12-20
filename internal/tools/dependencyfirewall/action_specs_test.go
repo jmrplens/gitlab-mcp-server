@@ -18,12 +18,12 @@ import (
 )
 
 // newSpec returns the Dependency Firewall evaluation spec built against
-// handler, the first of the package's two.
+// handler, the first of the package's three.
 func newSpec(t *testing.T, handler http.Handler) toolutil.ActionSpec {
 	t.Helper()
 	specs := ActionSpecs(testutil.NewTestClient(t, handler))
-	if len(specs) != 2 {
-		t.Fatalf("len(ActionSpecs) = %d, want 2", len(specs))
+	if len(specs) != 3 {
+		t.Fatalf("len(ActionSpecs) = %d, want 3", len(specs))
 	}
 	return specs[0]
 }
@@ -166,7 +166,7 @@ func TestActionSpecs_CallRouteError(t *testing.T) {
 }
 
 // TestActionSpecs_NotFoundNamesTheFeatureFlag verifies that a 404 becomes an
-// informational result naming dependency_firewall_phase1.
+// informational result naming [FeatureFlag].
 //
 // While the flag is off every project on the instance answers 404, so a caller
 // told only "not found" concludes the project reference is wrong and retries

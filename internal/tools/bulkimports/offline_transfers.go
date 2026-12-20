@@ -31,6 +31,7 @@ import (
 const (
 	offlineExportsPath = "offline_exports"
 	offlineExportPath  = "offline_exports/%d"
+	offlineCancelPath  = "offline_exports/%d/cancel"
 	offlineImportsPath = "offline_imports"
 )
 
@@ -39,6 +40,8 @@ const (
 	opOfflineExportList   = "offline_export_list"
 	opOfflineExportGet    = "offline_export_get"
 	opOfflineExportCreate = "offline_export_create"
+	opOfflineExportCancel = "offline_export_cancel"
+	opOfflineImportList   = "offline_import_list"
 	opOfflineImportCreate = "offline_import_create"
 )
 
@@ -161,13 +164,20 @@ type OfflineImportCreateInput struct {
 
 // OfflineExportListInput selects one page of the caller's exports.
 type OfflineExportListInput struct {
-	Status string `json:"status,omitempty" jsonschema:"Return only the exports in this status: created, started, finished or failed"`
+	Status string `json:"status,omitempty" jsonschema:"Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled"`
 	Sort   string `json:"sort,omitempty"   jsonschema:"Order of the exports by creation date: desc (the default) or asc"`
 	toolutil.PaginationInput
 }
 
-// offlineExportQuery is the query of the export list.
-type offlineExportQuery struct {
+// OfflineImportListInput selects one page of the caller's imports.
+type OfflineImportListInput struct {
+	Status string `json:"status,omitempty" jsonschema:"Return only the imports in this status: created, started, finished, timeout, failed or canceled"`
+	Sort   string `json:"sort,omitempty"   jsonschema:"Order of the imports by creation date: desc (the default) or asc"`
+	toolutil.PaginationInput
+}
+
+// offlineListQuery is the query of the export and the import list.
+type offlineListQuery struct {
 	gl.ListOptions
 	Status string `url:"status,omitempty"`
 }
@@ -198,28 +208,88 @@ type OfflineExportListOutput struct {
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
+// OfflineImport is one offline transfer import as
+// API::Entities::Import::Offline::Import renders it. Its ID is the bulk
+// import's, which admin.bulk_import_get reads.
+type OfflineImport struct {
+	ID           int64  `json:"id"`
+	Status       string `json:"status"`
+	Bucket       string `json:"bucket,omitempty"`
+	ExportPrefix string `json:"export_prefix,omitempty"`
+	HasFailures  bool   `json:"has_failures"`
+	CreatedAt    string `json:"created_at,omitempty"`
+	UpdatedAt    string `json:"updated_at,omitempty"`
+}
+
+// OfflineImportListOutput is one page of the caller's imports.
+type OfflineImportListOutput struct {
+	toolutil.HintableOutput
+	Imports    []OfflineImport           `json:"imports"`
+	Pagination toolutil.PaginationOutput `json:"pagination"`
+}
+
 // OfflineExportList reads one page of the caller's offline transfer exports,
 // through GET /offline_exports.
 func OfflineExportList(ctx context.Context, client *gitlabclient.Client, input OfflineExportListInput) (OfflineExportListOutput, error) {
-	if err := ctx.Err(); err != nil {
+	out := OfflineExportListOutput{Exports: []OfflineExport{}}
+	page, err := listOffline(ctx, client, opOfflineExportList, offlineExportsPath, offlineQuery(input.Status, input.Sort, input.PaginationInput), &out.Exports)
+	if err != nil {
 		return OfflineExportListOutput{}, err
 	}
-	query := offlineExportQuery{Status: input.Status}
-	toolutil.ApplyListOptions(&query.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
-	query.Sort = input.Sort
-	req, err := client.GL().NewRequest(http.MethodGet, offlineExportsPath, query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	out.Pagination = page
+	return out, nil
+}
+
+// OfflineImportList reads one page of the offline transfer imports the caller
+// started, through GET /offline_imports, which GitLab added in 19.7.
+func OfflineImportList(ctx context.Context, client *gitlabclient.Client, input OfflineImportListInput) (OfflineImportListOutput, error) {
+	out := OfflineImportListOutput{Imports: []OfflineImport{}}
+	page, err := listOffline(ctx, client, opOfflineImportList, offlineImportsPath, offlineQuery(input.Status, input.Sort, input.PaginationInput), &out.Imports)
 	if err != nil {
-		return OfflineExportListOutput{}, toolutil.WrapErr(opOfflineExportList, err)
+		return OfflineImportListOutput{}, err
 	}
-	var exports []OfflineExport
-	resp, err := client.GL().Do(req, &exports)
+	out.Pagination = page
+	return out, nil
+}
+
+// offlineQuery builds the query the two lists share.
+func offlineQuery(status, sort string, page toolutil.PaginationInput) offlineListQuery {
+	query := offlineListQuery{Status: status}
+	toolutil.ApplyListOptions(&query.ListOptions, page, toolutil.KeysetPaginationInput{})
+	query.Sort = sort
+	return query
+}
+
+// listOffline sends one page request and decodes its rows into out.
+func listOffline(ctx context.Context, client *gitlabclient.Client, op, path string, query offlineListQuery, out any) (toolutil.PaginationOutput, error) {
+	if err := ctx.Err(); err != nil {
+		return toolutil.PaginationOutput{}, err
+	}
+	req, err := client.GL().NewRequest(http.MethodGet, path, query, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
-		return OfflineExportListOutput{}, offlineRefusal(opOfflineExportList, err)
+		return toolutil.PaginationOutput{}, toolutil.WrapErr(op, err)
 	}
-	if exports == nil {
-		exports = []OfflineExport{}
+	resp, err := client.GL().Do(req, out)
+	if err != nil {
+		return toolutil.PaginationOutput{}, offlineRefusal(op, err)
 	}
-	return OfflineExportListOutput{Exports: exports, Pagination: toolutil.PaginationFromResponse(resp)}, nil
+	return toolutil.PaginationFromResponse(resp), nil
+}
+
+// OfflineExportCancel cancels an export the caller started, through POST
+// /offline_exports/:id/cancel, which GitLab added in 19.7, and publishes the
+// export as it stands after it: one that had already finished, failed or been
+// canceled keeps its status, and GitLab says nothing else about it.
+func OfflineExportCancel(ctx context.Context, client *gitlabclient.Client, input OfflineExportGetInput) (OfflineExport, error) {
+	if err := ctx.Err(); err != nil {
+		return OfflineExport{}, err
+	}
+	if input.ID <= 0 {
+		return OfflineExport{}, toolutil.ErrRequiredInt64(opOfflineExportCancel, "id")
+	}
+	var out OfflineExport
+	err := sendOffline(ctx, client, opOfflineExportCancel, http.MethodPost, fmt.Sprintf(offlineCancelPath, input.ID), nil, &out)
+	return out, err
 }
 
 // OfflineExportGet reads one offline transfer export, through GET

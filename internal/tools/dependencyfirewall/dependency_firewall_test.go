@@ -32,8 +32,8 @@ const evaluatePath = "/api/v4/projects/group/project/dependency_firewall/evaluat
 // fail nothing. Nothing else in the Go source holds the spelling either: the
 // documentation mentions it in prose, which no gate compares with this package.
 func TestFeatureFlag_NamesTheFlagGitLabServesTheAPIBehind(t *testing.T) {
-	if FeatureFlag != "dependency_firewall_phase1" {
-		t.Errorf("FeatureFlag = %q, want %q (GitLab 19.4, disabled by default)", FeatureFlag, "dependency_firewall_phase1")
+	if FeatureFlag != "dependency_firewall_access" {
+		t.Errorf("FeatureFlag = %q, want %q (GitLab 19.6, disabled by default)", FeatureFlag, "dependency_firewall_access")
 	}
 }
 

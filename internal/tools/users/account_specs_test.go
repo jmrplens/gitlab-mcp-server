@@ -56,6 +56,7 @@ func newAccountClient(t *testing.T) *gitlabclient.Client {
 	respond("POST /api/v4/user/support_pin", http.StatusCreated, accountSupportPinJSON)
 	respond("GET /api/v4/users/42/support_pin", http.StatusOK, accountSupportPinJSON)
 	respond("POST /api/v4/users/42/support_pin/revoke", http.StatusAccepted, "")
+	respond("DELETE /api/v4/users/42/phone_number", http.StatusNoContent, "")
 	respond("POST /api/v4/users/7/follow", http.StatusCreated, accountUserBasicJSON)
 	respond("POST /api/v4/users/7/unfollow", http.StatusCreated, accountUserBasicJSON)
 	respond("GET /api/v4/users/7/followers", http.StatusOK, `[`+accountUserBasicJSON+`]`)
@@ -86,6 +87,7 @@ var accountToolArgs = map[string]map[string]any{
 	"gitlab_user_support_pin_create":           {},
 	"gitlab_user_support_pin_get_for_user":     {"user_id": 42},
 	"gitlab_user_support_pin_revoke_for_user":  {"user_id": 42},
+	"gitlab_user_delete_phone_number":          {"user_id": 42},
 	"gitlab_user_follow":                       {"user_id": 7},
 	"gitlab_user_unfollow":                     {"user_id": 7},
 	"gitlab_user_followers":                    {"user_id": 7},
@@ -172,7 +174,7 @@ func TestAccountActionSpecs_Metadata(t *testing.T) {
 // remove something or revoke it ask for confirmation.
 func TestAccountActionSpecs_Destructive(t *testing.T) {
 	destructive := []string{
-		"gitlab_user_support_pin_revoke_for_user", "gitlab_user_application_delete",
+		"gitlab_user_support_pin_revoke_for_user", "gitlab_user_application_delete", "gitlab_user_delete_phone_number",
 		"gitlab_user_push_subscription_unregister", "gitlab_user_vscode_settings_delete_all",
 	}
 	for _, spec := range accountActionSpecs(newAccountClient(t)) {

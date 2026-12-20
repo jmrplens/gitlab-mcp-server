@@ -3,12 +3,12 @@
 
 //go:build e2e
 
-// dependencyfirewall_test.go covers the one action of the Dependency Firewall
-// domain, which is served behind an instance feature flag and was reached by
-// nothing.
+// dependencyfirewall_test.go covers the two evaluations of the Dependency
+// Firewall domain, of one package and of the packages a job restored from its
+// cache, which are served behind instance feature flags.
 //
 // The flag is the whole reason this file is shaped the way it is. While
-// dependency_firewall_phase1 is off, the endpoint answers 404 for every
+// dependency_firewall_access is off, the endpoint answers 404 for every
 // project on the instance, so the action has two answers worth asserting and
 // a test that saw only one of them would be covering half the handler: with
 // the flag off it is an informational card that names the flag, written for
@@ -109,6 +109,41 @@ func TestDependencyFirewall_Evaluate_RefusesWithTheFlagOffAndAnswersWithItOn(t *
 		e.T.Errorf("an allowed verdict carries the reason %q, and no policy matched it", *out.Reason)
 	case out.Outcome != "allowed" && (out.Reason == nil || *out.Reason == ""):
 		e.T.Errorf("the %s verdict names no policy, so the caller cannot tell what matched", out.Outcome)
+	}
+}
+
+// TestDependencyFirewall_EvaluateCache_RefusesWithTheFlagOffAndAnswersWithItOn
+// drives the evaluation of a set of packages on both sides of its feature
+// flag, which GitLab 19.7 added beside the one of the whole API. With the
+// flag off the card names it, and with both on GitLab evaluates the set or
+// says the firewall is not turned on for the project.
+func TestDependencyFirewall_EvaluateCache_RefusesWithTheFlagOffAndAnswersWithItOn(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(19, 7)), harness.Locks(harness.LockInstanceGlobal))
+	s := e.On(harness.SurfaceDynamic)
+	project := fixture.NewProject(e, fixture.WithNamePrefix("depfwc"))
+	params := map[string]any{
+		"project_id": project.IDParam(),
+		"packages": []map[string]any{
+			{"ecosystem": dependencyFirewallEcosystem, "name": dependencyFirewallPackage, "version": dependencyFirewallVersion},
+			{"ecosystem": "pypi", "name": "requests", "version": "2.31.0"},
+		},
+	}
+
+	if !fixture.ReadFeature(e, dependencyfirewall.CacheFeatureFlag).On() {
+		text := harness.Refused(s, actionDependencyFirewallEvaluateCache, params, harness.FailureNotFound)
+		assertMentions(e, "the cache evaluation refusal", text, dependencyfirewall.CacheFeatureFlag, "project.get")
+	}
+
+	fixture.PinFeature(e, dependencyfirewall.FeatureFlag, true)
+	fixture.PinFeature(e, dependencyfirewall.CacheFeatureFlag, true)
+
+	out, err := harness.Try[dependencyfirewall.EvaluateCacheOutput](s, actionDependencyFirewallEvaluateCache, params)
+	if err != nil {
+		assertFirewallOffRefusal(e, err)
+		return
+	}
+	if !containsOutcome(out.Outcome) || out.Evaluated != 2 {
+		e.T.Errorf("the verdict is %+v, want one of %s over the two packages", out, strings.Join(dependencyFirewallOutcomes, ", "))
 	}
 }
 
