@@ -166,6 +166,36 @@ func TestEpics_Update_WeightNullRemovesTheWeight(t *testing.T) {
 	})
 }
 
+// TestEpics_Update_StaleLockVersion_IsRefused retitles an epic of its own on
+// every surface with the lock_version the read answered, then sends the same
+// version again, which GitLab 19.7 refuses, and reads the first title back.
+func TestEpics_Update_StaleLockVersion_IsRefused(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
+		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("epiclock"))
+	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
+		s := e.On(surface)
+		params := epicParams(fixture.NewEpic(e, group, e.Name("epiclock")))
+
+		read := harness.Do[epics.Output](s, actionEpicGet, params)
+		if read.LockVersion == nil {
+			e.T.Fatalf("epic_get answered %+v, want its lock_version", read)
+		}
+		first := harness.Do[epics.Output](s, actionEpicUpdate,
+			withParams(params, map[string]any{"title": "first retitle", "lock_version": *read.LockVersion}))
+		if first.Title != "first retitle" {
+			e.T.Errorf("epic_update answered the title %q, want the first retitle", first.Title)
+		}
+		stale := harness.ExpectToolError(s, actionEpicUpdate,
+			withParams(params, map[string]any{"title": "second retitle", "lock_version": *read.LockVersion}), "retry with the lock_version it returns")
+		e.T.Logf("the stale lock_version was refused: %s", firstLine(stale))
+		if kept := harness.Do[epics.Output](s, actionEpicGet, params); kept.Title != "first retitle" {
+			e.T.Errorf("epic_get answered the title %q after the refused retitle, want the first", kept.Title)
+		}
+	})
+}
+
 // TestEpicBoards_FreshGroup_ListsAndRefusesAMissingBoard lists the epic
 // boards of a fresh group on every surface, reads the first one back when
 // the instance seeded one, and asks for a board number nothing has, which

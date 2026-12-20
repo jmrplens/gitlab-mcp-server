@@ -12,6 +12,7 @@ package common
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -108,6 +109,32 @@ func TestIssueNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		remaining := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, params)
 		if containsID(noteIDs(remaining.Notes), created.ID) {
 			e.T.Errorf("note %d is still listed after its delete", created.ID)
+		}
+	})
+}
+
+// TestIssueNotes_TextWithACommand_PublishesTheNoteAndWhatTheCommandDid writes,
+// on every surface, a note holding both a sentence and a /label quick action.
+// GitLab keeps the note and, from 19.7, answers with what the command did
+// beside it; before 19.7 it said nothing, and the output must carry no
+// summary there.
+func TestIssueNotes_TextWithACommand_PublishesTheNoteAndWhatTheCommandDid(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) issueFixture {
+		return newIssueFixture(e, "issuenotesummary")
+	}, func(e *harness.Env, surface harness.Surface, f issueFixture) {
+		s := e.On(surface)
+		label := fixture.NewLabel(e, f.project, "summary-"+string(surface))
+		text := "labeled from the " + string(surface) + " surface"
+
+		created := harness.Do[issuenotes.CreateOutput](s, actionIssueNoteCreate,
+			withParams(f.params(), map[string]any{"body": text + "\n\n/label ~\"" + label.Name + `"`}))
+		if created.ID == 0 || created.Body != text {
+			e.T.Errorf("note_create answered %+v, want the note %q without its command", created, text)
+		}
+		if said := strings.Contains(strings.Join(created.Summary, "\n"), label.Name); said != e.GitLabAtLeast(19, 7) {
+			e.T.Errorf("note_create answered the summary %q, want the added label named from GitLab 19.7 on and nothing before", created.Summary)
 		}
 	})
 }

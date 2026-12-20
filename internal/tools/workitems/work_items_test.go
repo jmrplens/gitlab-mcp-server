@@ -3107,11 +3107,13 @@ func TestWorkItems_TierTags_CoverEveryEnterpriseWidget(t *testing.T) {
 		{reflect.TypeFor[CreateInput](), "HealthStatus", "ultimate"},
 		{reflect.TypeFor[CreateInput](), "IterationID", "premium"},
 		{reflect.TypeFor[CreateInput](), "Status", "premium"},
+		{reflect.TypeFor[CreateInput](), "StatusName", "premium"},
 		{reflect.TypeFor[CreateInput](), "Weight", "premium"},
 		{reflect.TypeFor[UpdateInput](), "Color", "premium"},
 		{reflect.TypeFor[UpdateInput](), "HealthStatus", "ultimate"},
 		{reflect.TypeFor[UpdateInput](), "IterationID", "premium"},
 		{reflect.TypeFor[UpdateInput](), "Status", "premium"},
+		{reflect.TypeFor[UpdateInput](), "StatusName", "premium"},
 		{reflect.TypeFor[UpdateInput](), "Weight", "premium"},
 		{reflect.TypeFor[ListInput](), "HealthStatusFilter", "ultimate"},
 		{reflect.TypeFor[ListInput](), "IterationCadenceID", "premium"},
@@ -3326,6 +3328,106 @@ func TestCreate_Fields_ReachTheWire(t *testing.T) {
 	}
 }
 
+// TestCreate_StatusName_ReachesTheWire verifies a status given by its name is
+// written into the status widget GitLab reads it from, beside no status ID,
+// which is the one form client-go can send.
+func TestCreate_StatusName_ReachesTheWire(t *testing.T) {
+	var got graphQLRequest
+	client := testutil.NewTestClient(t, recordGraphQL(t, &got, actionSpecWorkItemCreateGraphQLResponse))
+	_, err := Create(t.Context(), client, CreateInput{
+		FullPath: testFullPath, WorkItemTypeID: testTypeGID, Title: "Named", StatusName: "In review",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	want := map[string]any{"name": "In review"}
+	if widget := mutationInput(t, got)["statusWidget"]; !reflect.DeepEqual(widget, want) {
+		t.Errorf("statusWidget = %#v, want %#v", widget, want)
+	}
+}
+
+// TestWrites_StatusBesideStatusName_IsRefusedBeforeAnyRequest verifies a
+// status sent by its ID and by its name at once, which GitLab's widget takes
+// one of, is refused by the create and the update alike naming both fields.
+func TestWrites_StatusBesideStatusName_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	writes := []struct {
+		name string
+		run  func() error
+	}{
+		{"create", func() error {
+			_, err := Create(t.Context(), client, CreateInput{FullPath: testFullPath, WorkItemTypeID: testTypeGID, Title: "T", Status: "DONE", StatusName: "Done"})
+			return err
+		}},
+		{"update", func() error {
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Status: "DONE", StatusName: "Done"})
+			return err
+		}},
+	}
+	for _, write := range writes {
+		t.Run(write.name, func(t *testing.T) {
+			if err := write.run(); err == nil || !strings.Contains(err.Error(), "status and status_name") {
+				t.Errorf("error = %v, want a refusal naming status and status_name", err)
+			}
+		})
+	}
+}
+
+// TestUpdate_NoLockVersion_SendsNone verifies an update without a
+// lock_version sends none, so GitLab checks nothing and a release older than
+// 19.7, whose schema has no such field, still takes the update.
+func TestUpdate_NoLockVersion_SendsNone(t *testing.T) {
+	var got graphQLRequest
+	client := testutil.NewTestClient(t, recordWorkItemUpdate(t, &got))
+	if _, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "Renamed"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if value, present := mutationInput(t, got)["lockVersion"]; present {
+		t.Errorf("lockVersion = %#v, want none for a version left out", value)
+	}
+}
+
+// TestUpdate_RefusedLockVersion_SaysWhatToReadAgain verifies an update GitLab
+// refused is answered by what was sent: with a lock_version, the refusal of a
+// stale one, which GitLab answers with HTTP 200 and no code of its own, names
+// the read to repeat and the field of a release that has none; without one,
+// the same answer says nothing about versions.
+func TestUpdate_RefusedLockVersion_SaysWhatToReadAgain(t *testing.T) {
+	const (
+		stale   = `{"data":{"workItemUpdate":{"workItem":null,"errors":["Someone edited this work item at the same time you did."]}}}`
+		unknown = `{"errors":[{"message":"Variable $input of type WorkItemUpdateInput! was provided invalid value for lockVersion (Field is not defined on WorkItemUpdateInput)"}]}`
+	)
+	for _, tc := range []struct {
+		name    string
+		answer  string
+		lock    *int64
+		want    string
+		without string
+	}{
+		{"stale", stale, new(int64(3)), actionWorkItemGet, "nothing was changed"},
+		{"a release without the field", unknown, new(int64(3)), "Retry without lock_version", actionWorkItemGet},
+		{"no version sent", stale, nil, "Someone edited", "lock_version"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("read request body: %v", err)
+				}
+				if !strings.Contains(string(body), "workItemUpdate") {
+					testutil.RespondJSON(w, http.StatusOK, workItemGIDResponse)
+					return
+				}
+				testutil.RespondJSON(w, http.StatusOK, tc.answer)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 42, Title: "T", LockVersion: tc.lock})
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), tc.without) {
+				t.Errorf("error = %v, want one naming %q and not %q", err, tc.want, tc.without)
+			}
+		})
+	}
+}
+
 // widgetField reads one leaf out of a widget of the create mutation input.
 func widgetField(t *testing.T, input map[string]any, widget, field string) any {
 	t.Helper()
@@ -3459,6 +3561,11 @@ func TestUpdate_Fields_ReachTheWire(t *testing.T) {
 		{UpdateInput{IterationID: &iteration}, wireCase{name: "iteration_id", widget: "iterationWidget", field: "iterationId", want: "gid://gitlab/Iteration/7"}},
 		{UpdateInput{Color: "#00ff00"}, wireCase{name: "color", widget: "colorWidget", field: "color", want: "#00ff00"}},
 		{UpdateInput{Status: "IN_PROGRESS"}, wireCase{name: "status", widget: "statusWidget", field: "status", want: string(gl.WorkItemStatusInProgress)}},
+		{UpdateInput{StatusName: "In review"}, wireCase{name: "status_name", widget: "statusWidget", field: "name", want: "In review"}},
+		{UpdateInput{LockVersion: new(int64(7))}, wireCase{name: "lock_version", field: "lockVersion", want: float64(7)}},
+		// A work item nobody updated has version 0, which is a version and no
+		// absence.
+		{UpdateInput{LockVersion: new(int64(0))}, wireCase{name: "lock_version zero", field: "lockVersion", want: float64(0)}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

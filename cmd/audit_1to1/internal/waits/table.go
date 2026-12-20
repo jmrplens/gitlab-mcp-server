@@ -192,6 +192,17 @@ var upstreamWaits = []Entry{
 		Reason: "UpdateWorkItemOptions wraps any reference, 0 included, into a global ID and omits an unset date or health status, so it cannot ask for a removal; the request option writes null into the mutation input for each one asked for",
 	},
 	{
+		Category: CategoryUpstream,
+		Sites:    []string{"toolutil.WorkItemStatusNameOption"},
+		Predicates: []Predicate{
+			FieldKind{Type: "CreateWorkItemOptions", Field: "Status", Kind: "*WorkItemStatusID"},
+			FieldKind{Type: "UpdateWorkItemOptions", Field: "Status", Kind: "*WorkItemStatusID"},
+			LacksKey{Type: "CreateWorkItemOptions", Key: "StatusName"},
+			LacksKey{Type: "UpdateWorkItemOptions", Key: "StatusName"},
+		},
+		Reason: "the work item options carry a status by its ID alone, where GitLab's status widget also takes the name a status has in the namespace; issue.work_item_create and issue.work_item_update write statusWidget.name into the mutation input through a request option",
+	},
+	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"auditevents.entityFilter"},
 		Predicates: lacksKeys("ListAuditEventsOptions", "entity_type", "entity_id"),

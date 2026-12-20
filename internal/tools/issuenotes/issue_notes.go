@@ -39,6 +39,23 @@ type CreateInput struct {
 // (issue 1291).
 type Output toolutil.NoteOutput
 
+// CreateOutput is the answer to a create: the note, and from GitLab 19.7 on
+// what the quick actions in its body answered. Only the create route sends
+// it, and only for a note GitLab kept: a body of quick actions alone is
+// answered in quick_actions_status instead.
+type CreateOutput struct {
+	Output
+	// Summary holds a message per quick action GitLab ran, or the reason it
+	// could not run one, such as /status, which this route does not apply.
+	Summary []string `json:"summary,omitempty"`
+}
+
+// createSummary is the one key lib/api/entities/issue_note_with_command_summary.rb
+// adds to the note, which client-go's Note does not model.
+type createSummary struct {
+	Summary []string `json:"summary"`
+}
+
 // ListInput defines parameters for listing issue notes.
 type ListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"         jsonschema:"Project ID or URL-encoded path,required"`
@@ -92,19 +109,20 @@ func ToOutput(n *gl.Note, extra toolutil.NoteExtra) Output {
 
 // Create adds a new comment to the specified issue in a GitLab
 // project. The note body supports Markdown and can optionally be marked as
-// internal. Returns the created note or an error if the API call fails.
-func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput) (Output, error) {
+// internal. Returns the created note, with what GitLab said about the quick
+// actions in its body, or an error if the API call fails.
+func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput) (CreateOutput, error) {
 	if err := ctx.Err(); err != nil {
-		return Output{}, err
+		return CreateOutput{}, err
 	}
 	if input.ProjectID == "" {
-		return Output{}, errors.New("issueNoteCreate: project_id is required. Use project.list to find the ID first, then pass it as project_id")
+		return CreateOutput{}, errors.New("issueNoteCreate: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 	if input.IssueIID <= 0 {
-		return Output{}, toolutil.ErrRequiredInt64("issueNoteCreate", "issue_iid")
+		return CreateOutput{}, toolutil.ErrRequiredInt64("issueNoteCreate", "issue_iid")
 	}
 	if err := toolutil.ConfirmQuickActions(ctx, "issueNoteCreate", input.Body); err != nil {
-		return Output{}, err
+		return CreateOutput{}, err
 	}
 	opts := &gl.CreateIssueNoteOptions{
 		Body: new(toolutil.NormalizeText(input.Body)),
@@ -114,21 +132,31 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	createdAt, err := toolutil.ParseTimeField("created_at", input.CreatedAt)
 	if err != nil {
-		return Output{}, fmt.Errorf("issueNoteCreate: %w", err)
+		return CreateOutput{}, fmt.Errorf("issueNoteCreate: %w", err)
 	}
 	opts.CreatedAt = createdAt
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	n, resp, err := client.GL().Notes.CreateIssueNote(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
 	if err != nil {
 		err = toolutil.CommandsOnlyDecodeError(resp, err)
-		return Output{}, toolutil.WrapErrWithStatusHint("issueNoteCreate", err, http.StatusNotFound,
+		return CreateOutput{}, toolutil.WrapErrWithStatusHint("issueNoteCreate", err, http.StatusNotFound,
 			"verify project_id and issue_iid with issue.get; creating notes requires Reporter role or higher")
 	}
 	extra, err := toolutil.CapturedNoteWrite(resp, captured)
 	if err != nil {
-		return Output{}, toolutil.WrapErr("issueNoteCreate", err)
+		return CreateOutput{}, toolutil.WrapErr("issueNoteCreate", err)
 	}
-	return ToOutput(n, extra), nil
+	out := CreateOutput{Output: ToOutput(n, extra)}
+	// The commands-only answer has a summary of its own, which the status
+	// above already publishes as its messages.
+	if !toolutil.QuickActionsOnly(extra.QuickActions) {
+		var answer createSummary
+		if err = captured.Decode(&answer); err != nil {
+			return CreateOutput{}, toolutil.WrapErr("issueNoteCreate", err)
+		}
+		out.Summary = answer.Summary
+	}
+	return out, nil
 }
 
 // List retrieves a paginated list of notes for a specific issue.

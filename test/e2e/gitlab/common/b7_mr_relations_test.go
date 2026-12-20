@@ -27,6 +27,38 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
 
+// TestMergeRequest_Update_StaleLockVersion_IsRefused retitles a merge request
+// of its own on every surface with the lock_version its read answered with,
+// then sends the same version again: GitLab 19.7 refuses the second retitle
+// with 409, since the first one moved the version on, and the title stays the
+// first one's.
+func TestMergeRequest_Update_StaleLockVersion_IsRefused(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("mrlock"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		params := newMergeRequestIn(e, project, "mrlock").params()
+
+		read := harness.Do[mergerequests.Output](s, actionMergeRequestGet, params)
+		if read.LockVersion == nil {
+			e.T.Fatalf("merge request get answered %+v, want its lock_version", read)
+		}
+		retitled := harness.Do[mergerequests.Output](s, actionMergeRequestUpdate,
+			withParams(params, map[string]any{"title": "first retitle", "lock_version": *read.LockVersion}))
+		if retitled.Title != "first retitle" || retitled.LockVersion == nil || *retitled.LockVersion == *read.LockVersion {
+			e.T.Errorf("merge request update answered %+v, want the new title and a later lock_version than %d", retitled, *read.LockVersion)
+		}
+
+		harness.ExpectToolError(s, actionMergeRequestUpdate,
+			withParams(params, map[string]any{"title": "second retitle", "lock_version": *read.LockVersion}), "retry with the lock_version it returns")
+		if after := harness.Do[mergerequests.Output](s, actionMergeRequestGet, params); after.Title != "first retitle" {
+			e.T.Errorf("the merge request is titled %q after a refused update, want the first retitle kept", after.Title)
+		}
+	})
+}
+
 // TestMergeRequestRelations_ClosedIssuesAndReviewers points a merge request of
 // its own on every surface at an issue of its own, through a closing reference
 // in its description, and waits until the closes-issues read answers with that

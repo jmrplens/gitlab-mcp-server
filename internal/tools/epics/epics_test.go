@@ -2603,6 +2603,66 @@ func TestUpdate_Removals_ReachTheWire(t *testing.T) {
 	}
 }
 
+// TestUpdate_LockVersion_ReachesTheWireOnlyWhenGiven verifies the version an
+// epic update is locked to is sent as the caller gave it, 0 included, and
+// that one left out sends none, which a release older than 19.7 needs.
+func TestUpdate_LockVersion_ReachesTheWireOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		lock *int64
+		want any
+	}{
+		{"seven", new(int64(7)), float64(7)},
+		{"zero", new(int64(0)), float64(0)},
+		{"left out", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler, sent := recordEpicUpdate(t)
+			input := UpdateInput{FullPath: testFullPath, IID: 1, Title: "Renamed", LockVersion: tc.lock}
+			if _, err := Update(t.Context(), testutil.NewTestClient(t, handler), input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			value, present := sent()["lockVersion"]
+			if present != (tc.lock != nil) || value != tc.want {
+				t.Errorf("lockVersion = %#v (present %v), want %#v", value, present, tc.want)
+			}
+		})
+	}
+}
+
+// TestUpdate_StaleLockVersion_SaysToReadTheEpicAgain verifies the refusal of
+// a stale version, which GitLab answers with HTTP 200 and a reason in the
+// payload, names the read to repeat, and that the same answer to an update
+// that sent no version keeps the error it always had.
+func TestUpdate_StaleLockVersion_SaysToReadTheEpicAgain(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		vars, err := testutil.ParseGraphQLVariables(r)
+		if err != nil {
+			t.Errorf("ParseGraphQLVariables: %v", err)
+		}
+		if _, isUpdate := vars["input"]; !isUpdate {
+			testutil.RespondJSON(w, http.StatusOK, deleteGIDResponseJSON)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `{"data":{"workItemUpdate":{"workItem":null,"errors":["Someone edited this work item at the same time you did."]}}}`)
+	}))
+	for _, tc := range []struct {
+		name  string
+		lock  *int64
+		hints bool
+	}{{"version sent", new(int64(2)), true}, {"no version sent", nil, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Update(t.Context(), client, UpdateInput{FullPath: testFullPath, IID: 1, Title: "T", LockVersion: tc.lock})
+			if err == nil || !strings.Contains(err.Error(), "Someone edited") {
+				t.Fatalf("error = %v, want GitLab's reason", err)
+			}
+			if got := strings.Contains(err.Error(), actionEpicGet); got != tc.hints {
+				t.Errorf("error = %v, names %s = %v, want %v", err, actionEpicGet, got, tc.hints)
+			}
+		})
+	}
+}
+
 // TestUpdate_WeightNullThroughTheMetaDecoder_ReachesTheWire drives a null
 // weight through toolutil.UnmarshalParams, the decoder every surface's
 // arguments go through, and asserts the mutation removes the epic's weight. A

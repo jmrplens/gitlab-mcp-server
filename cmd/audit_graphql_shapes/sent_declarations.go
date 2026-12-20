@@ -294,10 +294,6 @@ func epicIssueDeclarations() []sentDeclaration {
 			"field per widget. The row is a child in an epic's list and carries the child's own fields and labels; "+
 			"the child's full widget surface is the work item a caller reads with the issue.work_item_get action, "+
 			"which publishes it."),
-		workItem("lockVersion", categoryWebRendering, "The optimistic-lock counter GitLab's edit form sends back "+
-			"so that two edits cannot overwrite each other. Of every mutation the pinned schema declares, only "+
-			"WorkItemConvertTaskInput takes it, and no action of this server sends that mutation, so no caller "+
-			"could spend it."),
 		workItem("name", categoryPublishedElsewhere, "The Todoable interface's name, which Types::TodoableInterface "+
 			"resolves as the object's name or, since a work item has none, its title. The title is published on the "+
 			"row as title."),

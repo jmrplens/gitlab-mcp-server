@@ -3,7 +3,8 @@
 
 // work_item_widgets.go reads the inputs of a work item update that GitLab can
 // be asked to remove, and makes a removal reach GitLab as the null its schema
-// asks for, which client-go cannot send.
+// asks for, which client-go cannot send. It also sends a status by its name,
+// which client-go does not model, and explains a lock version GitLab refused.
 
 package toolutil
 
@@ -12,6 +13,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 
 	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -57,6 +60,14 @@ var errEmptyHealthStatus = errors.New(`health_status "" is not a health status: 
 type workItemNull struct {
 	widget string
 	field  string
+}
+
+// workItemWidgetValue is one field of one widget of a work item mutation's
+// input, with the value the request option writes into it, nil for a null.
+type workItemWidgetValue struct {
+	widget string
+	field  string
+	value  any
 }
 
 // ApplyWorkItemWidgets copies the inputs that set a value onto opts, refusing
@@ -175,16 +186,38 @@ func CheckWorkItemIDList(field string, ids []int64) error {
 
 // workItemNullOption returns the request option that writes null into each
 // named widget field of the workItemUpdate input client-go has encoded.
+func workItemNullOption(nulls []workItemNull) gl.RequestOptionFunc {
+	values := make([]workItemWidgetValue, len(nulls))
+	for i, null := range nulls {
+		values[i] = workItemWidgetValue{widget: null.widget, field: null.field}
+	}
+	return workItemValueOption(values)
+}
+
+// WorkItemStatusNameOption returns the request option that sets a work item's
+// status by its name in the mutation input client-go has encoded, nil for an
+// empty name. GitLab takes the name beside the status ID from 19.1 and
+// matches it, whatever its case, against the statuses of the item's own
+// lifecycle, where client-go sends the ID of a status alone.
+func WorkItemStatusNameOption(name string) gl.RequestOptionFunc {
+	if name == "" {
+		return nil
+	}
+	return workItemValueOption([]workItemWidgetValue{{widget: "statusWidget", field: "name", value: name}})
+}
+
+// workItemValueOption returns the request option that writes each value into
+// its widget field of the work item mutation input client-go has encoded.
 //
 // client-go hands the same options to the global-ID lookup it sends before
-// the mutation, so a request whose variables carry no input object is left as
+// an update, so a request whose variables carry no input object is left as
 // it is. A body the option cannot read fails the request rather than letting
-// the update go out without the removal it was asked for.
-func workItemNullOption(nulls []workItemNull) gl.RequestOptionFunc {
+// the mutation go out without what it was asked for.
+func workItemValueOption(values []workItemWidgetValue) gl.RequestOptionFunc {
 	return func(req *retryablehttp.Request) error {
 		raw, err := req.BodyBytes()
 		if err != nil {
-			return fmt.Errorf("read the work item update to send its removals: %w", err)
+			return fmt.Errorf("read the work item mutation to complete it: %w", err)
 		}
 		if len(raw) == 0 {
 			return nil
@@ -195,20 +228,20 @@ func workItemNullOption(nulls []workItemNull) gl.RequestOptionFunc {
 		// the caller gave it rather than through a float64.
 		decoder.UseNumber()
 		if err = decoder.Decode(&body); err != nil {
-			return fmt.Errorf("decode the work item update to send its removals: %w", err)
+			return fmt.Errorf("decode the work item mutation to complete it: %w", err)
 		}
 		variables, _ := body["variables"].(map[string]any)
 		input, ok := variables["input"].(map[string]any)
 		if !ok {
 			return nil
 		}
-		for _, null := range nulls {
-			widget, _ := input[null.widget].(map[string]any)
+		for _, value := range values {
+			widget, _ := input[value.widget].(map[string]any)
 			if widget == nil {
 				widget = map[string]any{}
-				input[null.widget] = widget
+				input[value.widget] = widget
 			}
-			widget[null.field] = nil
+			widget[value.field] = value.value
 		}
 		// A map of what encoding/json decoded marshals without error, and
 		// SetBody takes a byte slice without one; both are joined rather than
@@ -216,4 +249,46 @@ func workItemNullOption(nulls []workItemNull) gl.RequestOptionFunc {
 		rewritten, marshalErr := json.Marshal(body)
 		return errors.Join(marshalErr, req.SetBody(rewritten))
 	}
+}
+
+// undefinedLockVersion is how GitLab names the lock version of an update sent
+// to a release whose schema does not have it, which refuses the whole request
+// before anything runs.
+const undefinedLockVersion = "lockVersion (Field is not defined"
+
+// WorkItemLockRefusal returns the error of a work item update sent with a
+// lock_version that GitLab refused for it, or nil for any other failure,
+// which keeps the handler's own error.
+//
+// Over GraphQL a stale version is no 409: GitLab answers 200 with the reason
+// in the payload's errors, in the language of the token's user, so the
+// sentence is not what the refusal is recognized by. client-go returns that
+// reason as a plain error beside the response it read, and the hint is
+// conditional, since the same answer carries every other reason the update
+// was not saved. readHint says which action reads the item again.
+func WorkItemLockRefusal(operation string, resp *gl.Response, err error, readHint string) error {
+	if strings.Contains(err.Error(), undefinedLockVersion) {
+		return WrapErrWithHint(operation, err,
+			"this GitLab instance does not take lock_version, which GitLab 19.7 added, and refused the whole update: nothing was changed. Retry without lock_version")
+	}
+	if !workItemPayloadRefusal(resp, err) {
+		return nil
+	}
+	return WrapErrWithHint(operation, err,
+		"if GitLab says somebody edited the item at the same time, its title or description changed after the lock_version was read. State and label changes of this request may already be applied. "+readHint)
+}
+
+// workItemPayloadRefusal reports whether err is a reason the payload of a
+// work item update gave: an answer GitLab sent with HTTP 200 that client-go
+// returned neither as top-level errors nor as an item missing from the
+// lookup or from the update itself.
+func workItemPayloadRefusal(resp *gl.Response, err error) bool {
+	if resp == nil || resp.Response == nil || resp.StatusCode != http.StatusOK {
+		return false
+	}
+	if errors.Is(err, gl.ErrNotFound) || errors.Is(err, gl.ErrEmptyResponse) {
+		return false
+	}
+	_, topLevel := errors.AsType[*gl.GraphQLResponseError](err)
+	return !topLevel
 }

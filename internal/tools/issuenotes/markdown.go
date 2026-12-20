@@ -10,6 +10,17 @@ import "github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 // did, since GitLab kept no note to show, and for an edit the note it
 // deleted.
 func FormatOutputMarkdown(n Output) string {
+	return formatNote(n, nil)
+}
+
+// FormatCreateMarkdown renders a new issue note the same way, with what
+// GitLab said about the quick actions its body carried.
+func FormatCreateMarkdown(n CreateOutput) string {
+	return formatNote(n.Output, n.Summary)
+}
+
+// formatNote is the two above, messages nil for a note that is not a new one.
+func formatNote(n Output, messages []string) string {
 	if toolutil.QuickActionsOnly(n.QuickActionsStatus) {
 		return toolutil.FormatNoteCommandsOnlyMarkdown("Issue Note", n.DeletedNoteID, *n.QuickActionsStatus,
 			toolutil.HintAction(actionIssueGet, "see what the quick actions changed on the issue"),
@@ -17,9 +28,10 @@ func FormatOutputMarkdown(n Output) string {
 		)
 	}
 	return toolutil.FormatNoteMarkdown(toNoteMarkdown(n), toolutil.NoteMarkdownOptions{
-		Title:             "Issue Note",
-		IncludeInternal:   true,
-		IncludeResolvable: true,
+		Title:               "Issue Note",
+		IncludeInternal:     true,
+		IncludeResolvable:   true,
+		QuickActionMessages: messages,
 		Hints: []string{
 			"Use the selected tool surface's issue-note update action with the same project_id, issue_iid, and this note_id to edit this note",
 			"Use the selected tool surface's issue-note delete action with the same project_id, issue_iid, this note_id, and explicit confirm=true to remove this note",
@@ -47,5 +59,6 @@ func toNoteMarkdown(n Output) toolutil.NoteMarkdown {
 
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
+	toolutil.RegisterMarkdown(FormatCreateMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 }

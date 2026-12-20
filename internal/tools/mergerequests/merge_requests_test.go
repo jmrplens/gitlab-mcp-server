@@ -7825,11 +7825,56 @@ func TestUpdate_OptionalFields_ReachTheBody(t *testing.T) {
 		// GitLab removes the merge schedule for a blank merge_after, which
 		// client-go's *time.Time cannot send, so it goes out as null.
 		{"merge_after empty removes the schedule", UpdateInput{MergeAfter: new("")}, map[string]string{"merge_after": "null"}},
+		{"lock_version zero is a version", UpdateInput{LockVersion: new(int64(0))}, map[string]string{"lock_version": "0"}},
 		{"nothing set", UpdateInput{}, map[string]string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assertBodyKeys(t, updateBody(t, tt.input), tt.want)
+		})
+	}
+}
+
+// TestGet_LockVersion_IsPublishedAsSent verifies that the version GitLab 19.7
+// answers a single merge request with is published, 0 included, and that a
+// response without one publishes none.
+func TestGet_LockVersion_IsPublishedAsSent(t *testing.T) {
+	for _, tt := range []struct {
+		name, body string
+		want       *int64
+	}{
+		{"version 0", `{"id":1,"iid":1,"lock_version":0}`, new(int64(0))},
+		{"a later version", `{"id":1,"iid":1,"lock_version":3}`, new(int64(3))},
+		{"not sent", `{"id":1,"iid":1}`, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			out, err := Get(t.Context(), client, GetInput{ProjectID: testProjectID, MRIID: 1})
+			if err != nil || !reflect.DeepEqual(out.LockVersion, tt.want) {
+				t.Errorf("Get() lock_version = %v, %v; want %v", out.LockVersion, err, tt.want)
+			}
+		})
+	}
+}
+
+// TestUpdate_StaleLockVersion_SaysHowToRetry verifies that the 409 GitLab
+// answers a stale lock_version with tells the caller to read the merge request
+// again, and that another refusal does not.
+func TestUpdate_StaleLockVersion_SaysHowToRetry(t *testing.T) {
+	for _, tt := range []struct {
+		status int
+		hinted bool
+	}{{http.StatusConflict, true}, {http.StatusBadRequest, false}} {
+		t.Run(http.StatusText(tt.status), func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, `{"message":"refused"}`)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{ProjectID: testProjectID, MRIID: 1, Title: "New", LockVersion: new(int64(1))})
+			if err == nil || strings.Contains(err.Error(), "retry with the lock_version it returns") != tt.hinted {
+				t.Errorf("Update() error = %v, want the retry hint: %t", err, tt.hinted)
+			}
 		})
 	}
 }

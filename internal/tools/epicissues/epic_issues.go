@@ -50,6 +50,7 @@ query($fullPath: ID!, $iid: String!, $first: Int, $after: String, $last: Int, $b
               imported
               externalAuthor
               userDiscussionsCount
+              lockVersion
               webUrl
               createdAt
               updatedAt
@@ -233,6 +234,7 @@ type gqlChildNode struct {
 	Imported                bool             `json:"imported"`
 	ExternalAuthor          string           `json:"externalAuthor"`
 	UserDiscussionsCount    int64            `json:"userDiscussionsCount"`
+	LockVersion             *int64           `json:"lockVersion"`
 	WebURL                  string           `json:"webUrl"`
 	CreatedAt               string           `json:"createdAt"`
 	UpdatedAt               string           `json:"updatedAt"`
@@ -385,6 +387,7 @@ func nodeToChildOutput(n gqlChildNode) ChildOutput {
 		Imported:                n.Imported,
 		ExternalAuthor:          n.ExternalAuthor,
 		UserDiscussionsCount:    n.UserDiscussionsCount,
+		LockVersion:             n.LockVersion,
 		WebURL:                  n.WebURL,
 		Author:                  n.Author.Username,
 		CreatedAt:               n.CreatedAt,
@@ -485,6 +488,7 @@ type ChildOutput struct {
 	Imported                bool                           `json:"imported,omitempty"`
 	ExternalAuthor          string                         `json:"external_author,omitempty"`
 	UserDiscussionsCount    int64                          `json:"user_discussions_count"`
+	LockVersion             *int64                         `json:"lock_version,omitempty" jsonschema:"Version GitLab raises each time the child is updated, 0 included as a valid version. From GitLab 19.7, issue.work_item_update takes it to refuse a title or description somebody else changed since"`
 	WebURL                  string                         `json:"web_url,omitempty"`
 	Author                  string                         `json:"author,omitempty"`
 	Labels                  []string                       `json:"labels,omitempty"`

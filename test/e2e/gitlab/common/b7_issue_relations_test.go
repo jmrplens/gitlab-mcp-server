@@ -17,6 +17,7 @@ package common
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -155,7 +156,29 @@ func TestIssueMergeRequests_ClosingAndRelated_HoldTheMergeRequestThatNamesIt(t *
 
 		assertRelatedMR(e, s, actionIssueMRsClosing, f, opened)
 		assertRelatedMR(e, s, actionIssueMRsRelated, f, opened)
+		assertRelatedMRDetail(e, s, f, opened.IID)
 	})
+}
+
+// assertRelatedMRDetail holds the related listing to the keys GitLab renders
+// for a single merge request and leaves out of every other listing: whether
+// the caller may merge it, and from 19.7 the version its title and description
+// are locked by.
+func assertRelatedMRDetail(e *harness.Env, s *harness.Session, f issueFixture, iid int64) {
+	e.T.Helper()
+
+	listed := harness.Do[issues.RelatedMRsDetailOutput](s, actionIssueMRsRelated, f.params())
+	i := slices.IndexFunc(listed.MergeRequests, func(mr issues.RelatedMRDetailOutput) bool { return mr.IID == iid })
+	if i == -1 {
+		e.T.Fatalf("mrs_related answered no !%d, want the merge request the wait above found", iid)
+	}
+	entry := listed.MergeRequests[i]
+	if entry.User == nil || !entry.User.CanMerge {
+		e.T.Errorf("!%d is listed with the user %+v, want the project's owner able to merge it", iid, entry.User)
+	}
+	if (entry.LockVersion != nil) != e.GitLabAtLeast(19, 7) {
+		e.T.Errorf("!%d is listed with lock_version %v, want it from GitLab 19.7 on", iid, entry.LockVersion)
+	}
 }
 
 // openMergeRequestClosing creates a branch of this surface's own, commits a

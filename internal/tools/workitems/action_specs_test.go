@@ -24,11 +24,12 @@ import (
 )
 
 const (
-	actionSpecWorkItemGraphQLResponse       = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}}}}`
-	actionSpecWorkItemsListGraphQLResponse  = `{"data":{"namespace":{"workItems":{"nodes":[{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}],"pageInfo":{"hasNextPage":false,"endCursor":""}}}}}`
-	actionSpecWorkItemCreateGraphQLResponse = `{"data":{"workItemCreate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}}}}`
-	actionSpecWorkItemUpdateGraphQLResponse = `{"data":{"workItemUpdate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec updated","author":{"username":"dev"},"widgets":[]}}}}`
-	actionSpecWorkItemDeleteGraphQLResponse = `{"data":{"workItemDelete":{"errors":[]}}}`
+	actionSpecWorkItemGraphQLResponse        = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}}}}`
+	actionSpecWorkItemsListGraphQLResponse   = `{"data":{"namespace":{"workItems":{"nodes":[{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}],"pageInfo":{"hasNextPage":false,"endCursor":""}}}}}`
+	actionSpecWorkItemCreateGraphQLResponse  = `{"data":{"workItemCreate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec test","author":{"username":"dev"},"widgets":[]}}}}`
+	actionSpecWorkItemUpdateGraphQLResponse  = `{"data":{"workItemUpdate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"name":"Issue"},"state":"OPEN","title":"ActionSpec updated","author":{"username":"dev"},"widgets":[]}}}}`
+	actionSpecWorkItemConvertGraphQLResponse = `{"data":{"workItemConvert":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"10","workItemType":{"id":"gid://gitlab/WorkItems::Type/5","name":"Task"},"state":"OPEN","title":"ActionSpec test","webUrl":"https://gitlab.example.com/ns/proj/-/work_items/10","lockVersion":0},"errors":[]}}}`
+	actionSpecWorkItemDeleteGraphQLResponse  = `{"data":{"workItemDelete":{"errors":[]}}}`
 )
 
 // TestActionIDs_AreTheirSpecNamesInTheIssueGroup holds each canonical ID to
@@ -42,6 +43,7 @@ func TestActionIDs_AreTheirSpecNamesInTheIssueGroup(t *testing.T) {
 		{actionWorkItemList, specWorkItemList},
 		{actionWorkItemCreate, specWorkItemCreate},
 		{actionWorkItemUpdate, specWorkItemUpdate},
+		{actionWorkItemConvert, specWorkItemConvert},
 		{actionWorkItemDelete, specWorkItemDelete},
 		{actionWorkItemTypeList, specWorkItemTypeList},
 	} {
@@ -77,6 +79,7 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 		{"gitlab_list_work_items", map[string]any{"full_path": testProjectPath}},
 		{"gitlab_create_work_item", map[string]any{"full_path": testProjectPath, "work_item_type_id": testTypeGID, "title": "Test"}},
 		{"gitlab_update_work_item", map[string]any{"full_path": testProjectPath, "work_item_iid": 10, "title": "Updated"}},
+		{"gitlab_convert_work_item", map[string]any{"full_path": testProjectPath, "work_item_iid": 10, "work_item_type_id": testTypeGID}},
 		{"gitlab_delete_work_item", map[string]any{"full_path": testProjectPath, "work_item_iid": 10}},
 	}
 
@@ -517,6 +520,8 @@ func workItemActionHandler() http.Handler {
 			testutil.RespondJSON(w, http.StatusOK, actionSpecWorkItemCreateGraphQLResponse)
 		case strings.Contains(body, "workItemUpdate"):
 			testutil.RespondJSON(w, http.StatusOK, actionSpecWorkItemUpdateGraphQLResponse)
+		case strings.Contains(body, "workItemConvert"):
+			testutil.RespondJSON(w, http.StatusOK, actionSpecWorkItemConvertGraphQLResponse)
 		case strings.Contains(body, "workItemDelete"):
 			testutil.RespondJSON(w, http.StatusOK, actionSpecWorkItemDeleteGraphQLResponse)
 		case strings.Contains(body, "workItems"):

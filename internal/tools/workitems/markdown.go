@@ -47,6 +47,18 @@ func FormatGetMarkdown(out GetOutput) *mcp.CallToolResult {
 	return toolutil.ToolResultWithMarkdown(b.String())
 }
 
+// FormatConvertMarkdown renders a converted work item as a card naming the
+// type it has now.
+func FormatConvertMarkdown(out ConvertOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, fmt.Sprintf("Work Item #%d: %s", out.IID, out.Title))
+	c.Field("Type", out.Type)
+	c.Markdown("State", stateCell(out.State))
+	c.URL(out.WebURL)
+	c.End(toolutil.HintAction(actionWorkItemGet, "read the fields the new type kept"))
+	return b.String()
+}
+
 // writeLinkedItems writes the items linked to this one as a nested collection.
 func writeLinkedItems(c *toolutil.Card, wi WorkItemItem) {
 	if len(wi.LinkedItems) == 0 {
@@ -252,5 +264,6 @@ func FormatWorkItemTypeListMarkdown(out WorkItemTypeListOutput) *mcp.CallToolRes
 func init() {
 	toolutil.RegisterMarkdownResult(FormatGetMarkdown)
 	toolutil.RegisterMarkdownResult(FormatListMarkdown)
+	toolutil.RegisterMarkdown(FormatConvertMarkdown)
 	toolutil.RegisterMarkdownResult(FormatWorkItemTypeListMarkdown)
 }
