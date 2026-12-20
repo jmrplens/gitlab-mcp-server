@@ -639,6 +639,13 @@ var presetsOfScanType = map[string][]string{
 	"triage_and_remediation": {"conservative", "standard", "proactive"},
 }
 
+// scanTypesRenamedInTheEnum maps an enum value GitLab renamed without renaming
+// the scan type behind it to the scan type attach takes: 19.8 serves the
+// skillguard scan type as SKILL_ANALYZER (value 'SKILL_ANALYZER', value:
+// 'skillguard' in ee/app/graphql/types/security/scan_profile_type_enum.rb),
+// and the default profile's key is still the scan type.
+var scanTypesRenamedInTheEnum = map[string]string{"skill_analyzer": "skillguard"}
+
 // listedValues splits a sentence fragment listing values, "a, b, or c", into
 // the values it names, sorted.
 func listedValues(fragment string) []string {
@@ -683,6 +690,9 @@ func TestDefaultProfileNames_AreTheSchemaScanTypesThatHaveADefaultProfile(t *tes
 	var want []string
 	for _, value := range enum {
 		scanType := strings.ToLower(value)
+		if renamed, ok := scanTypesRenamedInTheEnum[scanType]; ok {
+			scanType = renamed
+		}
 		if _, refused := scanTypesRefusedByName[scanType]; refused {
 			continue
 		}
@@ -700,7 +710,8 @@ func TestDefaultProfileNames_AreTheSchemaScanTypesThatHaveADefaultProfile(t *tes
 		t.Errorf("DefaultProfileNames lists %v, want the pinned SecurityScanProfileType %v less the declared refusals, with the declared presets: %v", got, enum, want)
 	}
 
-	declared := slices.Concat(slices.Collect(maps.Keys(scanTypesRefusedByName)), slices.Collect(maps.Keys(presetsOfScanType)))
+	declared := slices.Concat(slices.Collect(maps.Keys(scanTypesRefusedByName)), slices.Collect(maps.Keys(presetsOfScanType)),
+		slices.Collect(maps.Keys(scanTypesRenamedInTheEnum)))
 	for _, scanType := range declared {
 		t.Run(scanType, func(t *testing.T) {
 			if !slices.Contains(enum, strings.ToUpper(scanType)) {

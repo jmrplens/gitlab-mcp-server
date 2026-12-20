@@ -75,7 +75,22 @@ func FormatUserListMarkdown(out UserListOutput) string {
 	return b.String()
 }
 
+// FormatArtifactCentralMarkdown renders an organization's Artifact Central as
+// a card.
+func FormatArtifactCentralMarkdown(out ArtifactCentralOutput) string {
+	var b strings.Builder
+	c := toolutil.NewCard(&b, "Artifact Central")
+	c.Int("Organization ID", out.OrganizationID)
+	c.Code("ID", out.ID)
+	c.Code("Slug", out.Slug)
+	c.Field("Status", out.Status)
+	c.Time("Created", out.CreatedAt)
+	c.End(toolutil.HintAction(actionUserList, "list the organization's users"))
+	return b.String()
+}
+
 func init() {
+	toolutil.RegisterMarkdown(FormatArtifactCentralMarkdown)
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
 	toolutil.RegisterMarkdown(FormatUserMarkdown)
 	toolutil.RegisterMarkdown(FormatUserListMarkdown)

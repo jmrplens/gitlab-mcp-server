@@ -40,7 +40,9 @@ const gidPrefix = "gid://"
 // someone decides which side of the line it falls on: business_logic gained
 // its default profile in 19.5 (a31b9ef3, "Enable BLSA through a security
 // scan profile") and skillguard in 19.6 (f2f4fc16, "Enable SkillGuard through
-// a security scan profile"), which the re-pin of 2026-10-29 found.
+// a security scan profile"), which the re-pin of 2026-10-29 found. The enum
+// spells skillguard SKILL_ANALYZER from 19.8 on, and the key attach takes is
+// still the scan type.
 //
 // It is one literal rather than two joined with a plus, for the reason
 // [errDetachIdentifier] gives: a plus at package level is a mutant no test

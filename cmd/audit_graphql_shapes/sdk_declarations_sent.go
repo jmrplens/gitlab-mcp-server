@@ -19,6 +19,7 @@ const jointMergeRequest = "gitlab-org/api/client-go!3063 (closed unmerged on 202
 // The client-go services whose findings these tables answer.
 var (
 	achievementsService       = sdkService("Achievements")
+	artifactCentralService    = sdkService("ArtifactCentral")
 	mergeRequestsService      = sdkService("MergeRequests")
 	pipelinesService          = sdkService("Pipelines")
 	scanProfilesService       = sdkService("SecurityScanProfiles")
@@ -45,6 +46,10 @@ func referenceObject(service, schemaType, object, how, surface string) sentDecla
 		Reason: sdkReference(object, how, surface),
 	}
 }
+
+// byItsID is how a client-go document that selects only an object's id names
+// the object.
+const byItsID = "its id"
 
 // usersSurface is the surface a user object a client-go document names by
 // the shared basic fragment is answered with.
@@ -100,6 +105,7 @@ func workItemThirdPartyFeature(feature, what string) sentDeclaration {
 func declaredSDKSent() []sentDeclaration {
 	return slices.Concat(
 		achievementsSDKSent(),
+		artifactCentralSDKSent(),
 		mergeRequestsSDKSent(),
 		pipelinesSDKSent(),
 		scanProfilesSDKSent(),
@@ -135,6 +141,22 @@ func achievementsSDKSent() []sentDeclaration {
 			"the shared basic user fragment (id, username, name, state, avatar, page and "+
 				"creation time; the award and revoke documents select the id until that client-go change)",
 			usersSurface),
+	)
+}
+
+// artifactCentralSDKSent answers the Artifact Central service, whose one
+// document reads an organization's Artifact Central by its id, slug, status
+// and creation time.
+func artifactCentralSDKSent() []sentDeclaration {
+	const leftOut = "GitLab serves it from the same release as the fields the document selects (19.7), so it could " +
+		"join that document, and no client-go change is open for it."
+	var declarations []sentDeclaration
+	for _, field := range []string{"debianSigningKeys", "rpmSigningKeys", "statistics", "suspensionDate", "userPermissions"} {
+		declarations = append(declarations, recordedField(artifactCentralService, "ArtifactCentral", field, leftOut))
+	}
+	return append(declarations,
+		referenceObject(artifactCentralService, "Organization", "organization", byItsID,
+			"the organizations surface, which the group.organization_ actions publish from REST"),
 	)
 }
 
@@ -218,6 +240,8 @@ func scanProfilesSDKSent() []sentDeclaration {
 		declarations = append(declarations, recordedField(scanProfilesService, "ScanProfileType", field, optIn))
 	}
 	return append(declarations,
+		experimentField(scanProfilesService, "ScanProfileType", "projectCountInNamespace", "19.7",
+			"ee/app/graphql/types/security/scan_profile_type.rb"),
 		sentDeclaration{
 			Package: scanProfilesService, SchemaType: "ScanProfileType", Field: "configuration", Category: categoryRestated,
 			Reason: "A JSON object GitLab marks an experiment whose schema 'has not been decided yet' " +
@@ -305,6 +329,10 @@ func savedViewsSDKSent() []sentDeclaration {
 // objects its documents name.
 func workItemsSDKSent() []sentDeclaration {
 	const leftOut = "the work item documents leave it out, and no client-go change is open for it."
+	const linkedCounts = "how many items block the work item and how many it blocks, Enterprise only, which GitLab 19.7 " +
+		"adds to the work item itself beside the same counts of its linked items widget. The pin of 2026-12-19 is the " +
+		"first to carry it, so an earlier GitLab and Community Edition refuse a document naming it and client-go could " +
+		"select it only as a field ReturnedFields selects, never by default; no client-go change is open for it."
 	const source = "app/graphql/types/work_item_type.rb"
 	declarations := []sentDeclaration{
 		recordedField(workItemsService, "WorkItemFeatures", "decisionLog",
@@ -345,6 +373,8 @@ func workItemsSDKSent() []sentDeclaration {
 				"from REST as moved_to_id. The pin of 2026-11-21 is the first to carry it, so an earlier GitLab refuses a "+
 				"document naming it and client-go could select it only as a field ReturnedFields selects, never by "+
 				"default; no client-go change is open for it."),
+		recordedField(workItemsService, "WorkItem", "blockedByCount", linkedCounts),
+		recordedField(workItemsService, "WorkItem", "blockingCount", linkedCounts),
 		recordedField(workItemsService, "WorkItemConnection", "timeLimitedCount",
 			"the number of work items in the connection, counted only within a time limit and null past it, which "+
 				"GitLab 19.6 adds beside count. The service's documents select neither, since a template lookup "+
@@ -426,9 +456,9 @@ func workItemsSDKSent() []sentDeclaration {
 				"forms draw (app/graphql/types/work_items/type_type.rb). A work item answers with its type's name, " +
 				"which is what a caller reads and sets.",
 		},
-		referenceObject(workItemsService, "Iteration", "iteration", "its id",
+		referenceObject(workItemsService, "Iteration", "iteration", byItsID,
 			"the iterations surface, which gitlab_issue's iteration actions publish"),
-		referenceObject(workItemsService, "Milestone", "milestone", "its id",
+		referenceObject(workItemsService, "Milestone", "milestone", byItsID,
 			"the milestones surface, which gitlab_project and gitlab_group publish"),
 		referenceObject(workItemsService, "Label", "label", "its id, title, colors and description",
 			"the labels surface, which gitlab_project and gitlab_group publish"),
