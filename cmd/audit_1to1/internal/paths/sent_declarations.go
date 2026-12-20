@@ -927,8 +927,8 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: issuesPkg, Entity: mrEntity, Field: "diverged_commits_count", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
 	{Package: issuesPkg, Entity: mrEntity, Field: "first_contribution", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
 	{Package: issuesPkg, Entity: mrEntity, Field: "rebase_in_progress", Category: categoryOptionNeverPassed, Reason: reasonRelatedMROptions},
-	{Package: issuesPkg, Type: "RelatedMRDetailOutput", Entity: "API::Entities::MergeRequest", Field: "subscribed", Category: categoryOptionTurnedOff, Reason: reasonRelatedMRSubscribed},
-	{Package: issuesPkg, Type: "RelatedMROutput", Entity: "API::Entities::MergeRequest", Field: declaredSegment, Category: categorySDKRouteFillsAnotherType, Reason: reasonClosingMREntity},
+	{Package: issuesPkg, Type: "RelatedMRDetailOutput", Entity: mrEntity, Field: "subscribed", Category: categoryOptionTurnedOff, Reason: reasonRelatedMRSubscribed},
+	{Package: issuesPkg, Type: "RelatedMROutput", Entity: mrEntity, Field: declaredSegment, Category: categorySDKRouteFillsAnotherType, Reason: reasonClosingMREntity},
 
 	// summary on the notes. GitLab 19.7 presents the issue note a caller
 	// creates with an entity of its own, which client-go decodes into the Note
