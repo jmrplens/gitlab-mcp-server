@@ -81,8 +81,10 @@ Six advisories have been published so far:
   outbound proxy and a private key pasted in `SSL_CERT_FILE` or
   `SSL_CERT_DIR`. It affects releases up to 3.9.0 with a credential in one
   of those settings. The maintainer found it and opened its advisory on
-  19 December 2026. It was fixed in 3.10.0, released on 21 December 2026,
-  and its advisory was published the same day.
+  19 December 2026. It was fixed in 3.10.0, which reached the Go module
+  proxy on 21 December 2026 and no other channel, and first shipped in the
+  binaries, the image and the packages of 3.10.1, released on 21 December
+  2026. Its advisory was published the same day.
 - [GHSA-95mg-9364-hg47](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-95mg-9364-hg47),
   rated Medium, was the value of a setting printed as it was written when the
   server refused it, warned about it or announced the address it connects
@@ -90,8 +92,10 @@ Six advisories have been published so far:
   file or written into a URL, reached stderr, which MCP clients keep in log
   files, the output of `--check` or the error of a tool call. It affects
   every release up to 3.9.0. The maintainer found it and opened its advisory
-  on 19 December 2026. It was fixed in 3.10.0, released on 21 December 2026,
-  and its advisory was published the same day.
+  on 19 December 2026. It was fixed in 3.10.0, which reached the Go module
+  proxy on 21 December 2026 and no other channel, and first shipped in the
+  binaries, the image and the packages of 3.10.1, released on 21 December
+  2026. Its advisory was published the same day.
 
 ## Threat model
 
