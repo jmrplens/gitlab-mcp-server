@@ -3,7 +3,7 @@
   "name": "io.github.jmrplens/gitlab-mcp-server",
   "title": "GitLab MCP Server",
   "description": "Go MCP server for GitLab: 2 dynamic tools reach ~879 actions on Free/CE, up to ~1115 on Ultimate.",
-  "version": "3.9.0",
+  "version": "3.10.1",
   "repository": {
     "url": "https://github.com/jmrplens/gitlab-mcp-server",
     "source": "github",
@@ -29,9 +29,9 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.9.0/gitlab-mcp-server-darwin.mcpb",
-      "version": "3.9.0",
-      "fileSha256": "726882d479ffc930ea979af82a6f8444290da2e9c092b27d2980ec81a03b156c",
+      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.10.1/gitlab-mcp-server-darwin.mcpb",
+      "version": "3.10.1",
+      "fileSha256": "670c5724eb453c10ffb42074224e4cb884ba268d0f9918015ad2ce2b35e5426d",
       "transport": {
         "type": "stdio"
       },
@@ -109,9 +109,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.9.0/gitlab-mcp-server-windows.mcpb",
-      "version": "3.9.0",
-      "fileSha256": "d8541bafa227095c7e5f8336b7f1d0574f1c4c83573c5ca71188ba2d36fb561d",
+      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.10.1/gitlab-mcp-server-windows.mcpb",
+      "version": "3.10.1",
+      "fileSha256": "34f6518b108b697168fb434f172e0c44f0fc3cb1330191c3d1f3b54ba02f5f09",
       "transport": {
         "type": "stdio"
       },
@@ -189,9 +189,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.9.0/gitlab-mcp-server-linux.mcpb",
-      "version": "3.9.0",
-      "fileSha256": "d6b260d83b3597a3c879447985878ebeb1afcc2dee5cddbd31897b2cd83f4f16",
+      "identifier": "https://github.com/jmrplens/gitlab-mcp-server/releases/download/v3.10.1/gitlab-mcp-server-linux.mcpb",
+      "version": "3.10.1",
+      "fileSha256": "d420deb5df2fd4f8dda37d4e4e77540467353c4220a6fa5931ce97e2e565c4bd",
       "transport": {
         "type": "stdio"
       },
@@ -269,7 +269,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/jmrplens/gitlab-mcp-server:3.9.0@sha256:71d55e994040f54523c246178ea84a4fa91d88f7f29be30619722729552370cb",
+      "identifier": "ghcr.io/jmrplens/gitlab-mcp-server:3.10.1@sha256:10b68b29889ed3369af59add786f7f2b127ca1aaff51dfda932c2e76cf328624",
       "transport": {
         "type": "stdio"
       },
@@ -436,7 +436,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "docker.io/jmrplens/gitlab-mcp-server:3.9.0@sha256:71d55e994040f54523c246178ea84a4fa91d88f7f29be30619722729552370cb",
+      "identifier": "docker.io/jmrplens/gitlab-mcp-server:3.10.1@sha256:10b68b29889ed3369af59add786f7f2b127ca1aaff51dfda932c2e76cf328624",
       "transport": {
         "type": "stdio"
       },
@@ -604,7 +604,7 @@
     {
       "registryType": "npm",
       "identifier": "@jmrp.io/gitlab-mcp-server",
-      "version": "3.9.0",
+      "version": "3.10.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -774,7 +774,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "jmrplens-gitlab-mcp-server",
-      "version": "3.9.0",
+      "version": "3.10.1",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -944,7 +944,7 @@
       "registryType": "nuget",
       "registryBaseUrl": "https://api.nuget.org/v3/index.json",
       "identifier": "gitlab-mcp-server",
-      "version": "3.9.0",
+      "version": "3.10.1",
       "runtimeHint": "dnx",
       "transport": {
         "type": "stdio"
