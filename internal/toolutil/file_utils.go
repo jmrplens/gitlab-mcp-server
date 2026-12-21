@@ -18,7 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
@@ -956,7 +955,7 @@ func canonicalDirPath(dir string) (string, error) {
 		return "", err
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("%s: %w", canonicalDir, syscall.ENOTDIR)
+		return "", fmt.Errorf("%s: %w", canonicalDir, config.ErrNotADirectory)
 	}
 	return canonicalDir, nil
 }

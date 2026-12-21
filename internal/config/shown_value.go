@@ -64,11 +64,19 @@ func (e *causeError) Unwrap() error { return e.err }
 // of the value it is about.
 const unnamedCause = "the error is not shown, since it may quote the value"
 
+// ErrNotADirectory is the reason a path that names something other than a
+// directory is refused where a directory is wanted. It is not syscall.ENOTDIR,
+// which says the same on Unix and is ERROR_PATH_NOT_FOUND on Windows: there
+// its text is "The system cannot find the path specified." and it answers
+// errors.Is for fs.ErrNotExist, so a regular file would read as a path that is
+// not there.
+var ErrNotADirectory = errors.New("not a directory")
+
 // namedCauses are the errors with a text of their own that the standard
-// library wraps together with the value they are about.
+// library, or this module, wraps together with the value they are about.
 var namedCauses = []error{
 	strconv.ErrSyntax, strconv.ErrRange,
-	fs.ErrNotExist, fs.ErrPermission, fs.ErrExist, fs.ErrInvalid,
+	fs.ErrNotExist, fs.ErrPermission, fs.ErrExist, fs.ErrInvalid, ErrNotADirectory,
 	context.DeadlineExceeded, context.Canceled,
 	os.ErrDeadlineExceeded, net.ErrClosed, io.ErrUnexpectedEOF, io.EOF,
 }
