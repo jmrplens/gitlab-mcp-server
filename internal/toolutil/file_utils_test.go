@@ -463,8 +463,19 @@ func TestCanonicalDirPath_RejectsInvalidDirectories(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := canonicalDirPath(file); err == nil || !strings.Contains(err.Error(), "not a directory") {
+	_, err := canonicalDirPath(file)
+	if err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("canonicalDirPath(file) error = %v, want not-a-directory", err)
+	}
+	if !errors.Is(err, config.ErrNotADirectory) || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("canonicalDirPath(file) error = %v: is ErrNotADirectory %v, is ErrNotExist %v; want a file that is there refused as no directory",
+			err, errors.Is(err, config.ErrNotADirectory), errors.Is(err, fs.ErrNotExist))
+	}
+	// The reason is the operating system's number on no platform: ENOTDIR is
+	// ERROR_PATH_NOT_FOUND on Windows, whose text says the path is not there
+	// and which answers errors.Is for fs.ErrNotExist.
+	if errno, isErrno := errors.AsType[syscall.Errno](err); isErrno {
+		t.Errorf("canonicalDirPath(file) error carries the system error %d (%v), whose text and meaning differ by platform", uintptr(errno), errno)
 	}
 }
 

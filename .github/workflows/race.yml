@@ -108,7 +108,7 @@ jobs:
   transport:
     name: "🏁 Race (${{ matrix.name }})"
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       # Every module reports. Stopping at the first failure would hide a
       # second, different one.
@@ -132,12 +132,23 @@ jobs:
       - run: go mod download
       - name: Warm the race build cache
         run: go build -race -o /dev/null ./cmd/server
-      # 45m rather than the 900s these modules carry without the detector.
+      # 70m rather than the 900s these modules carry without the detector.
       # Every test here starts a server, and an instrumented one takes several
       # seconds to reach /health where an ordinary one takes under two, so the
       # module's runtime is dominated by a per-test cost that the detector
       # multiplies. The bound is here to end a hang with goroutine stacks, not
       # to express how long the module should take.
+      #
+      # It was 45m until the HTTP module outgrew it: its step took 25 minutes
+      # on 2026-11-30, 40 on 2026-12-14 and 38 on 2026-12-21, and the release
+      # of v3.10.0 the same day ran out of the 45 minutes twice, both times in
+      # the module's last, parallel phase. Most of its 275 tests run one after
+      # another, and those alone took 39 and 41 minutes on those two runners,
+      # where a scheduled run of the same commit finished the whole module in
+      # 38, so a runner's speed moves the module by a quarter. 70m is half
+      # again the 45 minutes those two runs outgrew, and the job's 90 minutes
+      # leave the setup, the warm build and the report of a hang their room
+      # beneath it.
       #
       # E2E_HTTP_DOCKER=optional lets the HTTP module's proxy and balancer
       # cases skip where Docker cannot run them, which ci.yml's e2e-http job,
@@ -156,7 +167,7 @@ jobs:
           E2E_HTTP_DOCKER_NOTICES: ${{ runner.temp }}/http-docker-skips.txt
         run: |
           status=0
-          go test -race -tags "$TAG" -count=1 -timeout 45m "$DIR" || status=$?
+          go test -race -tags "$TAG" -count=1 -timeout 70m "$DIR" || status=$?
           if [ -s "$E2E_HTTP_DOCKER_NOTICES" ]; then
             echo "::warning title=Docker cases skipped::$(wc -l < "$E2E_HTTP_DOCKER_NOTICES") Docker case(s) of the HTTP module could not run on this runner and were skipped; this step's log lists each with its reason"
             cat "$E2E_HTTP_DOCKER_NOTICES"

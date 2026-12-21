@@ -79,6 +79,54 @@ func TestParseCommandLine_LeavesTheFlagSetAsItWas(t *testing.T) {
 	}
 }
 
+// wantsAValue is a flag value that has the method of a boolean flag and says
+// it is none, as a value that may later learn to stand alone does.
+type wantsAValue struct{ value string }
+
+func (v *wantsAValue) String() string     { return v.value }
+func (v *wantsAValue) Set(s string) error { v.value = s; return nil }
+func (*wantsAValue) IsBoolFlag() bool     { return false }
+
+// TestParseCommandLine_AValueThatSaysItIsNoBooleanFlag_StillTakesOne verifies
+// that the wrapper parseCommandLine puts around each value passes on what the
+// value says of itself when it says it is not a boolean flag: the argument
+// after it is its value, and a flag left at the end is one that needs a value.
+// The server's own flags never say so, so without this case a boolean flag
+// (true) and a value with no such method (asked nothing) were the only answers
+// the wrapper was ever seen to give.
+func TestParseCommandLine_AValueThatSaysItIsNoBooleanFlag_StillTakesOne(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		want      string
+		wantError string
+	}{
+		{"with its value", []string{"-mode", "strict", "rest"}, "strict", ""},
+		{"at the end with no value", []string{"-mode"}, "", "--mode needs a value"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			set := flag.NewFlagSet("test", flag.PanicOnError)
+			var said strings.Builder
+			set.SetOutput(&said)
+			var mode wantsAValue
+			set.Var(&mode, "mode", "")
+
+			err := parseCommandLine(set, tc.args)
+			if tc.wantError == "" {
+				if err != nil || mode.value != tc.want || !slices.Equal(set.Args(), []string{"rest"}) {
+					t.Errorf("parseCommandLine() = %v, mode = %q, args = %q; want mode %q and the rest kept", err, mode.value, set.Args(), tc.want)
+				}
+				return
+			}
+			if err == nil || err.Error() != tc.wantError {
+				t.Errorf("parseCommandLine() = %v, want %q", err, tc.wantError)
+			}
+		})
+	}
+}
+
 // TestFlagCause_KeepsTheFlagPackagesOwnReasons verifies that the two reasons
 // the flag package words itself are kept, and that any other error goes
 // through config.CauseOf.

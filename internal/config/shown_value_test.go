@@ -92,6 +92,7 @@ func TestCauseOf_KeepsTheReasonAndNotTheValue(t *testing.T) {
 	}{
 		{"a file that is not there", &fs.PathError{Op: "open", Path: shownValueToken, Err: syscall.ENOENT}, syscall.ENOENT.Error()},
 		{"a standard error wrapped", fmt.Errorf("stat %s: %w", shownValueToken, fs.ErrPermission), fs.ErrPermission.Error()},
+		{"a file where a directory is wanted", fmt.Errorf("%s: %w", shownValueToken, ErrNotADirectory), "not a directory"},
 		{"not a number", syntaxErr, "invalid syntax"},
 		{"a number too long", rangeErr, "value out of range"},
 		{"an address with no port", splitErr, "missing port in address"},

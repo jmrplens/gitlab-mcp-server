@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +67,16 @@ func TestReplaceQuotedVariables_LeavesNoCredentialToBeNamed(t *testing.T) {
 	// One line of base64 is longer than any name a file may have.
 	key := "-----BEGIN PRIVATE KEY-----" + strings.Repeat("A", 300) + runtimeEnvKey
 	list := string(filepath.ListSeparator)
+	// A path that goes on below a regular file is ENOTDIR on Unix, which
+	// crypto/x509 reports with the path. Windows answers it as a path that is
+	// not there (ERROR_PATH_NOT_FOUND), which crypto/x509 passes over without
+	// a word, as it does every root file that is not there, so nothing quotes
+	// it and it is left as written.
+	underFile := filepath.Join(file, "glpat-FAKEfake"+runtimeEnvKey)
+	underFileWant := "/SSL_CERT_FILE-is-not-a-path"
+	if runtime.GOOS == "windows" {
+		underFileWant = underFile
+	}
 
 	for _, tt := range []struct{ name, variable, value, want string }{
 		{"a proxy", "HTTPS_PROXY", "http://proxy.example.com:3128", "http://proxy.example.com:3128"},
@@ -74,7 +85,7 @@ func TestReplaceQuotedVariables_LeavesNoCredentialToBeNamed(t *testing.T) {
 		{"a bundle", rootFileVariable, file, file},
 		{"a bundle that is not there", rootFileVariable, "/nonexistent/ca.pem", "/nonexistent/ca.pem"},
 		{"a key for the bundle", rootFileVariable, key, "/SSL_CERT_FILE-is-not-a-path"},
-		{"a path under a file", rootFileVariable, filepath.Join(file, "glpat-FAKEfake"+runtimeEnvKey), "/SSL_CERT_FILE-is-not-a-path"},
+		{"a path under a file", rootFileVariable, underFile, underFileWant},
 		{"directories", rootDirsVariable, roots + list + "/nonexistent", roots + list + "/nonexistent"},
 		{"a key among the directories", rootDirsVariable, roots + list + key, roots + list + "/SSL_CERT_DIR-is-not-a-path"},
 	} {
@@ -93,7 +104,13 @@ func TestReplaceQuotedVariables_LeavesNoCredentialToBeNamed(t *testing.T) {
 			if got := os.Getenv(tt.variable); got != tt.want {
 				t.Errorf("%s = %q, want %q", tt.variable, got, tt.want)
 			}
-			if said := strings.Contains(logs.String(), "variable="+tt.variable); said != (tt.value != tt.want) {
+			// Windows has one variable for both spellings of a proxy's name,
+			// and the replacement names it by the spelling it reaches first.
+			logged := "variable=" + tt.variable
+			if runtime.GOOS == "windows" {
+				logged = "variable=" + strings.ToUpper(tt.variable)
+			}
+			if said := strings.Contains(logs.String(), logged); said != (tt.value != tt.want) {
 				t.Errorf("the log names the variable: %v, want %v:\n%s", said, !said, logs.String())
 			}
 			if strings.Contains(logs.String(), runtimeEnvKey) {
