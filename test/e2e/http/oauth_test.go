@@ -12,6 +12,10 @@
 // could not tell "reauthorize" from "ask for more scope"; a throttled GitLab
 // was reported as an invalid token, which makes a well-behaved client discard a
 // good credential; and an invalid token was relayed upstream on every retry.
+//
+// The last case is of a start rather than a request: the metadata document is
+// answered without authentication, so a credential in the URL it publishes has
+// to keep the server from serving it at all.
 package httpe2e
 
 import (
@@ -2202,7 +2206,7 @@ func TestOAuth_SkipTLSVerifyScope(t *testing.T) {
 			name:       "one unverified instance among several is enough",
 			gitlabURL:  "https://localhost:8443,https://gitlab.example.com",
 			wantRefuse: true,
-			wantInOut:  []string{"gitlab.example.com"},
+			wantInOut:  []string{"a --gitlab-url that is not loopback"},
 		},
 		{
 			name:       "a loopback instance keeps the exemption",
@@ -2422,5 +2426,41 @@ func TestOAuth_FirstPOSTPastTheReadDeadline_IsReadOnceTheEntryIsBuilt(t *testing
 		json.Unmarshal([]byte(jsonRPCPayload(t, string(raw))), &answer) != nil ||
 		len(answer.Result.Tools) == 0 {
 		t.Errorf("status %d, body %s; want 200 with the tool list, the body read after the entry was built", resp.StatusCode, truncate(string(raw)))
+	}
+}
+
+// TestOAuth_PublicURLCarryingACredential_RefusesToStart holds the process to
+// never publishing a credential written into --public-url. The metadata document
+// and the challenge of every 401 repeat that URL to whoever asks, so a server
+// that started would hand it out unauthenticated; the refusal leaves it out of
+// the log too, by the flag and by the variable, whichever mode is configured.
+func TestOAuth_PublicURLCarryingACredential_RefusesToStart(t *testing.T) {
+	const token = "glpat-FAKEfakeFAKEfake-FAKEfake0001FA.01.0z1abcdef"
+
+	for _, tt := range []struct {
+		name, publicURL string
+		args            []string
+	}{
+		{name: "a login", publicURL: "https://u:" + token + "@mcp.example.com", args: []string{"--auth-mode=oauth"}},
+		{name: "a login in legacy mode", publicURL: "https://u:" + token + "@mcp.example.com"},
+		{name: "a token pasted for the URL", publicURL: token, args: []string{"--auth-mode=oauth"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"--http", "--http-addr=127.0.0.1:0", "--gitlab-url=https://gitlab.example.com"}, tt.args...)
+			byFlag, flagErr := runServerExpectingExit(t, serverBinary(t), append(slices.Clone(args), "--public-url="+tt.publicURL)...)
+			byVariable, variableErr := runServerWithEnvExpectingExit(t, serverBinary(t),
+				map[string]string{"GITLAB_MCP_PUBLIC_URL": tt.publicURL}, args...)
+			if flagErr == nil || variableErr == nil {
+				t.Errorf("the flag was refused with %v and the variable with %v, want both refused", flagErr, variableErr)
+			}
+			for _, out := range []string{byFlag, byVariable} {
+				if !strings.Contains(out, "--public-url") || !strings.Contains(out, "value not shown") {
+					t.Errorf("the refusal does not name --public-url and say its value is left out:\n%s", out)
+				}
+				if strings.Contains(out, "fake0001") {
+					t.Errorf("the output holds the credential:\n%s", out)
+				}
+			}
+		})
 	}
 }

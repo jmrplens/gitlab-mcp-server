@@ -4,10 +4,12 @@
 package telemetry
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -146,41 +148,103 @@ const minRedactedSecret = 8
 // The variable *name* is deliberately left in place. An operator whose
 // configuration is malformed needs to know which variable to fix, and after
 // this the line names it without quoting it.
+//
+// # Which variables
+//
+// Every OTEL_* one, and not only the four that are for credentials. The SDK
+// reads them itself, so what it quotes when one is wrong is whatever was
+// pasted there, a private key in the variable that takes the name of its file
+// included. An endpoint is the exception: a failed export names the collector,
+// which is the half an operator needs, so only what may be a credential in it
+// is replaced ([endpointSecrets]).
 func newCredentialRedactor() func(string) string {
-	var pairs []string
-	seen := map[string]bool{}
+	var secrets []string
 	add := func(secret string) {
 		secret = strings.TrimSpace(secret)
-		if len(secret) < minRedactedSecret || seen[secret] {
-			return
+		if len(secret) >= minRedactedSecret && !slices.Contains(secrets, secret) {
+			secrets = append(secrets, secret)
 		}
-		seen[secret] = true
-		pairs = append(pairs, secret, redactedPlaceholder)
 	}
+	for _, entry := range os.Environ() {
+		name, value, _ := strings.Cut(entry, "=")
+		if !strings.HasPrefix(name, "OTEL_") || protocolWords[strings.TrimSpace(value)] {
+			continue
+		}
+		parts := valueParts(value)
+		if strings.HasSuffix(name, "_ENDPOINT") {
+			parts = endpointSecrets(strings.TrimSpace(value))
+		}
+		for _, part := range parts {
+			add(part)
+			addUnescaped(add, part)
+		}
+	}
+	if len(secrets) == 0 {
+		return func(text string) string { return text }
+	}
+
 	// Longest first: strings.Replacer takes the first pattern that matches at a
 	// position, so the whole variable has to be offered before its parts or a
 	// component would be replaced inside it and leave the rest exposed.
-	for _, key := range credentialEnvKeys() {
-		value := os.Getenv(key)
-		if strings.TrimSpace(value) == "" {
-			continue
-		}
-		add(value)
-		addUnescaped(add, value)
-		for component := range strings.SplitSeq(value, ",") {
-			add(component)
-			addUnescaped(add, component)
-			if _, headerValue, found := strings.Cut(component, "="); found {
-				add(headerValue)
-				addUnescaped(add, headerValue)
-			}
-		}
-	}
-
-	if len(pairs) == 0 {
-		return func(text string) string { return text }
+	slices.SortStableFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	pairs := make([]string, 0, 2*len(secrets))
+	for _, secret := range secrets {
+		pairs = append(pairs, secret, redactedPlaceholder)
 	}
 	return strings.NewReplacer(pairs...).Replace
+}
+
+// protocolWords are the values the SDK's own messages are written with, which
+// are left alone.
+var protocolWords = map[string]bool{ProtocolHTTP: true, "http/json": true}
+
+// valueParts returns the strings a message about a variable may quote: the
+// value, each entry of a list, what an entry sets and each line of a key.
+func valueParts(value string) []string {
+	parts := []string{value}
+	for entry := range strings.FieldsFuncSeq(value, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
+		parts = append(parts, entry)
+		if _, set, found := strings.Cut(entry, "="); found {
+			parts = append(parts, set)
+		}
+	}
+	return parts
+}
+
+// endpointSecrets returns what may be a credential in a collector's address:
+// its login, each segment of its path and what its query and its fragment
+// hold. The host is one more when an at sign after it says that it was a login
+// ([misplacedLogin]), and an address that is not an absolute URL is one as a
+// whole unless it is displayed as it stands.
+func endpointSecrets(endpoint string) []string {
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Host == "" {
+		if shownEndpoint(endpoint) == endpoint {
+			return nil
+		}
+		return valueParts(endpoint)
+	}
+	secrets := []string{parsed.RawQuery, parsed.Fragment, parsed.EscapedFragment()}
+	if parsed.User != nil {
+		password, _ := parsed.User.Password()
+		secrets = append(secrets, parsed.User.String(), parsed.User.Username(), password)
+		// As it was written, which User.String may escape another way.
+		_, rest, _ := strings.Cut(endpoint, "//")
+		login, _, _ := strings.Cut(rest, "@")
+		secrets = append(secrets, login)
+		secrets = append(secrets, strings.SplitN(login, ":", 2)...)
+	}
+	if misplacedLogin(endpoint) {
+		secrets = append(secrets, parsed.Host, parsed.Hostname(), strings.TrimPrefix(parsed.EscapedPath(), "/"))
+	}
+	for part := range strings.FieldsFuncSeq(parsed.EscapedPath(), func(r rune) bool { return r == '/' || r == '@' }) {
+		secrets = append(secrets, part)
+	}
+	for pair := range strings.SplitSeq(parsed.RawQuery, "&") {
+		_, value, _ := strings.Cut(pair, "=")
+		secrets = append(secrets, value)
+	}
+	return secrets
 }
 
 // addUnescaped offers the percent-decoded spelling too.
@@ -195,23 +259,31 @@ func addUnescaped(add func(string), value string) {
 	if decoded, err := url.QueryUnescape(value); err == nil {
 		add(decoded)
 	}
+	// The two decodings differ in what a plus sign is.
+	if decoded, err := url.PathUnescape(value); err == nil {
+		add(decoded)
+	}
 }
 
-// credentialEnvKeys lists the variables carrying a collector credential, in a
-// fixed order, derived from the same table the plaintext check uses so the two
-// cannot drift apart.
-func credentialEnvKeys() []string {
-	seen := map[string]bool{}
-	var keys []string
-	for _, signal := range []string{"traces", "metrics", "logs"} {
-		for _, key := range headerKeys[signal] {
-			if !seen[key] {
-				seen[key] = true
-				keys = append(keys, key)
-			}
-		}
+// redactedError is an error of the exporters, or of the SDK, as a log line may
+// carry it. It still answers errors.Is and errors.As for the one it stands
+// for.
+type redactedError struct {
+	text string
+	err  error
+}
+
+func (e *redactedError) Error() string { return e.text }
+
+func (e *redactedError) Unwrap() error { return e.err }
+
+// redactError returns err with what [newCredentialRedactor] replaces taken out
+// of its text.
+func redactError(err error) error {
+	if err == nil {
+		return nil
 	}
-	return keys
+	return &redactedError{text: newCredentialRedactor()(err.Error()), err: err}
 }
 
 // redactingHandler runs every record through a substitution before the handler

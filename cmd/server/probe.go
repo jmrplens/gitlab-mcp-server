@@ -48,6 +48,8 @@ import (
 	"time"
 
 	"github.com/shirou/gopsutil/v4/process"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // probeTimeout bounds one probe attempt. The image's HEALTHCHECK allows five
@@ -85,11 +87,18 @@ type probeTarget struct {
 	certFile string
 }
 
+// String names the target as the probe's output may carry it, which a container
+// runtime keeps: a socket by what it is, an address as [config.ShownAddress]
+// shows one, and the path only where it is the one the probe chose.
 func (t probeTarget) String() string {
 	if t.scheme == "unix" {
-		return "unix:" + t.addr + t.path
+		return shownListenAddr(t.addr)
 	}
-	return t.scheme + "://" + t.addr + t.path
+	path := t.path
+	if path != probeHealthPath {
+		path = ""
+	}
+	return t.scheme + "://" + shownListenAddr(t.addr) + path
 }
 
 // listenerFlags are the flags the probe reads off a peer's command line. They
@@ -240,7 +249,7 @@ func parseProbeTarget(s string) (probeTarget, error) {
 	if strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://") {
 		u, err := url.Parse(s)
 		if err != nil || u.Host == "" {
-			return probeTarget{}, fmt.Errorf("%q is not a URL with a host", s)
+			return probeTarget{}, fmt.Errorf("the target is not a URL with a host %s", config.NotShown)
 		}
 		path := u.Path
 		if path == "" || strings.HasSuffix(path, "/") {
@@ -255,13 +264,13 @@ func parseProbeTarget(s string) (probeTarget, error) {
 	// before its slashes read it as a socket path and the probe dials a file
 	// that is not there and reports the server unhealthy.
 	if strings.Contains(s, "://") {
-		return probeTarget{}, fmt.Errorf("%q names a scheme the probe does not speak: give an http:// or https:// URL", s)
+		return probeTarget{}, errors.New("the target names a scheme the probe does not speak: give an http:// or https:// URL")
 	}
 	if isUnixSocketAddr(s) {
 		return probeTarget{scheme: "unix", addr: s, path: probeHealthPath}, nil
 	}
 	if _, _, err := net.SplitHostPort(s); err != nil {
-		return probeTarget{}, fmt.Errorf("%q is not a URL, a socket path or host:port", s)
+		return probeTarget{}, fmt.Errorf("the target is not a URL, a socket path or host:port %s", config.NotShown)
 	}
 	return probeTargetFor(s, ""), nil
 }
@@ -290,13 +299,14 @@ func probe(ctx context.Context, target probeTarget) error {
 	client := &http.Client{Transport: transport, Timeout: probeTimeout}
 	defer client.CloseIdleConnections()
 
+	// Both errors quote the URL, whose path is the caller's.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, http.NoBody)
 	if err != nil {
-		return err
+		return config.CauseOf(err)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return config.CauseOf(err)
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
@@ -350,20 +360,20 @@ func certificateName(cert *x509.Certificate) string {
 func loadServerCertificate(path string) (*x509.Certificate, error) {
 	rest, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading the certificate to trust: %w", err)
+		return nil, fmt.Errorf("reading the certificate to trust, which --tls-cert names: %w", config.CauseOf(err))
 	}
 	for {
 		var block *pem.Block
 		block, rest = pem.Decode(rest)
 		if block == nil {
-			return nil, fmt.Errorf("%s holds no CERTIFICATE block", path)
+			return nil, errors.New("the file --tls-cert names holds no CERTIFICATE block")
 		}
 		if block.Type != "CERTIFICATE" {
 			continue
 		}
 		cert, parseErr := x509.ParseCertificate(block.Bytes)
 		if parseErr != nil {
-			return nil, fmt.Errorf("parsing the certificate in %s: %w", path, parseErr)
+			return nil, fmt.Errorf("parsing the certificate --tls-cert names: %w", config.CauseOf(parseErr))
 		}
 		return cert, nil
 	}
@@ -563,7 +573,7 @@ func peerPath(pid int32, flagName, path string, workingDir func(int32) (string, 
 	}
 	dir, err := workingDir(pid)
 	if err != nil {
-		return "", fmt.Errorf("%s %q is relative to the working directory of pid %d, which could not be read (%w); give --probe the target", flagName, path, pid, err)
+		return "", fmt.Errorf("the path %s names is relative to the working directory of pid %d, which could not be read (%w); give --probe the target", flagName, pid, err)
 	}
 	return filepath.Join(dir, path), nil
 }

@@ -645,7 +645,7 @@ func parseTierEnv(value string) (tier edition.Tier, explicit bool, err error) {
 	parsed, ok := edition.ParseTier(value)
 	if !ok {
 		return edition.Free, false, fmt.Errorf(
-			"invalid %sTIER value: expected free, ce, premium, or ultimate, got %q", EnvPrefix, value,
+			"invalid %sTIER value: expected free, ce, premium, or ultimate, got %s", EnvPrefix, NotShown,
 		)
 	}
 	return parsed, true, nil
@@ -751,15 +751,8 @@ func (c *Config) validateURLAndToken() error {
 	if c.GitLabURL == "" {
 		return errors.New("GITLAB_URL cannot be empty")
 	}
-	u, err := url.Parse(c.GitLabURL)
-	if err != nil {
-		return fmt.Errorf("GITLAB_URL is not a valid URL: %w", err)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("GITLAB_URL must use http:// or https:// scheme, got %q", u.Scheme)
-	}
-	if u.Host == "" {
-		return errors.New("GITLAB_URL must include a host")
+	if err := CheckInstanceURL("GITLAB_URL", c.GitLabURL); err != nil {
+		return err
 	}
 	if c.GitLabToken == "" {
 		return errors.New("GITLAB_TOKEN is required")
@@ -782,7 +775,7 @@ func validateToolSurface(toolSurface string) error {
 	case ToolSurfaceMeta, ToolSurfaceIndividual, ToolSurfaceDynamic:
 		return nil
 	default:
-		return fmt.Errorf("TOOL_SURFACE must be one of %s (got %q)", validToolSurfaceList(), toolSurface)
+		return fmt.Errorf("TOOL_SURFACE must be one of %s (got %s)", validToolSurfaceList(), NotShown)
 	}
 }
 
@@ -794,7 +787,7 @@ func validateCapabilitySurface(capabilitySurface string) error {
 	case CapabilitySurfaceFull, CapabilitySurfaceMinimal:
 		return nil
 	default:
-		return fmt.Errorf("CAPABILITY_SURFACE must be %q or %q (got %q)", CapabilitySurfaceFull, CapabilitySurfaceMinimal, capabilitySurface)
+		return fmt.Errorf("CAPABILITY_SURFACE must be %q or %q (got %s)", CapabilitySurfaceFull, CapabilitySurfaceMinimal, NotShown)
 	}
 }
 
@@ -820,7 +813,11 @@ func parseBool(s string, defaultValue bool) (bool, error) {
 	if s == "" {
 		return defaultValue, nil
 	}
-	return strconv.ParseBool(s)
+	value, err := strconv.ParseBool(s)
+	if err != nil {
+		return false, RefusedValue("boolean", err)
+	}
+	return value, nil
 }
 
 // EffectiveToolSurface returns the canonical tool surface of a configuration
@@ -863,7 +860,7 @@ func parseToolSurfaceValue(value, name string) (string, error) {
 	case ToolSurfaceDynamic, "dynamic-tools", "low-token":
 		return ToolSurfaceDynamic, nil
 	default:
-		return "", fmt.Errorf("invalid %s value: expected one of %s, got %q", name, validToolSurfaceList(), value)
+		return "", fmt.Errorf("invalid %s value: expected one of %s, got %s", name, validToolSurfaceList(), NotShown)
 	}
 }
 
@@ -881,7 +878,7 @@ func parseCapabilitySurface(s, defaultValue string) (string, error) {
 	case CapabilitySurfaceMinimal, "minimum", "low-token":
 		return CapabilitySurfaceMinimal, nil
 	default:
-		return "", fmt.Errorf("expected %q or %q, got %q", CapabilitySurfaceFull, CapabilitySurfaceMinimal, s)
+		return "", fmt.Errorf("expected %q or %q, got %s", CapabilitySurfaceFull, CapabilitySurfaceMinimal, NotShown)
 	}
 }
 
@@ -900,8 +897,8 @@ func parseMetaParamSchema(s, defaultValue string) (string, error) {
 	case MetaParamSchemaFull:
 		return MetaParamSchemaFull, nil
 	default:
-		return "", fmt.Errorf("expected one of %q, %q, %q, got %q",
-			MetaParamSchemaOpaque, MetaParamSchemaCompact, MetaParamSchemaFull, s)
+		return "", fmt.Errorf("expected one of %q, %q, %q, got %s",
+			MetaParamSchemaOpaque, MetaParamSchemaCompact, MetaParamSchemaFull, NotShown)
 	}
 }
 
@@ -938,13 +935,13 @@ func parseSize(s string, defaultValue int64) (int64, error) {
 	numStr = strings.TrimSpace(numStr)
 	n, err := strconv.ParseInt(numStr, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("invalid size %q: %w", s, err)
+		return 0, RefusedValue("size", err)
 	}
 	if n <= 0 {
-		return 0, fmt.Errorf("size must be positive, got %q", s)
+		return 0, fmt.Errorf("size must be positive, got %d", n)
 	}
 	if n > math.MaxInt64/multiplier {
-		return 0, fmt.Errorf("size %q is a byte count that does not fit in 64 bits", s)
+		return 0, fmt.Errorf("a size of %d times %d bytes is a byte count that does not fit in 64 bits", n, multiplier)
 	}
 
 	return n * multiplier, nil
@@ -957,7 +954,7 @@ func parseInt(s string, defaultValue int) (int, error) {
 	}
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil {
-		return 0, fmt.Errorf("invalid integer %q: %w", s, err)
+		return 0, RefusedValue("integer", err)
 	}
 	if n <= 0 {
 		return 0, fmt.Errorf("value must be positive, got %d", n)
@@ -973,7 +970,7 @@ func parseIntNonNegative(s string, defaultValue int) (int, error) {
 	}
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil {
-		return 0, fmt.Errorf("invalid integer %q: %w", s, err)
+		return 0, RefusedValue("integer", err)
 	}
 	if n < 0 {
 		return 0, fmt.Errorf("value must be >= 0, got %d", n)
@@ -990,7 +987,7 @@ func parseFloatNonNegative(s string, defaultValue float64) (float64, error) {
 	}
 	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 	if err != nil {
-		return 0, fmt.Errorf("invalid float %q: %w", s, err)
+		return 0, RefusedValue("float", err)
 	}
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return 0, fmt.Errorf("value must be a finite number, got %g", f)
@@ -1008,7 +1005,7 @@ func parseDuration(s string, defaultValue time.Duration) (time.Duration, error) 
 	}
 	d, err := time.ParseDuration(strings.TrimSpace(s))
 	if err != nil {
-		return 0, fmt.Errorf("invalid duration %q: %w", s, err)
+		return 0, RefusedDuration()
 	}
 	if d <= 0 {
 		return 0, fmt.Errorf("duration must be positive, got %s", d)
@@ -1060,10 +1057,10 @@ func IsLoopbackGitLabURL(raw string) bool {
 func ValidateOAuthGitLabURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return fmt.Errorf("--gitlab-url %q is not an absolute URL", raw)
+		return fmt.Errorf("--gitlab-url is not an absolute URL %s", NotShown)
 	}
 	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHost(u.Hostname())) {
-		return fmt.Errorf("--auth-mode=oauth requires an https --gitlab-url (got %q): bearer tokens are forwarded to the instance on every call, and http would transmit them in cleartext. http is allowed only for loopback development", raw)
+		return errors.New("--auth-mode=oauth requires an https --gitlab-url: bearer tokens are forwarded to the instance on every call, and http would transmit them in cleartext. http is allowed only for loopback development")
 	}
 	return nil
 }
@@ -1087,10 +1084,38 @@ func ValidateMetadataURL(flag, raw string) error {
 	// Hostname rather than Host: "https://:443/x" has an authority and no host
 	// in it, and publishing that is a link no client can follow.
 	if err != nil || u.Hostname() == "" {
-		return fmt.Errorf("%s %q is not an absolute URL", flag, raw)
+		return fmt.Errorf("%s is not an absolute URL %s", flag, NotShown)
+	}
+	if refused := refusePublishedCredential(flag, raw, u); refused != nil {
+		return refused
 	}
 	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHost(u.Hostname())) {
-		return fmt.Errorf("%s %q must be an https URL (http is accepted only for loopback hosts)", flag, raw)
+		return fmt.Errorf("%s must be an https URL (http is accepted only for loopback hosts)", flag)
+	}
+	return nil
+}
+
+// refusePublishedCredential refuses a URL that this deployment publishes and
+// that carries a login, a GitLab token, another setting or a parameter named
+// after a secret, whatever its value ([givesSecretParameter]). The server cards,
+// in either authentication mode, and the metadata document are answered to
+// anybody without authentication, and the refusal of an unauthenticated
+// request repeats the resource identifier in its challenge, so the credential
+// would be handed to every client that asked rather than to a log.
+//
+// A login whose password holds a slash is one as well ([hasMisplacedLogin]).
+func refusePublishedCredential(flag, raw string, u *url.URL) error {
+	if u.User != nil || hasMisplacedLogin(u) {
+		return fmt.Errorf("%s must not carry a login, which an @ after its host is read as the end of: the URL is published to every client %s", flag, NotShown)
+	}
+	if urlHoldsCredential(u) {
+		return fmt.Errorf("%s must not carry a credential, and holds a GitLab token or another setting: the URL is published to every client %s", flag, NotShown)
+	}
+	if HoldsMoreThanAURL(raw) {
+		return notOneURL(flag)
+	}
+	if givesSecretParameter(u.RawQuery) || givesSecretParameter(u.EscapedFragment()) {
+		return fmt.Errorf("%s must not carry a credential, and gives a value to a parameter named after a secret: the URL is published to every client %s", flag, NotShown)
 	}
 	return nil
 }
@@ -1104,23 +1129,28 @@ func ValidatePublicURL(raw string) error {
 
 // validatePublicURL enforces the RFC 9728 constraints on the advertised
 // protected-resource identifier: present, absolute, https (http only for
-// loopback development hosts), no fragment, no trailing slash.
+// loopback development hosts), no fragment, no trailing slash. A credential in
+// it is refused too, since the identifier is public. Whether the server can
+// mount its endpoints under the path is asked where they are mounted.
 func validatePublicURL(raw string) error {
 	if raw == "" {
 		return errors.New("oauth mode requires --public-url: the RFC 9728 resource identifier must be the externally reachable https origin, which cannot be derived from the bind address")
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return fmt.Errorf("--public-url %q is not an absolute URL", raw)
+		return fmt.Errorf("--public-url is not an absolute URL %s", NotShown)
+	}
+	if refused := refusePublishedCredential("--public-url", raw, u); refused != nil {
+		return refused
 	}
 	if u.Fragment != "" {
-		return fmt.Errorf("--public-url %q must not carry a fragment (RFC 9728 section 1.2)", raw)
+		return errors.New("--public-url must not carry a fragment (RFC 9728 section 1.2)")
 	}
 	if strings.HasSuffix(u.Path, "/") {
-		return fmt.Errorf("--public-url %q must not end in a slash", raw)
+		return errors.New("--public-url must not end in a slash")
 	}
 	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHost(u.Hostname())) {
-		return fmt.Errorf("--public-url %q must use https (RFC 9728 section 1.2; http is allowed only for loopback development)", raw)
+		return errors.New("--public-url must use https (RFC 9728 section 1.2; http is allowed only for loopback development)")
 	}
 	return nil
 }
@@ -1169,7 +1199,7 @@ func UploadMaxFileSizeFromEnv() (int64, error) {
 func LanguageFromEnv() (i18n.Language, error) {
 	language, err := i18n.Parse(Getenv("LANGUAGE"))
 	if err != nil {
-		return "", fmt.Errorf("invalid %sLANGUAGE value: %w", EnvPrefix, err)
+		return "", fmt.Errorf("invalid %sLANGUAGE value %s: %w", EnvPrefix, NotShown, err)
 	}
 	return language, nil
 }

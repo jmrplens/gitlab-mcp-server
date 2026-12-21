@@ -41,7 +41,9 @@ gitlab-mcp-server --http --gitlab-url=https://gitlab.example.com \
 It covers descriptions and titles across tools, prompts, resources and resource
 templates, and never touches names, URIs, `pattern`, `const`, enum values or
 tool-call payloads. A malformed value refuses startup rather than serving the
-gateway the unrewritten catalog it already rejected.
+gateway the unrewritten catalog it already rejected. The replacement text is
+public: the server card carries the listed descriptions and is answered without
+authentication, so write nothing there that a stranger should not read.
 
 Verify a configuration against the character audit before deploying it. The
 audit runs from a checkout of this repository, applies the substitutions in

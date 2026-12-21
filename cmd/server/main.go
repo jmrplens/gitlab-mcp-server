@@ -349,7 +349,12 @@ func main() {
 	// warn rather than stop a command line that still passes one.
 	registerRemovedFlags()
 
-	flag.Parse()
+	if err := parseCommandLine(flag.CommandLine, os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		flag.Usage()
+		exitProcess(2)
+		return
+	}
 	if cli.envFile != "" {
 		// The flag is the same setting as GITLAB_MCP_ENV_FILE and wins over
 		// it, the way every flag typed on the command line wins over its
@@ -1161,11 +1166,11 @@ func requireInstanceAllowList(hcfg *httpConfig) error {
 	}
 	if !listenerIsHostLocal(hcfg.addr) {
 		return fmt.Errorf(
-			"--allow-any-gitlab-url names no instance and --http-addr %q is reachable from the network: "+
+			"--allow-any-gitlab-url names no instance and --http-addr %s is reachable from the network: "+
 				"every caller could then name any host in the GITLAB-URL header, this server would make requests to it "+
 				"with whatever token that caller supplied, and the responses would be returned to them. "+
 				"Bind a loopback address or a unix socket to keep the hatch, or name the instance with --gitlab-url",
-			hcfg.addr,
+			shownListenAddr(hcfg.addr),
 		)
 	}
 	slog.Warn("--allow-any-gitlab-url is set and no instance is published: any caller may name any host in the GITLAB-URL header, " +
@@ -1227,17 +1232,7 @@ var lookupHost = net.LookupIP
 // validateFixedGitLabURL rejects a --gitlab-url value with a message naming
 // the flag the operator actually typed.
 func validateFixedGitLabURL(raw string) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return fmt.Errorf("--gitlab-url is not a valid URL: %w", err)
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("--gitlab-url must use http:// or https:// scheme, got %q", u.Scheme)
-	}
-	if u.Host == "" {
-		return errors.New("--gitlab-url must include a host")
-	}
-	return nil
+	return config.CheckInstanceURL("--gitlab-url", raw)
 }
 
 // resolveHTTPTier resolves the --tier flag into a tier and an explicit flag.
@@ -1328,12 +1323,13 @@ func validateHTTPRuntimeConfig(cfg *config.Config) error {
 	// than one that rejects it loudly. AddTrustedOrigin is the same check the
 	// middleware applies later, so acceptance here guarantees it there.
 	probe := http.NewCrossOriginProtection()
-	for _, origin := range cfg.TrustedOrigins {
+	for i, origin := range cfg.TrustedOrigins {
 		if origin == "*" {
 			continue // the accept-any wildcard, handled in the middleware
 		}
-		if err := probe.AddTrustedOrigin(origin); err != nil {
-			return fmt.Errorf("--trusted-origins entry %q: %w", origin, err)
+		if probe.AddTrustedOrigin(origin) != nil {
+			// Without the parser's error, which quotes the entry.
+			return fmt.Errorf("--trusted-origins entry %d is not an origin such as https://app.example.com %s", i+1, config.NotShown)
 		}
 	}
 	if cfg.MaxRequestBodyBytes < 0 {
@@ -1404,7 +1400,7 @@ func validateHTTPAuthConfig(cfg *config.Config) error {
 		cfg.AuthMode = "legacy"
 	}
 	if cfg.AuthMode != "legacy" && cfg.AuthMode != "oauth" {
-		return fmt.Errorf("--auth-mode must be 'legacy' or 'oauth', got %q", cfg.AuthMode)
+		return fmt.Errorf("--auth-mode must be 'legacy' or 'oauth' %s", config.NotShown)
 	}
 	// Checked in both modes: these are published the moment oauth is enabled,
 	// and an operator who sets them while running legacy should hear about a
@@ -1427,7 +1423,7 @@ func validateHTTPAuthConfig(cfg *config.Config) error {
 		// malformed value must still be rejected rather than silently
 		// producing no trusted origin.
 		if cfg.PublicURL != "" {
-			return config.ValidatePublicURL(cfg.PublicURL)
+			return validatePublicURL(cfg)
 		}
 		return nil
 	}
@@ -1458,9 +1454,8 @@ func validateHTTPAuthConfig(cfg *config.Config) error {
 	if cfg.SkipTLSVerify {
 		for _, instance := range instances {
 			if !config.IsLoopbackGitLabURL(instance) {
-				return fmt.Errorf(
-					"--auth-mode=oauth refuses --skip-tls-verify for %q: bearer tokens are forwarded to the instance on every call, and an unverified certificate lets any host answering that address collect them. Install the CA in the system trust store, or set SSL_CERT_FILE to a CA bundle. --skip-tls-verify remains available for loopback instances and in legacy mode",
-					instance,
+				return errors.New(
+					"--auth-mode=oauth refuses --skip-tls-verify for a --gitlab-url that is not loopback: bearer tokens are forwarded to the instance on every call, and an unverified certificate lets any host answering that address collect them. Install the CA in the system trust store, or set SSL_CERT_FILE to a CA bundle. --skip-tls-verify remains available for loopback instances and in legacy mode",
 				)
 			}
 		}
@@ -1470,10 +1465,47 @@ func validateHTTPAuthConfig(cfg *config.Config) error {
 			return err
 		}
 	}
-	if err := config.ValidatePublicURL(cfg.PublicURL); err != nil {
+	if err := validatePublicURL(cfg); err != nil {
 		return err
 	}
 	return validateOAuthCacheTTL(cfg.OAuthCacheTTL)
+}
+
+// validatePublicURL refuses a --public-url that cannot be published, and one
+// whose path the endpoints cannot be mounted under.
+func validatePublicURL(cfg *config.Config) error {
+	if err := config.ValidatePublicURL(cfg.PublicURL); err != nil {
+		return err
+	}
+	if !routesMount(cfg) {
+		return fmt.Errorf("--public-url has a path that cannot be served: it holds a space, percent-encoded or not, a brace, or an empty, . or .. segment %s", config.NotShown)
+	}
+	return nil
+}
+
+// routesMount reports whether a mux takes every route this deployment serves.
+// [http.ServeMux] panics over a pattern it cannot read and over two that
+// overlap, which a wildcard in the path of --public-url can bring about, and
+// the panic quotes the path. They are tried here, from the functions the real
+// ones are mounted from, so that one it refuses is refused by name.
+func routesMount(cfg *config.Config) (taken bool) {
+	defer func() { taken = recover() == nil }()
+	mux := http.NewServeMux()
+	for _, path := range publicPaths(cfg, healthPath) {
+		mux.HandleFunc("GET "+path, notFoundHandler)
+	}
+	for _, path := range append(discoveryCardPaths(cfg), legacyCardPaths(cfg)...) {
+		mux.HandleFunc("OPTIONS "+path, notFoundHandler)
+		mux.HandleFunc("GET "+path, notFoundHandler)
+	}
+	if cfg.AuthMode == config.AuthModeOAuth {
+		mux.HandleFunc(oauth.MetadataPathFor(cfg.PublicURL), notFoundHandler)
+	}
+	for _, pattern := range mcpEndpointPatterns(cfg) {
+		mux.HandleFunc(pattern, notFoundHandler)
+	}
+	mux.HandleFunc("/", notFoundHandler)
+	return true
 }
 
 // refuseNonPositiveOAuthCacheTTL refuses a TTL of zero or less, in either
@@ -1522,16 +1554,16 @@ func validateHTTPSurfaceConfig(cfg *config.Config) error {
 		cfg.MetaParamSchema = config.DefaultMetaParamSchema
 	case config.MetaParamSchemaOpaque, config.MetaParamSchemaCompact, config.MetaParamSchemaFull:
 	default:
-		return fmt.Errorf("--meta-param-schema must be one of %q, %q, %q, got %q",
-			config.MetaParamSchemaOpaque, config.MetaParamSchemaCompact, config.MetaParamSchemaFull, cfg.MetaParamSchema)
+		return fmt.Errorf("--meta-param-schema must be one of %q, %q, %q %s",
+			config.MetaParamSchemaOpaque, config.MetaParamSchemaCompact, config.MetaParamSchemaFull, config.NotShown)
 	}
 	switch cfg.CapabilitySurface {
 	case "":
 		cfg.CapabilitySurface = config.DefaultCapabilitySurface
 	case config.CapabilitySurfaceFull, config.CapabilitySurfaceMinimal:
 	default:
-		return fmt.Errorf("--capability-surface must be %q or %q, got %q",
-			config.CapabilitySurfaceFull, config.CapabilitySurfaceMinimal, cfg.CapabilitySurface)
+		return fmt.Errorf("--capability-surface must be %q or %q %s",
+			config.CapabilitySurfaceFull, config.CapabilitySurfaceMinimal, config.NotShown)
 	}
 	return nil
 }
@@ -1742,7 +1774,8 @@ func prepareStdioCatalog(
 	shell *serverShell,
 	identity *deferredIdentity,
 ) error {
-	slog.InfoContext(ctx, "connecting to gitlab", "url", cfg.GitLabURL, "tls_skip", cfg.SkipTLSVerify)
+	instance := client.InstanceURL()
+	slog.InfoContext(ctx, "connecting to gitlab", "url", instance, "tls_skip", cfg.SkipTLSVerify)
 	// Closed once a degraded start recovers, so what the start could not ask
 	// GitLab, the token's kind, is asked then rather than at the next timer
 	// round. Registered before anything below can recover the client, and
@@ -1759,7 +1792,7 @@ func prepareStdioCatalog(
 	if scopeRefused {
 		// Nothing is degraded and nothing will recover: the refusal below
 		// stands, and the client is never asked to initialize again.
-		slog.WarnContext(ctx, "gitlab refused the token the instance version for want of a scope", "url", cfg.GitLabURL)
+		slog.WarnContext(ctx, "gitlab refused the token the instance version for want of a scope", "url", instance)
 	} else if err != nil {
 		// Said once the token is known not to be refused below: a start
 		// that refuses it serves nothing, degraded or not.
@@ -1820,7 +1853,7 @@ func prepareStdioCatalog(
 		return nil
 	}
 	if err != nil {
-		args := []any{"url", cfg.GitLabURL, "error", err}
+		args := []any{"url", instance, "error", err}
 		if _, untrusted := errors.AsType[x509.UnknownAuthorityError](err); untrusted {
 			args = append(args, "hint", untrustedAuthorityHint)
 		}
@@ -1834,7 +1867,7 @@ func prepareStdioCatalog(
 		userInfo, userErr := client.CurrentUser(detectCtx)
 		if userErr != nil {
 			slog.WarnContext(ctx, "could not resolve user identity at startup", "error", userErr)
-			slog.InfoContext(ctx, "gitlab connection verified", "url", cfg.GitLabURL, "version", gitlabVersion)
+			slog.InfoContext(ctx, "gitlab connection verified", "url", instance, "version", gitlabVersion)
 		} else {
 			resolved := toolutil.UserIdentity{
 				UserID:   strconv.Itoa(userInfo.UserID),
@@ -1845,7 +1878,7 @@ func prepareStdioCatalog(
 			detectCtx = toolutil.IdentityToContext(detectCtx, resolved)
 			slog.InfoContext(ctx,
 				"gitlab connection verified",
-				"url", cfg.GitLabURL,
+				"url", instance,
 				"user", userInfo.Username,
 				"user_id", userInfo.UserID,
 				"version", gitlabVersion,
@@ -3371,7 +3404,7 @@ func serveHTTP(ctx context.Context, cfg *config.Config, httpAddr string, httpIdl
 // the process-wide figures no flag moves.
 func httpStartupAttrs(cfg *config.Config, httpAddr string) []any {
 	attrs := []any{
-		"addr", httpAddr,
+		"addr", shownListenAddr(httpAddr),
 		"auth_mode", cfg.AuthMode,
 		"max_clients", cfg.MaxHTTPClients,
 		// Announced beside the pool's bound because the flag help says the
@@ -3390,8 +3423,8 @@ func httpStartupAttrs(cfg *config.Config, httpAddr string) []any {
 		"session_timeout", cfg.SessionTimeout,
 		"stateless", cfg.Stateless,
 		"json_response", cfg.JSONResponse,
-		"trusted_proxy_header", cfg.TrustedProxyHeader,
-		"trusted_proxies", cfg.TrustedProxies,
+		"trusted_proxy_header", shownProxyHeader(cfg.TrustedProxyHeader),
+		"trusted_proxies", shownProxies(cfg.TrustedProxies),
 		// Announced whatever they are, zero included, so an operator who
 		// turned the bucket off reads that it is off (RTC-008).
 		"discovery_rate_limit_rps", cfg.DiscoveryRateLimitRPS,
@@ -3518,7 +3551,7 @@ func serveHTTPOn(ctx context.Context, cfg *config.Config, httpAddr string, liste
 	// announceDraining.
 	var draining atomic.Bool
 	healthEndpoint := healthHandler(configDigest(cfg), &draining)
-	for _, path := range publicPaths(cfg, "/health") {
+	for _, path := range publicPaths(cfg, healthPath) {
 		mux.HandleFunc("GET "+path, healthEndpoint)
 	}
 	cardPreflight := func(w http.ResponseWriter, r *http.Request) {
@@ -3654,7 +3687,7 @@ func startServing(
 	if listener == nil {
 		bound, err := listenHTTP(ctx, httpAddr, cfg.SocketMode)
 		if err != nil {
-			return nil, fmt.Errorf("binding %q: %w", httpAddr, err)
+			return nil, fmt.Errorf("binding the HTTP listener: %w", err)
 		}
 		listener = bound
 	}
@@ -4759,6 +4792,9 @@ func gitLabURLHeaderHonored(cfg *config.Config) bool {
 // the root. Clients configured with a bare origin reach the root; the named
 // form is what the guides and the debugging recipes use.
 const mcpEndpointPath = "/mcp"
+
+// healthPath is where the process says whether it serves.
+const healthPath = "/health"
 
 // Paths the server card is published at.
 const (

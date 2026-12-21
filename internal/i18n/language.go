@@ -58,8 +58,9 @@ var languageTag = regexp.MustCompile(`^([A-Za-z]{2,8})(?:-[A-Za-z0-9]{1,8})*$`)
 //
 // A tag of a language the server has no catalog for is refused, as is a value
 // that is not a tag at all (a name, the POSIX form es_ES, a gettext list), and
-// the error names the languages it accepts and the value as written. Serving
-// such a deployment in English would hide that it asked for something else.
+// the error names the languages it accepts and not the value, which may be a
+// credential written in the wrong setting. Serving such a deployment in
+// English would hide that it asked for something else.
 func Parse(value string) (Language, error) {
 	tag := strings.TrimSpace(value)
 	if tag == "" {
@@ -74,5 +75,5 @@ func Parse(value string) (Language, error) {
 	for i, lang := range supported {
 		names[i] = string(lang)
 	}
-	return "", fmt.Errorf("expected one of %s, got %q", strings.Join(names, ", "), value)
+	return "", fmt.Errorf("expected one of %s", strings.Join(names, ", "))
 }

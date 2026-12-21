@@ -307,6 +307,7 @@ var notADecision = map[string]exemption{
 	// Parsing untrusted bytes, and numeric edges.
 	"cmd/server:maxIDProbeBytes":                 {categoryParsing, "how much of a refused body is read to recover its request id"},
 	"internal/config:maxDotenvBytes":             {categoryParsing, "how much of an untrusted dotenv file is read to name its keys"},
+	"internal/config:maxReparsedBytes":           {categoryParsing, "how much of a dotenv file that does not parse is parsed again to name its faulty line"},
 	"internal/config:maxAnnouncedKeys":           {categoryParsing, "how many of those keys the warning names"},
 	"internal/config:maxAnnouncedKeyRunes":       {categoryParsing, "how long a named key may be in the warning"},
 	"cmd/server:maxLoggedPermissions":            {categoryParsing, "how many of the permissions GitLab's refusal sentence lists a door's log line names"},

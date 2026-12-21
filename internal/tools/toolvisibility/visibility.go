@@ -54,7 +54,7 @@ func Apply(ctx context.Context, server *mcp.Server, cfg *config.ServerConfig, to
 		// so on a surface whose exclusions are applied to the catalog it
 		// legitimately removes nothing, and a bare "excluded" reading zero
 		// there said the opposite of what had happened.
-		slog.InfoContext(ctx, "excluded tools by configuration", "excluded_registered_tools", removed, "patterns", cfg.ExcludeTools)
+		slog.InfoContext(ctx, "excluded tools by configuration", "excluded_registered_tools", removed, "patterns", config.LoggedNames(cfg.ExcludeTools))
 	}
 	if cfg.ReadAPIOnly {
 		// The catalog assemblers already narrowed the catalog-backed tools to

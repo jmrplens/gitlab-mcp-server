@@ -1833,7 +1833,7 @@ func listenLimitsFromEnv() listenLimits {
 	value, err := strconv.Atoi(raw)
 	if err != nil || value < 0 {
 		slog.Warn("listen stream limit could not be parsed; using the default",
-			"variable", maxListenStreamsEnv, "value", raw, "default", maxListenStreamsPerCredential)
+			"variable", maxListenStreamsEnv, "value", config.NotShown, "default", maxListenStreamsPerCredential)
 		return limits
 	}
 	limits.perCredential = value

@@ -410,7 +410,7 @@ func TestHTTPOnlyFlags_RefuseWhereIgnoringCostsMoreThanASetting(t *testing.T) {
 		{name: "safe-mode reads its own field", flag: "safe-mode", hcfg: httpConfig{readOnly: true, excludeTools: "gitlab_admin"}},
 		{
 			name: "exclude-tools naming tools", flag: "exclude-tools", hcfg: httpConfig{excludeTools: " project.delete , gitlab_admin,"},
-			wantLine: stdioWithheldLine, wantSetInstead: "GITLAB_MCP_EXCLUDE_TOOLS=project.delete,gitlab_admin",
+			wantLine: stdioWithheldLine, wantSetInstead: "GITLAB_MCP_EXCLUDE_TOOLS, to the list the flag was given",
 		},
 		{name: "exclude-tools of blanks and commas names nothing", flag: "exclude-tools", hcfg: httpConfig{excludeTools: " , ,"}},
 		{name: "exclude-tools reads its own field", flag: "exclude-tools", hcfg: httpConfig{readOnly: true, safeMode: true}},
@@ -864,7 +864,7 @@ func TestReportStdioIgnoredFlags_RefusalNamesTheFlagAndWhatToSet(t *testing.T) {
 
 	logged := records()
 	want := []struct{ flag, set, msg string }{
-		{"--exclude-tools", "GITLAB_MCP_EXCLUDE_TOOLS=project.delete", stdioWithheldLine},
+		{"--exclude-tools", "GITLAB_MCP_EXCLUDE_TOOLS, to the list the flag was given", stdioWithheldLine},
 		{"--gitlab-url", "GITLAB_URL", stdioInstanceLine},
 		{"--read-only", "GITLAB_MCP_READ_ONLY=true", stdioWithheldLine},
 		{"--safe-mode", "GITLAB_MCP_SAFE_MODE=true", stdioWithheldLine},
@@ -920,7 +920,7 @@ func TestMain_StdioRunGivenAFlagItCannotIgnore_IsRefusedBeforeServing(t *testing
 			env:      map[string]string{"GITLAB_MCP_READ_ONLY": "true"},
 			wantFlag: "--read-only", wantSet: "GITLAB_MCP_READ_ONLY=true",
 		},
-		{name: "exclude-tools", args: []string{"-exclude-tools", "project.delete"}, wantFlag: "--exclude-tools", wantSet: "GITLAB_MCP_EXCLUDE_TOOLS=project.delete"},
+		{name: "exclude-tools", args: []string{"-exclude-tools", "project.delete"}, wantFlag: "--exclude-tools", wantSet: "GITLAB_MCP_EXCLUDE_TOOLS, to the list the flag was given"},
 		{name: "gitlab-url naming another instance", args: []string{"-gitlab-url", "https://gitlab.corp.example.test"}, wantFlag: "--gitlab-url", wantSet: "GITLAB_URL"},
 	}
 	for _, tc := range cases {

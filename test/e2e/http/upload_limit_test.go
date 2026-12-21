@@ -25,8 +25,6 @@ import (
 // non-zero before the listener opens, naming the variable.
 func TestUploadLimit_AMalformedOrOversizedValue_RefusesToStartOverHTTP(t *testing.T) {
 	base := []string{"--http", "--http-addr=127.0.0.1:0", "--gitlab-url=https://gitlab.example.com"}
-	// The output is the JSON log, where the quotes around a value the error
-	// quotes are escaped, so each refusal is matched up to the value.
 	for _, tc := range []struct {
 		name  string
 		env   map[string]string
@@ -36,7 +34,7 @@ func TestUploadLimit_AMalformedOrOversizedValue_RefusesToStartOverHTTP(t *testin
 		{
 			name: "a value that does not parse",
 			env:  map[string]string{"GITLAB_MCP_UPLOAD_MAX_FILE_SIZE": "the-size-of-a-cat"},
-			says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size ",
+			says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size (value not shown, since it may hold a credential): invalid syntax",
 		},
 		{
 			name: "a size of nothing",

@@ -1394,6 +1394,18 @@ func TestNormalizeFixedGitLabURL_ReadsBothFields(t *testing.T) {
 			wantErrIn: "--gitlab-url must include a host",
 		},
 		{
+			// The parser's error quotes the value, login included.
+			name:      "a value that does not parse is rejected without being quoted",
+			hcfg:      httpConfig{gitlabURL: "https://user:secret%zz@gitlab.example.com"},
+			wantErrIn: "--gitlab-url is not a valid URL (value not shown",
+		},
+		{
+			// Without its https://, the login is what parses as the scheme.
+			name:      "a login standing for the scheme is rejected without being quoted",
+			hcfg:      httpConfig{gitlabURL: "glpat-FAKEfakeFAKEfake0001:x@gitlab.example.com"},
+			wantErrIn: "--gitlab-url must use http:// or https:// scheme (value not shown",
+		},
+		{
 			// net/http dials this instance as xn--gitlab-qyd.com. Folding it
 			// to gitlab.com published, and served, an instance the operator
 			// never named.
@@ -10715,6 +10727,57 @@ func TestValidateHTTPAuthConfig_OAuthPublicURL(t *testing.T) {
 	}
 }
 
+// TestValidateHTTPAuthConfig_PublicURLPath_IsTakenWhenTheRoutesMount verifies
+// that a --public-url whose path the mux would panic over is refused by name
+// and without its path, which the panic quotes, and that the server does serve
+// under every path that is taken, so that the routes tried are the ones
+// mounted. Two wildcards overlap the metadata document, which only oauth mode
+// serves.
+func TestValidateHTTPAuthConfig_PublicURLPath_IsTakenWhenTheRoutesMount(t *testing.T) {
+	const key = "FAKEfake0001"
+	instance := newMockGitLabServer(t)
+
+	for _, tt := range []struct {
+		name, path    string
+		legacy, oauth bool
+	}{
+		{"a path", "/gitlab", true, true},
+		{"the endpoint itself", "/mcp", true, true},
+		{"a path below the endpoint", "/mcp/gitlab", true, true},
+		{"an at sign", "/@org/mcp", true, true},
+		{"a wildcard", "/{" + key + "}", true, true},
+		{"two wildcards", "/{a}/{" + key + "}", true, false},
+		{"a wildcard that takes the rest", "/{" + key + "...}", false, false},
+		{"a brace that does not pair", "/{" + key, false, false},
+		{"an encoded space", "/" + key + "%20b", false, false},
+		{"an empty segment", "/" + key + "//b", false, false},
+		{"a path that goes up", "/../" + key, false, false},
+		{"the health of the process", "/health", true, true},
+	} {
+		for mode, taken := range map[string]bool{"legacy": tt.legacy, config.AuthModeOAuth: tt.oauth} {
+			t.Run(tt.name+"/"+mode, func(t *testing.T) {
+				cfg := statelessTestConfig(instance.URL, false)
+				cfg.AuthMode = mode
+				cfg.PublicURL = "https://mcp.example.com" + tt.path
+				cfg.OAuthCacheTTL = config.DefaultOAuthCacheTTL
+
+				err := validateHTTPAuthConfig(cfg)
+				if !taken {
+					if err == nil || !strings.HasPrefix(err.Error(), "--public-url has a path that cannot be served") || strings.Contains(err.Error(), key) {
+						t.Errorf("validateHTTPAuthConfig() = %v, want a refusal that names the flag and leaves the path out", err)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("validateHTTPAuthConfig() = %v, want nil", err)
+				}
+				_, shutdown := startStatelessServeHTTP(t, cfg)
+				shutdown()
+			})
+		}
+	}
+}
+
 // TestValidateHTTPAuthConfig_ANonPositiveOAuthCacheTTL_IsRefused pins the zero
 // issue 958 keeps refused for --oauth-cache-ttl, the flag now refusing at
 // startup what its variable refuses (D7 of the 2026-09 documentation audit,
@@ -14032,7 +14095,7 @@ func TestValidateHTTPRuntimeConfig_RefusesEachUnusableSetting(t *testing.T) {
 			// "trusted-origins", and be refusing the wrong thing.
 			name:    "a trusted origin that is not an origin",
 			mutate:  func(c *config.Config) { c.TrustedOrigins = []string{"*", "https://app.example.com", "not-an-origin"} },
-			wantErr: `--trusted-origins entry "not-an-origin"`,
+			wantErr: "--trusted-origins entry 3 is not an origin",
 		},
 		{
 			name:   "trusted origins beside the wildcard",
@@ -14068,7 +14131,7 @@ func TestValidateHTTPRuntimeConfig_RefusesEachUnusableSetting(t *testing.T) {
 			mutate: func(c *config.Config) {
 				c.TrustedProxyHeader, c.TrustedProxies = "X-Real-IP", []string{"proxy.internal"}
 			},
-			wantErr: "proxy.internal",
+			wantErr: "--trusted-proxies: entry 1 is neither",
 		},
 		{
 			name:    "an action timeout past its maximum",
@@ -14458,9 +14521,8 @@ func TestMain_ToolSearch_TakesTheTierFromTheFlagOnlyWhenItWasPassed(t *testing.T
 // recognizes, --shutdown with nothing to stop, --probe of a listener that
 // answers (a TLS one among them, which answers only through the certificate
 // --tls-cert names), and an HTTP deployment that names no instance. The first case is
-// --version again, carrying the two flags main handles before it prints:
-// --env-file, which has to reach the environment before anything reads it,
-// and --meta-tools, which is recorded as explicitly set.
+// --version again, carrying the flag main handles before it prints:
+// --env-file, which has to reach the environment before anything reads it.
 //
 // --shutdown runs under a private process name, because with the real one it
 // would find, and stop, any server the machine running this test is serving.
@@ -14483,8 +14545,8 @@ func TestMain_ProcessLevelModes_ExitThroughTheSeam(t *testing.T) {
 		verify func(t *testing.T)
 	}{
 		{
-			name:       "--version carrying --env-file and --meta-tools",
-			args:       []string{"gitlab-mcp-server", "-version", "-env-file", envFile, "-meta-tools"},
+			name:       "--version carrying --env-file",
+			args:       []string{"gitlab-mcp-server", "-version", "-env-file", envFile},
 			wantStdout: version,
 			verify: func(t *testing.T) {
 				t.Helper()
@@ -14815,10 +14877,10 @@ func TestMain_HTTPFlags_EachRefusalNamesTheFlagThatCarriedTheValue(t *testing.T)
 		{args: []string{"-action-timeout", "25h"}, want: "--action-timeout 25h0m0s is outside"},
 		{args: []string{"-drain-delay", "6m"}, want: "--drain-delay 6m0s is outside"},
 		{args: []string{"-max-http-clients", "10001"}, want: "--max-http-clients 10001 exceeds"},
-		{args: []string{"-resource-documentation", "ftp://docs.example.test"}, want: `--resource-documentation "ftp://docs.example.test"`},
-		{args: []string{"-resource-policy-uri", "ftp://policy.example.test"}, want: `--resource-policy-uri "ftp://policy.example.test"`},
-		{args: []string{"-resource-tos-uri", "ftp://terms.example.test"}, want: `--resource-tos-uri "ftp://terms.example.test"`},
-		{args: []string{"-public-url", "not a url"}, want: `--public-url "not a url"`},
+		{args: []string{"-resource-documentation", "ftp://docs.example.test"}, want: "--resource-documentation must be an https URL"},
+		{args: []string{"-resource-policy-uri", "ftp://policy.example.test"}, want: "--resource-policy-uri must be an https URL"},
+		{args: []string{"-resource-tos-uri", "ftp://terms.example.test"}, want: "--resource-tos-uri must be an https URL"},
+		{args: []string{"-public-url", "not-a-url"}, want: "--public-url is not an absolute URL"},
 		{args: []string{"-tls-cert", "/nonexistent/cert.pem"}, want: "--tls-cert requires --tls-key"},
 		{args: []string{"-tls-key", "/nonexistent/key.pem"}, want: "--tls-key requires --tls-cert"},
 		{args: []string{"-trusted-proxy-header", "X-Real-IP"}, want: "--trusted-proxy-header names a header nobody is trusted to set"},
@@ -14831,7 +14893,7 @@ func TestMain_HTTPFlags_EachRefusalNamesTheFlagThatCarriedTheValue(t *testing.T)
 			args: []string{"-http-addr", "/nonexistent/gitlab-mcp/m.sock", "-trusted-proxies", "127.0.0.1", "-trusted-proxy-header", "X-Real-IP"},
 			want: "--trusted-proxies does not name unix and --http-addr",
 		},
-		{args: []string{"-trusted-origins", "not an origin"}, want: `--trusted-origins entry "not an origin"`},
+		{args: []string{"-trusted-origins", "not-an-origin"}, want: "--trusted-origins entry 1 is not an origin"},
 		{args: []string{"-meta-param-schema", "sprawling"}, want: "--meta-param-schema must be one of"},
 		{args: []string{"-capability-surface", "sprawling"}, want: "--capability-surface must be"},
 		{args: []string{"-tool-surface", "sprawling"}, want: "parse tool surface"},

@@ -28,18 +28,20 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
-// TestRedactEndpointUserinfo_CredentialsNeverReachTheSummary covers the one
-// transform applied to an endpoint before anything displays it.
+// TestShownEndpoint_CredentialsNeverReachTheSummary covers the one transform
+// applied to an endpoint before anything displays it.
 //
-// The value is display-only — the exporters read the variable themselves — but
-// the startup line that carries it is itself exported through the log bridge,
-// so a password written into the endpoint URL would travel to the very
-// collector it authenticates to, and then sit in whatever stores that.
-// Everything else about the URL is kept, because an operator reading the line
+// The value is display-only, since the exporters read the variable themselves,
+// but the startup line that carries it is itself exported through the log
+// bridge, so a credential written into the endpoint would travel to the very
+// collector it authenticates to, and then sit in whatever stores that. The
+// scheme, the host and the port are kept, because an operator reading the line
 // needs to recognize their own deployment in it.
-func TestRedactEndpointUserinfo_CredentialsNeverReachTheSummary(t *testing.T) {
+func TestShownEndpoint_CredentialsNeverReachTheSummary(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -48,14 +50,29 @@ func TestRedactEndpointUserinfo_CredentialsNeverReachTheSummary(t *testing.T) {
 		want     string
 	}{
 		{
-			name:     "user and password are replaced together",
+			name:     "the login is left out, and the path with it",
 			endpoint: "https://user:hunter2@collector.example.com:4318/v1/traces",
-			want:     "https://redacted@collector.example.com:4318/v1/traces",
+			want:     "https://collector.example.com:4318",
 		},
 		{
-			name:     "a bare username is still userinfo",
+			name:     "a bare username is still a login",
 			endpoint: "https://user@collector.example.com",
-			want:     "https://redacted@collector.example.com",
+			want:     "https://collector.example.com",
+		},
+		{
+			name:     "a key in the path or the query is left out",
+			endpoint: "https://collector.example.com/hunter2?api-key=hunter2",
+			want:     "https://collector.example.com",
+		},
+		{
+			name:     "a login whose password holds a slash",
+			endpoint: "https://user:1234/hunter2@collector.example.com",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a host that is not spelled as one",
+			endpoint: "https://hunter_2!",
+			want:     config.NotShown,
 		},
 		{
 			name:     "an endpoint without credentials is untouched",
@@ -63,14 +80,44 @@ func TestRedactEndpointUserinfo_CredentialsNeverReachTheSummary(t *testing.T) {
 			want:     "https://collector.example.com:4318",
 		},
 		{
-			name:     "an unparseable endpoint is returned as it was written",
+			name:     "an endpoint that does not parse is not shown",
 			endpoint: "://not-a-url",
-			want:     "://not-a-url",
+			want:     config.NotShown,
 		},
 		{
-			name:     "nothing configured stays nothing",
-			endpoint: "",
-			want:     "",
+			name:     "a login that does not parse is not shown",
+			endpoint: "https://user:p%zz@ss@collector.example.com:4318",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a login with no scheme is not shown",
+			endpoint: "user:hunter2@collector.example.com:4318",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a bare word is as likely a key as a host",
+			endpoint: "hunter2",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a setting run into the endpoint goes with it",
+			endpoint: "http://collector.example.com:4318;GITLAB_TOKEN=glpat-FAKEfakeFAKEfake0001",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a token pasted for an endpoint is not shown",
+			endpoint: "glpat-FAKEfakeFAKEfake0001",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a routable token pasted for the host is not shown",
+			endpoint: "https://glpat-FAKEfakeFAKEfake-FAKEfake0001FA.01.0z1abcdef",
+			want:     config.NotShown,
+		},
+		{
+			name:     "a bare host and port is untouched",
+			endpoint: "collector.example.com:4318",
+			want:     "collector.example.com:4318",
 		},
 	}
 
@@ -78,8 +125,8 @@ func TestRedactEndpointUserinfo_CredentialsNeverReachTheSummary(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := redactEndpointUserinfo(tt.endpoint); got != tt.want {
-				t.Errorf("redactEndpointUserinfo(%q) = %q, want %q", tt.endpoint, got, tt.want)
+			if got := shownEndpoint(tt.endpoint); got != tt.want {
+				t.Errorf("shownEndpoint(%q) = %q, want %q", tt.endpoint, got, tt.want)
 			}
 		})
 	}
@@ -112,11 +159,16 @@ func TestValidateTLSMaterial_RefusesWhatWouldSilentlyFallBack(t *testing.T) {
 		t.Fatalf("writing the non-PEM file: %v", err)
 	}
 
+	// Routable, so that the dots it holds do not make a path of it.
+	const pastedToken = "glpat-FAKEfakeFAKEfake-FAKEfake0001FA.01.0z1abcdef"
+
 	tests := []struct {
 		name    string
 		env     map[string]string
 		signals Signals
 		wantErr string
+		// wantNever is text the refusal must not carry, or "" for none.
+		wantNever string
 	}{
 		{
 			name:    "a readable CA is accepted",
@@ -139,7 +191,7 @@ func TestValidateTLSMaterial_RefusesWhatWouldSilentlyFallBack(t *testing.T) {
 			name:    "a file that is not a certificate is refused",
 			env:     map[string]string{"OTEL_EXPORTER_OTLP_CERTIFICATE": notPEM},
 			signals: AllSignals(),
-			wantErr: "no certificate found",
+			wantErr: "the file OTEL_EXPORTER_OTLP_CERTIFICATE names holds no certificate",
 		},
 		{
 			name:    "a client certificate without its key is refused",
@@ -217,6 +269,45 @@ func TestValidateTLSMaterial_RefusesWhatWouldSilentlyFallBack(t *testing.T) {
 			wantErr: "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE",
 		},
 		{
+			name:      "a CA path with another setting run into it is not quoted",
+			env:       map[string]string{"OTEL_EXPORTER_OTLP_CERTIFICATE": certPath + ";GITLAB_TOKEN=" + pastedToken},
+			signals:   AllSignals(),
+			wantErr:   "the file OTEL_EXPORTER_OTLP_CERTIFICATE names could not be read",
+			wantNever: pastedToken,
+		},
+		{
+			name: "a client pair whose certificate is a token is not quoted",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE": pastedToken,
+				"OTEL_EXPORTER_OTLP_CLIENT_KEY":         keyPath,
+			},
+			signals:   AllSignals(),
+			wantErr:   "the pair of files OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE and OTEL_EXPORTER_OTLP_CLIENT_KEY name could not be loaded",
+			wantNever: pastedToken,
+		},
+		{
+			name: "a client pair whose key has another setting run into it is not quoted",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE": certPath,
+				"OTEL_EXPORTER_OTLP_CLIENT_KEY":         keyPath + ",GITLAB_TOKEN=" + pastedToken,
+			},
+			signals:   AllSignals(),
+			wantErr:   "the pair of files OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE and OTEL_EXPORTER_OTLP_CLIENT_KEY name could not be loaded",
+			wantNever: pastedToken,
+		},
+		{
+			// The key itself where the name of its file belongs, as bare
+			// base64, which nothing about its shape gives away.
+			name: "a private key pasted for the file that holds it is not quoted",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE": certPath,
+				"OTEL_EXPORTER_OTLP_CLIENT_KEY":         "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgFAKEfakefake0001",
+			},
+			signals:   AllSignals(),
+			wantErr:   "could not be loaded",
+			wantNever: "fake0001",
+		},
+		{
 			// Two half-pairs of the same kind. The message must name the
 			// signal's own variable rather than the shared one: the signal
 			// prefix is what the exporter reads first, so that is the file the
@@ -266,6 +357,9 @@ func TestValidateTLSMaterial_RefusesWhatWouldSilentlyFallBack(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("error = %q, want it to name %q so the operator knows which file to fix", err, tt.wantErr)
+			}
+			if tt.wantNever != "" && strings.Contains(err.Error(), tt.wantNever) {
+				t.Errorf("the refusal quotes the token: %v", err)
 			}
 		})
 	}

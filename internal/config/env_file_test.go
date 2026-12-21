@@ -9,6 +9,8 @@ package config
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -399,10 +401,11 @@ func TestLoadEnvFiles_Announcement_NamesTheFileItUsedOrIgnored(t *testing.T) {
 			wantPhrases: []string{"loading configuration from the env file named by " + EnvFileVar, "custom.env"},
 		},
 		{
-			name:        "named file that is not there says so",
+			name:        "named file that is not there says so and not its path",
 			namedFile:   "absent.env",
 			wantLevel:   "WARN",
-			wantPhrases: []string{"could not be read", "absent.env"},
+			wantPhrases: []string{"could not be read", EnvFileVar, NotShown},
+			wantAbsent:  []string{"absent.env"},
 		},
 		{
 			name:       "nothing to report stays silent",
@@ -843,6 +846,321 @@ func TestLoadEnvFiles_HomeFileNamingWorkingDirDotenv_IsNotHonored(t *testing.T) 
 			t.Errorf("log = %q, want the ignored file announced", logged())
 		}
 	})
+}
+
+// TestLoadEnvFiles_FileThatDoesNotParse_IsReportedWithoutItsText verifies that
+// a dotenv file that does not parse is reported by its path and the line at
+// fault and by nothing it holds, that nothing in it is set, and that the home
+// file says so as the named one does.
+//
+// The parser quotes the file from the faulty line to its end, and the token is
+// as likely as not in that text. The last rows are files it accepts: a setting
+// took in the one after it, which the parser of that setting would then quote.
+func TestLoadEnvFiles_FileThatDoesNotParse_IsReportedWithoutItsText(t *testing.T) {
+	const token = "glpat-FAKEfakeFAKEfake0001"
+
+	tests := []struct {
+		name     string
+		content  string
+		wantLine int
+	}{
+		{"a line without an equals sign, above the token", "# settings\nnot a setting\nGITLAB_TOKEN=" + token + "\n", 2},
+		{"the token's own line without an equals sign", "GITLAB_URL=https://gitlab.example.com\nGITLAB_TOKEN " + token + "\n", 2},
+		{"a quote that never ends", "A=1\n\nGITLAB_TOKEN=\"" + token + "\nB=2\n", 3},
+		{"no line end after the faulty line", "A=1\nGITLAB_TOKEN " + token, 2},
+		{"a byte order mark", "\ufeffGITLAB_TOKEN=" + token + "\n", 1},
+		{"a UTF-16 file", "\xff\xfeG\x00I\x00T\x00=\x00" + token + "\x00\n\x00", 1},
+		{"a file too long to look for the line in", "not a setting\nGITLAB_TOKEN=" + token + "\n#" + strings.Repeat("x", maxDotenvBytes), 0},
+		{"a quote closed on a later line", "A=1\nGITLAB_URL=\"https://gitlab.example.com\nexport GITLAB_TOKEN=" + token + "\nB=\"2\"\n", 2},
+		{"two settings on one line", "A=1\nGITLAB_MCP_TOOL_SURFACE=meta GITLAB_TOKEN=" + token + "\n", 2},
+		{"a semicolon for the line end", "A=1\nGITLAB_MCP_TOOL_SURFACE=meta;GITLAB_TOKEN=" + token + "\n", 2},
+		{"a comma for the line end, after an address", "A=1\nGITLAB_URL=https://gitlab.example.com,GITLAB_TOKEN=" + token + "\n", 2},
+		{"no line end at all", "A=1\nGITLAB_MCP_TOOL_SURFACE=metaGITLAB_TOKEN=" + token + "\n", 2},
+		{"two settings on one line, written with colons", "GITLAB_MCP_TOOL_SURFACE: meta GITLAB_TOKEN: " + token + "\n", 1},
+		{"a quote closed on a later line, written with a colon", "GITLAB_MCP_TOOL_SURFACE=\"meta\nGITLAB_TOKEN: " + token + "\"\n", 1},
+		{"a quote closed on a later line that has no equals sign", "GITLAB_MCP_TOOL_SURFACE=\"meta\nGITLAB_TOKEN " + token + "\"\n", 1},
+		{"a quote closed on a later line in lower case", "GITLAB_MCP_TOOL_SURFACE=\"meta\ngitlab_token=" + token + "\"\n", 1},
+	}
+
+	for _, tt := range tests {
+		t.Run("named/"+tt.name, func(t *testing.T) {
+			report, path, logged := loadFaultyEnvFile(t, tt.content, "named.env", true)
+			got, _ := errors.AsType[*EnvFileParseError](report.ExplicitErr)
+			assertParseErrorWithoutText(t, got, path, tt.wantLine, logged, token, "gitlab.example.com")
+		})
+		t.Run("home/"+tt.name, func(t *testing.T) {
+			report, path, logged := loadFaultyEnvFile(t, tt.content, EnvFileName, false)
+			if report.HomePath != "" {
+				t.Errorf("HomePath = %q, want none: the file was not loaded", report.HomePath)
+			}
+			assertParseErrorWithoutText(t, report.HomeErr, path, tt.wantLine, logged, token, "gitlab.example.com")
+		})
+	}
+}
+
+// loadFaultyEnvFile writes content to file in a home directory of its own,
+// names it in EnvFileVar when named is set, and returns what loading reported,
+// the file's path and everything that was logged.
+func loadFaultyEnvFile(t *testing.T, content, file string, named bool) (report EnvFileReport, path, logged string) {
+	t.Helper()
+	clearEnvFileKeys(t)
+	resetEnvFileAnnouncement(t)
+	logs := captureLogs(t)
+	home := t.TempDir()
+	useHomeDir(t, home)
+	t.Chdir(t.TempDir())
+	path = writeEnvFile(t, home, file, content)
+	if named {
+		t.Setenv(EnvFileVar, path)
+	}
+	report = LoadEnvFiles()
+	return report, path, logs()
+}
+
+// assertParseErrorWithoutText fails unless got names path and wantLine, the log
+// says so, the process environment was left alone and none of the file's texts
+// was printed.
+func assertParseErrorWithoutText(t *testing.T, got *EnvFileParseError, path string, wantLine int, logged string, texts ...string) {
+	t.Helper()
+	if got == nil {
+		t.Fatalf("no EnvFileParseError was reported (log: %q)", logged)
+	}
+	if got.Path != path || got.Line != wantLine {
+		t.Errorf("EnvFileParseError = %q line %d, want %q line %d", got.Path, got.Line, path, wantLine)
+	}
+	if named := strings.Contains(got.Error(), "at line"); named != (wantLine > 0) {
+		t.Errorf("Error() = %q, names a line = %v, want %v", got.Error(), named, wantLine > 0)
+	}
+	if !strings.Contains(logged, filepath.Base(path)) || !strings.Contains(logged, "could not be parsed") {
+		t.Errorf("log = %q, want it to name %s and say it could not be parsed", logged, filepath.Base(path))
+	}
+	if value, set := os.LookupEnv("GITLAB_TOKEN"); set {
+		t.Errorf("GITLAB_TOKEN = %q, want a file that does not parse to set nothing", value)
+	}
+	for _, text := range texts {
+		if strings.Contains(logged+got.Error(), text) {
+			t.Errorf("the file's text was printed: %q, %q", logged, got.Error())
+		}
+	}
+}
+
+// TestLoadEnvFile_UnreadableFile_KeepsTheSystemsError verifies that a file that
+// is not there is still reported as that, which is what tells an operator the
+// path is wrong rather than the file.
+func TestLoadEnvFile_UnreadableFile_KeepsTheSystemsError(t *testing.T) {
+	t.Parallel()
+
+	err := loadEnvFile(filepath.Join(t.TempDir(), "absent.env"))
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("loadEnvFile() = %v, want fs.ErrNotExist", err)
+	}
+}
+
+// TestLoadEnvFiles_PathHoldingACredential_IsNotNamed verifies that what
+// EnvFileVar names is left out of the report and of the log when a token ran
+// into it or was pasted for it, and that why the file was not loaded is still
+// said: the system's reason, or the line that does not parse.
+func TestLoadEnvFiles_PathHoldingACredential_IsNotNamed(t *testing.T) {
+	const (
+		legacy   = "FAKEfakeFAKEfake0001"
+		routable = "glpat-FAKEfakeFAKEfake-FAKEfake0001FA.01.0z1abcdef"
+	)
+
+	// The system's own words, which no two systems write alike.
+	absent := func(path string) string {
+		_, err := os.ReadFile(path)
+		system, _ := errors.AsType[*fs.PathError](err)
+		return system.Err.Error()
+	}
+	tests := []struct {
+		name, value, content string
+		want                 string
+	}{
+		{"another setting after a semicolon", "/x/n.env;GITLAB_TOKEN=" + legacy, "", absent("/x/n.env;GITLAB_TOKEN=" + legacy)},
+		{"another setting after a space", "/x/n.env GITLAB_TOKEN=" + legacy, "", absent("/x/n.env GITLAB_TOKEN=" + legacy)},
+		{"a token", legacy, "", absent(legacy)},
+		{"a routable token", routable, "", absent(routable)},
+		{"a file of that name that does not parse", routable, "A=1\nnot a setting\n", (&EnvFileParseError{Path: NotShown, Line: 2}).Error()},
+		{"a file of that name that does", routable, "A=1\n", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEnvFileKeys(t)
+			resetEnvFileAnnouncement(t)
+			logged := captureLogs(t)
+			useHomeDir(t, t.TempDir())
+			work := t.TempDir()
+			t.Chdir(work)
+			if tt.content != "" {
+				writeEnvFile(t, work, tt.value, tt.content)
+			}
+			t.Setenv(EnvFileVar, tt.value)
+
+			report := LoadEnvFiles()
+
+			if report.ExplicitPath != NotShown {
+				t.Errorf("ExplicitPath = %q, want %q", report.ExplicitPath, NotShown)
+			}
+			reason := ""
+			if report.ExplicitErr != nil {
+				reason = report.ExplicitErr.Error()
+			}
+			if reason != tt.want {
+				t.Errorf("ExplicitErr = %q, want %q", reason, tt.want)
+			}
+			out := logged()
+			if strings.Contains(out, "fake0001") {
+				t.Errorf("the credential was printed: %s", out)
+			}
+			if !strings.Contains(out, EnvFileVar) || !strings.Contains(out, NotShown) {
+				t.Errorf("log = %q, want it to name %s and say its value is left out", out, EnvFileVar)
+			}
+			if !strings.Contains(out, tt.want) {
+				t.Errorf("log = %q, want the reason %q", out, tt.want)
+			}
+		})
+	}
+}
+
+// TestWithoutPath_LeavesTheFileOut verifies that the path of the named file is
+// left out of the system's error always, and out of a parse error unless the
+// report shows it too, and that a file that loaded has no error.
+func TestWithoutPath_LeavesTheFileOut(t *testing.T) {
+	t.Parallel()
+
+	const path = "/srv/mcp.env"
+	tests := []struct {
+		name  string
+		err   error
+		shown bool
+		want  string
+	}{
+		{"the system's error", &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission}, true, fs.ErrPermission.Error()},
+		{"a parse error in a file that is named", &EnvFileParseError{Path: path, Line: 2}, true, (&EnvFileParseError{Path: path, Line: 2}).Error()},
+		{"a parse error in a file that is not", &EnvFileParseError{Path: path, Line: 2}, false, (&EnvFileParseError{Path: NotShown, Line: 2}).Error()},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := withoutPath(tt.err, tt.shown); got == nil || got.Error() != tt.want {
+				t.Errorf("withoutPath() = %v, want %q", got, tt.want)
+			}
+		})
+	}
+	if got := withoutPath(nil, true); got != nil {
+		t.Errorf("withoutPath(nil) = %v, want nil", got)
+	}
+}
+
+// TestSwallowsSetting_JudgesOnlyWhatThisServerReads verifies which values are
+// taken for a setting that swallowed another. A value a legitimate file holds
+// must not be, since the whole file is refused for one.
+func TestSwallowsSetting_JudgesOnlyWhatThisServerReads(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, key, value string
+		want             bool
+	}{
+		{"a setting on a later line", "GITLAB_URL", "https://x\nGITLAB_TOKEN=t", true},
+		{"an exported, indented one", "OTEL_SERVICE_NAME", "x\n  export TOKEN = t", true},
+		{"one of ours on the same line", "GITLAB_MCP_TIER", "free OTEL_SERVICE_NAME=x", true},
+		{"one after a semicolon", "GITLAB_MCP_TIER", "free;GITLAB_TOKEN=t", true},
+		{"one after a comma", "GITLAB_URL", "https://x,GITLAB_TOKEN=t", true},
+		{"one with nothing before it", "GITLAB_URL", "https://x/GITLAB_TOKEN=t", true},
+		{"one written with a colon", "GITLAB_MCP_TIER", "free GITLAB_TOKEN: t", true},
+		{"one without its equals sign", "GITLAB_MCP_TIER", "free\nGITLAB_TOKEN t", true},
+		{"one in lower case", "GITLAB_MCP_TIER", "free;gitlab_mcp_tool_surface=meta", true},
+		{"one only spelled as ours", "GITLAB_MCP_TIER", "free;GITLAB_TOKN=t", true},
+		{"one of another program on a later line, in lower case", "GITLAB_MCP_TIER", "free\nsecret: t", true},
+		{"one in a list of pairs", "OTEL_RESOURCE_ATTRIBUTES", "team=a,GITLAB_TOKEN=t", true},
+		{"one after headers", "OTEL_EXPORTER_OTLP_HEADERS", "a=b;GITLAB_TOKEN: t", true},
+		{"a plain value", "GITLAB_URL", "https://gitlab.example.com/?A=1", false},
+		{"headers, which are name=value pairs", "OTEL_EXPORTER_OTLP_HEADERS", "authorization=Bearer x, tenant=y", false},
+		{"pairs named after the instance", "OTEL_RESOURCE_ATTRIBUTES", "gitlab_url=https://x,GITLAB_PROJECT=y,\nteam=z", false},
+		{"a list on several lines", "GITLAB_MCP_EXCLUDE_TOOLS", "issue.list,\nissue.get", false},
+		{"a list of tool names", "GITLAB_MCP_EXCLUDE_TOOLS", "gitlab_issue_list , gitlab_runner, gitlab_server", false},
+		{"a list of addresses on several lines", "GITLAB_MCP_TRUSTED_ORIGINS", "https://a.example.com,\nhttps://b.example.com", false},
+		{"a list of directories named after GitLab", "GITLAB_MCP_ALLOWED_UPLOAD_DIRS", "/srv/gitlab_data:/srv/GITLAB_DATA:/srv/gitlab_mcp_files x", false},
+		{"a list of Windows directories", "GITLAB_MCP_ALLOWED_UPLOAD_DIRS", `C:\GITLAB_DATA one;D:\x`, false},
+		{"a directory with a name after GitLab between spaces", "GITLAB_MCP_ALLOWED_UPLOAD_DIRS", "/srv/My GITLAB_FILES dir", false},
+		{"one after the description rewriting", "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS", "e.g.=for example GITLAB_TOKEN=t", true},
+		{"one of another program after the description rewriting", "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS", "e.g.=for example\nPROXY_PASSWORD=k", true},
+		{"a token in the description rewriting", "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS", "GitLab=glpat-FAKEfakeFAKEfake0001", true},
+		{"pairs of the description rewriting", "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS", `;=\,,MR=merge request,` + "\nsee also:=related:,GITLAB_TOKEN is set=a token is set", false},
+		{"one after a proxy", "HTTPS_PROXY", "http://proxy.example.com:3128;GITLAB_TOKEN=t", true},
+		{"a proxy", "https_proxy", "http://u:p@proxy.example.com:3128", false},
+		{"a variable of another program", "PRIVATE_NOTE", "a\nGITLAB_TOKEN=b", false},
+		{"a key under GitLab's prefix", "GITLAB_DEPLOY_KEY", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaA==\nQUFBQUJCQkI=\n-----END OPENSSH PRIVATE KEY-----", false},
+		{"configuration under GitLab's prefix", "GITLAB_OMNIBUS_CONFIG", "external_url 'https://x'\nregistry_enabled = true", false},
+		{"a note under GitLab's prefix", "GITLAB_NOTE", "rotate GITLAB_TOKEN monthly", false},
+		{"a note under our prefix that is no setting", "GITLAB_MCP_NOTE", "a\nGITLAB_TOKEN=b", false},
+		{"an OpenTelemetry variable this server does not read", "OTEL_NOTE", "a\nGITLAB_TOKEN=b", false},
+		{"a setting whose own value is padded base64 on several lines", "GITLAB_MCP_TELEMETRY_IDENTITY_KEY", "b3BlbnNzaA\nQUFBQUJCQkI=\nQUE==", false},
+		{"one after the token itself", "GITLAB_TOKEN", "t\nGITLAB_URL=https://x", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := swallowsSetting(map[string]string{tt.key: tt.value}); got != tt.want {
+				t.Errorf("swallowsSetting(%s=%q) = %v, want %v", tt.key, tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestFaultyLine_BlamesTheLineTheSettingStartsOn verifies which line is named
+// for the shapes the search treats apart, and that a file whose size makes the
+// search expensive is answered from the line alone or given up on rather than
+// parsed again for every line after the fault, which took 40 seconds.
+func TestFaultyLine_BlamesTheLineTheSettingStartsOn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name, content string
+		want          int
+	}{
+		{"a file that parses", "A=1\nGITLAB_MCP_EXCLUDE_TOOLS=\"a,\nb\"\n", 0},
+		{"a fault after a value on several lines", "A=\"1\n\n2\"\nnot a setting\n", 4},
+		{"a fault with a quote in it", "A=1\ndon't\nB=2\nC='3'\n", 2},
+		{"a quote that never ends, above others", "A=1\nB=\"2\nC='3'\nD=4\n", 2},
+		{"a fault above many lines", "not a setting\n" + strings.Repeat("B=1\n", 16000), 1},
+		{"a quote that never ends, above many others", "A=\"1\n" + strings.Repeat("B='1'\n", 10000), 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := faultyLine(tt.content); got != tt.want {
+				t.Errorf("faultyLine() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestLoadEnvFiles_IgnoredFileWithATokenForAName_NamesOnlySettings verifies
+// that the warning about a working-directory .env leaves out what is not
+// spelled like a setting: in a line that lost its equals sign the parser takes
+// a base64 secret's own padding for one, and the secret for the name.
+func TestLoadEnvFiles_IgnoredFileWithATokenForAName_NamesOnlySettings(t *testing.T) {
+	const secret = "FAKEfakeFAKEfake0001"
+
+	clearEnvFileKeys(t)
+	resetEnvFileAnnouncement(t)
+	logged := captureLogs(t)
+	useHomeDir(t, t.TempDir())
+	work := t.TempDir()
+	t.Chdir(work)
+	writeEnvFile(t, work, ".env", "GITLAB_URL=https://gitlab.example.com", "GITLAB_TOKEN "+secret+"==")
+
+	LoadEnvFiles()
+
+	if out := logged(); strings.Contains(out, secret) || !strings.Contains(out, "GITLAB_URL") || !strings.Contains(out, `"key_count":2`) {
+		t.Errorf("log = %q, want GITLAB_URL named, two keys counted and the secret left out", out)
+	}
 }
 
 // TestLoadEnvFiles_RelativeExplicitEnvFile_IsAnnouncedAsRelative verifies that

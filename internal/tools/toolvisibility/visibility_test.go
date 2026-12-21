@@ -812,13 +812,14 @@ func TestApply_ExcludeTools_AppliesUnderReadOnlyAndSafeMode(t *testing.T) {
 // TestApply_ExcludeTools_PatternsSurviveAsGiven verifies the exclusion list
 // the pass reports is the operator's own list, unsorted and unfiltered, so
 // the startup line can be read back against the configuration that produced
-// it.
+// it. The one entry left out of it is the one no tool is spelled like, which
+// may be a token that ran into the list.
 func TestApply_ExcludeTools_PatternsSurviveAsGiven(t *testing.T) {
 	logged := testutil.CaptureSlog(t)
 	server := newServer()
 	addTool(server, "gitlab_b", false)
 
-	Apply(t.Context(), server, &config.ServerConfig{ExcludeTools: []string{"gitlab_b", "gitlab_a"}}, config.ToolSurfaceIndividual, nil)
+	Apply(t.Context(), server, &config.ServerConfig{ExcludeTools: []string{"gitlab_b", "gitlab_a", "x;GITLAB_TOKEN=glpat-FAKEfakeFAKEfake0001"}}, config.ToolSurfaceIndividual, nil)
 
 	var line struct {
 		Patterns []string `json:"patterns"`
@@ -826,7 +827,7 @@ func TestApply_ExcludeTools_PatternsSurviveAsGiven(t *testing.T) {
 	if err := json.Unmarshal([]byte(strings.TrimSpace(logged.String())), &line); err != nil {
 		t.Fatalf("log line %q is not one JSON record: %v", logged.String(), err)
 	}
-	if !slices.Equal(line.Patterns, []string{"gitlab_b", "gitlab_a"}) {
+	if !slices.Equal(line.Patterns, []string{"gitlab_b", "gitlab_a", config.NotShown}) {
 		t.Errorf("patterns = %v, want the operator's list as given", line.Patterns)
 	}
 }

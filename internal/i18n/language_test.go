@@ -68,14 +68,14 @@ func TestParse_AcceptedValues_ReduceToTheirLanguage(t *testing.T) {
 	}
 }
 
-// TestParse_RefusedValues_NameTheLanguagesAndTheValue pins the refusal. A
+// TestParse_RefusedValues_NameTheLanguagesAndNotTheValue pins the refusal. A
 // language the server does not ship is refused rather than served in English,
 // because an operator who wrote fr asked for something this deployment will
 // not do, and a start under another language would hide that. A value that is
 // not a language tag at all (a name, the POSIX locale form, a broken subtag)
 // is refused the same way, and the message names every language the server
-// accepts and the value as written.
-func TestParse_RefusedValues_NameTheLanguagesAndTheValue(t *testing.T) {
+// accepts and leaves the value out, which may be a credential.
+func TestParse_RefusedValues_NameTheLanguagesAndNotTheValue(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		value string
@@ -106,8 +106,7 @@ func TestParse_RefusedValues_NameTheLanguagesAndTheValue(t *testing.T) {
 			if got != "" {
 				t.Errorf("Parse(%q) returned %q beside its refusal, want nothing", tc.value, got)
 			}
-			want := `expected one of en, es, got "` + tc.value + `"`
-			if err.Error() != want {
+			if want := "expected one of en, es"; err.Error() != want {
 				t.Errorf("Parse(%q) error = %q, want %q", tc.value, err, want)
 			}
 		})
@@ -124,7 +123,7 @@ func TestParse_TheRefusalListsEverySupportedLanguage(t *testing.T) {
 	if err == nil {
 		t.Fatal(`Parse("fr") = nil error, want a refusal`)
 	}
-	if want := `expected one of en, es, xx, yy, got "fr"`; err.Error() != want {
+	if want := "expected one of en, es, xx, yy"; err.Error() != want {
 		t.Errorf("error = %q, want %q", err, want)
 	}
 	if got, parseErr := Parse("XX-gb"); parseErr != nil || got != "xx" {

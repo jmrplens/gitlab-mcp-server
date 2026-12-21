@@ -169,6 +169,123 @@ func TestFromEnv_EnvironmentValues_ParsesOrFails(t *testing.T) {
 	})
 }
 
+// TestParseSubstitutions_HoldingAnotherSetting_IsRefusedWithoutBeingQuoted
+// verifies that a refused pair that ran into the setting after it, or that is
+// a token rather than a pair, does not reach the startup error.
+func TestParseSubstitutions_HoldingAnotherSetting_IsRefusedWithoutBeingQuoted(t *testing.T) {
+	const token = "glpat-FAKEfakeFAKEfake0001"
+
+	tests := []struct{ name, value string }{
+		{"no separator", "delete GITLAB_TOKEN: " + token},
+		{"a token", token},
+		{"an unknown escape in the old text", `a\q GITLAB_TOKEN ` + token + "=b"},
+		{"an unknown escape in the new text", `a=\q GITLAB_TOKEN=` + token},
+		{"an empty old text", "=x GITLAB_TOKEN=" + token},
+		{"a half past the limit", "GITLAB_TOKEN=" + token + strings.Repeat("x", gatewaycompat.MaxSubstitutionBytes)},
+		{"a key past the limit", "MIGHAgEAMBMGByqG" + token + strings.Repeat("x", gatewaycompat.MaxSubstitutionBytes) + "="},
+		{"a token cut short by the limit", "a=b," + strings.Repeat("x", 16) + token[:len(token)-3] + strings.Repeat("/", gatewaycompat.MaxSubstitutionBytes) + "="},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := gatewaycompat.ParseSubstitutions(tt.value)
+			if err == nil {
+				t.Fatal("ParseSubstitutions() accepted the value")
+			}
+			if strings.Contains(err.Error(), "FAKEfake") {
+				t.Errorf("ParseSubstitutions() error quotes the token: %v", err)
+			}
+			if !strings.HasPrefix(err.Error(), "substitution ") {
+				t.Errorf("ParseSubstitutions() error does not say which pair it refuses: %v", err)
+			}
+		})
+	}
+}
+
+// TestParseSubstitutions_HoldingACredential_IsRefused verifies that a pair
+// which parses, and would publish a credential in the descriptions, is refused
+// by its position: the server card carries them to anyone who asks.
+func TestParseSubstitutions_HoldingACredential_IsRefused(t *testing.T) {
+	const key = "FAKEfakeFAKEfake0001"
+
+	for _, tt := range []struct{ name, value, pair string }{
+		{"a token", "GitLab=glpat-" + key, "substitution 1 "},
+		{"a token in the second pair", `;=\,,GitLab=glpat-` + key, "substitution 2 "},
+		{"a token in the old text", "glpat-" + key + "=x", "substitution 1 "},
+		{"a token whose prefix is escaped", `GitLab=GITLAB_TOKEN\=` + key, "substitution 1 "},
+		{"another setting after a space", "e.g.=for example GITLAB_TOKEN=" + key, "substitution 1 "},
+		{"another program's setting after a semicolon", "e.g.=for example;PROXY_PASSWORD=" + key, "substitution 1 "},
+		{"another program's setting after a comma", "e.g.=for example,PROXY_PASSWORD=" + key, "substitution 2 "},
+		{"another setting on a later line", "e.g.=for example\nCI_JOB_TOKEN=" + key, "substitution 1 "},
+		{"a secret in lower case", "e.g.=for example;db_password=" + key, "substitution 1 "},
+		{"a login", "e.g.=https://user:" + key + "@host.example.test", "substitution 1 "},
+		{"a login whose key holds a slash", "e.g.=https://user/" + key + "@host.example.test", "substitution 1 "},
+		{"a private key", "e.g.=-----BEGIN PRIVATE KEY-----" + key, "substitution 1 "},
+		{"a secret after a colon", "e.g.=for example password: " + key, "substitution 1 "},
+		{"a secret after the sign of an assignment", `e.g.=for example password :\= ` + key, "substitution 1 "},
+		{"a secret after an assignment nobody escaped", "e.g.=for example password := " + key, "substitution 1 "},
+		{"a secret after two colons", "e.g.=for example password:: " + key, "substitution 1 "},
+		{"a secret whose name is between underscores", "e.g.=for example _password_: " + key, "substitution 1 "},
+		{"a pair whose name is between underscores", "_password_=" + key, "substitution 1 "},
+		{"an authorization header", "e.g.=for example Authorization: Bearer " + key, "substitution 1 "},
+		{"a secret key after a colon", "GitLab=secret_key: " + key, "substitution 1 "},
+		{"a secret key after an equals sign", `GitLab=aws_secret_access_key\=` + key, "substitution 1 "},
+		{"an access token's parameter", `e.g.=for example access_token\=` + key, "substitution 1 "},
+		{"a pair that is a secret with its value", "token=" + key, "substitution 1 "},
+		{"a secret with its value after a comma", "e.g.=for example,access_token=" + key, "substitution 2 "},
+		{"a secret with its value and spaces", "password = " + key, "substitution 1 "},
+		{"a label and the key it is replaced with", `API key: ="` + key, "substitution 1 "},
+		{"a header and the key it is replaced with", "Authorization=Bearer " + key, "substitution 1 "},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			subs, err := gatewaycompat.ParseSubstitutions(tt.value)
+			if err == nil {
+				t.Fatalf("ParseSubstitutions() accepted %v", subs)
+			}
+			if !strings.HasPrefix(err.Error(), tt.pair) || !strings.Contains(err.Error(), "holds a credential") {
+				t.Errorf("ParseSubstitutions() error does not say what is wrong with %s: %v", tt.pair, err)
+			}
+			if strings.Contains(err.Error(), key) {
+				t.Errorf("ParseSubstitutions() error quotes the credential: %v", err)
+			}
+		})
+	}
+}
+
+// TestParseSubstitutions_NamingASetting_IsTaken verifies that a rewrite of the
+// words the descriptions use for credentials is not taken for one.
+func TestParseSubstitutions_NamingASetting_IsTaken(t *testing.T) {
+	for _, value := range []string{
+		"token=credential",
+		"password=passphrase",
+		"JSON=json",
+		"MR=merge request",
+		"GITLAB_TOKEN is set=a token is set",
+		"GITLAB_TOKEN=",
+		`e.g.=for example\, https://docs.example.test/a`,
+		`GITLAB_MCP_TOOL_SURFACE\=individual=the individual surface`,
+		"cursor=the token: the one you created",
+		"key=private key: PEM-encoded",
+		"cursor=_token_: the one you created",
+		"cursor=token:: the one you created",
+		"_token_=credential",
+		`next page=page_token\=eyJpZCI6IjEwIn0`,
+		"token=PAT",
+		"private_token=a token",
+		"password=secret word",
+		"API key: =key ",
+		"token=page_token: eyJpZCI6IjEwIn0",
+		"page_token=eyJpZCI6IjEwIn0",
+		"token: abcd1234 is set=a token is set",
+	} {
+		t.Run(value, func(t *testing.T) {
+			if _, err := gatewaycompat.ParseSubstitutions(value); err != nil {
+				t.Errorf("ParseSubstitutions(%q) = %v, want it taken", value, err)
+			}
+		})
+	}
+}
+
 // TestParseSubstitutions_ExceedsBounds_ReturnsError verifies that the knob is
 // bounded rather than unlimited: a rule list long enough to be a program, or a
 // half long enough to be a paragraph, is refused at startup with an error

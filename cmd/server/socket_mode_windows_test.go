@@ -13,15 +13,16 @@ import (
 	"testing"
 )
 
-// TestBindUnixSocket_AListenThatFails_IsReportedWithThePath covers the refusal
+// TestBindUnixSocket_AListenThatFails_IsReportedWithTheFlag covers the refusal
 // the Windows half returns itself: a path whose directory does not exist is
-// one Winsock cannot create a socket file at, and the error names the path the
-// operator gave rather than surfacing the bind's own message alone.
+// one Winsock cannot create a socket file at, and the error names the flag the
+// operator gave rather than surfacing the bind's own message, which quotes the
+// path.
 //
 // listenUnix checks the directory before it gets here, so this is the half's
 // own answer, driven directly: it is what stands between a bind the kernel
 // refused and a server reported as listening.
-func TestBindUnixSocket_AListenThatFails_IsReportedWithThePath(t *testing.T) {
+func TestBindUnixSocket_AListenThatFails_IsReportedWithTheFlag(t *testing.T) {
 	t.Parallel()
 
 	path := filepath.Join(t.TempDir(), "absent", "mcp.sock")
@@ -30,8 +31,8 @@ func TestBindUnixSocket_AListenThatFails_IsReportedWithThePath(t *testing.T) {
 		_ = listener.Close()
 		t.Fatalf("bindUnixSocket(%q) listened under a directory that does not exist", path)
 	}
-	if !strings.Contains(err.Error(), "listening on unix socket") || !strings.Contains(err.Error(), "mcp.sock") {
-		t.Errorf("error = %q, want it to say the listen failed and name the path", err)
+	if !strings.Contains(err.Error(), "listening on the unix socket --http-addr names") || strings.Contains(err.Error(), "mcp.sock") {
+		t.Errorf("error = %q, want it to say the listen failed and name the flag, not its path", err)
 	}
 }
 

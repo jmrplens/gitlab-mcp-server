@@ -186,11 +186,11 @@ func TestTelemetry_AnUnusableIdentitySetting_RefusesToStart(t *testing.T) {
 	for _, tc := range []struct{ name, variable, value, says string }{
 		{
 			name: "a policy it does not know", variable: "GITLAB_MCP_TELEMETRY_IDENTITY", value: "pseudonimous",
-			says: `GITLAB_MCP_TELEMETRY_IDENTITY: unknown identity policy "pseudonimous"`,
+			says: "GITLAB_MCP_TELEMETRY_IDENTITY: unknown identity policy " + valueNotShown,
 		},
 		{
 			name: "a rotation that is not a duration", variable: "GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION", value: "24",
-			says: `GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION: time: missing unit in duration "24"`,
+			says: "GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION: invalid duration " + valueNotShown,
 		},
 		{
 			name: "a rotation past thirty days", variable: "GITLAB_MCP_TELEMETRY_IDENTITY_ROTATION", value: "721h",

@@ -251,7 +251,10 @@ func TestParseIdentityPolicy_RefusesAnUnknownValueByName(t *testing.T) {
 	if err == nil {
 		t.Fatal("a misspelled policy was accepted")
 	}
-	for _, want := range []string{"pseudonimous", string(IdentityNone), string(IdentityPseudonymous), string(IdentityFull)} {
+	if strings.Contains(err.Error(), "pseudonimous") {
+		t.Errorf("the error quotes the value: %v", err)
+	}
+	for _, want := range []string{string(IdentityNone), string(IdentityPseudonymous), string(IdentityFull)} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("the error does not mention %q: %v", want, err)

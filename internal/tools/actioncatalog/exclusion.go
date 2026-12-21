@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // FilterExcludedToolNames returns a cloned catalog without the tools and
@@ -86,7 +88,7 @@ func (c *Catalog) FilterExcludedTools(excludeTools []string) *Catalog {
 	if len(unmatched) > 0 {
 		slog.Warn(
 			"exclude-tools entries matched no catalog group, individual tool name or action ID",
-			"entries", strings.Join(unmatched, ", "),
+			"entries", strings.Join(config.LoggedNames(unmatched), ", "),
 		)
 	}
 	return filtered

@@ -91,7 +91,7 @@ func telemetryIdentityRotation() (time.Duration, error) {
 	}
 	rotation, err := time.ParseDuration(value)
 	if err != nil {
-		return 0, fmt.Errorf("%s: %w", source, err)
+		return 0, fmt.Errorf("%s: %w", source, config.RefusedDuration())
 	}
 	return rotation, nil
 }

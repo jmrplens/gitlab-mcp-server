@@ -27,7 +27,7 @@ import (
 
 // languageRefusal is what the server refuses a language without a catalog
 // with, spelled here because this module cannot import internal/config.
-const languageRefusal = `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`
+const languageRefusal = "invalid GITLAB_MCP_LANGUAGE value " + valueNotShown + ": expected one of en, es"
 
 // listedTools starts a session under env and args, has it serve one tool call
 // that reaches GitLab, and returns the tools/list response as it crossed the

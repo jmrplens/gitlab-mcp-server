@@ -315,7 +315,7 @@ func TestHTTPOnlyFlags_WithholdingFlagOnStdio_RefusesToStart(t *testing.T) {
 		},
 		{
 			name: "exclude-tools", args: []string{"--exclude-tools", "project.delete"},
-			wantFlag: "--exclude-tools", wantSet: "GITLAB_MCP_EXCLUDE_TOOLS=project.delete",
+			wantFlag: "--exclude-tools", wantSet: "GITLAB_MCP_EXCLUDE_TOOLS, to the list the flag was given",
 		},
 	}
 	for _, tc := range cases {

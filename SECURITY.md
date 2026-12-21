@@ -32,7 +32,7 @@ English (preferred) or Spanish.
 
 These targets are best-effort for a maintainer-driven open-source project. We will keep you informed of progress and any expected delay.
 
-Four advisories have been published so far:
+Six advisories have been published so far:
 
 - [GHSA-fcj2-hj27-hj26](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-fcj2-hj27-hj26),
   rated High, was a server-side request forgery in legacy HTTP mode: with no
@@ -70,6 +70,28 @@ Four advisories have been published so far:
   found it in the project's own review of the upload descriptor fix and opened
   its advisory on 9 December 2026. It was fixed in 3.9.0, released on
   13 December 2026, and its advisory was published the same day.
+- [GHSA-r6p4-fh45-v7q9](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-r6p4-fh45-v7q9),
+  rated High, was the value of some of the server's own settings given to
+  callers of the HTTP transport without a valid credential, so a credential
+  written in one of them could be read by anyone who reached the server: in
+  the documents served without authentication, `--public-url`, the
+  replacement texts of `--description-substitutions` and, in `oauth` mode,
+  `--gitlab-url` and the `--resource-*` URLs; and in `legacy` mode, in the
+  error of a failed call, the path of `--gitlab-url`, the host of the
+  outbound proxy and a private key pasted in `SSL_CERT_FILE` or
+  `SSL_CERT_DIR`. It affects releases up to 3.9.0 with a credential in one
+  of those settings. The maintainer found it and opened its advisory on
+  19 December 2026. It was fixed in 3.10.0, released on 21 December 2026,
+  and its advisory was published the same day.
+- [GHSA-95mg-9364-hg47](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-95mg-9364-hg47),
+  rated Medium, was the value of a setting printed as it was written when the
+  server refused it, warned about it or announced the address it connects
+  to, so a credential inside it, put there by a mistake in a configuration
+  file or written into a URL, reached stderr, which MCP clients keep in log
+  files, the output of `--check` or the error of a tool call. It affects
+  every release up to 3.9.0. The maintainer found it and opened its advisory
+  on 19 December 2026. It was fixed in 3.10.0, released on 21 December 2026,
+  and its advisory was published the same day.
 
 ## Threat model
 
@@ -246,7 +268,38 @@ The remainder of this document describes how the server handles security-sensiti
 ### Token Handling
 
 - The GitLab Personal Access Token is provided via `GITLAB_TOKEN` environment variable (stdio mode) or per-request HTTP header (HTTP mode).
-- Tokens are never logged, displayed in tool output, or included in error messages.
+- The token in `GITLAB_TOKEN`, and the tokens callers of the HTTP transport
+  send in request headers, are never logged, displayed in tool output, or
+  included in error messages. An error or a warning about a setting names the
+  setting and the reason and leaves its value out, so a token written into
+  the wrong setting is not printed either, and a file that does not parse is
+  reported by its path and line; the login of a `GITLAB_URL` is not part of
+  the address the server logs, and `/debug/pprof/cmdline` answers only the
+  name of the program (from 3.10.0). What a value was read as is still shown:
+  a key with no recognizable form written as the host or the path of
+  `GITLAB_URL` or `--gitlab-url`, of a proxy or of an OTLP endpoint is taken
+  for an address and appears in the log and in network errors, the ones a
+  tool call returns included. Go prints a `GOMEMLIMIT` or `GODEBUG` it cannot
+  read before any code of the server runs, `--tool-search` answers with the
+  text it was asked for, and the command line of the process is readable by
+  other users of the machine.
+  [GHSA-95mg-9364-hg47](https://github.com/jmrplens/gitlab-mcp-server/security/advisories/GHSA-95mg-9364-hg47)
+  lists every case that stays open. Write the token in `GITLAB_TOKEN` alone
+  and no credential in any URL.
+- **HTTP mode refuses to publish a credential it recognizes.** The server
+  cards, the RFC 9728 metadata and the challenge of a `401` are answered
+  without authentication, so the server refuses to start when `--public-url`,
+  `--gitlab-url` or a `--resource-*` URL holds a login, a GitLab token with a
+  recognizable prefix, a misplaced `@` or a second setting after the
+  address, or when a query parameter of `--public-url` or of a `--resource-*`
+  URL, or the fragment of the latter, gives a value to a name that ends like
+  that of a secret or to the signature of a link; and it refuses a
+  `--description-substitutions` pair that holds a GitLab token, a login in a
+  URL, a private key or another setting with its value that it knows by its
+  name (from 3.10.0). A key with no recognizable form in the host or the path
+  of one of those URLs, under another kind of name in a query, or on its own
+  in a substitution is taken for what belongs there and published: do not
+  write one there.
 - In HTTP mode, each client authenticates via `PRIVATE-TOKEN` or `Authorization: Bearer` header — tokens are isolated per session.
 - **A credential does not leave the instance it was issued for.** A redirect that
   crosses hosts, or downgrades https to http, loses `PRIVATE-TOKEN`,
@@ -417,6 +470,11 @@ from a model that may have read attacker-influenced content.
 - Error messages never expose internal server details or stack traces.
 - API errors from GitLab are wrapped with context but sensitive headers are stripped.
 - Authentication failures return generic messages without revealing credential details.
+- A proxy in `HTTPS_PROXY` or `HTTP_PROXY` whose host holds a token or a
+  second setting, or whose login has a `/`, `?` or `#` that is not
+  percent-encoded, and a private key in `SSL_CERT_FILE` or `SSL_CERT_DIR`
+  where a path belongs, are not used, and a warning names the variable, so
+  the error of a call that fails no longer carries them (from 3.10.0).
 
 ### Dependencies
 

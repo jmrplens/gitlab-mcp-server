@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncompat"
@@ -273,7 +274,7 @@ func filterToolSpecs(specs []actioncatalog.SurfaceToolSpec, opts CatalogOptions)
 		return nil, fmt.Errorf("resolve excluded surface tools: %w", err)
 	}
 	if len(excluded) > 0 {
-		slog.Info("excluded standalone actions by configuration", "excluded", len(excluded), "patterns", opts.ExcludeToolNames)
+		slog.Info("excluded standalone actions by configuration", "excluded", len(excluded), "patterns", config.LoggedNames(opts.ExcludeToolNames))
 	}
 	out := make([]actioncatalog.SurfaceToolSpec, 0, len(specs))
 	for _, spec := range specs {

@@ -95,8 +95,8 @@ func TestGateway_AMalformedSubstitutionStopsStartup(t *testing.T) {
 			if !strings.Contains(out, "GITLAB_MCP_DESCRIPTION_SUBSTITUTIONS") {
 				t.Errorf("the refusal must name the setting it refused; output:\n%s", out)
 			}
-			if !strings.Contains(out, value) {
-				t.Errorf("the refusal must quote the value it could not parse; output:\n%s", out)
+			if !strings.Contains(out, "substitution 1 ") || strings.Contains(out, value) {
+				t.Errorf("the refusal must say which pair it could not parse and not quote it; output:\n%s", out)
 			}
 		})
 	}

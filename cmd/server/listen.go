@@ -74,7 +74,7 @@ func listenHTTP(ctx context.Context, addr string, socketMode os.FileMode) (net.L
 			// failure: bare, the commonest one reads "address already in use"
 			// without saying which address, and the operator has to go back to
 			// the command line to find out what they asked for.
-			return nil, fmt.Errorf("--http-addr %q: binding the TCP listener: %w", addr, err)
+			return nil, fmt.Errorf("--http-addr %s: binding the TCP listener: %w", shownListenAddr(addr), config.CauseOf(err))
 		}
 		// The address that was bound, not the one that was asked for. They
 		// differ whenever the port is 0, which is how a deployment asks the
@@ -95,7 +95,7 @@ func listenUnix(ctx context.Context, path string, socketMode os.FileMode) (net.L
 	// filepath.Dir never answers an empty string (a bare name is in "."), so
 	// every path has a directory to check.
 	if _, err := os.Stat(filepath.Dir(path)); err != nil {
-		return nil, fmt.Errorf("--http-addr %q: its directory is not usable: %w", path, err)
+		return nil, fmt.Errorf("the directory of the socket --http-addr names is not usable: %w", config.CauseOf(err))
 	}
 	if socketMode == 0 {
 		socketMode = config.DefaultSocketMode
@@ -111,7 +111,7 @@ func listenUnix(ctx context.Context, path string, socketMode os.FileMode) (net.L
 	if err != nil {
 		return nil, err
 	}
-	slog.InfoContext(ctx, "listening on unix socket", "path", path, "mode", fmt.Sprintf("%#o", socketMode))
+	slog.InfoContext(ctx, "listening on unix socket", "setting", "--http-addr", "mode", fmt.Sprintf("%#o", socketMode))
 	return listener, nil
 }
 
@@ -128,15 +128,15 @@ func clearStaleSocket(ctx context.Context, path string) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("--http-addr %q: %w", path, err)
+		return fmt.Errorf("the socket --http-addr names could not be looked up: %w", config.CauseOf(err))
 	}
 	if info.Mode()&fs.ModeSocket == 0 {
-		return fmt.Errorf("--http-addr %q exists and is not a socket; refusing to replace it", path)
+		return errors.New("what --http-addr names exists and is not a socket; refusing to replace it")
 	}
 	conn, dialErr := (&net.Dialer{Timeout: staleSocketDialTimeout}).DialContext(ctx, "unix", path)
 	if dialErr == nil {
 		_ = conn.Close()
-		return fmt.Errorf("--http-addr %q is already served by another process", path)
+		return errors.New("the socket --http-addr names is already served by another process")
 	}
 	// Only ONE failure proves the socket is dead: the kernel answering that
 	// nothing is listening. Anything else, a permission denial, a timeout, a
@@ -154,14 +154,14 @@ func clearStaleSocket(ctx context.Context, path string) error {
 	// on Linux.
 	if !isConnRefused(dialErr) {
 		return fmt.Errorf(
-			"--http-addr %q exists and could not be probed; refusing to replace it. Remove it by hand if you are sure no server is running: %w",
-			path, dialErr,
+			"the socket --http-addr names exists and could not be probed; refusing to replace it. Remove it by hand if you are sure no server is running: %w",
+			config.CauseOf(dialErr),
 		)
 	}
 	if removeErr := removeStaleSocket(path); removeErr != nil {
-		return fmt.Errorf("removing stale socket %q: %w", path, removeErr)
+		return fmt.Errorf("removing the stale socket --http-addr names: %w", config.CauseOf(removeErr))
 	}
-	slog.WarnContext(ctx, "removed a stale unix socket left by an earlier run", "path", path)
+	slog.WarnContext(ctx, "removed a stale unix socket left by an earlier run", "setting", "--http-addr")
 	return nil
 }
 
@@ -225,10 +225,10 @@ func parseSocketMode(hcfg *httpConfig) error {
 	}
 	mode, err := strconv.ParseUint(strings.TrimPrefix(hcfg.socketMode, "0o"), 8, 32)
 	if err != nil {
-		return fmt.Errorf("invalid --http-socket-mode %q: expected an octal mode such as 0660", hcfg.socketMode)
+		return fmt.Errorf("invalid --http-socket-mode %s: expected an octal mode such as 0660", config.NotShown)
 	}
 	if mode == 0 || mode > 0o777 {
-		return fmt.Errorf("invalid --http-socket-mode %q: expected a permission mode between 0001 and 0777", hcfg.socketMode)
+		return fmt.Errorf("invalid --http-socket-mode %#o: expected a permission mode between 0001 and 0777", mode)
 	}
 	hcfg.socketModeParsed = os.FileMode(mode)
 	return nil
@@ -238,7 +238,7 @@ func parseSocketMode(hcfg *httpConfig) error {
 //
 // Both files or neither: a cert without its key is a deployment that thinks
 // it is encrypting and is not. Loading the pair here turns a typo into a
-// startup error naming the file, instead of a TLS handshake failure on the
+// startup error naming the flags, instead of a TLS handshake failure on the
 // first request that nobody sees until a client reports it.
 //
 // Written as a chain of returns rather than a tagless switch, whose case
@@ -254,9 +254,16 @@ func validateTLSFiles(cfg *config.Config) error {
 		return errors.New("--tls-cert requires --tls-key")
 	}
 	if _, err := loadTLSKeyPair(cfg.TLSCertFile, cfg.TLSKeyFile); err != nil {
-		return fmt.Errorf("loading the TLS certificate and key: %w", err)
+		return tlsPairError(err)
 	}
 	return nil
+}
+
+// tlsPairError reports a certificate pair that did not load, by the flags that
+// name it: the error of the file system quotes the path, and the key itself is
+// what ends up in the flag that takes the name of its file.
+func tlsPairError(err error) error {
+	return fmt.Errorf("loading the TLS certificate and key --tls-cert and --tls-key name %s: %w", config.NotShown, config.CauseOf(err))
 }
 
 // plaintextHTTP is what the operator said about a TCP listener off loopback
@@ -365,16 +372,16 @@ func checkPlaintextListener(ctx context.Context, addr, tlsCert string, setting p
 	case plaintextHTTPRefused:
 		return fmt.Errorf(
 			"--allow-plaintext-http=false, or GITLAB_MCP_ALLOW_PLAINTEXT_HTTP=false, refuses a listener that serves plain HTTP "+
-				"on an address other machines can reach, and --http-addr %q is one: every request's GitLab token and every "+
+				"on an address other machines can reach, and --http-addr %s is one: every request's GitLab token and every "+
 				"answer would cross the network in the clear. Serve TLS on the listener with --tls-cert and --tls-key, or bind "+
 				"a loopback address or a unix socket for a proxy on this machine; where something in front of the listener "+
 				"encrypts the hop, set --allow-plaintext-http or GITLAB_MCP_ALLOW_PLAINTEXT_HTTP=true instead",
-			addr,
+			shownListenAddr(addr),
 		)
 	case plaintextHTTPAllowed:
-		slog.InfoContext(ctx, plaintextListenerAllowed, "addr", addr)
+		slog.InfoContext(ctx, plaintextListenerAllowed, "addr", shownListenAddr(addr))
 	default:
-		slog.WarnContext(ctx, plaintextListenerWarning, "addr", addr)
+		slog.WarnContext(ctx, plaintextListenerWarning, "addr", shownListenAddr(addr))
 	}
 	return nil
 }

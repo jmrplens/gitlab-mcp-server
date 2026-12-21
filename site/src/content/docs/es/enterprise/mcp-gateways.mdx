@@ -42,7 +42,10 @@ gitlab-mcp-server --http --gitlab-url=https://gitlab.example.com \
 Cubre descripciones y títulos en herramientas, prompts, recursos y plantillas de
 recurso, y nunca toca nombres, URI, `pattern`, `const`, valores de enumeración
 ni cargas de llamadas a herramientas. Un valor mal formado impide el arranque en
-lugar de servir a la pasarela el catálogo sin reescribir que ya rechazó.
+lugar de servir a la pasarela el catálogo sin reescribir que ya rechazó. El texto
+que sustituye es público: la server card lleva las descripciones listadas y se
+responde sin autenticación, así que no escribas ahí nada que un desconocido no
+deba leer.
 
 Comprueba una configuración contra la auditoría de caracteres antes de
 desplegarla. La auditoría se ejecuta desde una copia de este repositorio, aplica

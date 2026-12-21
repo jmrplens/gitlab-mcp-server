@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // Transport selectors accepted by --transport.
@@ -99,7 +101,7 @@ func resolveTransport(transport string, useHTTP, httpSet bool) (transportDecisio
 		}
 		return d, nil
 	default:
-		return transportDecision{}, fmt.Errorf("--transport %q is not one of %s, %s, %s", transport, transportStdio, transportHTTP, transportAuto)
+		return transportDecision{}, fmt.Errorf("--transport is not one of %s, %s, %s %s", transportStdio, transportHTTP, transportAuto, config.NotShown)
 	}
 }
 

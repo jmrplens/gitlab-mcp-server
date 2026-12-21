@@ -98,7 +98,7 @@ func stdioLimitsFromEnv() stdioLimits {
 	size, err := strconv.Atoi(raw)
 	if err != nil || size <= 0 {
 		slog.Warn("stdio line limit could not be parsed; using the default",
-			"variable", stdioMaxLineBytesEnv, "value", raw, "default", defaultMaxStdioLineBytes)
+			"variable", stdioMaxLineBytesEnv, "value", config.NotShown, "default", defaultMaxStdioLineBytes)
 		return limits
 	}
 	limits.maxLineBytes = size

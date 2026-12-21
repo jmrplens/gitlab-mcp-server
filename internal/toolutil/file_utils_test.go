@@ -396,6 +396,37 @@ func TestAllowedImportArchiveDirs_SkipsInvalidConfiguredDirectory(t *testing.T) 
 	}
 }
 
+// TestAllowedLocalDirs_AnEntryThatIsNoDirectory_IsNamedByItsPlace verifies
+// that an entry the allow-list skips is reported by its place in the setting
+// and its reason, and never by what was written there.
+func TestAllowedLocalDirs_AnEntryThatIsNoDirectory_IsNamedByItsPlace(t *testing.T) {
+	const pasted = "FAKEfakeFAKEfake0001"
+	base := t.TempDir()
+	file := filepath.Join(base, "file-"+pasted)
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list := strings.Join([]string{base, pasted, file}, string(filepath.ListSeparator))
+	t.Setenv(UploadDirAllowlistEnv, list)
+
+	var logged bytes.Buffer
+	original := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(original) })
+
+	allowedLocalDirs(uploadDirAllowlistSetting)
+
+	if want := "env=" + UploadDirAllowlistEnv + " entry=2 "; !strings.Contains(logged.String(), want) {
+		t.Errorf("the warnings do not carry %q:\n%s", want, logged.String())
+	}
+	if want := "entry=3 error=\"not a directory\""; !strings.Contains(logged.String(), want) {
+		t.Errorf("the warnings do not carry %q:\n%s", want, logged.String())
+	}
+	if strings.Contains(logged.String(), pasted) {
+		t.Errorf("a warning quotes the entry:\n%s", logged.String())
+	}
+}
+
 // TestAllowlistSettings_AreTheVariablesTheRefusalsName holds each allow-list's
 // name on the configuration package's list, which is what allowedLocalDirs
 // reads and what its warning names with the prefix, to the full name a

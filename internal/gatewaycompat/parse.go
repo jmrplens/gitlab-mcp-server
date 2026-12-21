@@ -102,30 +102,46 @@ func FromEnv() ([]Substitution, error) {
 // silently absorbed typo here would ship a substitution the operator did not
 // write. An empty old is an error for the same reason: ReplaceAll with an
 // empty pattern inserts new between every pair of characters.
+//
+// A pair that holds a credential, or another setting with its value, is an
+// error as well. The rewritten descriptions are in the server card, which HTTP
+// mode answers to anybody without authentication, and in the listings, so a
+// setting that lost the line end before it would be published. A key alone for
+// the replacement is text like any other, and is not told apart.
 func ParseSubstitutions(value string) ([]Substitution, error) {
 	if value == "" {
 		return nil, nil
 	}
 
 	var subs []Substitution
-	for _, pair := range splitUnescaped(value, ',') {
+	for i, pair := range splitUnescaped(value, ',') {
+		// Named by its position: a refused pair is free text or whatever was
+		// pasted in its place, and no part of it is quoted.
+		position := i + 1
 		halves := splitPairUnescaped(pair, '=')
 		if len(halves) != 2 {
-			return nil, fmt.Errorf("substitution %q has no unescaped %q separator", pair, "=")
+			return nil, fmt.Errorf("substitution %d has no unescaped %q separator %s", position, "=", config.NotShown)
 		}
 		oldText, err := unescape(halves[0])
 		if err != nil {
-			return nil, fmt.Errorf("substitution %q: %w", pair, err)
+			return nil, fmt.Errorf("substitution %d: %w", position, err)
 		}
 		newText, err := unescape(halves[1])
 		if err != nil {
-			return nil, fmt.Errorf("substitution %q: %w", pair, err)
+			return nil, fmt.Errorf("substitution %d: %w", position, err)
 		}
 		if oldText == "" {
-			return nil, fmt.Errorf("substitution %q replaces the empty string", pair)
+			return nil, fmt.Errorf("substitution %d replaces the empty string", position)
 		}
 		if len(oldText) > MaxSubstitutionBytes || len(newText) > MaxSubstitutionBytes {
-			return nil, fmt.Errorf("substitution %.40q exceeds %d bytes per half", pair, MaxSubstitutionBytes)
+			return nil, fmt.Errorf("substitution %d exceeds %d bytes per half", position, MaxSubstitutionBytes)
+		}
+		// Asked of the pair as it was written too: in old=new, a setting that
+		// ran into the old text has its equals sign where the separator is. One
+		// known only by a word for a secret is refused if a key follows, since
+		// token=credential is a rewrite.
+		if config.AssignsSetting(pair) || config.PublishedTextHoldsCredential(newText) || config.ReplacementIsSecret(oldText, newText) {
+			return nil, fmt.Errorf("substitution %d holds a credential, or a setting with its value, and what replaces a text is served to every client and to anyone who asks for the server card %s", position, config.NotShown)
 		}
 		subs = append(subs, Substitution{Old: oldText, New: newText})
 		if len(subs) > MaxSubstitutions {
@@ -238,7 +254,7 @@ func unescape(value string) (string, error) {
 			case ',', '=', '\\':
 				out.WriteByte(ch)
 			default:
-				return "", fmt.Errorf("unknown escape %q", "\\"+string(ch))
+				return "", errors.New(`unknown escape: a backslash goes before a comma, an equals sign or another backslash`)
 			}
 			escaped = false
 			continue

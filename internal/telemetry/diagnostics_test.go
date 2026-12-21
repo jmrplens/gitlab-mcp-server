@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -411,6 +413,90 @@ func TestNewCredentialRedactor_ThePercentDecodedSpellingIsSubstitutedToo(t *test
 	decoded := "collector rejected header Bearer " + secret
 	if got := redact(decoded); strings.Contains(got, secret) {
 		t.Errorf("the percent-decoded spelling was printed verbatim: %s", got)
+	}
+}
+
+// clearOTelEnv unsets every OTEL_ variable for the test, so that the redactor
+// reads only what the test sets.
+func clearOTelEnv(t *testing.T) {
+	t.Helper()
+	for _, entry := range os.Environ() {
+		if name, _, _ := strings.Cut(entry, "="); strings.HasPrefix(name, "OTEL_") {
+			t.Setenv(name, "")
+		}
+	}
+}
+
+// TestNewCredentialRedactor_WhatAnyVariableHoldsIsSubstituted verifies that a
+// message quoting any OTEL_ variable loses what may be a credential in it, in
+// the form the library puts it, and that the collector of a failed export is
+// still named.
+func TestNewCredentialRedactor_WhatAnyVariableHoldsIsSubstituted(t *testing.T) {
+	const (
+		endpoint = "OTEL_EXPORTER_OTLP_ENDPOINT"
+		secret   = "MIGHAgEAMBMGByqGSM49/AQQgFAKE0001"
+	)
+	tests := []struct{ name, variable, value, says, want string }{
+		{
+			"a key pasted for its file", "OTEL_EXPORTER_OTLP_CLIENT_KEY", secret,
+			"open " + secret + ": file name too long", "open [redacted]: file name too long",
+		},
+		{
+			"one line of a key", "OTEL_EXPORTER_OTLP_CLIENT_KEY", "-----BEGIN PRIVATE KEY-----\n" + secret + "\n-----END PRIVATE KEY-----",
+			"unexpected " + secret, "unexpected [redacted]",
+		},
+		{
+			"a login taken for the host", endpoint, "user:" + secret + "@127.0.0.1:4317",
+			"dial tcp: lookup user:" + secret + "@127.0.0.1:4317", "dial tcp: lookup [redacted]",
+		},
+		{
+			"a login with a slash in it", endpoint, "http://user:1234/" + secret + "@127.0.0.1:4317",
+			"http://user:1234/" + secret + "@127.0.0.1:4317/v1/traces refused", "http://[redacted]/[redacted]/v1/traces refused",
+		},
+		{
+			"the password of a login", endpoint, "http://someone:FAKE%2Fkey0001@127.0.0.1:4317",
+			"refused FAKE/key0001 and FAKE%2Fkey0001", "refused [redacted] and [redacted]",
+		},
+		{
+			"the path and the query", endpoint, "http://127.0.0.1:4317/FAKEkey0001/v1?key=FAKEkey0002",
+			"http://127.0.0.1:4317/FAKEkey0001/v1 key FAKEkey0002", "http://127.0.0.1:4317/[redacted]/v1 key [redacted]",
+		},
+		{
+			"an address with no scheme", endpoint, "127.0.0.1:4317",
+			"dial tcp 127.0.0.1:4317: connection refused", "dial tcp 127.0.0.1:4317: connection refused",
+		},
+		{
+			"the protocol", "OTEL_EXPORTER_OTLP_PROTOCOL", ProtocolHTTP,
+			"defaulting to " + ProtocolHTTP, "defaulting to " + ProtocolHTTP,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearOTelEnv(t)
+			t.Setenv(tt.variable, tt.value)
+			if got := newCredentialRedactor()(tt.says); got != tt.want {
+				t.Errorf("redacted %q to %q, want %q", tt.says, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRedactError_KeepsTheErrorItStandsFor verifies that an error of the
+// exporters loses the credential in its text and still answers errors.Is.
+func TestRedactError_KeepsTheErrorItStandsFor(t *testing.T) {
+	const secret = "FAKEfakeFAKEfake0001"
+	clearOTelEnv(t)
+	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "api-key="+secret)
+
+	if err := redactError(nil); err != nil {
+		t.Errorf("redactError(nil) = %v, want nil", err)
+	}
+	err := redactError(fmt.Errorf("exporting with %s: %w", secret, context.DeadlineExceeded))
+	if got, want := err.Error(), "exporting with [redacted]: context deadline exceeded"; got != want {
+		t.Errorf("redactError() = %q, want %q", got, want)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Error("the redacted error no longer answers for the one it stands for")
 	}
 }
 

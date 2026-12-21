@@ -19,17 +19,19 @@ import (
 	"log/slog"
 	"net"
 	"os"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // bindUnixSocket listens on path, warning that the requested mode cannot be
 // enforced on this platform.
 func bindUnixSocket(ctx context.Context, path string, mode os.FileMode) (net.Listener, error) {
 	slog.WarnContext(ctx, "unix socket permission mode is not enforceable on Windows; access follows the directory ACL",
-		"path", path, "requested_mode", mode.Perm().String())
+		"requested_mode", mode.Perm().String())
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
 	if err != nil {
-		return nil, fmt.Errorf("listening on unix socket %q: %w", path, err)
+		return nil, fmt.Errorf("listening on the unix socket --http-addr names: %w", config.CauseOf(err))
 	}
 	return listener, nil
 }

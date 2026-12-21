@@ -115,6 +115,7 @@ func TestLoad_InvalidExplicitGitLabURL(t *testing.T) {
 		{name: "unsupported scheme", value: "ftp://gitlab.example.com", wantErr: "must use http:// or https://"},
 		{name: "missing host", value: "https://", wantErr: "must include a host"},
 		{name: "malformed URL", value: "http://[::1", wantErr: "is not a valid URL"},
+		{name: "malformed URL carrying a login", value: "https://user:FAKEsecret%zz@gitlab.example.com", wantErr: "is not a valid URL"},
 	}
 
 	for _, tt := range tests {
@@ -128,6 +129,9 @@ func TestLoad_InvalidExplicitGitLabURL(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("Load() error = %q, want substring %q", err.Error(), tt.wantErr)
+			}
+			if strings.Contains(err.Error(), "FAKEsecret") || strings.Contains(err.Error(), "%zz") {
+				t.Errorf("Load() error = %q, which quotes the login the URL carries", err.Error())
 			}
 		})
 	}
@@ -296,7 +300,7 @@ func TestEffectiveCapabilitySurface(t *testing.T) {
 
 // TestValidateSurfaces_AcceptEveryCanonicalValue verifies the two validators
 // a configuration passes through accept each surface they document and refuse
-// anything else by name.
+// anything else, naming the setting.
 //
 // Only one arm of each switch was ever taken, so a validator that had lost
 // the individual or the full arm would have refused a documented
@@ -314,8 +318,8 @@ func TestValidateSurfaces_AcceptEveryCanonicalValue(t *testing.T) {
 		if err == nil {
 			t.Fatal("validateToolSurface(alias) = nil, want a refusal: validation runs on the resolved surface, not the operator's spelling")
 		}
-		if !strings.Contains(err.Error(), "individual-tools") {
-			t.Errorf("error %q does not name the value it refused", err)
+		if !strings.Contains(err.Error(), "TOOL_SURFACE") || strings.Contains(err.Error(), "individual-tools") {
+			t.Errorf("error %q, want it to name the setting and not the value it refused", err)
 		}
 	})
 
@@ -331,8 +335,8 @@ func TestValidateSurfaces_AcceptEveryCanonicalValue(t *testing.T) {
 		if err == nil {
 			t.Fatal("validateCapabilitySurface(alias) = nil, want a refusal")
 		}
-		if !strings.Contains(err.Error(), "minimum") {
-			t.Errorf("error %q does not name the value it refused", err)
+		if !strings.Contains(err.Error(), "CAPABILITY_SURFACE") || strings.Contains(err.Error(), "minimum") {
+			t.Errorf("error %q, want it to name the setting and not the value it refused", err)
 		}
 	})
 }
@@ -1080,7 +1084,7 @@ func TestLoad_InvalidUploadMaxFileSize(t *testing.T) {
 // are English, as is a value of any case, padded or carrying a region, and es
 // is Spanish the same way (ES, es-ES, es-419). A language the server has no
 // catalog for refuses, naming the variable an operator exports, the languages
-// it accepts and the value as written.
+// it accepts and not the value.
 func TestLanguageFromEnv_ReadsTheSettingUnderItsPrefixedName(t *testing.T) {
 	for _, tc := range []struct {
 		name, value string
@@ -1097,9 +1101,9 @@ func TestLanguageFromEnv_ReadsTheSettingUnderItsPrefixedName(t *testing.T) {
 		{name: "spanish in upper case", value: "ES", want: i18n.Spanish},
 		{name: "spanish of spain", value: "es-ES", want: i18n.Spanish},
 		{name: "latin american spanish, padded", value: " es-419 ", want: i18n.Spanish},
-		{name: "a language without a catalog", value: "fr", says: `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`},
-		{name: "a language name", value: "spanish", says: `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "spanish"`},
-		{name: "the POSIX locale form", value: "es_ES", says: `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "es_ES"`},
+		{name: "a language without a catalog", value: "fr", says: languageRefusal},
+		{name: "a language name", value: "spanish", says: languageRefusal},
+		{name: "the POSIX locale form", value: "es_ES", says: languageRefusal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.unset {
@@ -1171,8 +1175,8 @@ func TestLoad_Language_IsTheSettingOrARefusal(t *testing.T) {
 
 	t.Setenv(EnvPrefix+"LANGUAGE", "fr")
 	cfg, err = Load()
-	if want := `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`; err == nil || err.Error() != want {
-		t.Errorf("Load() = %+v, %v; want the refusal %q", cfg, err, want)
+	if err == nil || err.Error() != languageRefusal {
+		t.Errorf("Load() = %+v, %v; want the refusal %q", cfg, err, languageRefusal)
 	}
 	if cfg != nil {
 		t.Errorf("Load() returned a configuration beside its refusal: %+v", cfg)
@@ -1192,7 +1196,7 @@ func TestLoad_Language_IsReadFromTheDotenvFileItNames(t *testing.T) {
 		{name: "a value the file sets", value: "EN-gb", want: i18n.English},
 		{name: "spanish, which the file sets", value: "es", want: i18n.Spanish},
 		{name: "spanish of spain, which the file sets", value: "es-ES", want: i18n.Spanish},
-		{name: "a value the file sets that is refused", value: "fr", says: `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`},
+		{name: "a value the file sets that is refused", value: "fr", says: languageRefusal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clearEnvFileKeys(t)
@@ -1338,8 +1342,8 @@ func TestUploadMaxFileSizeFromEnv_RefusesWhatEitherTransportRefuses(t *testing.T
 		{name: "a padded size", value: " 50MB ", want: 50 << 20},
 		{name: "a size with a unit", value: "50MB", want: 50 << 20},
 		{name: "the ceiling itself", value: "1024GB", want: MaxFileSize},
-		{name: "a value that does not parse", value: "the-size-of-a-cat", says: `invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size "the-size-of-a-cat"`},
-		{name: "zero", value: "0", says: `invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: size must be positive, got "0"`},
+		{name: "a value that does not parse", value: "the-size-of-a-cat", says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size " + NotShown + ": invalid syntax"},
+		{name: "zero", value: "0", says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: size must be positive, got 0"},
 		{name: "one byte above the ceiling", value: strconv.FormatInt(MaxFileSize+1, 10), says: "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE exceeds maximum of 1 TB (got 1099511627777 bytes)"},
 		{name: "a unit above the ceiling", value: "1025GB", says: "GITLAB_MCP_UPLOAD_MAX_FILE_SIZE exceeds maximum of 1 TB"},
 		{name: "a size no byte count holds", value: "17179869185GB", says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value"},
@@ -1514,15 +1518,19 @@ func TestParseToolSurfaceValue_EverySpellingAnOperatorMayWrite(t *testing.T) {
 	}
 }
 
+// languageRefusal is what every reader of the language answers for a value it
+// has no catalog for.
+const languageRefusal = "invalid GITLAB_MCP_LANGUAGE value " + NotShown + ": expected one of en, es"
+
 // TestParseToolSurfaceValue_UnknownIsRefusedByName verifies the error names
-// the setting and the value, since an operator reading it has only the log to
-// work out which of the two selectors they mistyped.
+// the setting and what it takes, since an operator reading it has only the log
+// to work out which of the two selectors they mistyped, and not the value.
 func TestParseToolSurfaceValue_UnknownIsRefusedByName(t *testing.T) {
 	_, err := parseToolSurfaceValue("indivdual", "TOOL_SURFACE")
 	if err == nil {
 		t.Fatal("parseToolSurfaceValue(typo) = nil error, want a refusal")
 	}
-	for _, want := range []string{"TOOL_SURFACE", "indivdual"} {
+	for _, want := range []string{"TOOL_SURFACE", `"individual"`, NotShown} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("error %q does not mention %q", err, want)
@@ -2086,6 +2094,7 @@ func TestValidate_OAuthRequiresPublicURL(t *testing.T) {
 		{"fragment", "https://mcp.example.com#frag", true},
 		{"https origin", "https://mcp.example.com", false},
 		{"https with path", "https://mcp.example.com/gitlab", false},
+		{"https with a path that holds an encoded comma", "https://mcp.example.com/a%2Cb", false},
 		{"loopback http", "http://localhost:8080", false},
 	}
 	for _, tt := range tests {
@@ -2117,6 +2126,7 @@ func TestValidateMetadataURL_RejectsWhatTheFlagsPromise(t *testing.T) {
 		{name: "empty is fine; the field is simply omitted", value: ""},
 		{name: "an https URL", value: "https://example.com/privacy"},
 		{name: "https with a path and query", value: "https://example.com/a/b?c=d"},
+		{name: "https with a path that holds an encoded comma", value: "https://example.com/a%2C1.html#b,c"},
 		{name: "http on loopback, for local development", value: "http://127.0.0.1:8080/privacy"},
 		{name: "http on localhost", value: "http://localhost:8080/privacy"},
 

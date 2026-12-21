@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -775,12 +776,12 @@ func TestNewStagingDir_ADirectoryItCannotRestrict_IsRemovedAndReported(t *testin
 	}
 }
 
-// TestBindUnixSocket_AStagingFailure_IsReportedWithThePath covers the two ways
+// TestBindUnixSocket_AStagingFailure_IsReportedWithTheFlag covers the two ways
 // the bind can fail before a socket exists: no staging directory could be
-// reserved, and the staged name was already occupied. Both name the operator's
-// path, since that is the one they typed, and neither leaves a staging
-// directory behind.
-func TestBindUnixSocket_AStagingFailure_IsReportedWithThePath(t *testing.T) {
+// reserved, and the staged name was already occupied. Both name the flag the
+// operator typed, never its path, and neither leaves a staging directory
+// behind.
+func TestBindUnixSocket_AStagingFailure_IsReportedWithTheFlag(t *testing.T) {
 	// Deliberately not parallel: see the note on the binding tests.
 	original := mkdirStagingDir
 	t.Cleanup(func() { mkdirStagingDir = original })
@@ -792,8 +793,8 @@ func TestBindUnixSocket_AStagingFailure_IsReportedWithThePath(t *testing.T) {
 	}{
 		{
 			name:  "no staging directory could be reserved",
-			mkdir: func(string, os.FileMode) error { return errors.New("no space left on device") },
-			want:  "preparing to bind unix socket",
+			mkdir: func(string, os.FileMode) error { return syscall.ENOSPC },
+			want:  "preparing to bind the unix socket --http-addr names: creating a staging directory beside it: " + syscall.ENOSPC.Error(),
 		},
 		{
 			// The reservation succeeds, and a directory already stands where
@@ -805,7 +806,7 @@ func TestBindUnixSocket_AStagingFailure_IsReportedWithThePath(t *testing.T) {
 				}
 				return os.Mkdir(filepath.Join(name, stagedSocketName), mode)
 			},
-			want: "listening on unix socket",
+			want: "listening on the unix socket --http-addr names",
 		},
 	}
 	for _, tc := range cases {
@@ -819,8 +820,8 @@ func TestBindUnixSocket_AStagingFailure_IsReportedWithThePath(t *testing.T) {
 				_ = listener.Close()
 				t.Fatal("bindUnixSocket() served on a socket its staging could not produce")
 			}
-			if !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), path) {
-				t.Errorf("error = %q, want it to say %q and name %s", err, tc.want, path)
+			if !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), dir) {
+				t.Errorf("error = %q, want it to say %q and not where", err, tc.want)
 			}
 			if leftovers := stagingLeftovers(t, dir); len(leftovers) != 0 {
 				t.Errorf("staging directories left behind: %v", leftovers)

@@ -573,11 +573,11 @@ func TestValidateTelemetryIdentity_RefusesWhatTelemetryCannotUse(t *testing.T) {
 		{name: "a key beside a rotation", policy: "full", key: "a deployment-wide secret", rotation: "6h"},
 		{
 			name: "a policy it does not know", policy: "pseudonimous",
-			says: []string{telemetry.EnvIdentityName + ": ", `unknown identity policy "pseudonimous"`},
+			says: []string{telemetry.EnvIdentityName + ": ", "unknown identity policy"},
 		},
 		{
 			name: "a rotation that is not a duration", rotation: "24",
-			says: []string{telemetry.EnvIdentityRotationName + ": ", `missing unit in duration "24"`},
+			says: []string{telemetry.EnvIdentityRotationName + ": ", "want a number with its unit"},
 		},
 		{
 			name: "a rotation past the maximum", rotation: (telemetry.MaxKeyRotation + time.Hour).String(),
@@ -599,7 +599,7 @@ func TestValidateTelemetryIdentity_RefusesWhatTelemetryCannotUse(t *testing.T) {
 		{
 			// The policy is judged first, and a key does not excuse it.
 			name: "a key beside a policy it does not know", policy: "hashed", key: "a deployment-wide secret",
-			says: []string{telemetry.EnvIdentityName + ": ", `unknown identity policy "hashed"`},
+			says: []string{telemetry.EnvIdentityName + ": ", "unknown identity policy"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

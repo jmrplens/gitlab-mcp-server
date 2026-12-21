@@ -397,11 +397,10 @@ func refusalOverHTTP(t *testing.T, setting httpLanguageSetting, gitlabURL string
 // TestLanguage_ALanguageWithoutACatalog_RefusesToStartOverHTTP pins the
 // refusal before the listener opens, through the variable and through the
 // flag, which writes the variable, with the words a stdio start is refused
-// with. The output is the JSON log, where the quotes around the value are
-// escaped, so the refusal is matched up to the value.
+// with.
 func TestLanguage_ALanguageWithoutACatalog_RefusesToStartOverHTTP(t *testing.T) {
 	base := []string{"--http", "--http-addr=127.0.0.1:0", "--gitlab-url=https://gitlab.example.com"}
-	const says = "invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "
+	const says = "invalid GITLAB_MCP_LANGUAGE value (value not shown, since it may hold a credential): expected one of en, es"
 	for _, tc := range []struct {
 		name  string
 		env   map[string]string
@@ -417,7 +416,7 @@ func TestLanguage_ALanguageWithoutACatalog_RefusesToStartOverHTTP(t *testing.T) 
 			if err == nil {
 				t.Fatalf("the server started and exited cleanly; output:\n%s", out)
 			}
-			if !strings.Contains(out, says) || !strings.Contains(out, "fr") {
+			if !strings.Contains(out, says) {
 				t.Errorf("the start was not refused with %q; output:\n%s", says, out)
 			}
 			if strings.Contains(out, "listening on tcp") {

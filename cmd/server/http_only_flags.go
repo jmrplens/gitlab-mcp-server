@@ -151,13 +151,13 @@ func refuseWhenOn(on func(*httpConfig) bool) func(string, *httpConfig) (string, 
 // refuseExcludedTools refuses an --exclude-tools that names anything, read the
 // way both transports read the list ([config.ParseCSV]), so a value of blanks
 // and commas names nothing and is only reported. The setting it names carries
-// the list as read, which is what stdio would exclude.
+// the flag's list, which is said and not repeated: the list is free text, and
+// this line goes to a log.
 func refuseExcludedTools(variable string, hcfg *httpConfig) (line, setInstead string) {
-	excluded := strings.Join(config.ParseCSV(hcfg.excludeTools), ",")
-	if excluded == "" {
+	if len(config.ParseCSV(hcfg.excludeTools)) == 0 {
 		return "", ""
 	}
-	return stdioWithheldLine, variable + "=" + excluded
+	return stdioWithheldLine, variable + ", to the list the flag was given"
 }
 
 // refuseUnnamedInstance refuses a --gitlab-url whose instances do not include

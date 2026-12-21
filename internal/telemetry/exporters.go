@@ -8,9 +8,12 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
+	"unicode"
 
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
@@ -21,6 +24,10 @@ import (
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
+	// For what it does while it is initialized.
+	_ "github.com/jmrplens/gitlab-mcp-server/v3/internal/telemetry/envlimits"
 )
 
 // The exporters are constructed with no options on purpose.
@@ -100,12 +107,12 @@ func validateCertPool(prefix string) error {
 	if path == "" {
 		return nil
 	}
-	pem, err := os.ReadFile(path)
+	pem, err := os.ReadFile(path) //#nosec G703 -- the CA file the operator named for the exporter
 	if err != nil {
-		return fmt.Errorf("%s=%s: %w", key, path, err)
+		return fmt.Errorf("the file %s names could not be read %s: %w", key, config.NotShown, config.CauseOf(err))
 	}
 	if !x509.NewCertPool().AppendCertsFromPEM(pem) {
-		return fmt.Errorf("%s=%s: no certificate found; the collector would be verified against the system roots instead", key, path)
+		return fmt.Errorf("the file %s names holds no certificate; the collector would be verified against the system roots instead", key)
 	}
 	return nil
 }
@@ -134,8 +141,10 @@ func validateClientCert(prefix string) error {
 		certPath := strings.TrimSpace(os.Getenv(certName))
 		keyPath := strings.TrimSpace(os.Getenv(keyName))
 		if certPath != "" && keyPath != "" {
+			// Neither value is shown: the key itself is what ends up in the
+			// variable that takes the name of its file.
 			if _, err := tls.LoadX509KeyPair(certPath, keyPath); err != nil {
-				return fmt.Errorf("%s=%s with %s=%s: %w", certName, certPath, keyName, keyPath, err)
+				return fmt.Errorf("the pair of files %s and %s name could not be loaded %s: %w", certName, keyName, config.NotShown, config.CauseOf(err))
 			}
 			return nil
 		}
@@ -222,25 +231,109 @@ func newLogExporter(ctx context.Context, protocol string) (sdklog.Exporter, erro
 func endpointForSignal(signalKey string) string {
 	for _, key := range []string{signalKey, "OTEL_EXPORTER_OTLP_ENDPOINT"} {
 		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-			return redactEndpointUserinfo(value)
+			return shownEndpoint(value)
 		}
 	}
 	return ""
 }
 
-// redactEndpointUserinfo strips credentials from an endpoint before anything
-// displays it.
+// validateEndpoints refuses a start whose collector address holds a credential
+// no exporter can use: a GitLab token or another setting, such as a
+// GITLAB_TOKEN= with no line end before it, or a login in an address that is
+// not an absolute URL, which the gRPC exporters take whole for the address to
+// dial and name in every failed export. No address holds a space either: it is
+// a header pasted there, "Bearer" and its key, which the exporters name in a
+// spelling of their own. A login the parser reads, and an at sign in the path
+// of a URL, are left to the collector, and kept out of the log by
+// [newCredentialRedactor].
+func validateEndpoints(signals Signals) error {
+	for _, signal := range []struct {
+		key string
+		on  bool
+	}{
+		{tracesEndpointKey, signals.Traces},
+		{metricsEndpointKey, signals.Metrics},
+		{logsEndpointKey, signals.Logs},
+	} {
+		if !signal.on {
+			continue
+		}
+		for _, key := range []string{signal.key, "OTEL_EXPORTER_OTLP_ENDPOINT"} {
+			value := strings.TrimSpace(os.Getenv(key))
+			if !hasHost(value) && strings.Contains(value, "@") {
+				return fmt.Errorf("%s has a login and is not an absolute URL: write its scheme, and percent-encode what the login holds %s", key, config.NotShown)
+			}
+			if config.AddressHoldsCredential(value) || strings.ContainsFunc(value, unicode.IsSpace) || runsPastHost(value) {
+				return fmt.Errorf("%s holds a token or another setting, or a space that is not percent-encoded %s", key, config.NotShown)
+			}
+			if value != "" {
+				break
+			}
+		}
+	}
+	return nil
+}
+
+// hasHost reports whether an endpoint is a URL with a host.
+func hasHost(endpoint string) bool {
+	parsed, err := url.Parse(endpoint)
+	return err == nil && parsed.Host != ""
+}
+
+// runsPastHost reports whether the host of an absolute URL is more than a host:
+// another setting after it, which a failed export names with it.
+func runsPastHost(endpoint string) bool {
+	parsed, err := url.Parse(endpoint)
+	return err == nil && !config.IsURLHost(parsed.Host)
+}
+
+// withoutLogin returns an endpoint without the login the URL parser reads in
+// it. One that is not an absolute URL has none, whatever it holds: a bare
+// user:password@host:port parses with the user for its scheme, and the gRPC
+// exporter is handed all of it as the address to dial.
+func withoutLogin(endpoint string) string {
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Host == "" {
+		return endpoint
+	}
+	parsed.User = nil
+	return parsed.String()
+}
+
+// misplacedLogin reports whether an endpoint holds an at sign anywhere but at
+// the end of its login. In a password with a slash, what stands before the
+// slash is read as the host and the rest of it as the path, and an at sign a
+// collector has in its own path looks the same.
+func misplacedLogin(endpoint string) bool {
+	return strings.Contains(withoutLogin(endpoint), "@")
+}
+
+// shownHost matches the host of an address as it may be displayed: a name or
+// an IP address, its port included.
+var shownHost = regexp.MustCompile(`^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$`)
+
+// shownEndpoint returns the part of an endpoint that says which collector it
+// is: the scheme, the host and the port.
 //
 // The value here is display-only: the exporters read the variable themselves,
 // so nothing functional passes through this path. An operator can write
-// user:password@host into a URL, and the startup summary that logs the endpoint
-// is itself exported through the log bridge, so without this the credential
-// would travel to the very collector it authenticates to.
-func redactEndpointUserinfo(endpoint string) string {
-	parsed, err := url.Parse(endpoint)
-	if err != nil || parsed.User == nil {
+// user:password@host into a URL, and a hosted collector may take its key in
+// the path or the query, and the startup summary that logs the endpoint is
+// itself exported through the log bridge, so none of the three is shown.
+func shownEndpoint(endpoint string) string {
+	if misplacedLogin(endpoint) || config.AddressHoldsCredential(endpoint) {
+		return config.NotShown
+	}
+	if parsed, err := url.Parse(endpoint); err == nil && parsed.Host != "" {
+		if shownHost.MatchString(parsed.Host) {
+			return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host}).String()
+		}
+		return config.NotShown
+	}
+	// An address with no scheme, which the gRPC exporters take. The port is
+	// asked for, since a bare word is as likely a key as a host.
+	if _, _, err := net.SplitHostPort(endpoint); err == nil && shownHost.MatchString(endpoint) {
 		return endpoint
 	}
-	parsed.User = url.User("redacted")
-	return parsed.String()
+	return config.NotShown
 }

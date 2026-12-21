@@ -41,7 +41,7 @@ func TestValidatePprofAddr_AcceptsOnlyLoopback(t *testing.T) {
 		{name: "every interface", addr: ":6060", wantErr: "every interface"},
 		{name: "unspecified address", addr: "0.0.0.0:6060", wantErr: "not a loopback address"},
 		{name: "a private address", addr: "192.168.1.5:6060", wantErr: "not a loopback address"},
-		{name: "a name", addr: "profiles.example:6060", wantErr: "is a name, not an address"},
+		{name: "a name", addr: "profiles.example:6060", wantErr: "names a host that is not an address"},
 		{name: "no port", addr: "127.0.0.1", wantErr: "host:port"},
 		{name: "nonsense", addr: "not an address at all", wantErr: "host:port"},
 	}
@@ -163,7 +163,8 @@ func checkPprofHandlersBesideTheIndex(t *testing.T, addr string) {
 		path string
 		want func([]byte) bool
 	}{
-		{path: "/debug/pprof/cmdline", want: func(b []byte) bool { return strings.Contains(string(b), os.Args[0]) }},
+		// The program and none of its flags, whose values may be keys.
+		{path: "/debug/pprof/cmdline", want: func(b []byte) bool { return string(b) == os.Args[0] }},
 		{path: "/debug/pprof/symbol", want: func(b []byte) bool { return strings.HasPrefix(string(b), "num_symbols:") }},
 		{path: "/debug/pprof/trace?seconds=0.05", want: func(b []byte) bool { return len(b) > 0 }},
 		// A second is the shortest CPU profile the handler takes.

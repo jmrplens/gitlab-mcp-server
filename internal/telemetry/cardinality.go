@@ -9,6 +9,8 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // ToolNamePolicy decides whether the tool name becomes a metric dimension.
@@ -47,8 +49,8 @@ func ParseToolNamePolicy(value string) (ToolNamePolicy, error) {
 	case ToolNameOff:
 		return ToolNameOff, nil
 	default:
-		return "", fmt.Errorf("unknown telemetry tool-name policy %q: use %q, %q or %q",
-			value, ToolNameAuto, ToolNameOn, ToolNameOff)
+		return "", fmt.Errorf("unknown telemetry tool-name policy %s: use %q, %q or %q",
+			config.NotShown, ToolNameAuto, ToolNameOn, ToolNameOff)
 	}
 }
 

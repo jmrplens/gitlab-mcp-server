@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // IdentityPolicy decides what a signal leaving this process may say about who
@@ -96,8 +98,8 @@ func ParseIdentityPolicy(value string) (IdentityPolicy, error) {
 	case IdentityFull:
 		return IdentityFull, nil
 	default:
-		return "", fmt.Errorf("unknown identity policy %q: use %q, %q or %q",
-			value, IdentityNone, IdentityPseudonymous, IdentityFull)
+		return "", fmt.Errorf("unknown identity policy %s: use %q, %q or %q",
+			config.NotShown, IdentityNone, IdentityPseudonymous, IdentityFull)
 	}
 }
 

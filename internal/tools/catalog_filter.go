@@ -161,7 +161,7 @@ func ExcludeFromCatalog(catalog *actioncatalog.Catalog, excludeTools []string) *
 	filtered, unmatched := catalog.FilterExcludedToolNames(excludeTools)
 	warnExclusionsNamingNothing(unmatched)
 	if removed := catalog.CountActions() - filtered.CountActions(); removed > 0 {
-		slog.Info("excluded catalog actions by configuration", "excluded", removed, "patterns", excludeTools)
+		slog.Info("excluded catalog actions by configuration", "excluded", removed, "patterns", config.LoggedNames(excludeTools))
 	}
 	return filtered
 }
@@ -178,7 +178,7 @@ func warnExclusionsNamingNothing(unmatched []string) {
 		return
 	}
 	slog.Warn("exclude-tools entries matched no group name, tool name or action ID",
-		"entries", strings.Join(namedNothing, ", "))
+		"entries", strings.Join(config.LoggedNames(namedNothing), ", "))
 }
 
 // NarrowForReading applies the two narrowings that turn on whether an action

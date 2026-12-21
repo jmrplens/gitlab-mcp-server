@@ -23,6 +23,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -82,7 +83,7 @@ type trustedProxies struct {
 // becomes the range that holds only it.
 func parseTrustedProxies(entries []string) (trustedProxies, error) {
 	var t trustedProxies
-	for _, entry := range entries {
+	for i, entry := range entries {
 		entry = strings.TrimSpace(entry)
 		if entry == "" {
 			continue
@@ -97,7 +98,7 @@ func parseTrustedProxies(entries []string) (trustedProxies, error) {
 		}
 		addr, err := netip.ParseAddr(entry)
 		if err != nil {
-			return trustedProxies{}, fmt.Errorf("%q is neither an address, a CIDR range nor unix", entry)
+			return trustedProxies{}, fmt.Errorf("entry %d is neither an address, a CIDR range nor unix %s", i+1, config.NotShown)
 		}
 		addr = addr.Unmap()
 		t.prefixes = append(t.prefixes, netip.PrefixFrom(addr, addr.BitLen()))
@@ -154,13 +155,13 @@ func validateTrustedProxyListener(addr string, cfg *config.Config) error {
 	proxies := trustedProxiesOf(cfg.TrustedProxies)
 	socket := isUnixSocketAddr(addr)
 	if proxies.unix && !socket {
-		return fmt.Errorf("--trusted-proxies names unix and --http-addr %q is not a unix socket: no connection to it comes from a socket peer, "+
-			"so that entry trusts nobody. Name the proxy by the address it connects from, or bind a socket path", addr)
+		return fmt.Errorf("--trusted-proxies names unix and --http-addr %s is not a unix socket: no connection to it comes from a socket peer, "+
+			"so that entry trusts nobody. Name the proxy by the address it connects from, or bind a socket path", shownListenAddr(addr))
 	}
 	if socket && !proxies.unix && len(proxies.prefixes) > 0 {
-		return fmt.Errorf("--trusted-proxies does not name unix and --http-addr %q is a unix socket: every connection to it comes from the socket's peer, "+
-			"which no address or range matches, so --trusted-proxy-header would never be believed and every caller would share one "+
-			"authentication budget. Add unix to --trusted-proxies to believe the proxy on the socket, or drop both flags", addr)
+		return errors.New("--trusted-proxies does not name unix and --http-addr is a unix socket: every connection to it comes from the socket's peer, " +
+			"which no address or range matches, so --trusted-proxy-header would never be believed and every caller would share one " +
+			"authentication budget. Add unix to --trusted-proxies to believe the proxy on the socket, or drop both flags")
 	}
 	return nil
 }

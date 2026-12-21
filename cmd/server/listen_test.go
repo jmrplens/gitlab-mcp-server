@@ -17,7 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -191,8 +190,8 @@ func TestClearStaleSocket_APathNoSystemCallTakes_IsRefused(t *testing.T) {
 	if !errors.Is(err, syscall.EINVAL) {
 		t.Fatalf("clearStaleSocket() = %v, want the lstat's own EINVAL", err)
 	}
-	if !strings.HasPrefix(err.Error(), "--http-addr ") {
-		t.Errorf("error = %q, want it to name the flag the operator typed", err)
+	if !strings.Contains(err.Error(), "--http-addr") || strings.Contains(err.Error(), "nul") {
+		t.Errorf("error = %q, want it to name the flag the operator typed and not its path", err)
 	}
 }
 
@@ -216,8 +215,8 @@ func TestClearStaleSocket_DeadSocketIsRemoved(t *testing.T) {
 // TestClearStaleSocket_ADeadSocketThatCannotBeRemoved_IsReported covers the
 // unlink failing after the probe proved the socket dead. The tests hold every
 // permission, so the unlink is failed through its seam; what is asserted is
-// that the failure names the path and reaches the operator instead of the
-// bind failing a moment later on a file the log never mentioned.
+// that the failure names the flag and the system's reason, without the path,
+// and reaches the operator instead of the bind failing a moment later.
 //
 // It does not run in parallel, for two reasons: it swaps the unlink seam every
 // test of the package reads, and it dials a dead socket, which deadUnixSocket
@@ -228,17 +227,16 @@ func TestClearStaleSocket_ADeadSocketThatCannotBeRemoved_IsReported(t *testing.T
 
 	original := removeStaleSocket
 	t.Cleanup(func() { removeStaleSocket = original })
-	removeStaleSocket = func(string) error { return errors.New("operation not permitted") }
+	removeStaleSocket = func(path string) error {
+		return &fs.PathError{Op: "remove", Path: path, Err: fs.ErrPermission}
+	}
 
 	err := clearStaleSocket(t.Context(), path)
 	if err == nil {
 		t.Fatal("clearStaleSocket() reported success for a socket it could not remove")
 	}
-	// The path is rendered with %q, which escapes the backslashes of a
-	// Windows path, so the expectation is the quoted form rather than the
-	// raw one.
-	if !strings.Contains(err.Error(), "removing stale socket") || !strings.Contains(err.Error(), strconv.Quote(path)) {
-		t.Errorf("error = %q, want the unlink failure naming %s", err, strconv.Quote(path))
+	if want := "removing the stale socket --http-addr names: " + fs.ErrPermission.Error(); err.Error() != want {
+		t.Errorf("error = %q, want %q", err, want)
 	}
 }
 
@@ -522,7 +520,7 @@ func TestListenUnix_RefusesAPathItCannotOwn(t *testing.T) {
 		{
 			name:    "its directory does not exist",
 			path:    filepath.Join(dir, "absent", "mcp.sock"),
-			wantErr: "its directory is not usable",
+			wantErr: "the directory of the socket --http-addr names is not usable",
 		},
 		{
 			name:    "its directory is a file",
@@ -533,7 +531,7 @@ func TestListenUnix_RefusesAPathItCannotOwn(t *testing.T) {
 			// there" rather than the ENOTDIR this leans on, and the directory,
 			// a file, stats. Answering an absent path with "nothing to clear" is
 			// correct; the bind under a file is what refuses it there.
-			wantErrWindows: "listening on unix socket",
+			wantErrWindows: "listening on the unix socket",
 		},
 		{
 			name:    "the path is already something else",
@@ -554,7 +552,7 @@ func TestListenUnix_RefusesAPathItCannotOwn(t *testing.T) {
 			// with "bind: invalid argument" rather than our sentence. Nothing
 			// is bound that should not be; the operator just gets the worse
 			// message.
-			wantErrWindows: "listening on unix socket",
+			wantErrWindows: "listening on the unix socket",
 		},
 	}
 
@@ -743,12 +741,12 @@ func TestCheckPlaintextListener_SaysWhatTheListenerExposes(t *testing.T) {
 }
 
 // assertPlaintextRefusal holds the hardened mode's answer for addr: the
-// refusal, opening with the register's text and the quoted address, and
+// refusal, opening with the register's text and the address, and
 // nothing logged beside it.
 func assertPlaintextRefusal(t *testing.T, addr string, err error, records []map[string]any) {
 	t.Helper()
-	if err == nil || !strings.HasPrefix(err.Error(), plaintextRefusalPrefix+strconv.Quote(addr)) {
-		t.Errorf("checkPlaintextListener() = %v, want the hardened mode's refusal naming %q", err, addr)
+	if err == nil || !strings.HasPrefix(err.Error(), plaintextRefusalPrefix+shownListenAddr(addr)) {
+		t.Errorf("checkPlaintextListener() = %v, want the hardened mode's refusal naming %s", err, shownListenAddr(addr))
 	}
 	if len(records) != 0 {
 		t.Errorf("a refused listener was logged as well: %v", records)
@@ -773,8 +771,8 @@ func assertPlaintextAnnouncement(t *testing.T, addr, level, msg string, records 
 	if record["level"] != level || record["msg"] != msg {
 		t.Errorf("logged %v %q, want %s %q", record["level"], record["msg"], level, msg)
 	}
-	if record["addr"] != addr {
-		t.Errorf("addr = %v, want the address the listener binds, %q", record["addr"], addr)
+	if want := shownListenAddr(addr); record["addr"] != want {
+		t.Errorf("addr = %v, want the address the listener binds, %q", record["addr"], want)
 	}
 }
 
@@ -800,7 +798,7 @@ func resolveListenerHostTo(t *testing.T, addresses []string) {
 }
 
 // plaintextRefusalPrefix is how the hardened mode's refusal opens, up to the
-// quoted address, which is the stable text register row ADM-015 pins.
+// address, which is the stable text register row ADM-015 pins.
 const plaintextRefusalPrefix = "--allow-plaintext-http=false, or GITLAB_MCP_ALLOW_PLAINTEXT_HTTP=false, refuses a listener that serves plain HTTP " +
 	"on an address other machines can reach, and --http-addr "
 
@@ -847,7 +845,7 @@ func TestPlaintextListenerLines_NameEveryWayOut(t *testing.T) {
 			name: "the refusal",
 			line: refusal.Error(),
 			names: []string{
-				`"0.0.0.0:8080"`, "plain HTTP", "--tls-cert", "--tls-key", "loopback", "unix socket",
+				"0.0.0.0:8080", "plain HTTP", "--tls-cert", "--tls-key", "loopback", "unix socket",
 				"GITLAB_MCP_ALLOW_PLAINTEXT_HTTP=true", "GITLAB_MCP_ALLOW_PLAINTEXT_HTTP=false",
 			},
 		},

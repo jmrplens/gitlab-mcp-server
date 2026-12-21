@@ -338,7 +338,7 @@ func TestTelemetry_AnUnusableIdentitySetting_RefusesToStartOverHTTP(t *testing.T
 		{
 			name:  "the rotation's flag",
 			flags: []string{"--telemetry-identity-rotation=24"},
-			says:  "--telemetry-identity-rotation: time: missing unit in duration ",
+			says:  "--telemetry-identity-rotation: invalid duration ",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

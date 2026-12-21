@@ -28,6 +28,8 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // certReloader holds the certificate pair a TLS listener presents, and
@@ -81,11 +83,11 @@ type certStamp struct {
 func stampOf(certFile, keyFile string) (certStamp, error) {
 	certInfo, err := os.Stat(certFile)
 	if err != nil {
-		return certStamp{}, fmt.Errorf("stat %q: %w", certFile, err)
+		return certStamp{}, fmt.Errorf("--tls-cert: %w", config.CauseOf(err))
 	}
 	keyInfo, err := os.Stat(keyFile)
 	if err != nil {
-		return certStamp{}, fmt.Errorf("stat %q: %w", keyFile, err)
+		return certStamp{}, fmt.Errorf("--tls-key: %w", config.CauseOf(err))
 	}
 	return certStamp{
 		certSize: certInfo.Size(),
@@ -106,7 +108,7 @@ func newCertReloader(certFile, keyFile string) (*certReloader, error) {
 	reloader := &certReloader{certFile: certFile, keyFile: keyFile}
 	cert, err := loadTLSKeyPair(certFile, keyFile)
 	if err != nil {
-		return nil, fmt.Errorf("loading the TLS certificate and key: %w", err)
+		return nil, tlsPairError(err)
 	}
 	reloader.cert = &cert
 	// A stat failure here is not fatal: the pair loaded, so the server can
@@ -146,13 +148,13 @@ func (r *certReloader) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, e
 		// handshake tries again: a rotation that writes the certificate before
 		// its key is a pair that is broken for as long as it takes to write
 		// the second file.
-		r.reportOnce(stamp, "the TLS certificate on disk could not be loaded; serving the previous one", err)
+		r.reportOnce(stamp, "the TLS certificate on disk could not be loaded; serving the previous one", config.CauseOf(err))
 		return r.cert, nil
 	}
 	r.cert = &cert
 	r.source = stamp
 	r.failing = false
-	slog.Info("reloaded the TLS certificate", "cert_file", r.certFile)
+	slog.Info("reloaded the TLS certificate", "setting", "--tls-cert")
 	return r.cert, nil
 }
 
@@ -168,7 +170,7 @@ func (r *certReloader) reportOnce(stamp certStamp, msg string, err error) {
 	}
 	r.failing = true
 	r.reported = stamp
-	slog.Warn(msg, "cert_file", r.certFile, "key_file", r.keyFile, "error", err)
+	slog.Warn(msg, "settings", "--tls-cert and --tls-key", "error", err)
 }
 
 // tlsConfigFor builds the listener's TLS configuration, or nil when the

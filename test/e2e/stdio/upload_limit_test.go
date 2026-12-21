@@ -31,7 +31,7 @@ func TestUploadLimit_AMalformedOrOversizedValue_RefusesToStart(t *testing.T) {
 	}{
 		{
 			name: "a value that does not parse", value: "the-size-of-a-cat",
-			says: `invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size "the-size-of-a-cat"`,
+			says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: invalid size " + valueNotShown + ": invalid syntax",
 		},
 		{
 			name: "a size above the ceiling", value: "1025GB",
@@ -39,7 +39,7 @@ func TestUploadLimit_AMalformedOrOversizedValue_RefusesToStart(t *testing.T) {
 		},
 		{
 			name: "a size no byte count holds", value: "17179869185GB",
-			says: `invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: size "17179869185GB" is a byte count that does not fit in 64 bits`,
+			says: "invalid GITLAB_MCP_UPLOAD_MAX_FILE_SIZE value: a size of 17179869185 times 1073741824 bytes is a byte count that does not fit in 64 bits",
 		},
 		{
 			name: "the flag, which writes the variable", args: []string{"--upload-max-file-size=1025GB"},

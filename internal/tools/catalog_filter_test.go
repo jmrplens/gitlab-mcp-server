@@ -656,6 +656,11 @@ func TestExcludeFromCatalog_StandaloneEntries_AreNotReportedAsNamingNothing(t *t
 			exclude:     []string{"gitlab_zzz_absent", "gitlab_zzz_exclude_first", "other.absent"},
 			wantEntries: "gitlab_zzz_absent, other.absent",
 		},
+		{
+			name:        "an entry no name is spelled like is reported and not quoted",
+			exclude:     []string{"gitlab_zzz_absent", "gitlab_x;GITLAB_TOKEN=glpat-FAKEfakeFAKEfake0001"},
+			wantEntries: "gitlab_zzz_absent, " + config.NotShown,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

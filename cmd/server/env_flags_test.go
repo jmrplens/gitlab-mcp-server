@@ -165,7 +165,7 @@ func TestEnvBackedFlags_Language_TheFlagIsReadByTheSettingsOneReader(t *testing.
 		{name: "the flag beats the variable", flag: "-language=en", env: "fr", want: i18n.English},
 		{name: "english as a flag beats spanish as a variable", flag: "-language=en", env: "es", want: i18n.English},
 		{name: "spanish as a flag beats english as a variable", flag: "-language=es-ES", env: "en", want: i18n.Spanish},
-		{name: "a flag the reader refuses", flag: "-language=fr", env: "en", says: `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`},
+		{name: "a flag the reader refuses", flag: "-language=fr", env: "en", says: "invalid GITLAB_MCP_LANGUAGE value " + config.NotShown + ": expected one of en, es"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withFreshFlagSet(t)

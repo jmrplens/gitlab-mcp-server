@@ -33,6 +33,7 @@ import (
 
 	"github.com/shirou/gopsutil/v4/process"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 )
 
@@ -132,6 +133,40 @@ func TestPeerServesHTTP_DecidesLikeResolveTransport(t *testing.T) {
 	}
 }
 
+// asked spells out what a target asks, which its String leaves parts of out.
+func asked(target probeTarget) string {
+	separator := "://"
+	if target.scheme == "unix" {
+		separator = ":"
+	}
+	return target.scheme + separator + target.addr + target.path
+}
+
+// TestProbeTarget_String_NamesOnlyWhatNobodyPastes verifies what the probe's
+// own output, which a container runtime keeps, says it asked: an address, and
+// neither a host name, a path nor a socket's, any of which is text a token can
+// stand in place of.
+func TestProbeTarget_String_NamesOnlyWhatNobodyPastes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, target, want string }{
+		{"an address", "127.0.0.1:9090", "http://127.0.0.1:9090/health"},
+		{"a host name", "https://mcp.internal:8443", "https://" + config.NotShown + "/health"},
+		{"a path", "http://127.0.0.1:9090/glpat-FAKE", "http://127.0.0.1:9090"},
+		{"a socket", "unix:/run/mcp.sock", "(a socket path, not shown)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			target, err := parseProbeTarget(tc.target)
+			if err != nil {
+				t.Fatalf("parseProbeTarget(%q): %v", tc.target, err)
+			}
+			if got := target.String(); got != tc.want {
+				t.Errorf("String() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestProbeTargetFor_FollowsTheListener covers the three listeners a
 // deployment can choose and the loopback substitution for an unspecified host.
 func TestProbeTargetFor_FollowsTheListener(t *testing.T) {
@@ -155,7 +190,7 @@ func TestProbeTargetFor_FollowsTheListener(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := probeTargetFor(tc.addr, tc.tlsCert).String(); got != tc.want {
+			if got := asked(probeTargetFor(tc.addr, tc.tlsCert)); got != tc.want {
 				t.Errorf("probeTargetFor(%q, %q) = %s, want %s", tc.addr, tc.tlsCert, got, tc.want)
 			}
 		})
@@ -205,8 +240,8 @@ func TestParseProbeTarget_AcceptsTheDocumentedForms(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parseProbeTarget(%q): %v", tc.in, err)
 			}
-			if got.String() != tc.want {
-				t.Errorf("parseProbeTarget(%q) = %s, want %s", tc.in, got, tc.want)
+			if asked(got) != tc.want {
+				t.Errorf("parseProbeTarget(%q) = %s, want %s", tc.in, asked(got), tc.want)
 			}
 		})
 	}
@@ -568,8 +603,8 @@ func TestRunProbe_DiscoveredRelativeSocket_IsDialedInThePeersDirectory(t *testin
 	if code != probeHealthy {
 		t.Errorf("runProbe() = %d, want %d: %s", code, probeHealthy, said)
 	}
-	if !strings.Contains(said, "unix:"+socket) {
-		t.Errorf("runProbe() said %q, want it to name unix:%s", said, socket)
+	if !strings.Contains(said, "a socket path, not shown") || strings.Contains(said, socket) {
+		t.Errorf("runProbe() said %q, want it to say it asked a socket and not which", said)
 	}
 }
 
@@ -589,8 +624,8 @@ func TestRunProbe_UnreadablePeerDirectory_IsNamedRatherThanReplaced(t *testing.T
 		args []string
 		flag string
 	}{
-		{name: "a relative certificate", args: []string{"--http-addr=127.0.0.1:1", "--tls-cert=cert.pem"}, flag: `--tls-cert "cert.pem"`},
-		{name: "a relative socket", args: []string{"--http-addr=" + socket}, flag: fmt.Sprintf("--http-addr %q", socket)},
+		{name: "a relative certificate", args: []string{"--http-addr=127.0.0.1:1", "--tls-cert=cert.pem"}, flag: "the path --tls-cert names"},
+		{name: "a relative socket", args: []string{"--http-addr=" + socket}, flag: "the path --http-addr names"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -970,8 +1005,9 @@ func TestRunProbe_ATargetThatCannotBecomeARequest_IsUnhealthy(t *testing.T) {
 	if code != probeUnhealthy {
 		t.Errorf("runProbe(%q) = %d, want %d: %s", "a b:80", code, probeUnhealthy, said.String())
 	}
-	if !strings.Contains(said.String(), "invalid character") {
-		t.Errorf("runProbe said %q, want the URL parser's complaint about the host", said.String())
+	// The parser's complaint quotes the host, so it is not repeated.
+	if !strings.Contains(said.String(), "the error is not shown") || strings.Contains(said.String(), "a b") {
+		t.Errorf("runProbe said %q, want it to report the failure without the host", said.String())
 	}
 }
 

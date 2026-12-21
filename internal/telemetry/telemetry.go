@@ -197,10 +197,13 @@ func Start(ctx context.Context, cfg Config) (*Provider, error) {
 	if err = validateTLSMaterial(signals); err != nil {
 		return nil, fmt.Errorf("otlp exporter TLS material: %w", err)
 	}
+	if err = validateEndpoints(signals); err != nil {
+		return nil, fmt.Errorf("otlp exporter endpoint: %w", err)
+	}
 
 	res, err := buildResource(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("telemetry resource: %w", err)
+		return nil, fmt.Errorf("telemetry resource: %w", redactError(err))
 	}
 
 	p := &Provider{
@@ -327,13 +330,14 @@ func parseEnvBool(key, raw string) bool {
 		return false
 	}
 	slog.Warn("ignoring unrecognized boolean environment variable",
-		"component", "telemetry", "variable", key, "value", value,
+		"component", "telemetry", "variable", key, "value", config.NotShown,
 		"expected", "true or false, case-insensitive")
 	return false
 }
 
 // abandon retires whatever started before an error, so a partial failure does
-// not leave exporters running with no owner.
+// not leave exporters running with no owner. What it returns is an exporter's
+// own error, which may quote the variable it read, so it is redacted.
 func (p *Provider) abandon(ctx context.Context, cause error) error {
 	// The globals first: a signal that started before a later one failed has
 	// already installed its provider, and shutting the exporter down while
@@ -344,10 +348,7 @@ func (p *Provider) abandon(ctx context.Context, cause error) error {
 	otel.SetMeterProvider(noopmetric.NewMeterProvider())
 	otel.SetLoggerProvider(nooplog.NewLoggerProvider())
 
-	if err := p.Shutdown(ctx); err != nil {
-		return errors.Join(cause, err)
-	}
-	return cause
+	return errors.Join(redactError(cause), p.Shutdown(ctx))
 }
 
 // Enabled reports whether telemetry is running.
@@ -372,7 +373,8 @@ func (p *Provider) Signals() Signals {
 //
 // Errors are joined rather than returned on the first failure: each exporter
 // owns a connection of its own, and stopping the rest matters more than
-// reporting the first one that could not.
+// reporting the first one that could not. The last flush fails with the
+// address of the collector in its error, so the result is redacted.
 func (p *Provider) Shutdown(ctx context.Context) error {
 	if p == nil || len(p.shutdowns) == 0 {
 		return nil
@@ -394,7 +396,7 @@ func (p *Provider) Shutdown(ctx context.Context) error {
 	p.shutdowns = nil
 	p.enabled = false
 	setCurrent(Snapshot{})
-	return errors.Join(errs...)
+	return redactError(errors.Join(errs...))
 }
 
 // Snapshot describes the running configuration for the server card.
@@ -557,7 +559,7 @@ func normalizeProtocol(protocol string) (string, error) {
 			"http/json", ProtocolHTTP, ProtocolGRPC,
 		)
 	default:
-		return "", fmt.Errorf("unknown OTLP protocol %q: use %q or %q", protocol, ProtocolHTTP, ProtocolGRPC)
+		return "", fmt.Errorf("unknown OTLP protocol %s: use %q or %q", config.NotShown, ProtocolHTTP, ProtocolGRPC)
 	}
 }
 

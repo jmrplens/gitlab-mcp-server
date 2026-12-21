@@ -22,10 +22,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/pprof"
+	"os"
 	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
@@ -46,6 +48,14 @@ var pprofServe = func(srv *http.Server, ln net.Listener) error { return srv.Serv
 // writes the prefixed variable before this is read (see env_flags.go).
 func pprofListenAddr() string { return config.TrimmedGetenv("PPROF_ADDR") }
 
+// programName answers what go tool pprof asks of the command line, the name of
+// the program. [pprof.Cmdline] answers all of it, flags and their values, and
+// any process on the host can ask this listener for it.
+func programName(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set(hdrContentType, "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, os.Args[0]) //#nosec G705 -- plain text, and the name the operator started the program by
+}
+
 // validatePprofAddr refuses every address that is not loopback.
 //
 // "localhost" is accepted by name because it is what a person types; every
@@ -56,20 +66,20 @@ func pprofListenAddr() string { return config.TrimmedGetenv("PPROF_ADDR") }
 func validatePprofAddr(addr string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return fmt.Errorf("--pprof-addr %q: want host:port on a loopback address such as 127.0.0.1:6060: %w", addr, err)
+		return fmt.Errorf("--pprof-addr %s: want host:port on a loopback address such as 127.0.0.1:6060: %w", config.NotShown, config.CauseOf(err))
 	}
 	if host == "" {
-		return fmt.Errorf("--pprof-addr %q binds every interface; a profile listener reachable from the network hands out copies of the process's memory, so it must name a loopback address such as 127.0.0.1:6060", addr)
+		return errors.New("--pprof-addr names no host, which binds every interface; a profile listener reachable from the network hands out copies of the process's memory, so it must name a loopback address such as 127.0.0.1:6060")
 	}
 	if host == "localhost" {
 		return nil
 	}
 	ip := net.ParseIP(host)
 	if ip == nil {
-		return fmt.Errorf("--pprof-addr %q: %q is a name, not an address; only localhost or a loopback IP is accepted, because a name can resolve to any interface", addr, host)
+		return fmt.Errorf("--pprof-addr names a host that is not an address %s; only localhost or a loopback IP is accepted, because a name can resolve to any interface", config.NotShown)
 	}
 	if !ip.IsLoopback() {
-		return fmt.Errorf("--pprof-addr %q: %s is not a loopback address; a profile listener reachable from the network hands out copies of the process's memory", addr, host)
+		return fmt.Errorf("--pprof-addr: %s is not a loopback address; a profile listener reachable from the network hands out copies of the process's memory", ip)
 	}
 	return nil
 }
@@ -98,7 +108,7 @@ func startPprofListener(ctx context.Context, addr string) (*pprofListener, error
 	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("--pprof-addr %q: %w", addr, err)
+		return nil, fmt.Errorf("--pprof-addr %s: %w", config.ShownAddress(addr), config.CauseOf(err))
 	}
 
 	// The handlers are registered on a mux of their own rather than imported
@@ -106,7 +116,7 @@ func startPprofListener(ctx context.Context, addr string) (*pprofListener, error
 	// this process can serve them by accident.
 	mux := http.NewServeMux()
 	mux.HandleFunc("/debug/pprof/", pprof.Index)
-	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/cmdline", programName)
 	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)

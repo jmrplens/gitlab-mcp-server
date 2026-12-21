@@ -286,25 +286,27 @@ func IsGitLabDotComURL(rawURL string) bool {
 // when GitLab becomes available after being unreachable at startup.
 func NewClient(cfg *config.Config) (*Client, error) {
 	pools := buildDestinationPools(cfg.SkipTLSVerify)
+	baseURL, login := splitBaseLogin(cfg.GitLabURL)
 
 	c := &Client{
-		baseURL:         cfg.GitLabURL,
-		healthURL:       strings.TrimRight(cfg.GitLabURL, "/") + versionAPIPath,
+		baseURL:         baseURL,
+		healthURL:       strings.TrimRight(baseURL, "/") + versionAPIPath,
 		token:           cfg.GitLabToken,
 		retriesDisabled: cfg.DisableRetries,
 	}
 	c.SetTier(cfg.Tier)
 	c.maxResponse.Store(DefaultMaxResponseBytes)
-	c.destination.Store(newDestinationPolicy(cfg.GitLabURL, false, allowPrivateInstances()))
-	c.healthClient = newHealthClient(pools, cfg.GitLabURL, c)
+	c.destination.Store(newDestinationPolicy(baseURL, false, allowPrivateInstances()))
+	c.healthClient = newHealthClient(pools, baseURL, c)
+	c.healthClient.Transport = withBaseLogin(c.healthClient.Transport, baseURL, login)
 
 	sdkHTTPClient := &http.Client{
-		Transport:     apiTransport(pools, c),
-		CheckRedirect: credentialSafeRedirect(cfg.GitLabURL),
+		Transport:     withBaseLogin(apiTransport(pools, c), baseURL, login),
+		CheckRedirect: credentialSafeRedirect(baseURL),
 	}
 
 	options := []gl.ClientOptionFunc{
-		gl.WithBaseURL(cfg.GitLabURL),
+		gl.WithBaseURL(baseURL),
 		gl.WithHTTPClient(sdkHTTPClient),
 	}
 	options = append(options, requestOptions()...)

@@ -23,8 +23,8 @@ var settingsTable = []Setting{
 			Es: "`https://gitlab.com` en stdio; ninguno en modo HTTP",
 		},
 		Accepts: Text{
-			En: "An `http://` or `https://` URL with a host. In HTTP mode, a comma-separated list",
-			Es: "Una URL `http://` o `https://` con host. En modo HTTP, una lista separada por comas",
+			En: "An `http://` or `https://` URL with a host and no query, fragment or `@` after the host, except one that opens the path (`/@org`). In HTTP mode, a comma-separated list",
+			Es: "Una URL `http://` o `https://` con host y sin query, fragmento ni `@` después del host, salvo la que abre la ruta (`/@org`). En modo HTTP, una lista separada por comas",
 		},
 		Effect: Text{
 			En: "On stdio, the instance the token is sent to. In HTTP mode, the instance or instances the deployment publishes: required unless `--allow-any-gitlab-url` is passed, and with several the `GITLAB-URL` request header is required and must name one of them. With `GITLAB_MCP_AUTH_MODE=oauth` every instance must be `https`, `http` being accepted only for a loopback host. A stdio server started by hand in a terminal with this or `GITLAB_TOKEN` unset once the dotenv files are read shows a first-run screen and waits for Enter instead of serving",
@@ -352,8 +352,8 @@ var settingsTable = []Setting{
 			Es: "Pares `old=new` separados por comas y aplicados en orden; una barra invertida escapa `\\,` `\\=` `\\\\`. Como mucho 32 pares, 256 bytes por mitad",
 		},
 		Effect: Text{
-			En: "Rewrites listed descriptions and titles of tools, prompts, resources and resource templates for strict [MCP gateway validators](/gitlab-mcp-server/compatibility/#mcp-gateway-validators), never names, URIs, enum values or tool results. A value that does not parse refuses the start: a pair with no unescaped `=`, an empty `old`, an unknown escape or a trailing backslash, more than 32 pairs, or a half longer than 256 bytes. A rewrite that would grow a string past twice its length, or 512 bytes more when that is larger, leaves that string as written. An active list is announced at `WARN` once",
-			Es: "Reescribe las descripciones y títulos listados de herramientas, prompts, recursos y plantillas de recursos para [validadores estrictos de pasarelas MCP](/gitlab-mcp-server/es/compatibility/#validadores-de-pasarelas-mcp), nunca nombres, URIs, valores de enum ni resultados de herramientas. Un valor que no se puede interpretar impide el arranque: un par sin `=` sin escapar, un `old` vacío, un escape desconocido o una barra invertida al final, más de 32 pares o una mitad de más de 256 bytes. Una reescritura que haría crecer una cadena por encima del doble de su longitud, o de 512 bytes más cuando eso es mayor, deja esa cadena como estaba. Una lista activa se anuncia una vez en `WARN`",
+			En: "Rewrites listed descriptions and titles of tools, prompts, resources and resource templates for strict [MCP gateway validators](/gitlab-mcp-server/compatibility/#mcp-gateway-validators), never names, URIs, enum values or tool results. A value that does not parse refuses the start: a pair with no unescaped `=`, an empty `old`, an unknown escape or a trailing backslash, more than 32 pairs, a half longer than 256 bytes, or a pair that holds a GitLab token or another setting with its value. What replaces a text is public in HTTP mode, where the server card that lists the descriptions is answered without authentication. A rewrite that would grow a string past twice its length, or 512 bytes more when that is larger, leaves that string as written. An active list is announced at `WARN` once",
+			Es: "Reescribe las descripciones y títulos listados de herramientas, prompts, recursos y plantillas de recursos para [validadores estrictos de pasarelas MCP](/gitlab-mcp-server/es/compatibility/#validadores-de-pasarelas-mcp), nunca nombres, URIs, valores de enum ni resultados de herramientas. Un valor que no se puede interpretar impide el arranque: un par sin `=` sin escapar, un `old` vacío, un escape desconocido o una barra invertida al final, más de 32 pares, una mitad de más de 256 bytes o un par que contiene un token de GitLab u otro ajuste con su valor. Lo que sustituye a un texto es público en modo HTTP, donde la server card que lista las descripciones se responde sin autenticación. Una reescritura que haría crecer una cadena por encima del doble de su longitud, o de 512 bytes más cuando eso es mayor, deja esa cadena como estaba. Una lista activa se anuncia una vez en `WARN`",
 		},
 		Description: Text{
 			En: "Comma-separated `old=new` pairs applied in order to every listed description and title, for strict MCP gateway validators (backslash escapes `\\,`, `\\=` and `\\\\`). A malformed value refuses startup. See [Client Compatibility](/gitlab-mcp-server/compatibility/)",
@@ -937,8 +937,8 @@ var settingsTable = []Setting{
 		FlagType: "string",
 		Usage:    "https URL published as RFC 9728 resource_documentation; point it at a page describing your own OAuth application (its client ID and registered redirect URIs). Empty publishes this project's OAuth application page",
 		Description: Text{
-			En: "https URL published as RFC 9728 `resource_documentation`. Point it at a page describing your own OAuth application (its client ID and registered redirect URIs), so that a client arriving from a `401` challenge finds what it needs: RFC 9728 defines no field for a client identifier, so this is the only sanctioned way to lead a client to one. Empty publishes this project's [OAuth application](/gitlab-mcp-server/operations/oauth-app/) page",
-			Es: "URL https publicada como `resource_documentation` de RFC 9728. Apúntala a una página que describa tu propia aplicación OAuth (su client ID y sus URI de redirección registradas), para que un cliente que llega desde un desafío `401` encuentre lo que necesita: RFC 9728 no define ningún campo para un identificador de cliente, así que esta es la única forma sancionada de llevar a un cliente hasta uno. Vacío publica la página [Aplicación OAuth](/gitlab-mcp-server/es/operations/oauth-app/) de este proyecto",
+			En: "https URL published as RFC 9728 `resource_documentation`. Point it at a page describing your own OAuth application (its client ID and registered redirect URIs), so that a client arriving from a `401` challenge finds what it needs: RFC 9728 defines no field for a client identifier, so this is the only sanctioned way to lead a client to one. Like the two below, it is public and refuses the start when it holds a login, a token or a parameter whose name ends like that of a secret. Empty publishes this project's [OAuth application](/gitlab-mcp-server/operations/oauth-app/) page",
+			Es: "URL https publicada como `resource_documentation` de RFC 9728. Apúntala a una página que describa tu propia aplicación OAuth (su client ID y sus URI de redirección registradas), para que un cliente que llega desde un desafío `401` encuentre lo que necesita: RFC 9728 no define ningún campo para un identificador de cliente, así que esta es la única forma sancionada de llevar a un cliente hasta uno. Como las dos siguientes, es pública e impide el arranque cuando contiene un login, un token o un parámetro cuyo nombre acaba como el de un secreto. Vacío publica la página [Aplicación OAuth](/gitlab-mcp-server/es/operations/oauth-app/) de este proyecto",
 		},
 	},
 	{
@@ -1021,16 +1021,16 @@ var settingsTable = []Setting{
 			Es: "Vacío",
 		},
 		Accepts: Text{
-			En: "An absolute `https://host[:port][/path]` URL with no trailing slash and no fragment; `http` only for `localhost`, `127.0.0.1` or `::1`",
-			Es: "Una URL absoluta `https://host[:puerto][/ruta]` sin barra final ni fragmento; `http` solo para `localhost`, `127.0.0.1` o `::1`",
+			En: "An absolute `https://host[:port][/path]` URL with no `@` except one that opens the path (`/@org`), no trailing slash, no fragment and no query parameter that gives a value to a name that ends like that of a secret (`?private_token=...`); `http` only for `localhost`, `127.0.0.1` or `::1`",
+			Es: "Una URL absoluta `https://host[:puerto][/ruta]` sin `@`, salvo la que abre la ruta (`/@org`), ni barra final ni fragmento, ni un parámetro de la query que dé valor a un nombre que acabe como el de un secreto (`?private_token=...`); `http` solo para `localhost`, `127.0.0.1` o `::1`",
 		},
 		Effect: Text{
 			En: "The externally reachable address of the deployment. Required with `oauth`, where it is the RFC 9728 resource identifier; in `legacy` mode it is optional, and its origin is trusted for cross-origin browser requests",
 			Es: "La dirección accesible desde fuera del despliegue. Obligatoria con `oauth`, donde es el identificador de recurso RFC 9728; en modo `legacy` es opcional, y su origen es de confianza para peticiones cross-origin del navegador",
 		},
 		Description: Text{
-			En: "Externally reachable origin of this deployment (`scheme://host[:port][/path]`): https (http only for a loopback host), no fragment, no trailing slash. **Required with `--auth-mode=oauth`**, where it is the RFC 9728 protected-resource identifier and the metadata URL is derived from it. Optional in legacy mode, where its origin is added to the trusted origins",
-			Es: "Origen accesible desde fuera de este despliegue (`scheme://host[:port][/path]`): https (http solo para un host de loopback), sin fragmento y sin barra final. **Obligatoria con `--auth-mode=oauth`**, donde es el identificador de recurso protegido de RFC 9728 y de ella se deriva la URL de metadatos. Opcional en modo legacy, donde su origen se añade a los orígenes de confianza",
+			En: "Externally reachable origin of this deployment (`scheme://host[:port][/path]`): https (http only for a loopback host), no fragment, no trailing slash and no credential, a query parameter whose name ends like that of a secret (`?private_token=...`) included. **Required with `--auth-mode=oauth`**, where it is the RFC 9728 protected-resource identifier and the metadata URL is derived from it. Optional in legacy mode, where its origin is added to the trusted origins",
+			Es: "Origen accesible desde fuera de este despliegue (`scheme://host[:port][/path]`): https (http solo para un host de loopback), sin fragmento, sin barra final y sin credenciales, incluido un parámetro de la query cuyo nombre acaba como el de un secreto (`?private_token=...`). **Obligatoria con `--auth-mode=oauth`**, donde es el identificador de recurso protegido de RFC 9728 y de ella se deriva la URL de metadatos. Opcional en modo legacy, donde su origen se añade a los orígenes de confianza",
 		},
 	},
 	{

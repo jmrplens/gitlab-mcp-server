@@ -425,8 +425,9 @@ func TestClientIP_UnixSocketPeer_HasNoAddress(t *testing.T) {
 // TestParseTrustedProxies_ReadsAddressesAndRanges covers the accepted spellings
 // and the refused ones: whitespace and empty entries are ignored, a plain
 // address is the range holding only it, unix names the peer of a unix-socket
-// connection and no address, and anything else fails naming the entry, so a
-// typo refuses startup rather than trusting nobody in silence.
+// connection and no address, and anything else fails naming the entry's place
+// in the list, so a typo refuses startup rather than trusting nobody in
+// silence.
 func TestParseTrustedProxies_ReadsAddressesAndRanges(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -444,10 +445,10 @@ func TestParseTrustedProxies_ReadsAddressesAndRanges(t *testing.T) {
 		{name: "nothing", entries: nil, wantOut: []string{"127.0.0.1"}},
 		{name: "unix trusts the socket's peer and no address", entries: []string{" unix "}, wantOut: []string{"127.0.0.1", "::1"}, wantUnix: true},
 		{name: "unix beside a range", entries: []string{"unix", "10.0.0.0/8"}, wantIn: []string{"10.1.2.3"}, wantOut: []string{"127.0.0.1"}, wantUnix: true},
-		{name: "a socket path is not the unix entry", entries: []string{"/run/gitlab-mcp/m.sock"}, wantErr: "/run/gitlab-mcp/m.sock"},
-		{name: "unix is spelled in lower case", entries: []string{"UNIX"}, wantErr: "UNIX"},
-		{name: "a hostname", entries: []string{"proxy.example.com"}, wantErr: "proxy.example.com"},
-		{name: "a malformed range", entries: []string{"10.0.0.0/33"}, wantErr: "10.0.0.0/33"},
+		{name: "a socket path is not the unix entry", entries: []string{"/run/gitlab-mcp/m.sock"}, wantErr: "entry 1 is neither"},
+		{name: "unix is spelled in lower case", entries: []string{"UNIX"}, wantErr: "entry 1 is neither"},
+		{name: "a hostname", entries: []string{"127.0.0.1", "proxy.example.com"}, wantErr: "entry 2 is neither"},
+		{name: "a malformed range", entries: []string{"10.0.0.0/33"}, wantErr: "entry 1 is neither"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -503,9 +504,9 @@ func TestValidateTrustedProxyListener_RefusesThePairingsThatTrustNobody(t *testi
 		proxies []string
 		want    string
 	}{
-		{name: "unix on a TCP listener", addr: ":8080", proxies: []string{"unix"}, want: `--trusted-proxies names unix and --http-addr ":8080" is not a unix socket`},
+		{name: "unix on a TCP listener", addr: ":8080", proxies: []string{"unix"}, want: "--trusted-proxies names unix and --http-addr :8080 is not a unix socket"},
 		{name: "unix beside a range on a TCP listener", addr: "127.0.0.1:8080", proxies: []string{"10.0.0.0/8", "unix"}, want: "--trusted-proxies names unix"},
-		{name: "addresses on a socket listener", addr: socket, proxies: []string{"127.0.0.1", "::1"}, want: `--trusted-proxies does not name unix and --http-addr "` + socket + `" is a unix socket`},
+		{name: "addresses on a socket listener", addr: socket, proxies: []string{"127.0.0.1", "::1"}, want: "--trusted-proxies does not name unix and --http-addr is a unix socket"},
 		{name: "addresses on a TCP listener", addr: ":8080", proxies: []string{"127.0.0.1", "10.0.0.0/8"}},
 		{name: "unix on a socket listener", addr: socket, proxies: []string{"unix"}},
 		{name: "unix beside a range on a socket listener", addr: socket, proxies: []string{"unix", "10.0.0.0/8"}},

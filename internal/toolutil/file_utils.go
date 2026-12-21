@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
@@ -858,8 +859,10 @@ func allowedImportArchiveDirs() []string {
 // as a puzzling "outside the allowed directories".
 func allowedLocalDirs(setting string) []string {
 	type dirEntry struct {
-		path       string
-		configured bool
+		path string
+		// position is the entry's place in the setting, from one, and zero for
+		// a directory the setting did not name.
+		position int
 	}
 	dirs := []dirEntry{}
 	if cwd, err := workingDir(); err == nil && filepath.Dir(cwd) != cwd && !skipHomeAsImplicitRoot(cwd) {
@@ -867,8 +870,8 @@ func allowedLocalDirs(setting string) []string {
 	}
 	dirs = append(dirs, dirEntry{path: os.TempDir()})
 	if configured := config.Getenv(setting); configured != "" {
-		for _, dir := range filepath.SplitList(configured) {
-			dirs = append(dirs, dirEntry{path: dir, configured: true})
+		for i, dir := range filepath.SplitList(configured) {
+			dirs = append(dirs, dirEntry{path: dir, position: i + 1})
 		}
 	}
 
@@ -877,8 +880,10 @@ func allowedLocalDirs(setting string) []string {
 	for _, dir := range dirs {
 		canonicalDir, err := canonicalDirPath(dir.path)
 		if err != nil {
-			if dir.configured {
-				slog.Warn("skipping invalid allowlist directory", "env", config.EnvPrefix+setting, "path", dir.path, "error", err)
+			if dir.position > 0 {
+				// By its place in the list: an entry that names no directory is
+				// as likely as not something else, and the error quotes it.
+				slog.Warn("skipping invalid allowlist directory", "env", config.EnvPrefix+setting, "entry", dir.position, "error", config.CauseOf(err))
 			}
 			continue
 		}
@@ -936,7 +941,7 @@ func skipHomeAsImplicitRoot(cwd string) bool {
 
 func canonicalDirPath(dir string) (string, error) {
 	if dir == "" {
-		return "", errors.New("empty directory")
+		return "", fmt.Errorf("empty directory: %w", fs.ErrInvalid)
 	}
 	absoluteDir, err := absPath(filepath.Clean(dir))
 	if err != nil {
@@ -951,7 +956,7 @@ func canonicalDirPath(dir string) (string, error) {
 		return "", err
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("%s is not a directory", canonicalDir)
+		return "", fmt.Errorf("%s: %w", canonicalDir, syscall.ENOTDIR)
 	}
 	return canonicalDir, nil
 }

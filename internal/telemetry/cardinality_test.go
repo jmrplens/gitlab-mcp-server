@@ -66,8 +66,8 @@ func TestDropToolName_ExplicitPoliciesOverrideTheSurface(t *testing.T) {
 func TestParseToolNamePolicy_RefusesAnUnknownValueByName(t *testing.T) {
 	if _, err := ParseToolNamePolicy("yes"); err == nil {
 		t.Fatal("an unrecognized policy was accepted")
-	} else if !strings.Contains(err.Error(), "yes") {
-		t.Errorf("the error does not name the offending value: %v", err)
+	} else if !strings.Contains(err.Error(), `use "auto", "on" or "off"`) || strings.Contains(err.Error(), "yes") {
+		t.Errorf("error = %v, want it to name what is accepted and not the value", err)
 	}
 
 	for input, want := range map[string]ToolNamePolicy{

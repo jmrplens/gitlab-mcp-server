@@ -592,7 +592,10 @@ func TestStart_RefusesAnUnhonorableProtocolBeforeBuildingAnything(t *testing.T) 
 		_ = p.Shutdown(context.Background())
 		t.Fatal("Start accepted an unknown protocol")
 	}
-	for _, want := range []string{"http/protobuff", ProtocolHTTP, ProtocolGRPC} {
+	if strings.Contains(err.Error(), "protobuff") {
+		t.Errorf("the error quotes the value: %v", err)
+	}
+	for _, want := range []string{ProtocolHTTP, ProtocolGRPC} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("error %q does not mention %q", err, want)
@@ -1250,6 +1253,99 @@ func TestStart_RefusesUnreadableTLSMaterialBeforeBuildingAnything(t *testing.T) 
 	}
 	if got := CurrentSnapshot(); got.Enabled {
 		t.Error("a refused start published a snapshot saying telemetry is on")
+	}
+}
+
+// TestStart_EndpointHoldingACredential_IsRefusedWithoutBeingQuoted covers the
+// address every failed export would otherwise log whole, at each place the
+// exporters read one, the two cases in which nothing reads it and the login,
+// which nothing prints.
+func TestStart_EndpointHoldingACredential_IsRefusedWithoutBeingQuoted(t *testing.T) {
+	const (
+		token  = "glpat-FAKEfakeFAKEfake0001"
+		shared = "OTEL_EXPORTER_OTLP_ENDPOINT"
+		joined = "http://127.0.0.1:1;GITLAB_TOKEN=" + token
+		usable = "http://127.0.0.1:1"
+	)
+
+	tests := []struct {
+		name    string
+		env     map[string]string
+		signals Signals
+		// wantKey is the variable the refusal names, or "" for no refusal.
+		wantKey string
+	}{
+		{"the shared address", map[string]string{shared: joined}, AllSignals(), shared},
+		{"one signal's own address", map[string]string{shared: usable, logsEndpointKey: joined}, AllSignals(), logsEndpointKey},
+		{"a token pasted for the address", map[string]string{shared: token}, AllSignals(), shared},
+		{"a routable token pasted for the host", map[string]string{shared: "http://" + token + "FAKEfake.01.0z1abcdef:4318"}, AllSignals(), shared},
+		{"a header pasted for the address", map[string]string{shared: "Bearer " + token[6:]}, AllSignals(), shared},
+		{"another program's setting in the host", map[string]string{shared: "http://127.0.0.1,API_KEY=" + token[6:]}, AllSignals(), shared},
+		{"a token in the login, where it belongs", map[string]string{shared: "http://user:" + token + "@127.0.0.1:1"}, AllSignals(), ""},
+		{"a shared address every enabled signal overrides", map[string]string{shared: joined, tracesEndpointKey: usable}, Signals{Traces: true}, ""},
+		{"the address of a signal that is off", map[string]string{shared: usable, metricsEndpointKey: joined}, Signals{Traces: true}, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, key := range []string{shared, tracesEndpointKey, metricsEndpointKey, logsEndpointKey} {
+				t.Setenv(key, tt.env[key])
+			}
+
+			err := validateEndpoints(tt.signals)
+			if tt.wantKey == "" {
+				if err != nil {
+					t.Errorf("validateEndpoints refused an address nothing reads: %v", err)
+				}
+				return
+			}
+			provider, startErr := Start(t.Context(), Config{Enabled: true, Signals: tt.signals})
+			if startErr == nil || provider.Enabled() {
+				t.Fatal("Start accepted an address that holds a credential")
+			}
+			if !strings.Contains(startErr.Error(), tt.wantKey+" holds a token or another setting") {
+				t.Errorf("Start refused with %q, want it to name %s", startErr, tt.wantKey)
+			}
+			if strings.Contains(startErr.Error(), token[6:]) {
+				t.Errorf("the refusal quotes the token: %v", startErr)
+			}
+		})
+	}
+}
+
+// TestValidateEndpoints_ALoginNoExporterReads_IsRefused verifies that an
+// address with a login is refused when it is not an absolute URL, which the
+// gRPC exporters would take whole for the host to dial and name in each failed
+// export, and that a URL with an at sign in its path is left alone.
+func TestValidateEndpoints_ALoginNoExporterReads_IsRefused(t *testing.T) {
+	const key = "FAKEfakeFAKEfake0001"
+	tests := []struct {
+		name, endpoint string
+		refused        bool
+	}{
+		{"a login and no scheme", "user:" + key + "@127.0.0.1:4317", true},
+		{"a login whose key does not parse", "http://user:1%zz" + key + "@127.0.0.1:4317", true},
+		{"an at sign in the path", "http://127.0.0.1:4318/tenant@example", false},
+		{"no login and no scheme", "127.0.0.1:4317", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(tracesEndpointKey, "")
+			t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", tt.endpoint)
+			err := validateEndpoints(Signals{Traces: true})
+			if !tt.refused {
+				if err != nil {
+					t.Errorf("validateEndpoints() = %v, want the address accepted", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "OTEL_EXPORTER_OTLP_ENDPOINT has a login and is not an absolute URL") {
+				t.Fatalf("validateEndpoints() = %v, want the login refused", err)
+			}
+			if strings.Contains(err.Error(), key) {
+				t.Errorf("the refusal quotes the login: %v", err)
+			}
+		})
 	}
 }
 

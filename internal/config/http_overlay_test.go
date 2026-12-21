@@ -611,9 +611,9 @@ func TestLoadHTTPEnvOverlay_InvalidValuesFailLoudly(t *testing.T) {
 		// The language, refused with the words stdio's reader uses, before
 		// the listener opens: a language without a catalog, a language
 		// name, and the POSIX locale form, which is not a language tag.
-		{"GITLAB_MCP_LANGUAGE", "fr", `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "fr"`},
-		{"GITLAB_MCP_LANGUAGE", "spanish", `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "spanish"`},
-		{"GITLAB_MCP_LANGUAGE", "es_ES", `invalid GITLAB_MCP_LANGUAGE value: expected one of en, es, got "es_ES"`},
+		{"GITLAB_MCP_LANGUAGE", "fr", languageRefusal},
+		{"GITLAB_MCP_LANGUAGE", "spanish", languageRefusal},
+		{"GITLAB_MCP_LANGUAGE", "es_ES", languageRefusal},
 	}
 
 	for _, tt := range tests {

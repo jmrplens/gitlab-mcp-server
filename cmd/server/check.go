@@ -219,7 +219,8 @@ func runCheck(ctx context.Context) (*checkReport, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the GitLab client could not be built: %w", err)
 	}
-	if credErr := checkCredential(ctx, client, cfg.GitLabURL); credErr != nil {
+	instance := client.InstanceURL()
+	if credErr := checkCredential(ctx, client, instance); credErr != nil {
 		return nil, credErr
 	}
 
@@ -240,7 +241,7 @@ func runCheck(ctx context.Context) (*checkReport, error) {
 	}
 	if !client.IsInitialized() {
 		return nil, fmt.Errorf("%s accepted the token and did not answer GET /api/v4/version, so a stdio server would start "+
-			"in degraded mode: the warning above says what it answered", cfg.GitLabURL)
+			"in degraded mode: the warning above says what it answered", instance)
 	}
 
 	tools, err := countServedTools(ctx, shell.server)
@@ -249,7 +250,7 @@ func runCheck(ctx context.Context) (*checkReport, error) {
 	}
 
 	report := &checkReport{
-		instance:   cfg.GitLabURL,
+		instance:   instance,
 		version:    client.Version(),
 		tier:       serverCfg.Tier,
 		tierPinned: cfg.TierExplicit,

@@ -61,6 +61,8 @@ import (
 	"path/filepath"
 	"sync"
 	"syscall"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/config"
 )
 
 // stagingDirPrefix names the staging directory bindUnixSocket creates beside
@@ -112,7 +114,7 @@ func bindUnixSocket(ctx context.Context, path string, mode os.FileMode) (net.Lis
 
 	staging, err := newStagingDir(filepath.Dir(path))
 	if err != nil {
-		return nil, fmt.Errorf("preparing to bind unix socket %q: %w", path, err)
+		return nil, fmt.Errorf("preparing to bind the unix socket --http-addr names: %w", err)
 	}
 	// Runs on every exit: on success it removes the staging name and the
 	// directory, leaving the socket alive on the published link and the
@@ -133,7 +135,7 @@ func bindUnixSocket(ctx context.Context, path string, mode os.FileMode) (net.Lis
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "unix", staged)
 	if err != nil {
 		return nil, fmt.Errorf(
-			"listening on unix socket %q (bound as %q first, see socket_mode_unix.go): %w", path, staged, err,
+			"listening on the unix socket --http-addr names (bound in a staging directory beside it first, see socket_mode_unix.go): %w", config.CauseOf(err),
 		)
 	}
 
@@ -200,7 +202,7 @@ func confirmReachable(ctx context.Context, path string) error {
 	conn, err := (&net.Dialer{Timeout: staleSocketDialTimeout}).DialContext(ctx, "unix", path)
 	if err != nil {
 		return fmt.Errorf(
-			"the unix socket published at %q cannot be connected to, so no client could reach it either: %w", path, err,
+			"the unix socket published where --http-addr names it cannot be connected to, so no client could reach it either: %w", config.CauseOf(err),
 		)
 	}
 	return conn.Close()
@@ -215,14 +217,14 @@ func confirmReachable(ctx context.Context, path string) error {
 func publishStagedSocket(listener net.Listener, staged, path string, mode os.FileMode) (net.Listener, error) {
 	unixListener, ok := listener.(*net.UnixListener)
 	if !ok {
-		return nil, fmt.Errorf("listening on unix socket %q: got a %T, which cannot own its path", path, listener)
+		return nil, fmt.Errorf("listening on the unix socket --http-addr names: got a %T, which cannot own its path", listener)
 	}
 	// The listener would otherwise unlink the staging name on Close, which
 	// this function is about to remove anyway, and never the published one.
 	unixListener.SetUnlinkOnClose(false)
 
 	if err := chmodStagedSocket(staged, mode.Perm()); err != nil {
-		return nil, fmt.Errorf("setting the mode of unix socket %q: %w", path, err)
+		return nil, fmt.Errorf("setting the mode of the unix socket --http-addr names: %w", config.CauseOf(err))
 	}
 	// Verified rather than assumed: a filesystem that ignores the chmod, or
 	// honors only part of it, would leave the socket more open than the
@@ -230,12 +232,12 @@ func publishStagedSocket(listener net.Listener, staged, path string, mode os.Fil
 	// is the failure this whole path exists to avoid.
 	info, err := lstatStagedSocket(staged)
 	if err != nil {
-		return nil, fmt.Errorf("checking the mode of unix socket %q: %w", path, err)
+		return nil, fmt.Errorf("checking the mode of the unix socket --http-addr names: %w", config.CauseOf(err))
 	}
 	if got := info.Mode().Perm(); got != mode.Perm() {
 		return nil, fmt.Errorf(
-			"unix socket %q was created with mode %#o, not the requested %#o; refusing to serve on it",
-			path, got, mode.Perm(),
+			"the unix socket --http-addr names was created with mode %#o, not the requested %#o; refusing to serve on it",
+			got, mode.Perm(),
 		)
 	}
 
@@ -244,7 +246,7 @@ func publishStagedSocket(listener net.Listener, staged, path string, mode os.Fil
 	// gives today, and it is what stops a second instance from silently
 	// taking over a socket the first is still serving.
 	if linkErr := os.Link(staged, path); linkErr != nil {
-		return nil, fmt.Errorf("publishing unix socket at %q: %w", path, linkErr)
+		return nil, fmt.Errorf("publishing the unix socket where --http-addr names it: %w", config.CauseOf(linkErr))
 	}
 	return &pathOwningListener{UnixListener: unixListener, path: path, bound: info}, nil
 }
@@ -256,8 +258,8 @@ func checkUnixPathLen(path, what string) error {
 		return nil
 	}
 	return fmt.Errorf(
-		"unix socket %q: %s is %d bytes and a unix address holds at most %d; no client could reach it, so use a shorter --http-addr",
-		path, what, len(path), maxUnixPathLen,
+		"%s is %d bytes and a unix address holds at most %d; no client could reach it, so use a shorter --http-addr",
+		what, len(path), maxUnixPathLen,
 	)
 }
 
@@ -282,7 +284,7 @@ func newStagingDir(parent string) (string, error) {
 			continue
 		}
 		if err != nil {
-			return "", fmt.Errorf("creating a staging directory: %w", err)
+			return "", fmt.Errorf("creating a staging directory beside it: %w", config.CauseOf(err))
 		}
 		if restrictErr := restrictDirToOwner(dir); restrictErr != nil {
 			_ = os.RemoveAll(dir)
@@ -290,7 +292,7 @@ func newStagingDir(parent string) (string, error) {
 		}
 		return dir, nil
 	}
-	return "", fmt.Errorf("creating a staging directory in %q: %w", parent, lastErr)
+	return "", fmt.Errorf("creating a staging directory beside it, %d times: %w", stagingDirAttempts, config.CauseOf(lastErr))
 }
 
 // restrictDirToOwner sets dir to [stagingDirMode] through its own descriptor
@@ -305,21 +307,21 @@ func newStagingDir(parent string) (string, error) {
 func restrictDirToOwner(dir string) error {
 	file, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
-		return fmt.Errorf("opening the staging directory %q: %w", dir, err)
+		return fmt.Errorf("opening the staging directory: %w", config.CauseOf(err))
 	}
 	defer func() { _ = file.Close() }()
 
 	if chmodErr := fchmodStagingDir(file, stagingDirMode); chmodErr != nil {
-		return fmt.Errorf("restricting the staging directory %q: %w", dir, chmodErr)
+		return fmt.Errorf("restricting the staging directory: %w", config.CauseOf(chmodErr))
 	}
 	info, err := fstatStagingDir(file)
 	if err != nil {
-		return fmt.Errorf("checking the staging directory %q: %w", dir, err)
+		return fmt.Errorf("checking the staging directory: %w", config.CauseOf(err))
 	}
 	if !info.IsDir() || info.Mode().Perm() != stagingDirMode {
 		return fmt.Errorf(
-			"the staging directory %q is %v, not a directory with mode %#o; refusing to build a socket in it",
-			dir, info.Mode(), stagingDirMode,
+			"the staging directory is %v, not a directory with mode %#o; refusing to build a socket in it",
+			info.Mode(), stagingDirMode,
 		)
 	}
 	return nil
