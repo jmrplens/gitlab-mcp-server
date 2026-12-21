@@ -20,11 +20,11 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,573 |
-| Unit test functions                                   | 24,395 |
+| Total test functions                                  | 26,575 |
+| Unit test functions                                   | 24,397 |
 | E2E test functions                                    |  2,178 |
-| cmd test functions                                    |  6,481 |
-| Test files (internal/)                                |    986 |
+| cmd test functions                                    |  6,482 |
+| Test files (internal/)                                |    987 |
 | Test files (cmd/)                                     |    557 |
 | Test files (test/e2e/)                                |    546 |
 | Tool sub-packages tested                              |    205 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,510 | 54.6% |
 | `TestFunc` (no underscore)             |    961 |  3.6% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,102 | 41.8% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,104 | 41.8% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,546 |        288 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,547 |        289 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            474 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
 | Tool sub-packages (205) |         12,894 |        681 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,178 |        546 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,481 |        557 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,573** |  **2,089** |                                                                                                 |
+| cmd packages            |          6,482 |        557 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,575** |  **2,090** |                                                                                                 |
 
 ### Core Packages
 
@@ -93,8 +93,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,558 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,546** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,559 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,547** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
