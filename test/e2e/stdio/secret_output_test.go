@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -373,9 +374,15 @@ func TestRuntimeVariables_HoldingACredential_AreNeverPrinted(t *testing.T) {
 			env := baseEnv(tt.instance)
 			env["SSL_CERT_DIR"] = "/nonexistent"
 			env[tt.variable] = tt.value
+			// Windows holds one variable under both cases, and the server
+			// names it by the first spelling it looks up, the upper one.
+			named := tt.variable
+			if runtime.GOOS == "windows" {
+				named = strings.ToUpper(named)
+			}
 			s := startSession(t, env)
 			line, _ := s.callRaw(t, currentUserCall(1))
-			logs := s.waitForStderr(t, "variable="+tt.variable, 5*time.Second)
+			logs := s.waitForStderr(t, "variable="+named, 5*time.Second)
 			if !strings.Contains(logs, "value not shown") {
 				t.Errorf("stderr does not say the value is left out:\n%s", logs)
 			}
