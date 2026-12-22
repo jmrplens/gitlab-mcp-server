@@ -493,12 +493,18 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 // complete run with an image the registry could not confirm as the one its
 // tag names today, since a complete run tests that image and a kept one may
 // be a release weeks old (issue 2144), and 0 otherwise, a run that is not
-// complete keeping such an image with a warning.
+// complete keeping such an image with a warning. An interrupt stops any run
+// there with 1 and says so, without the refusal, since it says nothing about
+// the registry.
 func (o *orchestrator) holdImages(ctx context.Context, cfg *runConfig) int {
 	var unconfirmed []string
 	for _, image := range []string{cfg.gitlabImage, cfg.runnerImage} {
 		if !o.refreshImage(ctx, image, cfg.complete) {
 			unconfirmed = append(unconfirmed, image)
+		}
+		if err := ctx.Err(); err != nil {
+			fmt.Fprintf(o.stderr, "ERROR: interrupted (%v) while checking the images against their registry; the run stops before the stack starts\n", err)
+			return 1
 		}
 	}
 	if cfg.complete && len(unconfirmed) > 0 {

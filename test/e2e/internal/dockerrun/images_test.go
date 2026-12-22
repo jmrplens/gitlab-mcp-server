@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -423,6 +424,7 @@ func TestRefuseUnconfirmedImages_CompleteRun_NamesBothWaysOut(t *testing.T) {
 				"by digest",
 				"GITLAB_IMAGE=gitlab/gitlab-" + tc.runtime + ":" + release + "-" + tc.runtime + ".0",
 				"a registry docker can reach",
+				"when docker cannot reach the registry at all, a tag is asked about again as soon as its image is local, so pinning both images by digest is the only complete run",
 				"GITLAB_RUNNER_IMAGE",
 				"E2E_GATE_SKIPS=false, which is not a complete run",
 			}
@@ -462,6 +464,83 @@ func TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing(t *testing.T) {
 			if want := tc.prefix + ceReference + ": interrupted (context canceled) before docker could say whether there is a local image\n"; to.errOut.String() != want {
 				t.Errorf("stderr = %q, want %q", to.errOut, want)
 			}
+		})
+	}
+}
+
+// TestRefreshImage_InterruptedLater_NamesTheInterruptNotTheRegistry holds a
+// refresh that an interrupt ends after the local image was found to saying it
+// was interrupted, at whichever docker call that happened, rather than taking
+// docker's failure for a registry it could not ask or a pull that failed. A
+// complete run says the same as an ERROR, and neither keeps anything.
+func TestRefreshImage_InterruptedLater_NamesTheInterruptNotTheRegistry(t *testing.T) {
+	stages := []struct {
+		name, at, before string
+	}{
+		{name: "digest listing", at: "docker image inspect --format {{range .RepoDigests}}", before: "docker could say which registry digests the local image " + ceLocalID + " carries"},
+		{name: "registry", at: "docker buildx imagetools inspect", before: "the registry could say which image its tag names now"},
+		{name: "pull", at: "docker pull", before: "the pull ended"},
+	}
+	runs := []struct {
+		name     string
+		complete bool
+		prefix   string
+	}{
+		{name: "run that is not complete", prefix: "WARN: "},
+		{name: "complete run", complete: true, prefix: "ERROR: "},
+	}
+	for _, stage := range stages {
+		for _, run := range runs {
+			t.Run(stage.name+", "+run.name, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				docker := fakeDocker{localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest}
+				to := newTestOrchestrator(t, func(c command) fakeAnswer {
+					if strings.HasPrefix(commandLine(c), stage.at) {
+						cancel()
+						return fakeAnswer{status: 1}
+					}
+					return docker.answer(c)
+				})
+				if to.refreshImage(ctx, ceReference, run.complete) {
+					t.Error("refreshImage reported an image whose check was interrupted as current")
+				}
+				want := run.prefix + ceReference + ": interrupted (context canceled) before " + stage.before + "\n"
+				if !strings.HasSuffix(to.errOut.String(), want) {
+					t.Errorf("stderr = %q, want it to end with %q", to.errOut, want)
+				}
+				assertLines(t, to.errOut.String(), nil, []string{"could not ask the registry", "the pull failed", "keeping"})
+			})
+		}
+	}
+}
+
+// TestHoldImages_Interrupted_StopsWithoutTheRefusal holds an interrupt during
+// the image check to stopping the run there with 1 and saying it was
+// interrupted, without the refusal a complete run gives an image the registry
+// could not confirm, which would read a cancellation as a registry problem,
+// and without asking about the runner image.
+func TestHoldImages_Interrupted_StopsWithoutTheRefusal(t *testing.T) {
+	for _, complete := range []bool{false, true} {
+		t.Run(fmt.Sprintf("complete=%t", complete), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			docker := fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests}
+			to := newTestOrchestrator(t, func(c command) fakeAnswer {
+				if strings.HasPrefix(commandLine(c), "docker buildx imagetools inspect") {
+					cancel()
+					return fakeAnswer{status: 1}
+				}
+				return docker.answer(c)
+			})
+			cfg := to.testConfig(t)
+			cfg.complete = complete
+			if got := to.holdImages(ctx, cfg); got != 1 {
+				t.Errorf("holdImages = %d, want 1", got)
+			}
+			assertLines(t, to.errOut.String(),
+				[]string{"ERROR: interrupted (context canceled) while checking the images against their registry; the run stops before the stack starts\n"},
+				[]string{"asked to be complete", "pin each of them by digest", cfg.runnerImage})
 		})
 	}
 }

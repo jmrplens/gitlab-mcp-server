@@ -134,7 +134,7 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string, compl
 	}
 	localID, ok := o.inspect(ctx, "{{.Id}}", reference)
 	if !ok && ctx.Err() != nil {
-		return o.unconfirmedImage(complete, reference, fmt.Sprintf("interrupted (%v) before docker could say whether there is a local image", ctx.Err()), "")
+		return o.interruptedImage(ctx, complete, reference, "docker could say whether there is a local image")
 	}
 	if !ok {
 		fmt.Fprintf(o.stdout, "    %s: no local image; compose pulls it\n", reference)
@@ -142,11 +142,17 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string, compl
 	}
 	localID = strings.TrimSpace(localID)
 	repoDigests, ok := o.inspect(ctx, "{{range .RepoDigests}}{{println .}}{{end}}", reference)
+	if !ok && ctx.Err() != nil {
+		return o.interruptedImage(ctx, complete, reference, "docker could say which registry digests the local image "+localID+" carries")
+	}
 	if !ok {
 		return o.unconfirmedImage(complete, reference,
 			"docker could not say which registry digests the local image "+localID+" carries, so nothing says whether it is current", "keeping it")
 	}
 	digest, ok := o.registryDigest(ctx, reference)
+	if !ok && ctx.Err() != nil {
+		return o.interruptedImage(ctx, complete, reference, "the registry could say which image its tag names now")
+	}
 	if !ok {
 		return o.unconfirmedImage(complete, reference,
 			"docker buildx imagetools inspect could not ask the registry which image its tag names now", "keeping the local image "+localID)
@@ -164,6 +170,9 @@ func (o *orchestrator) refreshImage(ctx context.Context, reference string, compl
 	// answered, and a GitLab image is gigabytes that a slow link can
 	// legitimately take a long time over, so no bound fits every host.
 	if !o.succeeds(ctx, command{name: "docker", args: []string{"pull", reference}, stdout: o.stdout, stderr: o.stderr}) {
+		if ctx.Err() != nil {
+			return o.interruptedImage(ctx, complete, reference, "the pull ended")
+		}
 		return o.unconfirmedImage(complete, reference, "the pull failed", "keeping the local image "+localID)
 	}
 	// From here the tag names the image the registry does, so what follows
@@ -198,6 +207,14 @@ func (o *orchestrator) unconfirmedImage(complete bool, reference, what, kept str
 	return false
 }
 
+// interruptedImage says that an interrupt ended the check of reference before
+// what it names, and returns false. docker's failure then says nothing about
+// the image or its registry, so the line names the interrupt rather than a
+// registry docker could not ask, and keeps nothing.
+func (o *orchestrator) interruptedImage(ctx context.Context, complete bool, reference, before string) bool {
+	return o.unconfirmedImage(complete, reference, fmt.Sprintf("interrupted (%v) before %s", ctx.Err(), before), "")
+}
+
 // refuseUnconfirmedImages says why a complete run stops when an image could
 // not be held to its registry, which images, and the two ways out: images the
 // run can confirm, pinned by digest or by a tag with a registry docker can
@@ -212,6 +229,7 @@ func (o *orchestrator) refuseUnconfirmedImages(runtime string, images []string) 
 	fmt.Fprintln(o.stderr, "  The run stops here, before the stack starts. Either:")
 	fmt.Fprintln(o.stderr, "  pin each of them by digest (GITLAB_IMAGE, GITLAB_RUNNER_IMAGE=<repository>@sha256:<digest>), which nothing asks the registry about,")
 	fmt.Fprintf(o.stderr, "  or by a tag with a registry docker can reach, GitLab at the release the fine-grained action table records: GITLAB_IMAGE=gitlab/gitlab-%[1]s:%[2]s-%[1]s.0;\n", runtime, release)
+	fmt.Fprintln(o.stderr, "  when docker cannot reach the registry at all, a tag is asked about again as soon as its image is local, so pinning both images by digest is the only complete run;")
 	fmt.Fprintln(o.stderr, "  or run with E2E_GATE_SKIPS=false, which is not a complete run: it keeps such an image with a warning, and holds its skips to nothing.")
 }
 
