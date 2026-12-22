@@ -23,7 +23,7 @@ import (
 // API::Entities::Vulnerability of a vulnerability made from finding 3.
 const createdVulnerabilityJSON = `{
   "id": 42, "title": "SQL injection", "description": "Unsanitized input", "state": "detected",
-  "severity": "high", "confidence": "unknown", "report_type": "sast",
+  "severity": "high", "report_type": "sast",
   "project": {"id": 5, "path_with_namespace": "g/p", "web_url": "https://gitlab.example.com/g/p"},
   "project_default_branch": "main", "resolved_on_default_branch": false, "author_id": 1,
   "created_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:00:00Z",

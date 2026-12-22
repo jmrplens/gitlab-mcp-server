@@ -136,10 +136,13 @@ type SCIMIdentityOutput struct {
 	Active    bool   `json:"active"`
 }
 
-// UserIdentityOutput represents a linked external identity (provider, extern_uid).
+// UserIdentityOutput represents a linked external identity (provider,
+// extern_uid), with the SAML provider of a group_saml identity that
+// client-go's UserIdentity leaves out, read from the captured response.
 type UserIdentityOutput struct {
-	Provider  string `json:"provider"`
-	ExternUID string `json:"extern_uid"`
+	Provider       string `json:"provider"`
+	ExternUID      string `json:"extern_uid"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty"`
 }
 
 // CustomAttributeOutput represents a single custom attribute key/value pair.
@@ -229,13 +232,14 @@ func toSAMLUserOutput(u *gl.User, extra toolutil.UserExtra) SAMLUserOutput {
 	if u.LastSignInAt != nil {
 		out.LastSignInAt = u.LastSignInAt.Format(time.RFC3339)
 	}
-	for _, identity := range u.Identities {
+	for i, identity := range u.Identities {
 		if identity == nil {
 			continue
 		}
 		out.Identities = append(out.Identities, UserIdentityOutput{
-			Provider:  identity.Provider,
-			ExternUID: identity.ExternUID,
+			Provider:       identity.Provider,
+			ExternUID:      identity.ExternUID,
+			SAMLProviderID: extra.IdentitySAMLProviderID(i),
 		})
 	}
 	for _, identity := range u.SCIMIdentities {

@@ -11,15 +11,16 @@ import (
 
 // ClusterAgentOutput mirrors the environment `cluster_agent` object documented in
 // the "Retrieve an environment" response (doc/api/environments.md): id, name,
-// config_project, created_at, created_by_user_id.
-//
-// Documented reference subset per doc/api/environments.md
+// config_project, created_at, created_by_user_id, and is_receptive, which
+// Entities::Clusters::Agent sends as well. Every key of client-go's Agent is
+// published, so the type is no longer a reference subset of it.
 type ClusterAgentOutput struct {
 	ID              int64                `json:"id"`
 	Name            string               `json:"name"`
 	ConfigProject   *ConfigProjectOutput `json:"config_project,omitempty"`
 	CreatedAt       string               `json:"created_at,omitempty"`
 	CreatedByUserID int64                `json:"created_by_user_id,omitempty"`
+	IsReceptive     bool                 `json:"is_receptive"`
 }
 
 // ConfigProjectOutput mirrors the `cluster_agent.config_project` object
@@ -47,6 +48,7 @@ func clusterAgentOutput(a *gl.Agent) *ClusterAgentOutput {
 		Name:            a.Name,
 		CreatedAt:       toolutil.FormatTimePtr(a.CreatedAt),
 		CreatedByUserID: a.CreatedByUserID,
+		IsReceptive:     a.IsReceptive,
 	}
 	cp := a.ConfigProject
 	out.ConfigProject = &ConfigProjectOutput{

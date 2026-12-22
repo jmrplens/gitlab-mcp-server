@@ -561,10 +561,12 @@ func TestToOutput_PublishesTheWholeUser(t *testing.T) {
 		SharedRunnersMinutesLimit: 99, ExtraSharedRunnersMinutesLimit: 98,
 	}}
 	extra := keyExtra{User: keyUserExtra{
-		UserExtra:                      toolutil.UserExtra{Followers: &followers, Following: &following, IsFollowed: &followed},
+		UserExtra: toolutil.UserExtra{
+			UserCounts: toolutil.UserCounts{Followers: &followers, Following: &following, IsFollowed: &followed},
+			Identities: []toolutil.IdentityExtra{{SAMLProviderID: &samlFirst}, {}, {}},
+		},
 		SharedRunnersMinutesLimit:      &limit,
 		ExtraSharedRunnersMinutesLimit: &extraLimit,
-		Identities:                     []identityExtra{{SAMLProviderID: &samlFirst}, {}, {}},
 		SCIMIdentities:                 []scimIdentityExtra{{}, {GroupID: &group}},
 	}}
 

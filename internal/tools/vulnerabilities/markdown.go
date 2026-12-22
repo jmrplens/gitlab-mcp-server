@@ -759,7 +759,6 @@ func FormatCreateFromFindingMarkdown(out CreateFromFindingOutput) string {
 	card.Link("Title", out.Title, out.WebURL)
 	card.Field("State", out.State)
 	card.Field("Severity", out.Severity)
-	card.Field("Confidence", out.Confidence)
 	card.Field(labelReportType, out.ReportType)
 	card.Field("Project", out.ProjectPath)
 	card.Field("Default branch", out.ProjectDefaultBranch)

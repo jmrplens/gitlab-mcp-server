@@ -39,7 +39,7 @@ func TestObjectConverters_NilAndEmpty(t *testing.T) {
 	if artifactsFileObject(gl.JobArtifactsFile{}) != nil {
 		t.Error("artifactsFileObject(zero) != nil")
 	}
-	if userObject(nil, &toolutil.UserExtra{}) != nil {
+	if userObject(nil, &toolutil.UserCounts{}) != nil {
 		t.Error("userObject(nil) != nil")
 	}
 	if projectObject(nil) != nil {
@@ -186,7 +186,7 @@ func TestUserObject_DocumentedFields(t *testing.T) {
 		Twitter: "tw", Discord: "dc", WebsiteURL: "site", Github: "gh",
 		JobTitle: "jt", Pronouns: "they", Organization: "org",
 		WorkInformation: "wi", LocalTime: "10:00 AM",
-	}, &toolutil.UserExtra{Followers: &followers, Following: &following, IsFollowed: &followed})
+	}, &toolutil.UserCounts{Followers: &followers, Following: &following, IsFollowed: &followed})
 	if out == nil {
 		t.Fatal("userObject returned nil")
 	}
@@ -207,7 +207,7 @@ func TestUserObject_DocumentedFields(t *testing.T) {
 // TestUserObject_NoExtra_LeavesTheCountsUnset verifies a user whose answer
 // carried no counts, or a nil extra, publishes none rather than zero.
 func TestUserObject_NoExtra_LeavesTheCountsUnset(t *testing.T) {
-	for name, extra := range map[string]*toolutil.UserExtra{"nil extra": nil, "empty extra": {}} {
+	for name, extra := range map[string]*toolutil.UserCounts{"nil extra": nil, "empty extra": {}} {
 		t.Run(name, func(t *testing.T) {
 			out := userObject(&gl.User{ID: 2}, extra)
 			if out.Followers != nil || out.Following != nil || out.IsFollowed != nil {

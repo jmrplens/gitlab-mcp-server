@@ -1439,7 +1439,7 @@ const envFullJSON = `{
 	"auto_stop_at":"2026-12-31T23:59:59Z","auto_stop_setting":"with_action",
 	"kubernetes_namespace":"prod-ns","flux_resource_path":"flux/prod",
 	"cluster_agent":{
-		"id":11,"name":"prod-agent","created_at":"2025-12-01T00:00:00Z","created_by_user_id":3,
+		"id":11,"name":"prod-agent","created_at":"2025-12-01T00:00:00Z","created_by_user_id":3,"is_receptive":true,
 		"config_project":{"id":99,"description":"Agent cfg","name":"cfg","name_with_namespace":"grp / cfg","path":"cfg","path_with_namespace":"grp/cfg","created_at":"2025-11-01T00:00:00Z"}
 	},
 	"last_deployment":{
@@ -1494,7 +1494,7 @@ func assertClusterAgent(t *testing.T, ca *ClusterAgentOutput) {
 	if ca == nil {
 		t.Fatal("ClusterAgent is nil")
 	}
-	if ca.ID != 11 || ca.Name != "prod-agent" || ca.CreatedByUserID != 3 || ca.CreatedAt == "" {
+	if ca.ID != 11 || ca.Name != "prod-agent" || ca.CreatedByUserID != 3 || ca.CreatedAt == "" || !ca.IsReceptive {
 		t.Errorf("ClusterAgent = %#v", ca)
 	}
 	if ca.ConfigProject == nil || ca.ConfigProject.ID != 99 ||

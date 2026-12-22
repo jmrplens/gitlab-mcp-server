@@ -148,21 +148,15 @@ type keyExtra struct {
 	User keyUserExtra `json:"user"`
 }
 
-// keyUserExtra is the user's part of [keyExtra]: the three counts, the two
-// compute minute limits, and, identity by identity in the order GitLab sent
-// them, each identity's SAML provider and each SCIM identity's group.
+// keyUserExtra is the user's part of [keyExtra]: the three counts and, identity
+// by identity in the order GitLab sent them, each identity's SAML provider
+// (both from toolutil.UserExtra), the two compute minute limits, and each SCIM
+// identity's group.
 type keyUserExtra struct {
 	toolutil.UserExtra
 	SharedRunnersMinutesLimit      *int64              `json:"shared_runners_minutes_limit"`
 	ExtraSharedRunnersMinutesLimit *int64              `json:"extra_shared_runners_minutes_limit"`
-	Identities                     []identityExtra     `json:"identities"`
 	SCIMIdentities                 []scimIdentityExtra `json:"scim_identities"`
-}
-
-// identityExtra is the key of one identity client-go's UserIdentity does
-// not model.
-type identityExtra struct {
-	SAMLProviderID *int64 `json:"saml_provider_id"`
 }
 
 // scimIdentityExtra is the group of one SCIM identity as GitLab sent it.
@@ -285,7 +279,7 @@ func toOutput(k *gl.Key, extra keyExtra) Output {
 			TwoFactorEnabled:               u.TwoFactorEnabled,
 			External:                       u.External,
 			PrivateProfile:                 u.PrivateProfile,
-			Identities:                     identityOutputs(u.Identities, extra.User.Identities),
+			Identities:                     identityOutputs(u.Identities, extra.User.UserExtra),
 			SCIMIdentities:                 scimIdentityOutputs(u.SCIMIdentities, extra.User.SCIMIdentities),
 			SharedRunnersMinutesLimit:      extra.User.SharedRunnersMinutesLimit,
 			ExtraSharedRunnersMinutesLimit: extra.User.ExtraSharedRunnersMinutesLimit,
@@ -306,17 +300,17 @@ func toOutput(k *gl.Key, extra keyExtra) Output {
 // identityOutputs converts the user's identities, each with the SAML
 // provider the capture read at the same position, or nil when there are
 // none.
-func identityOutputs(identities []*gl.UserIdentity, extras []identityExtra) []IdentityOutput {
+func identityOutputs(identities []*gl.UserIdentity, extra toolutil.UserExtra) []IdentityOutput {
 	out := make([]IdentityOutput, 0, len(identities))
 	for i, id := range identities {
 		if id == nil {
 			continue
 		}
-		o := IdentityOutput{Provider: id.Provider, ExternUID: id.ExternUID}
-		if i < len(extras) {
-			o.SAMLProviderID = extras[i].SAMLProviderID
-		}
-		out = append(out, o)
+		out = append(out, IdentityOutput{
+			Provider:       id.Provider,
+			ExternUID:      id.ExternUID,
+			SAMLProviderID: extra.IdentitySAMLProviderID(i),
+		})
 	}
 	if len(out) == 0 {
 		return nil

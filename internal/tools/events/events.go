@@ -48,7 +48,11 @@ type UserOutput struct {
 	WebURL      string `json:"web_url,omitempty"`
 }
 
-// ContributionEventPushDataOutput mirrors gitlab.ContributionEventPushData.
+// ContributionEventPushDataOutput mirrors gitlab.ContributionEventPushData,
+// with the ref_count lib/api/entities/push_event_payload.rb sends that it
+// leaves out, read from the captured response (ADR-0021). GitLab sends the
+// count for a push of several refs at once and null for a push of one, which
+// is omitted.
 type ContributionEventPushDataOutput struct {
 	CommitCount int64  `json:"commit_count"`
 	Action      string `json:"action,omitempty"`
@@ -57,6 +61,7 @@ type ContributionEventPushDataOutput struct {
 	CommitTo    string `json:"commit_to,omitempty"`
 	Ref         string `json:"ref,omitempty"`
 	CommitTitle string `json:"commit_title,omitempty"`
+	RefCount    *int64 `json:"ref_count,omitempty"`
 }
 
 // NoteAuthorOutput mirrors gitlab.NoteAuthor / gitlab.NoteResolvedBy.
@@ -206,6 +211,9 @@ func ListCurrentUserContributionEvents(ctx context.Context, client *gitlabclient
 	}
 	for _, e := range events {
 		out.Events = append(out.Events, ToContributionEventOutput(e))
+	}
+	if err = FillContributionPushRefCounts(captured, out.Events); err != nil {
+		return ListContributionEventsOutput{}, toolutil.WrapErr("user_contribution_event_list", err)
 	}
 	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
@@ -385,7 +393,9 @@ type ProjectEventNoteOutput struct {
 	NoteableIID  int64             `json:"noteable_iid,omitempty"`
 }
 
-// ProjectEventPushDataOutput mirrors gitlab.ProjectEventPushData.
+// ProjectEventPushDataOutput mirrors gitlab.ProjectEventPushData, with the
+// ref_count it leaves out read from the captured response, as
+// [ContributionEventPushDataOutput] does.
 type ProjectEventPushDataOutput struct {
 	CommitCount int64  `json:"commit_count"`
 	Action      string `json:"action,omitempty"`
@@ -394,6 +404,7 @@ type ProjectEventPushDataOutput struct {
 	CommitTo    string `json:"commit_to,omitempty"`
 	Ref         string `json:"ref,omitempty"`
 	CommitTitle string `json:"commit_title,omitempty"`
+	RefCount    *int64 `json:"ref_count,omitempty"`
 }
 
 // ProjectEventOutput mirrors gitlab.ProjectEvent.
@@ -459,6 +470,15 @@ func ListProjectEvents(ctx context.Context, client *gitlabclient.Client, input L
 	}
 	for _, e := range events {
 		out.Events = append(out.Events, toProjectEventOutput(e))
+	}
+	extras, err := toolutil.CapturedEvents(captured, len(out.Events))
+	if err != nil {
+		return ListProjectEventsOutput{}, toolutil.WrapErr("project_event_list", err)
+	}
+	for i := range out.Events {
+		if out.Events[i].PushData != nil {
+			out.Events[i].PushData.RefCount = extras[i].PushRefCount()
+		}
 	}
 	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
@@ -575,6 +595,24 @@ func formatAuthor(username string) string {
 		return ""
 	}
 	return "@" + username
+}
+
+// FillContributionPushRefCounts sets the ref_count of each push payload in
+// events from the captured answer to the listing they were converted from,
+// one event per element in order, for either contribution listing
+// ([ToContributionEventOutput]). A capture whose count of events differs from
+// the converted one is an error.
+func FillContributionPushRefCounts(captured *gitlabclient.ResponseCapture, events []ContributionEventOutput) error {
+	extras, err := toolutil.CapturedEvents(captured, len(events))
+	if err != nil {
+		return err
+	}
+	for i := range events {
+		if events[i].PushData != nil {
+			events[i].PushData.RefCount = extras[i].PushRefCount()
+		}
+	}
+	return nil
 }
 
 // EnrichContributionEventURLs resolves project web URLs and sets TargetURL on

@@ -101,10 +101,13 @@ type ProvisionedUserOutput struct {
 	IsFollowed        *bool  `json:"is_followed,omitempty"`
 }
 
-// ProvisionedUserIdentity mirrors gl.UserIdentity (the identities object).
+// ProvisionedUserIdentity mirrors gl.UserIdentity (the identities object),
+// with the SAML provider of a group_saml identity that client-go leaves out,
+// read from the captured response.
 type ProvisionedUserIdentity struct {
-	Provider  string `json:"provider"`
-	ExternUID string `json:"extern_uid"`
+	Provider       string `json:"provider"`
+	ExternUID      string `json:"extern_uid"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty"`
 }
 
 // ProvisionedUserSCIMIdentity mirrors gl.SCIMIdentity (the scim_identities object).
@@ -175,7 +178,7 @@ func ProvisionedUserToOutput(u *gl.User, extra toolutil.UserExtra) ProvisionedUs
 		ProjectsLimit:                  u.ProjectsLimit,
 		TwoFactorEnabled:               u.TwoFactorEnabled,
 		Note:                           u.Note,
-		Identities:                     provisionedUserIdentities(u.Identities),
+		Identities:                     provisionedUserIdentities(u.Identities, extra),
 		SCIMIdentities:                 provisionedUserSCIMIdentities(u.SCIMIdentities),
 		External:                       u.External,
 		PrivateProfile:                 u.PrivateProfile,
@@ -215,16 +218,22 @@ func ProvisionedUserToOutput(u *gl.User, extra toolutil.UserExtra) ProvisionedUs
 	return out
 }
 
-func provisionedUserIdentities(in []*gl.UserIdentity) []ProvisionedUserIdentity {
+// provisionedUserIdentities converts the user's identities, each with the
+// SAML provider extra read off the captured answer at the same position.
+func provisionedUserIdentities(in []*gl.UserIdentity, extra toolutil.UserExtra) []ProvisionedUserIdentity {
 	if len(in) == 0 {
 		return nil
 	}
 	out := make([]ProvisionedUserIdentity, 0, len(in))
-	for _, id := range in {
+	for i, id := range in {
 		if id == nil {
 			continue
 		}
-		out = append(out, ProvisionedUserIdentity{Provider: id.Provider, ExternUID: id.ExternUID})
+		out = append(out, ProvisionedUserIdentity{
+			Provider:       id.Provider,
+			ExternUID:      id.ExternUID,
+			SAMLProviderID: extra.IdentitySAMLProviderID(i),
+		})
 	}
 	return out
 }

@@ -251,6 +251,105 @@ func TestListCurrentUserContributionEvents_APIError_Forbidden(t *testing.T) {
 	}
 }
 
+// pushRefCountEvents is a page of events whose first push names the count of
+// refs it touched, whose second sends it null as GitLab does for a push of
+// one ref, and whose third is not a push.
+const pushRefCountEvents = `[
+	{"id":1,"project_id":5,"action_name":"pushed new","author_id":1,"author_username":"dev",
+	 "push_data":{"commit_count":0,"action":"created","ref_type":"tag","ref":"v1","ref_count":3}},
+	{"id":2,"project_id":5,"action_name":"pushed to","author_id":1,"author_username":"dev",
+	 "push_data":{"commit_count":1,"action":"pushed","ref_type":"branch","ref":"main","ref_count":null}},
+	{"id":3,"project_id":5,"action_name":"opened","author_id":1,"author_username":"dev","target_type":"Issue"}
+]`
+
+// undecodablePushEvents is a page whose push names its ref count in a form
+// the capture cannot read, which client-go, modeling no such key, decodes.
+const undecodablePushEvents = `[{"id":1,"project_id":5,"action_name":"pushed to","push_data":{"commit_count":1,"ref_count":"three"}}]`
+
+// assertPushRefCounts holds the three events of [pushRefCountEvents] to the
+// ref counts their pushes carried.
+func assertPushRefCounts(t *testing.T, counts []*int64, pushes []bool) {
+	t.Helper()
+	if len(counts) != 3 {
+		t.Fatalf("got %d events, want 3", len(counts))
+	}
+	if !pushes[0] || counts[0] == nil || *counts[0] != 3 {
+		t.Errorf("first push ref_count = %v, want 3", counts[0])
+	}
+	if !pushes[1] || counts[1] != nil {
+		t.Errorf("second push ref_count = %v, want none for GitLab's null", counts[1])
+	}
+	if pushes[2] {
+		t.Error("third event carries push_data, want none for an event that is not a push")
+	}
+}
+
+// TestListCurrentUserContributionEvents_PushRefCount_IsReadFromTheCapture
+// verifies the ref_count client-go does not model is read off the captured
+// answer onto the push it belongs to, and that a null count is left out.
+func TestListCurrentUserContributionEvents_PushRefCount_IsReadFromTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/events" {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"web_url":"https://gitlab.example.com/g/p"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, pushRefCountEvents)
+	}))
+	out, err := ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	counts, pushes := make([]*int64, len(out.Events)), make([]bool, len(out.Events))
+	for i, e := range out.Events {
+		if pushes[i] = e.PushData != nil; pushes[i] {
+			counts[i] = e.PushData.RefCount
+		}
+	}
+	assertPushRefCounts(t, counts, pushes)
+}
+
+// TestListProjectEvents_PushRefCount_IsReadFromTheCapture verifies the same
+// of a project's events.
+func TestListProjectEvents_PushRefCount_IsReadFromTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/events" {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"web_url":"https://gitlab.example.com/g/p"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, pushRefCountEvents)
+	}))
+	out, err := ListProjectEvents(t.Context(), client, ListProjectEventsInput{ProjectID: "42"})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	counts, pushes := make([]*int64, len(out.Events)), make([]bool, len(out.Events))
+	for i, e := range out.Events {
+		if pushes[i] = e.PushData != nil; pushes[i] {
+			counts[i] = e.PushData.RefCount
+		}
+	}
+	assertPushRefCounts(t, counts, pushes)
+}
+
+// TestEventLists_UndecodablePushRefCount_IsAnError holds both listings to an
+// error when the captured answer cannot be read, rather than to events whose
+// pushes silently lose their count.
+func TestEventLists_UndecodablePushRefCount_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, undecodablePushEvents)
+	}))
+	t.Run("contribution", func(t *testing.T) {
+		if _, err := ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{}); err == nil {
+			t.Fatal("ListCurrentUserContributionEvents() error = nil, want the undecodable answer refused")
+		}
+	})
+	t.Run("project", func(t *testing.T) {
+		if _, err := ListProjectEvents(t.Context(), client, ListProjectEventsInput{ProjectID: "42"}); err == nil {
+			t.Fatal("ListProjectEvents() error = nil, want the undecodable answer refused")
+		}
+	})
+}
+
 // eventFooter is the guidance section a page of events closes with. A page
 // whose targets carry no link carries no instruction to preserve them.
 func eventFooter(linked bool) string {

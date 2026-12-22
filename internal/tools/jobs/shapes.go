@@ -225,7 +225,7 @@ func artifactsFileObject(f gl.JobArtifactsFile) *ArtifactsFileObject {
 // client-go's User decodes all of them but the three counts, which are read
 // from the captured response (ADR-0021) and are sent only to a caller who may
 // read the profile, so each is a pointer: absent is not zero (see
-// toolutil.UserExtra). avatar_path and custom_attributes, which the entity
+// toolutil.UserCounts). avatar_path and custom_attributes, which the entity
 // sends only under presenter options no job route passes, are not published.
 type UserObject struct {
 	ID              int64  `json:"id"`
@@ -258,7 +258,7 @@ type UserObject struct {
 // userObject converts a *gl.User to its output shape, with the counts extra
 // read off the captured answer, returning nil when the SDK value is nil. A
 // nil extra is a job whose answer carried no counts for its user.
-func userObject(u *gl.User, extra *toolutil.UserExtra) *UserObject {
+func userObject(u *gl.User, extra *toolutil.UserCounts) *UserObject {
 	if u == nil {
 		return nil
 	}
@@ -360,10 +360,10 @@ type jobAPI struct {
 }
 
 // jobUserAPI is the user of a raw-fetch job: gl.User for every key it
-// models, and the counts toolutil.UserExtra reads beside it.
+// models, and the counts toolutil.UserCounts reads beside it.
 type jobUserAPI struct {
 	gl.User
-	toolutil.UserExtra
+	toolutil.UserCounts
 }
 
 // runnerAPI mirrors the documented `runner` object including the fields
@@ -445,7 +445,7 @@ func toOutputAPI(j *jobAPI) Output {
 	out.Runner = runnerAPIObject(j.Runner)
 	out.RunnerManager = runnerManagerObject(j.RunnerManager)
 	if j.User != nil {
-		out.User = userObject(&j.User.User, &j.User.UserExtra)
+		out.User = userObject(&j.User.User, &j.User.UserCounts)
 	}
 	return out
 }

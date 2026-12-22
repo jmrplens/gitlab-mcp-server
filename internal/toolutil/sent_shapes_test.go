@@ -98,6 +98,26 @@ func TestLintJobs_JoinsEachJobByPosition(t *testing.T) {
 	}
 }
 
+// TestNamespaceBasicFrom_CopiesTheGroupAndKeepsNoneAsNil verifies the group
+// of a to-do raised in a group is copied key for key, and that a to-do raised
+// in a project, which carries no group, stays without one.
+func TestNamespaceBasicFrom_CopiesTheGroupAndKeepsNoneAsNil(t *testing.T) {
+	got := NamespaceBasicFrom(&gl.ProjectNamespace{
+		ID: 9, Name: "Group", Path: "group", Kind: "group", FullPath: "my/group", ParentID: 8,
+		AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/groups/my/group",
+	})
+	want := &NamespaceBasicOutput{
+		ID: 9, Name: "Group", Path: "group", Kind: "group", FullPath: "my/group", ParentID: 8,
+		AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/groups/my/group",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("NamespaceBasicFrom() = %+v, want %+v", got, want)
+	}
+	if none := NamespaceBasicFrom(nil); none != nil {
+		t.Errorf("NamespaceBasicFrom(nil) = %+v, want nil", none)
+	}
+}
+
 // TestCapturedMeasureReaders_KeepNullApartFromZero verifies the readers of a
 // pipeline's and a job's measures keep the null GitLab sends for something it
 // did not measure apart from a measured 0, which client-go's numbers cannot,
@@ -1185,5 +1205,60 @@ func TestMemberRoleNameAt_InAndOutOfRange_ReturnsTheNameOrNothing(t *testing.T) 
 				t.Errorf("MemberRoleNameAt(%d) = %q, want %q", testCase.index, got, testCase.want)
 			}
 		})
+	}
+}
+
+// TestIdentitySAMLProviderID_ReadsTheIdentityAtItsPosition verifies a user's
+// identities are read off the capture in the order GitLab sent them: a
+// group_saml identity names its provider, any other sends null and names
+// none, and an index outside the array names none either.
+func TestIdentitySAMLProviderID_ReadsTheIdentityAtItsPosition(t *testing.T) {
+	extra, err := CapturedUser(gitlabclient.CapturedBody([]byte(`{"id":7,"identities":[
+		{"provider":"ldap","extern_uid":"u1","saml_provider_id":null},
+		{"provider":"group_saml","extern_uid":"u2","saml_provider_id":5}
+	]}`)))
+	if err != nil {
+		t.Fatalf("CapturedUser() unexpected error: %v", err)
+	}
+	for _, testCase := range []struct {
+		name  string
+		index int
+		want  *int64
+	}{
+		{"an identity naming none", 0, nil},
+		{"a group_saml identity", 1, new(int64(5))},
+		{"past the array", 2, nil},
+		{"before the array", -1, nil},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := extra.IdentitySAMLProviderID(testCase.index); !reflect.DeepEqual(got, testCase.want) {
+				t.Errorf("IdentitySAMLProviderID(%d) = %v, want %v", testCase.index, got, testCase.want)
+			}
+		})
+	}
+}
+
+// TestCapturedEvents_ReadThePushRefCount verifies the list reader pairs each
+// event with its push's ref_count by position, keeps GitLab's null apart from
+// a count, reads no count off an event that is not a push, and refuses a
+// count of events other than the SDK's.
+func TestCapturedEvents_ReadThePushRefCount(t *testing.T) {
+	extras, err := CapturedEvents(gitlabclient.CapturedBody([]byte(`[
+		{"id":1,"push_data":{"ref_count":3}},
+		{"id":2,"push_data":{"ref_count":null}},
+		{"id":3}
+	]`)), 3)
+	if err != nil || len(extras) != 3 {
+		t.Fatalf("CapturedEvents() = %+v, %v; want three extras", extras, err)
+	}
+	want := []*int64{new(int64(3)), nil, nil}
+	for i, extra := range extras {
+		if got := extra.PushRefCount(); !reflect.DeepEqual(got, want[i]) {
+			t.Errorf("event %d PushRefCount() = %v, want %v", i, got, want[i])
+		}
+	}
+	if _, err = CapturedEvents(gitlabclient.CapturedBody([]byte(`[{"id":1}]`)), 2); err == nil ||
+		!strings.Contains(err.Error(), "holds 1 events and the SDK decoded 2") {
+		t.Errorf("CapturedEvents() with another count = %v, want the two numbers", err)
 	}
 }

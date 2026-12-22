@@ -21374,10 +21374,23 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "blob": {
+                "type": "string"
+              },
               "context_project": {
                 "type": "string"
               },
+              "context_sha": {
+                "type": "string"
+              },
+              "extra": {
+                "additionalProperties": true,
+                "type": "object"
+              },
               "location": {
+                "type": "string"
+              },
+              "raw": {
                 "type": "string"
               },
               "type": {
@@ -21567,10 +21580,23 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "blob": {
+                "type": "string"
+              },
               "context_project": {
                 "type": "string"
               },
+              "context_sha": {
+                "type": "string"
+              },
+              "extra": {
+                "additionalProperties": true,
+                "type": "object"
+              },
               "location": {
+                "type": "string"
+              },
+              "raw": {
                 "type": "string"
               },
               "type": {
@@ -33966,6 +33992,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -35111,6 +35143,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -48468,6 +48506,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -48758,13 +48802,17 @@
             "id": {
               "type": "integer"
             },
+            "is_receptive": {
+              "type": "boolean"
+            },
             "name": {
               "type": "string"
             }
           },
           "required": [
             "id",
-            "name"
+            "name",
+            "is_receptive"
           ],
           "type": [
             "null",
@@ -49566,13 +49614,17 @@
             "id": {
               "type": "integer"
             },
+            "is_receptive": {
+              "type": "boolean"
+            },
             "name": {
               "type": "string"
             }
           },
           "required": [
             "id",
-            "name"
+            "name",
+            "is_receptive"
           ],
           "type": [
             "null",
@@ -50196,13 +50248,17 @@
                   "id": {
                     "type": "integer"
                   },
+                  "is_receptive": {
+                    "type": "boolean"
+                  },
                   "name": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "is_receptive"
                 ],
                 "type": [
                   "null",
@@ -50871,13 +50927,17 @@
             "id": {
               "type": "integer"
             },
+            "is_receptive": {
+              "type": "boolean"
+            },
             "name": {
               "type": "string"
             }
           },
           "required": [
             "id",
-            "name"
+            "name",
+            "is_receptive"
           ],
           "type": [
             "null",
@@ -51597,13 +51657,17 @@
             "id": {
               "type": "integer"
             },
+            "is_receptive": {
+              "type": "boolean"
+            },
             "name": {
               "type": "string"
             }
           },
           "required": [
             "id",
-            "name"
+            "name",
+            "is_receptive"
           ],
           "type": [
             "null",
@@ -59147,6 +59211,46 @@
         "full_path": {
           "type": "string"
         },
+        "group": {
+          "additionalProperties": false,
+          "properties": {
+            "avatar_url": {
+              "type": "string"
+            },
+            "full_path": {
+              "type": "string"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "parent_id": {
+              "type": "integer"
+            },
+            "path": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "path",
+            "kind",
+            "full_path"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "id": {
           "type": "integer"
         },
@@ -64605,6 +64709,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -74301,6 +74411,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -90989,6 +91105,12 @@
                     },
                     "provider": {
                       "type": "string"
+                    },
+                    "saml_provider_id": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
                     }
                   },
                   "required": [
@@ -103481,6 +103603,12 @@
                     },
                     "provider": {
                       "type": "string"
+                    },
+                    "saml_provider_id": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
                     }
                   },
                   "required": [
@@ -174471,6 +174599,12 @@
                     },
                     "provider": {
                       "type": "string"
+                    },
+                    "saml_provider_id": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
                     }
                   },
                   "required": [
@@ -187249,6 +187383,12 @@
                   "ref": {
                     "type": "string"
                   },
+                  "ref_count": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
                   "ref_type": {
                     "type": "string"
                   }
@@ -187773,6 +187913,12 @@
                     },
                     "provider": {
                       "type": "string"
+                    },
+                    "saml_provider_id": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
                     }
                   },
                   "required": [
@@ -192379,6 +192525,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -255445,6 +255597,12 @@
                   },
                   "ref": {
                     "type": "string"
+                  },
+                  "ref_count": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
                   },
                   "ref_type": {
                     "type": "string"
@@ -321771,6 +321929,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -323062,6 +323226,12 @@
                   "ref": {
                     "type": "string"
                   },
+                  "ref_count": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
                   "ref_type": {
                     "type": "string"
                   }
@@ -323417,6 +323587,12 @@
               },
               "provider": {
                 "type": "string"
+              },
+              "saml_provider_id": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
               }
             },
             "required": [
@@ -331179,9 +331355,6 @@
       "properties": {
         "author_id": {
           "type": "integer"
-        },
-        "confidence": {
-          "type": "string"
         },
         "confirmed_at": {
           "type": "string"
