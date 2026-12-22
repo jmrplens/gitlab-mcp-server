@@ -27,7 +27,7 @@ import (
 )
 
 // traefikImage is the Traefik case's image, pinned to a minor version.
-const traefikImage = "traefik:v3.7"
+const traefikImage = "traefik:v3.8"
 
 // traefikProvider is what the case adds to the guide's static block: the file
 // provider the translated labels are read from.

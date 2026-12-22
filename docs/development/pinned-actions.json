@@ -67,7 +67,7 @@
         ""
       ]
     },
-    "SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16": {
+    "SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079": {
       "metadata": "action.yml",
       "lines": [
         "name: Official SonarQube Scan",
@@ -935,7 +935,7 @@
         ""
       ]
     },
-    "actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f": {
+    "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a": {
       "metadata": "action.yml",
       "lines": [
         "name: 'Upload a Build Artifact'",
@@ -1097,7 +1097,7 @@
         ""
       ]
     },
-    "actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9": {
+    "actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf": {
       "metadata": "action.yml",
       "lines": [
         "name: \"Upload GitHub Pages artifact\"",
@@ -1183,7 +1183,7 @@
         "",
         "    - name: Upload artifact",
         "      id: upload-artifact",
-        "      uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0",
+        "      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1",
         "      with:",
         "        name: ${{ inputs.name }}",
         "        path: ${{ runner.temp }}/artifact.tar",
@@ -1837,10 +1837,10 @@
         ""
       ]
     },
-    "golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a": {
+    "golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6": {
       "metadata": "action.yml",
       "lines": [
-        "# https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions",
+        "# https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax",
         "name: \"Golangci-lint\"",
         "description: \"Official golangci-lint action with line-attached annotations for found issues, caching, and parallel execution.\"",
         "author: \"golangci\"",

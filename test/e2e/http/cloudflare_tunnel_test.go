@@ -44,7 +44,7 @@ import (
 
 // cloudflaredImage is the Cloudflare cases' image. cloudflared is released by
 // date with no minor-version tag, so this names one release.
-const cloudflaredImage = "cloudflare/cloudflared:2026.10.7"
+const cloudflaredImage = "cloudflare/cloudflared:2026.12.2"
 
 // quickTunnelSwitch is the variable that lets the quick tunnel case open a
 // public address.

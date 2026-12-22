@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 
 # --- Build stage ---
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS builder
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache git ca-certificates
@@ -70,7 +70,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 	-targets "${TARGETOS}/${TARGETARCH}" /out/gitlab-mcp-server
 
 # --- Runtime stage ---
-FROM alpine:3.25.1@sha256:d9cf96350ec9866cddd85dd2e5aabdde338cd3171de5cac73f2d3f02f3eb21e6
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # hadolint ignore=DL3018
 # The licences' directory is made here, 0755, because a COPY --chmod that has

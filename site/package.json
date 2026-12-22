@@ -2,7 +2,7 @@
   "name": "gitlab-mcp-server-docs",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "packageManager": "pnpm@12.30.1+sha512.d097715d3b7b03933428fe0674dbcebd8feba73d08a05d9e0280138846b4aefecf56d8bf809fca0cd7e7362f28e16cb5fdd5fcd9effd5b44269da9895d4ac7a9",
   "engines": {
     "node": ">=24.18.0"
   },
@@ -35,22 +35,22 @@
   "type": "module",
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
-    "@astrojs/starlight": "^0.43.3",
-    "astro": "^7.5.2",
-    "mermaid": "^12.4.1",
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3",
+    "mermaid": "^13.0.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-astro": "^3.2.3",
-    "html-validate": "^11.29.0",
+    "html-validate": "^11.30.0",
     "htmlhint": "^1.9.2",
     "pa11y-ci": "^5.0.0",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "rehype-mermaid": "^3.0.0",
     "starlight-links-validator": "^0.27.2",

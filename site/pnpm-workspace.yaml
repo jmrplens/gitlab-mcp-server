@@ -116,6 +116,18 @@ overrides:
   # does not notice, and which the CommonJS cheerio-select loads through the
   # require of ESM modules every Node the site supports has.
   "css-what@<8.1.0": 8.1.0
+  # parse5 uncaught RangeError on two consecutive low surrogates, which ends
+  # the process that parses them (GHSA-wp8c-jm64-5g84, CVE-2026-133245, high),
+  # every release from 7.0.0 on, fixed in 8.1.1 and in no 7.x release. Reached
+  # only through pa11y-ci > cheerio 1.2.0, the newest, which asks for ^7.3.0
+  # and reaches it again through parse5-htmlparser2-tree-adapter and
+  # parse5-parser-stream 7.x; dev tooling that runs outside CI. 8.0.0 changed
+  # nothing a caller sees but going ESM-only, which the CommonJS build of
+  # cheerio loads through the require of ESM modules every Node the site
+  # supports has, as it does css-what above. The two 7.x adapters keep their
+  # own line: moving them to 8.x would bring domhandler 6 beside the domhandler
+  # 5 cheerio builds its nodes from.
+  "parse5@>=7.0.0 <8.1.1": 8.1.1
 
 auditConfig:
   ignoreGhsas:
