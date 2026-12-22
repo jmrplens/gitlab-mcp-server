@@ -76,8 +76,11 @@ type options struct {
 	// (gitlabVersion) to the one the fine-grained action table was recorded
 	// from, which is how a Docker run stops before go test on a release the
 	// table has fallen behind (issue 1155). releaseTable is the table it is
-	// measured against; nil is the one this build carries.
+	// measured against; nil is the one this build carries. complete holds a
+	// complete run to the table's own release alone, which is how a stale
+	// image stops one rather than running phase A (issue 2144).
 	checkRelease  bool
+	complete      bool
 	gitlabVersion string
 	releaseTable  *finegrained.Table
 	// recordPath and recordPage are the two committed artifacts; empty means
@@ -152,6 +155,7 @@ func main() {
 	flag.StringVar(&opts.finalResults, "final-results", "", "with -check-skips, the go test -json stream of the run's final pass, which must have passed the test of every runs-last skip and skipped nothing; a path with no stream is a final pass that never ran")
 	flag.BoolVar(&opts.checkRelease, "check-release", false, "stop a run whose GitLab (-gitlab-version) is newer than the release the fine-grained action table was recorded from: exit 1 naming both and the steps to re-record it, 2 for a version that does not parse, 0 with one line otherwise")
 	flag.StringVar(&opts.gitlabVersion, "gitlab-version", "", "with -check-release, the version the instance under test reported on GET /api/v4/version")
+	flag.BoolVar(&opts.complete, "complete", false, "with -check-release, judge a complete run (E2E_GATE_SKIPS=true), which goes ahead on the table's own release alone: an older release and the prerelease right after it exit 1 too, naming the image that pins the table's release")
 	flag.Parse()
 	osExit(run(opts, os.Stdout, os.Stderr))
 }
@@ -178,6 +182,13 @@ func run(opts options, stdout, stderr io.Writer) int {
 	// be silent while the other two were refused with a paragraph.
 	if opts.record && opts.calls == "" {
 		fmt.Fprintln(stderr, "audit_e2e_coverage: -record needs -calls: the record is written from the shards a run recorded, and this run names none")
+		return exitUsage
+	}
+	// The same for -complete, which only the release gate reads: given to any
+	// other mode it would be ignored, and that mode's answer would read as one
+	// that had judged a complete run.
+	if opts.complete && !opts.checkRelease {
+		fmt.Fprintln(stderr, "audit_e2e_coverage: -complete is read only with -check-release, which judges the release a complete run tests")
 		return exitUsage
 	}
 	if opts.dir == "" {

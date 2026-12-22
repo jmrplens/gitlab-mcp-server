@@ -7,12 +7,15 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 )
 
 // What the daemon and the registry answered on 2026-09-27, when both cached
@@ -163,20 +166,24 @@ func TestRegistryDigest_Answers_OnlyADigestCounts(t *testing.T) {
 }
 
 // TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved holds every way an
-// image can stand against its registry to what refreshImage does about it:
-// what it prints, what it pulls and what it removes. A refresh never fails
-// the run, so none of these returns anything.
+// image can stand against its registry to what refreshImage does about it in
+// a run that is not complete: what it prints, what it pulls, what it removes,
+// and whether it reports the image compose will start as the one its tag
+// names today. Nothing here fails such a run: an image the registry could not
+// be asked about is kept with a warning, and reported unconfirmed, which only
+// a complete run acts on.
 func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 	pinned := "gitlab/gitlab-ce@" + ceRegistryDigest
 	cases := []struct {
-		name      string
-		reference string
-		docker    fakeDocker
-		stdout    []string
-		stderr    string
-		pulls     int
-		removals  []string
-		noCalls   bool
+		name        string
+		reference   string
+		docker      fakeDocker
+		stdout      []string
+		stderr      string
+		pulls       int
+		removals    []string
+		noCalls     bool
+		unconfirmed bool
 	}{
 		{
 			name: "missing image is left to compose", reference: ceReference,
@@ -230,27 +237,31 @@ func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 			name: "failed pull keeps the local image", reference: ceReference,
 			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest, pullFails: true},
 			stderr: "WARN: " + ceReference + ": the pull failed; keeping the local image " + ceLocalID,
-			pulls:  1,
+			pulls:  1, unconfirmed: true,
 		},
 		{
 			name: "unreachable registry keeps the local image", reference: ceReference,
-			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, registryFails: true},
-			stderr: "WARN: " + ceReference + ": docker buildx imagetools inspect could not ask the registry which image its tag names now; keeping the local image " + ceLocalID,
+			docker:      fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, registryFails: true},
+			stderr:      "WARN: " + ceReference + ": docker buildx imagetools inspect could not ask the registry which image its tag names now; keeping the local image " + ceLocalID,
+			unconfirmed: true,
 		},
 		{
 			name: "answer that is not a digest keeps the local image", reference: ceReference,
-			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, remoteDigest: "not a digest"},
-			stderr: "WARN: " + ceReference + ": docker buildx imagetools inspect could not ask the registry",
+			docker:      fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, remoteDigest: "not a digest"},
+			stderr:      "WARN: " + ceReference + ": docker buildx imagetools inspect could not ask the registry",
+			unconfirmed: true,
 		},
 		{
 			name: "image with no registry digest is kept", reference: ceReference,
-			docker: fakeDocker{localID: ceLocalID, repoDigests: "\n", remoteDigest: ceRegistryDigest},
-			stderr: "WARN: " + ceReference + ": the local image " + ceLocalID + " carries no registry digest, so nothing says whether it is current; keeping it",
+			docker:      fakeDocker{localID: ceLocalID, repoDigests: "\n", remoteDigest: ceRegistryDigest},
+			stderr:      "WARN: " + ceReference + ": the local image " + ceLocalID + " carries no registry digest, so nothing says whether it is current; keeping it",
+			unconfirmed: true,
 		},
 		{
 			name: "digests docker cannot list keep the local image", reference: ceReference,
-			docker: fakeDocker{localID: ceLocalID, refuses: "docker image inspect --format {{range .RepoDigests}}"},
-			stderr: "WARN: " + ceReference + ": docker could not say which registry digests the local image " + ceLocalID + " carries",
+			docker:      fakeDocker{localID: ceLocalID, refuses: "docker image inspect --format {{range .RepoDigests}}"},
+			stderr:      "WARN: " + ceReference + ": docker could not say which registry digests the local image " + ceLocalID + " carries",
+			unconfirmed: true,
 		},
 		{
 			name: "new image docker cannot name keeps the old one", reference: ceReference,
@@ -284,7 +295,9 @@ func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			docker := tc.docker
 			to := newTestOrchestrator(t, docker.answer)
-			to.refreshImage(context.Background(), tc.reference)
+			if got := to.refreshImage(context.Background(), tc.reference, false); got == tc.unconfirmed {
+				t.Errorf("refreshImage reported the image current = %t, want %t", got, !tc.unconfirmed)
+			}
 			lines := to.runner.lines()
 			if tc.noCalls && len(lines) != 0 {
 				t.Fatalf("calls = %q, want none", lines)
@@ -300,19 +313,235 @@ func TestRefreshImage_LocalImage_IsPulledOnlyWhenTheTagMoved(t *testing.T) {
 	}
 }
 
-// TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing holds a refresh
-// whose context has ended to saying it was interrupted: docker's failure then
-// says nothing about the image, which may well be there.
-func TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing(t *testing.T) {
-	to := newTestOrchestrator(t, func(command) fakeAnswer { return fakeAnswer{status: 1} })
-	interrupted, cancel := context.WithCancel(context.Background())
-	cancel()
-	to.refreshImage(interrupted, ceReference)
-	if to.out.Len() != 0 {
-		t.Errorf("stdout = %q, want nothing", to.out)
+// TestRefreshImage_CompleteRun_UnconfirmedImageIsAnError holds the refresh a
+// complete run asks for (issue 2144) to the same verdicts with another
+// severity: every way the registry could not confirm the local image is an
+// ERROR naming the image and what could not be asked, with nothing said about
+// keeping it, since the run stops; every way it was confirmed, or the image
+// left to compose to pull, says what a run that is not complete says, a
+// removal that went wrong after a pull included, which leaves the tag on the
+// current image whatever it says about the old one.
+func TestRefreshImage_CompleteRun_UnconfirmedImageIsAnError(t *testing.T) {
+	pinned := "gitlab/gitlab-runner@" + eeRegistryDigest
+	cases := []struct {
+		name      string
+		reference string
+		docker    fakeDocker
+		stdout    string
+		stderr    string
+		current   bool
+	}{
+		{
+			name: "unreachable registry", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, registryFails: true},
+			stderr: "ERROR: " + ceReference + ": docker buildx imagetools inspect could not ask the registry which image its tag names now\n",
+		},
+		{
+			name: "answer that is not a digest", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, remoteDigest: "not a digest"},
+			stderr: "ERROR: " + ceReference + ": docker buildx imagetools inspect could not ask the registry which image its tag names now\n",
+		},
+		{
+			name: "image with no registry digest", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, repoDigests: "\n", remoteDigest: ceRegistryDigest},
+			stderr: "ERROR: " + ceReference + ": the local image " + ceLocalID + " carries no registry digest, so nothing says whether it is current\n",
+		},
+		{
+			name: "digests docker cannot list", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, refuses: "docker image inspect --format {{range .RepoDigests}}"},
+			stderr: "ERROR: " + ceReference + ": docker could not say which registry digests the local image " + ceLocalID + " carries, so nothing says whether it is current\n",
+		},
+		{
+			name: "failed pull", reference: ceReference,
+			docker: fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest, pullFails: true},
+			stderr: "ERROR: " + ceReference + ": the pull failed\n",
+		},
+		{
+			name: "current image", reference: eeReference,
+			docker:  fakeDocker{localID: eeLocalID, repoDigests: "gitlab/gitlab-ee@" + eeRegistryDigest + "\n\n", remoteDigest: eeRegistryDigest},
+			stdout:  "    " + eeReference + ": the local image is the registry's current one (" + eeRegistryDigest + "); no pull\n",
+			current: true,
+		},
+		{
+			name: "missing image", reference: ceReference,
+			stdout:  "    " + ceReference + ": no local image; compose pulls it\n",
+			current: true,
+		},
+		{
+			name: "reference pinned by digest", reference: pinned,
+			stdout:  "    " + pinned + ": pinned by digest, which never moves; nothing to ask the registry\n",
+			current: true,
+		},
+		{
+			name: "pulled image whose old one could not be removed", reference: ceReference,
+			docker:  fakeDocker{localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest, rmFails: true},
+			stderr:  "WARN: " + ceReference + ": could not remove the image it replaced, " + ceLocalID + "\n",
+			current: true,
+		},
 	}
-	if want := "WARN: " + ceReference + ": interrupted (context canceled) before docker could say whether there is a local image\n"; to.errOut.String() != want {
-		t.Errorf("stderr = %q, want %q", to.errOut, want)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			docker := tc.docker
+			to := newTestOrchestrator(t, docker.answer)
+			if got := to.refreshImage(context.Background(), tc.reference, true); got != tc.current {
+				t.Errorf("refreshImage reported the image current = %t, want %t", got, tc.current)
+			}
+			if !strings.HasSuffix(to.out.String(), tc.stdout) {
+				t.Errorf("stdout = %q, want it to end with %q", to.out, tc.stdout)
+			}
+			if to.errOut.String() != tc.stderr {
+				t.Errorf("stderr = %q, want %q", to.errOut, tc.stderr)
+			}
+		})
+	}
+}
+
+// TestRefuseUnconfirmedImages_CompleteRun_NamesBothWaysOut holds the refusal a
+// complete run ends with when an image could not be confirmed to what issue
+// 2144 asks of it: why a complete run stops, each image it could not confirm,
+// the pin by digest, the tag of the release the fine-grained action table
+// records with a registry docker can reach, spelled for the run's runtime,
+// and the run that is not complete.
+func TestRefuseUnconfirmedImages_CompleteRun_NamesBothWaysOut(t *testing.T) {
+	release := actiongrants.Table().DisplayVersion()
+	cases := []struct {
+		name, runtime string
+		images        []string
+	}{
+		{name: "ee GitLab image", runtime: "ee", images: []string{eeReference}},
+		{name: "ce GitLab and runner images", runtime: "ce", images: []string{ceReference, "gitlab/gitlab-runner:latest"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, nil)
+			to.refuseUnconfirmedImages(tc.runtime, tc.images)
+			if to.out.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", to.out)
+			}
+			wanted := []string{
+				"ERROR: this run was asked to be complete (E2E_GATE_SKIPS=true), which tests the image each tag names today, and docker could not confirm",
+				"before the stack starts",
+				"by digest",
+				"GITLAB_IMAGE=gitlab/gitlab-" + tc.runtime + ":" + release + "-" + tc.runtime + ".0",
+				"a registry docker can reach",
+				"when docker cannot reach the registry at all, a tag is asked about again as soon as its image is local, so pinning both images by digest is the only complete run",
+				"GITLAB_RUNNER_IMAGE",
+				"E2E_GATE_SKIPS=false, which is not a complete run",
+			}
+			for _, image := range tc.images {
+				wanted = append(wanted, "  "+image+"\n")
+			}
+			assertLines(t, to.errOut.String(), wanted, nil)
+		})
+	}
+}
+
+// TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing holds a refresh
+// whose context has ended to saying it was interrupted, and to reporting the
+// image unconfirmed: docker's failure then says nothing about the image, which
+// may well be there, and a complete run must not take it for one compose would
+// pull. A complete run says the same as an ERROR.
+func TestRefreshImage_Interrupted_DoesNotSayTheImageIsMissing(t *testing.T) {
+	cases := []struct {
+		name     string
+		complete bool
+		prefix   string
+	}{
+		{name: "run that is not complete", prefix: "WARN: "},
+		{name: "complete run", complete: true, prefix: "ERROR: "},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := newTestOrchestrator(t, func(command) fakeAnswer { return fakeAnswer{status: 1} })
+			interrupted, cancel := context.WithCancel(context.Background())
+			cancel()
+			if to.refreshImage(interrupted, ceReference, tc.complete) {
+				t.Error("refreshImage reported an image it could not ask about as current")
+			}
+			if to.out.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", to.out)
+			}
+			if want := tc.prefix + ceReference + ": interrupted (context canceled) before docker could say whether there is a local image\n"; to.errOut.String() != want {
+				t.Errorf("stderr = %q, want %q", to.errOut, want)
+			}
+		})
+	}
+}
+
+// TestRefreshImage_InterruptedLater_NamesTheInterruptNotTheRegistry holds a
+// refresh that an interrupt ends after the local image was found to saying it
+// was interrupted, at whichever docker call that happened, rather than taking
+// docker's failure for a registry it could not ask or a pull that failed. A
+// complete run says the same as an ERROR, and neither keeps anything.
+func TestRefreshImage_InterruptedLater_NamesTheInterruptNotTheRegistry(t *testing.T) {
+	stages := []struct {
+		name, at, before string
+	}{
+		{name: "digest listing", at: "docker image inspect --format {{range .RepoDigests}}", before: "docker could say which registry digests the local image " + ceLocalID + " carries"},
+		{name: "registry", at: "docker buildx imagetools inspect", before: "the registry could say which image its tag names now"},
+		{name: "pull", at: "docker pull", before: "the pull ended"},
+	}
+	runs := []struct {
+		name     string
+		complete bool
+		prefix   string
+	}{
+		{name: "run that is not complete", prefix: "WARN: "},
+		{name: "complete run", complete: true, prefix: "ERROR: "},
+	}
+	for _, stage := range stages {
+		for _, run := range runs {
+			t.Run(stage.name+", "+run.name, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				docker := fakeDocker{localID: ceLocalID, newID: ceNewID, repoDigests: ceRepoDigests, remoteDigest: ceRegistryDigest}
+				to := newTestOrchestrator(t, func(c command) fakeAnswer {
+					if strings.HasPrefix(commandLine(c), stage.at) {
+						cancel()
+						return fakeAnswer{status: 1}
+					}
+					return docker.answer(c)
+				})
+				if to.refreshImage(ctx, ceReference, run.complete) {
+					t.Error("refreshImage reported an image whose check was interrupted as current")
+				}
+				want := run.prefix + ceReference + ": interrupted (context canceled) before " + stage.before + "\n"
+				if !strings.HasSuffix(to.errOut.String(), want) {
+					t.Errorf("stderr = %q, want it to end with %q", to.errOut, want)
+				}
+				assertLines(t, to.errOut.String(), nil, []string{"could not ask the registry", "the pull failed", "keeping"})
+			})
+		}
+	}
+}
+
+// TestHoldImages_Interrupted_StopsWithoutTheRefusal holds an interrupt during
+// the image check to stopping the run there with 1 and saying it was
+// interrupted, without the refusal a complete run gives an image the registry
+// could not confirm, which would read a cancellation as a registry problem,
+// and without asking about the runner image.
+func TestHoldImages_Interrupted_StopsWithoutTheRefusal(t *testing.T) {
+	for _, complete := range []bool{false, true} {
+		t.Run(fmt.Sprintf("complete=%t", complete), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			docker := fakeDocker{localID: ceLocalID, repoDigests: ceRepoDigests}
+			to := newTestOrchestrator(t, func(c command) fakeAnswer {
+				if strings.HasPrefix(commandLine(c), "docker buildx imagetools inspect") {
+					cancel()
+					return fakeAnswer{status: 1}
+				}
+				return docker.answer(c)
+			})
+			cfg := to.testConfig(t)
+			cfg.complete = complete
+			if got := to.holdImages(ctx, cfg); got != 1 {
+				t.Errorf("holdImages = %d, want 1", got)
+			}
+			assertLines(t, to.errOut.String(),
+				[]string{"ERROR: interrupted (context canceled) while checking the images against their registry; the run stops before the stack starts\n"},
+				[]string{"asked to be complete", "pin each of them by digest", cfg.runnerImage})
+		})
 	}
 }
 

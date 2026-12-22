@@ -31,6 +31,13 @@ import (
 // is a run the gate could not judge, exit 2, since the orchestrator hands it
 // what the instance answered and an answer it cannot read must stop the run
 // rather than pass it.
+//
+// With -complete, which the orchestrator adds for a complete run
+// (E2E_GATE_SKIPS=true), the table's own release is the only one that goes
+// ahead (issue 2144): an older release and the prerelease right after the
+// table's are findings too, exit 1, with the text that names the image which
+// pins the table's release. A newer release and a version that does not parse
+// stop as they stop any run.
 func runCheckRelease(opts options, stdout, stderr io.Writer) int {
 	if opts.gitlabVersion == "" {
 		fmt.Fprintln(stderr, "audit_e2e_coverage: -check-release needs -gitlab-version, the release the instance under test reported")
@@ -41,13 +48,19 @@ func runCheckRelease(opts options, stdout, stderr io.Writer) int {
 		table = actiongrants.Table()
 	}
 	decision := e2erelease.Decide(opts.gitlabVersion, table)
-	if decision.Runs() {
-		fmt.Fprintln(stdout, "release: "+decision.Text())
+	runs, text := decision.Runs(), decision.Text()
+	if opts.complete {
+		runs, text = decision.RunsComplete(), decision.CompleteText()
+	}
+	if runs {
+		fmt.Fprintln(stdout, "release: "+text)
 		return exitOK
 	}
-	fmt.Fprintln(stderr, "release: "+decision.Text())
-	if decision.Verdict == e2erelease.Newer {
+	fmt.Fprintln(stderr, "release: "+text)
+	switch decision.Verdict {
+	case e2erelease.Newer, e2erelease.Older, e2erelease.ListingOnly:
 		return exitFindings
+	default:
+		return exitUsage
 	}
-	return exitUsage
 }

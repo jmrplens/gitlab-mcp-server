@@ -12,7 +12,9 @@
 // harness refuses a self-hosted run with, so both stop on the same releases
 // with the same words. Asking after the boot costs a stale table the minutes
 // the boot took rather than the whole suite, which would otherwise pass with
-// every fine-grained session in phase A.
+// every fine-grained session in phase A. A complete run is held to the
+// table's own release alone, so an older GitLab, which an ordinary run tests
+// in phase A, stops it there as well.
 //
 // The skip gate (-check-skips) holds a complete run's skips to the ones
 // cmd/audit_e2e_coverage/skip_declarations.go declares for its runtime, and a
@@ -91,10 +93,17 @@ func (o *orchestrator) runAuditE2ECoverage(ctx context.Context, out io.Writer, a
 // newer than both states a grant is judged in, 2 when the version could not
 // be read. It is handed what testedGitLabVersion returned, "<version>
 // (revision <revision>)" or "unknown (<reason>)", and passes the first word,
-// so an instance that did not answer its version stops the run.
-func (o *orchestrator) gateRelease(ctx context.Context, tested string) int {
+// so an instance that did not answer its version stops the run. A complete
+// run adds -complete, which holds it to the table's own release alone: an
+// older release and the prerelease right after the table's stop it with 1
+// too, naming the image that pins the table's release (issue 2144).
+func (o *orchestrator) gateRelease(ctx context.Context, tested string, complete bool) int {
 	version, _, _ := strings.Cut(tested, " ")
-	return o.runAuditE2ECoverage(ctx, io.MultiWriter(o.stdout), "-check-release", "-gitlab-version", version)
+	args := []string{"-check-release", "-gitlab-version", version}
+	if complete {
+		args = append(args, "-complete")
+	}
+	return o.runAuditE2ECoverage(ctx, io.MultiWriter(o.stdout), args...)
 }
 
 // gateSkips runs the skip gate over the go test -json stream of one run,

@@ -166,6 +166,123 @@ func TestDecisionRuns_OnlyTheStoppingVerdictsStop(t *testing.T) {
 	}
 }
 
+// TestDecisionRunsComplete_OnlyTheRecordedReleaseRuns checks which verdicts
+// let a complete run go ahead (issue 2144): the table's own release alone. The
+// prerelease right after it and an older release, which an ordinary run goes
+// ahead on, stop a complete run, since on either a grant is judged on less
+// than a complete run claims to have tested; a newer release, an unreadable
+// version and a verdict nobody defined stop it as they stop every run.
+func TestDecisionRunsComplete_OnlyTheRecordedReleaseRuns(t *testing.T) {
+	cases := []struct {
+		verdict Verdict
+		want    bool
+	}{
+		{verdict: Recorded, want: true},
+		{verdict: ListingOnly, want: false},
+		{verdict: Older, want: false},
+		{verdict: Newer, want: false},
+		{verdict: Unreadable, want: false},
+		{verdict: Verdict(99), want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.verdict.String(), func(t *testing.T) {
+			if got := (Decision{Verdict: tc.verdict}).RunsComplete(); got != tc.want {
+				t.Errorf("RunsComplete() for %s = %t, want %t", tc.verdict, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestDecisionCompleteText_EachVerdict_SaysWhatACompleteRunDoes holds the
+// words a complete run prints for every verdict. The two a complete run stops
+// on and an ordinary run does not, an older release and the prerelease right
+// after the table's, name the release found, the table's release, why a
+// complete run means that release, and both ways out: the image that pins it,
+// spelled as Docker tags it, and a run that is not complete. Every other
+// verdict says what an ordinary run says, since a complete run decides it the
+// same way.
+func TestDecisionCompleteText_EachVerdict_SaysWhatACompleteRunDoes(t *testing.T) {
+	cases := []struct {
+		name      string
+		decision  Decision
+		same      bool
+		mentions  []string
+		forbidden []string
+	}{
+		{
+			name:     "the recorded release",
+			decision: Decide("19.4.1-ee", recordedTable()),
+			same:     true,
+		},
+		{
+			name:     "an older release",
+			decision: Decide("19.3.2-ee", recordedTable()),
+			mentions: []string{
+				"GitLab 19.3.2-ee is older than", "(19.4.1-ee)", "complete run (E2E_GATE_SKIPS=true)",
+				"every fine-grained session would run in phase A",
+				"GITLAB_IMAGE=gitlab/gitlab-ce:19.4.1-ce.0", "gitlab/gitlab-ee:19.4.1-ee.0",
+				"E2E_GATE_SKIPS=false, which is not a complete run",
+			},
+			forbidden: []string{"the listing alone", "gen-action-grants"},
+		},
+		{
+			name:     "the prerelease right after",
+			decision: Decide("19.5.0-pre", recordedTable()),
+			mentions: []string{
+				"GitLab 19.5.0-pre is the prerelease right after", "(19.4.1-ee)", "complete run (E2E_GATE_SKIPS=true)",
+				"a fine-grained grant would decide the listing alone",
+				"GITLAB_IMAGE=gitlab/gitlab-ce:19.4.1-ce.0", "gitlab/gitlab-ee:19.4.1-ee.0",
+				"E2E_GATE_SKIPS=false, which is not a complete run",
+			},
+			forbidden: []string{"phase A", "gen-action-grants"},
+		},
+		{
+			name:     "an older release after a major's last minor",
+			decision: Decide("19.10.4-ee", lastMinorTable()),
+			mentions: []string{"GitLab 19.10.4-ee is older than", "(19.11.2-ee)", "GITLAB_IMAGE=gitlab/gitlab-ce:19.11.2-ce.0", "gitlab/gitlab-ee:19.11.2-ee.0"},
+		},
+		{
+			name:     "a newer release",
+			decision: Decide("19.5.0-ee", recordedTable()),
+			same:     true,
+		},
+		{
+			name:     "an instance version that does not parse",
+			decision: Decide("unknown", recordedTable()),
+			same:     true,
+		},
+		{
+			name:     "a verdict nobody defined",
+			decision: Decision{Verdict: Verdict(99), Version: "19.4.1-ee", Table: "19.4.1-ee", Bucket: "19.4"},
+			same:     true,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text := tc.decision.CompleteText()
+			if tc.same {
+				if want := tc.decision.Text(); text != want {
+					t.Errorf("a complete run says something else about %s than an ordinary run:\n%s\nwant\n%s", tc.decision.Verdict, text, want)
+				}
+				return
+			}
+			if text == tc.decision.Text() {
+				t.Errorf("a complete run says what an ordinary run says about %s, which it stops on and the other does not:\n%s", tc.decision.Verdict, text)
+			}
+			for _, want := range tc.mentions {
+				if !strings.Contains(text, want) {
+					t.Errorf("the text does not mention %q:\n%s", want, text)
+				}
+			}
+			for _, unwanted := range tc.forbidden {
+				if strings.Contains(text, unwanted) {
+					t.Errorf("the text mentions %q, which is not this verdict's:\n%s", unwanted, text)
+				}
+			}
+		})
+	}
+}
+
 // TestVerdictString_EveryVerdict_NamesItself checks that a verdict prints as a
 // word a log line can carry, and that one nobody defined says so with its
 // number rather than passing for one that exists.

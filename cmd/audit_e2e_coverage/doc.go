@@ -222,4 +222,12 @@
 // orchestrator applies it on every run, complete or not, once the instance
 // answers its version and before go test; the harness refuses a self-hosted
 // run by the same rule.
+//
+// A complete run (E2E_GATE_SKIPS=true) is asked about with -complete as well,
+// and goes ahead on the table's own release alone: on an older release no
+// grant is judged and on the prerelease right after it a grant decides the
+// listing alone, so neither tests what a complete run says it tested. Both
+// exit 1 then, naming the release found, the table's and the image that pins
+// the table's, gitlab/gitlab-ce:<release>-ce.0 or gitlab/gitlab-ee:<release>-ee.0
+// (issue 2144). -complete given to any other mode is a usage error.
 package main
