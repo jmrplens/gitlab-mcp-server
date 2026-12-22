@@ -165,6 +165,41 @@ func TestFillEmbeddedObjects_AnswersThatFillNothing(t *testing.T) {
 	})
 }
 
+// labelWithStringID publishes a label's keys under an id that is not an
+// integer, so it cannot be matched to a captured object.
+type labelWithStringID struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Color    string `json:"color"`
+	Archived bool   `json:"archived"`
+}
+
+// TestFillEmbeddedObjects_ArrayAndUnsettableValues_FillOnlyWhatCanBeSet pins
+// the rest of the walk: a label in an array is filled as one in a slice is,
+// while a label held by value behind an interface, which reflect cannot set,
+// and a struct whose id is not an integer are left as the handler built them.
+func TestFillEmbeddedObjects_ArrayAndUnsettableValues_FillOnlyWhatCanBeSet(t *testing.T) {
+	type fixture struct {
+		Array    [1]BoardLabelOutput `json:"array"`
+		ByValue  any                 `json:"by_value"`
+		StringID *labelWithStringID  `json:"string_id"`
+	}
+	out := fixture{
+		Array:    [1]BoardLabelOutput{{ID: 2, Name: "doc"}},
+		ByValue:  BoardLabelOutput{ID: 2, Name: "doc"},
+		StringID: &labelWithStringID{ID: "1", Name: "bug"},
+	}
+	FillEmbeddedLabels(gitlabclient.CapturedBody([]byte(embeddedObjectsBody)), &out)
+	want := fixture{
+		Array:    [1]BoardLabelOutput{{ID: 2, Name: "doc", TextColor: "#fff"}},
+		ByValue:  BoardLabelOutput{ID: 2, Name: "doc"},
+		StringID: &labelWithStringID{ID: "1", Name: "bug"},
+	}
+	if !reflect.DeepEqual(out, want) {
+		t.Errorf("filled = %+v (string id %+v), want %+v (string id %+v)", out, *out.StringID, want, *want.StringID)
+	}
+}
+
 // TestEmbeddedObjectIndex_KeyThatCannotBeEncoded_IsLeftOut pins that a
 // captured value json cannot encode again is left out of the index rather
 // than recorded broken. A decoded answer never holds one, so the object is
