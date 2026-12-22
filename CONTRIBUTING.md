@@ -43,7 +43,7 @@ Say in the issue that you are taking it, so nobody else starts the same work, an
 ### Prerequisites
 
 - **Go 1.27+** — [Download](https://go.dev/dl/)
-- **Node.js 24.18+ with Corepack**, required for the documentation site and MCP Inspector. The `packageManager` field in `site/package.json` names the pnpm version (`pnpm@12.29.0` today) and is authoritative; pnpm settings live in `site/pnpm-workspace.yaml`.
+- **Node.js 24.18+ with Corepack**, required for the documentation site and MCP Inspector. The `packageManager` field in `site/package.json` names the pnpm version (`pnpm@12.30.1` today) and is authoritative; pnpm settings live in `site/pnpm-workspace.yaml`.
 - **Git** — configured with push access
 - **GNU make 4.2 or later**, for the make targets. macOS ships 3.81, which the Makefile refuses with a message naming its version; `brew install make` provides a current one as `gmake`
 - **GitLab instance** — with a Personal Access Token (`api` scope)
