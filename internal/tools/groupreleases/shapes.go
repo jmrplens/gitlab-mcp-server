@@ -29,27 +29,13 @@ func authorOutput(u gl.BasicUser) *toolutil.AuthorOutput {
 	return &a
 }
 
-// CommitOutput extends toolutil.CommitOutput with the web_url field that the
-// group-releases endpoint adds to the commit object (per doc/api/group_releases.md).
-// All base fields (id, short_id, title, author_name, author_email, authored_date,
-// committer_name, committer_email, committed_date, created_at, message,
-// parent_ids) are promoted from toolutil.CommitOutput. SDK-only fields (stats,
-// status, project_id) are not part of the documented commit subset and are
-// intentionally omitted.
-type CommitOutput struct {
-	toolutil.CommitOutput
-	WebURL string `json:"web_url,omitempty"`
-}
+// CommitOutput is the commit a group release points at: the release entity is
+// the project release's, so it is the shared commit shape, every key of
+// Entities::Commit.
+type CommitOutput = toolutil.CommitOutput
 
 func commitOutput(c gl.Commit) *CommitOutput {
-	base := toolutil.NewCommitOutput(c)
-	if base == nil {
-		return nil
-	}
-	return &CommitOutput{
-		CommitOutput: *base,
-		WebURL:       c.WebURL,
-	}
+	return toolutil.NewCommitOutput(c)
 }
 
 // AssetSourceOutput mirrors gl.ReleaseAssetsSource (an auto-generated archive).

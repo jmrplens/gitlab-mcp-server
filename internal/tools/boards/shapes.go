@@ -59,16 +59,18 @@ func projectOutput(p *gl.Project) *ProjectOutput {
 	}
 }
 
-// MilestoneOutput is a documented reference subset per doc/api/boards.md.
-// The board/list `milestone` object surfaces only the fields the documented
-// update-board response lists (id, iid, project_id, title, description, state,
-// timestamps, dates, web_url); gl.Milestone's group_id and expired are not part
-// of the documented board milestone shape.
+// MilestoneOutput is a board's or a list's `milestone`, which GitLab renders
+// with ::API::Entities::Milestone: every key of it. The entity sends the
+// project_id of a project milestone and the group_id of a group one, and a
+// project board can be scoped to either, so the one the milestone does not
+// carry is omitted.
 type MilestoneOutput struct {
 	ID          int64  `json:"id"`
 	IID         int64  `json:"iid"`
-	ProjectID   int64  `json:"project_id"`
+	ProjectID   int64  `json:"project_id,omitempty"`
+	GroupID     int64  `json:"group_id,omitempty"`
 	Title       string `json:"title"`
+	Expired     bool   `json:"expired"`
 	Description string `json:"description"`
 	State       string `json:"state"`
 	WebURL      string `json:"web_url"`
@@ -83,8 +85,9 @@ func milestoneOutput(m *gl.Milestone) *MilestoneOutput {
 		return nil
 	}
 	return &MilestoneOutput{
-		ID: m.ID, IID: m.IID, ProjectID: m.ProjectID,
-		Title: m.Title, Description: m.Description, State: m.State, WebURL: m.WebURL,
+		ID: m.ID, IID: m.IID, ProjectID: m.ProjectID, GroupID: m.GroupID,
+		Title: m.Title, Expired: m.Expired != nil && *m.Expired,
+		Description: m.Description, State: m.State, WebURL: m.WebURL,
 		StartDate: toolutil.FormatISOTimePtr(m.StartDate), DueDate: toolutil.FormatISOTimePtr(m.DueDate),
 		CreatedAt: toolutil.FormatTimePtr(m.CreatedAt), UpdatedAt: toolutil.FormatTimePtr(m.UpdatedAt),
 	}
@@ -103,14 +106,12 @@ type BasicUserOutput = toolutil.BoardUserOutput
 // compact gl.BoardListAssignee struct. Canonical shape shared via toolutil.
 type BoardListAssigneeOutput = toolutil.BoardListAssigneeOutput
 
-// LabelOutput is a documented reference subset per doc/api/boards.md.
-// Every documented board-list response shows the list's `label` object with
-// only name, color, and description. Canonical shape shared via toolutil.
+// LabelOutput is a board list's `label`, every key of the LabelBasic entity it
+// is rendered with. Canonical shape shared via toolutil.
 type LabelOutput = toolutil.BoardLabelOutput
 
-// LabelDetailsOutput is a documented reference subset per doc/api/boards.md.
-// The board's `labels[]` entries in the documented update-board response show
-// only id, name, color, and description. Canonical shape shared via toolutil.
+// LabelDetailsOutput is a board's `labels[]` entry, every key of the
+// LabelBasic entity it is rendered with. Canonical shape shared via toolutil.
 type LabelDetailsOutput = toolutil.BoardLabelDetailsOutput
 
 // IterationOutput is a documented reference subset per doc/api/boards.md.

@@ -15065,10 +15065,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -15076,13 +15082,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -15194,6 +15205,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -15238,6 +15252,12 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -15266,8 +15286,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "project_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -15351,6 +15371,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -15379,8 +15405,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -15663,10 +15689,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -15674,13 +15706,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -15792,6 +15829,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -15836,6 +15876,12 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -15864,8 +15910,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "project_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -15949,6 +15995,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -15977,8 +16029,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -16210,10 +16262,16 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "archived": {
+                      "type": "boolean"
+                    },
                     "color": {
                       "type": "string"
                     },
                     "description": {
+                      "type": "string"
+                    },
+                    "description_html": {
                       "type": "string"
                     },
                     "id": {
@@ -16221,13 +16279,18 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "text_color": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "id",
                     "name",
                     "color",
-                    "description"
+                    "text_color",
+                    "description",
+                    "archived"
                   ],
                   "type": [
                     "null",
@@ -16339,6 +16402,9 @@
                         "description": {
                           "type": "string"
                         },
+                        "description_html": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "integer"
                         },
@@ -16383,6 +16449,12 @@
                         "due_date": {
                           "type": "string"
                         },
+                        "expired": {
+                          "type": "boolean"
+                        },
+                        "group_id": {
+                          "type": "integer"
+                        },
                         "id": {
                           "type": "integer"
                         },
@@ -16411,8 +16483,8 @@
                       "required": [
                         "id",
                         "iid",
-                        "project_id",
                         "title",
+                        "expired",
                         "description",
                         "state",
                         "web_url"
@@ -16496,6 +16568,12 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -16524,8 +16602,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "project_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -16847,6 +16925,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -16891,6 +16972,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -16919,8 +17006,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -17188,6 +17275,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -17232,6 +17322,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -17260,8 +17356,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -17473,6 +17569,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -17517,6 +17616,12 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -17545,8 +17650,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "project_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -17813,6 +17918,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -17857,6 +17965,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -17885,8 +17999,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -18112,10 +18226,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -18123,13 +18243,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -18241,6 +18366,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -18285,6 +18413,12 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -18313,8 +18447,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "project_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -18398,6 +18532,12 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "group_id": {
+              "type": "integer"
+            },
             "id": {
               "type": "integer"
             },
@@ -18426,8 +18566,8 @@
           "required": [
             "id",
             "iid",
-            "project_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -42090,6 +42230,9 @@
         "environment": {
           "additionalProperties": false,
           "properties": {
+            "created_at": {
+              "type": "string"
+            },
             "external_url": {
               "type": "string"
             },
@@ -42097,6 +42240,12 @@
               "type": "integer"
             },
             "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             }
           },
@@ -42685,6 +42834,9 @@
         "environment": {
           "additionalProperties": false,
           "properties": {
+            "created_at": {
+              "type": "string"
+            },
             "external_url": {
               "type": "string"
             },
@@ -42692,6 +42844,12 @@
               "type": "integer"
             },
             "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             }
           },
@@ -43285,6 +43443,9 @@
               "environment": {
                 "additionalProperties": false,
                 "properties": {
+                  "created_at": {
+                    "type": "string"
+                  },
                   "external_url": {
                     "type": "string"
                   },
@@ -43292,6 +43453,12 @@
                     "type": "integer"
                   },
                   "name": {
+                    "type": "string"
+                  },
+                  "slug": {
+                    "type": "string"
+                  },
+                  "updated_at": {
                     "type": "string"
                   }
                 },
@@ -43890,6 +44057,9 @@
         "environment": {
           "additionalProperties": false,
           "properties": {
+            "created_at": {
+              "type": "string"
+            },
             "external_url": {
               "type": "string"
             },
@@ -43897,6 +44067,12 @@
               "type": "integer"
             },
             "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             }
           },
@@ -49057,6 +49233,37 @@
                 "object"
               ]
             },
+            "environment": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "external_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "id": {
               "type": "integer"
             },
@@ -49070,6 +49277,9 @@
               "type": "string"
             },
             "status": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             },
             "user": {
@@ -49869,6 +50079,37 @@
                 "object"
               ]
             },
+            "environment": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "external_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "id": {
               "type": "integer"
             },
@@ -49882,6 +50123,9 @@
               "type": "string"
             },
             "status": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             },
             "user": {
@@ -50503,6 +50747,37 @@
                       "object"
                     ]
                   },
+                  "environment": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "created_at": {
+                        "type": "string"
+                      },
+                      "external_url": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "integer"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "slug": {
+                        "type": "string"
+                      },
+                      "updated_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -50516,6 +50791,9 @@
                     "type": "string"
                   },
                   "status": {
+                    "type": "string"
+                  },
+                  "updated_at": {
                     "type": "string"
                   },
                   "user": {
@@ -51182,6 +51460,37 @@
                 "object"
               ]
             },
+            "environment": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "external_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "id": {
               "type": "integer"
             },
@@ -51195,6 +51504,9 @@
               "type": "string"
             },
             "status": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             },
             "user": {
@@ -51912,6 +52224,37 @@
                 "object"
               ]
             },
+            "environment": {
+              "additionalProperties": false,
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "external_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "id": {
               "type": "integer"
             },
@@ -51925,6 +52268,9 @@
               "type": "string"
             },
             "status": {
+              "type": "string"
+            },
+            "updated_at": {
               "type": "string"
             },
             "user": {
@@ -66142,10 +66488,16 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
+              "type": "string"
+            },
+            "description_html": {
               "type": "string"
             },
             "id": {
@@ -66163,7 +66515,8 @@
             "name",
             "color",
             "text_color",
-            "description"
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -78619,10 +78972,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -78630,13 +78989,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -78748,6 +79112,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -78792,6 +79159,9 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -78799,6 +79169,9 @@
                     "type": "integer"
                   },
                   "iid": {
+                    "type": "integer"
+                  },
+                  "project_id": {
                     "type": "integer"
                   },
                   "start_date": {
@@ -78820,8 +79193,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "group_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -78905,6 +79278,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -78912,6 +79288,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -78933,8 +79312,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -79142,10 +79521,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -79153,13 +79538,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -79271,6 +79661,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -79315,6 +79708,9 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -79322,6 +79718,9 @@
                     "type": "integer"
                   },
                   "iid": {
+                    "type": "integer"
+                  },
+                  "project_id": {
                     "type": "integer"
                   },
                   "start_date": {
@@ -79343,8 +79742,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "group_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -79428,6 +79827,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -79435,6 +79837,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -79456,8 +79861,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -79614,10 +80019,16 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "archived": {
+                      "type": "boolean"
+                    },
                     "color": {
                       "type": "string"
                     },
                     "description": {
+                      "type": "string"
+                    },
+                    "description_html": {
                       "type": "string"
                     },
                     "id": {
@@ -79625,13 +80036,18 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "text_color": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "id",
                     "name",
                     "color",
-                    "description"
+                    "text_color",
+                    "description",
+                    "archived"
                   ],
                   "type": [
                     "null",
@@ -79743,6 +80159,9 @@
                         "description": {
                           "type": "string"
                         },
+                        "description_html": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "integer"
                         },
@@ -79787,6 +80206,9 @@
                         "due_date": {
                           "type": "string"
                         },
+                        "expired": {
+                          "type": "boolean"
+                        },
                         "group_id": {
                           "type": "integer"
                         },
@@ -79794,6 +80216,9 @@
                           "type": "integer"
                         },
                         "iid": {
+                          "type": "integer"
+                        },
+                        "project_id": {
                           "type": "integer"
                         },
                         "start_date": {
@@ -79815,8 +80240,8 @@
                       "required": [
                         "id",
                         "iid",
-                        "group_id",
                         "title",
+                        "expired",
                         "description",
                         "state",
                         "web_url"
@@ -79900,6 +80325,9 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -79907,6 +80335,9 @@
                     "type": "integer"
                   },
                   "iid": {
+                    "type": "integer"
+                  },
+                  "project_id": {
                     "type": "integer"
                   },
                   "start_date": {
@@ -79928,8 +80359,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "group_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -80176,6 +80607,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -80220,6 +80654,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -80227,6 +80664,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -80248,8 +80688,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -80517,6 +80957,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -80561,6 +81004,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -80568,6 +81014,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -80589,8 +81038,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -80802,6 +81251,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -80846,6 +81298,9 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -80853,6 +81308,9 @@
                     "type": "integer"
                   },
                   "iid": {
+                    "type": "integer"
+                  },
+                  "project_id": {
                     "type": "integer"
                   },
                   "start_date": {
@@ -80874,8 +81332,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "group_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -81142,6 +81600,9 @@
             "description": {
               "type": "string"
             },
+            "description_html": {
+              "type": "string"
+            },
             "id": {
               "type": "integer"
             },
@@ -81186,6 +81647,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -81193,6 +81657,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -81214,8 +81681,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -81441,10 +81908,16 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "archived": {
+                "type": "boolean"
+              },
               "color": {
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "description_html": {
                 "type": "string"
               },
               "id": {
@@ -81452,13 +81925,18 @@
               },
               "name": {
                 "type": "string"
+              },
+              "text_color": {
+                "type": "string"
               }
             },
             "required": [
               "id",
               "name",
               "color",
-              "description"
+              "text_color",
+              "description",
+              "archived"
             ],
             "type": [
               "null",
@@ -81570,6 +82048,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "description_html": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "integer"
                   },
@@ -81614,6 +82095,9 @@
                   "due_date": {
                     "type": "string"
                   },
+                  "expired": {
+                    "type": "boolean"
+                  },
                   "group_id": {
                     "type": "integer"
                   },
@@ -81621,6 +82105,9 @@
                     "type": "integer"
                   },
                   "iid": {
+                    "type": "integer"
+                  },
+                  "project_id": {
                     "type": "integer"
                   },
                   "start_date": {
@@ -81642,8 +82129,8 @@
                 "required": [
                   "id",
                   "iid",
-                  "group_id",
                   "title",
+                  "expired",
                   "description",
                   "state",
                   "web_url"
@@ -81727,6 +82214,9 @@
             "due_date": {
               "type": "string"
             },
+            "expired": {
+              "type": "boolean"
+            },
             "group_id": {
               "type": "integer"
             },
@@ -81734,6 +82224,9 @@
               "type": "integer"
             },
             "iid": {
+              "type": "integer"
+            },
+            "project_id": {
               "type": "integer"
             },
             "start_date": {
@@ -81755,8 +82248,8 @@
           "required": [
             "id",
             "iid",
-            "group_id",
             "title",
+            "expired",
             "description",
             "state",
             "web_url"
@@ -101651,6 +102144,18 @@
                   "created_at": {
                     "type": "string"
                   },
+                  "extended_trailers": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "type": "object"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -101671,6 +102176,12 @@
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "trailers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
                   },
                   "web_url": {
                     "type": "string"
@@ -101740,6 +102251,12 @@
                     "due_date": {
                       "type": "string"
                     },
+                    "expired": {
+                      "type": "boolean"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "integer"
                     },
@@ -101781,7 +102298,8 @@
                     }
                   },
                   "required": [
-                    "title"
+                    "title",
+                    "expired"
                   ],
                   "type": [
                     "null",
@@ -120393,6 +120911,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -120412,6 +120942,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -120479,6 +121018,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -120520,7 +121065,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -129498,10 +130044,16 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
+              "type": "string"
+            },
+            "description_html": {
               "type": "string"
             },
             "id": {
@@ -129519,7 +130071,8 @@
             "name",
             "color",
             "text_color",
-            "description"
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -129653,10 +130206,16 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
+                    "type": "string"
+                  },
+                  "description_html": {
                     "type": "string"
                   },
                   "id": {
@@ -129674,7 +130233,8 @@
                   "name",
                   "color",
                   "text_color",
-                  "description"
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -163328,6 +163888,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -163339,6 +163943,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -163386,6 +163993,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -164126,6 +164736,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -164137,6 +164791,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -164184,6 +164841,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -164579,6 +165239,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -164590,6 +165294,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -164637,6 +165344,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -165032,6 +165742,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -165043,6 +165797,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -165090,6 +165847,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -165514,6 +166274,50 @@
                   "active": {
                     "type": "boolean"
                   },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "created_by": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar_url": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "integer"
+                      },
+                      "locked": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "public_email": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "web_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "username",
+                      "name",
+                      "state",
+                      "avatar_url",
+                      "web_url"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
                   "description": {
                     "type": "string"
                   },
@@ -165525,6 +166329,9 @@
                   },
                   "is_shared": {
                     "type": "boolean"
+                  },
+                  "job_execution_status": {
+                    "type": "string"
                   },
                   "name": {
                     "type": "string"
@@ -165572,6 +166379,9 @@
                     "type": "integer"
                   },
                   "ip_address": {
+                    "type": "string"
+                  },
+                  "job_execution_status": {
                     "type": "string"
                   },
                   "platform": {
@@ -165919,6 +166729,9 @@
                   "id": {
                     "type": "integer"
                   },
+                  "iid": {
+                    "type": "integer"
+                  },
                   "project_id": {
                     "type": "integer"
                   },
@@ -165926,6 +166739,9 @@
                     "type": "string"
                   },
                   "sha": {
+                    "type": "string"
+                  },
+                  "source": {
                     "type": "string"
                   },
                   "status": {
@@ -165980,6 +166796,9 @@
                   "id": {
                     "type": "integer"
                   },
+                  "iid": {
+                    "type": "integer"
+                  },
                   "project_id": {
                     "type": "integer"
                   },
@@ -165987,6 +166806,9 @@
                     "type": "string"
                   },
                   "sha": {
+                    "type": "string"
+                  },
+                  "source": {
                     "type": "string"
                   },
                   "status": {
@@ -166483,6 +167305,50 @@
                   "active": {
                     "type": "boolean"
                   },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "created_by": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar_url": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "integer"
+                      },
+                      "locked": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "public_email": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "web_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "username",
+                      "name",
+                      "state",
+                      "avatar_url",
+                      "web_url"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
                   "description": {
                     "type": "string"
                   },
@@ -166494,6 +167360,9 @@
                   },
                   "is_shared": {
                     "type": "boolean"
+                  },
+                  "job_execution_status": {
+                    "type": "string"
                   },
                   "name": {
                     "type": "string"
@@ -166541,6 +167410,9 @@
                     "type": "integer"
                   },
                   "ip_address": {
+                    "type": "string"
+                  },
+                  "job_execution_status": {
                     "type": "string"
                   },
                   "platform": {
@@ -167053,6 +167925,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -167064,6 +167980,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -167111,6 +168030,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -167506,6 +168428,50 @@
             "active": {
               "type": "boolean"
             },
+            "created_at": {
+              "type": "string"
+            },
+            "created_by": {
+              "additionalProperties": false,
+              "properties": {
+                "avatar_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "public_email": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "state",
+                "avatar_url",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "type": "string"
             },
@@ -167517,6 +168483,9 @@
             },
             "is_shared": {
               "type": "boolean"
+            },
+            "job_execution_status": {
+              "type": "string"
             },
             "name": {
               "type": "string"
@@ -167564,6 +168533,9 @@
               "type": "integer"
             },
             "ip_address": {
+              "type": "string"
+            },
+            "job_execution_status": {
               "type": "string"
             },
             "platform": {
@@ -168121,6 +169093,50 @@
                 "active": {
                   "type": "boolean"
                 },
+                "created_at": {
+                  "type": "string"
+                },
+                "created_by": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avatar_url": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "locked": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "public_email": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "web_url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "name",
+                    "state",
+                    "avatar_url",
+                    "web_url"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
                 "description": {
                   "type": "string"
                 },
@@ -168132,6 +169148,9 @@
                 },
                 "is_shared": {
                   "type": "boolean"
+                },
+                "job_execution_status": {
+                  "type": "string"
                 },
                 "name": {
                   "type": "string"
@@ -168179,6 +169198,9 @@
                   "type": "integer"
                 },
                 "ip_address": {
+                  "type": "string"
+                },
+                "job_execution_status": {
                   "type": "string"
                 },
                 "platform": {
@@ -176562,10 +177584,16 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
+                    "type": "string"
+                  },
+                  "description_html": {
                     "type": "string"
                   },
                   "id": {
@@ -176583,7 +177611,8 @@
                   "name",
                   "color",
                   "text_color",
-                  "description"
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -187183,6 +188212,10 @@
                   "body": {
                     "type": "string"
                   },
+                  "commands_changes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
                   "commit_id": {
                     "type": "string"
                   },
@@ -187194,6 +188227,12 @@
                   },
                   "id": {
                     "type": "integer"
+                  },
+                  "imported": {
+                    "type": "boolean"
+                  },
+                  "imported_from": {
+                    "type": "string"
                   },
                   "internal": {
                     "type": "boolean"
@@ -187336,6 +188375,48 @@
                       "object"
                     ]
                   },
+                  "suggestions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "appliable": {
+                          "type": "boolean"
+                        },
+                        "applied": {
+                          "type": "boolean"
+                        },
+                        "from_content": {
+                          "type": "string"
+                        },
+                        "from_line": {
+                          "type": "integer"
+                        },
+                        "id": {
+                          "type": "integer"
+                        },
+                        "to_content": {
+                          "type": "string"
+                        },
+                        "to_line": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "from_line",
+                        "to_line",
+                        "appliable",
+                        "applied",
+                        "from_content",
+                        "to_content"
+                      ],
+                      "type": "object"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
                   "system": {
                     "type": "boolean"
                   },
@@ -187352,7 +188433,8 @@
                   "resolvable",
                   "resolved",
                   "internal",
-                  "confidential"
+                  "confidential",
+                  "imported"
                 ],
                 "type": [
                   "null",
@@ -195599,6 +196681,18 @@
               "blocked_merge_request": {
                 "additionalProperties": false,
                 "properties": {
+                  "allow_collaboration": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "allow_maintainer_to_push": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "approvals_before_merge": {
                     "type": [
                       "null",
@@ -196150,6 +197244,18 @@
               "blocking_merge_request": {
                 "additionalProperties": false,
                 "properties": {
+                  "allow_collaboration": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "allow_maintainer_to_push": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "approvals_before_merge": {
                     "type": [
                       "null",
@@ -201105,6 +202211,18 @@
               "blocked_merge_request": {
                 "additionalProperties": false,
                 "properties": {
+                  "allow_collaboration": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "allow_maintainer_to_push": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "approvals_before_merge": {
                     "type": [
                       "null",
@@ -201656,6 +202774,18 @@
               "blocking_merge_request": {
                 "additionalProperties": false,
                 "properties": {
+                  "allow_collaboration": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
+                  "allow_maintainer_to_push": {
+                    "type": [
+                      "null",
+                      "boolean"
+                    ]
+                  },
                   "approvals_before_merge": {
                     "type": [
                       "null",
@@ -202338,6 +203468,18 @@
         "blocked_merge_request": {
           "additionalProperties": false,
           "properties": {
+            "allow_collaboration": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "allow_maintainer_to_push": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "approvals_before_merge": {
               "type": [
                 "null",
@@ -202889,6 +204031,18 @@
         "blocking_merge_request": {
           "additionalProperties": false,
           "properties": {
+            "allow_collaboration": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "allow_maintainer_to_push": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "approvals_before_merge": {
               "type": [
                 "null",
@@ -203567,6 +204721,18 @@
         "blocked_merge_request": {
           "additionalProperties": false,
           "properties": {
+            "allow_collaboration": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "allow_maintainer_to_push": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "approvals_before_merge": {
               "type": [
                 "null",
@@ -204118,6 +205284,18 @@
         "blocking_merge_request": {
           "additionalProperties": false,
           "properties": {
+            "allow_collaboration": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "allow_maintainer_to_push": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "approvals_before_merge": {
               "type": [
                 "null",
@@ -212188,10 +213366,16 @@
         "label": {
           "additionalProperties": false,
           "properties": {
+            "archived": {
+              "type": "boolean"
+            },
             "color": {
               "type": "string"
             },
             "description": {
+              "type": "string"
+            },
+            "description_html": {
               "type": "string"
             },
             "id": {
@@ -212209,7 +213393,8 @@
             "name",
             "color",
             "text_color",
-            "description"
+            "description",
+            "archived"
           ],
           "type": [
             "null",
@@ -212343,10 +213528,16 @@
               "label": {
                 "additionalProperties": false,
                 "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  },
                   "color": {
                     "type": "string"
                   },
                   "description": {
+                    "type": "string"
+                  },
+                  "description_html": {
                     "type": "string"
                   },
                   "id": {
@@ -212364,7 +213555,8 @@
                   "name",
                   "color",
                   "text_color",
-                  "description"
+                  "description",
+                  "archived"
                 ],
                 "type": [
                   "null",
@@ -246782,16 +247974,144 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "allow_force_push": {
+                "type": "boolean"
+              },
+              "code_owner_approval_required": {
+                "type": "boolean"
+              },
               "id": {
                 "type": "integer"
               },
+              "inherited": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "merge_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "name": {
                 "type": "string"
+              },
+              "push_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "unprotect_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "allow_force_push",
+              "code_owner_approval_required"
             ],
             "type": [
               "null",
@@ -247091,16 +248411,144 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "allow_force_push": {
+                "type": "boolean"
+              },
+              "code_owner_approval_required": {
+                "type": "boolean"
+              },
               "id": {
                 "type": "integer"
               },
+              "inherited": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "merge_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "name": {
                 "type": "string"
+              },
+              "push_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "unprotect_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "allow_force_push",
+              "code_owner_approval_required"
             ],
             "type": [
               "null",
@@ -247397,16 +248845,144 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_force_push": {
+                      "type": "boolean"
+                    },
+                    "code_owner_approval_required": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "integer"
                     },
+                    "inherited": {
+                      "type": [
+                        "null",
+                        "boolean"
+                      ]
+                    },
+                    "merge_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
                     "name": {
                       "type": "string"
+                    },
+                    "push_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "unprotect_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "allow_force_push",
+                    "code_owner_approval_required"
                   ],
                   "type": [
                     "null",
@@ -247715,16 +249291,144 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "allow_force_push": {
+                "type": "boolean"
+              },
+              "code_owner_approval_required": {
+                "type": "boolean"
+              },
               "id": {
                 "type": "integer"
               },
+              "inherited": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "merge_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "name": {
                 "type": "string"
+              },
+              "push_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "unprotect_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "allow_force_push",
+              "code_owner_approval_required"
             ],
             "type": [
               "null",
@@ -247978,16 +249682,144 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "allow_force_push": {
+                      "type": "boolean"
+                    },
+                    "code_owner_approval_required": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "integer"
                     },
+                    "inherited": {
+                      "type": [
+                        "null",
+                        "boolean"
+                      ]
+                    },
+                    "merge_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
                     "name": {
                       "type": "string"
+                    },
+                    "push_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "unprotect_access_levels": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "access_level": {
+                            "type": "integer"
+                          },
+                          "access_level_description": {
+                            "type": "string"
+                          },
+                          "deploy_key_id": {
+                            "type": "integer"
+                          },
+                          "group_id": {
+                            "type": "integer"
+                          },
+                          "id": {
+                            "type": "integer"
+                          },
+                          "member_role_id": {
+                            "type": "integer"
+                          },
+                          "user_id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "access_level",
+                          "access_level_description"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "allow_force_push",
+                    "code_owner_approval_required"
                   ],
                   "type": [
                     "null",
@@ -248395,16 +250227,144 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "allow_force_push": {
+                "type": "boolean"
+              },
+              "code_owner_approval_required": {
+                "type": "boolean"
+              },
               "id": {
                 "type": "integer"
               },
+              "inherited": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "merge_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "name": {
                 "type": "string"
+              },
+              "push_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "unprotect_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "allow_force_push",
+              "code_owner_approval_required"
             ],
             "type": [
               "null",
@@ -248866,16 +250826,144 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "allow_force_push": {
+                "type": "boolean"
+              },
+              "code_owner_approval_required": {
+                "type": "boolean"
+              },
               "id": {
                 "type": "integer"
               },
+              "inherited": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "merge_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "name": {
                 "type": "string"
+              },
+              "push_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "unprotect_access_levels": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "access_level": {
+                      "type": "integer"
+                    },
+                    "access_level_description": {
+                      "type": "string"
+                    },
+                    "deploy_key_id": {
+                      "type": "integer"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "member_role_id": {
+                      "type": "integer"
+                    },
+                    "user_id": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "access_level",
+                    "access_level_description"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "allow_force_push",
+              "code_owner_approval_required"
             ],
             "type": [
               "null",
@@ -290601,6 +292689,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -290620,6 +292720,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -290687,6 +292796,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -290728,7 +292843,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -290993,6 +293109,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -291012,6 +293140,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -291079,6 +293216,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -291120,7 +293263,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -291436,6 +293580,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -291455,6 +293611,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -291522,6 +293687,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -291563,7 +293734,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -291818,6 +293990,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -291837,6 +294021,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -291904,6 +294097,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -291945,7 +294144,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -292923,6 +295123,18 @@
                   "created_at": {
                     "type": "string"
                   },
+                  "extended_trailers": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "type": "object"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -292942,6 +295154,15 @@
                     "type": "string"
                   },
                   "title": {
+                    "type": "string"
+                  },
+                  "trailers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "web_url": {
                     "type": "string"
                   }
                 },
@@ -293009,6 +295230,12 @@
                     "due_date": {
                       "type": "string"
                     },
+                    "expired": {
+                      "type": "boolean"
+                    },
+                    "group_id": {
+                      "type": "integer"
+                    },
                     "id": {
                       "type": "integer"
                     },
@@ -293050,7 +295277,8 @@
                     }
                   },
                   "required": [
-                    "title"
+                    "title",
+                    "expired"
                   ],
                   "type": [
                     "null",
@@ -293350,6 +295578,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -293369,6 +295609,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -293436,6 +295685,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -293477,7 +295732,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",
@@ -300843,6 +303099,50 @@
                   "active": {
                     "type": "boolean"
                   },
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "created_by": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar_url": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "integer"
+                      },
+                      "locked": {
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "public_email": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "username": {
+                        "type": "string"
+                      },
+                      "web_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "username",
+                      "name",
+                      "state",
+                      "avatar_url",
+                      "web_url"
+                    ],
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
                   "description": {
                     "type": "string"
                   },
@@ -300854,6 +303154,9 @@
                   },
                   "is_shared": {
                     "type": "boolean"
+                  },
+                  "job_execution_status": {
+                    "type": "string"
                   },
                   "name": {
                     "type": "string"
@@ -300901,6 +303204,9 @@
                     "type": "integer"
                   },
                   "ip_address": {
+                    "type": "string"
+                  },
+                  "job_execution_status": {
                     "type": "string"
                   },
                   "platform": {
@@ -315287,6 +317593,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -315306,6 +317624,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -315488,6 +317815,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -315507,6 +317846,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -315916,6 +318264,18 @@
                   "created_at": {
                     "type": "string"
                   },
+                  "extended_trailers": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "type": "object"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -315935,6 +318295,15 @@
                     "type": "string"
                   },
                   "title": {
+                    "type": "string"
+                  },
+                  "trailers": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "web_url": {
                     "type": "string"
                   }
                 },
@@ -323026,6 +325395,10 @@
                   "body": {
                     "type": "string"
                   },
+                  "commands_changes": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
                   "commit_id": {
                     "type": "string"
                   },
@@ -323037,6 +325410,12 @@
                   },
                   "id": {
                     "type": "integer"
+                  },
+                  "imported": {
+                    "type": "boolean"
+                  },
+                  "imported_from": {
+                    "type": "string"
                   },
                   "internal": {
                     "type": "boolean"
@@ -323179,6 +325558,48 @@
                       "object"
                     ]
                   },
+                  "suggestions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "appliable": {
+                          "type": "boolean"
+                        },
+                        "applied": {
+                          "type": "boolean"
+                        },
+                        "from_content": {
+                          "type": "string"
+                        },
+                        "from_line": {
+                          "type": "integer"
+                        },
+                        "id": {
+                          "type": "integer"
+                        },
+                        "to_content": {
+                          "type": "string"
+                        },
+                        "to_line": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "from_line",
+                        "to_line",
+                        "appliable",
+                        "applied",
+                        "from_content",
+                        "to_content"
+                      ],
+                      "type": "object"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
                   "system": {
                     "type": "boolean"
                   },
@@ -323195,7 +325616,8 @@
                   "resolvable",
                   "resolved",
                   "internal",
-                  "confidential"
+                  "confidential",
+                  "imported"
                 ],
                 "type": [
                   "null",

@@ -126,6 +126,13 @@ type NoteOutput struct {
 	ResolvedBy   *NoteAuthorOutput   `json:"resolved_by,omitempty"`
 	Internal     bool                `json:"internal"`
 	Confidential bool                `json:"confidential"`
+	// Imported, ImportedFrom, CommandsChanges and Suggestions are keys of
+	// Entities::Note client-go's Note does not model, read from the captured
+	// answer ([FillContributionCapturedKeys]).
+	Imported        bool                        `json:"imported"`
+	ImportedFrom    string                      `json:"imported_from,omitempty"`
+	CommandsChanges map[string]any              `json:"commands_changes,omitempty"`
+	Suggestions     []toolutil.SuggestionOutput `json:"suggestions,omitempty"`
 }
 
 // ContributionEventOutput mirrors gitlab.ContributionEvent.
@@ -212,7 +219,7 @@ func ListCurrentUserContributionEvents(ctx context.Context, client *gitlabclient
 	for _, e := range events {
 		out.Events = append(out.Events, ToContributionEventOutput(e))
 	}
-	if err = FillContributionPushRefCounts(captured, out.Events); err != nil {
+	if err = FillContributionCapturedKeys(captured, out.Events); err != nil {
 		return ListContributionEventsOutput{}, toolutil.WrapErr("user_contribution_event_list", err)
 	}
 	toolutil.FillEmbeddedUsers(captured, &out.Events)
@@ -597,12 +604,13 @@ func formatAuthor(username string) string {
 	return "@" + username
 }
 
-// FillContributionPushRefCounts sets the ref_count of each push payload in
-// events from the captured answer to the listing they were converted from,
-// one event per element in order, for either contribution listing
-// ([ToContributionEventOutput]). A capture whose count of events differs from
-// the converted one is an error.
-func FillContributionPushRefCounts(captured *gitlabclient.ResponseCapture, events []ContributionEventOutput) error {
+// FillContributionCapturedKeys sets what client-go does not model on each
+// event from the captured answer to the listing they were converted from, one
+// event per element in order, for either contribution listing
+// ([ToContributionEventOutput]): the ref_count of a push payload, and the
+// import origin, quick action changes and suggestions of a note event's note.
+// A capture whose count of events differs from the converted one is an error.
+func FillContributionCapturedKeys(captured *gitlabclient.ResponseCapture, events []ContributionEventOutput) error {
 	extras, err := toolutil.CapturedEvents(captured, len(events))
 	if err != nil {
 		return err
@@ -610,6 +618,12 @@ func FillContributionPushRefCounts(captured *gitlabclient.ResponseCapture, event
 	for i := range events {
 		if events[i].PushData != nil {
 			events[i].PushData.RefCount = extras[i].PushRefCount()
+		}
+		if note, extra := events[i].Note, extras[i].Note; note != nil && extra != nil {
+			note.Imported = extra.Imported
+			note.ImportedFrom = extra.ImportedFrom
+			note.CommandsChanges = extra.CommandsChanges
+			note.Suggestions = extra.Suggestions
 		}
 	}
 	return nil

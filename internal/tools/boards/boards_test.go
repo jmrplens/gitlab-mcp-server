@@ -197,6 +197,45 @@ func TestGetBoard_Success(t *testing.T) {
 	}
 }
 
+// TestGetBoard_EmbeddedObjects_CarryEveryKeyGitLabSends verifies the board's
+// milestone and labels publish every key their entities send: client-go
+// models the milestone's expired and group_id and the label's text_color,
+// description_html and archived across its two label types, and what neither
+// type carries is read off the captured answer by the object's ID.
+func TestGetBoard_EmbeddedObjects_CarryEveryKeyGitLabSends(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc(pathBoard1, func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{
+			"id": 1, "name": "Development",
+			"milestone": {"id": 5, "iid": 2, "group_id": 7, "title": "v1.0", "expired": true},
+			"labels": [{"id": 30, "name": "bug", "color": "#f00", "text_color": "#fff", "description": "A *bug*", "description_html": "<p>A <em>bug</em></p>", "archived": true}],
+			"lists": [{"id": 100, "label": {"id": 20, "name": "To Do", "color": "#0f0", "description_html": "<p>todo</p>", "archived": true}, "position": 0}]
+		}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetBoard(context.Background(), client, GetBoardInput{ProjectID: toolutil.StringOrInt("10"), BoardID: 1})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.Milestone == nil || !out.Milestone.Expired || out.Milestone.GroupID != 7 || out.Milestone.ProjectID != 0 {
+		t.Errorf("milestone = %+v, want expired, group_id 7 and no project_id", out.Milestone)
+	}
+	want := toolutil.BoardLabelDetailsOutput{
+		ID: 30, Name: "bug", Color: "#f00", TextColor: "#fff", Description: "A *bug*",
+		DescriptionHTML: "<p>A <em>bug</em></p>", Archived: true,
+	}
+	if len(out.Labels) != 1 || *out.Labels[0] != want {
+		t.Errorf("labels = %+v, want [%+v]", out.Labels, want)
+	}
+	if len(out.Lists) != 1 || out.Lists[0].Label == nil {
+		t.Fatalf("lists = %+v, want one list with a label", out.Lists)
+	}
+	if got := out.Lists[0].Label; got.DescriptionHTML != "<p>todo</p>" || !got.Archived {
+		t.Errorf("list label = %+v, want the description_html and archived GitLab sent", got)
+	}
+}
+
 // TestGetBoard_Weight_IsWhatGitLabScopedItTo verifies a project board's
 // weight scope keeps its two meanings: a board with no weight scope (GitLab
 // sends null) publishes none and its card has no weight row, and a board
@@ -840,7 +879,8 @@ func TestFormatBoardMarkdown_AllFields(t *testing.T) {
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'project.board_list_create' to add a column to this board\n" +
 		"- Use action 'project.board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
-		"- Use action 'project.board_delete' to remove this board\n"
+		"- Use action 'project.board_delete' to remove this board\n" +
+		"- Use action 'project.get' to read the board's project in full, passing project_id 10\n"
 	if md != want {
 		t.Errorf("FormatBoardMarkdown()\n got %q\nwant %q", md, want)
 	}
@@ -887,7 +927,8 @@ func TestFormatBoardMarkdown_GroupBoardProjectNameFallback(t *testing.T) {
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'project.board_list_create' to add a column to this board\n" +
 		"- Use action 'project.board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
-		"- Use action 'project.board_delete' to remove this board\n"
+		"- Use action 'project.board_delete' to remove this board\n" +
+		"- Use action 'project.get' to read the board's project in full, passing project_id 5\n"
 	if md != want {
 		t.Errorf("FormatBoardMarkdown()\n got %q\nwant %q", md, want)
 	}

@@ -79,18 +79,17 @@ func pipelineObject(p gl.JobPipeline) *PipelineObject {
 	}
 }
 
-// PipelineInfoObject mirrors the compact pipeline object embedded on a bridge's
-// `pipeline` and `downstream_pipeline` keys, holding the fields the Jobs API
-// documents for those sub-objects.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#list-pipeline-trigger-jobs — `pipeline`
-// and `downstream_pipeline`): id, project_id, ref, sha, status, created_at,
-// updated_at, web_url. (`project_id` appears on the `pipeline` shape only.)
+// PipelineInfoObject is the compact pipeline embedded on a bridge's `pipeline`
+// and `downstream_pipeline` keys, which GitLab renders with
+// lib/api/entities/ci/pipeline_basic.rb: every key of it (id, iid,
+// project_id, sha, ref, status, source, created_at, updated_at, web_url).
+// pipeline.get returns the whole pipeline.
 type PipelineInfoObject struct {
 	ID        int64  `json:"id"`
+	IID       int64  `json:"iid,omitempty"`
 	ProjectID int64  `json:"project_id,omitempty"`
 	Status    string `json:"status"`
+	Source    string `json:"source,omitempty"`
 	Ref       string `json:"ref"`
 	SHA       string `json:"sha"`
 	WebURL    string `json:"web_url"`
@@ -105,7 +104,7 @@ func pipelineInfoObject(p *gl.PipelineInfo) *PipelineInfoObject {
 		return nil
 	}
 	return &PipelineInfoObject{
-		ID: p.ID, ProjectID: p.ProjectID, Status: p.Status,
+		ID: p.ID, IID: p.IID, ProjectID: p.ProjectID, Status: p.Status, Source: p.Source,
 		Ref: p.Ref, SHA: p.SHA, WebURL: p.WebURL,
 		UpdatedAt: toolutil.FormatTimePtr(p.UpdatedAt), CreatedAt: toolutil.FormatTimePtr(p.CreatedAt),
 	}
@@ -121,28 +120,27 @@ func pipelineInfoValueObject(p gl.PipelineInfo) *PipelineInfoObject {
 	return pipelineInfoObject(&p)
 }
 
-// RunnerObject mirrors the `runner` object embedded on a job, holding the full
-// field set the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `runner`):
-// id, description, ip_address, active, paused, is_shared, runner_type, name,
-// online, status. The ip_address, paused, runner_type, online, and status
-// fields are not exposed by gl.JobRunner, so the GET-single-job and list-jobs
-// handlers fetch them via a raw REST call into a superset struct (see
-// [runnerAPI]); the SDK-backed paths (Bridge, mutating actions) surface only the
-// fields gl.JobRunner carries.
+// RunnerObject is the `runner` embedded on a job, which GitLab renders with
+// lib/api/entities/ci/runner.rb: every key of it. created_by is sent only to
+// a caller who may read the runner's creator, so it is absent otherwise.
+// gl.JobRunner carries only id, description, active, is_shared and name, so
+// the GET-single-job and list-jobs handlers decode the rest from a raw REST
+// call into a superset struct (see [runnerAPI]); the SDK-backed paths
+// (Bridge, mutating actions) surface only the fields gl.JobRunner carries.
 type RunnerObject struct {
-	ID          int64  `json:"id"`
-	Description string `json:"description"`
-	IPAddress   string `json:"ip_address,omitempty"`
-	Active      bool   `json:"active"`
-	Paused      bool   `json:"paused"`
-	IsShared    bool   `json:"is_shared"`
-	RunnerType  string `json:"runner_type,omitempty"`
-	Name        string `json:"name"`
-	Online      bool   `json:"online"`
-	Status      string `json:"status,omitempty"`
+	ID                 int64                     `json:"id"`
+	Description        string                    `json:"description"`
+	IPAddress          string                    `json:"ip_address,omitempty"`
+	Active             bool                      `json:"active"`
+	Paused             bool                      `json:"paused"`
+	IsShared           bool                      `json:"is_shared"`
+	RunnerType         string                    `json:"runner_type,omitempty"`
+	Name               string                    `json:"name"`
+	Online             bool                      `json:"online"`
+	CreatedBy          *toolutil.BasicUserOutput `json:"created_by,omitempty"`
+	CreatedAt          string                    `json:"created_at,omitempty"`
+	Status             string                    `json:"status,omitempty"`
+	JobExecutionStatus string                    `json:"job_execution_status,omitempty"`
 }
 
 // runnerObject converts a gl.JobRunner value to its output shape, returning nil
@@ -158,25 +156,22 @@ func runnerObject(r gl.JobRunner) *RunnerObject {
 	}
 }
 
-// RunnerManagerObject mirrors the `runner_manager` object embedded on a job,
-// holding the field set the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `runner_manager`):
-// id, system_id, version, revision, platform, architecture, created_at,
-// contacted_at, ip_address, status. gl.Job does not carry this object, so it is
-// surfaced only on the raw-fetch (GET-single-job and list-jobs) paths.
+// RunnerManagerObject is the `runner_manager` embedded on a job, which GitLab
+// renders with lib/api/entities/ci/runner_manager.rb: every key of it.
+// gl.Job does not carry this object, so it is surfaced only on the raw-fetch
+// (GET-single-job and list-jobs) paths.
 type RunnerManagerObject struct {
-	ID           int64  `json:"id"`
-	SystemID     string `json:"system_id,omitempty"`
-	Version      string `json:"version,omitempty"`
-	Revision     string `json:"revision,omitempty"`
-	Platform     string `json:"platform,omitempty"`
-	Architecture string `json:"architecture,omitempty"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	ContactedAt  string `json:"contacted_at,omitempty"`
-	IPAddress    string `json:"ip_address,omitempty"`
-	Status       string `json:"status,omitempty"`
+	ID                 int64  `json:"id"`
+	SystemID           string `json:"system_id,omitempty"`
+	Version            string `json:"version,omitempty"`
+	Revision           string `json:"revision,omitempty"`
+	Platform           string `json:"platform,omitempty"`
+	Architecture       string `json:"architecture,omitempty"`
+	CreatedAt          string `json:"created_at,omitempty"`
+	ContactedAt        string `json:"contacted_at,omitempty"`
+	IPAddress          string `json:"ip_address,omitempty"`
+	Status             string `json:"status,omitempty"`
+	JobExecutionStatus string `json:"job_execution_status,omitempty"`
 }
 
 // ArtifactObject mirrors gl.JobArtifact (one entry of a job's `artifacts`
@@ -366,33 +361,37 @@ type jobUserAPI struct {
 	toolutil.UserCounts
 }
 
-// runnerAPI mirrors the documented `runner` object including the fields
-// gl.JobRunner does not carry.
+// runnerAPI mirrors the `runner` object including the fields gl.JobRunner
+// does not carry.
 type runnerAPI struct {
-	ID          int64  `json:"id"`
-	Description string `json:"description"`
-	IPAddress   string `json:"ip_address"`
-	Active      bool   `json:"active"`
-	Paused      bool   `json:"paused"`
-	IsShared    bool   `json:"is_shared"`
-	RunnerType  string `json:"runner_type"`
-	Name        string `json:"name"`
-	Online      bool   `json:"online"`
-	Status      string `json:"status"`
+	ID                 int64                     `json:"id"`
+	Description        string                    `json:"description"`
+	IPAddress          string                    `json:"ip_address"`
+	Active             bool                      `json:"active"`
+	Paused             bool                      `json:"paused"`
+	IsShared           bool                      `json:"is_shared"`
+	RunnerType         string                    `json:"runner_type"`
+	Name               string                    `json:"name"`
+	Online             bool                      `json:"online"`
+	CreatedBy          *toolutil.BasicUserOutput `json:"created_by"`
+	CreatedAt          string                    `json:"created_at"`
+	Status             string                    `json:"status"`
+	JobExecutionStatus string                    `json:"job_execution_status"`
 }
 
-// runnerManagerAPI mirrors the documented `runner_manager` object.
+// runnerManagerAPI mirrors the `runner_manager` object.
 type runnerManagerAPI struct {
-	ID           int64  `json:"id"`
-	SystemID     string `json:"system_id"`
-	Version      string `json:"version"`
-	Revision     string `json:"revision"`
-	Platform     string `json:"platform"`
-	Architecture string `json:"architecture"`
-	CreatedAt    string `json:"created_at"`
-	ContactedAt  string `json:"contacted_at"`
-	IPAddress    string `json:"ip_address"`
-	Status       string `json:"status"`
+	ID                 int64  `json:"id"`
+	SystemID           string `json:"system_id"`
+	Version            string `json:"version"`
+	Revision           string `json:"revision"`
+	Platform           string `json:"platform"`
+	Architecture       string `json:"architecture"`
+	CreatedAt          string `json:"created_at"`
+	ContactedAt        string `json:"contacted_at"`
+	IPAddress          string `json:"ip_address"`
+	Status             string `json:"status"`
+	JobExecutionStatus string `json:"job_execution_status"`
 }
 
 // runnerAPIObject converts a raw-fetch runner into the output shape, returning
@@ -402,16 +401,19 @@ func runnerAPIObject(r *runnerAPI) *RunnerObject {
 		return nil
 	}
 	return &RunnerObject{
-		ID:          r.ID,
-		Description: r.Description,
-		IPAddress:   r.IPAddress,
-		Active:      r.Active,
-		Paused:      r.Paused,
-		IsShared:    r.IsShared,
-		RunnerType:  r.RunnerType,
-		Name:        r.Name,
-		Online:      r.Online,
-		Status:      r.Status,
+		ID:                 r.ID,
+		Description:        r.Description,
+		IPAddress:          r.IPAddress,
+		Active:             r.Active,
+		Paused:             r.Paused,
+		IsShared:           r.IsShared,
+		RunnerType:         r.RunnerType,
+		Name:               r.Name,
+		Online:             r.Online,
+		CreatedBy:          r.CreatedBy,
+		CreatedAt:          r.CreatedAt,
+		Status:             r.Status,
+		JobExecutionStatus: r.JobExecutionStatus,
 	}
 }
 
@@ -422,16 +424,17 @@ func runnerManagerObject(r *runnerManagerAPI) *RunnerManagerObject {
 		return nil
 	}
 	return &RunnerManagerObject{
-		ID:           r.ID,
-		SystemID:     r.SystemID,
-		Version:      r.Version,
-		Revision:     r.Revision,
-		Platform:     r.Platform,
-		Architecture: r.Architecture,
-		CreatedAt:    r.CreatedAt,
-		ContactedAt:  r.ContactedAt,
-		IPAddress:    r.IPAddress,
-		Status:       r.Status,
+		ID:                 r.ID,
+		SystemID:           r.SystemID,
+		Version:            r.Version,
+		Revision:           r.Revision,
+		Platform:           r.Platform,
+		Architecture:       r.Architecture,
+		CreatedAt:          r.CreatedAt,
+		ContactedAt:        r.ContactedAt,
+		IPAddress:          r.IPAddress,
+		Status:             r.Status,
+		JobExecutionStatus: r.JobExecutionStatus,
 	}
 }
 

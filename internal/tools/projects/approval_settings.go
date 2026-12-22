@@ -76,22 +76,44 @@ type ApprovalSettingsOutput struct {
 
 // approvalSettingRuleAPI decodes the ProjectApprovalSettingRule entity.
 type approvalSettingRuleAPI struct {
-	ID                            int64                 `json:"id"`
-	Name                          string                `json:"name"`
-	RuleType                      string                `json:"rule_type"`
-	ReportType                    string                `json:"report_type"`
-	ApprovalsRequired             int64                 `json:"approvals_required"`
-	Approvers                     []*gl.BasicUser       `json:"approvers"`
-	Users                         []*gl.BasicUser       `json:"users"`
-	Groups                        []*gl.Group           `json:"groups"`
-	ProtectedBranches             []*gl.ProtectedBranch `json:"protected_branches"`
-	ContainsHiddenGroups          bool                  `json:"contains_hidden_groups"`
-	AppliesToAllProtectedBranches bool                  `json:"applies_to_all_protected_branches"`
-	CoverageMinimumThreshold      *float64              `json:"coverage_minimum_threshold"`
-	Scanners                      []string              `json:"scanners"`
-	VulnerabilitiesAllowed        *int64                `json:"vulnerabilities_allowed"`
-	SeverityLevels                []string              `json:"severity_levels"`
-	VulnerabilityStates           []string              `json:"vulnerability_states"`
+	ID                            int64               `json:"id"`
+	Name                          string              `json:"name"`
+	RuleType                      string              `json:"rule_type"`
+	ReportType                    string              `json:"report_type"`
+	ApprovalsRequired             int64               `json:"approvals_required"`
+	Approvers                     []*gl.BasicUser     `json:"approvers"`
+	Users                         []*gl.BasicUser     `json:"users"`
+	Groups                        []*gl.Group         `json:"groups"`
+	ProtectedBranches             []*settingBranchAPI `json:"protected_branches"`
+	ContainsHiddenGroups          bool                `json:"contains_hidden_groups"`
+	AppliesToAllProtectedBranches bool                `json:"applies_to_all_protected_branches"`
+	CoverageMinimumThreshold      *float64            `json:"coverage_minimum_threshold"`
+	Scanners                      []string            `json:"scanners"`
+	VulnerabilitiesAllowed        *int64              `json:"vulnerabilities_allowed"`
+	SeverityLevels                []string            `json:"severity_levels"`
+	VulnerabilityStates           []string            `json:"vulnerability_states"`
+}
+
+// settingBranchAPI decodes one protected branch a setting rule names: the
+// keys gl.ProtectedBranch models, and inherited, which it does not.
+type settingBranchAPI struct {
+	gl.ProtectedBranch
+	Inherited *bool `json:"inherited"`
+}
+
+// settingBranchRefs maps the protected branches a setting rule names onto
+// their rows, the inherited flag included, skipping a null entry.
+func settingBranchRefs(branches []*settingBranchAPI) []*ProtectedBranchRefOutput {
+	var out []*ProtectedBranchRefOutput
+	for _, b := range branches {
+		if b == nil {
+			continue
+		}
+		ref := protectedBranchRef(&b.ProtectedBranch)
+		ref.Inherited = b.Inherited
+		out = append(out, ref)
+	}
+	return out
 }
 
 // output maps the decoded rule onto the output.
@@ -99,7 +121,7 @@ func (r approvalSettingRuleAPI) output() ApprovalSettingRuleOutput {
 	return ApprovalSettingRuleOutput{
 		ID: r.ID, Name: r.Name, RuleType: r.RuleType, ReportType: r.ReportType, ApprovalsRequired: r.ApprovalsRequired,
 		Approvers: toolutil.NewBasicUserOutputs(r.Approvers), Users: toolutil.NewBasicUserOutputs(r.Users),
-		Groups: approvalGroupsOutput(r.Groups), ProtectedBranches: protectedBranchRefsOutput(r.ProtectedBranches),
+		Groups: approvalGroupsOutput(r.Groups), ProtectedBranches: settingBranchRefs(r.ProtectedBranches),
 		ContainsHiddenGroups: r.ContainsHiddenGroups, AppliesToAllProtectedBranches: r.AppliesToAllProtectedBranches,
 		CoverageMinimumThreshold: r.CoverageMinimumThreshold, Scanners: r.Scanners, VulnerabilitiesAllowed: r.VulnerabilitiesAllowed,
 		SeverityLevels: r.SeverityLevels, VulnerabilityStates: r.VulnerabilityStates,

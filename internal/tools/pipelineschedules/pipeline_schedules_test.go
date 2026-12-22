@@ -2110,7 +2110,8 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 		"- **Inputs**: environment\n" +
 		"- **Created**: 1 Jan 2026 00:00 UTC\n" +
 		"- **Updated**: 7 Mar 2026 12:00 UTC\n" +
-		scheduleCardHints
+		scheduleCardHints +
+		"- Use action 'pipeline.get' to read the last pipeline this schedule ran in full, passing pipeline_id 99 and this project's project_id\n"
 	if out != want {
 		t.Errorf("FormatOutputMarkdown(all fields)\n got %q\nwant %q", out, want)
 	}

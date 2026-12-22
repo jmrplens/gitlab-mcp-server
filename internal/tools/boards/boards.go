@@ -238,6 +238,7 @@ func ListBoards(ctx context.Context, client *gitlabclient.Client, input ListBoar
 		out.Boards = append(out.Boards, convertBoard(b, extras[i]))
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -267,6 +268,7 @@ func GetBoard(ctx context.Context, client *gitlabclient.Client, input GetBoardIn
 	}
 	out := convertBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -299,6 +301,7 @@ func CreateBoard(ctx context.Context, client *gitlabclient.Client, input CreateB
 	}
 	out := convertBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -366,6 +369,7 @@ func UpdateBoard(ctx context.Context, client *gitlabclient.Client, input UpdateB
 	}
 	out := convertBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -426,6 +430,7 @@ func ListBoardLists(ctx context.Context, client *gitlabclient.Client, input List
 		out.Lists = append(out.Lists, convertBoardList(l))
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -455,6 +460,7 @@ func GetBoardList(ctx context.Context, client *gitlabclient.Client, input GetBoa
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -506,6 +512,7 @@ func CreateBoardList(ctx context.Context, client *gitlabclient.Client, input Cre
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -565,6 +572,7 @@ func UpdateBoardList(ctx context.Context, client *gitlabclient.Client, input Upd
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 

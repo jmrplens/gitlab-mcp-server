@@ -320,26 +320,90 @@ func approvalGroupsOutput(groups []*gl.Group) []*ApprovalGroupOutput {
 	return out
 }
 
-// ProtectedBranchRefOutput mirrors the compact identity subset of
-// gl.ProtectedBranch surfaced in an approval rule's protected_branches array.
+// ProtectedBranchRefOutput is one entry of an approval rule's
+// protected_branches array, which GitLab renders with
+// lib/api/entities/protected_branch.rb: every key of it gl.ProtectedBranch
+// carries, and inherited, which it does not model and which is read from the
+// captured answer (ADR-0021). The custom role name of an access level is a key
+// gl.BranchAccessDescription does not model either; branch.get_protected
+// returns it.
 type ProtectedBranchRefOutput struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID                        int64                            `json:"id"`
+	Name                      string                           `json:"name"`
+	PushAccessLevels          []ProtectedBranchAccessRefOutput `json:"push_access_levels,omitempty"`
+	MergeAccessLevels         []ProtectedBranchAccessRefOutput `json:"merge_access_levels,omitempty"`
+	UnprotectAccessLevels     []ProtectedBranchAccessRefOutput `json:"unprotect_access_levels,omitempty"`
+	AllowForcePush            bool                             `json:"allow_force_push"`
+	CodeOwnerApprovalRequired bool                             `json:"code_owner_approval_required"`
+	// Inherited says whether a group rather than the project protects the
+	// branch; nil when GitLab sent no inherited key.
+	Inherited *bool `json:"inherited,omitempty"`
 }
 
-func protectedBranchRefsOutput(branches []*gl.ProtectedBranch) []*ProtectedBranchRefOutput {
-	if len(branches) == 0 {
-		return nil
-	}
-	out := make([]*ProtectedBranchRefOutput, 0, len(branches))
-	for _, b := range branches {
+// protectedBranchRefsWithInheritance converts the protected branches a rule
+// names, each with the inherited flag GitLab sent at the same position of
+// the array; a branch with no flag at its position keeps it nil.
+func protectedBranchRefsWithInheritance(branches []*gl.ProtectedBranch, sent []toolutil.ProtectedBranchInheritance) []*ProtectedBranchRefOutput {
+	var out []*ProtectedBranchRefOutput
+	for i, b := range branches {
 		if b == nil {
 			continue
 		}
-		out = append(out, &ProtectedBranchRefOutput{ID: b.ID, Name: b.Name})
+		ref := protectedBranchRef(b)
+		if i < len(sent) {
+			ref.Inherited = sent[i].Inherited
+		}
+		out = append(out, ref)
 	}
-	if len(out) == 0 {
-		return nil
+	return out
+}
+
+// ProtectedBranchAccessRefOutput is one access level of a protected branch an
+// approval rule names, the keys lib/api/entities/protected_ref_access.rb sends
+// that gl.BranchAccessDescription carries. GitLab omits deploy_key_id on a
+// level that cannot hold one and member_role_id where custom roles are not
+// licensed, so a zero is omitted as well.
+type ProtectedBranchAccessRefOutput struct {
+	ID                     int64  `json:"id"`
+	AccessLevel            int    `json:"access_level"`
+	AccessLevelDescription string `json:"access_level_description"`
+	DeployKeyID            int64  `json:"deploy_key_id,omitempty"`
+	UserID                 int64  `json:"user_id,omitempty"`
+	GroupID                int64  `json:"group_id,omitempty"`
+	MemberRoleID           int64  `json:"member_role_id,omitempty"`
+}
+
+// protectedBranchRef converts one protected branch a rule names, from the
+// keys gl.ProtectedBranch models.
+func protectedBranchRef(b *gl.ProtectedBranch) *ProtectedBranchRefOutput {
+	return &ProtectedBranchRefOutput{
+		ID:                        b.ID,
+		Name:                      b.Name,
+		PushAccessLevels:          protectedBranchAccessRefs(b.PushAccessLevels),
+		MergeAccessLevels:         protectedBranchAccessRefs(b.MergeAccessLevels),
+		UnprotectAccessLevels:     protectedBranchAccessRefs(b.UnprotectAccessLevels),
+		AllowForcePush:            b.AllowForcePush,
+		CodeOwnerApprovalRequired: b.CodeOwnerApprovalRequired,
+	}
+}
+
+// protectedBranchAccessRefs converts one access level array of a protected
+// branch, skipping nil entries.
+func protectedBranchAccessRefs(levels []*gl.BranchAccessDescription) []ProtectedBranchAccessRefOutput {
+	var out []ProtectedBranchAccessRefOutput
+	for _, l := range levels {
+		if l == nil {
+			continue
+		}
+		out = append(out, ProtectedBranchAccessRefOutput{
+			ID:                     l.ID,
+			AccessLevel:            int(l.AccessLevel),
+			AccessLevelDescription: l.AccessLevelDescription,
+			DeployKeyID:            l.DeployKeyID,
+			UserID:                 l.UserID,
+			GroupID:                l.GroupID,
+			MemberRoleID:           l.MemberRoleID,
+		})
 	}
 	return out
 }

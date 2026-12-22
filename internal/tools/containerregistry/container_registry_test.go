@@ -1861,6 +1861,30 @@ func TestGetRepository_PublishesEveryFieldGitLabSent(t *testing.T) {
 	}
 }
 
+// TestGetRepository_NullTag_IsSkipped verifies that a null entry in a
+// repository's tags array, which client-go decodes as a nil tag, is left out
+// of the published list rather than dereferenced, and the tags beside it are
+// kept.
+func TestGetRepository_NullTag_IsSkipped(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/registry/repositories/100", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":100,"name":"cov-img","tags":[null,`+covTagJSON+`]}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	got, err := GetRepository(context.Background(), client, GetRepositoryInput{RepositoryID: 100, Tags: true})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	want := []TagListItem{{
+		Name: "v1.0", Path: "group/project/cov-img:v1.0",
+		Location: "registry.example.com/group/project/cov-img:v1.0",
+	}}
+	if !reflect.DeepEqual(got.Tags, want) {
+		t.Errorf("tags = %#v, want only the non-null tag %#v", got.Tags, want)
+	}
+}
+
 // covTagOutput is what covTagJSON decodes and converts to.
 func covTagOutput() TagOutput {
 	return TagOutput{

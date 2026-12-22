@@ -18,8 +18,47 @@ func FormatOutputMarkdown(j Output) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, jobHeading(j))
 	writeJobDetail(c, j)
-	c.End(jobHints(j)...)
+	// An archived job's hints already open its pipeline, so the embedded
+	// rows add the commit and the project alone.
+	c.End(append(jobHints(j), embeddedObjectHints(j, !j.Archived)...)...)
 	return b.String()
+}
+
+// embeddedObjectHints names the actions that return whole the objects a job
+// embeds as compact rows, which the audit declares as left to them: the
+// commit it ran on, its pipeline (when withPipeline) and the project that
+// pipeline belongs to, each with the identifiers to pass, read off the job. A
+// job that embeds none of them gets no step.
+func embeddedObjectHints(j Output, withPipeline bool) []string {
+	var hints []string
+	var projectID int64
+	if j.Pipeline != nil {
+		projectID = j.Pipeline.ProjectID
+	}
+	inProject := ""
+	if projectID > 0 {
+		inProject = " and project_id " + strconv.FormatInt(projectID, 10)
+	}
+	if j.Commit != nil && j.Commit.ID != "" {
+		hints = append(hints, toolutil.HintAction(actionCommitGet,
+			"read the commit this job ran on in full, passing sha "+toolutil.EscapeMdTableCell(j.Commit.ID)+inProject))
+	}
+	if withPipeline && j.Pipeline != nil && j.Pipeline.ID > 0 {
+		hints = append(hints, toolutil.HintAction(actionPipelineGet,
+			"read the pipeline this job ran in in full, passing pipeline_id "+strconv.FormatInt(j.Pipeline.ID, 10)+inProject))
+	}
+	if projectID > 0 {
+		hints = append(hints, ProjectHint(projectID))
+	}
+	return hints
+}
+
+// ProjectHint names project.get as the action that returns a job's project
+// whole, with the ID to pass. A job embeds its project as a compact row (the
+// one-key block of most job routes, ProjectIdentity on a runner's jobs), so it
+// is exported for the runner's job list (internal/tools/runners) as well.
+func ProjectHint(projectID int64) string {
+	return toolutil.HintAction(actionProjectGet, "read the job's project in full, passing project_id "+strconv.FormatInt(projectID, 10))
 }
 
 // jobHeading composes the card's heading: the status as a glyph, the job's ID

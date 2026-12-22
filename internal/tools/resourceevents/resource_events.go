@@ -210,6 +210,7 @@ func ListIssueLabelEvents(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := toLabelEventsOutput(events, resp)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -232,6 +233,7 @@ func GetIssueLabelEvent(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	out := toLabelEventOutput(event)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -253,6 +255,7 @@ func ListMRLabelEvents(ctx context.Context, client *gitlabclient.Client, input L
 	}
 	out := toLabelEventsOutput(events, resp)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -275,6 +278,7 @@ func GetMRLabelEvent(ctx context.Context, client *gitlabclient.Client, input Get
 	}
 	out := toLabelEventOutput(event)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -295,6 +299,7 @@ func ListGroupEpicLabelEvents(ctx context.Context, client *gitlabclient.Client, 
 	}
 	out := toLabelEventsOutput(events, resp)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -317,6 +322,7 @@ func GetGroupEpicLabelEvent(ctx context.Context, client *gitlabclient.Client, in
 	}
 	out := toLabelEventOutput(event)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 

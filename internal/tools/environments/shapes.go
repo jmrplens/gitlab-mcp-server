@@ -63,23 +63,50 @@ func clusterAgentOutput(a *gl.Agent) *ClusterAgentOutput {
 	return out
 }
 
-// DeploymentOutput mirrors the environment `last_deployment` object documented
-// in the "Retrieve an environment" response (doc/api/environments.md): id, iid,
-// ref, sha, created_at, status, user, deployable. The deployment's
-// back-reference to its environment is intentionally omitted to avoid the
-// recursive Environment -> last_deployment -> environment cycle, and `updated_at`
-// is omitted because the documented last_deployment object does not include it.
-//
-// Documented reference subset per doc/api/environments.md
+// DeploymentOutput is the environment's `last_deployment`, which GitLab
+// renders with lib/api/entities/deployment.rb: id, iid, ref, sha, created_at,
+// updated_at, status, user, environment and deployable. The deployment's
+// environment is rendered with EnvironmentBasic, a flat object, so naming it
+// here recurses no further.
 type DeploymentOutput struct {
-	ID         int64                 `json:"id"`
-	IID        int64                 `json:"iid,omitempty"`
-	Ref        string                `json:"ref,omitempty"`
-	SHA        string                `json:"sha,omitempty"`
-	CreatedAt  string                `json:"created_at,omitempty"`
-	Status     string                `json:"status,omitempty"`
-	User       *DeploymentUserOutput `json:"user,omitempty"`
-	Deployable *DeployableOutput     `json:"deployable,omitempty"`
+	ID          int64                        `json:"id"`
+	IID         int64                        `json:"iid,omitempty"`
+	Ref         string                       `json:"ref,omitempty"`
+	SHA         string                       `json:"sha,omitempty"`
+	CreatedAt   string                       `json:"created_at,omitempty"`
+	UpdatedAt   string                       `json:"updated_at,omitempty"`
+	Status      string                       `json:"status,omitempty"`
+	User        *DeploymentUserOutput        `json:"user,omitempty"`
+	Environment *DeploymentEnvironmentOutput `json:"environment,omitempty"`
+	Deployable  *DeployableOutput            `json:"deployable,omitempty"`
+}
+
+// DeploymentEnvironmentOutput is the environment a `last_deployment` names,
+// every key of lib/api/entities/environment_basic.rb.
+// Documented reference subset per doc/api/environments.md
+type DeploymentEnvironmentOutput struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug,omitempty"`
+	ExternalURL string `json:"external_url,omitempty"`
+	CreatedAt   string `json:"created_at,omitempty"`
+	UpdatedAt   string `json:"updated_at,omitempty"`
+}
+
+// deploymentEnvironmentOutput converts the environment a deployment names,
+// returning nil when the deployment names none.
+func deploymentEnvironmentOutput(e *gl.Environment) *DeploymentEnvironmentOutput {
+	if e == nil {
+		return nil
+	}
+	return &DeploymentEnvironmentOutput{
+		ID:          e.ID,
+		Name:        e.Name,
+		Slug:        e.Slug,
+		ExternalURL: e.ExternalURL,
+		CreatedAt:   toolutil.FormatTimePtr(e.CreatedAt),
+		UpdatedAt:   toolutil.FormatTimePtr(e.UpdatedAt),
+	}
 }
 
 // DeploymentUserOutput mirrors the `last_deployment.user` object documented in
@@ -272,13 +299,15 @@ func deploymentOutput(d *gl.Deployment) *DeploymentOutput {
 		return nil
 	}
 	out := &DeploymentOutput{
-		ID:        d.ID,
-		IID:       d.IID,
-		Ref:       d.Ref,
-		SHA:       d.SHA,
-		CreatedAt: toolutil.FormatTimePtr(d.CreatedAt),
-		Status:    d.Status,
-		User:      deploymentUserOutput(d.User),
+		ID:          d.ID,
+		IID:         d.IID,
+		Ref:         d.Ref,
+		SHA:         d.SHA,
+		CreatedAt:   toolutil.FormatTimePtr(d.CreatedAt),
+		UpdatedAt:   toolutil.FormatTimePtr(d.UpdatedAt),
+		Status:      d.Status,
+		User:        deploymentUserOutput(d.User),
+		Environment: deploymentEnvironmentOutput(d.Environment),
 	}
 	out.Deployable = deployableOutput(d.Deployable)
 	return out

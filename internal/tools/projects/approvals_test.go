@@ -806,3 +806,32 @@ func TestChangeApprovalConfig_EveryOfferedField_ReachesTheBody(t *testing.T) {
 	}
 	sent.assertSent(t, offeredKeys(reflect.TypeFor[ChangeApprovalConfigInput](), "project_id"), nil)
 }
+
+// TestGetApprovalRule_ProtectedBranchInherited_IsReadFromTheCapture verifies
+// that the inherited flag of each protected branch a rule names, which
+// gl.ProtectedBranch does not model, is read off the captured answer and
+// lands on the branch with the same ID, and that a branch GitLab sent no flag
+// for keeps it unset.
+func TestGetApprovalRule_ProtectedBranchInherited_IsReadFromTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == pathProject42ApprovalRule10 {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":10,"name":"Security Review","rule_type":"regular","approvals_required":2,`+
+				`"protected_branches":[{"id":31,"name":"main","inherited":true,"allow_force_push":true},{"id":32,"name":"release"}]}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	out, err := GetApprovalRule(t.Context(), client, GetApprovalRuleInput{ProjectID: "42", RuleID: 10})
+	if err != nil {
+		t.Fatalf("GetApprovalRule() error: %v", err)
+	}
+	if len(out.ProtectedBranches) != 2 {
+		t.Fatalf("ProtectedBranches = %d entries, want 2", len(out.ProtectedBranches))
+	}
+	if got := out.ProtectedBranches[0]; got.Inherited == nil || !*got.Inherited || !got.AllowForcePush {
+		t.Errorf("main = %+v, want inherited true and force push allowed", got)
+	}
+	if got := out.ProtectedBranches[1]; got.Inherited != nil {
+		t.Errorf("release.Inherited = %v, want nil when GitLab sent no flag", *got.Inherited)
+	}
+}

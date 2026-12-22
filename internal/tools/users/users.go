@@ -531,7 +531,7 @@ func ListContributionEvents(ctx context.Context, client *gitlabclient.Client, in
 	for _, e := range contributions {
 		out = append(out, events.ToContributionEventOutput(e))
 	}
-	if err = events.FillContributionPushRefCounts(captured, out); err != nil {
+	if err = events.FillContributionCapturedKeys(captured, out); err != nil {
 		return ContributionEventsOutput{}, toolutil.WrapErr("list_contribution_events", err)
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)

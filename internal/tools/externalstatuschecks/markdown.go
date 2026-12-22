@@ -17,6 +17,9 @@ import (
 const (
 	actionSetProjectMRStatus  = "external_status_check.set_project_mr_status"
 	actionRetryProjectMRCheck = "external_status_check.retry_project"
+	// actionBranchGetProtected returns whole a protected branch a check is
+	// scoped to.
+	actionBranchGetProtected = "branch.get_protected"
 )
 
 // The two labels a card row and a table column both carry.
@@ -74,12 +77,29 @@ func FormatProjectCheckMarkdown(out ProjectStatusCheckOutput) string {
 			)
 		}
 	}
-	c.End(
+	c.End(append([]string{
 		toolutil.HintAction(actionUpdateProject, "change this check's name, URL or branch scope"),
 		toolutil.HintAction(actionDeleteProject, "remove this check"),
 		toolutil.HintAction(actionListProject, "see the project's other checks"),
-	)
+	}, protectedBranchHints(out)...)...)
 	return b.String()
+}
+
+// protectedBranchHints names branch.get_protected as the action that returns
+// whole a protected branch the check is scoped to, whose row keeps only what
+// names it (the audit declares the rest as left to that action), with the
+// first branch's name and the project's ID to pass. A check scoped to every
+// branch gets no step.
+func protectedBranchHints(out ProjectStatusCheckOutput) []string {
+	if len(out.ProtectedBranches) == 0 || out.ProtectedBranches[0].Name == "" {
+		return nil
+	}
+	purpose := "read one of the protected branches this check is scoped to in full, passing its name as branch_name (for example " +
+		toolutil.EscapeMdTableCell(out.ProtectedBranches[0].Name) + ")"
+	if out.ProjectID > 0 {
+		purpose += " and project_id " + strconv.FormatInt(out.ProjectID, 10)
+	}
+	return []string{toolutil.HintAction(actionBranchGetProtected, purpose)}
 }
 
 // FormatListMergeMarkdown renders a page of merge request status checks as a

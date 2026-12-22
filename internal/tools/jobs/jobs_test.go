@@ -834,7 +834,10 @@ const jobDistinctJSON = `{
 		"runner_type":"instance_type",
 		"name":"gitlab-runner",
 		"online":false,
-		"status":"offline"
+		"created_by":{"id":9,"username":"admin","name":"Admin","state":"active","locked":false,"avatar_url":"https://gitlab.example.com/a.png","web_url":"https://gitlab.example.com/admin"},
+		"created_at":"2024-04-30T08:00:00Z",
+		"status":"offline",
+		"job_execution_status":"idle"
 	},
 	"runner_manager":{
 		"id":11,
@@ -846,7 +849,8 @@ const jobDistinctJSON = `{
 		"created_at":"2024-05-01T10:12:02.507Z",
 		"contacted_at":"2024-05-07T06:30:09.355Z",
 		"ip_address":"127.0.0.1",
-		"status":"online"
+		"status":"online",
+		"job_execution_status":"active"
 	},
 	"user":{
 		"id":5,
@@ -894,12 +898,17 @@ func jobDistinctOutput() Output {
 		Runner: &RunnerObject{
 			ID: 32, Description: "shared-runner", IPAddress: "10.0.0.7", Active: true,
 			RunnerType: "instance_type", Name: "gitlab-runner", Status: "offline",
+			CreatedBy: &toolutil.BasicUserOutput{
+				ID: 9, Username: "admin", Name: "Admin", State: "active",
+				AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/admin",
+			},
+			CreatedAt: "2024-04-30T08:00:00Z", JobExecutionStatus: "idle",
 		},
 		RunnerManager: &RunnerManagerObject{
 			ID: 11, SystemID: "s_89e5e9956577", Version: "16.11.1", Revision: "535ced5f",
 			Platform: "linux", Architecture: "amd64",
 			CreatedAt: "2024-05-01T10:12:02.507Z", ContactedAt: "2024-05-07T06:30:09.355Z",
-			IPAddress: "127.0.0.1", Status: "online",
+			IPAddress: "127.0.0.1", Status: "online", JobExecutionStatus: "active",
 		},
 		User: &UserObject{
 			ID: 5, Name: "Grace Hopper", Username: "grace", State: "active",
@@ -1400,7 +1409,7 @@ const bridgeDistinctJSON = `{
 		"created_at":"2026-03-02T09:00:00Z","message":"Add the child pipeline\n"
 	},
 	"pipeline":{
-		"id":902,"project_id":4242,"status":"pending","ref":"main",
+		"id":902,"iid":72,"project_id":4242,"status":"pending","source":"push","ref":"main",
 		"sha":"9876543210fedcba9876543210fedcba98765432",
 		"web_url":"https://gitlab.example.com/g/p/-/pipelines/902",
 		"updated_at":"2026-03-02T10:03:00Z","created_at":"2026-03-02T09:59:00Z"
@@ -1409,7 +1418,7 @@ const bridgeDistinctJSON = `{
 		"avatar_url":"https://gitlab.example.com/uploads/user/avatar/6/linus.png",
 		"web_url":"https://gitlab.example.com/linus"},
 	"downstream_pipeline":{
-		"id":903,"project_id":4343,"status":"created","ref":"child",
+		"id":903,"iid":73,"project_id":4343,"status":"created","source":"parent_pipeline","ref":"child",
 		"sha":"1357913579135791357913579135791357913579",
 		"web_url":"https://gitlab.example.com/g/child/-/pipelines/903",
 		"updated_at":"2026-03-02T10:04:00Z","created_at":"2026-03-02T10:01:30Z"
@@ -1460,7 +1469,7 @@ var wantDistinctBridge = BridgeOutput{
 		CreatedAt: "2026-03-02T09:00:00Z", Message: "Add the child pipeline\n",
 	},
 	Pipeline: &PipelineInfoObject{
-		ID: 902, ProjectID: 4242, Status: "pending", Ref: "main",
+		ID: 902, IID: 72, ProjectID: 4242, Status: "pending", Source: "push", Ref: "main",
 		SHA:       "9876543210fedcba9876543210fedcba98765432",
 		WebURL:    "https://gitlab.example.com/g/p/-/pipelines/902",
 		UpdatedAt: "2026-03-02T10:03:00Z", CreatedAt: "2026-03-02T09:59:00Z",
@@ -1471,7 +1480,7 @@ var wantDistinctBridge = BridgeOutput{
 		WebURL:    "https://gitlab.example.com/linus",
 	},
 	DownstreamPipeline: &PipelineInfoObject{
-		ID: 903, ProjectID: 4343, Status: "created", Ref: "child",
+		ID: 903, IID: 73, ProjectID: 4343, Status: "created", Source: "parent_pipeline", Ref: "child",
 		SHA:       "1357913579135791357913579135791357913579",
 		WebURL:    "https://gitlab.example.com/g/child/-/pipelines/903",
 		UpdatedAt: "2026-03-02T10:04:00Z", CreatedAt: "2026-03-02T10:01:30Z",
@@ -3397,9 +3406,33 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 		"- **User**: @testuser\n" +
 		"- **Created**: 1 Mar 2026 10:00 UTC\n" +
 		"- **URL**: <https://gitlab.example.com/-/jobs/100>\n" +
-		jobCardHints
+		jobCardHints +
+		"- Use action 'repository.commit_get' to read the commit this job ran on in full, passing sha abcdef1234567890\n" +
+		"- Use action 'pipeline.get' to read the pipeline this job ran in in full, passing pipeline_id 10\n"
 	if md != want {
 		t.Errorf("FormatOutputMarkdown(all fields)\n got %q\nwant %q", md, want)
+	}
+}
+
+// TestFormatOutputMarkdown_EmbeddedObjects_NameTheirDetailActions checks the
+// next steps a job card adds for the compact rows it embeds: the commit, the
+// pipeline and its project, each with the identifiers to pass, and that an
+// archived job, whose hints already open its pipeline, is not told so twice.
+func TestFormatOutputMarkdown_EmbeddedObjects_NameTheirDetailActions(t *testing.T) {
+	job := Output{
+		ID: 1, Commit: &CommitObject{ID: "abc"},
+		Pipeline: &PipelineObject{ID: 10, ProjectID: 42},
+	}
+	embedded := "- Use action 'repository.commit_get' to read the commit this job ran on in full, passing sha abc and project_id 42\n" +
+		"- Use action 'pipeline.get' to read the pipeline this job ran in in full, passing pipeline_id 10 and project_id 42\n" +
+		"- Use action 'project.get' to read the job's project in full, passing project_id 42\n"
+	if md := FormatOutputMarkdown(job); !strings.HasSuffix(md, jobCardHints+embedded) {
+		t.Errorf("FormatOutputMarkdown(embedded)\n got %q\nwant suffix %q", md, jobCardHints+embedded)
+	}
+	job.Archived = true
+	md := FormatOutputMarkdown(job)
+	if strings.Count(md, "'pipeline.get'") != 1 || !strings.HasSuffix(md, "passing project_id 42\n") {
+		t.Errorf("FormatOutputMarkdown(archived, embedded) = %q, want one pipeline step and the project step last", md)
 	}
 }
 

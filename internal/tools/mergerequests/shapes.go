@@ -104,6 +104,13 @@ type BlockingMergeRequestOutput struct {
 	ApprovalsBeforeMerge        *int64                               `json:"approvals_before_merge,omitempty" tier:"premium"`
 	Reference                   string                               `json:"reference"`
 	MergeStatus                 string                               `json:"merge_status"`
+	// AllowCollaboration and its deprecated alias AllowMaintainerToPush are
+	// sent by lib/api/entities/merge_request_basic.rb only for a merge request
+	// from a fork, and gl.BlockingMergeRequest models neither, so they are
+	// read from the captured answer ([forkCollaborationExtra]) and nil when
+	// GitLab sent none.
+	AllowCollaboration    *bool `json:"allow_collaboration,omitempty"`
+	AllowMaintainerToPush *bool `json:"allow_maintainer_to_push,omitempty"`
 }
 
 // blockingMergeRequestOutput converts gl.BlockingMergeRequest to its output

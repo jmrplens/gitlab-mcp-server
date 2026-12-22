@@ -22,6 +22,10 @@ const (
 	actionGetSnippetForSnippet = "storage_move.get_snippet_for_snippet"
 	actionScheduleSnippet      = "storage_move.schedule_snippet"
 	actionScheduleAllSnippet   = "storage_move.schedule_all_snippet"
+	// actionSnippetGet and actionSnippetProjectGet return whole the personal
+	// or project snippet a move embeds.
+	actionSnippetGet        = "snippet.get"
+	actionSnippetProjectGet = "snippet.project_get"
 )
 
 // snippetStorageMoveMeta carries the non-generic discovery metadata for one

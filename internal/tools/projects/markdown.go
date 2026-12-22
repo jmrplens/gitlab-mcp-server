@@ -32,14 +32,26 @@ func FormatMarkdown(p Output) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Project: "+p.Name)
 	writeProjectRows(c, p)
-	c.End(
+	c.End(append([]string{
 		toolutil.HintAction("branch.list", "see this project's branches"),
 		toolutil.HintAction("merge_request.list", "see its open merge requests"),
 		toolutil.HintAction("issue.list", "see its open issues"),
 		toolutil.HintAction("pipeline.list", "see its CI/CD pipelines"),
 		toolutil.HintAction(actionProjectUpdate, "change this project's settings"),
-	)
+	}, forkParentHints(p)...)...)
 	return b.String()
+}
+
+// forkParentHints names project.get as the action that returns whole the
+// project a fork came from, whose row keeps what says where the fork came
+// from (the audit declares the rest of the parent as left to project.get),
+// with the parent's ID to pass. A project that is no fork gets no step.
+func forkParentHints(p Output) []string {
+	if p.ForkedFromProject == nil || p.ForkedFromProject.ID <= 0 {
+		return nil
+	}
+	return []string{toolutil.HintAction(actionProjectGet,
+		"read the project this one was forked from in full, passing project_id "+strconv.FormatInt(p.ForkedFromProject.ID, 10))}
 }
 
 // transferQueuedNote is what the card of a transfer the wait did not see land

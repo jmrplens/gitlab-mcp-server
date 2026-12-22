@@ -19,6 +19,8 @@ const (
 	actionBoardListCreate = "project.board_list_create"
 	actionBoardListUpdate = "project.board_list_update"
 	actionBoardListDelete = "project.board_list_delete"
+	// actionProjectGet returns whole the project a board embeds.
+	actionProjectGet = "project.get"
 )
 
 // boardHeading composes a card heading from what names the object: its kind
@@ -135,11 +137,19 @@ func FormatBoardMarkdown(out BoardOutput) string {
 	c.Bool("Hide Backlog", out.HideBacklogList)
 	c.Bool("Hide Closed", out.HideClosedList)
 	writeBoardListsTable(c, out.Lists)
-	c.End(
+	hints := []string{
 		toolutil.HintAction(actionBoardListCreate, "add a column to this board"),
 		toolutil.HintAction(actionBoardUpdate, "rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope"),
 		toolutil.HintAction(actionBoardDelete, "remove this board"),
-	)
+	}
+	// The board embeds its project as a compact row (the audit declares the
+	// rest of the project as left to project.get), so the step names the
+	// project's ID to pass.
+	if out.Project != nil && out.Project.ID > 0 {
+		hints = append(hints, toolutil.HintAction(actionProjectGet,
+			"read the board's project in full, passing project_id "+strconv.FormatInt(out.Project.ID, 10)))
+	}
+	c.End(hints...)
 	return b.String()
 }
 

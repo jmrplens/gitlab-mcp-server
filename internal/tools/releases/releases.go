@@ -192,6 +192,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	out := ToOutput(r)
 	out.Warnings = extra.Warnings
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedMilestones(captured, &out)
 	return out, nil
 }
 
@@ -270,6 +271,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedMilestones(captured, &out)
 	return out, nil
 }
 
@@ -290,6 +292,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedMilestones(captured, &out)
 	return out, nil
 }
 
@@ -309,6 +312,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedMilestones(captured, &out)
 	return out, nil
 }
 
@@ -328,6 +332,7 @@ func GetLatest(ctx context.Context, client *gitlabclient.Client, input GetLatest
 	}
 	out := ToOutput(r)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedMilestones(captured, &out)
 	return out, nil
 }
 
@@ -363,5 +368,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	listed := ListOutput{Releases: out, Pagination: toolutil.PaginationFromResponse(resp)}
 	toolutil.FillEmbeddedUsers(captured, &listed)
+	toolutil.FillEmbeddedMilestones(captured, &listed)
 	return listed, nil
 }

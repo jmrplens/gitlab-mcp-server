@@ -116,9 +116,12 @@ type Output struct {
 
 // CertificateOutput represents a Pages domain certificate, the four keys
 // lib/api/entities/pages_domain_certificate.rb renders. Its expiry time is not
-// one of them: GitLab sends it in the certificate_expiration object beside
-// the certificate, which DomainOutput publishes, so gl.PagesDomainCertificate's
-// Expiration is left out rather than published empty.
+// one of them, so gl.PagesDomainCertificate's Expiration is left out rather
+// than published empty. GitLab sends an expiry only as the
+// certificate_expiration object of lib/api/entities/pages_domain_basic.rb,
+// the instance-wide listing, which sends no certificate; the project routes
+// render lib/api/entities/pages_domain.rb, which sends the certificate and no
+// expiry.
 type CertificateOutput struct {
 	Subject         string `json:"subject"`
 	Expired         bool   `json:"expired"`

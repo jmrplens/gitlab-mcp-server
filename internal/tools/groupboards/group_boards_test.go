@@ -201,6 +201,45 @@ func TestGetGroupBoard_Success(t *testing.T) {
 	}
 }
 
+// TestGetGroupBoard_EmbeddedObjects_CarryEveryKeyGitLabSends verifies the
+// group board's milestone and labels publish every key their entities send:
+// the milestone's expired and project_id, and each label's text_color and
+// archived from gl.GroupLabel, while description_html, which no client-go
+// label type carries, is read off the captured answer by the label's ID.
+func TestGetGroupBoard_EmbeddedObjects_CarryEveryKeyGitLabSends(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/groups/42/boards/1", func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{
+			"id": 1, "name": "Development",
+			"milestone": {"id": 5, "iid": 2, "project_id": 9, "title": "v1.0", "expired": true},
+			"labels": [{"id": 30, "name": "bug", "color": "#f00", "text_color": "#fff", "description": "A *bug*", "description_html": "<p>A <em>bug</em></p>", "archived": true}],
+			"lists": [{"id": 10, "label": {"id": 20, "name": "To Do", "color": "#0f0", "description_html": "<p>todo</p>", "archived": true}, "position": 0}]
+		}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetGroupBoard(context.Background(), client, GetGroupBoardInput{GroupID: toolutil.StringOrInt("42"), BoardID: 1})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.Milestone == nil || !out.Milestone.Expired || out.Milestone.ProjectID != 9 || out.Milestone.GroupID != 0 {
+		t.Errorf("milestone = %+v, want expired, project_id 9 and no group_id", out.Milestone)
+	}
+	want := toolutil.BoardLabelDetailsOutput{
+		ID: 30, Name: "bug", Color: "#f00", TextColor: "#fff", Description: "A *bug*",
+		DescriptionHTML: "<p>A <em>bug</em></p>", Archived: true,
+	}
+	if len(out.Labels) != 1 || *out.Labels[0] != want {
+		t.Errorf("labels = %+v, want [%+v]", out.Labels, want)
+	}
+	if len(out.Lists) != 1 || out.Lists[0].Label == nil {
+		t.Fatalf("lists = %+v, want one list with a label", out.Lists)
+	}
+	if got := out.Lists[0].Label; got.DescriptionHTML != "<p>todo</p>" || !got.Archived {
+		t.Errorf("list label = %+v, want the description_html and archived GitLab sent", got)
+	}
+}
+
 // TestGetGroupBoard_MissingParams verifies that GetGroupBoard_MissingParams returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

@@ -1003,6 +1003,21 @@ func TestListContributionEvents_APIError(t *testing.T) {
 	}
 }
 
+// TestListContributionEvents_UndecodableCapture_IsAnError verifies an answer
+// client-go decodes and the captured read of the keys it does not model
+// cannot (a ref_count that is no number) is refused with the operation's
+// name, rather than published with the keys silently left out.
+func TestListContributionEvents_UndecodableCapture_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"project_id":5,"action_name":"pushed to","push_data":{"commit_count":1,"ref_count":"three"}}]`)
+	}))
+
+	_, err := ListContributionEvents(t.Context(), client, ListContributionEventsInput{UserID: "7"})
+	if err == nil || !strings.Contains(err.Error(), "list_contribution_events") {
+		t.Fatalf("ListContributionEvents() error = %v, want the undecodable answer refused as list_contribution_events", err)
+	}
+}
+
 // Associations Count.
 
 // TestGetAssociationsCount_Success verifies GetAssociationsCount when success.

@@ -5413,6 +5413,18 @@
             "created_at": {
               "type": "string"
             },
+            "extended_trailers": {
+              "additionalProperties": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "type": "object"
+            },
             "id": {
               "type": "string"
             },
@@ -5432,6 +5444,15 @@
               "type": "string"
             },
             "title": {
+              "type": "string"
+            },
+            "trailers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "web_url": {
               "type": "string"
             }
           },
@@ -5499,6 +5520,12 @@
               "due_date": {
                 "type": "string"
               },
+              "expired": {
+                "type": "boolean"
+              },
+              "group_id": {
+                "type": "integer"
+              },
               "id": {
                 "type": "integer"
               },
@@ -5540,7 +5567,8 @@
               }
             },
             "required": [
-              "title"
+              "title",
+              "expired"
             ],
             "type": [
               "null",

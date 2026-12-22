@@ -29,6 +29,8 @@ const (
 	actionEnvironmentGet    = "environment.get"
 	actionEnvironmentList   = "environment.list"
 	actionPipelineGet       = "pipeline.get"
+	// actionJobGet returns whole the job a deployment embeds as its deployable.
+	actionJobGet = "job.get"
 )
 
 // ActionSpecs returns canonical specs for deployment actions.

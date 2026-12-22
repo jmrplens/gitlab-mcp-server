@@ -308,6 +308,40 @@ func TestListCurrentUserContributionEvents_PushRefCount_IsReadFromTheCapture(t *
 	assertPushRefCounts(t, counts, pushes)
 }
 
+// TestListCurrentUserContributionEvents_NoteKeys_AreReadFromTheCapture
+// verifies the keys of a note event's note client-go's Note does not model
+// (imported, imported_from, commands_changes and suggestions) are read off the
+// captured answer onto the note they belong to, and that an event without a
+// note is left without one.
+func TestListCurrentUserContributionEvents_NoteKeys_AreReadFromTheCapture(t *testing.T) {
+	const body = `[{"id":1,"project_id":5,"action_name":"commented on","note":{"id":9,"body":"b","imported":true,` +
+		`"imported_from":"github","commands_changes":{"spend_time":3600},` +
+		`"suggestions":[{"id":4,"from_line":1,"to_line":2,"appliable":true,"applied":false,"from_content":"a","to_content":"b"}]}},` +
+		`{"id":2,"project_id":5,"action_name":"opened"}]`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/events" {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"web_url":"https://gitlab.example.com/g/p"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, body)
+	}))
+	out, err := ListCurrentUserContributionEvents(t.Context(), client, ListContributionEventsInput{})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if len(out.Events) != 2 || out.Events[0].Note == nil || out.Events[1].Note != nil {
+		t.Fatalf("events = %+v, want the first with its note and the second without one", out.Events)
+	}
+	note := out.Events[0].Note
+	wantSuggestion := toolutil.SuggestionOutput{ID: 4, FromLine: 1, ToLine: 2, Appliable: true, FromContent: "a", ToContent: "b"}
+	if !note.Imported || note.ImportedFrom != "github" || len(note.Suggestions) != 1 || note.Suggestions[0] != wantSuggestion {
+		t.Errorf("note = %+v, want imported from github with suggestion 4", note)
+	}
+	if _, ok := note.CommandsChanges["spend_time"]; !ok || len(note.CommandsChanges) != 1 {
+		t.Errorf("commands_changes = %v, want spend_time alone", note.CommandsChanges)
+	}
+}
+
 // TestListProjectEvents_PushRefCount_IsReadFromTheCapture verifies the same
 // of a project's events.
 func TestListProjectEvents_PushRefCount_IsReadFromTheCapture(t *testing.T) {

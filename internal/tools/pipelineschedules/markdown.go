@@ -41,11 +41,18 @@ func FormatOutputMarkdown(s Output) string {
 	c.Field("Inputs", inputNameSummary(s.Inputs))
 	c.Time("Created", s.CreatedAt)
 	c.Time("Updated", s.UpdatedAt)
-	c.End(
+	hints := []string{
 		toolutil.HintAction(actionScheduleUpdate, "change this schedule"),
 		toolutil.HintAction(actionScheduleRun, "trigger it now"),
 		toolutil.HintAction(actionScheduleDelete, "remove it"),
-	)
+	}
+	// The last pipeline is a compact reference (the audit declares the rest
+	// of the pipeline as left to pipeline.get), so the step names its ID.
+	if s.LastPipeline != nil && s.LastPipeline.ID > 0 {
+		hints = append(hints, toolutil.HintAction(actionPipelineGet,
+			"read the last pipeline this schedule ran in full, passing pipeline_id "+strconv.FormatInt(s.LastPipeline.ID, 10)+" and this project's project_id"))
+	}
+	c.End(hints...)
 	return b.String()
 }
 

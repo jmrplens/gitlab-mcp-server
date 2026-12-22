@@ -191,6 +191,7 @@ func ListGroupBoards(ctx context.Context, client *gitlabclient.Client, input Lis
 		out.Boards = append(out.Boards, convertGroupBoard(b, extras[i]))
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -220,6 +221,7 @@ func GetGroupBoard(ctx context.Context, client *gitlabclient.Client, input GetGr
 	}
 	out := convertGroupBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -255,6 +257,7 @@ func CreateGroupBoard(ctx context.Context, client *gitlabclient.Client, input Cr
 	}
 	out := convertGroupBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -334,6 +337,7 @@ func UpdateGroupBoard(ctx context.Context, client *gitlabclient.Client, input Up
 	}
 	out := convertGroupBoard(board, extra)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -391,6 +395,7 @@ func ListGroupBoardLists(ctx context.Context, client *gitlabclient.Client, input
 		out.Lists = append(out.Lists, convertBoardList(l))
 	}
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -420,6 +425,7 @@ func GetGroupBoardList(ctx context.Context, client *gitlabclient.Client, input G
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -487,6 +493,7 @@ func CreateGroupBoardList(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 
@@ -585,6 +592,7 @@ func UpdateGroupBoardList(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	out := convertBoardList(list)
 	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out, nil
 }
 

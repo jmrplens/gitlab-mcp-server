@@ -162,7 +162,7 @@ func approvalRuleToOutput(r *gl.ProjectApprovalRule, extra toolutil.ProjectAppro
 		EligibleApprovers:             toolutil.NewBasicUserOutputs(r.EligibleApprovers),
 		Users:                         toolutil.NewBasicUserOutputs(r.Users),
 		Groups:                        approvalGroupsOutput(r.Groups),
-		ProtectedBranches:             protectedBranchRefsOutput(r.ProtectedBranches),
+		ProtectedBranches:             protectedBranchRefsWithInheritance(r.ProtectedBranches, extra.ProtectedBranches),
 		ContainsHiddenGroups:          r.ContainsHiddenGroups,
 		AppliesToAllProtectedBranches: r.AppliesToAllProtectedBranches,
 		CoverageMinimumThreshold:      extra.CoverageMinimumThreshold,

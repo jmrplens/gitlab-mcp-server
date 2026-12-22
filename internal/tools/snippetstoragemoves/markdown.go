@@ -4,6 +4,7 @@
 package snippetstoragemoves
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -17,9 +18,27 @@ import (
 func FormatOutputMarkdown(o Output) string {
 	return toolutil.FormatStorageMoveDetailMarkdown(
 		storageMoveMarkdown(o), "Snippet Storage Move",
-		toolutil.HintAction(actionRetrieveAllSnippet, "see every snippet storage move on the instance"),
-		toolutil.HintAction(actionScheduleSnippet, "schedule another move for this snippet"),
+		append([]string{
+			toolutil.HintAction(actionRetrieveAllSnippet, "see every snippet storage move on the instance"),
+			toolutil.HintAction(actionScheduleSnippet, "schedule another move for this snippet"),
+		}, snippetHints(o.Snippet)...)...,
 	)
+}
+
+// snippetHints names the action that returns whole the snippet a move
+// embeds as a compact row (the audit declares the rest of the snippet as
+// left to that action), with the IDs to pass: snippet.project_get for a
+// snippet that belongs to a project, snippet.get for a personal one.
+func snippetHints(snippet *SnippetOutput) []string {
+	if snippet == nil || snippet.ID <= 0 {
+		return nil
+	}
+	id := strconv.FormatInt(snippet.ID, 10)
+	if snippet.ProjectID > 0 {
+		return []string{toolutil.HintAction(actionSnippetProjectGet,
+			"read the moved snippet in full, passing snippet_id "+id+" and project_id "+strconv.FormatInt(snippet.ProjectID, 10))}
+	}
+	return []string{toolutil.HintAction(actionSnippetGet, "read the moved snippet in full, passing snippet_id "+id)}
 }
 
 // FormatListMarkdown renders a page of snippet storage moves as the shared

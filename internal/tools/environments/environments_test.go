@@ -1444,8 +1444,9 @@ const envFullJSON = `{
 	},
 	"last_deployment":{
 		"id":501,"iid":12,"ref":"main","sha":"aa11bb22cc33dd44","status":"blocked",
-		"created_at":"2026-06-15T11:00:00Z",
+		"created_at":"2026-06-15T11:00:00Z","updated_at":"2026-06-15T11:05:00Z",
 		"user":{"id":4,"name":"Deployer","username":"deployer","state":"active","avatar_url":"https://av","web_url":"https://u"},
+		"environment":{"id":7,"name":"production","slug":"production-abc","external_url":"https://prod","created_at":"2025-01-02T00:00:00Z","updated_at":"2026-06-15T11:05:00Z"},
 		"deployable":{
 			"id":900,"status":"manual","stage":"deploy","name":"deploy-prod","ref":"release/1.4","tag":false,
 			"coverage":88.5,"created_at":"2026-06-15T10:55:00Z","started_at":"2026-06-15T10:56:00Z",
@@ -1519,6 +1520,16 @@ func assertLastDeployment(t *testing.T, ld *DeploymentOutput) {
 	}
 	if ld.CreatedAt == "" {
 		t.Error("LastDeployment created_at empty")
+	}
+	if ld.UpdatedAt != "2026-06-15T11:05:00Z" {
+		t.Errorf("LastDeployment updated_at = %q, want 2026-06-15T11:05:00Z", ld.UpdatedAt)
+	}
+	wantEnv := DeploymentEnvironmentOutput{
+		ID: 7, Name: "production", Slug: "production-abc", ExternalURL: "https://prod",
+		CreatedAt: "2025-01-02T00:00:00Z", UpdatedAt: "2026-06-15T11:05:00Z",
+	}
+	if ld.Environment == nil || *ld.Environment != wantEnv {
+		t.Errorf("LastDeployment.Environment = %+v, want %+v", ld.Environment, wantEnv)
 	}
 	// Every field of the deploying user is asserted, and each carries a value
 	// no other field of the object has: the display name and the avatar were

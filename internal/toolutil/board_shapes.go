@@ -87,15 +87,17 @@ func NewBoardListStatusOutput(s *gl.BoardListStatus) *WorkItemStatusOutput {
 // BoardLabelOutput is a board list's `label` as GitLab sends it, the
 // LabelBasic entity of lib/api/entities/label_basic.rb. The board pages print
 // only its name, color and description, but the entity exposes the label's
-// id, text_color and archived flag on every list as well (issue 2021); its
-// description_html is a key gl.Label does not model.
+// id, text_color and archived flag on every list as well (issue 2021). Its
+// description_html is a key gl.Label does not model, read off the captured
+// response by [FillEmbeddedLabels].
 type BoardLabelOutput struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	TextColor   string `json:"text_color"`
-	Description string `json:"description"`
-	Archived    bool   `json:"archived"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Color           string `json:"color"`
+	TextColor       string `json:"text_color"`
+	Description     string `json:"description"`
+	DescriptionHTML string `json:"description_html,omitempty"`
+	Archived        bool   `json:"archived"`
 }
 
 // NewBoardLabelOutput converts a gl.Label into a board list's label,
@@ -110,15 +112,20 @@ func NewBoardLabelOutput(l *gl.Label) *BoardLabelOutput {
 	}
 }
 
-// BoardLabelDetailsOutput is the documented board `labels[]` entry. The
-// documented update-board responses show only id, name, color, and
-// description for each label; the SDK label types' remaining fields are not
-// part of the documented board labels shape.
+// BoardLabelDetailsOutput is a board's `labels[]` entry, which
+// lib/api/entities/board.rb renders with LabelBasic, the entity a list's
+// label takes: every key of it. client-go decodes a project board's labels
+// into LabelDetails, which carries no archived flag, and a group board's into
+// Label, which carries no description_html, so the key each leaves out is read
+// off the captured response by [FillEmbeddedLabels].
 type BoardLabelDetailsOutput struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	Description string `json:"description"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Color           string `json:"color"`
+	TextColor       string `json:"text_color"`
+	Description     string `json:"description"`
+	DescriptionHTML string `json:"description_html,omitempty"`
+	Archived        bool   `json:"archived"`
 }
 
 // NewBoardLabelDetailsOutputs converts a slice of gl.LabelDetails into the
@@ -135,7 +142,8 @@ func NewBoardLabelDetailsOutputs(details []*gl.LabelDetails) []*BoardLabelDetail
 			continue
 		}
 		out = append(out, &BoardLabelDetailsOutput{
-			ID: d.ID, Name: d.Name, Color: d.Color, Description: d.Description,
+			ID: d.ID, Name: d.Name, Color: d.Color, TextColor: d.TextColor,
+			Description: d.Description, DescriptionHTML: d.DescriptionHTML,
 		})
 	}
 	if len(out) == 0 {

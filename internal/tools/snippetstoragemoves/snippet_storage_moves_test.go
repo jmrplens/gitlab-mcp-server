@@ -622,9 +622,24 @@ func TestFormatOutputMarkdown_WithSnippet(t *testing.T) {
 		"- **Destination**: storage2\n" +
 		"- **Created**: 15 Jan 2026 10:30 UTC\n" +
 		"- **Snippet**: [my-snippet](https://gitlab.example.com/snippets/55) (ID: 55)\n" +
-		snippetMoveCardHints
+		snippetMoveCardHints +
+		"- Use action 'snippet.get' to read the moved snippet in full, passing snippet_id 55\n"
 	if md != want {
 		t.Errorf("storage move card:\n got %q\nwant %q", md, want)
+	}
+}
+
+// TestFormatOutputMarkdown_ProjectSnippet_NamesProjectGet verifies that a
+// move of a project's snippet names snippet.project_get with both IDs, since
+// snippet.get reads personal snippets.
+func TestFormatOutputMarkdown_ProjectSnippet_NamesProjectGet(t *testing.T) {
+	md := FormatOutputMarkdown(Output{
+		ID: 3, State: "finished",
+		Snippet: &SnippetOutput{ID: 56, Title: "s", ProjectID: 9},
+	})
+	const want = "- Use action 'snippet.project_get' to read the moved snippet in full, passing snippet_id 56 and project_id 9\n"
+	if !strings.HasSuffix(md, want) {
+		t.Errorf("storage move card does not end with the project snippet step:\n%s", md)
 	}
 }
 

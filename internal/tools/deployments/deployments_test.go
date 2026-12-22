@@ -189,7 +189,7 @@ func TestDeploymentGet_FullDeployable(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, `{
 				"id":1,"iid":1,"ref":"main","sha":"abc123","status":"success",
 				"user":{"id":7,"username":"admin","name":"Admin","state":"active","avatar_url":"https://gl/avatar/admin.png","web_url":"https://gl/admin"},
-				"environment":{"id":3,"name":"production","slug":"prod","state":"available","tier":"production","external_url":"https://app","auto_stop_setting":"always"},
+				"environment":{"id":3,"name":"production","slug":"prod","state":"available","tier":"production","external_url":"https://app","auto_stop_setting":"always","created_at":"2025-06-01T00:00:00Z","updated_at":"2025-07-01T00:00:00Z"},
 				"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T01:00:00Z",
 				"deployable":{
 					"id":10,"status":"success","stage":"deploy","name":"deploy-prod","ref":"main","tag":false,"coverage":92.5,
@@ -211,8 +211,12 @@ func TestDeploymentGet_FullDeployable(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	assertDeploymentUser(t, out.User)
-	if out.Environment == nil || out.Environment.ID != 3 || out.Environment.Name != "production" || out.Environment.ExternalURL != "https://app" {
-		t.Errorf("environment mismatch: %+v", out.Environment)
+	wantEnv := EnvironmentOutput{
+		ID: 3, Name: "production", Slug: "prod", ExternalURL: "https://app",
+		CreatedAt: "2025-06-01T00:00:00Z", UpdatedAt: "2025-07-01T00:00:00Z",
+	}
+	if out.Environment == nil || *out.Environment != wantEnv {
+		t.Errorf("environment = %+v, want %+v", out.Environment, wantEnv)
 	}
 	assertDeployable(t, out.Deployable)
 }
@@ -1285,6 +1289,12 @@ const (
 		"- Use action 'environment.get' to see the environment it deployed to\n"
 )
 
+// deployableHint is the step a card adds for the job it embeds as its
+// deployable, naming job.get with that job's ID.
+func deployableHint(jobID string) string {
+	return "- Use action 'job.get' to read the job behind this deployment in full, passing job_id " + jobID + " and this project's project_id\n"
+}
+
 // listHints is the guidance section the listing closes with, the preserve-links
 // instruction first because the ID column links to the pipeline that ran each
 // deployment.
@@ -1440,7 +1450,7 @@ func TestFormatOutputMarkdown_WithPipelineWebURL(t *testing.T) {
 		"- **SHA**: `abc123`\n" +
 		"- **Pipeline**: [#123](https://gitlab.example.com/my-org/project/-/pipelines/123)\n" +
 		"- **Pipeline Status**: ✅ success\n" +
-		cardHints
+		cardHints + deployableHint("99")
 
 	if got != want {
 		t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)
@@ -2340,7 +2350,7 @@ func TestFormatOutputMarkdown_WhatGitLabLeftOut_RendersNoRowAtAll(t *testing.T) 
 		"\n### Approvals\n\n" +
 		"| User | Status | When | Comment |\n| --- | --- | --- | --- |\n" +
 		"|  | rejected |  |  |\n" +
-		blockedHints
+		blockedHints + deployableHint("9")
 
 	if got != want {
 		t.Errorf("card mismatch:\ngot:\n%s\nwant:\n%s", got, want)

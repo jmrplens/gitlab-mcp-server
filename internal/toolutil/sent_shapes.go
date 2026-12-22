@@ -680,9 +680,22 @@ func CapturedResourceMilestoneEvents(capture *gitlabclient.ResponseCapture, deco
 
 // EventExtra is what lib/api/entities/event.rb sends on an event that
 // client-go's ContributionEvent and ProjectEvent do not carry: the ref_count
-// of a push's payload (lib/api/entities/push_event_payload.rb).
+// of a push's payload (lib/api/entities/push_event_payload.rb), and the keys
+// of a note event's note (Entities::Note) client-go's Note does not model.
 type EventExtra struct {
 	PushData *EventPushDataExtra `json:"push_data"`
+	Note     *EventNoteExtra     `json:"note"`
+}
+
+// EventNoteExtra is what a note event's note sends that client-go's Note does
+// not model: the import origin, the quick action changes and the
+// suggestions. It reads none of the keys client-go does model, so nothing is
+// read twice.
+type EventNoteExtra struct {
+	Imported        bool               `json:"imported"`
+	ImportedFrom    string             `json:"imported_from"`
+	CommandsChanges map[string]any     `json:"commands_changes"`
+	Suggestions     []SuggestionOutput `json:"suggestions"`
 }
 
 // EventPushDataExtra is the key of a push payload client-go's push data
@@ -1735,6 +1748,18 @@ func CapturedGroupHooks(capture *gitlabclient.ResponseCapture, decoded int) ([]G
 // "not a coverage rule" rather than a threshold of zero.
 type ProjectApprovalRuleExtra struct {
 	CoverageMinimumThreshold *int64 `json:"coverage_minimum_threshold"`
+	// ProtectedBranches carries the one key of each protected branch the rule
+	// names that gl.ProtectedBranch does not model, in the order GitLab sent
+	// the branches, which is the order client-go decodes them in.
+	ProtectedBranches []ProtectedBranchInheritance `json:"protected_branches"`
+}
+
+// ProtectedBranchInheritance is the key of lib/api/entities/protected_branch.rb
+// gl.ProtectedBranch does not model, inherited, which says whether a group
+// rather than the project protects the branch. A branch GitLab sent no
+// inherited key for, or a null entry, keeps it nil.
+type ProtectedBranchInheritance struct {
+	Inherited *bool `json:"inherited"`
 }
 
 // CapturedProjectApprovalRule reads that key off the answer to a request for

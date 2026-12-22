@@ -299,3 +299,22 @@ func TestApprovalSettingRules_EveryOfferedField_ReachesTheBody(t *testing.T) {
 		sent.assertSent(t, offeredKeys(reflect.TypeFor[ApprovalSettingRuleUpdateInput](), "project_id", "approval_rule_id"), nil)
 	})
 }
+
+// TestGetApprovalSettings_ProtectedBranchInherited_IsPublished verifies that
+// a setting rule's protected branch carries the inherited flag GitLab sends
+// beside the keys gl.ProtectedBranch models, and that a nil entry is skipped.
+func TestGetApprovalSettings_ProtectedBranchInherited_IsPublished(t *testing.T) {
+	answer := `{"rules":[{"id":7,"name":"Security","protected_branches":[null,{"id":4,"name":"main","inherited":false,"code_owner_approval_required":true}]}]}`
+	client, _ := newSettingsMock(t, http.StatusOK, answer)
+	out, err := GetApprovalSettings(t.Context(), client, ApprovalSettingGetInput{ProjectID: "5"})
+	if err != nil {
+		t.Fatalf("GetApprovalSettings() error: %v", err)
+	}
+	if len(out.Rules) != 1 || len(out.Rules[0].ProtectedBranches) != 1 {
+		t.Fatalf("rules = %+v, want one rule naming one branch", out.Rules)
+	}
+	got := out.Rules[0].ProtectedBranches[0]
+	if got.ID != 4 || got.Name != "main" || !got.CodeOwnerApprovalRequired || got.Inherited == nil || *got.Inherited {
+		t.Errorf("branch = %+v, want main (4), code owner approval required, inherited false", got)
+	}
+}
