@@ -12,7 +12,10 @@
 // release skipped while the run stayed green. Pulling on every run would fix
 // that at the cost of gigabytes a run for nothing, so a run asks the registry
 // which image the tag names now, without pulling, and pulls only when that is
-// not the image it holds.
+// not the image it holds. A complete run (E2E_GATE_SKIPS=true) stops before
+// the stack starts when the registry could not say, since it tests the image
+// each tag names today and a kept image may be weeks old (issue 2144); any
+// other run warns and goes ahead.
 
 package main
 
@@ -25,6 +28,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
 )
 
 // The ways a local image can stand against the registry.
@@ -64,7 +69,8 @@ func imageFreshness(digest, repoDigests string) string {
 // registryTimeout bounds the question registryDigest asks. A registry that
 // refuses the connection, or whose name does not resolve, answers at once;
 // one on a path that drops packets would hold the run until TCP gave up,
-// instead of letting it keep the local image with a warning.
+// instead of letting it keep the local image with a warning, or stop a
+// complete run, which tests no image the registry has not confirmed.
 const registryTimeout = 60 * time.Second
 
 // digestPattern is what a registry digest looks like.
@@ -101,67 +107,112 @@ func (o *orchestrator) inspect(ctx context.Context, format, reference string) (s
 	return out, true
 }
 
-// refreshImage brings one local image up to the one its tag names now, and
-// pulls only when that is another image. It never fails the run: a registry it
-// cannot reach, or a pull that fails, keeps the local image and says so.
+// refreshImage brings one local image up to the one its tag names now, pulls
+// only when that is another image, and reports whether the image compose will
+// start is known to be the one its tag names today:
 //
-//   - no local image: nothing is done, and compose pulls it as it always has;
+//   - no local image: nothing is done, and compose pulls it as it always has,
+//     which is the current one;
 //   - a reference pinned by digest: nothing is done, since a digest never
 //     moves and compose pulls it when it is missing;
 //   - the local image is the current one: nothing is done;
 //   - the registry has another: it is pulled, and the image it replaced is
-//     removed when no tag and no container still holds it.
-func (o *orchestrator) refreshImage(ctx context.Context, reference string) {
+//     removed when no tag and no container still holds it, which decides
+//     nothing about the image the tag now names.
+//
+// Anything else leaves the local image unconfirmed: a registry it cannot
+// reach or that does not answer in time, a daemon that cannot list the image's
+// digests, an image that carries none, a pull that fails, and an interrupt
+// before docker answered. A run that is not complete keeps the image and says
+// so as a warning. A complete run (complete) says it as an error with nothing
+// kept, since it tests the image its tag names today and the caller stops it
+// before the stack starts (issue 2144).
+func (o *orchestrator) refreshImage(ctx context.Context, reference string, complete bool) bool {
 	if strings.Contains(reference, "@sha256:") {
 		fmt.Fprintf(o.stdout, "    %s: pinned by digest, which never moves; nothing to ask the registry\n", reference)
-		return
+		return true
 	}
 	localID, ok := o.inspect(ctx, "{{.Id}}", reference)
 	if !ok && ctx.Err() != nil {
-		fmt.Fprintf(o.stderr, "WARN: %s: interrupted (%v) before docker could say whether there is a local image\n", reference, ctx.Err())
-		return
+		return o.unconfirmedImage(complete, reference, fmt.Sprintf("interrupted (%v) before docker could say whether there is a local image", ctx.Err()), "")
 	}
 	if !ok {
 		fmt.Fprintf(o.stdout, "    %s: no local image; compose pulls it\n", reference)
-		return
+		return true
 	}
 	localID = strings.TrimSpace(localID)
 	repoDigests, ok := o.inspect(ctx, "{{range .RepoDigests}}{{println .}}{{end}}", reference)
 	if !ok {
-		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which registry digests the local image %s carries, so nothing says whether it is current; keeping it\n", reference, localID)
-		return
+		return o.unconfirmedImage(complete, reference,
+			"docker could not say which registry digests the local image "+localID+" carries, so nothing says whether it is current", "keeping it")
 	}
 	digest, ok := o.registryDigest(ctx, reference)
 	if !ok {
-		fmt.Fprintf(o.stderr, "WARN: %s: docker buildx imagetools inspect could not ask the registry which image its tag names now; keeping the local image %s\n", reference, localID)
-		return
+		return o.unconfirmedImage(complete, reference,
+			"docker buildx imagetools inspect could not ask the registry which image its tag names now", "keeping the local image "+localID)
 	}
 	switch imageFreshness(digest, repoDigests) {
 	case freshCurrent:
 		fmt.Fprintf(o.stdout, "    %s: the local image is the registry's current one (%s); no pull\n", reference, digest)
-		return
+		return true
 	case freshUnrecorded:
-		fmt.Fprintf(o.stderr, "WARN: %s: the local image %s carries no registry digest, so nothing says whether it is current; keeping it\n", reference, localID)
-		return
+		return o.unconfirmedImage(complete, reference,
+			"the local image "+localID+" carries no registry digest, so nothing says whether it is current", "keeping it")
 	}
 	fmt.Fprintf(o.stdout, "    %s: the registry has a newer image (%s); pulling it\n", reference, digest)
 	// No deadline here, unlike the question above: the registry has just
 	// answered, and a GitLab image is gigabytes that a slow link can
 	// legitimately take a long time over, so no bound fits every host.
 	if !o.succeeds(ctx, command{name: "docker", args: []string{"pull", reference}, stdout: o.stdout, stderr: o.stderr}) {
-		fmt.Fprintf(o.stderr, "WARN: %s: the pull failed; keeping the local image %s\n", reference, localID)
-		return
+		return o.unconfirmedImage(complete, reference, "the pull failed", "keeping the local image "+localID)
 	}
+	// From here the tag names the image the registry does, so what follows
+	// is about the image it replaced and decides nothing about this one.
 	newID, ok := o.inspect(ctx, "{{.Id}}", reference)
 	if !ok {
 		fmt.Fprintf(o.stderr, "WARN: %s: docker could not say which image the pull brought; keeping %s\n", reference, localID)
-		return
+		return true
 	}
 	if strings.TrimSpace(newID) == localID {
 		fmt.Fprintf(o.stdout, "    %s: the pull brought no new image (%s); nothing to remove\n", reference, localID)
-		return
+		return true
 	}
 	o.removeReplacedImage(ctx, reference, localID)
+	return true
+}
+
+// unconfirmedImage says that the local image of reference could not be held
+// to its registry, and returns false. what is what could not be asked; kept
+// is what a run that is not complete does about it, printed after it in a
+// warning, and left out of the error a complete run prints, which keeps
+// nothing.
+func (o *orchestrator) unconfirmedImage(complete bool, reference, what, kept string) bool {
+	if complete {
+		fmt.Fprintf(o.stderr, "ERROR: %s: %s\n", reference, what)
+		return false
+	}
+	if kept != "" {
+		what += "; " + kept
+	}
+	fmt.Fprintf(o.stderr, "WARN: %s: %s\n", reference, what)
+	return false
+}
+
+// refuseUnconfirmedImages says why a complete run stops when an image could
+// not be held to its registry, which images, and the two ways out: images the
+// run can confirm, pinned by digest or by a tag with a registry docker can
+// reach, the GitLab one at the release the fine-grained action table records
+// so the release gate passes too, or a run that is not complete.
+func (o *orchestrator) refuseUnconfirmedImages(runtime string, images []string) {
+	fmt.Fprintln(o.stderr, "ERROR: this run was asked to be complete (E2E_GATE_SKIPS=true), which tests the image each tag names today, and docker could not confirm these are:")
+	for _, image := range images {
+		fmt.Fprintf(o.stderr, "  %s\n", image)
+	}
+	release := actiongrants.Table().DisplayVersion()
+	fmt.Fprintln(o.stderr, "  The run stops here, before the stack starts. Either:")
+	fmt.Fprintln(o.stderr, "  pin each of them by digest (GITLAB_IMAGE, GITLAB_RUNNER_IMAGE=<repository>@sha256:<digest>), which nothing asks the registry about,")
+	fmt.Fprintf(o.stderr, "  or by a tag with a registry docker can reach, GitLab at the release the fine-grained action table records: GITLAB_IMAGE=gitlab/gitlab-%[1]s:%[2]s-%[1]s.0;\n", runtime, release)
+	fmt.Fprintln(o.stderr, "  or run with E2E_GATE_SKIPS=false, which is not a complete run: it keeps such an image with a warning, and holds its skips to nothing.")
 }
 
 // removeReplacedImage removes the image a pull replaced, by its ID, unless a

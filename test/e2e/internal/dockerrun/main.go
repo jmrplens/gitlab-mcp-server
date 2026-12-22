@@ -56,8 +56,13 @@
 // to the declared ones after the tests, and on ce runs the throttle probe last
 // in a final pass of its own on the same stack (settings.go and gates.go). A
 // GitLab newer than the release the fine-grained action table records stops
-// every run before the tests. GitLab's exceptions log is copied into the
-// reports before the teardown takes the volume it is on (exceptions.go).
+// every run before the tests. A complete run is held to more on both counts
+// (issue 2144): an image the registry could not confirm as the one its tag
+// names today stops it before the stack starts, where any other run keeps the
+// local image with a warning, and a GitLab other than the table's own release
+// stops it before the tests, an older release and the prerelease right after
+// the table's included. GitLab's exceptions log is copied into the reports
+// before the teardown takes the volume it is on (exceptions.go).
 //
 // What it needs on the host is Docker with the compose and buildx plugins, Go
 // and gotestsum; test/e2e/README.md lists them. It reads JSON, CSV and dotenv
@@ -85,9 +90,10 @@
 //	                               binaries measure into <stem>-coverprofile.out and, on a final
 //	                               pass, <stem>-final-coverprofile.out; a complete run stamps
 //	                               each beside it as <...>.complete
-//	GITLAB_IMAGE                   the image for the runtime; a tag is held to the registry,
-//	                               a digest is never asked
-//	GITLAB_RUNNER_IMAGE            the CI runner's image; gitlab/gitlab-runner:latest
+//	GITLAB_IMAGE                   the image for the runtime: gitlab/gitlab-<runtime>:latest; a tag
+//	                               is held to the registry, which a complete run stops on when it
+//	                               cannot answer, and a digest is never asked
+//	GITLAB_RUNNER_IMAGE            the CI runner's image, held the same way; gitlab/gitlab-runner:latest
 //	E2E_GATE_SKIPS                 true asks for a complete run
 //	GOTESTSUM                      the gotestsum binary; the one on PATH
 //	E2E_SERVER_BINARY, E2E_COMMIT  forwarded to the run as they are
@@ -401,8 +407,9 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	// the image a pull replaces, and before compose starts anything, so what
 	// it starts is the image the tag names today.
 	fmt.Fprintln(o.stdout, "=== Checking the GitLab and runner images against their registry ===")
-	o.refreshImage(ctx, cfg.gitlabImage)
-	o.refreshImage(ctx, cfg.runnerImage)
+	if failed := o.holdImages(ctx, cfg); failed != 0 {
+		return failed
+	}
 
 	if failed := o.startStack(ctx, cfg); failed != 0 {
 		return failed
@@ -443,7 +450,8 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	// fine-grained session in phase A, and the suite would pass without
 	// checking what a grant lists or may call.
 	fmt.Fprintf(o.stdout, "=== Holding GitLab %s to the release the fine-grained action table records ===\n", tested)
-	if gate := o.gateRelease(ctx, tested); gate != 0 {
+	// A complete run is held to the table's own release alone.
+	if gate := o.gateRelease(ctx, tested, cfg.complete); gate != 0 {
 		return gate
 	}
 
@@ -478,6 +486,26 @@ func (o *orchestrator) run(ctx context.Context, args []string) (status int) {
 	// when the run's status says it was complete.
 	o.keepCompleteRunStamps(runStatus, cfg.stamps...)
 	return runStatus
+}
+
+// holdImages holds the GitLab and runner images to their registry, and
+// returns the status the run ends with when it must stop there: 1 for a
+// complete run with an image the registry could not confirm as the one its
+// tag names today, since a complete run tests that image and a kept one may
+// be a release weeks old (issue 2144), and 0 otherwise, a run that is not
+// complete keeping such an image with a warning.
+func (o *orchestrator) holdImages(ctx context.Context, cfg *runConfig) int {
+	var unconfirmed []string
+	for _, image := range []string{cfg.gitlabImage, cfg.runnerImage} {
+		if !o.refreshImage(ctx, image, cfg.complete) {
+			unconfirmed = append(unconfirmed, image)
+		}
+	}
+	if cfg.complete && len(unconfirmed) > 0 {
+		o.refuseUnconfirmedImages(cfg.runtime, unconfirmed)
+		return 1
+	}
+	return 0
 }
 
 // stampPass stamps the sources one pass of a complete run measures, when the

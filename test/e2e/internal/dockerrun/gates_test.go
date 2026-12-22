@@ -144,27 +144,31 @@ func TestGateSkips_GoThatCannotStart_FailsTheGate(t *testing.T) {
 
 // TestGateRelease_Version_IsHandedOverAlone holds the release gate to passing
 // the first word of the version line, whole for a prerelease and unknown for
-// an instance that did not answer, and to answering with the command's
-// status.
+// an instance that did not answer, to adding -complete for a complete run and
+// for no other (issue 2144), and to answering with the command's status.
 func TestGateRelease_Version_IsHandedOverAlone(t *testing.T) {
 	cases := []struct {
-		name, tested, version string
-		auditStatus           int
+		name, tested string
+		complete     bool
+		auditStatus  int
+		want         string
 	}{
-		{name: "release", tested: "19.6.0-ee (revision abc123)", version: "19.6.0-ee"},
-		{name: "prerelease", tested: "19.7.0-rc42.ee.0 (revision abc)", version: "19.7.0-rc42.ee.0"},
-		{name: "unknown", tested: "unknown (GET http://x/api/v4/version did not answer)", version: "unknown", auditStatus: 2},
-		{name: "newer", tested: "20.0.0 (revision x)", version: "20.0.0", auditStatus: 1},
+		{name: "release", tested: "19.6.0-ee (revision abc123)", want: "-check-release -gitlab-version 19.6.0-ee"},
+		{name: "prerelease", tested: "19.7.0-rc42.ee.0 (revision abc)", want: "-check-release -gitlab-version 19.7.0-rc42.ee.0"},
+		{name: "unknown", tested: "unknown (GET http://x/api/v4/version did not answer)", auditStatus: 2, want: "-check-release -gitlab-version unknown"},
+		{name: "newer", tested: "20.0.0 (revision x)", auditStatus: 1, want: "-check-release -gitlab-version 20.0.0"},
+		{name: "complete run", tested: "19.7.0-ee (revision abc)", complete: true, want: "-check-release -gitlab-version 19.7.0-ee -complete"},
+		{name: "complete run on an older release", tested: "19.6.2-ee (revision abc)", complete: true, auditStatus: 1, want: "-check-release -gitlab-version 19.6.2-ee -complete"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			to := newTestOrchestrator(t, auditGo(0, tc.auditStatus))
-			if got := to.gateRelease(context.Background(), tc.tested); got != tc.auditStatus {
+			if got := to.gateRelease(context.Background(), tc.tested, tc.complete); got != tc.auditStatus {
 				t.Fatalf("gateRelease = %d, want %d", got, tc.auditStatus)
 			}
 			builtBinary(t, to)
-			if got, want := strings.Join(to.runner.calls[1].args, " "), "-check-release -gitlab-version "+tc.version; got != want {
-				t.Fatalf("args = %q, want %q", got, want)
+			if got := strings.Join(to.runner.calls[1].args, " "); got != tc.want {
+				t.Fatalf("args = %q, want %q", got, tc.want)
 			}
 		})
 	}

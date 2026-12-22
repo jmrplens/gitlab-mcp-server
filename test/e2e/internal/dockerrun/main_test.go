@@ -135,6 +135,9 @@ type runFakes struct {
 	gateStatus  int
 	releaseGate int
 	upStatus    int
+	// registryDown gives every image a local copy that the registry cannot
+	// be asked about, as on a host whose registry is blocked.
+	registryDown bool
 	// afterMainPass runs when the main pass ends.
 	afterMainPass func()
 }
@@ -159,7 +162,15 @@ func (f *runFakes) answer(c command) fakeAnswer {
 		return fakeAnswer{status: f.upStatus}
 	case strings.HasPrefix(line, "docker image inspect --format {{.Id}}"):
 		f.note("inspect " + c.args[len(c.args)-1])
+		if f.registryDown {
+			return fakeAnswer{stdout: ceLocalID + "\n"}
+		}
 		return fakeAnswer{status: 1}
+	case strings.HasPrefix(line, "docker image inspect --format {{range .RepoDigests}}"):
+		return fakeAnswer{stdout: ceRepoDigests}
+	case strings.HasPrefix(line, "docker buildx imagetools inspect"):
+		f.note("registry " + c.args[len(c.args)-1])
+		return fakeAnswer{status: 1, stderr: "registry unreachable\n"}
 	case strings.Contains(line, "exec -T gitlab cat "):
 		f.note("exceptions")
 		return fakeAnswer{stdout: "{\"a\":1}\n"}
@@ -211,6 +222,18 @@ func findCalls(to *testOrchestrator, name string) []command {
 		}
 	}
 	return out
+}
+
+// gateCall returns the last call of cmd/audit_e2e_coverage in the mode named,
+// or a command with no arguments when there was none.
+func gateCall(to *testOrchestrator, mode string) command {
+	var found command
+	for _, c := range to.runner.calls {
+		if strings.HasSuffix(c.name, "audit_e2e_coverage") && len(c.args) > 0 && c.args[0] == mode {
+			found = c
+		}
+	}
+	return found
 }
 
 // envValue returns a variable of a command's environment and whether it is
@@ -322,12 +345,10 @@ func TestRun_CompleteCERun_RunsEveryStepInOrderOnOneStack(t *testing.T) {
 		})
 	}
 
-	var skips command
-	for _, c := range to.runner.calls {
-		if strings.HasSuffix(c.name, "audit_e2e_coverage") && c.args[0] == "-check-skips" {
-			skips = c
-		}
+	if got, want := strings.Join(gateCall(to, "-check-release").args, " "), "-check-release -gitlab-version 19.6.0 -complete"; got != want {
+		t.Errorf("release gate args = %q, want %q", got, want)
 	}
+	skips := gateCall(to, "-check-skips")
 	if got, want := strings.Join(skips.args, " "),
 		"-check-skips -runtime ce -results "+filepath.Join(reports, "e2e-ce-log.json")+" -final-results "+filepath.Join(reports, "e2e-ce-final-log.json"); got != want {
 		t.Errorf("skip gate args = %q, want %q", got, want)
@@ -477,7 +498,8 @@ func TestRun_Interrupted_EndsTheFirstDownAndNotTheTeardown(t *testing.T) {
 
 // TestRun_ReleaseGate_StopsTheRunBeforeTheTests holds a GitLab the release
 // gate refuses to stopping the run before any test, with the gate's status,
-// and the stack still torn down.
+// and the stack still torn down. A run that is not complete asks the gate
+// without -complete, so an older GitLab still runs there.
 func TestRun_ReleaseGate_StopsTheRunBeforeTheTests(t *testing.T) {
 	fakes := &runFakes{releaseGate: 1}
 	to := runAgainst(t, &stubInstance{}, fakes)
@@ -491,6 +513,92 @@ func TestRun_ReleaseGate_StopsTheRunBeforeTheTests(t *testing.T) {
 	if got := fakes.events[len(fakes.events)-2:]; !slices.Equal(got, []string{"exceptions", "down"}) {
 		t.Fatalf("last events = %q, want the exceptions log saved and the stack down", got)
 	}
+	if got, want := strings.Join(gateCall(to, "-check-release").args, " "), "-check-release -gitlab-version 19.6.0"; got != want {
+		t.Errorf("release gate args = %q, want %q", got, want)
+	}
+}
+
+// TestRun_CompleteRun_OlderGitLab_StopsBeforeTheTests holds a complete run on
+// a GitLab the release gate refuses under -complete, which an older release
+// and the prerelease right after the table's are (issue 2144), to stopping
+// before any test with the gate's status, the gate asked with -complete, and
+// the stack still torn down.
+func TestRun_CompleteRun_OlderGitLab_StopsBeforeTheTests(t *testing.T) {
+	fakes := &runFakes{releaseGate: 1}
+	to := runAgainst(t, &stubInstance{}, fakes)
+	to.set("E2E_GATE_SKIPS", "true")
+	to.set("E2E_EXTERNAL_NETWORK", "true")
+	if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != 1 {
+		t.Fatalf("run = %d, want 1; stderr:\n%s", got, to.errOut)
+	}
+	if got, want := strings.Join(gateCall(to, "-check-release").args, " "), "-check-release -gitlab-version 19.6.0 -complete"; got != want {
+		t.Errorf("release gate args = %q, want %q", got, want)
+	}
+	for _, step := range []string{"main pass", "final pass", "gate -check-skips"} {
+		t.Run(step, func(t *testing.T) {
+			if slices.Contains(fakes.events, step) {
+				t.Errorf("%s ran after the release gate refused the run: %q", step, fakes.events)
+			}
+		})
+	}
+	if got := fakes.events[len(fakes.events)-2:]; !slices.Equal(got, []string{"exceptions", "down"}) {
+		t.Fatalf("last events = %q, want the exceptions log saved and the stack down", got)
+	}
+}
+
+// TestRun_CompleteRun_RegistryThatCannotAnswer_StopsBeforeTheStack holds a
+// complete run whose registry cannot say which image each tag names today to
+// stopping before compose starts anything (issue 2144): both images are asked
+// about and named as errors, the refusal names both ways out, nothing is
+// started, and the stack is still torn down.
+func TestRun_CompleteRun_RegistryThatCannotAnswer_StopsBeforeTheStack(t *testing.T) {
+	fakes := &runFakes{registryDown: true}
+	to := runAgainst(t, &stubInstance{}, fakes)
+	to.set("E2E_GATE_SKIPS", "true")
+	to.set("E2E_EXTERNAL_NETWORK", "true")
+	if got := to.run(context.Background(), []string{"ee", "./test/e2e/gitlab/common/"}); got != 1 {
+		t.Fatalf("run = %d, want 1; stderr:\n%s", got, to.errOut)
+	}
+	want := []string{
+		"down",
+		"inspect gitlab/gitlab-ee:latest", "registry gitlab/gitlab-ee:latest",
+		"inspect gitlab/gitlab-runner:latest", "registry gitlab/gitlab-runner:latest",
+		"exceptions", "down",
+	}
+	if !slices.Equal(fakes.events, want) {
+		t.Fatalf("events =\n%q\nwant\n%q", fakes.events, want)
+	}
+	assertLines(t, to.errOut.String(), []string{
+		"ERROR: gitlab/gitlab-ee:latest: docker buildx imagetools inspect could not ask the registry which image its tag names now\n",
+		"ERROR: gitlab/gitlab-runner:latest: docker buildx imagetools inspect could not ask the registry which image its tag names now\n",
+		"ERROR: this run was asked to be complete (E2E_GATE_SKIPS=true)",
+		"  gitlab/gitlab-ee:latest\n", "  gitlab/gitlab-runner:latest\n",
+		"GITLAB_IMAGE=gitlab/gitlab-ee:", "E2E_GATE_SKIPS=false, which is not a complete run",
+	}, []string{"WARN: gitlab/gitlab-ee:latest", "keeping the local image"})
+}
+
+// TestRun_RegistryThatCannotAnswer_RunThatIsNotComplete_GoesAhead holds a run
+// not asked to be complete to what it did before issue 2144: an image the
+// registry could not be asked about is kept with a warning, and the run
+// starts the stack and runs its tests.
+func TestRun_RegistryThatCannotAnswer_RunThatIsNotComplete_GoesAhead(t *testing.T) {
+	fakes := &runFakes{registryDown: true}
+	to := runAgainst(t, &stubInstance{}, fakes)
+	to.set("E2E_BITBUCKET", "false")
+	if got := to.run(context.Background(), []string{"ce", "./test/e2e/gitlab/common/"}); got != 0 {
+		t.Fatalf("run = %d, want 0; stderr:\n%s", got, to.errOut)
+	}
+	for _, step := range []string{"up", "gate -check-release", "main pass"} {
+		t.Run(step, func(t *testing.T) {
+			if !slices.Contains(fakes.events, step) {
+				t.Errorf("the run did not reach %s: %q", step, fakes.events)
+			}
+		})
+	}
+	assertLines(t, to.errOut.String(), []string{
+		"WARN: gitlab/gitlab-ce:latest: docker buildx imagetools inspect could not ask the registry which image its tag names now; keeping the local image " + ceLocalID + "\n",
+		"WARN: gitlab/gitlab-runner:latest: docker buildx imagetools inspect could not ask the registry",
+	}, []string{"ERROR: "})
 }
 
 // TestRun_StackThatDoesNotStart_ExitsWithComposeStatus holds a compose up
