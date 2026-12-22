@@ -517,7 +517,7 @@ jobs:
           name: coverage
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         continue-on-error: true
         env:
           SONAR_HOST_URL: https://sonarcloud.io
@@ -823,7 +823,7 @@ jobs:
       # The cost is small: a cold analysis of the whole tree took 101 s
       # against 29 s warm on a 4-CPU host, and this job runs well inside the
       # cross-platform matrix that sets the wall clock.
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: ${{ steps.lint.outputs.version }}
           install-only: true
