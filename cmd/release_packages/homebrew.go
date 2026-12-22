@@ -182,21 +182,13 @@ func (u *tapUpdate) command(dir string, quiet bool, name string, args ...string)
 	return 0
 }
 
-// checksumFor is every hash checksums.txt gives name, one per line, as the
-// script's awk printed them.
-func checksumFor(data, name string) string {
-	var hashes []string
-	for line := range strings.SplitSeq(data, "\n") {
-		if fields := strings.Fields(line); len(fields) >= 2 && fields[1] == name {
-			hashes = append(hashes, fields[0])
-		}
-	}
-	return strings.Join(hashes, "\n")
-}
-
 // run renders, checks, commits and pushes the formula in the script's order.
+// checksums.txt is read through cmd/internal/releaseassets, so a line that is
+// not a digest and a name, or a name listed twice, ends the run with the line
+// named before the tap is touched, where the script's awk skipped the one and
+// joined the hashes of the other into the formula.
 func (u *tapUpdate) run() int {
-	data, err := os.ReadFile(localPath(u.root, u.checksums)) //#nosec G304 -- the release's checksums.txt
+	sums, err := releaseassets.ReadChecksums(localPath(u.root, u.checksums))
 	if err != nil {
 		return u.errorf("%v", err)
 	}
@@ -208,9 +200,11 @@ func (u *tapUpdate) run() int {
 		{"SHA_LINUX_INTEL", "gitlab-mcp-server-linux-amd64"},
 		{"SHA_NOTICES", noticesName},
 	} {
-		if values[entry[0]] = checksumFor(string(data), entry[1]); values[entry[0]] == "" {
+		digest, listed := sums.Digests[entry[1]]
+		if !listed {
 			return u.errorf("no checksum for %s in %s", entry[1], u.checksums)
 		}
+		values[entry[0]] = digest
 	}
 	licenseFile, err := filepath.Abs(localPath(u.root, "LICENSE"))
 	if err != nil {

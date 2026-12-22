@@ -91,10 +91,16 @@ func runStamp(root string, args []string, stdout, stderr io.Writer) int {
 
 // run stamps the manifests in the script's order, writing server.json after
 // each step as the script did, so a refusal part way leaves the file where
-// the script left it.
+// the script left it. checksums.txt is read through
+// cmd/internal/releaseassets before anything is written, so a file it
+// refuses leaves every manifest as it was.
 func (s *stamp) run(checksums, mcpbFiles string) int {
 	if !isRegularFile(localPath(s.root, checksums)) {
 		return s.errorf("checksums file not found: %s", checksums)
+	}
+	sums, err := releaseassets.ReadChecksums(localPath(s.root, checksums))
+	if err != nil {
+		return s.errorf("%v", err)
 	}
 	serverFile := localPath(s.root, stampServerJSON)
 	if !isRegularFile(serverFile) {
@@ -122,10 +128,7 @@ func (s *stamp) run(checksums, mcpbFiles string) int {
 			return s.errorf("%v", err)
 		}
 	}
-	updated, err := s.setHashes(server, localPath(s.root, checksums))
-	if err != nil {
-		return s.errorf("%v", err)
-	}
+	updated := s.setHashes(server, sums)
 	updated += s.declareBundles(server, bundles, mcpbFiles != "")
 	if err = replaceFile(serverFile, server.pretty()); err != nil {
 		return s.errorf("%v", err)
@@ -396,22 +399,13 @@ func (s *stamp) pinImages(server *jsonValue) int {
 }
 
 // setHashes is step 4: every package whose identifier ends with a name
-// checksums.txt lists takes its hash. Lines are read as the shell's read
-// split them, and a last line with no newline is not read at all.
-func (s *stamp) setHashes(server *jsonValue, checksums string) (int, error) {
-	data, err := os.ReadFile(checksums) //#nosec G304,G703 -- the release's checksums.txt
-	if err != nil {
-		return 0, err
-	}
+// checksums.txt lists takes its hash, and it returns how many names gave
+// one. The names are walked in the order the file lists them, so the lines
+// it prints follow the file as the script's did.
+func (s *stamp) setHashes(server *jsonValue, sums releaseassets.Checksums) int {
 	updated := 0
-	for _, line := range strings.SplitAfter(string(data), "\n") {
-		if !strings.HasSuffix(line, "\n") {
-			break
-		}
-		hash, filename := readFields(line)
-		if hash == "" || filename == "" {
-			continue
-		}
+	for _, filename := range sums.Names {
+		hash := sums.Digests[filename]
 		matched := false
 		for _, pkg := range server.field("packages").items {
 			if strings.HasSuffix(text(pkg, "identifier"), filename) {
@@ -424,19 +418,7 @@ func (s *stamp) setHashes(server *jsonValue, checksums string) (int, error) {
 			updated++
 		}
 	}
-	return updated, nil
-}
-
-// readFields splits a line as the shell's `read -r first rest` does with
-// the default IFS: the first field, and the rest with the blanks around it
-// removed.
-func readFields(line string) (first, rest string) {
-	trimmed := strings.Trim(line, " \t\n")
-	end := strings.IndexAny(trimmed, " \t")
-	if end < 0 {
-		return trimmed, ""
-	}
-	return trimmed[:end], strings.TrimLeft(trimmed[end:], " \t")
+	return updated
 }
 
 // firstRunes is the first n characters of s, as the shell's ${s:0:n}.

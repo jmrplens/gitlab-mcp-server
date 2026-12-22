@@ -210,6 +210,83 @@ func TestHomebrew_RefusesWhatItCannotUse(t *testing.T) {
 	}
 }
 
+// treePlaceholder stands, in a declared stderr, for the scratch tree a run
+// reads from.
+const treePlaceholder = "<tree>"
+
+// homebrewChecksumDifferences are the checksums files the script's awk and
+// cmd/internal/releaseassets read differently, each a rewrite of the
+// record's checksums.txt as GoReleaser writes it, with the stderr the run
+// ends on. The tree holds no LICENSE, so a file that is read ends the run on
+// the LICENSE refusal, after the hashes and before the tap is touched.
+var homebrewChecksumDifferences = []struct {
+	name    string
+	rewrite func(string) string
+	stderr  string
+}{
+	{
+		// The stamp's recorded file of that name: the awk skipped the lines
+		// it could not split and rendered the formula.
+		name:    "a checksums file with blank and odd lines",
+		rewrite: func(sums string) string { return "\n" + sums + "lonely\n\n" },
+		stderr:  checksumsRefusal(1, ""),
+	},
+	{
+		// The awk printed both hashes and the formula carried them on two
+		// lines of one sha256 stanza.
+		name:    "a name listed twice",
+		rewrite: func(sums string) string { return sums + strings.Repeat("0", 64) + "  gitlab-mcp-server-linux-amd64\n" },
+		stderr:  "ERROR: " + checksumsPlaceholder + ":8: gitlab-mcp-server-linux-amd64 is listed twice\n",
+	},
+	{
+		// The awk split on any blank, so a tab or one space read as two
+		// spaces did; GoReleaser writes two spaces and nothing else.
+		name:    "a tab between digest and name",
+		rewrite: func(sums string) string { return strings.ReplaceAll(sums, "  ", "\t") },
+		stderr:  checksumsRefusal(1, recordedNoticesDigest+"\t"+noticesName),
+	},
+	{
+		name:    "one space between digest and name",
+		rewrite: func(sums string) string { return strings.ReplaceAll(sums, "  ", " ") },
+		stderr:  checksumsRefusal(1, recordedNoticesDigest+" "+noticesName),
+	},
+	{
+		// Not a difference: the awk read a last line with no newline, and
+		// so does the parser, so the run gets past the hashes.
+		name:    "a last line with no newline",
+		rewrite: func(sums string) string { return strings.TrimSuffix(sums, "\n") },
+		stderr:  "ERROR: no LICENSE at " + filepath.Join(treePlaceholder, "LICENSE") + " to hash\n",
+	},
+}
+
+// TestHomebrew_ChecksumsTheScriptReadOtherwise_FollowTheSharedParser runs
+// the tap update over each of homebrewChecksumDifferences and holds the
+// stderr it ends on, with nothing on stdout and no tap cloned: every one of
+// them ends before git runs.
+func TestHomebrew_ChecksumsTheScriptReadOtherwise_FollowTheSharedParser(t *testing.T) {
+	t.Parallel()
+
+	record := readStampRecord(t)
+	sums := record.Stamps[0].Files["dist/checksums.txt"]
+	for _, tc := range homebrewChecksumDifferences {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tree := t.TempDir()
+			writeTree(t, tree, map[string][]byte{"dist/checksums.txt": []byte(tc.rewrite(sums))})
+			var stdout, stderr bytes.Buffer
+			code := runHomebrew(tree, []string{"dist/checksums.txt", "9.8.7", "tap"}, &stdout, &stderr, nil)
+			want := strings.NewReplacer(checksumsPlaceholder, localPath(tree, "dist/checksums.txt"), treePlaceholder, tree).Replace(tc.stderr)
+			if code != 1 || stdout.Len() != 0 || stderr.String() != want {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and %q", code, stdout.String(), stderr.String(), want)
+			}
+			if _, err := os.Stat(filepath.Join(tree, "tap")); !os.IsNotExist(err) {
+				t.Errorf("the run touched the tap's clone: %v", err)
+			}
+		})
+	}
+}
+
 // TestTapUpdate_Command_ReportsTheExitCode covers the runner the tap update
 // drives git and ruby with, apart from the recorded runs that need both: the
 // program runs in dir with the run's environment, its output goes where the
