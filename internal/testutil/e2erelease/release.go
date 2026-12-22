@@ -27,11 +27,12 @@ const (
 	// The run goes ahead.
 	Recorded
 	// ListingOnly is the prerelease of the release right after the table's,
-	// where a grant decides the listing alone. The run goes ahead.
+	// where a grant decides the listing alone. The run goes ahead, unless it
+	// is a complete run ([Decision.RunsComplete]).
 	ListingOnly
 	// Older is a release older than the table's, which is a deliberate pin
 	// rather than a stale table: no grant is judged on it (phase A), and the
-	// run goes ahead saying so in one line.
+	// run goes ahead saying so in one line, unless it is a complete run.
 	Older
 	// Newer is a release past both states a grant is judged in. The table has
 	// fallen behind the GitLab a user installs, and the run stops until it is
@@ -118,6 +119,50 @@ func (d Decision) Runs() bool {
 	default:
 		return false
 	}
+}
+
+// RunsComplete reports whether a complete run goes ahead, the one a Docker
+// run is asked for with E2E_GATE_SKIPS=true: on the table's own release and
+// nowhere else (issue 2144). A complete run says the suite was held to what a
+// fine-grained grant lists and may call, which is true only where a grant
+// decides both. The prerelease right after the table's decides the listing
+// alone and an older release decides neither, so the two an ordinary run goes
+// ahead on stop a complete one, as everything [Decision.Runs] refuses does.
+func (d Decision) RunsComplete() bool {
+	return d.Verdict == Recorded
+}
+
+// CompleteText is what a complete run says about the decision. For the two
+// verdicts it stops on and an ordinary run does not, an older release and the
+// prerelease right after the table's, it is the stop that names both releases
+// and the image that pins the table's own; for every other verdict a complete
+// run decides as an ordinary one does, and says what [Decision.Text] says.
+func (d Decision) CompleteText() string {
+	switch d.Verdict {
+	case Older, ListingOnly:
+		return d.completeText()
+	default:
+		return d.Text()
+	}
+}
+
+// completeText is the stop for a release a complete run does not test: which
+// release it is, what a grant would decide on it, and the two ways out, the
+// pin that runs the table's release and a run that is not complete.
+func (d Decision) completeText() string {
+	relation := "is older than"
+	consequence := "every fine-grained session would run in phase A"
+	// An if rather than a second switch on the verdict, for the reason Decide
+	// gives: the mutation gate cannot see a case expression.
+	if d.Verdict == ListingOnly {
+		relation = "is the prerelease right after"
+		consequence = "a fine-grained grant would decide the listing alone"
+	}
+	return fmt.Sprintf("GitLab %[1]s %[2]s the release the fine-grained action table was recorded from (%[3]s). "+
+		"A complete run (E2E_GATE_SKIPS=true) tests that release and no other: on this one %[4]s, "+
+		"and the scenarios that hold what a grant lists and may call would pass without checking all of it. "+
+		"Pin the release the table records, GITLAB_IMAGE=gitlab/gitlab-ce:%[5]s-ce.0 or gitlab/gitlab-ee:%[5]s-ee.0 for a Docker run, "+
+		"or run with E2E_GATE_SKIPS=false, which is not a complete run.", d.Version, relation, d.Table, consequence, d.display)
 }
 
 // Text is what the run says about the decision: one line for a release it
