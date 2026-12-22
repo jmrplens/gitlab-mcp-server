@@ -141,8 +141,9 @@ overrides:
   # already ESM, does not notice, drops the _compileToken, aliases, filters and
   # pseudos re-exports svgo does not import (it calls is, selectAll and
   # selectOne), and narrows :enabled to form elements, which no SVG has; svgo
-  # passes its own adapter, implementing the same ten methods css-select 7
-  # calls, so domutils is never the adapter there. domutils itself is not
+  # passes its own adapter, implementing every method css-select 7 calls but
+  # the optional prevElementSibling, which css-select tests for before using
+  # it, so domutils is never the adapter there. domutils itself is not
   # overridden: 4.0.0 removed the isTag, hasChildren and other domhandler
   # re-exports that cheerio-select 2.1.0 and css-select 5.2.2, the newest under
   # cheerio 1.2.0, call through it, so forcing 4.x onto pa11y-ci's cheerio
