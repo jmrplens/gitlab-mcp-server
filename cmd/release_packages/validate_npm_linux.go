@@ -70,9 +70,24 @@ func procStat(pid int) (state string, ppid int, ok bool) {
 // alive is false for a process that is gone and for one that has exited and
 // waits only to be reaped, which is all an orphan may be left as in a
 // container whose first process does not reap.
+//
+// The zombie state alone does not say the process has exited. /proc/PID/stat
+// shows the state of the process's first thread, which reads Z as soon as
+// that thread has exited, while the others may still be exiting; the
+// descriptors they share, a listening socket among them, are closed only by
+// the last one, after it has torn down the address space. So a zombie whose
+// task directory still lists another thread is alive: a thread leaves that
+// directory only once it has finished exiting, its descriptors released.
 func alive(pid int) bool {
 	state, _, ok := procStat(pid)
-	return ok && state != "Z"
+	if !ok {
+		return false
+	}
+	if state != "Z" {
+		return true
+	}
+	threads, err := os.ReadDir("/proc/" + strconv.Itoa(pid) + "/task")
+	return err == nil && len(threads) > 1
 }
 
 // serverUnder finds the process running exe whose chain of parents reaches
