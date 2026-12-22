@@ -524,11 +524,27 @@ func FormatApprovalRuleMarkdown(out ApprovalRuleOutput) string {
 	c.Field("Users", strings.Join(userNames(out.Users), ", "))
 	c.Field("Groups", strings.Join(groupNames(out.Groups), ", "))
 	c.Field("Eligible Approvers", strings.Join(userNames(out.EligibleApprovers), ", "))
-	c.End(
+	c.End(append([]string{
 		toolutil.HintAction("project.approval_rule_update", "modify this rule"),
 		toolutil.HintAction("project.approval_rule_delete", "remove it"),
-	)
+	}, approverGroupHints(out.Groups)...)...)
 	return b.String()
+}
+
+// approverGroupHints names the action that returns one of the approver groups
+// a rule embeds whole. GitLab renders each with Entities::Group, and the rows
+// keep only the group's identity (the audit declares the rest as left to
+// group.get), so the step carries the ID of the first group that has one as
+// the example to pass. Rules whose groups carry no ID get no step.
+func approverGroupHints(groups []*ApprovalGroupOutput) []string {
+	for _, g := range groups {
+		if g != nil && g.ID > 0 {
+			return []string{toolutil.HintAction(actionGroupGet,
+				"read one of the approver groups in full, passing its ID as group_id (for example "+
+					strconv.FormatInt(g.ID, 10)+")")}
+		}
+	}
+	return nil
 }
 
 // FormatListApprovalRulesMarkdown renders a list of approval rules as Markdown.
@@ -550,10 +566,14 @@ func FormatListApprovalRulesMarkdown(out ListApprovalRulesOutput) string {
 			dashIfEmpty(toolutil.EscapeMdTableCell(strings.Join(groupNames(r.Groups), ", "))),
 		))
 	}
-	toolutil.WriteListFooter(&b, out.Pagination, false,
+	var groups []*ApprovalGroupOutput
+	for _, r := range out.Rules {
+		groups = append(groups, r.Groups...)
+	}
+	toolutil.WriteListFooter(&b, out.Pagination, false, append([]string{
 		toolutil.HintAction(actionProjectApprovalRuleGet, "see one rule in full"),
 		toolutil.HintAction("project.approval_rule_create", "add a new rule"),
-	)
+	}, approverGroupHints(groups)...)...)
 	return b.String()
 }
 

@@ -1874,6 +1874,39 @@ func TestFormatRuleMarkdown_Full(t *testing.T) {
 	}
 }
 
+// TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet verifies the next step
+// a merge request approval rule's card and listing add for the approver
+// groups the rules embed, whose rows keep only what names the group: it names
+// group.get with the first group that carries an ID, across the rules of a
+// listing, and a group without an ID gives no such step.
+func TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	const groupHint = "- Use action 'group.get' to read one of the approver groups in full, passing its ID as group_id (for example 77)\n"
+	t.Run("card", func(t *testing.T) {
+		r := RuleOutput{ID: 3, Name: "Basic", RuleType: "regular", Groups: []*GroupOutput{nil, {Name: "noid"}, {ID: 77, FullPath: "acme/leads"}}}
+		want := "## Approval Rule: Basic\n\n" +
+			"- **ID**: 3\n" +
+			"- **Type**: regular\n" +
+			"- **Approvals Required**: 0\n" +
+			"- **Overridden**: ❌\n" +
+			"- **Groups**: noid, acme/leads\n" + ruleHints + groupHint
+		if got := FormatRuleMarkdown(r); got != want {
+			t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+		}
+	})
+	t.Run("listing", func(t *testing.T) {
+		out := RulesOutput{Rules: []RuleOutput{
+			{ID: 1, Name: "A", RuleType: "regular"},
+			{ID: 2, Name: "B", RuleType: "regular", Groups: []*GroupOutput{{ID: 77}}},
+		}}
+		want := "## MR Approval Rules (2)\n\n" + rulesTableHead +
+			"| 1 | A | regular | 0 |  |\n" +
+			"| 2 | B | regular | 0 |  |\n" + rulesHints + groupHint
+		if got := FormatRulesMarkdown(out); got != want {
+			t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+		}
+	})
+}
+
 // TestFormatRuleMarkdown_Minimal verifies that a rule GitLab sent nothing
 // optional for shows no label with nothing after it.
 func TestFormatRuleMarkdown_Minimal(t *testing.T) {

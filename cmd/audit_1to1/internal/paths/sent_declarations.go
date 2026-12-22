@@ -1448,7 +1448,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	// which the child and linked item rows leave out as a credential.
 	{Package: toolsDir + "/workitemchildren", Entity: "API::Entities::WorkItemBasic", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
 	{Package: toolsDir + "/workitemrelations", Entity: "API::Entities::WorkItems::LinkedWorkItem", Field: "create_note_email", Category: categoryMintedForViewer, Reason: reasonCreateNoteEmail},
-}, declaredCompactRows(), declaredConfirmations(), declaredEmbeddedUserOptions(), declaredUnloadedUserStatus)
+}, declaredCompactRows(), declaredEmbeddedCompactRows(), declaredConfirmations(), declaredEmbeddedUserOptions(), declaredUnloadedUserStatus)
 
 // reasonStatusCheckResponse answers the two objects the response to setting a
 // status check's status echoes.

@@ -9,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -659,6 +660,56 @@ func TestGetApprovalRule_EachKeyIsPublishedUnderItsOwnName(t *testing.T) {
 		t.Fatalf(fmtUnexpErr, err)
 	}
 	assertPublishedAsSent(t, fixture, out, nil)
+}
+
+// approverGroupHint is the next step an approval rule's Markdown adds for the
+// groups it embeds, with the ID it is given as the example.
+const approverGroupHint = "- Use action 'group.get' to read one of the approver groups in full, passing its ID as group_id (for example %s)\n"
+
+// TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet verifies the next step
+// a project approval rule's card and table add for the approver groups the
+// rules embed, whose rows keep only the group's identity: it names group.get
+// with the first group that carries an ID, and a rule whose groups carry none
+// gets no such step, since there is nothing to pass.
+func TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	hint := func(id string) string { return strings.Replace(approverGroupHint, "%s", id, 1) }
+	cardHints := "\n---\n💡 **Next steps:**\n" +
+		"- Use action 'project.approval_rule_update' to modify this rule\n" +
+		"- Use action 'project.approval_rule_delete' to remove it\n"
+	tableHints := "\n---\n💡 **Next steps:**\n" +
+		"- Use action 'project.approval_rule_get' to see one rule in full\n" +
+		"- Use action 'project.approval_rule_create' to add a new rule\n"
+	t.Run("card", func(t *testing.T) {
+		md := FormatApprovalRuleMarkdown(ApprovalRuleOutput{
+			ID: 10, Name: "Security", ApprovalsRequired: 1,
+			Groups: []*ApprovalGroupOutput{nil, {Name: "unnamed"}, {ID: 31, Name: "sec"}},
+		})
+		want := "## Approval Rule: Security\n\n" +
+			"- **ID**: 10\n" +
+			"- **Approvals Required**: 1\n" +
+			"- **Applies to all protected branches**: ❌\n" +
+			"- **Contains hidden groups**: ❌\n" +
+			"- **Groups**: unnamed, sec\n" +
+			cardHints + hint("31")
+		if md != want {
+			t.Errorf("FormatApprovalRuleMarkdown()\n got: %q\nwant: %q", md, want)
+		}
+	})
+	t.Run("table", func(t *testing.T) {
+		md := FormatListApprovalRulesMarkdown(ListApprovalRulesOutput{Rules: []ApprovalRuleOutput{
+			{ID: 1, Name: "A", ApprovalsRequired: 1},
+			{ID: 2, Name: "B", ApprovalsRequired: 1, Groups: []*ApprovalGroupOutput{{ID: 52, Name: "devs"}}},
+		}})
+		want := "## Approval Rules (2)\n\n" +
+			"| ID | Name | Type | Approvals | All Protected | Users | Groups |\n" +
+			"| --- | --- | --- | --- | --- | --- | --- |\n" +
+			"| 1 | A | - | 1 | ❌ | - | - |\n" +
+			"| 2 | B | - | 1 | ❌ | - | devs |\n" +
+			tableHints + hint("52")
+		if md != want {
+			t.Errorf("FormatListApprovalRulesMarkdown()\n got: %q\nwant: %q", md, want)
+		}
+	})
 }
 
 // TestFormatListApprovalRulesMarkdown_NonEmpty verifies the whole rule table,

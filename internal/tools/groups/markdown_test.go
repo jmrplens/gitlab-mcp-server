@@ -109,12 +109,60 @@ func TestFormatDetailOutputMarkdown_DetailRowsCloseBeforeTheHints(t *testing.T) 
 		"- **Shared With Groups**: 1\n" +
 		"- **Projects**: 1\n" +
 		"- **Auto-ban on Excessive Downloads**: ✅\n" +
-		groupCardHintLines
+		groupCardHintLines +
+		"- Use action 'project.get' to read one of the projects this group embeds in full, passing its ID as project_id (for example 4)\n"
 	if md != want {
 		t.Errorf("group detail card:\n got %q\nwant %q", md, want)
 	}
 	if strings.Contains(md, "glrt-secret-value") {
 		t.Errorf("the runners token reached the Markdown:\n%s", md)
+	}
+}
+
+// TestFormatDetailOutputMarkdown_EmbeddedProjects_NameTheDetailAction verifies
+// the next step a group card adds for the projects GroupDetail embeds, whose
+// rows keep only what tells them apart: it names project.get with the ID of
+// the first project the card counts, the group's own before the ones shared
+// with it, and a group that embeds no project gets no such step.
+func TestFormatDetailOutputMarkdown_EmbeddedProjects_NameTheDetailAction(t *testing.T) {
+	const hint = "- Use action 'project.get' to read one of the projects this group embeds in full, passing its ID as project_id (for example %s)\n"
+	base := Output{ID: 7, Name: "platform", FullPath: "acme/platform", Visibility: "private"}
+	head := "## Group: platform\n\n" +
+		"- **ID**: 7\n" +
+		"- **Path**: acme/platform\n" +
+		"- **Visibility**: private\n"
+	cases := []struct {
+		name string
+		in   DetailOutput
+		want string
+	}{
+		{
+			name: "own and shared projects",
+			in: DetailOutput{
+				Output:         base,
+				Projects:       []ProjectItem{{ID: 4}},
+				SharedProjects: []ProjectItem{{ID: 9}, {ID: 10}},
+			},
+			want: head + "- **Projects**: 1\n" + "- **Shared Projects**: 2\n" +
+				groupCardHintLines + strings.Replace(hint, "%s", "4", 1),
+		},
+		{
+			name: "shared projects only",
+			in:   DetailOutput{Output: base, SharedProjects: []ProjectItem{{ID: 9}}},
+			want: head + "- **Shared Projects**: 1\n" + groupCardHintLines + strings.Replace(hint, "%s", "9", 1),
+		},
+		{
+			name: "no embedded project",
+			in:   DetailOutput{Output: base},
+			want: head + groupCardHintLines,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := FormatDetailOutputMarkdown(tc.in); got != tc.want {
+				t.Errorf("group detail card:\n got %q\nwant %q", got, tc.want)
+			}
+		})
 	}
 }
 

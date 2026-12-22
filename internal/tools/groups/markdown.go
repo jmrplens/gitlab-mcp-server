@@ -314,8 +314,25 @@ func FormatDetailOutputMarkdown(g DetailOutput) string {
 	var b strings.Builder
 	c := writeGroupCard(&b, g.Output)
 	writeGroupDetailRows(c, g)
-	c.End(groupCardHints()...)
+	c.End(append(groupCardHints(), embeddedProjectHints(g)...)...)
 	return b.String()
+}
+
+// embeddedProjectHints names the action that returns one of the projects a
+// group detail embeds whole. Their rows keep only what tells the projects
+// apart (the audit declares the rest of the entity as left to project.get),
+// so the step carries the ID of the first one the card counts, the group's own
+// before those shared with it, as the example to pass. A group that embeds no
+// project gets no step.
+func embeddedProjectHints(g DetailOutput) []string {
+	for _, projects := range [][]ProjectItem{g.Projects, g.SharedProjects} {
+		if len(projects) > 0 {
+			return []string{toolutil.HintAction(actionProjectGet,
+				"read one of the projects this group embeds in full, passing its ID as project_id (for example "+
+					strconv.FormatInt(projects[0].ID, 10)+")")}
+		}
+	}
+	return nil
 }
 
 // writeGroupDetailRows writes the rows only a single-group route adds, and
@@ -326,6 +343,7 @@ func writeGroupDetailRows(c *toolutil.Card, g DetailOutput) {
 	c.Field("Step-up Auth Provider", g.StepUpAuthRequiredOAuthProvider)
 	c.Count("Shared With Groups", int64(len(g.SharedWithGroups)))
 	c.Count("Projects", int64(len(g.Projects)))
+	c.Count("Shared Projects", int64(len(g.SharedProjects)))
 	c.BoolPtr("Auto-ban on Excessive Downloads", g.AutoBanUserOnExcessiveProjectsDownload)
 }
 
