@@ -28,8 +28,9 @@
 // [ReadChecksums] and [ParseChecksums] read the file as GoReleaser writes it,
 // a lowercase SHA-256, two spaces and the asset's name on each line, and
 // refuse a line that is anything else and a name listed twice, naming the
-// line: either leaves nothing certain to compare a file against. [Digest] is
-// the SHA-256 in that spelling.
+// line: either leaves nothing certain to compare a file against. What they
+// return keeps the order of the lines as well as the digest of each name.
+// [Digest] is the SHA-256 in that spelling.
 //
 // # Binaries
 //

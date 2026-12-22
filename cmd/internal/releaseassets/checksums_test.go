@@ -64,7 +64,11 @@ func TestParseChecksums_ReadsGoReleasersFile(t *testing.T) {
 
 	other := strings.Repeat("0", 64)
 	lines := digestOfABC + "  fixture-linux-amd64\n" + other + "  fixture windows.exe"
-	want := Checksums{Name: "checksums.txt", Digests: map[string]string{"fixture-linux-amd64": digestOfABC, "fixture windows.exe": other}}
+	want := Checksums{
+		Name:    "checksums.txt",
+		Names:   []string{"fixture-linux-amd64", "fixture windows.exe"},
+		Digests: map[string]string{"fixture-linux-amd64": digestOfABC, "fixture windows.exe": other},
+	}
 	for _, tc := range []struct {
 		name, text string
 	}{
@@ -80,6 +84,42 @@ func TestParseChecksums_ReadsGoReleasersFile(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("ParseChecksums = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// TestParseChecksums_Names_KeepTheFilesOrder covers the order the names are
+// listed in, which a reader that reports per asset follows so that its
+// lines come out in the order the file gives rather than a map's: names out
+// of every sort order stay where the file put them, a file without its last
+// newline included.
+func TestParseChecksums_Names_KeepTheFilesOrder(t *testing.T) {
+	t.Parallel()
+
+	names := []string{"zeta", "alpha", "mu", "Beta", "alpha.sig"}
+	var text strings.Builder
+	for _, name := range names {
+		text.WriteString(digestOfABC + "  " + name + "\n")
+	}
+	for _, tc := range []struct {
+		name, text string
+	}{
+		{name: "ending in a newline", text: text.String()},
+		{name: "without the last newline", text: strings.TrimSuffix(text.String(), "\n")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := ParseChecksums("checksums.txt", []byte(tc.text))
+			if err != nil {
+				t.Fatalf("ParseChecksums: %v", err)
+			}
+			if !reflect.DeepEqual(got.Names, names) {
+				t.Errorf("Names = %q, want the file's order %q", got.Names, names)
+			}
+			if len(got.Digests) != len(names) {
+				t.Errorf("Digests holds %d names, want %d", len(got.Digests), len(names))
 			}
 		})
 	}
@@ -102,6 +142,8 @@ func TestParseChecksums_RefusesALineItCannotRead(t *testing.T) {
 		{name: "an empty file", text: "", want: notALine(1, "")},
 		{name: "no separator", text: digestOfABC + "name\n", want: notALine(1, digestOfABC+"name")},
 		{name: "one space", text: digestOfABC + " name\n", want: notALine(1, digestOfABC+" name")},
+		{name: "a tab", text: digestOfABC + "\tname\n", want: notALine(1, digestOfABC+"\tname")},
+		{name: "a word after the name's line", text: digestOfABC + "  a\nlonely\n", want: notALine(2, "lonely")},
 		{name: "a short digest", text: digestOfABC[1:] + "  name\n", want: notALine(1, digestOfABC[1:]+"  name")},
 		{name: "a digest that is not lowercase hex", text: strings.ToUpper(digestOfABC) + "  name\n", want: notALine(1, strings.ToUpper(digestOfABC)+"  name")},
 		{name: "no name", text: digestOfABC + "  \n", want: notALine(1, digestOfABC+"  ")},
@@ -135,7 +177,7 @@ func TestReadChecksums_ReadsTheFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadChecksums: %v", err)
 	}
-	want := Checksums{Name: "fixture_checksums.txt", Digests: map[string]string{"fixture-linux-amd64": digestOfABC}}
+	want := Checksums{Name: "fixture_checksums.txt", Names: []string{"fixture-linux-amd64"}, Digests: map[string]string{"fixture-linux-amd64": digestOfABC}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadChecksums = %v, want %v", got, want)
 	}

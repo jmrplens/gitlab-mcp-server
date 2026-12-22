@@ -18,6 +18,10 @@ type Checksums struct {
 	// Name is the file's own name, which an error about an asset it lists
 	// names.
 	Name string
+	// Names is every asset the file lists, in the order its lines give, so
+	// that a reader reporting one line per asset follows the file rather
+	// than the order a map is walked in.
+	Names []string
 	// Digests is the SHA-256 of each asset, in lowercase hex, by the asset's
 	// name.
 	Digests map[string]string
@@ -49,7 +53,8 @@ func ReadChecksums(path string) (Checksums, error) {
 // spaces and the asset's name, one per line, the last ending in a newline. A
 // line that is anything else, and a name listed twice, are refused with path
 // and the line's number named, since either leaves nothing certain to
-// compare against. The file's [Checksums.Name] is the base name of path.
+// compare against. The file's [Checksums.Name] is the base name of path, and
+// its [Checksums.Names] are the assets in the order the lines list them.
 func ParseChecksums(path string, data []byte) (Checksums, error) {
 	sums := Checksums{Name: filepath.Base(path), Digests: map[string]string{}}
 	for i, line := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
@@ -61,6 +66,7 @@ func ParseChecksums(path string, data []byte) (Checksums, error) {
 			return Checksums{}, fmt.Errorf("%s:%d: %s is listed twice", path, i+1, name)
 		}
 		sums.Digests[name] = sum
+		sums.Names = append(sums.Names, name)
 	}
 	return sums, nil
 }
