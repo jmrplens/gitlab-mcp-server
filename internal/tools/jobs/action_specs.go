@@ -36,8 +36,6 @@ const (
 	// Commits are routes on the gitlab_repository catalog group, so the ID is
 	// repository.commit_get and never commit.get, which resolves to nothing.
 	actionCommitGet = "repository.commit_get"
-	// actionProjectGet returns the project a job embeds as a compact row.
-	actionProjectGet = "project.get"
 )
 
 // guidanceProjectID is the shared parameter guidance for the project_id input

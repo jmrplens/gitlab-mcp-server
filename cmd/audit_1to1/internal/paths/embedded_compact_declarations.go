@@ -88,28 +88,6 @@ var embeddedCompactProperties = []embeddedCompactProperty{ //nolint:gochecknoglo
 		},
 	},
 	{
-		Package: "boards", Type: "ProjectOutput", Entity: basicProjectDetailsEntity, Under: "project", Detail: "project.get",
-		Reason: reasonBoardProject,
-		Fields: []string{"custom_attributes", "description", "license", "license_url", "namespace", "repository_storage", "visibility"},
-	},
-	{
-		Package: "jobs", Type: "ProjectObject", Entity: "API::Entities::ProjectIdentity", Under: "project", Detail: "project.get",
-		Reason: reasonRunnerJobProject,
-		Fields: []string{"created_at", "description", "id", "name", "name_with_namespace", "path", "path_with_namespace"},
-	},
-	{
-		Package: "jobs", Type: "CommitObject", Entity: commitEntity, Under: "commit", Detail: "repository.commit_get",
-		Reason: reasonJobCommit,
-		Fields: []string{
-			"authored_date", "committed_date", "committer_email", "committer_name", "extended_trailers", "parent_ids", "trailers", "web_url",
-		},
-	},
-	{
-		Package: "jobs", Type: "PipelineObject", Entity: pipelineBasicEntity, Under: "pipeline", Detail: "pipeline.get",
-		Reason: reasonJobPipeline,
-		Fields: []string{"created_at", "iid", "source", "updated_at", "web_url"},
-	},
-	{
 		Package: "deployments", Type: "DeployableOutput", Entity: "API::Entities::Ci::Job", Under: "deployable", Detail: "job.get",
 		Reason: reasonDeployable,
 		Fields: []string{
@@ -117,36 +95,7 @@ var embeddedCompactProperties = []embeddedCompactProperty{ //nolint:gochecknoglo
 			"failure_reason", "queued_duration", "runner_manager", "tag_list", "web_url",
 		},
 	},
-	{
-		Package: "pipelineschedules", Type: "LastPipelineOutput", Entity: pipelineBasicEntity, Under: "last_pipeline", Detail: "pipeline.get",
-		Reason: reasonScheduleLastPipeline, Fields: []string{"created_at", "iid", "project_id", "source", "updated_at", "web_url"},
-	},
-	{
-		Package: "externalstatuschecks", Type: "ProtectedBranchOutput", Entity: protectedBranchEntity, Under: "protected_branches",
-		Detail: "branch.get_protected", Reason: reasonStatusCheckBranches,
-		Fields: []string{"allow_force_push", "inherited", "merge_access_levels", "push_access_levels", "unprotect_access_levels"},
-	},
-	{
-		Package: "snippetstoragemoves", Type: "SnippetOutput", Entity: "API::Entities::BasicSnippet", Under: "snippet", Detail: "snippet.get",
-		Reason: reasonStorageMoveSnippet, Fields: []string{"author"},
-	},
-	{
-		Package: "events", Type: "ProjectEventNoteOutput", Entity: noteEntity, Under: "note", Detail: "issue.note_get",
-		Reason: reasonEventNote,
-		Fields: []string{
-			"commands_changes", "commit_id", "confidential", "imported", "imported_from", "position", "project_id", "resolvable",
-			"resolved", "resolved_at", "resolved_by", "suggestions", "type", "updated_at",
-		},
-	},
 }
-
-// The entities the nested compact rows are rendered with that no other
-// declaration here spells.
-const (
-	commitEntity          = "API::Entities::Commit"
-	pipelineBasicEntity   = "API::Entities::Ci::PipelineBasic"
-	protectedBranchEntity = "API::Entities::ProtectedBranch"
-)
 
 // The reasons of the nested compact rows. Each names the file that embeds the
 // object, the entity it embeds it with and the action that returns it whole.
@@ -158,38 +107,9 @@ const (
 	reasonForkParent = "lib/api/entities/project.rb exposes forked_from_project with Entities::BasicProjectDetails. The " +
 		"project row keeps the parent's IDs, names, paths, URLs and storage, which say where the fork came from, and " +
 		"leaves the rest of the parent to project.get, which the fork's card names as a next step with the parent's ID."
-	reasonBoardProject = "lib/api/entities/board.rb exposes a board's project with ::API::Entities::BasicProjectDetails. " +
-		"The board row keeps the project's IDs, names, paths, URLs, branch, topics and counts, and leaves the rest of the " +
-		"project to project.get, which the board card names as a next step with the project's ID."
-	reasonRunnerJobProject = "lib/api/entities/ci/job_basic_with_project.rb, which GET /runners/:id/jobs presents, exposes " +
-		"a job's project with ::API::Entities::ProjectIdentity, while every other job route sends the one-key block " +
-		"lib/api/entities/ci/job_basic.rb renders. The job object publishes that block's key and leaves the project's " +
-		"identity to project.get, which returns it whole and which the job card and the runner's job list name as a " +
-		"next step with the project's ID."
-	reasonJobCommit = "lib/api/entities/ci/job_basic.rb exposes a job's commit with ::API::Entities::Commit. The job " +
-		"keeps the commit's IDs, title, message, author and creation instant, which say what the job ran on, and leaves " +
-		"the rest of the commit to repository.commit_get, which the job card names as a next step with the commit's SHA."
-	reasonJobPipeline = "lib/api/entities/ci/job_basic.rb exposes a job's pipeline with ::API::Entities::Ci::PipelineBasic. " +
-		"The job keeps the pipeline's ID, project, ref, SHA and status, and leaves the rest of the pipeline to " +
-		"pipeline.get, which the job card names as a next step with the pipeline's ID."
 	reasonDeployable = "lib/api/entities/deployment.rb exposes a deployment's deployable with Entities::Ci::Job. The " +
 		"deployment keeps the job's ID, status, stage, name, ref, coverage, instants and the objects it ran for, and " +
 		"leaves the rest of the job to job.get, which the deployment card names as a next step with the job's ID."
-	reasonScheduleLastPipeline = "lib/api/entities/ci/pipeline_schedule_details.rb exposes last_pipeline with " +
-		"::API::Entities::Ci::PipelineBasic. The schedule keeps the pipeline's ID, SHA, ref and status, which say how " +
-		"its last run went, and leaves the rest of the pipeline to pipeline.get, which the schedule card names as a " +
-		"next step with the pipeline's ID."
-	reasonStatusCheckBranches = "ee/lib/api/entities/external_status_check.rb exposes protected_branches with " +
-		"::API::Entities::ProtectedBranch. The status check keeps each branch's ID, name and code owner flag, which say " +
-		"what the check applies to, and leaves the access levels and flags to branch.get_protected, which the check's " +
-		"card names as a next step with a branch's name and the project's ID."
-	reasonStorageMoveSnippet = "lib/api/entities/snippet_repository_storage_move.rb exposes the snippet with " +
-		"::API::Entities::BasicSnippet. The move keeps the snippet's IDs, title, description, visibility, instants and " +
-		"URLs, and leaves its author to snippet.get, or snippet.project_get for a project's snippet, which the move's " +
-		"card names as a next step with the snippet's ID."
-	reasonEventNote = "lib/api/entities/event.rb exposes a note event's note with Entities::Note. The event keeps the " +
-		"note's ID, body, author, instants and what it is attached to, which say what the event was, and leaves the rest " +
-		"of the note to issue.note_get, mr_review.note_get or snippet.note_get, by the noteable it names."
 )
 
 // approvalGroupKeys lists the keys of Entities::Group an approver group row

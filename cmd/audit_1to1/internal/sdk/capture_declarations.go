@@ -127,7 +127,7 @@ var captureDeclarations = slices.Concat(nullCaptures, presenceCaptures, valueCap
 const (
 	capturedMergeTrainMeasures = "mergetrains.trainMeasures"
 	capturedBridgeExtra        = "toolutil.BridgeExtra"
-	capturedJobMeasures        = "toolutil.JobMeasures"
+	capturedJobExtra           = "toolutil.JobExtra"
 	capturedKeyExtra           = "keys.keyExtra"
 	capturedMergeRequestExtra  = "toolutil.MergeRequestExtra"
 	capturedNamespaceExtra     = "toolutil.NamespaceExtra"
@@ -175,9 +175,9 @@ var nullCaptures = []captureDeclaration{
 		waits.FieldKind{Type: "Bridge", Field: "Duration", Kind: "float64"}, waits.FieldKind{Type: "TriggerJob", Field: "Duration", Kind: "float64"}),
 	nullCapture(capturedBridgeExtra, "queued_duration", measureReason,
 		waits.FieldKind{Type: "Bridge", Field: "QueuedDuration", Kind: "float64"}, waits.FieldKind{Type: "TriggerJob", Field: "QueuedDuration", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "coverage", measureReason, waits.FieldKind{Type: "Job", Field: "Coverage", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "duration", measureReason, waits.FieldKind{Type: "Job", Field: "Duration", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "queued_duration", measureReason, waits.FieldKind{Type: "Job", Field: "QueuedDuration", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "coverage", measureReason, waits.FieldKind{Type: "Job", Field: "Coverage", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "duration", measureReason, waits.FieldKind{Type: "Job", Field: "Duration", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "queued_duration", measureReason, waits.FieldKind{Type: "Job", Field: "QueuedDuration", Kind: "float64"}),
 	nullCapture(capturedMergeRequestExtra, "head_pipeline.duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),
 	nullCapture(capturedMergeRequestExtra, "head_pipeline.queued_duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture(capturedNamespaceExtra, "additional_purchased_storage_size", namespaceLimitReason,

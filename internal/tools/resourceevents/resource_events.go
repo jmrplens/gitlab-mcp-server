@@ -208,10 +208,7 @@ func ListIssueLabelEvents(ctx context.Context, client *gitlabclient.Client, inpu
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_label_event_list", err, http.StatusNotFound,
 			"verify project_id and issue_iid (the per-project issue number) with issue.get")
 	}
-	out := toLabelEventsOutput(events, resp)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventsResult(events, resp, captured), nil
 }
 
 // GetIssueLabelEvent gets a single label event for an issue.
@@ -231,10 +228,7 @@ func GetIssueLabelEvent(ctx context.Context, client *gitlabclient.Client, input 
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_issue_label_event_get", err, http.StatusNotFound,
 			"verify label_event_id with issue.event_issue_label_list")
 	}
-	out := toLabelEventOutput(event)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventResult(event, captured), nil
 }
 
 // ListMRLabelEvents lists label events for a merge request.
@@ -253,10 +247,7 @@ func ListMRLabelEvents(ctx context.Context, client *gitlabclient.Client, input L
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_mr_label_event_list", err, http.StatusNotFound,
 			"verify project_id and merge_request_iid (per-project MR number) with merge_request.get")
 	}
-	out := toLabelEventsOutput(events, resp)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventsResult(events, resp, captured), nil
 }
 
 // GetMRLabelEvent gets a single label event for a merge request.
@@ -276,10 +267,7 @@ func GetMRLabelEvent(ctx context.Context, client *gitlabclient.Client, input Get
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_mr_label_event_get", err, http.StatusNotFound,
 			"verify label_event_id with merge_request.event_mr_label_list")
 	}
-	out := toLabelEventOutput(event)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventResult(event, captured), nil
 }
 
 // ListGroupEpicLabelEvents lists label events for a group epic (Premium/Ultimate).
@@ -297,10 +285,7 @@ func ListGroupEpicLabelEvents(ctx context.Context, client *gitlabclient.Client, 
 	if err != nil {
 		return ListLabelEventsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_group_epic_label_events", err, http.StatusNotFound, epicStateEventsHint)
 	}
-	out := toLabelEventsOutput(events, resp)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventsResult(events, resp, captured), nil
 }
 
 // GetGroupEpicLabelEvent gets a single label event for a group epic (Premium/Ultimate).
@@ -320,10 +305,7 @@ func GetGroupEpicLabelEvent(ctx context.Context, client *gitlabclient.Client, in
 		return LabelEventOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_epic_label_event", err, http.StatusNotFound,
 			"verify label_event_id with group.event_epic_label_list; "+epicStateEventsHint)
 	}
-	out := toLabelEventOutput(event)
-	toolutil.FillEmbeddedUsers(captured, &out)
-	toolutil.FillEmbeddedLabels(captured, &out)
-	return out, nil
+	return labelEventResult(event, captured), nil
 }
 
 // ---------------------------------------------------------------------------
@@ -564,6 +546,25 @@ func toLabelEventOutput(e *gl.LabelEvent) LabelEventOutput {
 		Label:        labelEventLabelOutput(e.Label),
 	}
 	out.CreatedAt = toolutil.RFC3339Ptr(e.CreatedAt)
+	return out
+}
+
+// labelEventResult is the output of a label event read: the converted event
+// with the keys client-go leaves out of its user and its label filled from the
+// captured answer.
+func labelEventResult(event *gl.LabelEvent, captured *gitlabclient.ResponseCapture) LabelEventOutput {
+	out := toLabelEventOutput(event)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
+	return out
+}
+
+// labelEventsResult is the output of a label event list, filled the way
+// [labelEventResult] fills one event.
+func labelEventsResult(events []*gl.LabelEvent, resp *gl.Response, captured *gitlabclient.ResponseCapture) ListLabelEventsOutput {
+	out := toLabelEventsOutput(events, resp)
+	toolutil.FillEmbeddedUsers(captured, &out)
+	toolutil.FillEmbeddedLabels(captured, &out)
 	return out
 }
 

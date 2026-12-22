@@ -55,14 +55,17 @@ const fullScheduleJSON = `{
 	"id":11,"description":"Nightly build","ref":"release/2026","cron":"15 3 * * 2","cron_timezone":"Europe/Madrid","active":true,
 	"next_run_at":"2026-06-15T01:00:00Z","created_at":"2026-01-10T08:00:00Z","updated_at":"2026-03-20T12:30:00Z",
 	"owner":{"id":7,"username":"admin","name":"Admin User","state":"active","avatar_url":"https://gitlab.example.com/avatar/7.png","web_url":"https://gitlab.example.com/admin"},
-	"last_pipeline":{"id":99,"sha":"a1b2c3d4","ref":"main","status":"success","web_url":"https://gitlab.example.com/p/99"},
+	"last_pipeline":{"id":99,"iid":17,"project_id":123,"sha":"a1b2c3d4","ref":"main","status":"success","source":"schedule",
+		"created_at":"2026-03-19T03:15:00Z","updated_at":"2026-03-19T03:40:00Z","web_url":"https://gitlab.example.com/p/99"},
 	"variables":[{"key":"DEPLOY_ENV","value":"prod","variable_type":"env_var"},null],
 	"inputs":[{"name":"version","value":"1.2.3"},null]
 }`
 
 // fullScheduleOutput is what the handlers publish for fullScheduleJSON, its
 // timestamps formatted to RFC3339 and a raw flag the fixture does not send read
-// as false.
+// as false. The list publishes the last pipeline's keys client-go models, and a
+// route answering with one schedule the rest of it as well
+// ([fullScheduleDetailsOutput]).
 func fullScheduleOutput() Output {
 	return Output{
 		ID:           11,
@@ -78,10 +81,22 @@ func fullScheduleOutput() Output {
 			ID: 7, Username: "admin", Name: "Admin User", State: "active",
 			AvatarURL: "https://gitlab.example.com/avatar/7.png", WebURL: "https://gitlab.example.com/admin",
 		},
-		LastPipeline: &LastPipelineOutput{ID: 99, SHA: "a1b2c3d4", Ref: "main", Status: "success"},
+		LastPipeline: &LastPipelineOutput{ID: 99, SHA: "a1b2c3d4", Ref: "main", Status: "success", WebURL: "https://gitlab.example.com/p/99"},
 		Variables:    []VariableObject{{Key: "DEPLOY_ENV", Value: "prod", VariableType: "env_var"}},
 		Inputs:       []ScheduleInputOutput{{Name: "version", Value: "1.2.3"}},
 	}
+}
+
+// fullScheduleDetailsOutput is what a route answering with one schedule
+// publishes for fullScheduleJSON: the last pipeline whole, the keys
+// gl.LastPipeline does not model read from the captured answer.
+func fullScheduleDetailsOutput() Output {
+	out := fullScheduleOutput()
+	out.LastPipeline = &LastPipelineOutput{
+		ID: 99, IID: 17, ProjectID: 123, SHA: "a1b2c3d4", Ref: "main", Status: "success", Source: "schedule",
+		CreatedAt: "2026-03-19T03:15:00Z", UpdatedAt: "2026-03-19T03:40:00Z", WebURL: "https://gitlab.example.com/p/99",
+	}
+	return out
 }
 
 // TestPipelineScheduleList_Success holds the whole page a list answers to the
@@ -165,11 +180,10 @@ func TestPipelineScheduleList_CancelledContext(t *testing.T) {
 // Pipeline Schedule Get
 // ---------------------------------------------------------------------------.
 
-// assertLastPipelineDocumentedSubset verifies that a last_pipeline reference
-// carries the documented fields (id, status, ref) and that the trimmed web_url
-// field is not surfaced in the serialized output, per
-// doc/api/pipeline_schedules.md.
-func assertLastPipelineDocumentedSubset(t *testing.T, lp *LastPipelineOutput) {
+// assertLastPipelineWhole verifies that a last_pipeline reference carries
+// the keys ::API::Entities::Ci::PipelineBasic sends, web_url among them,
+// in its serialized output.
+func assertLastPipelineWhole(t *testing.T, lp *LastPipelineOutput) {
 	t.Helper()
 	if lp == nil || lp.ID != 99 || lp.Status != "success" || lp.Ref != "main" {
 		t.Errorf("last_pipeline = %+v, want id 99 status success ref main", lp)
@@ -178,8 +192,10 @@ func assertLastPipelineDocumentedSubset(t *testing.T, lp *LastPipelineOutput) {
 	if err != nil {
 		t.Fatalf("marshal last_pipeline: %v", err)
 	}
-	if strings.Contains(string(blob), "web_url") {
-		t.Errorf("last_pipeline JSON unexpectedly contains web_url: %s", blob)
+	for _, key := range []string{`"web_url"`, `"iid"`, `"source"`, `"created_at"`} {
+		if !strings.Contains(string(blob), key) {
+			t.Errorf("last_pipeline JSON = %s, want it to carry %s", blob, key)
+		}
 	}
 }
 
@@ -203,7 +219,7 @@ func TestPipelineScheduleGet_WholeSchedule_IsPublishedFieldForField(t *testing.T
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
-	want := fullScheduleOutput()
+	want := fullScheduleDetailsOutput()
 	want.Variables[0].Raw = true
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("Get() =\n%#v\nwant\n%#v", out, want)
@@ -217,7 +233,8 @@ func TestPipelineScheduleGet_Success(t *testing.T) {
 			testutil.RespondJSON(w, http.StatusOK, `{
 				"id":1,"description":"Nightly build","ref":"main","cron":"0 1 * * *","cron_timezone":"UTC","active":true,
 				"owner":{"id":7,"username":"admin","name":"Admin User","state":"active","avatar_url":"http://av","web_url":"http://u"},
-				"last_pipeline":{"id":99,"sha":"abc","ref":"main","status":"success","web_url":"http://p"},
+				"last_pipeline":{"id":99,"iid":4,"sha":"abc","ref":"main","status":"success","source":"schedule",
+					"created_at":"2026-01-01T00:00:00Z","web_url":"http://p"},
 				"variables":[{"key":"DEPLOY_ENV","value":"prod","variable_type":"env_var"},null],
 				"inputs":[{"name":"version","value":"1.2.3"},null]
 			}`)
@@ -242,7 +259,7 @@ func TestPipelineScheduleGet_Success(t *testing.T) {
 	if out.Owner == nil || out.Owner.ID != 7 || out.Owner.Name != "Admin User" || out.Owner.State != "active" {
 		t.Errorf("owner = %+v, want full user object", out.Owner)
 	}
-	assertLastPipelineDocumentedSubset(t, out.LastPipeline)
+	assertLastPipelineWhole(t, out.LastPipeline)
 	if len(out.Variables) != 1 || out.Variables[0].Key != "DEPLOY_ENV" || out.Variables[0].VariableType != "env_var" {
 		t.Errorf("variables = %+v, want one DEPLOY_ENV env_var", out.Variables)
 	}
@@ -2110,8 +2127,7 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 		"- **Inputs**: environment\n" +
 		"- **Created**: 1 Jan 2026 00:00 UTC\n" +
 		"- **Updated**: 7 Mar 2026 12:00 UTC\n" +
-		scheduleCardHints +
-		"- Use action 'pipeline.get' to read the last pipeline this schedule ran in full, passing pipeline_id 99 and this project's project_id\n"
+		scheduleCardHints
 	if out != want {
 		t.Errorf("FormatOutputMarkdown(all fields)\n got %q\nwant %q", out, want)
 	}
@@ -2578,6 +2594,19 @@ func TestGetVariable_Request_CarriesTheHandlersContext(t *testing.T) {
 			t.Errorf("error = %v, want context.Canceled", err)
 		}
 	})
+}
+
+// TestPipelineScheduleGet_UndecodableLastPipeline_ReturnsError verifies that
+// a captured last pipeline the reader cannot hold is an error rather than a
+// schedule whose last pipeline silently loses the keys client-go leaves out.
+// client-go decodes the answer, since gl.LastPipeline models no iid.
+func TestPipelineScheduleGet_UndecodableLastPipeline_ReturnsError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":1,"last_pipeline":{"id":99,"iid":"seventeen"}}`)
+	}))
+	if _, err := Get(t.Context(), client, GetInput{ProjectID: "123", ScheduleID: 1}); err == nil {
+		t.Fatal("Get() error = nil, want the undecodable last pipeline refused")
+	}
 }
 
 // TestDeleteVariable_Key_IsEscapedAsOneSegment asserts the same on the delete

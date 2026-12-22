@@ -5,6 +5,7 @@ package externalstatuschecks
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,15 +36,70 @@ type ProjectStatusCheckOutput struct {
 	ProtectedBranches []ProtectedBranchOutput `json:"protected_branches,omitempty"`
 }
 
-// ProtectedBranchOutput represents a protected branch entry associated with a
-// project external status check, which ee/lib/api/entities/external_status_check.rb
-// renders with ::API::Entities::ProtectedBranch. That entity sends no
+// ProtectedBranchOutput is a protected branch a project external status check
+// applies to, published whole: ee/lib/api/entities/external_status_check.rb
+// renders it with ::API::Entities::ProtectedBranch. That entity sends no
 // project_id, created_at or updated_at, so gl.StatusCheckProtectedBranch's
-// fields for them are left out rather than published empty.
+// fields for them are left out rather than published empty, and it sends the
+// access levels, allow_force_push and inherited, which
+// gl.StatusCheckProtectedBranch does not model and which are read from the
+// captured answer (ADR-0021, [statusCheckExtra]).
 type ProtectedBranchOutput struct {
-	ID                        int64  `json:"id"`
-	Name                      string `json:"name"`
-	CodeOwnerApprovalRequired bool   `json:"code_owner_approval_required"`
+	ID                        int64                         `json:"id"`
+	Name                      string                        `json:"name"`
+	PushAccessLevels          []ProtectedBranchAccessOutput `json:"push_access_levels,omitempty"`
+	MergeAccessLevels         []ProtectedBranchAccessOutput `json:"merge_access_levels,omitempty"`
+	UnprotectAccessLevels     []ProtectedBranchAccessOutput `json:"unprotect_access_levels,omitempty"`
+	AllowForcePush            bool                          `json:"allow_force_push"`
+	CodeOwnerApprovalRequired bool                          `json:"code_owner_approval_required"`
+	// Inherited says whether a group rather than the project protects the
+	// branch; nil when GitLab sent no inherited key.
+	Inherited *bool `json:"inherited,omitempty"`
+}
+
+// ProtectedBranchAccessOutput is one access level of a protected branch a
+// status check applies to, every key lib/api/entities/protected_ref_access.rb
+// and its EE extension send. GitLab omits deploy_key_id on a level that cannot
+// hold one and the member role keys where custom roles are not licensed, so a
+// zero is omitted as well.
+type ProtectedBranchAccessOutput struct {
+	ID                     int64  `json:"id"`
+	AccessLevel            int    `json:"access_level"`
+	AccessLevelDescription string `json:"access_level_description"`
+	DeployKeyID            int64  `json:"deploy_key_id,omitempty"`
+	UserID                 int64  `json:"user_id,omitempty"`
+	GroupID                int64  `json:"group_id,omitempty"`
+	MemberRoleID           int64  `json:"member_role_id,omitempty"`
+	MemberRoleName         string `json:"member_role_name,omitempty"`
+}
+
+// statusCheckExtra is what a project status check sends that
+// gl.ProjectStatusCheck does not carry: the keys of each protected branch
+// gl.StatusCheckProtectedBranch leaves out, in the order GitLab sent them.
+type statusCheckExtra struct {
+	ProtectedBranches []protectedBranchExtra `json:"protected_branches"`
+}
+
+// protectedBranchExtra is the rest of the ProtectedBranch entity one branch
+// of a status check is rendered with. It reads none of the keys
+// gl.StatusCheckProtectedBranch models, so nothing is read twice.
+type protectedBranchExtra struct {
+	PushAccessLevels      []ProtectedBranchAccessOutput `json:"push_access_levels"`
+	MergeAccessLevels     []ProtectedBranchAccessOutput `json:"merge_access_levels"`
+	UnprotectAccessLevels []ProtectedBranchAccessOutput `json:"unprotect_access_levels"`
+	AllowForcePush        bool                          `json:"allow_force_push"`
+	Inherited             *bool                         `json:"inherited"`
+}
+
+// capturedStatusCheck converts a status check client-go decoded with what
+// its captured answer carried beside it, or reports an answer the reader
+// cannot hold, under op.
+func capturedStatusCheck(op string, c *gl.ProjectStatusCheck, captured *gitlabclient.ResponseCapture) (ProjectStatusCheckOutput, error) {
+	var extra statusCheckExtra
+	if err := captured.Decode(&extra); err != nil {
+		return ProjectStatusCheckOutput{}, toolutil.WrapErr(op, err)
+	}
+	return toProjectStatusCheckOutput(c, extra), nil
 }
 
 // ListMergeStatusCheckOutput is the paginated result of listing merge request external status checks.
@@ -69,7 +125,10 @@ func toMergeStatusCheckOutput(c *gl.MergeStatusCheck) MergeStatusCheckOutput {
 	}
 }
 
-func toProjectStatusCheckOutput(c *gl.ProjectStatusCheck) ProjectStatusCheckOutput {
+// toProjectStatusCheckOutput converts a status check, pairing each protected
+// branch with the extra GitLab sent at the same position of the array; a
+// branch with no extra at its position keeps the keys client-go models alone.
+func toProjectStatusCheckOutput(c *gl.ProjectStatusCheck, extra statusCheckExtra) ProjectStatusCheckOutput {
 	out := ProjectStatusCheckOutput{
 		ID:          c.ID,
 		Name:        c.Name,
@@ -77,12 +136,21 @@ func toProjectStatusCheckOutput(c *gl.ProjectStatusCheck) ProjectStatusCheckOutp
 		ExternalURL: c.ExternalURL,
 		HMAC:        c.HMAC,
 	}
-	for _, pb := range c.ProtectedBranches {
-		out.ProtectedBranches = append(out.ProtectedBranches, ProtectedBranchOutput{
+	for i, pb := range c.ProtectedBranches {
+		branch := ProtectedBranchOutput{
 			ID:                        pb.ID,
 			Name:                      pb.Name,
 			CodeOwnerApprovalRequired: pb.CodeOwnerApprovalRequired,
-		})
+		}
+		if i < len(extra.ProtectedBranches) {
+			sent := extra.ProtectedBranches[i]
+			branch.PushAccessLevels = sent.PushAccessLevels
+			branch.MergeAccessLevels = sent.MergeAccessLevels
+			branch.UnprotectAccessLevels = sent.UnprotectAccessLevels
+			branch.AllowForcePush = sent.AllowForcePush
+			branch.Inherited = sent.Inherited
+		}
+		out.ProtectedBranches = append(out.ProtectedBranches, branch)
 	}
 	return out
 }
@@ -179,6 +247,7 @@ func listProjectStatusChecks(ctx context.Context, projectID toolutil.StringOrInt
 	if projectID == "" {
 		return ListProjectStatusCheckOutput{}, toolutil.ErrFieldRequired("project_id")
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	checks, resp, err := list(string(projectID), gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {
@@ -186,9 +255,17 @@ func listProjectStatusChecks(ctx context.Context, projectID toolutil.StringOrInt
 		}
 		return ListProjectStatusCheckOutput{}, toolutil.WrapErrWithMessage(operation, err)
 	}
+	var extras []statusCheckExtra
+	if err = captured.Decode(&extras); err != nil {
+		return ListProjectStatusCheckOutput{}, toolutil.WrapErr(operation, err)
+	}
+	if len(extras) != len(checks) {
+		return ListProjectStatusCheckOutput{}, toolutil.WrapErr(operation,
+			fmt.Errorf("the captured answer holds %d status checks and the SDK decoded %d", len(extras), len(checks)))
+	}
 	items := make([]ProjectStatusCheckOutput, len(checks))
 	for i, c := range checks {
-		items[i] = toProjectStatusCheckOutput(c)
+		items[i] = toProjectStatusCheckOutput(c, extras[i])
 	}
 	return ListProjectStatusCheckOutput{Items: items, Pagination: toolutil.PaginationFromResponse(resp)}, nil
 }
@@ -281,6 +358,7 @@ func CreateProjectExternalStatusCheck(ctx context.Context, client *gitlabclient.
 	if len(input.ProtectedBranchIDs) > 0 {
 		opts.ProtectedBranchIDs = &input.ProtectedBranchIDs
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	check, _, err := client.GL().ExternalStatusChecks.CreateProjectExternalStatusCheck(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		if refusedForLicense(err) {
@@ -295,7 +373,7 @@ func CreateProjectExternalStatusCheck(ctx context.Context, client *gitlabclient.
 		return ProjectStatusCheckOutput{}, toolutil.WrapErrWithStatusHint("createProjectExternalStatusCheck", err, http.StatusBadRequest,
 			"name must be unique within the project; external_url must be a valid HTTPS URL reachable from GitLab; protected_branch_ids must be IDs (not names) from branch.list_protected")
 	}
-	return toProjectStatusCheckOutput(check), nil
+	return capturedStatusCheck("createProjectExternalStatusCheck", check, captured)
 }
 
 // DeleteProjectInput defines parameters for the DeleteProjectExternalStatusCheck action.
@@ -417,6 +495,7 @@ func UpdateProjectExternalStatusCheck(ctx context.Context, client *gitlabclient.
 	if input.ProtectedBranchIDs != nil {
 		opts.ProtectedBranchIDs = &input.ProtectedBranchIDs
 	}
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	check, _, err := client.GL().ExternalStatusChecks.UpdateProjectExternalStatusCheck(string(input.ProjectID), input.CheckID, opts, gl.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {
@@ -425,7 +504,7 @@ func UpdateProjectExternalStatusCheck(ctx context.Context, client *gitlabclient.
 		return ProjectStatusCheckOutput{}, toolutil.WrapErrWithStatusHint("updateProjectExternalStatusCheck", err, http.StatusNotFound,
 			"verify check_id with external_status_check.list_project; name must remain unique; external_url must be valid HTTPS")
 	}
-	return toProjectStatusCheckOutput(check), nil
+	return capturedStatusCheck("updateProjectExternalStatusCheck", check, captured)
 }
 
 // RetryProjectInput defines parameters for the RetryFailedExternalStatusCheckForProjectMR action.

@@ -2480,23 +2480,6 @@ func TestFormatDetailsMarkdown_Full(t *testing.T) {
 	}
 }
 
-// TestFormatJobListMarkdown_JobProject_NamesProjectGet pins the step a
-// runner's job list adds for the project its jobs embed as a compact row:
-// project.get with the ID the first job whose pipeline names its project
-// carries, skipping a job without one.
-func TestFormatJobListMarkdown_JobProject_NamesProjectGet(t *testing.T) {
-	got := FormatJobListMarkdown(JobListOutput{
-		Jobs: []jobs.Output{
-			{ID: 100, Name: "build", Pipeline: &jobs.PipelineObject{ID: 9}},
-			{ID: 101, Name: "test", Pipeline: &jobs.PipelineObject{ID: 10, ProjectID: 42}},
-		},
-	})
-	want := jobListHints + "- Use action 'project.get' to read the job's project in full, passing project_id 42\n"
-	if !strings.HasSuffix(got, want) {
-		t.Errorf("list hints:\ngot:\n%s\nwant suffix:\n%s", got, want)
-	}
-}
-
 // TestFormatDetailsMarkdown_Minimal pins the whole card of a runner GitLab
 // answered with nothing optional: no label with an empty value under it, and
 // no heading for a collection it sent none of.

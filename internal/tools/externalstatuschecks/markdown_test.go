@@ -165,8 +165,7 @@ func TestFormatProjectCheckMarkdown(t *testing.T) {
 				"| --- | --- | --- |\n" +
 				"| 100 | main | ❌ |\n" +
 				"| 101 | develop | ✅ |\n" +
-				projectCheckHints +
-				"- Use action 'branch.get_protected' to read one of the protected branches this check is scoped to in full, passing its name as branch_name (for example main) and project_id 1\n",
+				projectCheckHints,
 		},
 		{
 			name: "without protected branches applies everywhere",
@@ -218,8 +217,7 @@ func TestFormatProjectCheckMarkdown_HostileBranchName(t *testing.T) {
 		"| ID | Name | Code Owner Approval |\n" +
 		"| --- | --- | --- |\n" +
 		"| 5 | a&#124;b&lt;c>&#91;d](http\\://attacker.invalid) | ❌ |\n" +
-		projectCheckHints +
-		"- Use action 'branch.get_protected' to read one of the protected branches this check is scoped to in full, passing its name as branch_name (for example a&#124;b&lt;c>&#91;d](http\\://attacker.invalid)) and project_id 2\n"
+		projectCheckHints
 
 	if got != want {
 		t.Errorf("FormatProjectCheckMarkdown() =\n%s\nwant:\n%s", got, want)

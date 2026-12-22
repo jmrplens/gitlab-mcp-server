@@ -320,16 +320,38 @@ type JobMeasures struct {
 	User           *UserCounts `json:"user"`
 }
 
-// CapturedJob reads a job's measures off the captured answer to a request
-// that returned one job.
-func CapturedJob(capture *gitlabclient.ResponseCapture) (JobMeasures, error) {
-	return capturedOne[JobMeasures](capture)
+// JobExtra is what a job sends that client-go's Job does not carry: its
+// measures, and the keys of its pipeline gl.JobPipeline leaves out.
+// lib/api/entities/ci/job_basic.rb renders the pipeline with
+// ::API::Entities::Ci::PipelineBasic, and gl.JobPipeline decodes its id,
+// project_id, ref, sha and status alone. A bridge reads [BridgeExtra]
+// instead, since client-go decodes a bridge's pipeline whole.
+type JobExtra struct {
+	JobMeasures
+	Pipeline *JobPipelineExtra `json:"pipeline"`
+}
+
+// JobPipelineExtra is the rest of the PipelineBasic a job's pipeline is
+// rendered with, which gl.JobPipeline does not model. It reads none of the
+// keys gl.JobPipeline does model, so nothing is read twice.
+type JobPipelineExtra struct {
+	IID       int64      `json:"iid"`
+	Source    string     `json:"source"`
+	CreatedAt *time.Time `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at"`
+	WebURL    string     `json:"web_url"`
+}
+
+// CapturedJob reads what a job sends beside client-go's decode off the
+// captured answer to a request that returned one job.
+func CapturedJob(capture *gitlabclient.ResponseCapture) (JobExtra, error) {
+	return capturedOne[JobExtra](capture)
 }
 
 // CapturedJobs reads the same off a list answer, one per job in order, the
 // count held to what the SDK decoded.
-func CapturedJobs(capture *gitlabclient.ResponseCapture, decoded int) ([]JobMeasures, error) {
-	return capturedList[JobMeasures](capture, decoded, "jobs")
+func CapturedJobs(capture *gitlabclient.ResponseCapture, decoded int) ([]JobExtra, error) {
+	return capturedList[JobExtra](capture, decoded, "jobs")
 }
 
 // CapturedPipeline reads, off the captured answer to a request for one

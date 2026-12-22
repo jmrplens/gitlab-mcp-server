@@ -220,7 +220,7 @@ func TestToOutput_OptionalFields(t *testing.T) {
 			ID: "abc123def456",
 		},
 	}
-	out := ToOutput(job, toolutil.JobMeasures{})
+	out := ToOutput(job, toolutil.JobExtra{})
 
 	if out.ArtifactsExpireAt == "" {
 		t.Error("expected ArtifactsExpireAt to be set")
@@ -377,8 +377,7 @@ func TestFormatOutputMarkdown_OptionalBranches(t *testing.T) {
 		"- **User**: @admin\n" +
 		"- **Created**: 1 Jan 2024 00:00 UTC\n" +
 		"- **URL**: <https://gitlab.com/job/1>\n" +
-		jobCardHints +
-		"- Use action 'repository.commit_get' to read the commit this job ran on in full, passing sha " + out.Commit.ID + "\n"
+		jobCardHints
 	if md := FormatOutputMarkdown(out); md != want {
 		t.Errorf("FormatOutputMarkdown(optional branches)\n got %q\nwant %q", md, want)
 	}

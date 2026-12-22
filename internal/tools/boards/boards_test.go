@@ -879,8 +879,7 @@ func TestFormatBoardMarkdown_AllFields(t *testing.T) {
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'project.board_list_create' to add a column to this board\n" +
 		"- Use action 'project.board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
-		"- Use action 'project.board_delete' to remove this board\n" +
-		"- Use action 'project.get' to read the board's project in full, passing project_id 10\n"
+		"- Use action 'project.board_delete' to remove this board\n"
 	if md != want {
 		t.Errorf("FormatBoardMarkdown()\n got %q\nwant %q", md, want)
 	}
@@ -927,8 +926,7 @@ func TestFormatBoardMarkdown_GroupBoardProjectNameFallback(t *testing.T) {
 		"---\n\U0001F4A1 **Next steps:**\n" +
 		"- Use action 'project.board_list_create' to add a column to this board\n" +
 		"- Use action 'project.board_update' to rename this board or toggle its Open and Closed lists, and on Premium and Ultimate change its scope\n" +
-		"- Use action 'project.board_delete' to remove this board\n" +
-		"- Use action 'project.get' to read the board's project in full, passing project_id 5\n"
+		"- Use action 'project.board_delete' to remove this board\n"
 	if md != want {
 		t.Errorf("FormatBoardMarkdown()\n got %q\nwant %q", md, want)
 	}
@@ -1748,7 +1746,11 @@ func TestActionSpecs_BoardGetRoute(t *testing.T) {
 const fullBoardJSON = `{
 	"id": 7,
 	"name": "Full",
-	"project": {"id": 10, "name": "project-name", "name_with_namespace": "Group / project-name", "path": "project-path", "path_with_namespace": "g/project-path", "http_url_to_repo": "https://gl/g/p.git", "ssh_url_to_repo": "git@gl:g/p.git", "web_url": "https://gl/g/p", "readme_url": "https://gl/g/p/-/blob/main/README.md", "avatar_url": "https://gl/uploads/project-avatar.png", "created_at": "2021-01-01T00:00:00Z", "last_activity_at": "2021-03-04T00:00:00Z", "default_branch": "main", "tag_list": ["tag-one"], "topics": ["topic-one"], "star_count": 11, "forks_count": 12},
+	"project": {"id": 10, "name": "project-name", "name_with_namespace": "Group / project-name", "path": "project-path", "path_with_namespace": "g/project-path", "http_url_to_repo": "https://gl/g/p.git", "ssh_url_to_repo": "git@gl:g/p.git", "web_url": "https://gl/g/p", "readme_url": "https://gl/g/p/-/blob/main/README.md", "avatar_url": "https://gl/uploads/project-avatar.png", "created_at": "2021-01-01T00:00:00Z", "last_activity_at": "2021-03-04T00:00:00Z", "default_branch": "main", "tag_list": ["tag-one"], "topics": ["topic-one"], "star_count": 11, "forks_count": 12,
+		"description": "the project", "license_url": "https://gl/g/p/-/blob/main/LICENSE", "visibility": "internal", "repository_storage": "default",
+		"license": {"key": "mit", "name": "MIT License", "nickname": "MIT", "html_url": "https://choosealicense.com/licenses/mit/", "source_url": "https://opensource.org/licenses/MIT"},
+		"namespace": {"id": 30, "name": "Group", "path": "g", "kind": "group", "full_path": "g", "web_url": "https://gl/groups/g"},
+		"custom_attributes": [{"key": "team", "value": "platform"}]},
 	"milestone": {"id": 5, "iid": 2, "project_id": 10, "title": "v1.0", "description": "first release", "state": "active", "web_url": "https://gl/g/p/-/milestones/2", "start_date": "2021-01-01", "due_date": "2021-02-01", "created_at": "2021-01-03T00:00:00Z", "updated_at": "2021-01-04T00:00:00Z"},
 	"assignee": {"id": 3, "username": "alice", "name": "Alice", "state": "active", "web_url": "https://gl/alice"},
 	"weight": 2,
@@ -1817,6 +1819,18 @@ func assertFullBoardProject(t *testing.T, p *ProjectOutput) {
 		StarCount:         11,
 		ForksCount:        12,
 		LastActivityAt:    "2021-03-04T00:00:00Z",
+		Description:       "the project",
+		LicenseURL:        "https://gl/g/p/-/blob/main/LICENSE",
+		License: &ProjectLicenseOutput{
+			Key: "mit", Name: "MIT License", Nickname: "MIT",
+			HTMLURL: "https://choosealicense.com/licenses/mit/", SourceURL: "https://opensource.org/licenses/MIT",
+		},
+		Visibility: "internal",
+		Namespace: &toolutil.NamespaceBasicOutput{
+			ID: 30, Name: "Group", Path: "g", Kind: "group", FullPath: "g", WebURL: "https://gl/groups/g",
+		},
+		CustomAttributes:  []toolutil.CustomAttributeOutput{{Key: "team", Value: "platform"}},
+		RepositoryStorage: "default",
 	}
 	if !reflect.DeepEqual(*p, want) {
 		t.Errorf("project = %+v, want %+v", *p, want)

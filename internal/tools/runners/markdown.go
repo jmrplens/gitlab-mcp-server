@@ -205,20 +205,10 @@ func FormatJobListMarkdown(out JobListOutput) string {
 			jobs.FormatDuration(j.Duration),
 		))
 	}
-	hints := []string{
+	toolutil.WriteListFooter(&b, out.Pagination, true,
 		toolutil.HintAction(actionJobGet, "see one job in full, with its log"),
 		toolutil.HintAction(actionRunnerJobs, "page through the rest of this runner's jobs"),
-	}
-	// A runner's job embeds its project as ProjectIdentity, which the audit
-	// declares as left to project.get; the first job whose pipeline names its
-	// project gives the ID to pass.
-	for _, j := range out.Jobs {
-		if j.Pipeline != nil && j.Pipeline.ProjectID > 0 {
-			hints = append(hints, jobs.ProjectHint(j.Pipeline.ProjectID))
-			break
-		}
-	}
-	toolutil.WriteListFooter(&b, out.Pagination, true, hints...)
+	)
 	return b.String()
 }
 

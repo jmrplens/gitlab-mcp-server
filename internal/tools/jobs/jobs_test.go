@@ -3406,33 +3406,9 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 		"- **User**: @testuser\n" +
 		"- **Created**: 1 Mar 2026 10:00 UTC\n" +
 		"- **URL**: <https://gitlab.example.com/-/jobs/100>\n" +
-		jobCardHints +
-		"- Use action 'repository.commit_get' to read the commit this job ran on in full, passing sha abcdef1234567890\n" +
-		"- Use action 'pipeline.get' to read the pipeline this job ran in in full, passing pipeline_id 10\n"
+		jobCardHints
 	if md != want {
 		t.Errorf("FormatOutputMarkdown(all fields)\n got %q\nwant %q", md, want)
-	}
-}
-
-// TestFormatOutputMarkdown_EmbeddedObjects_NameTheirDetailActions checks the
-// next steps a job card adds for the compact rows it embeds: the commit, the
-// pipeline and its project, each with the identifiers to pass, and that an
-// archived job, whose hints already open its pipeline, is not told so twice.
-func TestFormatOutputMarkdown_EmbeddedObjects_NameTheirDetailActions(t *testing.T) {
-	job := Output{
-		ID: 1, Commit: &CommitObject{ID: "abc"},
-		Pipeline: &PipelineObject{ID: 10, ProjectID: 42},
-	}
-	embedded := "- Use action 'repository.commit_get' to read the commit this job ran on in full, passing sha abc and project_id 42\n" +
-		"- Use action 'pipeline.get' to read the pipeline this job ran in in full, passing pipeline_id 10 and project_id 42\n" +
-		"- Use action 'project.get' to read the job's project in full, passing project_id 42\n"
-	if md := FormatOutputMarkdown(job); !strings.HasSuffix(md, jobCardHints+embedded) {
-		t.Errorf("FormatOutputMarkdown(embedded)\n got %q\nwant suffix %q", md, jobCardHints+embedded)
-	}
-	job.Archived = true
-	md := FormatOutputMarkdown(job)
-	if strings.Count(md, "'pipeline.get'") != 1 || !strings.HasSuffix(md, "passing project_id 42\n") {
-		t.Errorf("FormatOutputMarkdown(archived, embedded) = %q, want one pipeline step and the project step last", md)
 	}
 }
 

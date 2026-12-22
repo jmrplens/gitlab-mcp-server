@@ -17,37 +17,56 @@ import (
 // This file covers the issue-board sub-objects surfaced on the canonical json
 // keys: project, milestone, assignee, label, iteration, and label details.
 
-// ProjectOutput is a documented reference subset per doc/api/boards.md.
-// The boards API embeds a project reference on the board's `project` key that
-// contains only the fields the documented response examples list (identity,
-// repo URLs, and the extended fields shown in the update example) — not the
-// full gl.Project payload.
+// ProjectOutput is the project a board embeds, published whole:
+// lib/api/entities/board.rb renders it with
+// ::API::Entities::BasicProjectDetails, and the shape carries every key that
+// entity sends, all of which gl.Project models. The license is sent only when
+// the request asked for it, custom_attributes only with
+// with_custom_attributes and repository_storage only to an administrator, so
+// each is absent otherwise.
 type ProjectOutput struct {
-	ID                int64    `json:"id"`
-	Name              string   `json:"name,omitempty"`
-	NameWithNamespace string   `json:"name_with_namespace,omitempty"`
-	Path              string   `json:"path,omitempty"`
-	PathWithNamespace string   `json:"path_with_namespace,omitempty"`
-	HTTPURLToRepo     string   `json:"http_url_to_repo,omitempty"`
-	WebURL            string   `json:"web_url,omitempty"`
-	CreatedAt         string   `json:"created_at,omitempty"`
-	DefaultBranch     string   `json:"default_branch,omitempty"`
-	TagList           []string `json:"tag_list,omitempty"`
-	Topics            []string `json:"topics,omitempty"`
-	SSHURLToRepo      string   `json:"ssh_url_to_repo,omitempty"`
-	ReadmeURL         string   `json:"readme_url,omitempty"`
-	AvatarURL         string   `json:"avatar_url,omitempty"`
-	StarCount         int64    `json:"star_count,omitempty"`
-	ForksCount        int64    `json:"forks_count,omitempty"`
-	LastActivityAt    string   `json:"last_activity_at,omitempty"`
+	ID                int64                            `json:"id"`
+	Description       string                           `json:"description,omitempty"`
+	Name              string                           `json:"name,omitempty"`
+	NameWithNamespace string                           `json:"name_with_namespace,omitempty"`
+	Path              string                           `json:"path,omitempty"`
+	PathWithNamespace string                           `json:"path_with_namespace,omitempty"`
+	HTTPURLToRepo     string                           `json:"http_url_to_repo,omitempty"`
+	WebURL            string                           `json:"web_url,omitempty"`
+	CreatedAt         string                           `json:"created_at,omitempty"`
+	DefaultBranch     string                           `json:"default_branch,omitempty"`
+	TagList           []string                         `json:"tag_list,omitempty"`
+	Topics            []string                         `json:"topics,omitempty"`
+	SSHURLToRepo      string                           `json:"ssh_url_to_repo,omitempty"`
+	ReadmeURL         string                           `json:"readme_url,omitempty"`
+	AvatarURL         string                           `json:"avatar_url,omitempty"`
+	StarCount         int64                            `json:"star_count,omitempty"`
+	ForksCount        int64                            `json:"forks_count,omitempty"`
+	LastActivityAt    string                           `json:"last_activity_at,omitempty"`
+	LicenseURL        string                           `json:"license_url,omitempty"`
+	License           *ProjectLicenseOutput            `json:"license,omitempty"`
+	Visibility        string                           `json:"visibility,omitempty"`
+	Namespace         *toolutil.NamespaceBasicOutput   `json:"namespace,omitempty"`
+	CustomAttributes  []toolutil.CustomAttributeOutput `json:"custom_attributes,omitempty"`
+	RepositoryStorage string                           `json:"repository_storage,omitempty"`
+}
+
+// ProjectLicenseOutput is the license of a board's project, which
+// BasicProjectDetails renders with ::API::Entities::LicenseBasic.
+type ProjectLicenseOutput struct {
+	Key       string `json:"key"`
+	Name      string `json:"name"`
+	Nickname  string `json:"nickname,omitempty"`
+	HTMLURL   string `json:"html_url,omitempty"`
+	SourceURL string `json:"source_url,omitempty"`
 }
 
 func projectOutput(p *gl.Project) *ProjectOutput {
 	if p == nil {
 		return nil
 	}
-	return &ProjectOutput{
-		ID: p.ID, Name: p.Name, NameWithNamespace: p.NameWithNamespace,
+	out := &ProjectOutput{
+		ID: p.ID, Description: p.Description, Name: p.Name, NameWithNamespace: p.NameWithNamespace,
 		Path: p.Path, PathWithNamespace: p.PathWithNamespace,
 		HTTPURLToRepo: p.HTTPURLToRepo, WebURL: p.WebURL,
 		CreatedAt: toolutil.FormatTimePtr(p.CreatedAt), DefaultBranch: p.DefaultBranch,
@@ -55,8 +74,17 @@ func projectOutput(p *gl.Project) *ProjectOutput {
 		TagList: p.TagList, Topics: p.Topics, SSHURLToRepo: p.SSHURLToRepo,
 		ReadmeURL: p.ReadmeURL, AvatarURL: p.AvatarURL,
 		StarCount: p.StarCount, ForksCount: p.ForksCount,
-		LastActivityAt: toolutil.FormatTimePtr(p.LastActivityAt),
+		LastActivityAt:    toolutil.FormatTimePtr(p.LastActivityAt),
+		LicenseURL:        p.LicenseURL,
+		Visibility:        string(p.Visibility),
+		Namespace:         toolutil.NamespaceBasicFrom(p.Namespace),
+		CustomAttributes:  toolutil.NewCustomAttributeOutputs(p.CustomAttributes),
+		RepositoryStorage: p.RepositoryStorage,
 	}
+	if l := p.License; l != nil {
+		out.License = &ProjectLicenseOutput{Key: l.Key, Name: l.Name, Nickname: l.Nickname, HTMLURL: l.HTMLURL, SourceURL: l.SourceURL}
+	}
+	return out
 }
 
 // MilestoneOutput is a board's or a list's `milestone`, which GitLab renders

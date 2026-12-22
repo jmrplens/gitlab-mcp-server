@@ -183,13 +183,14 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, toolutil.WrapErrWithMessage(toolutil.ErrMsgContextCanceled, err)
 	}
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().PipelineSchedules.GetPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("get pipeline schedule", err, http.StatusNotFound,
 			"verify schedule_id with pipeline.schedule_list. schedule_id is the database ID, not a name")
 	}
 
-	return toOutput(s), nil
+	return capturedScheduleOutput("get pipeline schedule", s, captured)
 }
 
 // Create creates resources for the pipelineschedules package.
@@ -224,6 +225,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	// toPipelineInputs answers an empty list with nil, which omitempty drops.
 	opts.Inputs = toPipelineInputs(input.Inputs)
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().PipelineSchedules.CreatePipelineSchedule(string(input.ProjectID), opts, gitlab.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
@@ -238,7 +240,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 			"verify the project exists with project.get")
 	}
 
-	return toOutput(s), nil
+	return capturedScheduleOutput(opCreatePipelineSchedule, s, captured)
 }
 
 // Update updates resources for the pipelineschedules package.
@@ -272,6 +274,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	// toPipelineInputs answers an empty list with nil, which omitempty drops.
 	opts.Inputs = toPipelineInputs(input.Inputs)
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().PipelineSchedules.EditPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), opts, gitlab.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
@@ -282,7 +285,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 			hintVerifyScheduleID)
 	}
 
-	return toOutput(s), nil
+	return capturedScheduleOutput("update pipeline schedule", s, captured)
 }
 
 // Delete deletes resources for the pipelineschedules package.
@@ -336,13 +339,14 @@ func Run(ctx context.Context, client *gitlabclient.Client, input RunInput) (Outp
 	}
 
 	// Fetch the schedule after triggering to return current state.
+	readCtx, captured := gitlabclient.WithResponseCapture(ctx)
 	//gitlab:request mandatory: the action answers with the schedule as it stands after the run, and a failed read fails the call
-	s, _, err := client.GL().PipelineSchedules.GetPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx))
+	s, _, err := client.GL().PipelineSchedules.GetPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(readCtx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithMessage("get pipeline schedule after run", err)
 	}
 
-	return toOutput(s), nil
+	return capturedScheduleOutput("get pipeline schedule after run", s, captured)
 }
 
 // Take Ownership.
@@ -362,6 +366,7 @@ func TakeOwnership(ctx context.Context, client *gitlabclient.Client, input TakeO
 		return Output{}, toolutil.ErrRequiredInt64("takeOwnershipPipelineSchedule", "schedule_id")
 	}
 
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	s, _, err := client.GL().PipelineSchedules.TakeOwnershipOfPipelineSchedule(
 		string(input.ProjectID), int64(input.ScheduleID), gitlab.WithContext(ctx),
 	)
@@ -373,7 +378,7 @@ func TakeOwnership(ctx context.Context, client *gitlabclient.Client, input TakeO
 		return Output{}, toolutil.WrapErrWithStatusHint("take_ownership_pipeline_schedule", err, http.StatusNotFound,
 			hintVerifyScheduleID)
 	}
-	return toOutput(s), nil
+	return capturedScheduleOutput("take_ownership_pipeline_schedule", s, captured)
 }
 
 // Schedule Variables.

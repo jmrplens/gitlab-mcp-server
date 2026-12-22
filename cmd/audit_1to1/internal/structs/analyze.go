@@ -321,8 +321,7 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 	"deployments.DeployableRunnerOutput": docDeployments,
 
 	// pipelineschedules — nested objects of the schedule response (doc/api/pipeline_schedules.md).
-	"pipelineschedules.OwnerOutput":        docPipelineSched,
-	"pipelineschedules.LastPipelineOutput": docPipelineSched,
+	"pipelineschedules.OwnerOutput": docPipelineSched,
 
 	// mrapprovals — nested user/group reference objects of the approval-rule /
 	// approval-state responses (doc/api/merge_request_approvals.md).
@@ -474,7 +473,7 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	// The three counts API::Entities::User sends on a job's or a bridge's user
 	// to a caller who may read the profile, which gl.User does not model; read
 	// beside it by the jobAPI decode and off the captured answer
-	// (toolutil.JobMeasures).
+	// (toolutil.JobExtra).
 	"jobs.UserObject.followers":   docJobsSingle,
 	"jobs.UserObject.following":   docJobsSingle,
 	"jobs.UserObject.is_followed": docJobsSingle,

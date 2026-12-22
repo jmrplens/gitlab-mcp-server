@@ -1667,3 +1667,81 @@ func TestEvents_EmbeddedAuthor_IsPublishedWhole(t *testing.T) {
 		}},
 	})
 }
+
+// projectNoteEvent is a project's note event whose note carries every key of
+// Entities::Note, the ones gl.ProjectEventNote does not model included.
+const projectNoteEvent = `[{"id":7,"project_id":5,"action_name":"commented on","target_type":"DiffNote",
+ "note":{"id":70,"type":"DiffNote","body":"looks off","author":{"id":1,"username":"dev"},"created_at":"2026-03-01T10:00:00Z",
+  "updated_at":"2026-03-02T10:00:00Z","system":false,"noteable_id":9,"noteable_type":"MergeRequest","project_id":5,
+  "commit_id":"abc123","position":{"base_sha":"b","start_sha":"s","head_sha":"h","position_type":"text","new_path":"a.go","new_line":4},
+  "resolvable":true,"resolved":true,"resolved_at":"2026-03-03T10:00:00Z",
+  "resolved_by":{"id":2,"username":"rev","name":"Reviewer","state":"active","web_url":"https://gitlab.example.com/rev"},
+  "confidential":true,"internal":true,"noteable_iid":3,"imported":true,"imported_from":"github",
+  "commands_changes":{"spend_time":60},"suggestions":[{"id":4,"from_line":4,"to_line":4,"appliable":true,"applied":false,"from_content":"a","to_content":"b"}]}}]`
+
+// TestListProjectEvents_NoteKeys_AreReadFromTheCapture verifies that a
+// project event's note is published whole: the keys gl.ProjectEventNote does
+// not model are read from the captured answer.
+func TestListProjectEvents_NoteKeys_AreReadFromTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v4/projects/42/events" {
+			testutil.RespondJSON(w, http.StatusOK, `{"id":5,"web_url":"https://gitlab.example.com/g/p"}`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, projectNoteEvent)
+	}))
+	out, err := ListProjectEvents(t.Context(), client, ListProjectEventsInput{ProjectID: "42"})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if len(out.Events) != 1 || out.Events[0].Note == nil {
+		t.Fatalf("events = %+v, want one note event", out.Events)
+	}
+	note := out.Events[0].Note
+	checks := []struct {
+		name      string
+		got, want any
+	}{
+		{"type", note.Type, "DiffNote"},
+		{"updated_at", note.UpdatedAt, "2026-03-02T10:00:00Z"},
+		{"project_id", note.ProjectID, int64(5)},
+		{"commit_id", note.CommitID, "abc123"},
+		{"resolvable", note.Resolvable, true},
+		{"resolved", note.Resolved, true},
+		{"resolved_at", note.ResolvedAt, "2026-03-03T10:00:00Z"},
+		{"confidential", note.Confidential, true},
+		{"imported", note.Imported, true},
+		{"imported_from", note.ImportedFrom, "github"},
+		{"suggestions", len(note.Suggestions), 1},
+		{"commands_changes", len(note.CommandsChanges), 1},
+	}
+	for _, c := range checks {
+		t.Run(c.name, func(t *testing.T) {
+			if c.got != c.want {
+				t.Errorf("%s = %v, want %v", c.name, c.got, c.want)
+			}
+		})
+	}
+	if note.Position == nil || note.Position.NewPath != "a.go" || note.Position.NewLine != 4 {
+		t.Errorf("position = %+v, want a.go:4", note.Position)
+	}
+	if note.ResolvedBy == nil || note.ResolvedBy.Username != "rev" || note.ResolvedBy.WebURL != "https://gitlab.example.com/rev" {
+		t.Errorf("resolved_by = %+v, want rev", note.ResolvedBy)
+	}
+}
+
+// TestListProjectEvents_CaptureLengthDiffers_ReturnsError verifies that a
+// capture holding another count of events than client-go decoded is an
+// error rather than notes paired with the wrong event.
+func TestListProjectEvents_CaptureLengthDiffers_ReturnsError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, projectNoteEvent)
+	}))
+	ctx, captured := gitlabclient.WithResponseCapture(t.Context())
+	if _, _, err := client.GL().Events.ListProjectVisibleEvents("42", nil, gl.WithContext(ctx)); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if err := fillProjectEventCapturedKeys(captured, make([]ProjectEventOutput, 2)); err == nil {
+		t.Fatal("fillProjectEventCapturedKeys() error = nil, want the differing count refused")
+	}
+}
