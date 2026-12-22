@@ -93,18 +93,18 @@ type DeleteRuleInput struct {
 // objects and the project-level source rule on their canonical keys.
 type RuleOutput struct {
 	toolutil.HintableOutput
-	ID                   int64                      `json:"id"`
-	Name                 string                     `json:"name"`
-	RuleType             string                     `json:"rule_type"`
-	ReportType           string                     `json:"report_type,omitempty"`
-	Section              string                     `json:"section,omitempty"`
-	ApprovalsRequired    int                        `json:"approvals_required"`
-	ContainsHiddenGroups bool                       `json:"contains_hidden_groups,omitempty"`
-	Overridden           bool                       `json:"overridden,omitempty"`
-	EligibleApprovers    []*BasicUserOutput         `json:"eligible_approvers,omitempty"`
-	Users                []*BasicUserOutput         `json:"users,omitempty"`
-	Groups               []*GroupOutput             `json:"groups,omitempty"`
-	SourceRule           *ProjectApprovalRuleOutput `json:"source_rule,omitempty"`
+	ID                   int64                    `json:"id"`
+	Name                 string                   `json:"name"`
+	RuleType             string                   `json:"rule_type"`
+	ReportType           string                   `json:"report_type,omitempty"`
+	Section              string                   `json:"section,omitempty"`
+	ApprovalsRequired    int                      `json:"approvals_required"`
+	ContainsHiddenGroups bool                     `json:"contains_hidden_groups,omitempty"`
+	Overridden           bool                     `json:"overridden,omitempty"`
+	EligibleApprovers    []*BasicUserOutput       `json:"eligible_approvers,omitempty"`
+	Users                []*BasicUserOutput       `json:"users,omitempty"`
+	Groups               []*GroupOutput           `json:"groups,omitempty"`
+	SourceRule           *SettingSourceRuleOutput `json:"source_rule,omitempty"`
 }
 
 // StateRuleOutput is a rule as the approval-state endpoint renders it: the
@@ -185,7 +185,7 @@ func RuleToOutput(r *gl.MergeRequestApprovalRule) RuleOutput {
 		EligibleApprovers:    basicUserOutputs(r.EligibleApprovers),
 		Users:                basicUserOutputs(r.Users),
 		Groups:               groupOutputs(r.Groups),
-		SourceRule:           projectApprovalRuleOutput(r.SourceRule),
+		SourceRule:           sourceRuleOutput(r.SourceRule),
 	}
 }
 
@@ -206,7 +206,7 @@ func rawRuleToOutput(r *mergeRequestApprovalRuleAPI) RuleOutput {
 		EligibleApprovers:    basicUserOutputs(r.EligibleApprovers),
 		Users:                basicUserOutputs(r.Users),
 		Groups:               groupOutputs(r.Groups),
-		SourceRule:           projectApprovalRuleOutput(r.SourceRule),
+		SourceRule:           sourceRuleOutput(r.SourceRule),
 	}
 }
 

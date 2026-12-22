@@ -2245,7 +2245,7 @@ func TestRawStateRuleToOutput_NilNested(t *testing.T) {
 
 // TestRawStateRuleToOutput_NestedSubsets verifies the state converter projects nested
 // objects through the documented-reference-subset converters (BasicUserOutput,
-// GroupOutput, ProjectApprovalRuleOutput).
+// GroupOutput, SettingSourceRuleOutput).
 func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 	out := rawStateRuleToOutput(&mergeRequestApprovalRuleAPI{
 		ID:                1,
@@ -2253,7 +2253,7 @@ func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 		EligibleApprovers: []*gl.BasicUser{{Name: "Eli"}},
 		Users:             []*gl.BasicUser{{Name: "Usr"}},
 		Groups:            []*gl.Group{{Name: "Grp"}},
-		SourceRule:        &gl.ProjectApprovalRule{ID: 9, Name: "src"},
+		SourceRule:        &gl.ProjectApprovalRule{ID: 9, Name: "src", ApprovalsRequired: 4},
 	})
 	if len(out.ApprovedBy) != 1 || out.ApprovedBy[0].Name != "Ann" {
 		t.Errorf("ApprovedBy = %+v", out.ApprovedBy)
@@ -2267,8 +2267,8 @@ func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 	if len(out.Groups) != 1 || out.Groups[0].Name != "Grp" {
 		t.Errorf("Groups = %+v", out.Groups)
 	}
-	if out.SourceRule == nil || out.SourceRule.ID != 9 || out.SourceRule.Name != "src" {
-		t.Errorf("SourceRule = %+v", out.SourceRule)
+	if out.SourceRule == nil || out.SourceRule.ApprovalsRequired != 4 {
+		t.Errorf("SourceRule = %+v, want the source rule's required approvals", out.SourceRule)
 	}
 }
 

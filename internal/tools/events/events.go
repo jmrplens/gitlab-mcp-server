@@ -97,19 +97,18 @@ type NotePositionOutput struct {
 	LineRange    *LineRangeOutput `json:"line_range,omitempty"`
 }
 
-// NoteOutput mirrors gitlab.Note as embedded on a ContributionEvent.
+// NoteOutput is the note embedded on a ContributionEvent, which
+// lib/api/entities/event.rb renders with ::API::Entities::Note. That entity
+// sends no attachment, title, file_name or expires_at, so gl.Note's fields for
+// them are left out rather than published empty.
 type NoteOutput struct {
 	ID           int64               `json:"id"`
 	Type         string              `json:"type,omitempty"`
 	Body         string              `json:"body,omitempty"`
-	Attachment   string              `json:"attachment,omitempty"`
-	Title        string              `json:"title,omitempty"`
-	FileName     string              `json:"file_name,omitempty"`
 	Author       *NoteAuthorOutput   `json:"author,omitempty"`
 	System       bool                `json:"system"`
 	CreatedAt    string              `json:"created_at,omitempty"`
 	UpdatedAt    string              `json:"updated_at,omitempty"`
-	ExpiresAt    string              `json:"expires_at,omitempty"`
 	CommitID     string              `json:"commit_id,omitempty"`
 	Position     *NotePositionOutput `json:"position,omitempty"`
 	NoteableID   int64               `json:"noteable_id,omitempty"`
@@ -284,9 +283,6 @@ func toNoteOutput(n *gl.Note) *NoteOutput {
 		ID:           n.ID,
 		Type:         string(n.Type),
 		Body:         n.Body,
-		Attachment:   n.Attachment,
-		Title:        n.Title,
-		FileName:     n.FileName,
 		Author:       noteAuthorOutput(n.Author.ID, n.Author.Username, n.Author.Email, n.Author.Name, n.Author.State, n.Author.AvatarURL, n.Author.WebURL),
 		System:       n.System,
 		CommitID:     n.CommitID,
@@ -306,9 +302,6 @@ func toNoteOutput(n *gl.Note) *NoteOutput {
 	}
 	if n.UpdatedAt != nil {
 		out.UpdatedAt = n.UpdatedAt.Format(time.RFC3339)
-	}
-	if n.ExpiresAt != nil {
-		out.ExpiresAt = n.ExpiresAt.Format(time.RFC3339)
 	}
 	if n.ResolvedAt != nil {
 		out.ResolvedAt = n.ResolvedAt.Format(time.RFC3339)
@@ -377,11 +370,12 @@ type ListProjectEventsInput struct {
 
 // Output types.
 
-// ProjectEventNoteOutput mirrors gitlab.ProjectEventNote.
+// ProjectEventNoteOutput is the note embedded on a project event, rendered
+// with ::API::Entities::Note like a contribution event's; gl.ProjectEventNote's
+// attachment is not a key that entity sends, so it is left out.
 type ProjectEventNoteOutput struct {
 	ID           int64             `json:"id"`
 	Body         string            `json:"body,omitempty"`
-	Attachment   string            `json:"attachment,omitempty"`
 	Author       *NoteAuthorOutput `json:"author,omitempty"`
 	CreatedAt    string            `json:"created_at,omitempty"`
 	System       bool              `json:"system"`
@@ -500,14 +494,13 @@ func toProjectEventOutput(e *gl.ProjectEvent) ProjectEventOutput {
 
 // toProjectEventNoteOutput mirrors a non-empty ProjectEventNote.
 func toProjectEventNoteOutput(n gl.ProjectEventNote) *ProjectEventNoteOutput {
-	if n.ID == 0 && n.Body == "" && n.Attachment == "" && n.Author == (gl.ProjectEventNoteAuthor{}) &&
+	if n.ID == 0 && n.Body == "" && n.Author == (gl.ProjectEventNoteAuthor{}) &&
 		n.CreatedAt == nil && !n.System && n.NoteableID == 0 && n.NoteableType == "" && !n.Internal && n.NoteableIID == 0 {
 		return nil
 	}
 	out := &ProjectEventNoteOutput{
 		ID:           n.ID,
 		Body:         n.Body,
-		Attachment:   n.Attachment,
 		Author:       toProjectEventNoteAuthorOutput(n.Author),
 		System:       n.System,
 		NoteableID:   n.NoteableID,

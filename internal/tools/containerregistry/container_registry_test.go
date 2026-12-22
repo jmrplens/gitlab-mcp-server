@@ -579,7 +579,7 @@ func TestConvertRepository_AllFields(t *testing.T) {
 		TagsCount:              5,
 		Size:                   4096,
 		DeleteAPIPath:          "/api/v4/registry/repositories/1",
-		Tags:                   []TagOutput{{Name: "v1.0", Path: "g/p/img:v1.0", Location: "loc:v1.0", TotalSize: 2048}},
+		Tags:                   []TagListItem{{Name: "v1.0", Path: "g/p/img:v1.0", Location: "loc:v1.0"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("convertRepository() =\n%#v\nwant:\n%#v", got, want)
@@ -1851,7 +1851,10 @@ func TestGetRepository_PublishesEveryFieldGitLabSent(t *testing.T) {
 		TagsCount:              3,
 		Size:                   65536,
 		DeleteAPIPath:          "/api/v4/projects/42/registry/repositories/100",
-		Tags:                   []TagOutput{covTagOutput()},
+		Tags: []TagListItem{{
+			Name: "v1.0", Path: "group/project/cov-img:v1.0",
+			Location: "registry.example.com/group/project/cov-img:v1.0",
+		}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GetRepository() =\n%#v\nwant:\n%#v", got, want)

@@ -157,8 +157,6 @@ var nullCaptures = []captureDeclaration{
 	nullCapture("dorametrics.capturedMetric", "value", "GitLab sends null for a data point with no rows, which client-go decodes as 0, the best score a lead time can have",
 		waits.FieldKind{Type: "DORAMetric", Field: "Value", Kind: "float64"}),
 	nullCapture(capturedMergeTrainMeasures, "duration", measureReason, waits.FieldKind{Type: "MergeTrain", Field: "Duration", Kind: "int64"}),
-	nullCapture(capturedMergeTrainMeasures, "pipeline.duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),
-	nullCapture(capturedMergeTrainMeasures, "pipeline.queued_duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture("resourceevents.capturedWeight", "weight", "GitLab sends null for an event that took the weight away, which client-go decodes as a weight of 0",
 		waits.FieldKind{Type: "WeightEvent", Field: "Weight", Kind: "int64"}),
 	nullCapture("toolutil.BoardExtra", "weight", "GitLab sends null for a board with no weight scope, which client-go decodes as a board scoped to weight 0",

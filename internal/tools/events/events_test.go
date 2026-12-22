@@ -927,7 +927,7 @@ func assertContributionNote(t *testing.T, n *NoteOutput) {
 	assertTrue(t, n != nil && n.ID == 10 && n.Type == "DiffNote" && n.Internal, "note core")
 	assertTrue(t, n.Author != nil && n.Author.Email == "u@e", "note author")
 	assertTrue(t, n.ResolvedBy != nil && n.ResolvedBy.ID == 6, "note resolved_by")
-	assertTrue(t, n.CreatedAt != "" && n.UpdatedAt != "" && n.ExpiresAt != "" && n.ResolvedAt != "", "note timestamps")
+	assertTrue(t, n.CreatedAt != "" && n.UpdatedAt != "" && n.ResolvedAt != "", "note timestamps")
 	p := n.Position
 	assertTrue(t, p != nil && p.NewLine == 12 && p.OldPath == "old.go", "note position")
 	assertTrue(t, p.LineRange != nil && p.LineRange.StartRange != nil && p.LineRange.StartRange.LineCode == "lc1", "line range start")
@@ -1338,7 +1338,6 @@ func TestToProjectEventNoteOutput_AnySingleFilledFieldMakesTheNotePresent(t *tes
 	for name, note := range map[string]gl.ProjectEventNote{
 		"id":            {ID: 5},
 		"body":          {Body: "a comment"},
-		"attachment":    {Attachment: "file.txt"},
 		"author":        {Author: gl.ProjectEventNoteAuthor{ID: 7}},
 		"created_at":    {CreatedAt: &created},
 		"system":        {System: true},
@@ -1366,7 +1365,7 @@ func TestEventConverters_LeaveOutTheTimestampsGitLabDidNotSend(t *testing.T) {
 	if note == nil {
 		t.Fatal("toNoteOutput = nil, want the note")
 	}
-	if note.CreatedAt != "" || note.UpdatedAt != "" || note.ExpiresAt != "" || note.ResolvedAt != "" {
+	if note.CreatedAt != "" || note.UpdatedAt != "" || note.ResolvedAt != "" {
 		t.Errorf("note timestamps = %+v, want all empty", note)
 	}
 }

@@ -82,19 +82,19 @@ type RunInput struct {
 // Output represents a single pipeline schedule in MCP responses.
 type Output struct {
 	toolutil.HintableOutput
-	ID           int                 `json:"id"`
-	Description  string              `json:"description"`
-	Ref          string              `json:"ref"`
-	Cron         string              `json:"cron"`
-	CronTimezone string              `json:"cron_timezone"`
-	NextRunAt    string              `json:"next_run_at,omitempty"`
-	Active       bool                `json:"active"`
-	Owner        *OwnerOutput        `json:"owner,omitempty"`
-	LastPipeline *LastPipelineOutput `json:"last_pipeline,omitempty"`
-	Variables    []VariableObject    `json:"variables,omitempty"`
-	Inputs       []InputObject       `json:"inputs,omitempty"`
-	CreatedAt    string              `json:"created_at,omitempty"`
-	UpdatedAt    string              `json:"updated_at,omitempty"`
+	ID           int                   `json:"id"`
+	Description  string                `json:"description"`
+	Ref          string                `json:"ref"`
+	Cron         string                `json:"cron"`
+	CronTimezone string                `json:"cron_timezone"`
+	NextRunAt    string                `json:"next_run_at,omitempty"`
+	Active       bool                  `json:"active"`
+	Owner        *OwnerOutput          `json:"owner,omitempty"`
+	LastPipeline *LastPipelineOutput   `json:"last_pipeline,omitempty"`
+	Variables    []VariableObject      `json:"variables,omitempty"`
+	Inputs       []ScheduleInputOutput `json:"inputs,omitempty"`
+	CreatedAt    string                `json:"created_at,omitempty"`
+	UpdatedAt    string                `json:"updated_at,omitempty"`
 }
 
 // ListOutput represents a paginated list of pipeline schedules.

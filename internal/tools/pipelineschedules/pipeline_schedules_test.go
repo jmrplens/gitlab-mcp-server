@@ -80,9 +80,7 @@ func fullScheduleOutput() Output {
 		},
 		LastPipeline: &LastPipelineOutput{ID: 99, SHA: "a1b2c3d4", Ref: "main", Status: "success"},
 		Variables:    []VariableObject{{Key: "DEPLOY_ENV", Value: "prod", VariableType: "env_var"}},
-		// destroy is a request-only param: the schedule entity's inputs carry
-		// name and value, so no answer ever fills it.
-		Inputs: []InputObject{{Name: "version", Value: "1.2.3"}},
+		Inputs:       []ScheduleInputOutput{{Name: "version", Value: "1.2.3"}},
 	}
 }
 
@@ -319,11 +317,9 @@ func TestPipelineScheduleGet_RawVariableAbsent_VersionTolerance(t *testing.T) {
 // all of its sub-object and timestamp branches: owner, last_pipeline, variables,
 // inputs, next_run_at, created_at, and updated_at.
 //
-// The input's destroy pointer is held here and nowhere else: gl.PipelineInput
-// carries it, so inputObjects passes it through, while the documented response
-// has no per-input destroy. Every whole-object fixture in this file answers
-// without one, so with no assertion here the pass-through could be dropped and
-// the package would stay green.
+// The input carries a destroy pointer on purpose: gl.PipelineInput has one,
+// and API::Entities::Ci::Input never sends it, so the converter must leave it
+// out of the response even when the SDK value holds one.
 func TestToOutput_SDKConverter_FullSchedule(t *testing.T) {
 	now := time.Date(2026, 3, 8, 1, 0, 0, 0, time.UTC)
 	destroy := true
@@ -365,10 +361,8 @@ func TestToOutput_SDKConverter_FullSchedule(t *testing.T) {
 		t.Errorf("inputs = %+v, want one version input (nil skipped)", out.Inputs)
 	case out.Inputs[0].Name != "version" || out.Inputs[0].Value != "1.2.3":
 		t.Errorf("input name/value = %q/%v, want %q/%q", out.Inputs[0].Name, out.Inputs[0].Value, "version", "1.2.3")
-	case out.Inputs[0].Destroy == nil:
-		t.Error("input destroy = nil, want the SDK's own pointer carried through")
-	case !*out.Inputs[0].Destroy:
-		t.Error("input destroy = false, want true")
+	case out.Inputs[0] != (ScheduleInputOutput{Name: "version", Value: "1.2.3"}):
+		t.Errorf("input = %+v, want the name and value alone", out.Inputs[0])
 	}
 	if out.NextRunAt == "" || out.CreatedAt == "" || out.UpdatedAt == "" {
 		t.Errorf("timestamps not formatted: %+v", out)
@@ -2098,7 +2092,7 @@ func TestFormatOutputMarkdown_AllFields(t *testing.T) {
 		Owner:        &OwnerOutput{Username: "admin", WebURL: "https://gitlab.example.com/admin"},
 		LastPipeline: &LastPipelineOutput{ID: 99, Status: "success"},
 		Variables:    []VariableObject{{Key: "DEPLOY_TOKEN", Value: "s3cret", VariableType: "env_var"}, {Key: "CONFIG", Value: "x", VariableType: "file"}},
-		Inputs:       []InputObject{{Name: "environment", Value: "staging"}},
+		Inputs:       []ScheduleInputOutput{{Name: "environment", Value: "staging"}},
 		NextRunAt:    "2026-03-08T01:00:00Z",
 		CreatedAt:    "2026-01-01T00:00:00Z",
 		UpdatedAt:    "2026-03-07T12:00:00Z",

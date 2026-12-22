@@ -1056,8 +1056,6 @@ var witnessDeclared = map[string]string{
 	"invites.invitationResponse.expires_at":                                   "kept-for-value 1",
 	"dorametrics.capturedMetric.value":                                        "kept-for-null 1",
 	"mergetrains.trainMeasures.duration":                                      "kept-for-null 1",
-	"mergetrains.trainMeasures.pipeline.duration":                             "kept-for-null 1",
-	"mergetrains.trainMeasures.pipeline.queued_duration":                      "kept-for-null 1",
 	"resourceevents.capturedWeight.weight":                                    "kept-for-null 1",
 	"toolutil.BoardExtra.weight":                                              "kept-for-null 1",
 	"toolutil.GroupBoardExtra.weight":                                         "kept-for-null 1",

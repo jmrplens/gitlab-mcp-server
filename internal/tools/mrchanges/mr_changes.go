@@ -156,18 +156,14 @@ type DiffVersionGetInput struct {
 	Unidiff   bool                 `json:"unidiff,omitempty" jsonschema:"Return diffs in unified diff format (default: false)"`
 }
 
-// CommitStatsOutput mirrors gl.CommitStats: line additions/deletions for a commit.
-type CommitStatsOutput struct {
-	Additions int64 `json:"additions"`
-	Deletions int64 `json:"deletions"`
-	Total     int64 `json:"total"`
-}
-
-// DiffVersionCommitOutput is a full local mirror of gl.Commit (C-IMPORTS):
-// every field returned by the GitLab commit payload inside a diff version is
-// surfaced here. extended_trailers maps each trailer to the list of its
-// values, which is how Gitlab::Git::Commit#parse_commit_trailers builds it and
-// how lib/api/entities/commit.rb documents it.
+// DiffVersionCommitOutput is a commit of a diff version, which
+// lib/api/entities/merge_request_diff_full.rb renders with
+// ::API::Entities::Commit: every key that entity sends is surfaced here, and
+// gl.Commit's stats, status and project_id, which only
+// Entities::CommitDetail renders, are left out rather than published empty.
+// extended_trailers maps each trailer to the list of its values, which is how
+// Gitlab::Git::Commit#parse_commit_trailers builds it and how
+// lib/api/entities/commit.rb documents it.
 type DiffVersionCommitOutput struct {
 	ID               string              `json:"id"`
 	ShortID          string              `json:"short_id"`
@@ -181,9 +177,6 @@ type DiffVersionCommitOutput struct {
 	CreatedAt        string              `json:"created_at,omitempty"`
 	Message          string              `json:"message,omitempty"`
 	ParentIDs        []string            `json:"parent_ids,omitempty"`
-	Stats            *CommitStatsOutput  `json:"stats,omitempty"`
-	Status           string              `json:"status,omitempty"`
-	ProjectID        int64               `json:"project_id,omitempty"`
 	Trailers         map[string]string   `json:"trailers,omitempty"`
 	ExtendedTrailers map[string][]string `json:"extended_trailers,omitempty"`
 	WebURL           string              `json:"web_url,omitempty"`
@@ -203,7 +196,6 @@ func diffVersionCommits(rows []*gl.Commit) []DiffVersionCommitOutput {
 			CommitterEmail:   c.CommitterEmail,
 			Message:          c.Message,
 			ParentIDs:        c.ParentIDs,
-			ProjectID:        c.ProjectID,
 			Trailers:         c.Trailers,
 			ExtendedTrailers: c.ExtendedTrailers,
 			WebURL:           c.WebURL,
@@ -216,16 +208,6 @@ func diffVersionCommits(rows []*gl.Commit) []DiffVersionCommitOutput {
 		}
 		if c.CreatedAt != nil {
 			co.CreatedAt = c.CreatedAt.Format(time.RFC3339)
-		}
-		if c.Status != nil {
-			co.Status = string(*c.Status)
-		}
-		if c.Stats != nil {
-			co.Stats = &CommitStatsOutput{
-				Additions: c.Stats.Additions,
-				Deletions: c.Stats.Deletions,
-				Total:     c.Stats.Total,
-			}
 		}
 		out = append(out, co)
 	}

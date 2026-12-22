@@ -34633,9 +34633,6 @@
             "iid": {
               "type": "integer"
             },
-            "name": {
-              "type": "string"
-            },
             "project_id": {
               "type": "integer"
             },
@@ -34721,7 +34718,6 @@
             "status",
             "source",
             "ref",
-            "name",
             "sha",
             "before_sha",
             "tag",
@@ -34991,9 +34987,6 @@
             "iid": {
               "type": "integer"
             },
-            "name": {
-              "type": "string"
-            },
             "project_id": {
               "type": "integer"
             },
@@ -35024,7 +35017,6 @@
             "source",
             "ref",
             "sha",
-            "name",
             "web_url"
           ],
           "type": [

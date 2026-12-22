@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -37,15 +36,14 @@ type ProjectStatusCheckOutput struct {
 }
 
 // ProtectedBranchOutput represents a protected branch entry associated with a
-// project external status check. It mirrors every field of the client-go
-// gl.StatusCheckProtectedBranch type (C-IMPORTS, 1:1 audit).
+// project external status check, which ee/lib/api/entities/external_status_check.rb
+// renders with ::API::Entities::ProtectedBranch. That entity sends no
+// project_id, created_at or updated_at, so gl.StatusCheckProtectedBranch's
+// fields for them are left out rather than published empty.
 type ProtectedBranchOutput struct {
-	ID                        int64      `json:"id"`
-	ProjectID                 int64      `json:"project_id"`
-	Name                      string     `json:"name"`
-	CreatedAt                 *time.Time `json:"created_at,omitempty"`
-	UpdatedAt                 *time.Time `json:"updated_at,omitempty"`
-	CodeOwnerApprovalRequired bool       `json:"code_owner_approval_required"`
+	ID                        int64  `json:"id"`
+	Name                      string `json:"name"`
+	CodeOwnerApprovalRequired bool   `json:"code_owner_approval_required"`
 }
 
 // ListMergeStatusCheckOutput is the paginated result of listing merge request external status checks.
@@ -82,10 +80,7 @@ func toProjectStatusCheckOutput(c *gl.ProjectStatusCheck) ProjectStatusCheckOutp
 	for _, pb := range c.ProtectedBranches {
 		out.ProtectedBranches = append(out.ProtectedBranches, ProtectedBranchOutput{
 			ID:                        pb.ID,
-			ProjectID:                 pb.ProjectID,
 			Name:                      pb.Name,
-			CreatedAt:                 pb.CreatedAt,
-			UpdatedAt:                 pb.UpdatedAt,
 			CodeOwnerApprovalRequired: pb.CodeOwnerApprovalRequired,
 		})
 	}

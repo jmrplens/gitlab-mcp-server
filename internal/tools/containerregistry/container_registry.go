@@ -32,9 +32,13 @@ type RepositoryOutput struct {
 	TagsCount              int64                      `json:"tags_count"`
 	// Size is sent when the caller asked for it, and DeleteAPIPath to a caller
 	// allowed to administer the images in this repository.
-	Size          int64       `json:"size,omitempty"`
-	DeleteAPIPath string      `json:"delete_api_path,omitempty"`
-	Tags          []TagOutput `json:"tags,omitempty"`
+	Size          int64  `json:"size,omitempty"`
+	DeleteAPIPath string `json:"delete_api_path,omitempty"`
+	// Tags carries the three keys lib/api/entities/container_registry.rb
+	// renders for each tag a repository embeds (`expose :tags, using: Tag`),
+	// the row the tag list publishes, since only the tag detail route
+	// presents TagDetails.
+	Tags []TagListItem `json:"tags,omitempty"`
 }
 
 // RepositoryListOutput represents a paginated list of registry repositories.
@@ -97,7 +101,10 @@ func convertRepository(r *gl.RegistryRepository) RepositoryOutput {
 		o.Status = *r.Status
 	}
 	for _, t := range r.Tags {
-		o.Tags = append(o.Tags, convertTag(t))
+		if t == nil {
+			continue
+		}
+		o.Tags = append(o.Tags, TagListItem{Name: t.Name, Path: t.Path, Location: t.Location})
 	}
 	return o
 }

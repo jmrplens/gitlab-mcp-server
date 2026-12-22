@@ -91,8 +91,9 @@ func variableObjects(vars []*gitlab.PipelineVariable) []VariableObject {
 	return out
 }
 
-// InputObject mirrors gl.PipelineInput, the pipeline inputs embedded on a
-// pipeline schedule payload and accepted on create/edit. Its value is secret
+// InputObject mirrors gl.PipelineInput, the pipeline inputs a schedule is
+// created or edited with; the response carries them as
+// [ScheduleInputOutput]. Its value is secret
 // when its name reads as a credential's, as the same input is when a pipeline
 // is created or triggered with it.
 type InputObject struct {
@@ -101,18 +102,29 @@ type InputObject struct {
 	Destroy *bool  `json:"destroy,omitempty" jsonschema:"Set true to delete this input from the schedule (only honored on update)"`
 }
 
+// ScheduleInputOutput is a pipeline input as a schedule's response carries
+// it: lib/api/entities/ci/pipeline_schedule.rb renders its inputs with
+// API::Entities::Ci::Input, which sends a name and a value and nothing else.
+// The destroy flag of [InputObject] is a request field GitLab reads on edit
+// and never answers with, so the response type leaves it out. The value is
+// secret on the same terms as the input's.
+type ScheduleInputOutput struct {
+	Name  string `json:"name"`
+	Value any    `json:"value,omitempty" secret:"by_name"`
+}
+
 // inputObjects converts a slice of gl.PipelineInput, skipping nil elements and
 // returning nil for an empty or all-nil slice.
-func inputObjects(inputs []*gitlab.PipelineInput) []InputObject {
+func inputObjects(inputs []*gitlab.PipelineInput) []ScheduleInputOutput {
 	if len(inputs) == 0 {
 		return nil
 	}
-	out := make([]InputObject, 0, len(inputs))
+	out := make([]ScheduleInputOutput, 0, len(inputs))
 	for _, in := range inputs {
 		if in == nil {
 			continue
 		}
-		out = append(out, InputObject{Name: in.Name, Value: in.Value, Destroy: in.Destroy})
+		out = append(out, ScheduleInputOutput{Name: in.Name, Value: in.Value})
 	}
 	return out
 }

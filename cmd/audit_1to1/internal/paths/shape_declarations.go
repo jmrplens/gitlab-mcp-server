@@ -75,6 +75,14 @@ const (
 	// never sends the key, and the input that no longer offers a way to ask
 	// for it; a package whose input still offered one would be a finding.
 	categorySharedTypeFilledElsewhere = "shared-type-field-only-another-package-fills"
+	// categoryGraphQLFilled is a field of a type a package fills from GitLab's
+	// GraphQL API on most of its actions and from one REST route on another, so
+	// the REST route's entity carries no key of that name while the GraphQL
+	// field the package reads does. The field is tagged omitempty and the REST
+	// converter leaves it unset, so it is absent from every answer the REST
+	// route produces rather than published empty. The evidence is the GraphQL
+	// converter that fills it and the REST converter that does not.
+	categoryGraphQLFilled = "type-shared-with-a-graphql-route-of-the-package-that-fills-it"
 )
 
 // reasonUserAdminAddresses answers the two sign-in addresses on the user type.
@@ -209,7 +217,65 @@ var declaredShapeFields = []shapeDeclaration{
 	// The two project-only keys of the label type the group labels share.
 	{Package: toolsDir + "/grouplabels", Type: "Output", Field: "priority", Category: categorySharedTypeFilledElsewhere, Reason: reasonGroupLabelProjectKeys},
 	{Package: toolsDir + "/grouplabels", Type: "Output", Field: "is_project_label", Category: categorySharedTypeFilledElsewhere, Reason: reasonGroupLabelProjectKeys},
+
+	// A job's project, which GitLab renders with a block rather than an entity.
+	{Package: toolsDir + "/jobs", Type: "ProjectObject", Under: "project", Field: "ci_job_token_scope_enabled", Category: categoryRecordSilent, Reason: reasonJobProjectBlock},
+
+	// The two keys a thread note carries on the answer to a commands-only write.
+	{Package: toolsDir + "/commitdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
+	{Package: toolsDir + "/commitdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
+	{Package: toolsDir + "/issuediscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
+	{Package: toolsDir + "/issuediscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
+	{Package: toolsDir + "/mrdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
+	{Package: toolsDir + "/mrdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
+	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
+	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
+
+	// The keys of an epic note that only the work item GraphQL API fills.
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "gid", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "resource_event", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "external_author", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "last_edited_at", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "last_edited_by", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "url", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
+	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "quick_actions_status", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
 }
+
+// reasonJobProjectBlock answers the one key of a job's project.
+const reasonJobProjectBlock = "lib/api/entities/ci/job_basic.rb renders the project with a block, " +
+	"`expose :project do expose :ci_job_token_scope_enabled ... end`, which sends that one key from " +
+	"job.project.ci_outbound_job_token_scope_enabled?. A block names no entity, so the record describes the " +
+	"project key with no properties and the key the block sends reads as one no response carries."
+
+// threadNoteType is the thread note type the four discussion packages share.
+const threadNoteType = "toolutil.DiscussionThreadNoteOutput"
+
+// reasonNoteCommandsStatus answers the quick action status on a thread note.
+const reasonNoteCommandsStatus = "lib/api/helpers/notes_helpers.rb process_note_creation_result answers a reply " +
+	"or an edit whose body held only quick actions with 202 and API::Entities::NoteCommands, which sends " +
+	"commands_changes and summary and no note. toolutil.CapturedNoteWrite and CapturedNoteEdit " +
+	"(internal/toolutil/note_capture.go) read that answer and build quick_actions_status from summary, so " +
+	"the key is this server's name for what GitLab sent; it is omitted on every answer that is a note."
+
+// reasonNoteCommandsDeleted answers the deleted note id on a thread note.
+const reasonNoteCommandsDeleted = "GitLab deletes the note an edit was given when the new body holds only " +
+	"quick actions, and answers with API::Entities::NoteCommands, which carries no id. " +
+	"toolutil.CapturedNoteEdit (internal/toolutil/note_capture.go) publishes the id of the note the caller " +
+	"edited as deleted_note_id beside quick_actions_status, so the value is the caller's own, and the key " +
+	"is omitted on every other answer."
+
+// epicDiscussionsPkg is the package of the epic thread outputs.
+const epicDiscussionsPkg = toolsDir + "/epicdiscussions"
+
+// reasonEpicNoteGraphQL answers the epic note keys the REST route never fills.
+const reasonEpicNoteGraphQL = "epicdiscussions.NoteOutput is the note every action of the package answers " +
+	"with. All of them read the work item GraphQL API (nodeToNoteOutput and mutationToNoteOutput in " +
+	"epic_discussions.go fill these keys from the Note type's id, as gid and as the resource_event " +
+	"toolutil.NoteIDFromGID reads off it, from externalAuthor, lastEditedAt, lastEditedBy and url, and from a " +
+	"mutation's quick actions status) except the thread " +
+	"resolution, which only PUT /groups/:id/epics/:epic_id/discussions/:discussion_id offers. Its notes are " +
+	"rendered with API::Entities::Note, which has no such keys, and noteOutputFromREST in resolve.go leaves " +
+	"them unset, so they are omitted from that answer rather than published empty."
 
 // mrApprovalsPkg is the package of the approvals outputs, spelled once
 // because the sent table declares two of its types.

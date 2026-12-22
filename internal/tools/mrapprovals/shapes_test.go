@@ -238,105 +238,20 @@ func TestGroupOutputs_EmptyAndNilElements(t *testing.T) {
 	}
 }
 
-// TestProtectedBranchOutputs_EmptyAndNilElements verifies protectedBranchOutputs
-// returns nil for an empty slice, skips nil elements, and maps each field.
-func TestProtectedBranchOutputs_EmptyAndNilElements(t *testing.T) {
-	if got := protectedBranchOutputs(nil); got != nil {
-		t.Errorf("protectedBranchOutputs(nil) = %v, want nil", got)
-	}
-	out := protectedBranchOutputs([]*gl.ProtectedBranch{
-		nil,
-		{ID: 4, Name: "main", AllowForcePush: true, CodeOwnerApprovalRequired: true},
-	})
-	if len(out) != 1 || out[0].ID != 4 || out[0].Name != "main" ||
-		!out[0].AllowForcePush || !out[0].CodeOwnerApprovalRequired {
-		t.Fatalf("protectedBranchOutputs = %+v", out)
-	}
-}
-
-// TestProtectedBranchOutputs_EachFlagOnItsOwn verifies the two booleans of a
-// protected branch are read from the SDK field of the same name, for the
-// reason [TestGroupOutput_EachFlagOnItsOwn] gives: a fixture setting both
-// cannot tell a swap from the truth.
-func TestProtectedBranchOutputs_EachFlagOnItsOwn(t *testing.T) {
-	cases := []struct {
-		name string
-		in   gl.ProtectedBranch
-		want ProtectedBranchOutput
-	}{
-		{"neither", gl.ProtectedBranch{ID: 2, Name: "main"}, ProtectedBranchOutput{ID: 2, Name: "main"}},
-		{
-			"force push only",
-			gl.ProtectedBranch{ID: 2, Name: "main", AllowForcePush: true},
-			ProtectedBranchOutput{ID: 2, Name: "main", AllowForcePush: true},
-		},
-		{
-			"code owner approval only",
-			gl.ProtectedBranch{ID: 2, Name: "main", CodeOwnerApprovalRequired: true},
-			ProtectedBranchOutput{ID: 2, Name: "main", CodeOwnerApprovalRequired: true},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := protectedBranchOutputs([]*gl.ProtectedBranch{&tc.in})
-			if len(got) != 1 || *got[0] != tc.want {
-				t.Errorf("protectedBranchOutputs(%+v) = %+v, want [%+v]", tc.in, got, tc.want)
-			}
-		})
-	}
-}
-
-// TestProjectApprovalRuleOutput_NilAndFull verifies projectApprovalRuleOutput
-// maps every field including nested users, groups, and protected branches, and
-// returns nil for a nil input.
-//
-// The two approver lists carry different names on purpose. They used to carry
-// the same one, which made the eligible list and the user list
-// indistinguishable: exchanging the two assignments is straight-line code, so
-// neither the mutation nor the condition gate could report it, and counting
-// one entry in each passed either way.
-func TestProjectApprovalRuleOutput_NilAndFull(t *testing.T) {
-	if got := projectApprovalRuleOutput(nil); got != nil {
-		t.Errorf("projectApprovalRuleOutput(nil) = %v, want nil", got)
-	}
-	out := projectApprovalRuleOutput(&gl.ProjectApprovalRule{
-		ID: 11, Name: "Project Rule", RuleType: "regular", ReportType: "code_coverage",
-		EligibleApprovers:             []*gl.BasicUser{{Name: "Eligible Ann"}},
-		ApprovalsRequired:             3,
-		Users:                         []*gl.BasicUser{{Name: "Named Ulf"}},
-		Groups:                        []*gl.Group{{Name: "Owners"}},
-		ContainsHiddenGroups:          true,
-		ProtectedBranches:             []*gl.ProtectedBranch{{Name: "main"}},
-		AppliesToAllProtectedBranches: true,
-	})
-	if out == nil || out.ID != 11 || out.Name != "Project Rule" || out.RuleType != "regular" ||
-		out.ReportType != "code_coverage" || out.ApprovalsRequired != 3 || !out.ContainsHiddenGroups ||
-		!out.AppliesToAllProtectedBranches {
-		t.Fatalf("projectApprovalRuleOutput scalars = %+v", out)
-	}
-	if len(out.EligibleApprovers) != 1 || out.EligibleApprovers[0].Name != "Eligible Ann" {
-		t.Errorf("EligibleApprovers = %+v, want the one eligible approver", out.EligibleApprovers)
-	}
-	if len(out.Users) != 1 || out.Users[0].Name != "Named Ulf" {
-		t.Errorf("Users = %+v, want the one named user", out.Users)
-	}
-	if len(out.Groups) != 1 || len(out.ProtectedBranches) != 1 {
-		t.Fatalf("projectApprovalRuleOutput nested counts = %+v", out)
-	}
-}
-
-// TestRuleToOutput_WithSourceRule verifies RuleToOutput surfaces the nested
-// project-level source rule on the source_rule key.
+// TestRuleToOutput_WithSourceRule verifies RuleToOutput surfaces the source
+// rule as the one key API::Entities::MergeRequestApprovalRule::SourceRule
+// renders, and none of the project rule's other fields: GitLab sends only
+// approvals_required under source_rule, so the rest would publish empty.
 func TestRuleToOutput_WithSourceRule(t *testing.T) {
 	out := RuleToOutput(&gl.MergeRequestApprovalRule{
 		ID:   1,
 		Name: "Rule",
 		SourceRule: &gl.ProjectApprovalRule{
-			ID: 99, Name: "Source", ApprovalsRequired: 1,
+			ID: 99, Name: "Source", ApprovalsRequired: 3,
 		},
 	})
-	if out.SourceRule == nil || out.SourceRule.ID != 99 || out.SourceRule.Name != "Source" {
-		t.Fatalf("RuleToOutput SourceRule = %+v", out.SourceRule)
+	if out.SourceRule == nil || *out.SourceRule != (SettingSourceRuleOutput{ApprovalsRequired: 3}) {
+		t.Fatalf("RuleToOutput SourceRule = %+v, want approvals_required 3 alone", out.SourceRule)
 	}
 }
 

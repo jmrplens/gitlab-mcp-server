@@ -16,29 +16,19 @@ import (
 //
 // This file covers:
 //   - CommitOutput (gl.Commit), surfaced on Output.commit;
-//   - CommitStatsOutput (gl.CommitStats) and LastPipelineOutput (gl.PipelineInfo)
-//     embedded in a commit payload;
 //   - BranchAccessDescriptionOutput (gl.BranchAccessDescription), surfaced on
 //     ProtectedOutput.{push,merge,unprotect}_access_levels;
 //   - BranchPermissionInput (gl.BranchPermissionOptions), the nested
 //     allowed_to_{push,merge,unprotect} permission input.
 
-// CommitStatsOutput mirrors gl.CommitStats: line additions/deletions/total for
-// a commit.
-type CommitStatsOutput struct {
-	Additions int64 `json:"additions"`
-	Deletions int64 `json:"deletions"`
-	Total     int64 `json:"total"`
-}
-
-// LastPipelineOutput mirrors gl.PipelineInfo, the pipeline summary embedded in a
-// commit payload as last_pipeline. Canonical shape shared via toolutil.
-type LastPipelineOutput = toolutil.LastPipelineOutput
-
-// CommitOutput mirrors gl.Commit, the full commit object embedded on a branch
-// payload as commit. extended_trailers maps each trailer to the list of its
-// values, which is how Gitlab::Git::Commit#parse_commit_trailers builds it and
-// how lib/api/entities/commit.rb documents it.
+// CommitOutput is the commit embedded on a branch payload as commit, which
+// lib/api/entities/branch.rb renders with ::API::Entities::Commit. That entity
+// carries no status, project_id, last_pipeline or stats (those are
+// Entities::CommitDetail's, which no branch route presents), so gl.Commit's
+// fields for them are left out rather than published empty.
+// extended_trailers maps each trailer to the list of its values, which is how
+// Gitlab::Git::Commit#parse_commit_trailers builds it and how
+// lib/api/entities/commit.rb documents it.
 type CommitOutput struct {
 	ID               string              `json:"id"`
 	ShortID          string              `json:"short_id"`
@@ -53,12 +43,8 @@ type CommitOutput struct {
 	CreatedAt        string              `json:"created_at,omitempty"`
 	WebURL           string              `json:"web_url"`
 	ParentIDs        []string            `json:"parent_ids,omitempty"`
-	Status           string              `json:"status,omitempty"`
-	ProjectID        int64               `json:"project_id,omitempty"`
 	Trailers         map[string]string   `json:"trailers,omitempty"`
 	ExtendedTrailers map[string][]string `json:"extended_trailers,omitempty"`
-	LastPipeline     *LastPipelineOutput `json:"last_pipeline,omitempty"`
-	Stats            *CommitStatsOutput  `json:"stats,omitempty"`
 }
 
 // commitToOutput maps gl.Commit to *CommitOutput, or nil when the branch has no
@@ -74,7 +60,7 @@ func commitToOutput(c *gl.Commit) *CommitOutput {
 	if c == nil {
 		return nil
 	}
-	out := &CommitOutput{
+	return &CommitOutput{
 		ID:               c.ID,
 		ShortID:          c.ShortID,
 		Title:            c.Title,
@@ -88,22 +74,9 @@ func commitToOutput(c *gl.Commit) *CommitOutput {
 		CreatedAt:        toolutil.RFC3339Ptr(c.CreatedAt),
 		WebURL:           c.WebURL,
 		ParentIDs:        c.ParentIDs,
-		ProjectID:        c.ProjectID,
 		Trailers:         c.Trailers,
 		ExtendedTrailers: c.ExtendedTrailers,
-		LastPipeline:     pipelineInfoToOutput(c.LastPipeline),
 	}
-	if c.Status != nil {
-		out.Status = string(*c.Status)
-	}
-	if c.Stats != nil {
-		out.Stats = &CommitStatsOutput{
-			Additions: c.Stats.Additions,
-			Deletions: c.Stats.Deletions,
-			Total:     c.Stats.Total,
-		}
-	}
-	return out
 }
 
 // BranchAccessDescriptionOutput mirrors gl.BranchAccessDescription, an entry in
@@ -190,10 +163,4 @@ func branchPermissionOptions(in []BranchPermissionInput) *[]*gl.BranchPermission
 		out = append(out, opt)
 	}
 	return &out
-}
-
-// pipelineInfoToOutput maps gl.PipelineInfo to *LastPipelineOutput, or nil when
-// the commit has no associated pipeline.
-func pipelineInfoToOutput(p *gl.PipelineInfo) *LastPipelineOutput {
-	return toolutil.NewLastPipelineOutput(p)
 }

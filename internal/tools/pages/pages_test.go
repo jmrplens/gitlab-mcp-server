@@ -365,7 +365,6 @@ func TestGetDomain_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 			"certificate":{
 				"subject":"CN=shop.example.com",
 				"expired":false,
-				"expiration":"2026-04-05T06:07:08Z",
 				"certificate":"-----BEGIN CERTIFICATE-----\nlive\n-----END CERTIFICATE-----",
 				"certificate_text":"Certificate:\n    Serial Number: 1"
 			}
@@ -388,7 +387,6 @@ func TestGetDomain_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 		Certificate: CertificateOutput{
 			Subject:         "CN=shop.example.com",
 			Expired:         false,
-			Expiration:      "2026-04-05T06:07:08Z",
 			Certificate:     "-----BEGIN CERTIFICATE-----\nlive\n-----END CERTIFICATE-----",
 			CertificateText: "Certificate:\n    Serial Number: 1",
 		},
@@ -1300,9 +1298,6 @@ func TestConverters_EdgeCases(t *testing.T) {
 	})
 	if out.EnabledUntil == "" {
 		t.Fatal("expected EnabledUntil to be formatted")
-	}
-	if out.Certificate.Expiration == "" {
-		t.Fatal("expected certificate expiration to be formatted")
 	}
 	if out.CertificateExpiration == nil || !out.CertificateExpiration.Expired {
 		t.Fatal("expected the certificate_expiration object read beside the decode")

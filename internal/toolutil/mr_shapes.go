@@ -271,8 +271,10 @@ func NewTaskCompletionStatusOutput(t *gl.TasksCompletionStatus) *TaskCompletionS
 }
 
 // PipelineInfoOutput mirrors gl.PipelineInfo (the compact pipeline
-// summary surfaced on a merge request's head_pipeline / pipeline
-// fields).
+// summary surfaced on a merge request's pipeline field), the keys
+// API::Entities::Ci::PipelineBasic renders. gl.PipelineInfo's name is left
+// out: only API::Entities::Ci::PipelineBasicWithMetadata sends it, and a
+// merge request's pipeline is not rendered with that entity.
 type PipelineInfoOutput struct {
 	ID        int64  `json:"id"`
 	IID       int64  `json:"iid"`
@@ -281,7 +283,6 @@ type PipelineInfoOutput struct {
 	Source    string `json:"source"`
 	Ref       string `json:"ref"`
 	SHA       string `json:"sha"`
-	Name      string `json:"name"`
 	WebURL    string `json:"web_url"`
 	UpdatedAt string `json:"updated_at,omitempty"`
 	CreatedAt string `json:"created_at,omitempty"`
@@ -301,7 +302,6 @@ func NewPipelineInfoOutput(p *gl.PipelineInfo) *PipelineInfoOutput {
 		Source:    p.Source,
 		Ref:       p.Ref,
 		SHA:       p.SHA,
-		Name:      p.Name,
 		WebURL:    p.WebURL,
 		UpdatedAt: FormatTimePtr(p.UpdatedAt),
 		CreatedAt: FormatTimePtr(p.CreatedAt),

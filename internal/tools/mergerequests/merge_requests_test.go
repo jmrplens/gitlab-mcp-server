@@ -1035,8 +1035,8 @@ func TestMRCreate_EnrichedFields(t *testing.T) {
 	}
 }
 
-// TestMRGet_SuccessPipelineFields verifies that Get maps pipeline fields
-// (PipelineID, PipelineWebURL, PipelineName) from the API response.
+// TestMRGet_SuccessPipelineFields verifies that Get maps the pipeline's id
+// and web_url from the API response.
 func TestMRGet_SuccessPipelineFields(t *testing.T) {
 	mrWithPipeline := `{
 		"id":400,"iid":4,
@@ -1045,7 +1045,7 @@ func TestMRGet_SuccessPipelineFields(t *testing.T) {
 		"source_branch":"feature/pipe","target_branch":"main",
 		"web_url":"https://gitlab.example.com/project/merge_requests/4",
 		"detailed_merge_status":"can_be_merged",
-		"pipeline":{"id":100,"web_url":"https://gitlab.example.com/pipelines/100","name":"my-pipeline"}
+		"pipeline":{"id":100,"web_url":"https://gitlab.example.com/pipelines/100"}
 	}`
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/projects/42/merge_requests/4" {
@@ -1067,9 +1067,6 @@ func TestMRGet_SuccessPipelineFields(t *testing.T) {
 	}
 	if out.Pipeline.WebURL != "https://gitlab.example.com/pipelines/100" {
 		t.Errorf("out.Pipeline.WebURL = %q, want %q", out.Pipeline.WebURL, "https://gitlab.example.com/pipelines/100")
-	}
-	if out.Pipeline.Name != "my-pipeline" {
-		t.Errorf("out.Pipeline.Name = %q, want %q", out.Pipeline.Name, "my-pipeline")
 	}
 }
 

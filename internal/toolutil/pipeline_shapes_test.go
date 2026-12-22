@@ -195,13 +195,14 @@ func TestNewPipelineOutput_Durations_AreTheMeasuresNotTheSDKs(t *testing.T) {
 // TestPipelineOutputJSONTags pins the on-wire JSON keys. Any change to the
 // tag set is a breaking change for MCP consumers. PipelineOutput uses
 // `omitempty` only on pointer / time fields; scalar fields (id, iid, status,
-// source, ref, name, sha, before_sha, coverage, tag, archived, yaml_errors,
+// source, ref, sha, before_sha, coverage, tag, archived, yaml_errors,
 // web_url) are always serialized. Pointer fields (User, DetailedStatus, Duration,
-// QueuedDuration) and string-form timestamps use omitempty.
+// QueuedDuration) and string-form timestamps use omitempty, and no name is
+// published, since API::Entities::Ci::Pipeline does not send one.
 func TestPipelineOutputJSONTags(t *testing.T) {
 	raw, err := json.Marshal(&PipelineOutput{
 		ID: 1, IID: 1, ProjectID: 1, Status: "success",
-		Source: "push", Ref: "main", Name: "Build", SHA: "x", BeforeSHA: "y",
+		Source: "push", Ref: "main", SHA: "x", BeforeSHA: "y",
 		WebURL: "w",
 	})
 	if err != nil {
@@ -210,7 +211,7 @@ func TestPipelineOutputJSONTags(t *testing.T) {
 	for _, key := range []string{
 		`"id":1`, `"iid":1`, `"project_id":1`, `"status":"success"`,
 		`"source":"push"`, `"ref":"main"`, `"web_url":"w"`,
-		`"name":"Build"`, `"sha":"x"`, `"before_sha":"y"`,
+		`"sha":"x"`, `"before_sha":"y"`,
 		`"tag":false`, `"archived":false`,
 		`"coverage":""`, `"yaml_errors":""`,
 	} {
@@ -223,7 +224,7 @@ func TestPipelineOutputJSONTags(t *testing.T) {
 	// Pointer + time fields use omitempty and must NOT appear when empty. The
 	// two durations are pointers since GitLab measures a pipeline that never
 	// ran as null rather than as zero seconds.
-	for _, key := range []string{`"user"`, `"updated_at"`, `"created_at"`, `"started_at"`, `"finished_at"`, `"committed_at"`, `"detailed_status"`, `"duration"`, `"queued_duration"`} {
+	for _, key := range []string{`"name"`, `"user"`, `"updated_at"`, `"created_at"`, `"started_at"`, `"finished_at"`, `"committed_at"`, `"detailed_status"`, `"duration"`, `"queued_duration"`} {
 		t.Run(key, func(t *testing.T) {
 			if strings.Contains(string(raw), key) {
 				t.Errorf("PipelineOutput JSON should omit empty %q: %s", key, raw)

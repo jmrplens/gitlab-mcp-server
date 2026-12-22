@@ -1076,8 +1076,9 @@ func TestListDiffVersions_PaginationAndOptions(t *testing.T) {
 }
 
 // TestGetDiffVersion_FullCommitFields verifies that diffVersionToOutput surfaces
-// every gl.Commit field (the full C-IMPORTS commit mirror), including authored/
-// committed dates, status, and stats.
+// every key Entities::Commit sends, authored and committed dates included, and
+// none of the CommitDetail keys (status, project_id, stats) even when a body
+// carries them.
 func TestGetDiffVersion_FullCommitFields(t *testing.T) {
 	const body = `{
       "id":2,"head_commit_sha":"jkl012","base_commit_sha":"mno345","start_commit_sha":"pqr678",
@@ -1117,12 +1118,6 @@ func TestGetDiffVersion_FullCommitFields(t *testing.T) {
 	if c.AuthoredDate == "" || c.CommittedDate == "" {
 		t.Errorf("dates empty: authored=%q committed=%q", c.AuthoredDate, c.CommittedDate)
 	}
-	if c.Status != "success" {
-		t.Errorf("Status = %q, want success", c.Status)
-	}
-	if c.ProjectID != 42 {
-		t.Errorf("ProjectID = %d, want 42", c.ProjectID)
-	}
 	if len(c.ParentIDs) != 2 {
 		t.Errorf("ParentIDs = %v, want 2 entries", c.ParentIDs)
 	}
@@ -1136,8 +1131,16 @@ func TestGetDiffVersion_FullCommitFields(t *testing.T) {
 	if len(c.ExtendedTrailers) != 1 || !slices.Equal(c.ExtendedTrailers["Signed-off-by"], []string{"Ops", "Dev"}) {
 		t.Errorf("ExtendedTrailers = %v, want Signed-off-by from Ops and from Dev", c.ExtendedTrailers)
 	}
-	if c.Stats == nil || c.Stats.Additions != 10 || c.Stats.Deletions != 2 || c.Stats.Total != 12 {
-		t.Errorf("Stats = %+v", c.Stats)
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatalf("marshal commit: %v", err)
+	}
+	for _, key := range []string{`"status"`, `"project_id"`, `"stats"`} {
+		t.Run(key, func(t *testing.T) {
+			if strings.Contains(string(data), key+":") {
+				t.Errorf("commit publishes %s, which Entities::Commit never sends: %s", key, data)
+			}
+		})
 	}
 }
 

@@ -150,8 +150,8 @@ func TestFormatProjectCheckMarkdown(t *testing.T) {
 				ExternalURL: "https://scan.example.com",
 				HMAC:        true,
 				ProtectedBranches: []ProtectedBranchOutput{
-					{ID: 100, ProjectID: 1, Name: "main", CodeOwnerApprovalRequired: false},
-					{ID: 101, ProjectID: 1, Name: "develop", CodeOwnerApprovalRequired: true},
+					{ID: 100, Name: "main", CodeOwnerApprovalRequired: false},
+					{ID: 101, Name: "develop", CodeOwnerApprovalRequired: true},
 				},
 			},
 			want: "## External Status Check: Security Scan\n\n" +

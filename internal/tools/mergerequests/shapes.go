@@ -50,6 +50,8 @@ func timeStatsPtr(t *gl.TimeStats) *toolutil.TimeStatsOutput {
 // BasicMergeRequest-shaped object surfaced 1:1 with the SDK field set. Its
 // author is rendered with lib/api/entities/merge_request_author.rb, as on
 // every MergeRequestBasic, so it carries bot; its other users are UserBasic.
+// gl.BlockingMergeRequest's auto_merge is left out: MergeRequestBasic
+// exposes no such key at GitLab 19.7, so it would always read false.
 type BlockingMergeRequestOutput struct {
 	ID                          int64                                `json:"id"`
 	IID                         int64                                `json:"iid"`
@@ -72,7 +74,6 @@ type BlockingMergeRequestOutput struct {
 	Description                 string                               `json:"description"`
 	Draft                       bool                                 `json:"draft"`
 	Milestone                   string                               `json:"milestone,omitempty"`
-	AutoMerge                   bool                                 `json:"auto_merge"`
 	DetailedMergeStatus         string                               `json:"detailed_merge_status"`
 	MergedAt                    string                               `json:"merged_at,omitempty"`
 	ClosedBy                    *toolutil.BasicUserOutput            `json:"closed_by,omitempty"`
@@ -118,7 +119,7 @@ func blockingMergeRequestOutput(b gl.BlockingMergeRequest) *BlockingMergeRequest
 		Assignees: toolutil.NewBasicUserOutputs(b.Assignees), Reviewers: toolutil.NewBasicUserOutputs(b.Reviewers),
 		SourceProjectID: b.SourceProjectID, TargetProjectID: b.TargetProjectID,
 		Labels: labelOptionsToStrings(b.Labels), Description: b.Description, Draft: b.Draft,
-		Milestone: derefString(b.Milestone), AutoMerge: b.AutoMerge, DetailedMergeStatus: b.DetailedMergeStatus,
+		Milestone: derefString(b.Milestone), DetailedMergeStatus: b.DetailedMergeStatus,
 		MergedAt: toolutil.FormatTimePtr(b.MergedAt), ClosedBy: toolutil.NewBasicUserOutput(b.ClosedBy), ClosedAt: toolutil.FormatTimePtr(b.ClosedAt),
 		SHA: b.Sha, MergeCommitSHA: b.MergeCommitSha, SquashCommitSHA: b.SquashCommitSha,
 		UserNotesCount: b.UserNotesCount, ShouldRemoveSourceBranch: b.ShouldRemoveSourceBranch,
