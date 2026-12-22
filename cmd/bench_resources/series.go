@@ -373,6 +373,13 @@ func (r *runner) runStep(ctx context.Context, in stepInput) SeriesStep {
 // is the real one either way.
 var settleDelay = 500 * time.Millisecond
 
+// settleWait is what settle waits on for settleDelay. A variable for the
+// reason settleDelay and stepClock are ones: a run cancelled after the quiet
+// has elapsed leaves both cases of settle's select ready, and only a wait
+// that has already fired lets a test put settle there on every call rather
+// than when the scheduler happens to.
+var settleWait = time.After
+
 // settle records what the process is holding with the step's credentials
 // admitted and nothing in flight.
 //
@@ -396,23 +403,44 @@ var settleDelay = 500 * time.Millisecond
 //
 // Neither reading failing is worth losing a step over: the load figures above
 // stand on their own, so a failure is a note rather than an error.
+//
+// A cancelled run records no settled reading, not even a partial one, and
+// says so in one note. The context is asked again after the wait, because a
+// run cancelled once the quiet has elapsed leaves both cases of the select
+// ready and the runtime picks either (issue 2079), and again after the heap
+// read, because the resident set is read through no context and would
+// otherwise be recorded beside a heap the cancellation took away.
 func settle(ctx context.Context, s *sampler, profiler *pprofClient, step *SeriesStep) {
 	select {
 	case <-ctx.Done():
-		step.Notes = append(step.Notes, "settled reading not taken: the run was cancelled")
-		return
-	case <-time.After(settleDelay):
+	case <-settleWait(settleDelay):
 	}
-	if heap, err := profiler.settledHeap(ctx); err == nil {
+	if ctx.Err() != nil {
+		noteSettleCancelled(step)
+		return
+	}
+	heap, heapErr := profiler.settledHeap(ctx)
+	if ctx.Err() != nil {
+		noteSettleCancelled(step)
+		return
+	}
+	if heapErr == nil {
 		step.SettledHeapMiB = mibOf(heap)
 	} else {
-		step.Notes = append(step.Notes, "settled heap unavailable: "+err.Error())
+		step.Notes = append(step.Notes, "settled heap unavailable: "+heapErr.Error())
 	}
 	if stat, err := s.current(); err == nil {
 		step.SettledRSSMiB = mibOf(stat.rssBytes)
 	} else {
 		step.Notes = append(step.Notes, "settled resident set unavailable: "+err.Error())
 	}
+}
+
+// noteSettleCancelled records that a step's settled reading was not taken
+// because the run was cancelled, in the one wording every exit of settle
+// that notices the cancellation uses.
+func noteSettleCancelled(step *SeriesStep) {
+	step.Notes = append(step.Notes, "settled reading not taken: the run was cancelled")
 }
 
 // loadOutcome is what a steady phase observed: the durations of every call
