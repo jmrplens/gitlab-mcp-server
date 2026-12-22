@@ -122,8 +122,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			[]string{"kg.skill_file", "knowledge_graph.skill_file", "orbit.skill_content", "kg.skill_content"}, skillFileInput()),
 		orbitReadSpec("named_query", orbitReadRoute(client, NamedQuery, "GitLab Orbit Named Queries", "named query service"), "gitlab_orbit_named_query",
 			"Run one of GitLab Orbit's (Knowledge Graph) named queries by name: a template orbit.query_templates lists, which takes no parameters, "+
-				"or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns.",
-			[]string{orbitActionQueryTemplates, orbitActionQuery, orbitActionContext},
+				"or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns. "+
+				"file_definitions is a file's outline: each definition with the line it starts on, the line it ends on read through orbit.query, the range repository.file_get reads as start_line and end_line.",
+			[]string{orbitActionQueryTemplates, orbitActionQuery, orbitActionContext, "repository.file_get"},
 			[]string{"kg.named_query", "knowledge_graph.named_query", "orbit.run_template", "kg.run_template"}, namedQueryInput()),
 		orbitReadSpec("context", orbitReadRoute(client, EntityContext, "GitLab Orbit Context", "entity context service"), "gitlab_orbit_context",
 			"Resolve one reference to a work item, merge request, job, pipeline, branch or commit through GitLab Orbit (Knowledge Graph) and read its summary, discussions, changed files and failed jobs' logs, "+
