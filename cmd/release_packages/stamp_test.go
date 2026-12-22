@@ -14,16 +14,24 @@
 // npm step, and kept the exit status, stdout, stderr and every manifest the
 // run changed, as the lines that differ from the input or as the whole text.
 //
-// The one difference held on purpose is the note the npm step prints when
-// the launcher's package.json is absent: the script also skipped the step
-// when RELEASE_PACKAGES was unset, and this command is what the step called,
-// so its note names the file alone.
+// Two differences are held on purpose. The note the npm step prints when
+// the launcher's package.json is absent names the file alone: the script
+// also skipped the step when RELEASE_PACKAGES was unset, and this command is
+// what the step called. And checksums.txt is read through
+// cmd/internal/releaseassets, as every reader of it in this repository is,
+// rather than as the shell's read split it: a line that is not a digest, two
+// spaces and a name, and a name listed twice, are refused with the line named
+// before any manifest is written, and a last line with no newline is read.
+// stampDifferences declares the recorded run that differs for it, and
+// stampChecksumVariants the files the record holds none of where the two
+// readers part.
 package main
 
 import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -151,31 +159,163 @@ func layOutStampTree(t *testing.T, record stampRecord, run stampRun) (string, ma
 	return root, manifests
 }
 
+// checksumsPlaceholder stands, in a declared stderr, for the path of the
+// run's checksums file, which lies under the test's own scratch tree.
+const checksumsPlaceholder = "<checksums>"
+
+// recordedNoticesDigest is the digest the record's checksums files give
+// THIRD_PARTY_NOTICES, on their first line.
+const recordedNoticesDigest = "3e1b4e657cd56b183bdfa5ea10c3e1770f17540ae0e307b2b163a1f73050aa8d"
+
+// stampDifference is how a run the command is not held to repeating ends
+// instead: refused with this exit status and stderr before any manifest is
+// written, so with nothing on stdout and every manifest as it started.
+type stampDifference struct {
+	exit   int
+	stderr string
+}
+
+// checksumsRefusal is the stderr of a run that ends on a line of the
+// checksums file that is not a digest, two spaces and a name, as
+// cmd/internal/releaseassets names it.
+func checksumsRefusal(line int, text string) string {
+	return fmt.Sprintf("ERROR: %s:%d: %q is not a SHA-256 and a file name separated by two spaces\n", checksumsPlaceholder, line, text)
+}
+
+// stampDifferences are the recorded runs whose outcome the command is not
+// held to repeating, by name, each with how it ends instead.
+var stampDifferences = map[string]stampDifference{
+	// The file opens with a blank line and ends with a word alone and a
+	// blank line, which the shell's read skipped; the shared parser refuses
+	// the file at the first.
+	"a checksums file with blank and odd lines": {1, checksumsRefusal(1, "")},
+}
+
+// stampChecksumVariants are checksums files the record holds none of, where
+// the shell's read and the shared parser part. Each is the recorded run
+// named by from with its checksums.txt rewritten, and is held to refused
+// or, with none declared, to the recorded run, which is what the script did
+// with the file as GoReleaser writes it.
+var stampChecksumVariants = []struct {
+	name, from string
+	rewrite    func(string) string
+	refused    *stampDifference
+}{
+	{
+		// The script's read never reached a last line with no newline, so
+		// the binary that line named got no hash and the run ended on "no
+		// package got a hash"; the parser reads the line.
+		name: "a last line with no newline", from: "binaries named by the identifiers",
+		rewrite: func(sums string) string { return lastWithoutNewline(sums, "gitlab-mcp-server-linux-amd64") },
+	},
+	{
+		// The script read both lines and set the hash twice, printing the
+		// name twice; which digest is the release's is not certain.
+		name: "a name listed twice", from: "a release with its bundles and digest",
+		rewrite: func(sums string) string { return sums + recordedNoticesDigest + "  " + noticesName + "\n" },
+		refused: &stampDifference{1, "ERROR: " + checksumsPlaceholder + ":8: " + noticesName + " is listed twice\n"},
+	},
+	{
+		// The shell's read split on any blank, so a tab or one space read
+		// as two spaces did; GoReleaser writes two spaces and nothing else.
+		name: "a tab between digest and name", from: "a release with its bundles and digest",
+		rewrite: func(sums string) string { return strings.ReplaceAll(sums, "  ", "\t") },
+		refused: &stampDifference{1, checksumsRefusal(1, recordedNoticesDigest+"\t"+noticesName)},
+	},
+	{
+		name: "one space between digest and name", from: "a release with its bundles and digest",
+		rewrite: func(sums string) string { return strings.ReplaceAll(sums, "  ", " ") },
+		refused: &stampDifference{1, checksumsRefusal(1, recordedNoticesDigest+" "+noticesName)},
+	},
+}
+
+// lastWithoutNewline is sums with the line naming name moved to the end and
+// the file's last newline removed.
+func lastWithoutNewline(sums, name string) string {
+	var kept, moved []string
+	for line := range strings.SplitSeq(strings.TrimSuffix(sums, "\n"), "\n") {
+		if strings.HasSuffix(line, "  "+name) {
+			moved = append(moved, line)
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return strings.Join(append(kept, moved...), "\n")
+}
+
 // TestStamp_RecordedRuns_MatchTheScript replays every recorded stamp run and
 // holds the exit code, stdout, stderr and every manifest to the script's,
-// and checks that nothing else under the manifests moved.
+// or to the outcome stampDifferences declares instead, and checks that
+// nothing else under the manifests moved. A declaration that names no
+// recorded run fails, since it excuses nothing.
 func TestStamp_RecordedRuns_MatchTheScript(t *testing.T) {
 	record := readStampRecord(t)
+	recorded := map[string]bool{}
 	for _, run := range record.Stamps {
+		recorded[run.Name] = true
 		t.Run(run.Name, func(t *testing.T) {
-			root, before := layOutStampTree(t, record, run)
-			var stdout, stderr bytes.Buffer
-			code := runIn(root, append([]string{"stamp"}, run.Args...), &stdout, &stderr, os.Getenv)
-			if code != run.Exit {
-				t.Errorf("exit %d, the script exited %d (stderr %q)", code, run.Exit, stderr.String())
+			var refused *stampDifference
+			if difference, declared := stampDifferences[run.Name]; declared {
+				refused = &difference
 			}
-			// The one difference held on purpose: the npm note names the
-			// file alone.
-			wantOut := strings.ReplaceAll(run.Stdout, " not found or RELEASE_PACKAGES not set, skipping", " not found, skipping")
-			if stdout.String() != wantOut {
-				t.Errorf("stdout differs from the script's:\n--- got\n%s\n--- want\n%s", stdout.String(), wantOut)
-			}
-			if stderr.String() != run.Stderr {
-				t.Errorf("stderr differs from the script's:\n--- got\n%s\n--- want\n%s", stderr.String(), run.Stderr)
-			}
-			compareStampedManifests(t, record, run, root, before)
+			replayStampRun(t, record, run, refused)
 		})
 	}
+	for _, name := range slices.Sorted(maps.Keys(stampDifferences)) {
+		if !recorded[name] {
+			t.Errorf("stampDifferences declares %q, which names no recorded run", name)
+		}
+	}
+}
+
+// TestStamp_ChecksumsTheScriptReadOtherwise_FollowTheSharedParser replays
+// each of stampChecksumVariants: a recorded run whose checksums.txt is one
+// the shell's read and cmd/internal/releaseassets read differently.
+func TestStamp_ChecksumsTheScriptReadOtherwise_FollowTheSharedParser(t *testing.T) {
+	record := readStampRecord(t)
+	runs := map[string]stampRun{}
+	for _, run := range record.Stamps {
+		runs[run.Name] = run
+	}
+	for _, variant := range stampChecksumVariants {
+		t.Run(variant.name, func(t *testing.T) {
+			run, found := runs[variant.from]
+			if !found {
+				t.Fatalf("no recorded run is named %q", variant.from)
+			}
+			run.Files = maps.Clone(run.Files)
+			run.Files["dist/checksums.txt"] = variant.rewrite(run.Files["dist/checksums.txt"])
+			replayStampRun(t, record, run, variant.refused)
+		})
+	}
+}
+
+// replayStampRun runs one recorded stamp run again over the tree it started
+// from and holds it to the script's outcome, or, given refused, to that
+// refusal with nothing printed and nothing written.
+func replayStampRun(t *testing.T, record stampRecord, run stampRun, refused *stampDifference) {
+	t.Helper()
+	root, before := layOutStampTree(t, record, run)
+	var stdout, stderr bytes.Buffer
+	code := runIn(root, append([]string{"stamp"}, run.Args...), &stdout, &stderr, os.Getenv)
+	// The npm note names the file alone, a difference every run holds.
+	wantExit, wantStderr := run.Exit, run.Stderr
+	wantOut := strings.ReplaceAll(run.Stdout, " not found or RELEASE_PACKAGES not set, skipping", " not found, skipping")
+	if refused != nil {
+		wantExit, wantOut = refused.exit, ""
+		wantStderr = strings.ReplaceAll(refused.stderr, checksumsPlaceholder, localPath(root, run.Args[0]))
+		run.Changed = nil
+	}
+	if code != wantExit {
+		t.Errorf("exit %d, want %d (stderr %q)", code, wantExit, stderr.String())
+	}
+	if stdout.String() != wantOut {
+		t.Errorf("stdout differs:\n--- got\n%s\n--- want\n%s", stdout.String(), wantOut)
+	}
+	if stderr.String() != wantStderr {
+		t.Errorf("stderr differs:\n--- got\n%s\n--- want\n%s", stderr.String(), wantStderr)
+	}
+	compareStampedManifests(t, record, run, root, before)
 }
 
 // compareStampedManifests holds every manifest a run started from to what

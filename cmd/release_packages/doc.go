@@ -231,7 +231,15 @@
 // back to an older release by sort -V's order, checks it with ruby -c, and
 // commits and pushes it through git, or shows the commit with --dry-run.
 // Both are held to a record of what the scripts did
-// (testdata/release_stamp.json).
+// (testdata/release_stamp.json). Both read checksums.txt through
+// cmd/internal/releaseassets, as every reader of it here does, so on purpose
+// they refuse what the scripts' read and awk let through: a line that is not
+// a digest, two spaces and a name is refused with the line named, where the
+// scripts skipped it, and so is a name listed twice, which the stamp set
+// twice and the tap joined into one formula stanza. Either refusal comes
+// before anything is written. A last line with no newline is read, where
+// the stamp's read never reached it, and the stamp prints its hashes in the
+// order the file lists them, as the script did.
 //
 // # The standard library and this module only
 //
