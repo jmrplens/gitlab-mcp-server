@@ -1162,6 +1162,42 @@ func TestSettle_CancelledDuringTheHeapRead_TakesNoReading(t *testing.T) {
 	}
 }
 
+// TestSettle_CancelledDuringTheResidentSetRead_TakesNoReading verifies a run
+// cancelled while the settled resident set is being read records neither
+// figure, the heap that was already read included, and leaves the step with
+// the cancellation note alone (issue 2079).
+//
+// The sampler is what notices the cancellation: it cancels the run when it is
+// asked which processes to read, and then reads a resident set the test
+// decides, so a figure kept from either read would show. fakeProcess puts
+// every platform on the Linux path; off Linux the real read goes through ps
+// under the run's context and fails there instead, and the heap answered
+// before it is the figure both paths used to keep.
+func TestSettle_CancelledDuringTheResidentSetRead_TakesNoReading(t *testing.T) {
+	quickSettle(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	heap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "# runtime.MemStats\n# HeapAlloc = 4194304\n")
+	}))
+	t.Cleanup(heap.Close)
+	const pid = 23
+	fakeProcess(t, pid)(3 * 1024)
+
+	s := newSampler(ctx, time.Hour, func() []int {
+		cancel()
+		return []int{pid}
+	})
+	var step SeriesStep
+	settle(ctx, s, newPprofClient(heap.URL), &step)
+	if step.SettledHeapMiB != 0 || step.SettledRSSMiB != 0 {
+		t.Errorf("step %+v claims a reading kept from a run cancelled during the resident set read", step)
+	}
+	if len(step.Notes) != 1 || !strings.Contains(step.Notes[0], "the run was cancelled") {
+		t.Errorf("notes = %v, want one saying the run was cancelled", step.Notes)
+	}
+}
+
 // TestRunStep_ListenerGone_NotesWhatItCouldNotRead verifies a step whose
 // profile listener does not answer still publishes its load figures, with a
 // note per thing it could not read, since the memory and latency of a step

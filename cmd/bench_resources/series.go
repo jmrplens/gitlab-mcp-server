@@ -407,9 +407,13 @@ var settleWait = time.After
 // A cancelled run records no settled reading, not even a partial one, and
 // says so in one note. The context is asked again after the wait, because a
 // run cancelled once the quiet has elapsed leaves both cases of the select
-// ready and the runtime picks either (issue 2079), and again after the heap
-// read, because the resident set is read through no context and would
-// otherwise be recorded beside a heap the cancellation took away.
+// ready and the runtime picks either (issue 2079), again after the heap read,
+// and again after the resident set read. Both figures are held until the last
+// question, so neither is recorded when the run ends during the other: off
+// Linux the resident set comes from ps, run under the run's context, and a
+// cancellation there would otherwise leave a heap beside a failed resident
+// set, and on Linux the resident set is read through no context and would
+// otherwise be recorded on a run that had ended.
 func settle(ctx context.Context, s *sampler, profiler *pprofClient, step *SeriesStep) {
 	select {
 	case <-ctx.Done():
@@ -424,15 +428,20 @@ func settle(ctx context.Context, s *sampler, profiler *pprofClient, step *Series
 		noteSettleCancelled(step)
 		return
 	}
+	stat, statErr := s.current()
+	if ctx.Err() != nil {
+		noteSettleCancelled(step)
+		return
+	}
 	if heapErr == nil {
 		step.SettledHeapMiB = mibOf(heap)
 	} else {
 		step.Notes = append(step.Notes, "settled heap unavailable: "+heapErr.Error())
 	}
-	if stat, err := s.current(); err == nil {
+	if statErr == nil {
 		step.SettledRSSMiB = mibOf(stat.rssBytes)
 	} else {
-		step.Notes = append(step.Notes, "settled resident set unavailable: "+err.Error())
+		step.Notes = append(step.Notes, "settled resident set unavailable: "+statErr.Error())
 	}
 }
 
