@@ -52,15 +52,16 @@ func wholeRecord() Document {
 	return doc
 }
 
-// TestExpectedCalls_AreTheTwentySixInTheOrderTheGeneratorMakesThem pins the
+// TestExpectedCalls_AreTheTwentySevenInTheOrderTheGeneratorMakesThem pins the
 // call set a whole record holds, every read-only Orbit action at least once.
 // The status call is first because the record is stamped with the version it
 // reports, and every other entry is one answer an output type is judged by:
 // each response format a handler's source renders, the query's and the named
 // query's gql tables among them. The GraphQL reads have one call each, since
 // GraphQL renders no llm text, and so do the skill reads, which take no
-// response format.
-func TestExpectedCalls_AreTheTwentySixInTheOrderTheGeneratorMakesThem(t *testing.T) {
+// response format. The named query is asked a second time for a file's
+// definitions, the outline issue 1712 decided this server reads from GitLab.
+func TestExpectedCalls_AreTheTwentySevenInTheOrderTheGeneratorMakesThem(t *testing.T) {
 	var got []string
 	for _, id := range ExpectedCalls() {
 		got = append(got, id.String())
@@ -76,7 +77,7 @@ func TestExpectedCalls_AreTheTwentySixInTheOrderTheGeneratorMakesThem(t *testing
 		"orbit.response_format (raw)", "orbit.response_format (llm)",
 		"orbit.command_list (raw)", "orbit.command_list (llm)",
 		"orbit.skill_list (default)", "orbit.skill_get (name)", "orbit.skill_file (path)",
-		"orbit.named_query (raw)", "orbit.named_query (llm)", "orbit.named_query (gql)",
+		"orbit.named_query (raw)", "orbit.named_query (llm)", "orbit.named_query (gql)", "orbit.named_query (file_definitions)",
 		"orbit.context (raw)", "orbit.context (llm)",
 		"orbit.grep (raw)", "orbit.grep (llm)",
 	}

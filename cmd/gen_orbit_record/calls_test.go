@@ -268,13 +268,15 @@ func TestMakeCall_ATopLevelGroupsAccessWithNoIndex_IsARefusal(t *testing.T) {
 }
 
 // TestIndexedAnswer_RefusesOnlyTheCountingAnswersOfAnUnindexedNamespace
-// verifies which answers stop a recording: a raw traversal with no row and an
-// indexing status with no project, or none, counted as indexed. The llm
-// answers carry no count to judge, and every other output passes whatever it
-// holds.
+// verifies which answers stop a recording: a raw traversal with no row, a
+// fixture file's definitions with none, and an indexing status with no
+// project, or none, counted as indexed. The llm answers carry no count to
+// judge, the template the named query runs raw is not asked about the fixture
+// namespace, and every other output passes whatever it holds.
 func TestIndexedAnswer_RefusesOnlyTheCountingAnswersOfAnUnindexedNamespace(t *testing.T) {
 	raw := func(action string) orbitrecord.CallID { return orbitrecord.CallID{Action: action, Variant: "raw"} }
 	byPath := orbitrecord.CallID{Action: "orbit.graph_status", Variant: "full_path"}
+	definitions := orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: orbitrecord.FileDefinitionsVariant}
 	cases := []struct {
 		name    string
 		id      orbitrecord.CallID
@@ -284,6 +286,9 @@ func TestIndexedAnswer_RefusesOnlyTheCountingAnswersOfAnUnindexedNamespace(t *te
 		{name: "a query with rows", id: raw("orbit.query"), output: orbit.QueryOutput{RowCount: new(int64(1))}},
 		{name: "a query with no row", id: raw("orbit.query"), output: orbit.QueryOutput{}, refused: true},
 		{name: "the llm query, which counts nothing", id: orbitrecord.CallID{Action: "orbit.query", Variant: "llm"}, output: orbit.QueryOutput{}},
+		{name: "a template with no row", id: raw(orbitrecord.NamedQueryAction), output: orbit.QueryOutput{RowCount: new(int64(0))}},
+		{name: "a fixture file's definitions", id: definitions, output: orbit.QueryOutput{RowCount: new(int64(3))}},
+		{name: "a fixture file with no definition", id: definitions, output: orbit.QueryOutput{RowCount: new(int64(0))}, refused: true},
 		{name: "an indexed namespace", id: byPath, output: orbit.GraphStatusOutput{Projects: &orbit.GraphStatusProjects{Indexed: 2}}},
 		{name: "no project indexed", id: byPath, output: orbit.GraphStatusOutput{Projects: &orbit.GraphStatusProjects{TotalKnown: 2}}, refused: true},
 		{name: "no project count at all", id: byPath, output: orbit.GraphStatusOutput{}, refused: true},

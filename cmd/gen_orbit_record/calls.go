@@ -82,6 +82,17 @@ const (
 // which takes no parameter, the one the live suite runs too.
 const recordedNamedQuery = "recent_merges"
 
+// The named query the file definitions call runs, and the fixture file it asks
+// about: a Python module cmd/orbit_fixtures commits to the fixture project,
+// whose three functions the indexer reads as definitions. GitLab answers each
+// with its name, kind, fully qualified name and the line it starts on, the
+// outline issue 1712 decided this server reads from GitLab rather than
+// building one.
+const (
+	fileDefinitionsQuery    = "file_definitions"
+	recordedDefinitionsFile = "src/acme/orders/pricing.py"
+)
+
 // recordedSearch is what the search calls look for in the fixture namespace:
 // a word the fixture issue and merge request cmd/orbit_fixtures provisions
 // both carry.
@@ -125,16 +136,39 @@ func fixtureContext(ctx context.Context, client *gitlabclient.Client, namespace,
 	return orbit.EntityContext(ctx, client, orbit.EntityContextInput{Tokens: []string{token}, ResponseFormat: format})
 }
 
+// fixtureFileDefinitions runs file_definitions on [recordedDefinitionsFile] of
+// the fixture project, raw. The query takes the project by its id, which the
+// recording reads through the REST projects route, forwarded and not kept like
+// the issues route, so the call is still recorded from its one exchange. The
+// Knowledge Graph names a project by the id GitLab gives it, which is the one
+// the route answers.
+func fixtureFileDefinitions(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
+	path := namespace + "/" + fixtureProject
+	project, _, err := client.GL().Projects.GetProject(path, nil, gl.WithContext(ctx))
+	if err != nil {
+		return nil, fmt.Errorf("read the project %s: %w", path, err)
+	}
+	return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{
+		Name:           fileDefinitionsQuery,
+		Parameters:     map[string]any{"project_id": project.ID, "file_path": recordedDefinitionsFile},
+		ResponseFormat: "raw",
+	})
+}
+
 // callSpecs is every call a recording makes, in [orbitrecord.ExpectedCalls]
 // order. The verbatim paths are the answers whose keys are data: a JSON
 // Schema document names its own properties (a tool's input schema, the
 // query command's input schema orbit.dsl reads, the input schema of every
 // command orbit.command_list lists, and the response schema
 // orbit.response_format answers with), and a query's node carries the columns
-// the query asked for, a named query's as much as a traversal's. A query's
+// the query asked for, a template's as much as a traversal's. A query's
 // edges are not: the query response schema GitLab's Orbit service publishes
 // (config/schemas/query_response.json, v6) declares an edge's keys and allows
 // no other, so they are recorded key by key and a key GitLab adds is seen.
+// Nor are the nodes file_definitions answers: GitLab's own query fixes their
+// columns, the caller asks for none, and repository.file_get's guidance sends
+// a model to read the line each definition starts on from them, so they are
+// recorded key by key and a column GitLab drops is seen.
 func callSpecs() []callSpec {
 	return []callSpec{
 		{id: orbitrecord.CallID{Action: orbitrecord.StatusAction, Variant: "default"}, root: rootServiceStatus, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
@@ -203,6 +237,7 @@ func callSpecs() []callSpec {
 		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: "gql"}, invoke: func(ctx context.Context, client *gitlabclient.Client, _ string) (any, error) {
 			return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: recordedNamedQuery, ResponseFormat: "gql"})
 		}},
+		{id: orbitrecord.CallID{Action: orbitrecord.NamedQueryAction, Variant: orbitrecord.FileDefinitionsVariant}, invoke: fixtureFileDefinitions},
 		{id: orbitrecord.CallID{Action: orbitrecord.ContextAction, Variant: "raw"}, invoke: func(ctx context.Context, client *gitlabclient.Client, namespace string) (any, error) {
 			return fixtureContext(ctx, client, namespace, "raw")
 		}},
@@ -470,16 +505,23 @@ var errUnindexed = errors.New("the fixture namespace is not indexed, so the answ
 // result.nodes, the per-domain counts, a hit, an object's summary), which the
 // next recording would then report as keys GitLab added. make
 // orbit-wait-indexer proceeds when it times out, so this is where a recording
-// over an unindexed namespace is stopped. The named query is not asked about
-// the fixture namespace, so how many rows it finds says nothing of the index.
+// over an unindexed namespace is stopped. The template the named query runs
+// raw is not asked about the fixture namespace, so how many rows it finds says
+// nothing of the index; the file definitions of a fixture file are, and a
+// definition missing from them is the same unindexed answer, which would
+// record no node key.
 func indexedAnswer(id orbitrecord.CallID, output any) error {
-	if id.Variant != "raw" && id.Variant != "full_path" {
+	if id.Variant != "raw" && id.Variant != "full_path" && id.Variant != orbitrecord.FileDefinitionsVariant {
 		return nil
 	}
 	switch typed := output.(type) {
 	case orbit.QueryOutput:
-		if id.Action == orbitrecord.QueryAction && (typed.RowCount == nil || *typed.RowCount == 0) {
+		empty := typed.RowCount == nil || *typed.RowCount == 0
+		if id.Action == orbitrecord.QueryAction && empty {
 			return fmt.Errorf("%s found no row for the fixture project: %w", id, errUnindexed)
+		}
+		if id.Variant == orbitrecord.FileDefinitionsVariant && empty {
+			return fmt.Errorf("%s found no definition in %s: %w", id, recordedDefinitionsFile, errUnindexed)
 		}
 	case orbit.GraphStatusOutput:
 		if typed.Projects == nil || typed.Projects.Indexed == 0 {
