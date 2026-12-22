@@ -2364,6 +2364,39 @@ const pricingFile = "src/acme/orders/pricing.py"
 // reads as definitions.
 var pricingDefinitions = []string{"compute_subtotal", "apply_discount", "compute_total"}
 
+// pricingFixture is pricingFile as this repository commits it, the bytes
+// cmd/orbit_fixtures pushes to kg-fixtures' default branch, read from the
+// package directory go test runs in.
+const pricingFixture = "../../fixtures/orbit/kg-fixtures/" + pricingFile
+
+// fixtureDefinition reads where the top-level function name lies in the
+// committed pricingFixture and the lines it is made of, without asking Orbit:
+// from its def line to the last line before the next top-level statement or
+// the end of the file that is not blank. It is the definition a range Orbit
+// answers is held to, so a range that stops inside the function or runs into
+// the next one fails even when the lines it names read the way Orbit said.
+func fixtureDefinition(name string) (lineRange, []string, error) {
+	data, err := os.ReadFile(pricingFixture)
+	if err != nil {
+		return lineRange{}, nil, fmt.Errorf("read the committed fixture: %w", err)
+	}
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	start := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "def "+name+"(") })
+	if start < 0 {
+		return lineRange{}, nil, fmt.Errorf("%s defines no top-level function %s", pricingFixture, name)
+	}
+	end := start
+	for i := start + 1; i < len(lines); i++ {
+		if lines[i] != "" && !strings.HasPrefix(lines[i], " ") && !strings.HasPrefix(lines[i], "\t") {
+			break
+		}
+		if strings.TrimSpace(lines[i]) != "" {
+			end = i
+		}
+	}
+	return lineRange{Start: start + 1, End: end + 1}, lines[start : end+1], nil
+}
+
 // lineRange is where one definition lies in its file, 1-based and inclusive,
 // named as repository.file_get takes it.
 type lineRange struct {
@@ -2416,15 +2449,24 @@ func fileOutline(ctx context.Context, client *gitlabclient.Client, namespace str
 
 // readOneDefinition takes the whole path issue 1712 decided a model takes: it
 // reads the outline of pricingFile with fileOutline, then compute_subtotal's
-// lines of it with repository.file_get's handler, and fails unless they are
-// that definition and the answer states the range it was asked. It returns the
-// outline.
+// lines of it at the default branch Orbit indexes with repository.file_get's
+// handler, and fails unless the range Orbit answered is the one the committed
+// fixture puts the function on (fixtureDefinition), the lines read are that
+// function and nothing else, and the answer states the range it was asked. It
+// returns the outline.
 func readOneDefinition(ctx context.Context, client *gitlabclient.Client, namespace string) (map[string]lineRange, error) {
+	want, wantLines, err := fixtureDefinition("compute_subtotal")
+	if err != nil {
+		return nil, err
+	}
 	projectID, outline, err := fileOutline(ctx, client, namespace)
 	if err != nil {
 		return nil, err
 	}
 	subtotal := outline["compute_subtotal"]
+	if subtotal != want {
+		return nil, fmt.Errorf("Orbit puts compute_subtotal on lines %d to %d of %s, and the committed fixture on lines %d to %d", subtotal.Start, subtotal.End, pricingFile, want.Start, want.End)
+	}
 	file, err := files.Get(ctx, client, files.GetInput{
 		ProjectID: toolutil.StringOrInt(strconv.FormatInt(projectID, 10)),
 		FilePath:  pricingFile,
@@ -2435,7 +2477,7 @@ func readOneDefinition(ctx context.Context, client *gitlabclient.Client, namespa
 	if err != nil {
 		return nil, err
 	}
-	if !strings.HasPrefix(file.Content, "def compute_subtotal(") || file.StartLine != subtotal.Start || file.EndLine != subtotal.End {
+	if strings.TrimRight(file.Content, "\n") != strings.Join(wantLines, "\n") || file.StartLine != subtotal.Start || file.EndLine != subtotal.End {
 		return nil, fmt.Errorf("lines %d to %d of %s read %q (lines %d to %d), want compute_subtotal's definition", subtotal.Start, subtotal.End, pricingFile, file.Content, file.StartLine, file.EndLine)
 	}
 	return outline, nil

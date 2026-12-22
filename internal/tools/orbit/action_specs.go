@@ -123,7 +123,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		orbitReadSpec("named_query", orbitReadRoute(client, NamedQuery, "GitLab Orbit Named Queries", "named query service"), "gitlab_orbit_named_query",
 			"Run one of GitLab Orbit's (Knowledge Graph) named queries by name: a template orbit.query_templates lists, which takes no parameters, "+
 				"or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns. "+
-				"file_definitions is a file's outline: each definition with the line it starts on, the line it ends on read through orbit.query, the range repository.file_get reads as start_line and end_line.",
+				"file_definitions is a file's outline: each definition with the line it starts on, the line it ends on read through orbit.query, the range repository.file_get reads as start_line and end_line. "+
+				"Orbit indexes only the default branch, so the range describes the file there as it was last indexed: read it at the default branch, and check the lines returned are the definition before relying on them.",
 			[]string{orbitActionQueryTemplates, orbitActionQuery, orbitActionContext, "repository.file_get"},
 			[]string{"kg.named_query", "knowledge_graph.named_query", "orbit.run_template", "kg.run_template"}, namedQueryInput()),
 		orbitReadSpec("context", orbitReadRoute(client, EntityContext, "GitLab Orbit Context", "entity context service"), "gitlab_orbit_context",
