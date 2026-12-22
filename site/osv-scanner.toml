@@ -6,3 +6,42 @@
 # take goes in pnpm-workspace.yaml as an override instead, and an entry here
 # turns into a failure the day the lockfile moves past the advisory, which is
 # what removes it.
+
+# domutils 3.2.2. Every release up to 4.0.2 carries these six and 4.1.0 is the
+# first fix, with no 3.x release. The build's one path to domutils, svgo's
+# css-select, takes 4.1.2 through the css-select override in
+# pnpm-workspace.yaml, so what is left is pa11y-ci's: cheerio 1.2.0, the
+# newest, asks for ^3.2.2 directly and through cheerio-select 2.1.0, css-select
+# 5.2.2 and htmlparser2 10.1.0, and 4.x cannot be forced onto it, because
+# 4.0.0 removed the isTag export cheerio-select and css-select 5 call through
+# it. These entries go the day a cheerio release takes domutils 4.1.0.
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is quadratic CPU time in removeSubsets() on many nodes of a deeply nested or wide document, which css-select calls when cheerio runs a selector. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap. No invocation here names one: the site's test:a11y script runs pa11y-ci on the URLs .pa11yci.json lists, on a developer's machine and never in CI, so no cheerio selector runs. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is quadratic time in find(), findAll(), filter() and the getElements helpers on a deeply nested document, which cheerio-select and css-select call when cheerio runs a selector. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap. No invocation here names one: the site's test:a11y script runs pa11y-ci on the URLs .pa11yci.json lists, on a developer's machine and never in CI, so no cheerio selector runs. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is a call-stack overflow in findOne(), existsOne() and getElementById() on a deeply nested document, which css-select calls when cheerio runs a selector. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap. No invocation here names one: the site's test:a11y script runs pa11y-ci on the URLs .pa11yci.json lists, on a developer's machine and never in CI, so no cheerio selector runs. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is a call-stack overflow in getText(), textContent() and innerText() on a deeply nested document, which cheerio calls for text() and css-select for :contains. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap. No invocation here names one: the site's test:a11y script runs pa11y-ci on the URLs .pa11yci.json lists, on a developer's machine and never in CI, so cheerio parses nothing. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is quadratic time in compareDocumentPosition() on deeply nested nodes, which uniqueSort() calls when cheerio or cheerio-select merges a selection. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap. No invocation here names one: the site's test:a11y script runs pa11y-ci on the URLs .pa11yci.json lists, on a developer's machine and never in CI, so no selection is merged. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-03-22
+reason = "vulnerable_code_not_in_execute_path: the advisory is media objects multiplied by items nested in other items in getFeed(), the RSS and Atom reader. domutils 3.2.2 is reached here only by pa11y-ci 5.0.0 through cheerio 1.2.0, and neither pa11y-ci nor cheerio calls getFeed(): htmlparser2 only re-exports it. pa11y-ci calls cheerio only in loadSitemapIntoConfig, to read a sitemap named with --sitemap, which no invocation here names, and the site's test:a11y script runs it on a developer's machine and never in CI. The build reaches domutils only through svgo's css-select, which the css-select override in pnpm-workspace.yaml moves to 4.1.2, the fixed line."
