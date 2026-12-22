@@ -423,6 +423,8 @@ Repository trees, files, commits, diffs and history. Commits have no dispatcher 
 
 **Actions**: `tree`, `compare`, `merge_base`, `contributors`, `blob`, `raw_blob`, `archive`, `changelog_generate`, `changelog_add`, `file_get`, `file_create`, `file_update`, `file_delete`, `file_blame`, `file_raw`, `commit_list`, `commit_get`, `commit_diff`, `commit_refs`, `commit_cherry_pick`, `commit_revert`, `commit_comments`, `commit_comment_create`, `commit_statuses`, `commit_merge_requests`
 
+`file_get` reads a range of lines with `start_line` and `end_line`. The server builds no outline of a file to find that range: on GitLab.com it is Orbit's, the [`file_definitions` named query](/gitlab-mcp-server/tools/orbit/#named_query-run-a-named-query) of `gitlab_orbit`, which takes `project_id` and `file_path` in its `parameters` and lists each definition of the file with the line it starts on. The line a definition ends on is the `end_line` the `query` action of `gitlab_orbit` reads from the same definitions. Orbit indexes only the default branch, so read the range at the default branch and check that the lines returned are the definition.
+
 ### `gitlab_tag`
 
 Tag management and protection rules.

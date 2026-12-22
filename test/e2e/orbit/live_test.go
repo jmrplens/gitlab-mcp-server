@@ -141,6 +141,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/e2erelease"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actiongrants"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/files"
 	orbit "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit" // the package under test, imported from outside it (see Layout above)
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -2355,11 +2356,159 @@ func firstSkill(ctx context.Context, client *gitlabclient.Client) (orbit.SkillGe
 	return skill, nil
 }
 
+// pricingFile is the fixture module whose outline the outline subtest reads,
+// one cmd/orbit_fixtures commits to kg-fixtures.
+const pricingFile = "src/acme/orders/pricing.py"
+
+// pricingDefinitions are the functions pricingFile defines, which the indexer
+// reads as definitions.
+var pricingDefinitions = []string{"compute_subtotal", "apply_discount", "compute_total"}
+
+// pricingFixture is pricingFile as this repository commits it, the bytes
+// cmd/orbit_fixtures pushes to kg-fixtures' default branch, read from the
+// package directory go test runs in.
+const pricingFixture = "../../fixtures/orbit/kg-fixtures/" + pricingFile
+
+// fixtureDefinition reads where the top-level function name lies in the
+// committed pricingFixture and the lines it is made of, without asking Orbit:
+// from its def line to the last line before the next top-level statement or
+// the end of the file that is not blank. It is the definition a range Orbit
+// answers is held to, so a range that stops inside the function or runs into
+// the next one fails even when the lines it names read the way Orbit said.
+func fixtureDefinition(name string) (lineRange, []string, error) {
+	data, err := os.ReadFile(pricingFixture)
+	if err != nil {
+		return lineRange{}, nil, fmt.Errorf("read the committed fixture: %w", err)
+	}
+	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+	start := slices.IndexFunc(lines, func(line string) bool { return strings.HasPrefix(line, "def "+name+"(") })
+	if start < 0 {
+		return lineRange{}, nil, fmt.Errorf("%s defines no top-level function %s", pricingFixture, name)
+	}
+	end := start
+	for i := start + 1; i < len(lines); i++ {
+		if lines[i] != "" && !strings.HasPrefix(lines[i], " ") && !strings.HasPrefix(lines[i], "\t") {
+			break
+		}
+		if strings.TrimSpace(lines[i]) != "" {
+			end = i
+		}
+	}
+	return lineRange{Start: start + 1, End: end + 1}, lines[start : end+1], nil
+}
+
+// lineRange is where one definition lies in its file, 1-based and inclusive,
+// named as repository.file_get takes it.
+type lineRange struct {
+	Start int `json:"start_line"`
+	End   int `json:"end_line"`
+}
+
+// fileOutline reads the outline of pricingFile the way issue 1712 decided
+// and repository.file_get's guidance says: file_definitions for each
+// definition and the line it starts on, then orbit.query for the line it ends
+// on, which the named query does not return. It returns the fixture project's
+// id with the range of every function pricingDefinitions names, and fails
+// unless both answer each of them, with an end at or after its start.
+func fileOutline(ctx context.Context, client *gitlabclient.Client, namespace string) (int64, map[string]lineRange, error) {
+	project, _, err := client.GL().Projects.GetProject(projectPath(namespace, kgFixturesProjectPath), nil, gl.WithContext(ctx))
+	if err != nil {
+		return 0, nil, fmt.Errorf("read the project %s: %w", projectPath(namespace, kgFixturesProjectPath), err)
+	}
+	named, err := orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{
+		Name:       "file_definitions",
+		Parameters: map[string]any{"project_id": project.ID, "file_path": pricingFile},
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	starts := definitionLines(named, "start_line")
+	ranged, err := liveQueryAs(ctx, client, orbit.QueryInput{
+		ResponseFormat: "raw",
+		Query:          fmt.Sprintf("MATCH (d:Definition {project_id: %d, file_path: '%s'}) RETURN d.name, d.start_line, d.end_line", project.ID, pricingFile),
+	})
+	if err != nil {
+		return 0, nil, err
+	}
+	rangedStarts, ends := definitionLines(ranged, "start_line"), definitionLines(ranged, "end_line")
+	outline := make(map[string]lineRange, len(pricingDefinitions))
+	for _, name := range pricingDefinitions {
+		start, end := starts[name], ends[name]
+		switch {
+		case start < 1:
+			return 0, nil, fmt.Errorf("file_definitions on %s answered %d definitions with a start_line and not %s: %w", pricingFile, len(starts), name, errNoRow)
+		case rangedStarts[name] != start:
+			return 0, nil, fmt.Errorf("%s starts on line %d in file_definitions and on line %d in orbit.query", name, start, rangedStarts[name])
+		case end < start:
+			return 0, nil, fmt.Errorf("orbit.query answered %s ending on line %d, before the line %d it starts on", name, end, start)
+		}
+		outline[name] = lineRange{Start: start, End: end}
+	}
+	return project.ID, outline, nil
+}
+
+// readOneDefinition takes the whole path issue 1712 decided a model takes: it
+// reads the outline of pricingFile with fileOutline, then compute_subtotal's
+// lines of it at the default branch Orbit indexes with repository.file_get's
+// handler, and fails unless the range Orbit answered is the one the committed
+// fixture puts the function on (fixtureDefinition), the lines read are that
+// function and nothing else, and the answer states the range it was asked. It
+// returns the outline.
+func readOneDefinition(ctx context.Context, client *gitlabclient.Client, namespace string) (map[string]lineRange, error) {
+	want, wantLines, err := fixtureDefinition("compute_subtotal")
+	if err != nil {
+		return nil, err
+	}
+	projectID, outline, err := fileOutline(ctx, client, namespace)
+	if err != nil {
+		return nil, err
+	}
+	subtotal := outline["compute_subtotal"]
+	if subtotal != want {
+		return nil, fmt.Errorf("Orbit puts compute_subtotal on lines %d to %d of %s, and the committed fixture on lines %d to %d", subtotal.Start, subtotal.End, pricingFile, want.Start, want.End)
+	}
+	file, err := files.Get(ctx, client, files.GetInput{
+		ProjectID: toolutil.StringOrInt(strconv.FormatInt(projectID, 10)),
+		FilePath:  pricingFile,
+		Ref:       "main",
+		StartLine: subtotal.Start,
+		EndLine:   subtotal.End,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimRight(file.Content, "\n") != strings.Join(wantLines, "\n") || file.StartLine != subtotal.Start || file.EndLine != subtotal.End {
+		return nil, fmt.Errorf("lines %d to %d of %s read %q (lines %d to %d), want compute_subtotal's definition", subtotal.Start, subtotal.End, pricingFile, file.Content, file.StartLine, file.EndLine)
+	}
+	return outline, nil
+}
+
+// definitionLines reads one line property of every Definition node a raw
+// query answer holds, by the definition's name. A node of another type, or one
+// whose property is not a whole number, is left out.
+func definitionLines(out orbit.QueryOutput, property string) map[string]int {
+	result, _ := out.Result.(map[string]any)
+	nodes, _ := result["nodes"].([]any)
+	lines := make(map[string]int, len(nodes))
+	for _, entry := range nodes {
+		node, _ := entry.(map[string]any)
+		name, _ := node["name"].(string)
+		line, isNumber := node[property].(float64)
+		if node["type"] != "Definition" || name == "" || !isNumber || line != float64(int(line)) {
+			continue
+		}
+		lines[name] = int(line)
+	}
+	return lines
+}
+
 // TestOrbitLiveGitLabCom_CatalogSearchAndContext runs the nine reads issues
 // 1209, 1586 and 1587 added against GitLab.com: the query templates, the
 // response format, the command list, the skills, one of them and one of its
 // files, a named query, a search of the fixture namespace and the context of
-// the issue the setup provisions.
+// the issue the setup provisions. It also reads a fixture file's outline from
+// file_definitions and orbit.query, and one definition's lines of it with
+// repository.file_get, the path issue 1712 decided a model takes.
 // They were built from the answers captured on 2026-10-29, the morning
 // GitLab.com stopped serving Orbit to the fixture namespace, so the whole test
 // skips with GitLab's answer while that lasts ([requireOrbitServed]), and its
@@ -2414,6 +2563,9 @@ func TestOrbitLiveGitLabCom_CatalogSearchAndContext(t *testing.T) {
 	})
 	summarize(t, "NamedQuery_recent_merges", func(ctx context.Context) (any, error) {
 		return orbit.NamedQuery(ctx, client, orbit.NamedQueryInput{Name: "recent_merges"})
+	})
+	summarize(t, "NamedQuery_file_definitions", func(ctx context.Context) (any, error) {
+		return readOneDefinition(ctx, client, namespace)
 	})
 	summarize(t, "Grep_fixture_namespace", func(ctx context.Context) (any, error) {
 		out, err := orbit.Grep(ctx, client, orbit.GrepInput{Search: "seed", FullPath: namespace})

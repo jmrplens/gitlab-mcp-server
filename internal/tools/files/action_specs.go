@@ -111,8 +111,9 @@ var fileActionMeta = map[string]struct {
 	description string
 }{
 	"gitlab_file_get": {
-		aliases:     []string{"get file", "read file", "show file at path", "fetch file"},
-		usage:       "Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file.",
+		aliases: []string{"get file", "read file", "show file at path", "fetch file"},
+		usage: "Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file. " +
+			"For one function or class of a large file, find its lines first: on GitLab.com with Orbit, orbit.named_query with name file_definitions and parameters project_id and file_path lists the file's definitions with the line each starts on, and orbit.query reads a definition's end_line. Orbit indexes only the project's default branch, and can lag a push, so those lines describe the file there as it was indexed: read it at the default branch, and check that the lines returned are the definition before relying on them, above all at another ref. This server builds no outline of its own.",
 		description: "Get a single file's decoded content and metadata from a repository, or only a range of the lines of a text file with start_line and end_line. Returns: file_name, file_path, size, encoding, content, content_sha256, ref, blob_id, commit_id, last_commit_id, and execute_filemode, plus start_line, end_line and total_lines for a line range, where size and content_sha256 still describe the whole file. See also: gitlab_file_raw, gitlab_file_metadata, gitlab_file_blame, gitlab_repository_tree.",
 	},
 	"gitlab_file_create": {

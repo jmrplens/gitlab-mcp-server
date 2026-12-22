@@ -84,6 +84,7 @@ const (
 	keyNamedQueryRaw     = "POST /orbit/query/recent_merges raw"
 	keyNamedQueryLLM     = "POST /orbit/query/recent_merges llm"
 	keyNamedQueryGQL     = "POST /orbit/query/recent_merges gql"
+	keyFileDefinitions   = "POST /orbit/query/file_definitions raw"
 	keyContextRaw        = "POST /orbit/context raw"
 	keyContextLLM        = "POST /orbit/context llm"
 	keyGrepRaw           = "GET /orbit/grep raw"
@@ -91,7 +92,10 @@ const (
 	// keyIssues is the REST route the context calls find the fixture issue
 	// through, which the recording forwards without keeping, for whichever
 	// fixture project the run names.
-	keyIssues         = "GET /projects/*/issues "
+	keyIssues = "GET /projects/*/issues "
+	// keyProject is the REST route the file definitions call reads the
+	// fixture project's id through, forwarded without being kept too.
+	keyProject        = "GET /projects/* "
 	graphStatusFields = `"enabled":true,"enabled_at":"2026-06-11T23:19:22Z","access":null,"trial":null,"indexing":{"state":"READY","last_completed_at":"t","projects":{"indexed":2,"total_known":2,"gaps":0,"not_indexed":0,"total":2},"areas":[{"name":"core","state":"READY"}]},"itemCounts":{"domains":[{"name":"core","items":[{"name":"Project","count":"2"}]}]}`
 	// grepFields are the fake raw search's answer but its result count.
 	grepFields = `"version":"1.0","request":{"search":"seed","limit":20,"per_scope":5},"target":{"type":"Group","id":1,"token":"Group[1]","full_path":"plens1"},` +
@@ -100,6 +104,14 @@ const (
 	// fakeEdge is one edge of a raw query answer, carrying the keys the query
 	// response schema declares for every edge and no other.
 	fakeEdge = `{"from":"User","from_id":"1","to":"MergeRequest","to_id":"1","type":"AUTHORED"}`
+	// fileDefinitionsAnswer is the fake raw file_definitions of the fixture
+	// file, shaped like GitLab.com's of 2026-12-22: a Definition node with the
+	// line it starts on, the File node that defines it, and the edge between.
+	fileDefinitionsAnswer = `{"result":{"format_version":"6.0.1","query_type":"traversal","nodes":[` +
+		`{"type":"Definition","id":"3953565013657841645","name":"compute_subtotal","fqn":"src.acme.orders.pricing.compute_subtotal","definition_type":"Function","start_line":13,"file_path":"src/acme/orders/pricing.py"},` +
+		`{"type":"File","id":"3286667748087236736","path":"src/acme/orders/pricing.py","commit_sha":"","name":"pricing.py","language":"python"}],` +
+		`"edges":[{"from":"File","from_id":"3286667748087236736","to":"Definition","to_id":"3953565013657841645","type":"DEFINES"}],"pagination":{"has_more":false,"truncated":false}},` +
+		`"query_type":"traversal","row_count":1}`
 )
 
 // contextAnswer is the fake raw context of the fixture issue, found or not.
@@ -145,13 +157,15 @@ func orbitAnswers() map[string]fakeAnswer {
 		keySkillFile:         {status: 200, contentType: "text/markdown; charset=utf-8", body: "# Orbit skill\n"},
 		keyNamedQueryRaw: ok(`{"result":{"format_version":"5.0.3","query_type":"traversal","nodes":[{"type":"MergeRequest","id":"1"}],"edges":[` + fakeEdge + `],"pagination":{"has_more":false}},` +
 			`"query_type":"traversal","row_count":1}`),
-		keyNamedQueryLLM: {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
-		keyNamedQueryGQL: {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| m |\n+---+\n\n1 row\n"},
-		keyIssues:        ok(`[{"id":10,"iid":1,"title":"Add reserve_stock seed helper"}]`),
-		keyContextRaw:    ok(contextAnswer(true)),
-		keyContextLLM:    {status: 200, contentType: "text/plain; charset=utf-8", body: "@entity WorkItem[1]\n"},
-		keyGrepRaw:       ok(`{` + grepFields + `,"result_count":1}`),
-		keyGrepLLM:       {status: 200, contentType: "text/plain; charset=utf-8", body: "@results 1\n"},
+		keyNamedQueryLLM:   {status: 200, contentType: "text/plain; charset=utf-8", body: "@header\nquery_type:traversal\n"},
+		keyNamedQueryGQL:   {status: 200, contentType: "text/plain; charset=utf-8", body: "+---+\n| m |\n+---+\n\n1 row\n"},
+		keyProject:         ok(`{"id":90086542,"path_with_namespace":"plens1/kg-fixtures"}`),
+		keyFileDefinitions: ok(fileDefinitionsAnswer),
+		keyIssues:          ok(`[{"id":10,"iid":1,"title":"Add reserve_stock seed helper"}]`),
+		keyContextRaw:      ok(contextAnswer(true)),
+		keyContextLLM:      {status: 200, contentType: "text/plain; charset=utf-8", body: "@entity WorkItem[1]\n"},
+		keyGrepRaw:         ok(`{` + grepFields + `,"result_count":1}`),
+		keyGrepLLM:         {status: 200, contentType: "text/plain; charset=utf-8", body: "@results 1\n"},
 	}
 }
 
@@ -174,12 +188,15 @@ type fakeRequest struct {
 
 // fakeKey names the answer one request gets: the method and the route below
 // /api/v4, then the GraphQL operation, or the MCP method, tool, command and
-// format, or the REST response format. A project's issues are one route
-// whatever the project.
+// format, or the REST response format. A project, and a project's issues, are
+// one route each whatever the project.
 func fakeKey(req *http.Request, body []byte) string {
 	route := strings.TrimPrefix(req.URL.Path, "/api/v4")
-	if strings.HasPrefix(route, "/projects/") && strings.HasSuffix(route, "/issues") {
+	switch {
+	case strings.HasPrefix(route, "/projects/") && strings.HasSuffix(route, "/issues"):
 		route = "/projects/*/issues"
+	case strings.HasPrefix(route, "/projects/"):
+		route = "/projects/*"
 	}
 	var fields fakeRequest
 	_ = json.Unmarshal(body, &fields)
@@ -338,21 +355,25 @@ func TestRecord_AgainstAHealthyGitLab_WritesARecordTheCheckAccepts(t *testing.T)
 	if status != 0 {
 		t.Fatalf("record status = %d, stderr:\n%s", status, errOut)
 	}
-	if !strings.Contains(out, "wrote "+orbitrecord.Path(dir)+": 26 calls, Orbit 0.130.0, query grammar "+fakeGrammarStamp()) || !strings.Contains(out, "nothing to compare this one with") {
+	if !strings.Contains(out, "wrote "+orbitrecord.Path(dir)+": 27 calls, Orbit 0.130.0, query grammar "+fakeGrammarStamp()) || !strings.Contains(out, "nothing to compare this one with") {
 		t.Errorf("stdout = %q", out)
 	}
-	// Twenty-six recorded calls, and the two lookups of the fixture issue the
-	// context calls make through the REST issues route, which is forwarded
-	// and not recorded.
+	// Twenty-seven recorded calls, the two lookups of the fixture issue the
+	// context calls make through the REST issues route, and the lookup of the
+	// fixture project the file definitions call makes through the REST
+	// projects route, both forwarded and not recorded.
 	asked := fake.snapshot()
-	issueLookups := 0
+	issueLookups, projectLookups := 0, 0
 	for _, request := range asked {
-		if strings.Contains(request, keyIssues) {
+		switch {
+		case strings.Contains(request, keyIssues):
 			issueLookups++
+		case strings.Contains(request, keyProject):
+			projectLookups++
 		}
 	}
-	if len(asked) != 28 || issueLookups != 2 || !strings.HasPrefix(asked[0], "https://gitlab.com "+keyStatus) {
-		t.Errorf("asked = %q, want the twenty-six calls and two issue lookups against gitlab.com", asked)
+	if len(asked) != 30 || issueLookups != 2 || projectLookups != 1 || !strings.HasPrefix(asked[0], "https://gitlab.com "+keyStatus) {
+		t.Errorf("asked = %q, want the twenty-seven calls, two issue lookups and one project lookup against gitlab.com", asked)
 	}
 	for _, token := range fake.tokens() {
 		if token != "glpat-test" {
@@ -369,7 +390,7 @@ func TestRecord_AgainstAHealthyGitLab_WritesARecordTheCheckAccepts(t *testing.T)
 		t.Errorf("source = %+v, want %+v", doc.Source, want)
 	}
 	checkStatus, checkOut, checkErr := runCapture(genRun{dir: dir, check: true, now: func() time.Time { return recordedOn }})
-	if checkStatus != 0 || !strings.Contains(checkOut, "26 calls recorded from https://gitlab.com, Orbit 0.130.0, query grammar "+fakeGrammarStamp()+", namespace plens1, on 2026-09-27") {
+	if checkStatus != 0 || !strings.Contains(checkOut, "27 calls recorded from https://gitlab.com, Orbit 0.130.0, query grammar "+fakeGrammarStamp()+", namespace plens1, on 2026-09-27") {
 		t.Errorf("check = %d, %q, %q", checkStatus, checkOut, checkErr)
 	}
 
@@ -397,7 +418,10 @@ func TestRecord_WhatTheRecordHolds_IsTheShapeAndNeverAValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"HEALTHY", "nats", "username", "#000", "plens1/kg-fixtures", "AUTHORED", "$defs", "$ref", "query_graph", "openCypher", "MATCH", "@header", "pageInfo", "hasNextPage", "reserve_stock", "0.35.21", "WorkItem[1]"} {
+	for _, value := range []string{
+		"HEALTHY", "nats", "username", "#000", "plens1/kg-fixtures", "AUTHORED", "$defs", "$ref", "query_graph", "openCypher", "MATCH", "@header", "pageInfo", "hasNextPage", "reserve_stock", "0.35.21", "WorkItem[1]",
+		"compute_subtotal", "pricing.py", "DEFINES", "90086542", "3953565013657841645",
+	} {
 		t.Run("no "+value, func(t *testing.T) {
 			if bytes.Contains(raw, []byte(value)) {
 				t.Errorf("the record holds %q, a value or a data key", value)
@@ -418,23 +442,62 @@ func TestRecord_WhatTheRecordHolds_IsTheShapeAndNeverAValue(t *testing.T) {
 			assertKeptVerbatim(t, calls[id], path)
 		})
 	}
-	// A query's edges carry fixed keys, so both raw queries record them key by
+	// The nodes file_definitions answers carry the columns GitLab's own query
+	// fixes, the line each definition starts on among them, so they are
+	// recorded key by key, for a Definition and for the File beside it.
+	t.Run("orbit.named_query (file_definitions) nodes", func(t *testing.T) {
+		assertDefinitionNodesKeyByKey(t, calls["orbit.named_query (file_definitions)"])
+	})
+	// A query's edges carry fixed keys, so the raw queries record them key by
 	// key, where a key GitLab adds or drops shows on the next recording.
-	for _, id := range []string{"orbit.query (raw)", "orbit.named_query (raw)"} {
+	for _, id := range []string{"orbit.query (raw)", "orbit.named_query (raw)", "orbit.named_query (file_definitions)"} {
 		t.Run(id+" edges", func(t *testing.T) {
-			keys := map[string]orbitrecord.Key{}
-			for _, key := range calls[id].Response.Keys {
-				keys[key.Path] = key
-			}
-			if keys["result.edges[]"].Verbatim {
-				t.Errorf("%s kept result.edges[] verbatim", id)
-			}
-			for _, field := range []string{"from", "from_id", "to", "to_id", "type"} {
-				if _, ok := keys["result.edges[]."+field]; !ok {
-					t.Errorf("%s did not record result.edges[].%s", id, field)
-				}
-			}
+			assertEdgesKeyByKey(t, id, calls[id])
 		})
+	}
+}
+
+// keysByPath indexes the keys a call recorded by their path.
+func keysByPath(call orbitrecord.Call) map[string]orbitrecord.Key {
+	keys := map[string]orbitrecord.Key{}
+	for _, key := range call.Response.Keys {
+		keys[key.Path] = key
+	}
+	return keys
+}
+
+// assertDefinitionNodesKeyByKey fails unless call, the file_definitions call,
+// recorded its nodes key by key, each column of a Definition and of a File
+// with the kind GitLab sends.
+func assertDefinitionNodesKeyByKey(t *testing.T, call orbitrecord.Call) {
+	t.Helper()
+	keys := keysByPath(call)
+	if keys["result.nodes[]"].Verbatim {
+		t.Error("file_definitions kept result.nodes[] verbatim")
+	}
+	for field, kind := range map[string]string{
+		"type": orbitrecord.KindString, "id": orbitrecord.KindString, "name": orbitrecord.KindString, "fqn": orbitrecord.KindString,
+		"definition_type": orbitrecord.KindString, "start_line": orbitrecord.KindNumber, "file_path": orbitrecord.KindString,
+		"path": orbitrecord.KindString, "language": orbitrecord.KindString,
+	} {
+		if key, ok := keys["result.nodes[]."+field]; !ok || !slices.Equal(key.Kinds, []string{kind}) {
+			t.Errorf("result.nodes[].%s = %+v (recorded %t), want it recorded as a %s", field, key, ok, kind)
+		}
+	}
+}
+
+// assertEdgesKeyByKey fails unless call, the one id names, recorded the edges
+// of its answer key by key, each fixed key of an edge among them.
+func assertEdgesKeyByKey(t *testing.T, id string, call orbitrecord.Call) {
+	t.Helper()
+	keys := keysByPath(call)
+	if keys["result.edges[]"].Verbatim {
+		t.Errorf("%s kept result.edges[] verbatim", id)
+	}
+	for _, field := range []string{"from", "from_id", "to", "to_id", "type"} {
+		if _, ok := keys["result.edges[]."+field]; !ok {
+			t.Errorf("%s did not record result.edges[].%s", id, field)
+		}
 	}
 }
 
@@ -524,6 +587,11 @@ func TestRecord_EachKindOfCall_NamesItsRequestAndRoot(t *testing.T) {
 			id:      "orbit.named_query (gql)",
 			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/query/recent_merges", Body: []string{"parameters", "response_format"}},
 			hasKey:  orbitrecord.Root,
+		},
+		{
+			id:      "orbit.named_query (file_definitions)",
+			request: orbitrecord.Request{Method: http.MethodPost, Path: "/orbit/query/file_definitions", Body: []string{"parameters", "response_format"}},
+			hasKey:  "result.nodes[].start_line",
 		},
 		{
 			id:      "orbit.context (raw)",
@@ -664,6 +732,10 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 	noIssue[keyIssues] = fakeAnswer{status: 200, contentType: "application/json", body: `[{"id":11,"iid":2,"title":"Add reserve_stock seed helper, again"}]`}
 	noIssueRoute := orbitAnswers()
 	delete(noIssueRoute, keyIssues)
+	noDefinitions := orbitAnswers()
+	noDefinitions[keyFileDefinitions] = fakeAnswer{status: 200, contentType: "application/json", body: `{"result":{"format_version":"6.0.1","query_type":"traversal","nodes":[],"edges":[],"pagination":{"has_more":false,"truncated":false}},"query_type":"traversal","row_count":0}`}
+	noProjectRoute := orbitAnswers()
+	delete(noProjectRoute, keyProject)
 	cases := []struct {
 		name  string
 		token string
@@ -682,6 +754,8 @@ func TestRecord_RefusesWhatItCannotRecordWhole(t *testing.T) {
 		{name: "a context that answers no entity", token: "glpat-test", fake: &fakeGitLab{answers: noEntity}, want: "orbit.context (raw) resolved no fixture issue: the fixture namespace is not indexed"},
 		{name: "no fixture issue", token: "glpat-test", fake: &fakeGitLab{answers: noIssue}, want: `plens1/kg-fixtures holds no issue titled "Add reserve_stock seed helper": provision the fixtures`},
 		{name: "the issues route refused", token: "glpat-test", fake: &fakeGitLab{answers: noIssueRoute}, want: `list the issues of plens1/kg-fixtures titled "Add reserve_stock seed helper"`},
+		{name: "a fixture file with no definition", token: "glpat-test", fake: &fakeGitLab{answers: noDefinitions}, want: "orbit.named_query (file_definitions) found no definition in src/acme/orders/pricing.py: the fixture namespace is not indexed"},
+		{name: "the projects route refused", token: "glpat-test", fake: &fakeGitLab{answers: noProjectRoute}, want: "read the project plens1/kg-fixtures"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -763,7 +837,7 @@ func TestRecord_AllowUnanswered_CarriesOrListsWhatGitLabRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Calls) != 26 || len(doc.Unrecorded) != 0 || doc.Source.RetrievedAt != "2026-09-27" {
+	if len(doc.Calls) != 27 || len(doc.Unrecorded) != 0 || doc.Source.RetrievedAt != "2026-09-27" {
 		t.Errorf("record = %d calls, unrecorded %+v, source %+v", len(doc.Calls), doc.Unrecorded, doc.Source)
 	}
 	if problems := orbitrecord.Problems(doc, recordedOn); len(problems) != 0 {

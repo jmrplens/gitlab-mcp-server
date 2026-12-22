@@ -187,7 +187,7 @@ No parameters.
 
 ### `orbit.named_query`
 
-> Run one of GitLab Orbit's (Knowledge Graph) named queries by name: a template orbit.query_templates lists, which takes no parameters, or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns.
+> Run one of GitLab Orbit's (Knowledge Graph) named queries by name: a template orbit.query_templates lists, which takes no parameters, or one of the queries that take node ids, an entity, a file path or search text, which the description of parameters lists with what each takes. The answer is the envelope orbit.query returns. file_definitions outlines a file: each definition's first line, with its end_line read through orbit.query, the range repository.file_get reads. Orbit indexes the default branch as last indexed, so read the range there and check the lines are the definition.
 
 - **Meta-tool**: `gitlab_orbit`, action `named_query`
 - **Individual tool**: `gitlab_orbit_named_query`

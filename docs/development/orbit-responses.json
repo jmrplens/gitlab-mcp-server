@@ -3,10 +3,10 @@
   "note": "What GitLab.com's Orbit routes answered the requests this server's handlers build, as a key tree with no values: written by cmd/gen_orbit_record, judged offline by its -check, and compared with the Orbit output types by cmd/audit_1to1 -scope=paths. A verbatim key is recorded as its root only, because its keys are data.",
   "source": {
     "instance": "https://gitlab.com",
-    "orbit_version": "1.11.0",
+    "orbit_version": "1.16.0",
     "query_grammar": "sha256:2a1542f7b541a78b293977cd3130f18ab4f3449ea6eb45476ae4968fe97ffc2f",
     "namespace": "gitlab-community/community-projects/jmrp",
-    "retrieved_at": "2026-12-12"
+    "retrieved_at": "2026-12-22"
   },
   "calls": [
     {
@@ -871,6 +871,193 @@
             "path": "version",
             "kinds": [
               "string"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "action": "orbit.named_query",
+      "variant": "file_definitions",
+      "output": "internal/tools/orbit.QueryOutput",
+      "request": {
+        "method": "POST",
+        "path": "/orbit/query/file_definitions",
+        "body": [
+          "parameters",
+          "response_format"
+        ]
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "keys": [
+          {
+            "path": "$",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "query_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.edges",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "result.edges[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.edges[].from",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].from_id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].to",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].to_id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.edges[].type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.format_version",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes",
+            "kinds": [
+              "array"
+            ]
+          },
+          {
+            "path": "result.nodes[]",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.nodes[].commit_sha",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].definition_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].file_path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].fqn",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].id",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].language",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].name",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].path",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.nodes[].start_line",
+            "kinds": [
+              "number"
+            ]
+          },
+          {
+            "path": "result.nodes[].type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "result.pagination",
+            "kinds": [
+              "object"
+            ]
+          },
+          {
+            "path": "result.pagination.has_more",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "result.pagination.truncated",
+            "kinds": [
+              "boolean"
+            ]
+          },
+          {
+            "path": "result.query_type",
+            "kinds": [
+              "string"
+            ]
+          },
+          {
+            "path": "row_count",
+            "kinds": [
+              "number"
             ]
           }
         ]

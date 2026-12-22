@@ -423,6 +423,8 @@ Operaciones de ramas y reglas de protección.
 
 **Acciones**: `tree`, `compare`, `merge_base`, `contributors`, `blob`, `raw_blob`, `archive`, `changelog_generate`, `changelog_add`, `file_get`, `file_create`, `file_update`, `file_delete`, `file_blame`, `file_raw`, `commit_list`, `commit_get`, `commit_diff`, `commit_refs`, `commit_cherry_pick`, `commit_revert`, `commit_comments`, `commit_comment_create`, `commit_statuses`, `commit_merge_requests`
 
+`file_get` lee un rango de líneas con `start_line` y `end_line`. El servidor no construye ningún esquema de un fichero para encontrar ese rango: en GitLab.com es el de Orbit, la [consulta con nombre `file_definitions`](/gitlab-mcp-server/es/tools/orbit/#named_query-ejecutar-una-consulta-con-nombre) de `gitlab_orbit`, que toma `project_id` y `file_path` en sus `parameters` y lista cada definición del fichero con la línea en la que empieza. La línea en la que termina una definición es el `end_line` que lee de las mismas definiciones la acción `query` de `gitlab_orbit`. Orbit indexa solo la rama predeterminada, así que lee el rango en la rama predeterminada y comprueba que las líneas devueltas son la definición.
+
 ### `gitlab_tag`
 
 Gestión de etiquetas (tags) y reglas de protección.

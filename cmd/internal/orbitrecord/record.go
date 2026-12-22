@@ -262,6 +262,11 @@ const (
 	GrepAction           = "orbit.grep"
 )
 
+// FileDefinitionsVariant is the variant of the named query call that runs
+// file_definitions on one fixture file, spelled once here for the generator
+// that makes it.
+const FileDefinitionsVariant = "file_definitions"
+
 // ExpectedCalls is every call a whole record holds, in the order the
 // generator makes them. The status call comes first because it carries the
 // version the record is stamped with. The status and the indexing status have
@@ -271,7 +276,10 @@ const (
 // The query templates are GraphQL's too, and the skill list takes no argument,
 // so both are "default"; one skill is read by its "name" and one of its files
 // by its "path". Every other action renders the response formats its handler
-// takes, one call each.
+// takes, one call each. The named query is asked once more, raw, for the
+// definitions of one fixture file ("file_definitions"): its answer carries the
+// line each definition starts on, which repository.file_get's guidance sends a
+// model to (issue 1712), so the record holds the keys that answer has.
 func ExpectedCalls() []CallID {
 	return []CallID{
 		{Action: StatusAction, Variant: "default"},
@@ -296,6 +304,7 @@ func ExpectedCalls() []CallID {
 		{Action: NamedQueryAction, Variant: "raw"},
 		{Action: NamedQueryAction, Variant: "llm"},
 		{Action: NamedQueryAction, Variant: "gql"},
+		{Action: NamedQueryAction, Variant: FileDefinitionsVariant},
 		{Action: ContextAction, Variant: "raw"},
 		{Action: ContextAction, Variant: "llm"},
 		{Action: GrepAction, Variant: "raw"},
