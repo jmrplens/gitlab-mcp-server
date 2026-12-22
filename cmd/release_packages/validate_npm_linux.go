@@ -29,6 +29,10 @@ const (
 	npmStartDeadline = 30 * time.Second
 )
 
+// procDir is where the kernel describes each running process, one directory
+// per process ID.
+const procDir = "/proc"
+
 // stopUnderNpx starts the installed package the way a client configured
 // with npx starts it, twice, in stdio mode with its stdin held open and with
 // --http on a loopback port, sends SIGTERM to the npx process alone, as a
@@ -54,7 +58,7 @@ func (n *npmValidation) stopUnderNpx(project string, host releasePlatform) {
 // may hold spaces and parentheses itself, so the fields are read after the
 // last closing one.
 func procStat(pid int) (state string, ppid int, ok bool) {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat") //#nosec G304 -- a process's stat file
+	data, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "stat")) //#nosec G304 -- a process's stat file
 	if err != nil {
 		return "", 0, false
 	}
@@ -86,7 +90,7 @@ func alive(pid int) bool {
 	if state != "Z" {
 		return true
 	}
-	threads, err := os.ReadDir("/proc/" + strconv.Itoa(pid) + "/task")
+	threads, err := os.ReadDir(filepath.Join(procDir, strconv.Itoa(pid), "task"))
 	return err == nil && len(threads) > 1
 }
 
@@ -94,7 +98,7 @@ func alive(pid int) bool {
 // ancestor, or 0. Matching on the executable is what tells the binary this
 // project installed from one npx might have fetched from the registry.
 func serverUnder(ancestor int, exe string) int {
-	entries, err := os.ReadDir("/proc")
+	entries, err := os.ReadDir(procDir)
 	if err != nil {
 		return 0
 	}
@@ -103,7 +107,7 @@ func serverUnder(ancestor int, exe string) int {
 		if atoiErr != nil {
 			continue
 		}
-		if target, linkErr := os.Readlink("/proc/" + entry.Name() + "/exe"); linkErr != nil || target != exe {
+		if target, linkErr := os.Readlink(filepath.Join(procDir, entry.Name(), "exe")); linkErr != nil || target != exe {
 			continue
 		}
 		for at, hops := pid, 0; at > 1 && hops < 16; hops++ {
