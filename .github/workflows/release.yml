@@ -124,7 +124,7 @@ env:
   # these binaries at run time into a job that holds the signing identity, so
   # SHA-pinning the action alone leaves the code that actually runs unpinned.
   GORELEASER_VERSION: "v2.20.6"
-  SYFT_VERSION: "v1.57.2"
+  SYFT_VERSION: "v1.58.0"
   # Fetched by hand in the docker job, never through an action (see Install
   # Trivy there). A test of cmd/audit_image_vulns holds it to the weekly scan
   # in image-vulns.yml and to the image make check-image-vulns runs.
@@ -393,7 +393,7 @@ jobs:
       # release could change that behaviour without a commit here.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       # No registry login in a rehearsal: the smoke builds pull through the
       # Actions cache and the multi-platform build is exported to disk, so a
@@ -749,7 +749,7 @@ jobs:
       # after the image was already pushed.
       - name: Install syft
         env:
-          SYFT_SHA256: "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b"
+          SYFT_SHA256: "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
         run: |
           set -euo pipefail
           TARBALL="syft_${SYFT_VERSION#v}_linux_amd64.tar.gz"
@@ -898,7 +898,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       # Nothing is signed or attested in a rehearsal, so nothing below runs and
       # this job needs no credential then either.
@@ -1151,8 +1151,8 @@ jobs:
       # before a tag does.
       - name: Install oras
         env:
-          ORAS_VERSION: "1.4.0"
-          ORAS_SHA256: "d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1"
+          ORAS_VERSION: "1.5.0"
+          ORAS_SHA256: "a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6"
         run: |
           set -euo pipefail
           TARBALL="oras_${ORAS_VERSION}_linux_amd64.tar.gz"
@@ -1218,7 +1218,7 @@ jobs:
       # "application/vnd.oci.empty.v1+json" with no annotations; v3.1.3
       # (v0.21.7) writes the artifactType and still no annotations, measured
       # against a registry:2. v3.1.4 is the first release to ship v0.22.1
-      # (sigstore/cosign#5098), and v3.1.6, the one installed here, still
+      # (sigstore/cosign#5098), and v3.1.7, the one installed here, still
       # ships it, so the entries it appends
       # should carry the annotations as well; that is still to be measured as
       # the earlier ones were, and it repairs nothing already written, since
@@ -1314,7 +1314,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       # Fetched by hand rather than through anchore/sbom-action/download-syft.
       # That action is SHA-pinned, but on Linux it downloads
@@ -1329,7 +1329,7 @@ jobs:
       # its certificate arrive together as one sigstore bundle.
       - name: Install syft
         env:
-          SYFT_SHA256: "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b"
+          SYFT_SHA256: "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
         run: |
           set -euo pipefail
           TARBALL="syft_${SYFT_VERSION#v}_linux_amd64.tar.gz"
@@ -1646,7 +1646,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -1687,7 +1687,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       # This job produces no binaries of its own: it downloads what the release
       # actually published and verifies it against the cosign-signed
@@ -1802,7 +1802,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -1903,7 +1903,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -2054,7 +2054,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -2145,7 +2145,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -2200,8 +2200,8 @@ jobs:
           # Pin to a specific version of the mcp-publisher tool for supply-chain integrity.
           # Bump when a new mcp-publisher release is verified. Server version published comes from
           # the git tag (handled in the previous step by `release_packages stamp`).
-          MCP_PUBLISHER_VERSION: "v1.8.33"
-          MCP_PUBLISHER_SHA256: "826bc9bcb14468966d32860c3009b1f47457ada2a07315d33e7a48efebb423d2"
+          MCP_PUBLISHER_VERSION: "v1.8.41"
+          MCP_PUBLISHER_SHA256: "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821"
         run: |
           set -euo pipefail
           TARBALL="mcp-publisher_linux_amd64.tar.gz"
@@ -2241,7 +2241,7 @@ jobs:
             # only errors the registry itself labels transient, plus a
             # not-yet-visible npm, PyPI or NuGet version, which is
             # indistinguishable from registry-side propagation lag. Strings
-            # are quoted from the v1.8.33 validators
+            # are quoted from the v1.8.41 validators
             # (internal/validators/registries/{npm,pypi,nuget,oci}.go); a
             # genuine "not found (status: 404)" is deliberately absent, so a
             # truly unpublished package fails fast. "wait for validation to
@@ -2289,7 +2289,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'
@@ -2410,7 +2410,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: "v3.1.6"
+          cosign-release: "v3.1.7"
 
       - name: Take the rehearsal's own build
         if: env.REHEARSAL == 'true'

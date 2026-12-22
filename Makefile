@@ -71,7 +71,7 @@ PKGS=./cmd/... ./internal/...
 # Keep in lockstep with MCP_PUBLISHER_VERSION in .github/workflows/release.yml:
 # this one validates the manifest, that one publishes it. check-server-json
 # refuses to run when the two disagree.
-MCP_PUBLISHER_VERSION=v1.8.33
+MCP_PUBLISHER_VERSION=v1.8.41
 # The publisher is installed once per pinned version into a directory named
 # after that version, so a stale binary can never validate with another
 # release, and CI caches that directory by version instead of resolving the
@@ -1295,7 +1295,7 @@ check-image-vulns: image-vulns-images
 # lockfile read from the line "Scanned /src/<path> file", and a malicious
 # package from the JSON report, where its MAL- id, or the CWE-506 GitHub
 # classifies embedded malware under, is a string of its own.
-OSV_SCANNER_IMAGE=ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+OSV_SCANNER_IMAGE=ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
 # The pip locks, which OSV-Scanner does not recognize by their names, handed to
 # it as requirements files; every other lockfile it finds by walking the tree.
 DEPENDENCY_VULNS_PIP_LOCKS=$(wildcard .github/requirements/*.txt)
@@ -1877,7 +1877,7 @@ gen-nuget: release-packages-tool
 ## behaviour is an SDK property (10.0.405 is what was verified); bump the
 ## digest deliberately.
 ##   make validate-nuget NUGET_BINARIES=dist
-NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:8e275ae10c1e25bad09a33afd15ae38a96fb8c7b7183b3a158a35d58e4dd46da
+NUGET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e
 validate-nuget: release-packages-tool-linux
 	@command -v docker >/dev/null || { echo "ERROR: Docker is required for isolated validation (or use validate-nuget-local)"; exit 1; }
 	$(if $(NUGET_BINARIES),,$(error set NUGET_BINARIES=<dir of release binaries>))
@@ -1922,7 +1922,7 @@ publish-nuget: release-packages-tool
 # Pinned: the CLI has already changed its verb contract under this target
 # once (publish -> update, a new positional gitUrl); bump deliberately after
 # verifying `plugin update --dir` still holds.
-LOBEHUB_MARKET_CLI_VERSION := 0.0.51
+LOBEHUB_MARKET_CLI_VERSION := 0.4.0
 
 publish-lobehub: check-lhm-manifest
 	@command -v node >/dev/null || { echo "ERROR: Node.js >= 22 is required"; exit 1; }
