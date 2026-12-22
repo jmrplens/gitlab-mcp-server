@@ -40,6 +40,10 @@ type embeddedCompactProperty struct {
 	Fields []string
 }
 
+// detailProjectGet is the action a compact project row leaves the rest of
+// the project to.
+const detailProjectGet = "project.get"
+
 // The reasons of the embedded compact rows.
 const (
 	reasonGroupDetailProjects = "lib/api/entities/group_detail.rb exposes projects and shared_projects only when the presenter " +
@@ -58,8 +62,8 @@ const (
 // embeddedCompactProperties are the embedded rows the nested comparison
 // reads, by package.
 var embeddedCompactProperties = []embeddedCompactProperty{ //nolint:gochecknoglobals // the adjudication table
-	{Package: "groups", Type: "ProjectItem", Entity: projectEntity, Under: "projects", Detail: "project.get", Reason: reasonGroupDetailProjects},
-	{Package: "groups", Type: "ProjectItem", Entity: projectEntity, Under: "shared_projects", Detail: "project.get", Reason: reasonGroupDetailProjects},
+	{Package: "groups", Type: "ProjectItem", Entity: projectEntity, Under: "projects", Detail: detailProjectGet, Reason: reasonGroupDetailProjects},
+	{Package: "groups", Type: "ProjectItem", Entity: projectEntity, Under: "shared_projects", Detail: detailProjectGet, Reason: reasonGroupDetailProjects},
 	{
 		Package: "mrapprovals", Type: "GroupOutput", Entity: groupEntity, Under: "groups", Detail: "group.get",
 		Reason: reasonApprovalRuleGroups,
@@ -71,7 +75,7 @@ var embeddedCompactProperties = []embeddedCompactProperty{ //nolint:gochecknoglo
 		Fields: approvalGroupKeys(),
 	},
 	{
-		Package: "runners", Type: "RunnerDetailsProjectOutput", Entity: basicProjectDetailsEntity, Under: "projects", Detail: "project.get",
+		Package: "runners", Type: "RunnerDetailsProjectOutput", Entity: basicProjectDetailsEntity, Under: "projects", Detail: detailProjectGet,
 		Reason: reasonRunnerProjects,
 		Fields: []string{
 			"avatar_url", "created_at", "custom_attributes", "default_branch", "description", "forks_count", "http_url_to_repo",
@@ -80,7 +84,7 @@ var embeddedCompactProperties = []embeddedCompactProperty{ //nolint:gochecknoglo
 		},
 	},
 	{
-		Package: "projects", Type: "ForkParentOutput", Entity: basicProjectDetailsEntity, Under: "forked_from_project", Detail: "project.get",
+		Package: "projects", Type: "ForkParentOutput", Entity: basicProjectDetailsEntity, Under: "forked_from_project", Detail: detailProjectGet,
 		Reason: reasonForkParent,
 		Fields: []string{
 			"avatar_url", "created_at", "custom_attributes", "default_branch", "description", "forks_count", "last_activity_at",

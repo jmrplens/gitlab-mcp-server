@@ -20,6 +20,7 @@ import (
 const (
 	opCreatePipelineSchedule = "create pipeline schedule"
 	opRunPipelineSchedule    = "run pipeline schedule"
+	opUpdatePipelineSchedule = "update pipeline schedule"
 	hintVerifyScheduleID     = "verify schedule_id with pipeline.schedule_list"
 )
 
@@ -278,14 +279,14 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	s, _, err := client.GL().PipelineSchedules.EditPipelineSchedule(string(input.ProjectID), int64(input.ScheduleID), opts, gitlab.WithContext(ctx))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return Output{}, toolutil.WrapErrWithHint("update pipeline schedule", err,
+			return Output{}, toolutil.WrapErrWithHint(opUpdatePipelineSchedule, err,
 				"only the schedule owner can edit. Use pipeline.schedule_take_ownership first (requires Maintainer+) to become the owner")
 		}
-		return Output{}, toolutil.WrapErrWithStatusHint("update pipeline schedule", err, http.StatusNotFound,
+		return Output{}, toolutil.WrapErrWithStatusHint(opUpdatePipelineSchedule, err, http.StatusNotFound,
 			hintVerifyScheduleID)
 	}
 
-	return capturedScheduleOutput("update pipeline schedule", s, captured)
+	return capturedScheduleOutput(opUpdatePipelineSchedule, s, captured)
 }
 
 // Delete deletes resources for the pipelineschedules package.
