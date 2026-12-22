@@ -47,7 +47,7 @@ import (
 )
 
 // haproxyImage is every HAProxy case's image, pinned to a minor version.
-const haproxyImage = "haproxy:3.4-alpine"
+const haproxyImage = "haproxy:3.5-alpine"
 
 // affinityTokens are the credentials the affinity assertions are made with.
 //
