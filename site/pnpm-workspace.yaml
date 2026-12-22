@@ -128,6 +128,28 @@ overrides:
   # own line: moving them to 8.x would bring domhandler 6 beside the domhandler
   # 5 cheerio builds its nodes from.
   "parse5@>=7.0.0 <8.1.1": 8.1.1
+  # domutils quadratic time and call-stack exhaustion on deeply nested or wide
+  # documents in removeSubsets() (GHSA-42h4-gpjh-8xhf, high), find() and
+  # findAll() (GHSA-qx47-vpjg-465w), findOne(), existsOne() and
+  # getElementById() (GHSA-5pwf-qwq7-cwxj), text extraction
+  # (GHSA-f3vc-4w2g-4762) and compareDocumentPosition() (GHSA-pvqx-4ghw-x6gp),
+  # and media objects multiplied by nested feed items in getFeed()
+  # (GHSA-67qx-9g9r-35qr, high), every release up to 4.0.2, fixed in 4.1.0 and
+  # in no 3.x release. The build reaches it through astro > svgo 4.1.0, the
+  # newest, whose css-select ^6.0.0 asks for domutils ^3.2.2; css-select 7.0.0
+  # asks for ^4.0.2, which resolves to 4.1.2. 7.0.0 goes ESM-only, which svgo,
+  # already ESM, does not notice, drops the _compileToken, aliases, filters and
+  # pseudos re-exports svgo does not import (it calls is, selectAll and
+  # selectOne), and narrows :enabled to form elements, which no SVG has; svgo
+  # passes its own adapter, implementing every method css-select 7 calls but
+  # the optional prevElementSibling, which css-select tests for before using
+  # it, so domutils is never the adapter there. domutils itself is not
+  # overridden: 4.0.0 removed the isTag, hasChildren and other domhandler
+  # re-exports that cheerio-select 2.1.0 and css-select 5.2.2, the newest under
+  # cheerio 1.2.0, call through it, so forcing 4.x onto pa11y-ci's cheerio
+  # would break every selector it runs. That path keeps 3.2.2 and is set aside
+  # in osv-scanner.toml beside this file.
+  "css-select@>=6.0.0 <7.0.0": 7.0.0
 
 auditConfig:
   ignoreGhsas:
@@ -148,6 +170,20 @@ auditConfig:
     # this exception once http-cache-semantics publishes a fixed release or
     # astro stops using it.
     - GHSA-ch52-4w7c-c8xp
+    # The six domutils advisories the css-select override above clears from
+    # the build, left on domutils 3.2.2 under pa11y-ci > cheerio 1.2.0, the
+    # newest, where 4.x cannot be forced. pa11y-ci calls cheerio only to read a
+    # sitemap named with --sitemap, and the test:a11y script names none and
+    # runs outside CI, so none of the affected functions runs. The same
+    # justification sets each aside in site/osv-scanner.toml, whose entries are
+    # reviewed by their ignoreUntil date. Remove these once a cheerio release
+    # takes domutils 4.1.0 and the lockfile follows.
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-qx47-vpjg-465w
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-pvqx-4ghw-x6gp
+    - GHSA-67qx-9g9r-35qr
 
 peerDependencyRules:
   allowedVersions:
