@@ -1072,6 +1072,96 @@ func TestSettle_NotesWhatItCouldNotRead(t *testing.T) {
 	})
 }
 
+// settleCalls is how many times TestSettle_CancelledWithTheTimerFired_TakesNoReading
+// calls settle. When both cases of a select are ready Go picks one uniformly
+// at random, so the chance that every call takes the same one is two in 2^64.
+const settleCalls = 64
+
+// TestSettle_CancelledWithTheTimerFired_TakesNoReading verifies a cancelled
+// run takes no settled reading even when the quiet before it has already
+// elapsed (issue 2079).
+//
+// Both cases of the wait are ready on every call: the run is cancelled before
+// it and the wait answers at once. Which one the select takes is the
+// runtime's choice, so settle is called often enough for both to occur, and
+// either has to leave the step with the cancellation note alone. Taking the
+// timer used to go on to the readings: the heap's failed on the cancelled
+// context and the resident set, read through no context, was recorded.
+func TestSettle_CancelledWithTheTimerFired_TakesNoReading(t *testing.T) {
+	previous := settleWait
+	settleWait = func(time.Duration) <-chan time.Time {
+		fired := make(chan time.Time, 1)
+		fired <- time.Now()
+		return fired
+	}
+	t.Cleanup(func() { settleWait = previous })
+
+	var asked atomic.Int64
+	heap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = io.WriteString(w, "# runtime.MemStats\n# HeapAlloc = 4194304\n")
+	}))
+	t.Cleanup(heap.Close)
+	const pid = 19
+	fakeProcess(t, pid)(3 * 1024)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s := newSampler(ctx, time.Hour, func() []int { return []int{pid} })
+	profiler := newPprofClient(heap.URL)
+
+	var wrong []SeriesStep
+	for range settleCalls {
+		var step SeriesStep
+		settle(ctx, s, profiler, &step)
+		if step.SettledHeapMiB != 0 || step.SettledRSSMiB != 0 ||
+			len(step.Notes) != 1 || !strings.Contains(step.Notes[0], "the run was cancelled") {
+			wrong = append(wrong, step)
+		}
+	}
+	if len(wrong) != 0 {
+		t.Errorf("%d of %d calls took a reading or noted something else on a cancelled run, the first %+v",
+			len(wrong), settleCalls, wrong[0])
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the listener was asked %d times, want nothing asked of it once the run was cancelled", n)
+	}
+}
+
+// TestSettle_CancelledDuringTheHeapRead_TakesNoReading verifies a run
+// cancelled while the settled heap is being read leaves the resident set
+// unread and the step with the cancellation note alone (issue 2079).
+//
+// The listener is what notices the cancellation: it cancels the run when the
+// first collection is asked for and holds the request until the driver gives
+// up on it. A resident set the test decides stands behind it, so a read taken
+// after the cancellation would show; the resident set is read through no
+// context, so nothing but settle asking again would stop it.
+func TestSettle_CancelledDuringTheHeapRead_TakesNoReading(t *testing.T) {
+	quickSettle(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	heap := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		cancel()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(heap.Close)
+	const pid = 17
+	fakeProcess(t, pid)(3 * 1024)
+
+	var step SeriesStep
+	settle(ctx, newSampler(ctx, time.Hour, func() []int { return []int{pid} }), newPprofClient(heap.URL), &step)
+	if step.SettledHeapMiB != 0 || step.SettledRSSMiB != 0 {
+		t.Errorf("step %+v claims a reading taken after the run was cancelled", step)
+	}
+	if len(step.Notes) != 1 || !strings.Contains(step.Notes[0], "the run was cancelled") {
+		t.Errorf("notes = %v, want one saying the run was cancelled", step.Notes)
+	}
+}
+
 // TestRunStep_ListenerGone_NotesWhatItCouldNotRead verifies a step whose
 // profile listener does not answer still publishes its load figures, with a
 // note per thing it could not read, since the memory and latency of a step
