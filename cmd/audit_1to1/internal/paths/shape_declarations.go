@@ -3,7 +3,10 @@
 
 package paths
 
-import "sort"
+import (
+	"slices"
+	"sort"
+)
 
 // shapeDeclaration records why an output field GitLab's own OpenAPI document
 // does not list for the operations its type models is published anyway.
@@ -128,7 +131,7 @@ const reasonDeploymentLabelDetails = "deploymentmergerequests.Output is toolutil
 // GitLab's own handler presenting the entity that exposes it, or, for a field
 // this server fills itself, the code that fills it. A finding that only looks
 // wrong is not one of these.
-var declaredShapeFields = []shapeDeclaration{
+var declaredShapeFields = slices.Concat([]shapeDeclaration{
 	{
 		Package:  toolsDir + "/invites",
 		Type:     "InviteResultOutput",
@@ -228,8 +231,8 @@ var declaredShapeFields = []shapeDeclaration{
 	{Package: toolsDir + "/issuediscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
 	{Package: toolsDir + "/mrdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
 	{Package: toolsDir + "/mrdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
-	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categoryServerDerived, Reason: reasonNoteCommandsStatus},
-	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categoryServerDerived, Reason: reasonNoteCommandsDeleted},
+	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "quick_actions_status", Category: categorySharedTypeFilledElsewhere, Reason: reasonNoQuickActionsOnNoteable},
+	{Package: toolsDir + "/snippetdiscussions", Type: threadNoteType, Under: "notes", Field: "deleted_note_id", Category: categorySharedTypeFilledElsewhere, Reason: reasonNoQuickActionsOnNoteable},
 
 	// The keys of an epic note that only the work item GraphQL API fills.
 	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "gid", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
@@ -239,7 +242,7 @@ var declaredShapeFields = []shapeDeclaration{
 	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "last_edited_by", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
 	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "url", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
 	{Package: epicDiscussionsPkg, Type: "NoteOutput", Under: "notes", Field: "quick_actions_status", Category: categoryGraphQLFilled, Reason: reasonEpicNoteGraphQL},
-}
+}, declaredNoteCommandKeys(), declaredOwnShapeKeys())
 
 // reasonJobProjectBlock answers the one key of a job's project.
 const reasonJobProjectBlock = "lib/api/entities/ci/job_basic.rb renders the project with a block, " +

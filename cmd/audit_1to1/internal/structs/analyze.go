@@ -296,7 +296,6 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 	//
 	// environments — nested objects of the "Retrieve an environment" response
 	// (doc/api/environments.md#retrieve-an-environment).
-	"environments.ClusterAgentOutput":     docEnvRetrieve,
 	"environments.DeploymentOutput":       docEnvRetrieve,
 	"environments.DeployableUserOutput":   docEnvRetrieve,
 	"environments.DeployableCommitOutput": docEnvRetrieve,

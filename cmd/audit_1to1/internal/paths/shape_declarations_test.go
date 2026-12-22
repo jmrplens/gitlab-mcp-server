@@ -29,11 +29,12 @@ func TestDeclaredShapeFields_NamesWhatTheTreeHolds(t *testing.T) {
 		categoryServerDerived:             true,
 		categorySharedTypeFilledElsewhere: true,
 		categoryGraphQLFilled:             true,
+		categoryListOfADetailType:         true,
 	}
 	declared := map[string]map[string]bool{}
 	for _, declaration := range declaredShapeFields {
 		t.Run(declaration.key(), func(t *testing.T) {
-			dir, name := declaredTypeLocation(declaration)
+			dir, name := declaredTypeLocation(declaration.Package, declaration.Type)
 			types, cached := declared[dir]
 			if !cached {
 				types = packageTypeNames(t, filepath.Join(root, dir))
@@ -51,15 +52,18 @@ func TestDeclaredShapeFields_NamesWhatTheTreeHolds(t *testing.T) {
 
 // declaredTypeLocation is the directory and the bare name of the type a
 // declaration names. A nested finding names a type another package declares
-// the way the owning package spells it, `toolutil.DiscussionThreadNoteOutput`,
-// and that type lives under internal/ beside the tools rather than in the
-// package that publishes it.
-func declaredTypeLocation(declaration shapeDeclaration) (dir, name string) {
-	qualifier, bare, qualified := strings.Cut(declaration.Type, ".")
+// the way the owning package spells it, `toolutil.DiscussionThreadNoteOutput`
+// or `events.NoteOutput`, and that type lives in the package the qualifier
+// names: toolutil beside the tools under internal/, any other one among them.
+func declaredTypeLocation(pkg, typ string) (dir, name string) {
+	qualifier, bare, qualified := strings.Cut(typ, ".")
 	if !qualified {
-		return declaration.Package, declaration.Type
+		return pkg, typ
 	}
-	return filepath.ToSlash(filepath.Join(filepath.Dir(toolsDir), qualifier)), bare
+	if qualifier == "toolutil" {
+		return filepath.ToSlash(filepath.Join(filepath.Dir(toolsDir), qualifier)), bare
+	}
+	return toolsDir + "/" + qualifier, bare
 }
 
 // packageTypeNames is every type name the non-test files of one directory
