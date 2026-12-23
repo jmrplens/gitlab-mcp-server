@@ -524,6 +524,20 @@ func TestTools_GenuineNotFound_KeepsTheAvailabilityHint(t *testing.T) {
 	}
 }
 
+// TestTools_ProtocolStatus_WithoutAJSONBody_KeepsTheStatus answers a status a
+// protocol error travels on with a body that is not JSON, as a proxy in front
+// of GitLab does, and expects the status and no JSON-RPC error read out of it.
+func TestTools_ProtocolStatus_WithoutAJSONBody_KeepsTheStatus(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestPath(t, r, mcpEndpoint)
+		http.Error(w, "<html>Bad Request</html>", http.StatusBadRequest)
+	}))
+	_, err := Tools(context.Background(), client, ToolsInput{})
+	if err == nil || !strings.Contains(err.Error(), "400") || strings.Contains(err.Error(), "answered error") {
+		t.Fatalf("Tools() error = %v, want the 400 alone", err)
+	}
+}
+
 // TestTools_NonProtocolStatus_WithJSONRPCBody_KeepsTheStatusHint verifies that
 // a status that is not a protocol status (402, 403, 429, 503) keeps
 // [wrapOrbitErr]'s status-specific hint even when GitLab's body happens to carry

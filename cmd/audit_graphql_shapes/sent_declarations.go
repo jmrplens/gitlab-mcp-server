@@ -235,6 +235,16 @@ func epicNoteDeclarations(pkg string) []sentDeclaration {
 		note("agentPresence", categoryOutsideSurface, duoReason()+" This one, the attribution of a note a session "+
 			"posted, is also an experiment (experiment: { milestone: '19.5' } in ee/app/graphql/ee/types/notes/"+
 			"note_type.rb) that answers null unless the agent_presence_consolidation feature flag is on."),
+		note("agentSessionAction", categoryOutsideSurface, duoReason()+" This one, what a session's system note reports, "+
+			"is also an experiment (experiment: { milestone: '19.7' } in ee/app/graphql/ee/types/notes/note_type.rb)."),
+		note("agentSessionFailureReason", categoryOutsideSurface, duoReason()+" This one, why a session failed, is also "+
+			"an experiment of 19.7 in the same file."),
+		note("postingUser", categoryExperiment, "The service account of the GitLab Duo session that posted a note stored "+
+			"under the user who started it, experiment: { milestone: '19.7' } in ee/app/graphql/ee/types/notes/note_type.rb. "+
+			"Selecting it would stake every epic note action on it, and an instance before 19.7 refuses the document whole."),
+		note("reviewId", categoryNeverSentHere, "The review a note was published in: app/graphql/types/notes/note_type.rb "+
+			"names it a Review, which submits the draft notes of a merge request and of nothing else, so it is null on every "+
+			"note of an epic. It is an experiment of 19.7 as well."),
 		note("authorIsContributor", categoryNeverSentHere, "Types::Notes::NoteType resolves it as Note#contributor?, "+
 			"which is project&.team&.contributor?(author_id) (app/models/note.rb). An epic is a group-level work item, "+
 			"so its notes carry no project and the value is null on every note of an epic; nothing in EE overrides it."),
@@ -279,7 +289,21 @@ func epicIssueDeclarations() []sentDeclaration {
 	workItem := func(field, category, reason string) sentDeclaration {
 		return sentDeclaration{Package: pkg, SchemaType: "WorkItem", Field: field, Category: category, Reason: reason}
 	}
+	// later answers a field GitLab added after the releases the epic children
+	// are read on.
+	later := func(field, what, release, before string) sentDeclaration {
+		return workItem(field, categoryNewerThanFloor, what+" GitLab has it from "+release+" (the work item type at v"+
+			release+".0-ee defines it and at v"+before+".0-ee does not), and an older instance refuses the whole document that "+
+			"names it, so selecting it would stop the list of an epic's children there. The issue.work_item_get action reads "+
+			"one child on its own.")
+	}
 	return []sentDeclaration{
+		workItem("agentPresence", categoryOutsideSurface, duoReason()+" It is also an experiment of 19.6 that answers "+
+			"null unless the agent_presence_consolidation feature flag is on."),
+		later("blockedByCount", "How many items block the child.", "19.7", "19.6"),
+		later("blockingCount", "How many items the child blocks.", "19.7", "19.6"),
+		later("closedBy", "Who closed the child; the row carries when, as closed_at.", "19.6", "19.5"),
+		later("movedToId", "Where the child was moved, which the row publishes as the target's URL.", "19.6", "19.5"),
 		workItem("availableQuickActions", categoryWebRendering, "The quick action commands GitLab's comment box "+
 			"offers for the child, which is autocomplete for its own editor. A caller writes a quick action into a "+
 			"note body, where GitLab reports what it did, and needs no list of them inside every child row."),
@@ -339,8 +363,9 @@ func epicIssueDeclarations() []sentDeclaration {
 // on purpose, each with the reason. It is what [auditRun.declarations] carries
 // on a real run. The two GraphQL-only security domains and the shapes they
 // share keep their answers in [securitySentDeclarations], which is most of the
-// table. The branch rules, CI catalog, custom emoji and security attribute and
-// category domains keep theirs in [domainSentDeclarations], and the GitLab
+// table. The branch rules, CI catalog, custom emoji, saved view, Terraform
+// state, scan profile and security attribute and category domains keep theirs
+// in [domainSentDeclarations], and the GitLab
 // client's tier probe its own in [tierProbeSentDeclarations].
 var declaredSent = slices.Concat(epicSentDeclarations(), securitySentDeclarations(), domainSentDeclarations(), tierProbeSentDeclarations(), transferReasonSentDeclarations()) //nolint:gochecknoglobals // the adjudication table this repository answers with
 

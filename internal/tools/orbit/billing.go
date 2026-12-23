@@ -23,7 +23,7 @@ const billingNamespaceCode = "billing_namespace_required"
 
 // billingNamespaceHint follows a graph query GitLab refused with 422, which
 // doc/api/orbit.md gives one meaning.
-const billingNamespaceHint = "GitLab.com runs an Orbit query only for a user who has chosen a default group for Orbit billing; the token's user chooses it in their GitLab preferences and the query can then be sent again"
+const billingNamespaceHint = "GitLab.com runs an Orbit query only for a user who has chosen a default group for Orbit billing; the token's user chooses it in their GitLab preferences, or orbit.update_settings sets it as governing_namespace_id once the user has said which group pays, and the query can then be sent again"
 
 // BillingCandidate is one group the token's user can choose as their default
 // group for Orbit billing.

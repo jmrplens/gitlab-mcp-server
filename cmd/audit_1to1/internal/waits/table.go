@@ -1465,6 +1465,21 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Unseen:   []string{"securityscanprofiles.readStatuses"},
+		Predicates: slices.Concat(
+			lacksKeys("ScanProfileStatus", "buildId", "consecutiveFailureCount", "consecutiveSuccessCount", "lastScanAt"),
+			lacksKeys("ScanProfile", "createdAt", "description", "gitlabRecommended", "projectCount", "triggerSettings", "triggers", "updatedAt"),
+		),
+		Reason: "client-go's scan profile status carries the status and the profile's id, name and type, so security_scan_profile.list_project_statuses sends a document of its own for the build and run counters of the status and the rest of the profile",
+	},
+	{
+		Category:   CategoryUpstream,
+		Unseen:     []string{"securityscanprofiles.attachWithMode"},
+		Predicates: []Predicate{LacksKey{Type: "AttachSecurityScanProfileOptions", Key: "Mode"}},
+		Reason:     "AttachSecurityScanProfileOptions has no mode, which GitLab 19.6 added to the securityScanProfileAttach mutation, so security_scan_profile.attach sends the mutation itself when the caller sets one",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"clusteragents.sendURLConfig"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/cluster_agents/:/url_configurations"},

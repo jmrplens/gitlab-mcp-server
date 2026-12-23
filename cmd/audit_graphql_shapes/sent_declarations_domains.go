@@ -5,9 +5,10 @@ package main
 
 import "slices"
 
-// The answers for five domains that send documents of their own: branch rules,
-// the CI/CD catalog, custom emoji, and the reads of Terraform states and saved
-// views. The security attribute and category mutations all go through
+// The answers for eight domains that send documents of their own: branch rules,
+// the CI/CD catalog, custom emoji, the reads of Terraform states, saved views
+// and scan profile statuses, Orbit, and the prompt that lists a user's assigned
+// issues. The security attribute and category mutations all go through
 // client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
 //
 // Each field the pinned schema offered at an object these packages decode, and
@@ -26,6 +27,9 @@ const (
 	customEmojiPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
 	terraformStatesPackage = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/terraformstates"
 	savedViewsPackage      = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemsavedviews"
+	scanProfilesPackage    = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securityscanprofiles"
+	orbitPackage           = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit"
+	promptsPackage         = "github.com/jmrplens/gitlab-mcp-server/v3/internal/prompts"
 )
 
 // terraformStateDeclarations answers what the two Terraform state reads leave
@@ -66,11 +70,62 @@ func userReferenceReason(role, selection string) string {
 		"maintains against it."
 }
 
-// domainSentDeclarations answers the sent findings of the five domains this
+// domainSentDeclarations answers the sent findings of the eight domains this
 // file covers.
 func domainSentDeclarations() []sentDeclaration {
 	return slices.Concat(branchRuleDeclarations(), ciCatalogDeclarations(), terraformStateDeclarations(),
-		savedViewDeclarations(), emojiDeclarations())
+		savedViewDeclarations(), scanProfileDeclarations(), emojiDeclarations(), orbitDeclarations(),
+		assignedIssueDeclarations())
+}
+
+// orbitDeclarations answers what the Orbit reads and writes leave out: the
+// group a write names, the older spellings of what the index read publishes,
+// and the token user's settings that are not Orbit's.
+func orbitDeclarations() []sentDeclaration {
+	return []sentDeclaration{
+		{
+			Package: orbitPackage, SchemaType: "Group", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: "The group an Orbit write turned on, started a trial for or excluded, which the caller named by " +
+				"group_path. The answer carries its full path, name and page so the write can be checked; the rest of the " +
+				"object is the groups domain's surface, published by group.get.",
+		},
+		{
+			Package: orbitPackage, SchemaType: "Namespace", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: "The top-level group orbit.update_settings bills a user's queries to. The answer carries its ID, full " +
+				"path and name so the write can be checked; the rest of the object is the namespaces and groups domains' " +
+				"surface, published by user.namespace_get and group.get.",
+		},
+		{
+			Package: orbitPackage, SchemaType: "OrbitNamespace", Field: "indexingStatus", Category: categoryRestated,
+			Reason: "The older name of what indexing carries on the same object, which every index document selects and " +
+				"publishes; the comment above queryGraphStatusByPath says which of the two is read.",
+		},
+		{
+			Package: orbitPackage, SchemaType: "UserPreferences", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: "The preferences orbit.update_settings changes are orbitSettings and knowledgeGraphGoverningNamespace, " +
+				"which are selected. The rest are the " +
+				"token user's display preferences of GitLab's web interface (sort orders, layouts, the first day of the " +
+				"week), which the mutation neither received nor changed.",
+		},
+	}
+}
+
+// assignedIssueDeclarations answers what the my_issues prompt leaves out of an
+// issue, its milestone and its labels.
+func assignedIssueDeclarations() []sentDeclaration {
+	row := func(schemaType, what, tool string) sentDeclaration {
+		return sentDeclaration{
+			Package: promptsPackage, SchemaType: schemaType, Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: "The my_issues prompt writes a line for each issue assigned to a user: its reference, title, age, due " +
+				"date, milestone and labels, which assignedIssuesQuery selects. " + what + " " + tool + " answers the rest, and " +
+				"a prompt that listed it for every issue would spend the reader's context on what the summary does not use.",
+		}
+	}
+	return []sentDeclaration{
+		row("Issue", "The issue itself is the issues domain's surface:", "issue.get"),
+		row("Milestone", "The milestone is named by its title:", "project.milestone_get"),
+		row("Label", "A label is named by its title:", "project.label_get"),
+	}
 }
 
 // savedViewDeclarations answers what the two saved view reads leave out of a
@@ -97,6 +152,26 @@ func savedViewDeclarations() []sentDeclaration {
 		view("workItems", categorySeparateAction, "The work items the view matches: a connection a caller pages through, "+
 			"resolved once per request and marked an experiment in "+source+". issue.work_item_list with the view's filters "+
 			"answers it."),
+	}
+}
+
+// scanProfileDeclarations answers what the status read leaves out of a scan
+// profile.
+func scanProfileDeclarations() []sentDeclaration {
+	const source = "ee/app/graphql/types/security/scan_profile_type.rb"
+	return []sentDeclaration{
+		{
+			Package: scanProfilesPackage, SchemaType: "ScanProfileType", Field: "configuration", Category: categoryRestated,
+			Reason: "The effective configuration of the sbom_ingested trigger alone, an experiment whose structure GitLab has " +
+				"not settled (" + source + "). triggerSettings, which is selected, carries the configuration of every " +
+				"trigger, that one included.",
+		},
+		{
+			Package: scanProfilesPackage, SchemaType: "ScanProfileType", Field: "projectCountInNamespace", Category: categoryNeverSentHere,
+			Reason: "The profile's project count inside a group, which GitLab answers null unless the profile was reached " +
+				"through that group (ScanProfileType#project_count_in_namespace in " + source + "). The status read reaches " +
+				"it through a project.",
+		},
 	}
 }
 

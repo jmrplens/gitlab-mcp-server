@@ -22,7 +22,6 @@ var (
 	artifactCentralService    = sdkService("ArtifactCentral")
 	mergeRequestsService      = sdkService("MergeRequests")
 	pipelinesService          = sdkService("Pipelines")
-	scanProfilesService       = sdkService("SecurityScanProfiles")
 	securityAttributesService = sdkService("SecurityAttributes")
 	securityCategoriesService = sdkService("SecurityCategories")
 	terraformService          = sdkService("TerraformStates")
@@ -109,7 +108,6 @@ func declaredSDKSent() []sentDeclaration {
 		artifactCentralSDKSent(),
 		mergeRequestsSDKSent(),
 		pipelinesSDKSent(),
-		scanProfilesSDKSent(),
 		securitySDKSent(),
 		terraformSDKSent(),
 		savedViewsSDKSent(),
@@ -218,45 +216,6 @@ func securitySDKSent() []sentDeclaration {
 				"its attributes.",
 		},
 	}
-}
-
-// scanProfilesSDKSent answers the scan profile service, whose status
-// document selects the profile's id, name and type and nothing else.
-func scanProfilesSDKSent() []sentDeclaration {
-	const inDefault = "the status document selects the status and the profile's id, name and type. GitLab has served " +
-		"the field wherever it serves scanProfileStatuses (19.0), so it could join that document, and whether a " +
-		"client-go merge request adds it is not yet decided."
-	const optIn = "projectCount is new in GitLab 19.5 and triggerSettings names union members 19.4 added, and an " +
-		"earlier GitLab refuses a document naming either, so a commit prepared for " + jointMergeRequest + " makes " +
-		"both selectable through ListProjectScanProfileStatusesWithOptions and leaves the default document without " +
-		"them; the declaration is reviewed on the client-go bump that brings the commit."
-	declarations := make([]sentDeclaration, 0, 12)
-	for _, field := range []string{"buildId", "consecutiveFailureCount", "consecutiveSuccessCount", "lastScanAt"} {
-		declarations = append(declarations, recordedField(scanProfilesService, "ScanProfileProjectStatus", field, inDefault))
-	}
-	for _, field := range []string{"createdAt", "description", "gitlabRecommended", "updatedAt"} {
-		declarations = append(declarations, recordedField(scanProfilesService, "ScanProfileType", field, inDefault))
-	}
-	for _, field := range []string{"projectCount", "triggerSettings"} {
-		declarations = append(declarations, recordedField(scanProfilesService, "ScanProfileType", field, optIn))
-	}
-	return append(declarations,
-		experimentField(scanProfilesService, "ScanProfileType", "projectCountInNamespace", "19.7",
-			"ee/app/graphql/types/security/scan_profile_type.rb"),
-		sentDeclaration{
-			Package: scanProfilesService, SchemaType: "ScanProfileType", Field: "configuration", Category: categoryRestated,
-			Reason: "A JSON object GitLab marks an experiment whose schema 'has not been decided yet' " +
-				"(ee/app/graphql/types/security/scan_profile_type.rb): it is the effective configuration of the " +
-				"sbom_ingested trigger alone, which triggerSettings carries typed, per trigger, as the configuration of " +
-				"that trigger's setting.",
-		},
-		sentDeclaration{
-			Package: scanProfilesService, SchemaType: "ScanProfileType", Field: "triggers", Category: categoryRestated,
-			Reason: "The trigger types of the profile, which ScanProfileType resolves from the same scan_profile_triggers " +
-				"triggerSettings reads (ee/app/graphql/types/security/scan_profile_type.rb), so each is the triggerType " +
-				"of a trigger setting.",
-		},
-	)
 }
 
 // terraformSDKSent answers the Terraform state service, whose Get the delete

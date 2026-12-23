@@ -269,6 +269,18 @@ var graphqlDecisions = map[string]decision{
 		Replaces: []string{"WorkItemSavedViews.ListWorkItemSavedViews", "WorkItemSavedViews.GetWorkItemSavedView"},
 	},
 
+	// KEEP: the wrapper's status read selects a profile's id, name and type,
+	// and its attach takes no mode.
+	"securityscanprofiles.readStatuses": {
+		Decision: decisionKeep,
+		Reason:   "ListProjectScanProfileStatuses selects the status and the profile's id, name and type; the handler's documents select the build, the last scan and the two run counters of the status and the profile's description, triggers, settings and project count, and retire when client-go selects them",
+		Replaces: []string{"SecurityScanProfiles.ListProjectScanProfileStatuses"},
+	},
+	"securityscanprofiles.attachWithMode": {
+		Decision: decisionKeep,
+		Reason:   "AttachSecurityScanProfileOptions has no mode, the argument GitLab 19.6 added to securityScanProfileAttach; an attach that sets one sends this document, an attach that does not still calls AttachSecurityScanProfile, and it retires when client-go takes the mode",
+	},
+
 	// KEEP: the wrapper has no method for this one operation. Every other work
 	// item action goes through WorkItems; the change of type is a mutation of
 	// its own, and it retires when client-go models workItemConvert.
