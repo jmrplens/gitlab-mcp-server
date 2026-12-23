@@ -101,6 +101,18 @@ func TestVSCodeSettingsGet_Machines_ReadsTheMachines(t *testing.T) {
 	}
 }
 
+// TestVSCodeSettingsList_NoReferences_AnswersAnEmptyList verifies a resource
+// with no stored version reads as an empty list, never null.
+func TestVSCodeSettingsList_NoReferences_AnswersAnEmptyList(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `null`)
+	}))
+	out, err := VSCodeSettingsList(t.Context(), client, VSCodeResourceInput{ResourceName: "settings"})
+	if err != nil || out.References == nil || len(out.References) != 0 {
+		t.Errorf("VSCodeSettingsList() = %+v, %v; want an empty list", out, err)
+	}
+}
+
 // TestVSCodeSettingsUpdate_SendsContentAndVersion holds the store to a body
 // of the content and version GitLab reads, sent as text/plain, the one
 // Content-Type the settings_sync resource accepts (it answers

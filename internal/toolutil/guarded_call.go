@@ -30,6 +30,10 @@ const (
 	// UserAccessConfirmID is the question user.modify asks before it replaces
 	// what an account signs in or is recovered with.
 	UserAccessConfirmID = "user_access_replace"
+	// UserHardDeleteConfirmID is the question user.delete asks before it
+	// deletes what a user contributed and the groups they alone own with the
+	// account. It follows the destructive-action prompt of the same call.
+	UserHardDeleteConfirmID = "user_hard_delete"
 	// HookDeliveryConfirmID is the question the webhook edits and the calls
 	// that set one URL variable or custom header ask.
 	HookDeliveryConfirmID = "hook_delivery_change"

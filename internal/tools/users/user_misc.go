@@ -218,6 +218,33 @@ type CreateUserRunnerInput struct {
 	AccessLevel     string   `json:"access_level,omitempty" jsonschema:"Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone"`
 	MaximumTimeout  *int64   `json:"maximum_timeout,omitempty" jsonschema:"Maximum timeout for jobs in seconds"`
 	MaintenanceNote string   `json:"maintenance_note,omitempty" jsonschema:"Maintenance note for the runner"`
+
+	// The two fields below are the ones client-go's CreateUserRunnerOptions
+	// does not model.
+	TokenExpiresAt        string `json:"token_expires_at,omitempty" tier:"premium" jsonschema:"When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings (Premium/Ultimate)"`
+	TokenRotationDeadline string `json:"token_rotation_deadline,omitempty" tier:"premium" jsonschema:"Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it (Premium/Ultimate)"`
+}
+
+// tokenTimes is what the call sends of the expiry and the rotation deadline
+// of the runner's token, which client-go does not model. GitLab refuses a
+// deadline with no expiry and one later than it, so both are refused here,
+// before a runner is asked for. How far ahead the expiry may be is left to
+// GitLab, since the instance, group and project limits decide it.
+func (in CreateUserRunnerInput) tokenTimes() (toolutil.UnmodeledParams, error) {
+	var expiresAt, deadline *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "token_expires_at", Value: in.TokenExpiresAt, Dest: &expiresAt},
+		toolutil.TimeInput{Field: "token_rotation_deadline", Value: in.TokenRotationDeadline, Dest: &deadline},
+	); err != nil {
+		return nil, err
+	}
+	if deadline != nil && expiresAt == nil {
+		return nil, errors.New("token_rotation_deadline needs token_expires_at; send the expiry too, or leave the deadline out")
+	}
+	if deadline != nil && deadline.After(*expiresAt) {
+		return nil, errors.New("token_rotation_deadline is later than token_expires_at; send a deadline at or before the expiry")
+	}
+	return toolutil.UnmodeledParams{"token_expires_at": expiresAt, "token_rotation_deadline": deadline}, nil
 }
 
 // CreateUserRunner creates a runner linked to the current user.
@@ -263,7 +290,11 @@ func CreateUserRunner(ctx context.Context, client *gitlabclient.Client, input Cr
 		opts.MaintenanceNote = new(input.MaintenanceNote)
 	}
 
-	r, _, err := client.GL().Users.CreateUserRunner(opts, gl.WithContext(ctx))
+	tokenTimes, err := input.tokenTimes()
+	if err != nil {
+		return UserRunnerOutput{}, fmt.Errorf("create_user_runner: %w", err)
+	}
+	r, _, err := client.GL().Users.CreateUserRunner(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(tokenTimes))
 	if err != nil {
 		return UserRunnerOutput{}, toolutil.WrapErrWithStatusHint("create_user_runner", err, http.StatusBadRequest,
 			"runner_type must be one of {instance_type, group_type, project_type}; group_id required for group_type, project_id for project_type; tag_list optional; access_level one of {not_protected, ref_protected}")

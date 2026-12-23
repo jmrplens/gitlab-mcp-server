@@ -42,14 +42,18 @@ func TestUserApplicationList_ReadsThePage(t *testing.T) {
 }
 
 // TestUserApplicationList_Empty_AnswersAnEmptyList verifies an account with
-// no application reads as an empty list.
+// no application reads as an empty list, never null, whichever GitLab sends.
 func TestUserApplicationList_Empty_AnswersAnEmptyList(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusOK, `[]`)
-	}))
-	out, err := UserApplicationList(t.Context(), client, UserApplicationListInput{})
-	if err != nil || out.Applications == nil || len(out.Applications) != 0 {
-		t.Errorf("UserApplicationList() = %+v, %v; want an empty list", out, err)
+	for _, body := range []string{`[]`, `null`} {
+		t.Run(body, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, body)
+			}))
+			out, err := UserApplicationList(t.Context(), client, UserApplicationListInput{})
+			if err != nil || out.Applications == nil || len(out.Applications) != 0 {
+				t.Errorf("UserApplicationList() = %+v, %v; want an empty list", out, err)
+			}
+		})
 	}
 }
 

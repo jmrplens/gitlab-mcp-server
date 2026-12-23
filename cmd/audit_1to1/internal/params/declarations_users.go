@@ -46,6 +46,14 @@ func usersDeclarations() []paramDeclaration {
 			"passes them to Ci::Runners::CreateRunnerService, which applies both, and CreateUserRunnerOptions models neither"
 		reasonUserModify = "lib/api/users.rb declares optional_attributes, the EE ones among them, on PUT /users/:id as on " +
 			"the create and Users::UpdateService assigns this one, and ModifyUserOptions lacks it where CreateUserOptions models it"
+		reasonUserModifyEditor = "lib/api/users.rb declares policy_advanced_editor among the optional_attributes of PUT /users/:id " +
+			"and Users::UpdateService assigns it, and ModifyUserOptions does not model it, nor does CreateUserOptions"
+		reasonUserCreateEditor = "lib/api/users.rb declares policy_advanced_editor among the optional_attributes of POST /users, " +
+			"and Users::BuildService#build_user_params_for_admin keeps of an administrator's params only the ones " +
+			"admin_create_params lists (app/services/users/build_service.rb, with auditor and composite_identity_enforced " +
+			"added by ee/app/services/ee/users/build_service.rb), which this one is not among, so the create drops it"
+		reasonUserHardDelete = "lib/api/users.rb declares hard_delete on DELETE /users/:id, which lets it remove a group's sole owner " +
+			"and reaches the deletion through user.delete_async(params:), and DeleteUser takes no options, so it cannot send it"
 	)
 	var declared []paramDeclaration
 	add := func(route, category, reason string, params ...string) {
@@ -79,21 +87,14 @@ func usersDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("GET /groups/:id/deploy_tokens", reasonDeployTokenActive, "active")...)
 	declared = append(declared, awaiting("GET /groups/:id/manage/personal_access_tokens", reasonGroupPATExpiry, "expires_after", "expires_before")...)
 	add("DELETE /groups/:id/manage/resource_access_tokens/:prat_id", categoryDeclaredNotApplied, reasonRevokeExpiry, "expires_at")
-	add("GET /users", categoryUpstream, reasonUserListFilters, "auditors", "skip_ldap")
+	declared = append(declared, awaiting("GET /users", reasonUserListFilters, "auditors", "skip_ldap")...)
 	add("GET /users/:id", categoryDeclaredNotApplied, reasonUserGetCustomAttributes, "custom_attributes")
-	add("DELETE /users/:id", categoryUpstream,
-		"lib/api/users.rb declares hard_delete on DELETE /users/:id, which lets it remove a group's sole owner and "+
-			"reaches the deletion through user.delete_async(params:), and DeleteUser takes no options, so it cannot send it", "hard_delete")
-	add("POST /user/runners", categoryUpstream, reasonUserRunnerToken, "token_expires_at", "token_rotation_deadline")
-	add("POST /users", categoryUpstream,
-		"lib/api/users.rb declares policy_advanced_editor among the optional_attributes of POST /users and "+
-			"Users::AuthorizedCreateService takes it with the rest, and CreateUserOptions does not model it", "policy_advanced_editor")
-	add("PUT /users/:id", categoryUpstream, reasonUserModify,
+	declared = append(declared, awaiting("DELETE /users/:id", reasonUserHardDelete, "hard_delete")...)
+	declared = append(declared, awaiting("POST /user/runners", reasonUserRunnerToken, "token_expires_at", "token_rotation_deadline")...)
+	add("POST /users", categoryDeclaredNotApplied, reasonUserCreateEditor, "policy_advanced_editor")
+	declared = append(declared, awaiting("PUT /users/:id", reasonUserModify,
 		"color_scheme_id", "discord", "extra_shared_runners_minutes_limit", "github", "group_id_for_saml",
-		"pronouns", "shared_runners_minutes_limit")
-	add("PUT /users/:id", categoryUpstream,
-		"lib/api/users.rb declares policy_advanced_editor among the optional_attributes of PUT /users/:id and "+
-			"Users::UpdateService assigns it, and ModifyUserOptions does not model it, nor does CreateUserOptions",
-		"policy_advanced_editor")
+		"pronouns", "shared_runners_minutes_limit")...)
+	declared = append(declared, awaiting("PUT /users/:id", reasonUserModifyEditor, "policy_advanced_editor")...)
 	return declared
 }

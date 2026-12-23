@@ -428,6 +428,43 @@ func TestCreateUserRunner_Success(t *testing.T) {
 	}
 }
 
+// TestCreateUserRunner_TokenTimesGitLabRefuses_AreRefusedBeforeAnyRequest
+// verifies that a rotation deadline with no expiry or past it, and a time
+// that does not parse, are refused naming the input and what to send
+// instead, before a runner is asked for.
+func TestCreateUserRunner_TokenTimesGitLabRefuses_AreRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name  string
+		input CreateUserRunnerInput
+		want  string
+	}{
+		{
+			name:  "a deadline without an expiry",
+			input: CreateUserRunnerInput{TokenRotationDeadline: "2026-12-30T08:00:00Z"},
+			want:  "token_rotation_deadline needs token_expires_at",
+		},
+		{
+			name:  "a deadline after the expiry",
+			input: CreateUserRunnerInput{TokenExpiresAt: "2026-12-30T08:00:00Z", TokenRotationDeadline: "2026-12-30T08:00:01Z"},
+			want:  "token_rotation_deadline is later than token_expires_at",
+		},
+		{
+			name:  "an expiry that is not a time",
+			input: CreateUserRunnerInput{TokenExpiresAt: "next week"},
+			want:  "token_expires_at",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.input.RunnerType = "instance_type"
+			_, err := CreateUserRunner(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), tt.input)
+			if err == nil || !strings.HasPrefix(err.Error(), "create_user_runner: ") || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("CreateUserRunner() error = %v, want create_user_runner refusing with %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestCreateUserRunner_EachOptionReachesTheRequest drives one runner option at
 // a time and compares the whole body against the required runner_type plus
 // that one. Three of the options are flags, so a case that sets them all at
@@ -459,6 +496,17 @@ func TestCreateUserRunner_EachOptionReachesTheRequest(t *testing.T) {
 		{"access_level", CreateUserRunnerInput{AccessLevel: "ref_protected"}, map[string]any{"access_level": "ref_protected"}},
 		{"maximum_timeout", CreateUserRunnerInput{MaximumTimeout: &timeout}, map[string]any{"maximum_timeout": float64(3600)}},
 		{"maintenance_note", CreateUserRunnerInput{MaintenanceNote: "quarterly"}, map[string]any{"maintenance_note": "quarterly"}},
+		{"token_expires_at", CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z"}, map[string]any{"token_expires_at": "2026-12-31T08:00:00Z"}},
+		{
+			"token_rotation_deadline",
+			CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z", TokenRotationDeadline: "2026-12-30T08:00:00Z"},
+			map[string]any{"token_expires_at": "2026-12-31T08:00:00Z", "token_rotation_deadline": "2026-12-30T08:00:00Z"},
+		},
+		{
+			"token_rotation_deadline at the expiry",
+			CreateUserRunnerInput{TokenExpiresAt: "2026-12-31T08:00:00Z", TokenRotationDeadline: "2026-12-31T08:00:00Z"},
+			map[string]any{"token_expires_at": "2026-12-31T08:00:00Z", "token_rotation_deadline": "2026-12-31T08:00:00Z"},
+		},
 		{"nothing", CreateUserRunnerInput{}, map[string]any{}},
 	}
 

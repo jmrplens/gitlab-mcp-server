@@ -534,6 +534,8 @@ func TestList_UsersEachFilterReachesTheQuery(t *testing.T) {
 		{"exclude_external", ListInput{ExcludeExternal: &yes}, url.Values{"exclude_external": {"true"}}},
 		{"exclude_humans", ListInput{ExcludeHumans: &yes}, url.Values{"exclude_humans": {"true"}}},
 		{"exclude_internal", ListInput{ExcludeInternal: &yes}, url.Values{"exclude_internal": {"true"}}},
+		{"skip_ldap", ListInput{SkipLDAP: &yes}, url.Values{"skip_ldap": {"true"}}},
+		{"auditors", ListInput{Auditors: &yes}, url.Values{"auditors": {"true"}}},
 		{"without_projects", ListInput{WithoutProjects: &yes}, url.Values{"without_projects": {"true"}}},
 		{"without_project_bots", ListInput{WithoutProjectBots: &yes}, url.Values{"without_project_bots": {"true"}}},
 		{"with_custom_attributes", ListInput{WithCustomAttributes: &yes}, url.Values{"with_custom_attributes": {"true"}}},

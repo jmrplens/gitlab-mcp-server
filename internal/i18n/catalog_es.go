@@ -121,6 +121,7 @@ var spanish = map[Key]string{
 	ConfirmUserAccessPassword:          "sustituye la contraseña, que ninguna llamada lee ni restaura",
 	ConfirmUserAccessEmail:             "pone como dirección de correo {email}, cuyo buzón puede entonces restablecer la contraseña",
 	ConfirmUserAccessIdentity:          "sustituye la identidad externa con la que la cuenta inicia sesión",
+	ConfirmUserHardDelete:              "¿Eliminar al usuario {id} junto con todo lo que ha aportado? GitLab elimina sus proyectos personales, issues, merge requests, comentarios y demás contribuciones, y cada grupo del que es el único propietario, con los proyectos que contiene. Ninguna llamada recupera nada de eso.",
 	ConfirmHookDelivery:                "¿Cambiar adónde entrega el webhook {hook} en {target}, o un secreto que envía? Esta llamada {changes}.",
 	ConfirmHookURL:                     "lo apunta a {url} en lugar de {current}",
 	ConfirmHookURLSameHost:             "lo mantiene en {url} y cambia la ruta o la query a la que entrega ahí",

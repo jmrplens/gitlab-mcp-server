@@ -22,8 +22,11 @@ import (
 const createUserForbiddenHint = "creating users requires admin token; email and username must be unique; password must meet instance complexity policy or use reset_password=true; required fields: email, name, username" // NOSONAR
 
 // deleteUserSoleOwnerHint is the hint returned when DeleteUser fails with 409,
-// which GitLab answers for a user who is the sole owner of a group.
-const deleteUserSoleOwnerHint = "the user is the sole owner of at least one group and this action cannot hard-delete; give each such group another owner, or delete the group, then retry"
+// which GitLab answers for a user who is the sole owner of a group unless the
+// call sends hard_delete. It puts the way that keeps the groups first and says
+// what hard_delete costs, so it is not read as the plain fix.
+const deleteUserSoleOwnerHint = "the user is the sole owner of at least one group; give each such group another owner, then retry." +
+	" hard_delete=true deletes those groups with their projects, and everything the user contributed, for good, so send it only when the user asked for exactly that"
 
 // CreateInput holds parameters for creating a new GitLab user (admin only).
 //
@@ -160,6 +163,18 @@ type ModifyInput struct {
 	Provider            string  `json:"provider,omitempty" jsonschema:"External provider name (use with extern_uid)"`
 	ExternUID           string  `json:"extern_uid,omitempty" jsonschema:"External UID for the provider"`
 	ThemeID             *int64  `json:"theme_id,omitempty" jsonschema:"GitLab theme ID for the user's UI"`
+
+	// The fields below are the ones client-go's ModifyUserOptions does not
+	// model, sent by [ModifyInput.unmodeled].
+	Pronouns                       *string `json:"pronouns,omitempty" jsonschema:"User pronouns, at most 50 characters. Pass an empty string to remove them. Omit the field to leave them untouched"`
+	Discord                        *string `json:"discord,omitempty" jsonschema:"Discord user ID, 17 to 20 digits. GitLab refuses a Discord username. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	Github                         *string `json:"github,omitempty" jsonschema:"GitHub username. Pass an empty string to remove it. Omit the field to leave it untouched"`
+	ColorSchemeID                  *int64  `json:"color_scheme_id,omitempty" jsonschema:"Syntax highlighting color scheme of the file viewer: 1 (Light), 2 (Dark), 3 (Solarized Light), 4 (Solarized Dark), 5 (Monokai), 6 (None) or 7 (Dracula)"`
+	PolicyAdvancedEditor           *bool   `json:"policy_advanced_editor,omitempty" jsonschema:"Whether the user edits security policies in the advanced editor. GitLab Community Edition has no such setting"`
+	SharedRunnersMinutesLimit      *int64  `json:"shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it (Premium/Ultimate)"`
+	ExtraSharedRunnersMinutesLimit *int64  `json:"extra_shared_runners_minutes_limit,omitempty" tier:"premium" jsonschema:"Extra compute minutes for the user's personal namespace, used once the monthly ones run out (Premium/Ultimate)"`
+	GroupIDForSAML                 *int64  `json:"group_id_for_saml,omitempty" tier:"premium" jsonschema:"ID of the group whose SAML provider the identity in provider and extern_uid belongs to. Send it with both, with provider group_saml. GitLab saves no identity and reports no error for a group without a SAML provider, so read the user's identities back afterwards (Premium/Ultimate)"`
+
 	// Avatar is uploaded with the change, which GitLab takes only as a
 	// multipart form.
 	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"New avatar image to upload for the user, from a local file or base64 content"`
@@ -189,6 +204,9 @@ func Modify(ctx context.Context, client *gitlabclient.Client, input ModifyInput)
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
+	if input.GroupIDForSAML != nil && (input.Provider == "" || input.ExternUID == "") {
+		return Output{}, errors.New("modify_user: group_id_for_saml needs provider and extern_uid with it, since it only says which group's SAML provider that identity belongs to; send all three, with provider group_saml, or leave group_id_for_saml out")
+	}
 	if err := confirmAccessReplaced(ctx, input); err != nil {
 		return Output{}, err
 	}
@@ -202,7 +220,7 @@ func Modify(ctx context.Context, client *gitlabclient.Client, input ModifyInput)
 	opts.Avatar = avatar
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	u, _, err := client.GL().Users.ModifyUser(input.UserID, opts, gl.WithContext(ctx))
+	u, _, err := client.GL().Users.ModifyUser(input.UserID, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(input.unmodeled()))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("modify_user", err, http.StatusForbidden,
 			"modifying users requires admin token; verify user_id with user.get; email/username changes must remain unique")
@@ -210,9 +228,26 @@ func Modify(ctx context.Context, client *gitlabclient.Client, input ModifyInput)
 	return userOutput("modify_user", u, captured)
 }
 
+// unmodeled is what the edit sends of the settings client-go's
+// ModifyUserOptions has no field for. An omitted one is a nil pointer and is
+// not sent, so an edit that names none of them is the request it always was.
+func (in ModifyInput) unmodeled() toolutil.UnmodeledParams {
+	return toolutil.UnmodeledParams{
+		"pronouns":                           in.Pronouns,
+		"discord":                            in.Discord,
+		"github":                             in.Github,
+		"color_scheme_id":                    in.ColorSchemeID,
+		"policy_advanced_editor":             in.PolicyAdvancedEditor,
+		"shared_runners_minutes_limit":       in.SharedRunnersMinutesLimit,
+		"extra_shared_runners_minutes_limit": in.ExtraSharedRunnersMinutesLimit,
+		"group_id_for_saml":                  in.GroupIDForSAML,
+	}
+}
+
 // DeleteInput holds parameters for deleting a GitLab user (admin only).
 type DeleteInput struct {
-	UserID int64 `json:"user_id" jsonschema:"The ID of the user to delete,required"`
+	UserID     int64 `json:"user_id" jsonschema:"The ID of the user to delete,required"`
+	HardDelete *bool `json:"hard_delete,omitempty" jsonschema:"Also delete what the user contributed (issues, merge requests, comments and the rest) and every group they alone own with its projects. None of it can be restored. Set it only when the user asked for that and approved it. When omitted or false, GitLab moves the contributions to its ghost user and refuses to delete the sole owner of a group"`
 }
 
 // DeleteOutput represents the result of deleting a user.
@@ -221,7 +256,9 @@ type DeleteOutput struct {
 	Deleted bool  `json:"deleted"`
 }
 
-// Delete deletes a GitLab user (admin only).
+// Delete deletes a GitLab user (admin only). GitLab answers once the deletion
+// is scheduled and carries it out in the background. A call with hard_delete
+// is confirmed in words of its own, as [confirmHardDelete] describes.
 func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput) (DeleteOutput, error) {
 	if input.UserID == 0 {
 		return DeleteOutput{}, errors.New("delete_user: user_id is required")
@@ -230,11 +267,13 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 		return DeleteOutput{}, err
 	}
 
-	_, err := client.GL().Users.DeleteUser(input.UserID, gl.WithContext(ctx))
+	if err := confirmHardDelete(ctx, input.UserID, input.HardDelete); err != nil {
+		return DeleteOutput{}, err
+	}
+
+	_, err := client.GL().Users.DeleteUser(input.UserID, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"hard_delete": input.HardDelete}))
 	if err != nil {
-		// GitLab answers 409 for a user who is the sole owner of a group, and
-		// only its hard_delete param overrides that. client-go's DeleteUser
-		// cannot send it, so the hint names the way out this action has.
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
 			return DeleteOutput{}, toolutil.WrapErrWithHint("delete_user", err, deleteUserSoleOwnerHint)
 		}
