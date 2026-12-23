@@ -208,7 +208,7 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 			},
 		},
 		{
-			name:   "a free string whose route declares a set is listed unpublished, not a finding",
+			name:   "a free string whose route declares a set is unpublished",
 			fields: list(map[string]publishedField{"state": freeText}),
 			record: sending(restRequest("GET /things")),
 			tables: noTables,
@@ -218,6 +218,35 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 					RouteValues: []string{"all", "closed", "opened"},
 				}},
 				Summary: RouteSummary{Unpublished: 1},
+			},
+		},
+		{
+			name:   "a declaration keeps such a field open, with its reason",
+			fields: list(map[string]publishedField{"state": freeText}),
+			record: sending(restRequest("GET /things")),
+			tables: routeTables{open: map[valueKey]string{{action: "thing.list", field: "state", whole: true}: "aliases"}},
+			want: RouteReport{
+				Open: []UnpublishedField{{
+					Action: "thing.list", Field: "state", Route: "GET /things",
+					RouteValues: []string{"all", "closed", "opened"}, Reason: "aliases",
+				}},
+				Summary: RouteSummary{Open: 1},
+			},
+		},
+		{
+			name:   "an open declaration of a field that publishes an enum, or that no route closes, is stale",
+			fields: list(map[string]publishedField{"state": enumField("all", "closed", "opened"), "search": freeText}),
+			record: sending(restRequest("GET /things")),
+			tables: routeTables{open: map[valueKey]string{
+				{action: "thing.list", field: "state", whole: true}:  "aliases",
+				{action: "thing.list", field: "search", whole: true}: "aliases",
+			}},
+			want: RouteReport{
+				Stale: []string{
+					"thing.list search (open): the input publishes an enum for the field, or no route the action sends closes it",
+					"thing.list state (open): the input publishes an enum for the field, or no route the action sends closes it",
+				},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Stale: 2},
 			},
 		},
 		{
@@ -292,6 +321,9 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 			if want.Stale == nil {
 				want.Stale = []string{}
 			}
+			if want.Unpublished == nil {
+				want.Unpublished = []UnpublishedField{}
+			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("judgeRouteEnums =\n %+v\nwant\n %+v", got, want)
 			}
@@ -336,7 +368,8 @@ func TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute(t *testi
 
 // TestRouteDeclarations_EveryEntry_IsWellFormed holds the committed tables
 // to their shape: a tracked entry names its issue, a deliberate or offered
-// one names a value and no issue, every entry has a reason, and a not-sent entry names a route.
+// one names a value and no issue, an open one names a whole field, a not-sent
+// one names a route, and every entry has a reason.
 func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
 	tables := routeDeclarations()
 	if len(tables.values) == 0 {
@@ -360,6 +393,11 @@ func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
 				t.Errorf("category %q is none of the table's", answer.Category)
 			}
 		})
+	}
+	for key, reason := range tables.open {
+		if reason == "" || !key.whole || key.value != "" {
+			t.Errorf("open %+v: reason %q, want a reason and a whole field", key, reason)
+		}
 	}
 	for key, reason := range tables.notSent {
 		if reason == "" || !strings.HasPrefix(key.route, "GET /") {
@@ -387,7 +425,8 @@ func TestRouteEnumDeclaration_String_NamesTheIssueOnlyWhenThereIsOne(t *testing.
 }
 
 // useRouteFixtures points every seam of RunRoutes at a fixture holding one
-// finding, one declared difference and one unpublished field.
+// finding, one declared difference, one unpublished field and one a
+// declaration keeps open.
 func useRouteFixtures(t *testing.T) {
 	t.Helper()
 	originals := struct {
@@ -409,6 +448,7 @@ func useRouteFixtures(t *testing.T) {
 		"sort":  map[string]any{"type": "string", "enum": []any{"asc"}},
 		"state": map[string]any{"type": "string", "enum": []any{"open"}},
 		"scope": map[string]any{"type": "string"},
+		"kind":  map[string]any{"type": "string"},
 	}}
 	buildCatalogs = func() ([]*actioncatalog.Catalog, error) {
 		return []*actioncatalog.Catalog{catalogWith(t, actioncatalog.Action{
@@ -419,27 +459,33 @@ func useRouteFixtures(t *testing.T) {
 		return apilive.Document{Source: apilive.Source{Version: "19.6.1-ee"}, Routes: []apilive.Route{
 			liveRouteOf("GET", "/things", map[string]apilive.Param{
 				"sort": {Values: []string{"id"}}, "state": {Values: []string{"opened"}}, "scope": {Values: []string{"all"}},
+				"kind": {Values: []string{"bug"}},
 			}),
 		}}, nil
 	}
 	routeDeclarations = func() routeTables {
-		return routeTables{values: map[valueKey]routeEnumDeclaration{
-			{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
-		}}
+		return routeTables{
+			values: map[valueKey]routeEnumDeclaration{
+				{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
+			},
+			open: map[valueKey]string{{action: "thing.list", field: "kind", whole: true}: "fixture"},
+		}
 	}
 }
 
 // TestRunRoutes_AFixture_ReportsWhatTheGateDecides verifies the document
-// RunRoutes writes and the outcome it returns, with and without -gaps-only.
+// RunRoutes writes and the outcome it returns, with and without -gaps-only,
+// which drops the fields kept open and never the unpublished one, since that
+// one gates.
 func TestRunRoutes_AFixture_ReportsWhatTheGateDecides(t *testing.T) {
 	useRouteFixtures(t)
 	for _, testCase := range []struct {
-		name            string
-		opts            RouteOptions
-		wantUnpublished int
+		name     string
+		opts     RouteOptions
+		wantOpen int
 	}{
-		{name: "the whole report lists the unpublished field", opts: RouteOptions{}, wantUnpublished: 1},
-		{name: "-gaps-only drops it", opts: RouteOptions{GapsOnly: true}, wantUnpublished: 0},
+		{name: "the whole report lists the field kept open", opts: RouteOptions{}, wantOpen: 1},
+		{name: "-gaps-only drops it", opts: RouteOptions{GapsOnly: true}, wantOpen: 0},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			content, clean, err := RunRoutes(t.TempDir(), testCase.opts)
@@ -457,9 +503,9 @@ func TestRunRoutes_AFixture_ReportsWhatTheGateDecides(t *testing.T) {
 				report.Record != "docs/development/gitlab-api-live.json" {
 				t.Errorf("report names release %q, requests %q and record %q", report.Release, report.Requests, report.Record)
 			}
-			if report.Summary.Findings != 1 || report.Summary.Declared != 1 || len(report.Unpublished) != testCase.wantUnpublished {
-				t.Errorf("summary %+v with %d unpublished, want one finding, one declared and %d unpublished",
-					report.Summary, len(report.Unpublished), testCase.wantUnpublished)
+			if report.Summary.Findings != 1 || report.Summary.Declared != 1 || report.Summary.Open != 1 || len(report.Unpublished) != 1 || len(report.Open) != testCase.wantOpen {
+				t.Errorf("summary %+v with %d unpublished and %d open, want one finding, one declared, one unpublished and %d open",
+					report.Summary, len(report.Unpublished), len(report.Open), testCase.wantOpen)
 			}
 			if !strings.HasSuffix(string(content), "}\n") {
 				t.Error("the report does not end with a newline")
@@ -468,19 +514,34 @@ func TestRunRoutes_AFixture_ReportsWhatTheGateDecides(t *testing.T) {
 	}
 }
 
-// TestRunRoutes_ACleanFixture_PassesTheGate verifies that a run with nothing
-// left unanswered returns clean.
-func TestRunRoutes_ACleanFixture_PassesTheGate(t *testing.T) {
-	useRouteFixtures(t)
-	routeDeclarations = func() routeTables {
-		return routeTables{values: map[valueKey]routeEnumDeclaration{
-			{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
-			{action: "thing.list", field: "sort", whole: true}:  {Category: categoryTracked, Issue: 1, Reason: "fixture"},
-		}}
+// TestRunRoutes_EveryDifferenceAnswered_PassesOnlyWithNoClosedFieldLeftFree
+// verifies that a run with nothing left unanswered returns clean, and that one
+// closed field an input leaves free, with no declaration, is enough to fail
+// it: the gate the class went without until the 145 of GitLab 19.7 were
+// published.
+func TestRunRoutes_EveryDifferenceAnswered_PassesOnlyWithNoClosedFieldLeftFree(t *testing.T) {
+	answered := map[valueKey]routeEnumDeclaration{
+		{action: "thing.list", field: "state", whole: true}: {Category: categoryTracked, Issue: 1, Reason: "fixture"},
+		{action: "thing.list", field: "sort", whole: true}:  {Category: categoryTracked, Issue: 1, Reason: "fixture"},
 	}
+	kind := valueKey{action: "thing.list", field: "kind", whole: true}
+	scope := valueKey{action: "thing.list", field: "scope", whole: true}
+	for _, testCase := range []struct {
+		name string
+		open map[valueKey]string
+		want bool
+	}{
+		{name: "both free fields are declared open", open: map[valueKey]string{kind: "fixture", scope: "fixture"}, want: true},
+		{name: "one is not", open: map[valueKey]string{kind: "fixture"}, want: false},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			useRouteFixtures(t)
+			routeDeclarations = func() routeTables { return routeTables{values: answered, open: testCase.open} }
 
-	if _, clean, err := RunRoutes(t.TempDir(), RouteOptions{}); err != nil || !clean {
-		t.Errorf("RunRoutes = clean %v, error %v; want clean", clean, err)
+			if _, clean, err := RunRoutes(t.TempDir(), RouteOptions{}); err != nil || clean != testCase.want {
+				t.Errorf("RunRoutes = clean %v, error %v; want clean %v", clean, err, testCase.want)
+			}
+		})
 	}
 }
 

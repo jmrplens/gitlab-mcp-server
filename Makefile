@@ -2329,11 +2329,11 @@ audit-1to1-enums:
 ## input publishes, held to the values Grape declares with `values:` on each route the
 ## request record says the action sends, as the live record (schema 8) holds them. It
 ## FAILS on a difference no declaration of cmd/audit_1to1/internal/enums/route_declarations.go
-## answers (tracked with its issue, deliberate with its reason, or a route the field is
-## not sent to) and on a declaration that answers nothing. Without -gaps-only it also
-## lists the fields offered as a free string whose route declares a finite set. It reads
-## the committed request record, so CI runs it under the FRESHNESS deferral with R-GRANT;
-## step 38 of make analyze runs it after audit-1to1-enums.
+## answers (tracked with its issue, deliberate or offered with its reason, or a route the
+## field is not sent to), on a field offered as a free string whose route declares a
+## finite set, unless an open declaration there says why, and on a declaration that
+## answers nothing. It reads the committed request record, so CI runs it under the
+## FRESHNESS deferral with R-GRANT; step 38 of make analyze runs it after audit-1to1-enums.
 audit-1to1-enum-routes:
 	go run ./cmd/audit_1to1/ -scope=enum-routes -gaps-only
 
