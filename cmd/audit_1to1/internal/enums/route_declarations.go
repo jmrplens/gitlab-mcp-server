@@ -109,8 +109,11 @@ const (
 	// reasonProjectMinimalAccess: ee/lib/ee/api/helpers/members_helpers.rb
 	// adds MINIMAL_ACCESS to member_access_levels for both invitation routes.
 	reasonProjectMinimalAccess = "GitLab declares Minimal access on the invitation of a project as on a group's and refuses it when it builds the project's member, whose level has to be in Gitlab::Access.all_values (access_level_inclusion in app/models/members/project_member.rb at v19.7.0-ee)"
-	reasonOrbitJSON            = "the handler sends json as raw, which is GitLab's name for the structured JSON, and the descriptions offered it before the enum did"
-	reasonOffsetPagination     = "the handler sends offset as legacy, the name these routes give the same method (lib/api/repositories.rb and lib/api/commits.rb at v19.7.0-ee), and the descriptions offered offset before the enum did"
+	// reasonInstancePersonalProjects: the route shares its params with the
+	// scopes of a user's token, which can reach the user's own projects.
+	reasonInstancePersonalProjects = "GitLab declares personal_projects on an instance application as on a user's token and refuses it when it checks the scope, since the application belongs to no user (ALLOWED_ACCESS in app/models/authz/granular_scopes/instance_boundary_rule.rb at v19.7.0-ee), so offering it offers a refusal"
+	reasonOrbitJSON                = "the handler sends json as raw, which is GitLab's name for the structured JSON, and the descriptions offered it before the enum did"
+	reasonOffsetPagination         = "the handler sends offset as legacy, the name these routes give the same method (lib/api/repositories.rb and lib/api/commits.rb at v19.7.0-ee), and the descriptions offered offset before the enum did"
 	// reasonEmptyPackageLevel: the route documents null, which Grape lets
 	// past the values it declares, as what removes a rule's minimum.
 	reasonEmptyPackageLevel = "the handler sends an empty level as null, which the route takes to remove the rule's minimum (lib/api/project_packages_protection_rules.rb at v19.7.0-ee)"
@@ -171,6 +174,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonZentao, "slug", []string{"zentao"}, projectIntegrations...)
 	deliberate(reasonJiraCloudApp, "slug", []string{"jira-cloud-app"}, projectIntegrationDelete, "project.integration_delete_group")
 	deliberate(reasonProjectMinimalAccess, "access_level", []string{"5"}, "access.invite_project")
+	deliberate(reasonInstancePersonalProjects, "granular_scopes[access]", []string{"personal_projects"}, "admin.application_create")
 
 	// What the inputs offer that the recorded routes do not list.
 	offered(reasonRegistryScopes, "scopes", []string{"read_registry", "write_registry"},

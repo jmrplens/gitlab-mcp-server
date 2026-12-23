@@ -1249,3 +1249,55 @@ func TestGet_FullPath_ReachesGitLabAsOneSegment(t *testing.T) {
 		t.Errorf("requests = %v, want %v", paths, wantPaths)
 	}
 }
+
+// TestNamespaceReads_ParamsClientGoLacks_AreSentOnlyWhenGiven verifies that
+// the list and the search match full paths when asked to and that the list
+// names the plan the billable members are counted for, and that a plain read
+// sends neither.
+func TestNamespaceReads_ParamsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		read           func(context.Context, *gitlabclient.Client) error
+		fullPath, plan string
+	}{
+		{"list", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := List(ctx, client, ListInput{Search: "group/sub", FullPathSearch: true, RequestedHostedPlan: "ultimate"})
+			return err
+		}, "true", "ultimate"},
+		{"search", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Search(ctx, client, SearchInput{Query: "group/sub", FullPathSearch: true})
+			return err
+		}, "true", ""},
+		{"plain list", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := List(ctx, client, ListInput{Search: "sub"})
+			return err
+		}, "", ""},
+		{"plain search", func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Search(ctx, client, SearchInput{Query: "sub"})
+			return err
+		}, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, queries := testutil.RecordQueries(t, `[]`)
+			if err := tc.read(t.Context(), client); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			for name, want := range map[string]string{"full_path_search": tc.fullPath, "requested_hosted_plan": tc.plan} {
+				if got, sent := queries.Param(name); got != want || sent != (want != "") {
+					t.Errorf("%s = %q (sent %v), want %q", name, got, sent, want)
+				}
+			}
+		})
+	}
+}
+
+// TestList_FullPathWithoutSearch_IsRefusedBeforeAnyRequest verifies that
+// full_path_search alone sends nothing: GitLab reads it for a search only, so
+// the answer would be every namespace.
+func TestList_FullPathWithoutSearch_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := List(t.Context(), client, ListInput{Search: " ", FullPathSearch: true})
+	if err == nil || !strings.Contains(err.Error(), "full_path_search goes with search") {
+		t.Errorf("List() error = %v, want full_path_search refused without search", err)
+	}
+}

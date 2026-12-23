@@ -65,7 +65,7 @@ func contentDeclarations() []paramDeclaration {
 	for _, route := range []string{"GET /snippets", "GET /snippets/public"} {
 		declared = append(declared, awaiting(route, reasonSnippetListDates, "created_after", "created_before")...)
 	}
-	add(categoryUpstream, reasonPagesDomainFilter, "GET /pages/domains", "domain")
+	declared = append(declared, awaiting("GET /pages/domains", reasonPagesDomainFilter, "domain")...)
 	add(categoryDeclaredNotApplied, reasonPagesDomainRename, "POST /projects/:id/pages/domains", "user_provided_certificate", "user_provided_key")
 	declared = append(declared, awaiting("GET /groups/:id/labels/:name", reasonGroupLabelGet, "include_ancestor_groups", "include_descendant_groups", "only_group_labels")...)
 	declared = append(declared, awaiting("GET /projects/:id/labels/:name", reasonProjectLabelGet, "include_ancestor_groups")...)

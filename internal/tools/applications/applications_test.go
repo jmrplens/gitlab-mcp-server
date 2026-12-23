@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/tokengrantdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -496,5 +497,80 @@ func TestCreate_WithConfidential(t *testing.T) {
 	}
 	if !out.Confidential {
 		t.Error("expected confidential=true")
+	}
+}
+
+// TestCreate_GranularScopes_AreSentAsGiven verifies that the fine-grained
+// permissions reach the body, an empty array included, which declares an
+// empty set, and that a create that gives none sends none.
+func TestCreate_GranularScopes_AreSentAsGiven(t *testing.T) {
+	selected := tokengrantdata.GranularScopeInput{Access: "selected_memberships", Permissions: []string{"read_project"}, GroupIDs: []int64{5}}
+	projects := tokengrantdata.GranularScopeInput{Access: "selected_memberships", Permissions: []string{"read_job"}, ProjectIDs: []int64{3}}
+	for _, tc := range []struct {
+		name   string
+		scopes []tokengrantdata.GranularScopeInput
+		want   string
+	}{
+		{"a set", []tokengrantdata.GranularScopeInput{selected}, `[{"access":"selected_memberships","group_ids":[5],"permissions":["read_project"]}]`},
+		{"projects", []tokengrantdata.GranularScopeInput{projects}, `[{"access":"selected_memberships","permissions":["read_job"],"project_ids":[3]}]`},
+		{"an empty set", []tokengrantdata.GranularScopeInput{}, `[]`},
+		{"none", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, writes := testutil.RecordWrites(t, `{}`, `{"id":2}`)
+			if _, err := Create(t.Context(), client, CreateInput{Name: "App", RedirectURI: "http://example.com", Scopes: "api", GranularScopes: tc.scopes}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got, sent := writes.Member("granular_scopes"); got != tc.want || sent != (tc.want != "") {
+				t.Errorf("granular_scopes = %s (sent %v), want %q", got, sent, tc.want)
+			}
+		})
+	}
+}
+
+// TestCreate_GranularScopesGitLabWouldRefuse_AreRefusedBeforeAnyRequest
+// verifies that a scope reaching the personal projects of a user, whom an
+// instance application has none of, and a scope with no permissions send
+// nothing and are named.
+func TestCreate_GranularScopesGitLabWouldRefuse_AreRefusedBeforeAnyRequest(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		scope tokengrantdata.GranularScopeInput
+		want  string
+	}{
+		{"personal projects", tokengrantdata.GranularScopeInput{Access: "personal_projects", Permissions: []string{"read_project"}}, "granular_scopes[0].access personal_projects"},
+		{"no permissions", tokengrantdata.GranularScopeInput{Access: "user"}, "granular_scopes[0].permissions is required"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := Create(t.Context(), client, CreateInput{Name: "App", RedirectURI: "http://example.com", Scopes: "api", GranularScopes: []tokengrantdata.GranularScopeInput{tc.scope}})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Create() error = %v, want it to hold %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestCreate_GranularScopesNotFound_NamesTheFeatureFlag verifies that the 404
+// GitLab answers a set with while the flag is off is explained, and that a
+// create without one is not told about it.
+func TestCreate_GranularScopesNotFound_NamesTheFeatureFlag(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not found"}`)
+	}))
+	for _, tc := range []struct {
+		name   string
+		scopes []tokengrantdata.GranularScopeInput
+		named  bool
+	}{
+		{"with a set", []tokengrantdata.GranularScopeInput{{Access: "user", Permissions: []string{"read_user"}}}, true},
+		{"without one", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Create(t.Context(), client, CreateInput{Name: "App", RedirectURI: "http://example.com", Scopes: "api", GranularScopes: tc.scopes})
+			if err == nil || strings.Contains(err.Error(), "granular_oauth_tokens") != tc.named {
+				t.Errorf("Create() error = %v, want the feature flag named: %v", err, tc.named)
+			}
+		})
 	}
 }

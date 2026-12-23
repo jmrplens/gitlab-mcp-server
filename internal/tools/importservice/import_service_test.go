@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -1067,5 +1068,35 @@ func TestCancelGitHubImport_ZeroProjectID_RefusedWithoutCallingGitLab(t *testing
 	}
 	if !strings.Contains(err.Error(), "project_id") {
 		t.Errorf("expected error to mention 'project_id', got %q", err.Error())
+	}
+}
+
+// TestImportFromGitHub_PaginationLimit_IsSentOnlyWhenGiven verifies that the
+// page size the importer asks GitHub for reaches the body beside the optional
+// stages, that an import naming none sends none, and that a size GitLab
+// refuses sends nothing.
+func TestImportFromGitHub_PaginationLimit_IsSentOnlyWhenGiven(t *testing.T) {
+	input := ImportFromGitHubInput{PersonalAccessToken: "ghp-example", RepoID: 1, TargetNamespace: "group", OptionalStages: &GitHubOptionalStagesInput{ContinuousSync: new(true)}}
+	client, writes := testutil.RecordWrites(t, `{}`, `{"id":1}`)
+	limited := input
+	limited.PaginationLimit = new(int64(25))
+	if _, err := ImportFromGitHub(t.Context(), client, limited); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	writes.AssertMembers(t, map[string]string{"pagination_limit": "25", "optional_stages": `{"continuous_sync":true}`})
+	if _, err := ImportFromGitHub(t.Context(), client, input); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got, sent := writes.Member("pagination_limit"); sent {
+		t.Errorf("an import that names no limit sent %s", got)
+	}
+	for _, limit := range []int64{-1, 0, 101} {
+		t.Run(strconv.FormatInt(limit, 10), func(t *testing.T) {
+			refusing := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			limited.PaginationLimit = &limit
+			if _, err := ImportFromGitHub(t.Context(), refusing, limited); err == nil || !strings.Contains(err.Error(), "pagination_limit must be between 1 and 100") {
+				t.Errorf("ImportFromGitHub() error = %v, want the range of pagination_limit", err)
+			}
+		})
 	}
 }

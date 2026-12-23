@@ -560,6 +560,7 @@ func TestActionSpecs_InputSchemaOverrides_ConstrainTheServedInputSchema(t *testi
 		{action: "custom_attr_get", path: "resource_type", wantEnum: customAttributeTypes},
 		{action: "custom_attr_set", path: "resource_type", wantEnum: customAttributeTypes},
 		{action: "custom_attr_delete", path: "resource_type", wantEnum: customAttributeTypes},
+		{action: "application_create", path: "granular_scopes.access", wantEnum: []string{"all_memberships", "selected_memberships", "user", "instance"}},
 		{action: "feature_set", path: "key", wantEnum: []string{"percentage_of_actors", "percentage_of_time"}},
 		{action: "import_github", path: "timeout_strategy", wantEnum: []string{"optimistic", "pessimistic"}},
 		{action: "import_bitbucket_server", path: "timeout_strategy", wantEnum: []string{"optimistic", "pessimistic"}},
@@ -663,6 +664,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	want := []string{
 		"active_context_dead_queue_replay",
 		"active_context_namespace_update",
+		"application_create",
 		"batched_background_migration_get",
 		"batched_background_migration_list",
 		"batched_background_migration_pause",

@@ -26,6 +26,9 @@ type ListInput struct {
 type CreateExportInput struct {
 	PipelineID int64  `json:"pipeline_id" jsonschema:"Pipeline ID to export dependencies from,required"`
 	ExportType string `json:"export_type,omitempty" jsonschema:"Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default"`
+
+	SendEmail                     bool `json:"send_email,omitempty"                        jsonschema:"Email the requesting user when the export completes (GitLab's default: false)"`
+	SeparateComponentGroupAndName bool `json:"separate_component_group_and_name,omitempty" jsonschema:"If true, the SBOM writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). GitLab reads it from 19.7, and an older instance ignores it"`
 }
 
 // CreateProjectExportInput defines parameters for exporting a project's
@@ -333,7 +336,10 @@ func CreateExport(ctx context.Context, client *gitlabclient.Client, input Create
 		opts.ExportType = new(input.ExportType)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	e, _, err := client.GL().DependencyListExport.CreateDependencyListExport(input.PipelineID, opts, gl.WithContext(ctx))
+	e, _, err := client.GL().DependencyListExport.CreateDependencyListExport(input.PipelineID, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"send_email":                        input.SendEmail,
+		"separate_component_group_and_name": input.SeparateComponentGroupAndName,
+	}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return ExportOutput{}, toolutil.WrapErrWithHint("dependencyCreateExport", err,

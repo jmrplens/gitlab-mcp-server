@@ -67,7 +67,12 @@ func TestDependencies_ExportOfAPipeline_ReportsItsStatus(t *testing.T) {
 	}, func(e *harness.Env, surface harness.Surface, pipeline fixture.Pipeline) {
 		s := e.On(surface)
 
-		created := harness.Do[dependencies.ExportOutput](s, actionDependencyExportCreate, map[string]any{"pipeline_id": pipeline.ID})
+		created := harness.Do[dependencies.ExportOutput](s, actionDependencyExportCreate, map[string]any{
+			"pipeline_id": pipeline.ID, "send_email": true, "separate_component_group_and_name": true,
+		})
+		if !created.SendEmail {
+			e.T.Errorf("the export create answered send_email off, want the email it was asked for")
+		}
 		if created.ID == 0 || !exportStatuses[created.Status] || created.ExportType == "" {
 			e.T.Fatalf("the export create answered %+v, want an export with a status GitLab names and its type", created)
 		}

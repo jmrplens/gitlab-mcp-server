@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -1707,5 +1708,63 @@ func TestDecorateGeoMeta_UnknownToolNoop(t *testing.T) {
 	decorateGeoMeta(&opts, "gitlab_unknown_geo_tool")
 	if opts.Usage != before.Usage || len(opts.RelatedActions) != 0 {
 		t.Errorf("decorateGeoMeta mutated options for unknown tool: %+v", opts)
+	}
+}
+
+// TestSiteWrites_SettingsClientGoLacks_AreSentOnlyWhenGiven verifies that the
+// create and the edit send the site settings client-go's options do not carry
+// under GitLab's names, the empty list and the false a caller gave included,
+// and none of them when the caller gave none.
+func TestSiteWrites_SettingsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	given := map[string]any{
+		"id": 3, "blob_download_timeout": 600, "checksum_mismatch_report_threshold": 5,
+		"checksum_mismatch_self_heal_cooldown_minutes": 60, "selective_sync_organization_ids": []any{}, "sync_object_storage": false,
+	}
+	want := map[string]string{
+		"blob_download_timeout": "600", "checksum_mismatch_report_threshold": "5",
+		"checksum_mismatch_self_heal_cooldown_minutes": "60", "selective_sync_organization_ids": "[]", "sync_object_storage": "false",
+	}
+	create := func(ctx context.Context, client *gitlabclient.Client, params map[string]any) error {
+		in, err := toolutil.UnmarshalParams[CreateInput](params)
+		if err != nil {
+			return err
+		}
+		_, err = Create(ctx, client, in)
+		return err
+	}
+	edit := func(ctx context.Context, client *gitlabclient.Client, params map[string]any) error {
+		in, err := toolutil.UnmarshalParams[EditInput](params)
+		if err != nil {
+			return err
+		}
+		_, err = Edit(ctx, client, in)
+		return err
+	}
+	withoutID := maps.Clone(given)
+	delete(withoutID, "id")
+	for _, tc := range []struct {
+		name  string
+		write func(context.Context, *gitlabclient.Client, map[string]any) error
+		given map[string]any
+		plain map[string]any
+	}{
+		{"create", create, withoutID, map[string]any{"name": "secondary"}},
+		{"edit", edit, given, map[string]any{"id": 3, "name": "secondary"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, writes := testutil.RecordWrites(t, `{}`, `{"id":3}`)
+			if err := tc.write(t.Context(), client, tc.given); err != nil {
+				t.Fatalf("write error: %v", err)
+			}
+			writes.AssertMembers(t, want)
+			if err := tc.write(t.Context(), client, tc.plain); err != nil {
+				t.Fatalf("plain write error: %v", err)
+			}
+			for name := range want {
+				if got, sent := writes.Member(name); sent {
+					t.Errorf("a write that names no %s sent %s", name, got)
+				}
+			}
+		})
 	}
 }

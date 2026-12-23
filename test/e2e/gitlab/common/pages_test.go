@@ -72,6 +72,21 @@ func pagesDomainNames(listed []pages.DomainOutput) []string {
 	return names
 }
 
+// assertPagesDomainLookup asks the instance for one Pages domain, which GitLab
+// answers from 18.6 on, and for one nobody holds.
+func assertPagesDomainLookup(e *harness.Env, s *harness.Session, domain string) {
+	e.T.Helper()
+	if !e.GitLabAtLeast(18, 6) {
+		return
+	}
+	one := harness.Do[pages.ListAllDomainsOutput](s, actionProjectPagesDomainListAll, map[string]any{"domain": domain})
+	if len(one.Domains) != 1 || one.Domains[0].Domain != domain {
+		e.T.Errorf("pages_domain_list_all of the domain %q answered %+v, want it alone", domain, one.Domains)
+	}
+	refused := harness.Refused(s, actionProjectPagesDomainListAll, map[string]any{"domain": "nobody-" + domain}, harness.FailureNotFound)
+	assertMentions(e, "the lookup of a domain nobody holds", refused, "leave domain out")
+}
+
 // pagesDomainFor spells a custom domain of the surface's own under a name
 // nobody resolves. Each label is short enough for a hostname, which a
 // run-scoped name in one label is not.
@@ -140,6 +155,7 @@ func TestPages_SettingsAndDomains_ReadUpdateAndRoundTrip(t *testing.T) {
 		if created.Domain != domain || created.URL == "" {
 			e.T.Fatalf("pages_domain_create answered %+v, want the domain %q with its URL", created, domain)
 		}
+		assertPagesDomainLookup(e, s, domain)
 		got := harness.Do[pages.DomainOutput](s, actionProjectPagesDomainGet, named)
 		if got.Domain != domain {
 			e.T.Errorf("pages_domain_get answered %+v, want the domain %q", got, domain)

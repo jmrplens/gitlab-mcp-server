@@ -5,11 +5,15 @@ package applications
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"slices"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/tokengrantdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -88,6 +92,32 @@ type CreateInput struct {
 	RedirectURI  string `json:"redirect_uri" jsonschema:"OAuth2 redirect URI, an absolute URL such as https://example.com/callback. Several are written one per line, separated by a newline,required"`
 	Scopes       string `json:"scopes" jsonschema:"Space-separated list of scopes,required"`
 	Confidential *bool  `json:"confidential,omitempty" jsonschema:"Whether application is confidential"`
+
+	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitempty" jsonschema:"Fine-grained permissions to declare on the application, at most 20 projects and groups in all. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab reads it from 19.6, and an older instance ignores it"`
+}
+
+// AccessValues are the access values an instance application can declare: it
+// belongs to no user, so GitLab refuses personal_projects on it
+// (Authz::GranularScope's instance boundary rule).
+var AccessValues = slices.DeleteFunc(slices.Clone(tokengrantdata.AccessValues), func(access string) bool {
+	return access == string(gl.GranularScopeAccessPersonalProjects)
+})
+
+// granularScopesHint explains the 404 the create answers a set with.
+const granularScopesHint = "GitLab answers 404 to granular_scopes when the granular_oauth_tokens feature flag is off for you, and for a project or group in it you cannot see; leave granular_scopes out to send classic scopes alone"
+
+// validateGranularScopes refuses, before anything is sent, a set GitLab would
+// refuse or read otherwise than the caller wrote it.
+func validateGranularScopes(scopes []tokengrantdata.GranularScopeInput) error {
+	if err := tokengrantdata.ValidateScopes(scopes); err != nil {
+		return err
+	}
+	for i, scope := range scopes {
+		if !slices.Contains(AccessValues, scope.Access) {
+			return fmt.Errorf("granular_scopes[%d].access %s is refused on an instance application, which belongs to no user: send one of %s", i, scope.Access, strings.Join(AccessValues, ", "))
+		}
+	}
+	return nil
 }
 
 // CreateOutput is the output for creating an application.
@@ -98,6 +128,9 @@ type CreateOutput struct {
 
 // Create creates a new OAuth2 application (admin).
 func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput) (CreateOutput, error) {
+	if err := validateGranularScopes(input.GranularScopes); err != nil {
+		return CreateOutput{}, fmt.Errorf("create_application: %w", err)
+	}
 	opts := &gl.CreateApplicationOptions{
 		Name:         new(input.Name),
 		RedirectURI:  new(input.RedirectURI),
@@ -106,8 +139,12 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	app, _, err := client.GL().Applications.CreateApplication(opts, gl.WithContext(ctx))
+	app, _, err := client.GL().Applications.CreateApplication(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"granular_scopes": input.GranularScopes}))
 	if err != nil {
+		if input.GranularScopes != nil && toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return CreateOutput{}, toolutil.WrapErrWithHint("create_application", err, granularScopesHint)
+		}
 		return CreateOutput{}, toolutil.WrapErrWithStatusHint("create_application", err, http.StatusBadRequest, "verify redirect_uri is a valid URL and scopes are valid. Requires administrator access")
 	}
 	var extra createdExtra

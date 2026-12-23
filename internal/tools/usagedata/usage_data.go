@@ -225,8 +225,10 @@ func GetQueries(ctx context.Context, client *gitlabclient.Client, _ GetQueriesIn
 // GetMetricDefinitions (YAML)
 // ---------------------------------------------------------------------------.
 
-// GetMetricDefinitionsInput is the input (no params).
-type GetMetricDefinitionsInput struct{}
+// GetMetricDefinitionsInput is the input for reading the metric definitions.
+type GetMetricDefinitionsInput struct {
+	IncludePaths bool `json:"include_paths,omitempty" jsonschema:"If true, each definition also carries file_path, the file of GitLab's source tree it is written in (GitLab's default: false)"`
+}
 
 // MetricDefinitionsOutput is the output for metric definitions.
 type MetricDefinitionsOutput struct {
@@ -259,8 +261,9 @@ type MetricDefinitionsOutput struct {
 const maxMetricDefinitionsBytes = 2 << 20
 
 // GetMetricDefinitions retrieves metric definitions as YAML (admin-only).
-func GetMetricDefinitions(ctx context.Context, client *gitlabclient.Client, _ GetMetricDefinitionsInput) (MetricDefinitionsOutput, error) {
-	reader, _, err := client.GL().UsageData.GetMetricDefinitionsAsYAML(gl.WithContext(ctx))
+func GetMetricDefinitions(ctx context.Context, client *gitlabclient.Client, input GetMetricDefinitionsInput) (MetricDefinitionsOutput, error) {
+	reader, _, err := client.GL().UsageData.GetMetricDefinitionsAsYAML(gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"include_paths": input.IncludePaths}))
 	if err != nil {
 		return MetricDefinitionsOutput{}, toolutil.WrapErrWithStatusHint("get_metric_definitions", err, http.StatusForbidden,
 			"requires administrator access; returns YAML metric definitions; self-managed only")
@@ -328,7 +331,17 @@ type TrackEventInput struct {
 	SendToSnowplow       *bool             `json:"send_to_snowplow,omitempty" jsonschema:"Whether to send event to Snowplow"`
 	NamespaceID          *int64            `json:"namespace_id,omitempty" jsonschema:"Namespace ID"`
 	ProjectID            *int64            `json:"project_id,omitempty" jsonschema:"Project ID"`
+	ProjectPath          string            `json:"project_path,omitempty" jsonschema:"Full path of the project, such as my-group/my-project, in place of project_id: send one or the other. GitLab takes the namespace from it too when namespace_id is left out, and records the event with no project when it finds none at that path. GitLab reads it from 18.11, and an older instance ignores it"`
 	AdditionalProperties map[string]string `json:"additional_properties,omitempty" jsonschema:"Additional event properties forwarded to the tracking endpoint" secret:"names"`
+}
+
+// errProjectNamedTwice refuses an event that names its project by ID and by
+// path, which GitLab declares mutually exclusive.
+var errProjectNamedTwice = errors.New("project_id and project_path name the same thing, and GitLab takes one of them: send the project's ID or its full path, not both")
+
+// projectNamedTwice reports whether the event names its project both ways.
+func (e TrackEventInput) projectNamedTwice() bool {
+	return e.ProjectID != nil && e.ProjectPath != ""
 }
 
 // TrackEventOutput is the output for tracking a single event.
@@ -339,6 +352,9 @@ type TrackEventOutput struct {
 
 // TrackEvent tracks a single usage event.
 func TrackEvent(ctx context.Context, client *gitlabclient.Client, input TrackEventInput) (TrackEventOutput, error) {
+	if input.projectNamedTwice() {
+		return TrackEventOutput{}, fmt.Errorf("track_event: %w", errProjectNamedTwice)
+	}
 	opts := &gl.TrackEventOptions{
 		Event:                input.Event,
 		SendToSnowplow:       input.SendToSnowplow,
@@ -347,7 +363,8 @@ func TrackEvent(ctx context.Context, client *gitlabclient.Client, input TrackEve
 		AdditionalProperties: input.AdditionalProperties,
 	}
 
-	_, err := client.GL().UsageData.TrackEvent(opts, gl.WithContext(ctx))
+	_, err := client.GL().UsageData.TrackEvent(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"project_path": input.ProjectPath}))
 	if err != nil {
 		return TrackEventOutput{}, toolutil.WrapErrWithStatusHint("track_event", err, http.StatusBadRequest,
 			"event name must be a valid Snowplow event identifier; tracking may be disabled by admin or feature flag; verify namespace_id/project_id exist if provided")
@@ -374,7 +391,12 @@ type TrackEventsOutput struct {
 // TrackEvents tracks multiple usage events in batch.
 func TrackEvents(ctx context.Context, client *gitlabclient.Client, input TrackEventsInput) (TrackEventsOutput, error) {
 	events := make([]gl.TrackEventOptions, 0, len(input.Events))
-	for _, e := range input.Events {
+	paths := make(toolutil.EachEntry, 0, len(input.Events))
+	for i, e := range input.Events {
+		if e.projectNamedTwice() {
+			return TrackEventsOutput{}, fmt.Errorf("track_events: events[%d]: %w", i, errProjectNamedTwice)
+		}
+		paths = append(paths, e.ProjectPath)
 		events = append(events, gl.TrackEventOptions{
 			Event:                e.Event,
 			SendToSnowplow:       e.SendToSnowplow,
@@ -384,7 +406,8 @@ func TrackEvents(ctx context.Context, client *gitlabclient.Client, input TrackEv
 		})
 	}
 
-	_, err := client.GL().UsageData.TrackEvents(&gl.TrackEventsOptions{Events: events}, gl.WithContext(ctx))
+	_, err := client.GL().UsageData.TrackEvents(&gl.TrackEventsOptions{Events: events}, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"events[project_path]": paths}))
 	if err != nil {
 		return TrackEventsOutput{}, toolutil.WrapErrWithStatusHint("track_events", err, http.StatusBadRequest,
 			"each event name must be a valid Snowplow event identifier; tracking may be disabled by admin or feature flag; max batch size applies")

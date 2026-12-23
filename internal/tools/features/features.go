@@ -77,6 +77,10 @@ type SetInput struct {
 	Project      string `json:"project,omitempty"        jsonschema:"Project path, namespace and project joined by a slash, such as gitlab-org/gitlab-foss. Separate several paths with commas"`
 	Repository   string `json:"repository,omitempty"     jsonschema:"GitLab repository path"`
 	Force        bool   `json:"force,omitempty"          jsonschema:"Force the change even if the flag is read-only"`
+
+	Organization string `json:"organization,omitempty" jsonschema:"Organization ID or path, such as 1 or default. Separate several with commas. Not with key. GitLab reads it from 19.2: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
+	Runner       string `json:"runner,omitempty"       jsonschema:"Runner ID. Separate several with commas. Not with key. GitLab reads it from 18.9: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
+	Endpoint     string `json:"endpoint,omitempty"     jsonschema:"Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. GitLab reads it from 19.0: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
 }
 
 // SetOutput is the output for setting a feature flag.
@@ -198,10 +202,14 @@ func Set(ctx context.Context, client *gitlabclient.Client, input SetInput) (SetO
 		Force:        input.Force,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	feature, _, err := client.GL().Features.SetFeatureFlag(input.Name, opts, gl.WithContext(ctx))
+	feature, _, err := client.GL().Features.SetFeatureFlag(input.Name, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"organization": input.Organization,
+		"runner":       input.Runner,
+		"endpoint":     input.Endpoint,
+	}))
 	if err != nil {
 		return SetOutput{}, toolutil.WrapErrWithStatusHint("feature_set", err, http.StatusBadRequest,
-			"requires administrator access; value can be 0/1, true/false, or 0-100 percentage; feature_group/user/group/project/repository scope mutually exclusive with global value")
+			"requires administrator access; value can be 0/1, true/false, or 0-100 percentage; key goes with none of feature_group, user, group, namespace, project, repository, organization, runner and endpoint; each of those must name something that exists")
 	}
 	extra, err := toolutil.CapturedFeature(captured)
 	if err != nil {

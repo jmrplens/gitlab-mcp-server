@@ -1243,3 +1243,29 @@ func TestCreateNamespaceExport_PassesTheContext(t *testing.T) {
 		})
 	}
 }
+
+// TestCreateExport_ParamsClientGoLacks_AreSentOnlyWhenGiven verifies that a
+// pipeline's export asks for the email and for the split component names when
+// told to, and for neither otherwise.
+func TestCreateExport_ParamsClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input CreateExportInput
+		want  string
+	}{
+		{"both", CreateExportInput{PipelineID: 7, SendEmail: true, SeparateComponentGroupAndName: true}, "true"},
+		{"neither", CreateExportInput{PipelineID: 7}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, writes := testutil.RecordWrites(t, `{}`, `{"id":1}`)
+			if _, err := CreateExport(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("CreateExport() error: %v", err)
+			}
+			for _, name := range []string{"send_email", "separate_component_group_and_name"} {
+				if got, sent := writes.Member(name); got != tc.want || sent != (tc.want != "") {
+					t.Errorf("%s = %s (sent %v), want %q", name, got, sent, tc.want)
+				}
+			}
+		})
+	}
+}

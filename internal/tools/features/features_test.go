@@ -555,3 +555,26 @@ func TestSet_NewRequestErrorOnUnserializableValue(t *testing.T) {
 		t.Errorf("error = %q, want wrapped with feature_set operation", err.Error())
 	}
 }
+
+// TestSet_GatesClientGoLacks_AreSentOnlyWhenGiven verifies that the
+// organization, the runner and the endpoint a flag is set for reach the body,
+// and that a set naming none of them sends none, since GitLab counts a scope
+// that is present as given.
+func TestSet_GatesClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
+	want := map[string]string{"organization": `"default"`, "runner": `"7,9"`, "endpoint": `"GET /api/v4/projects/:id"`}
+	client, writes := testutil.RecordWrites(t, `{}`, `{"name":"flag","state":"conditional"}`)
+	if _, err := Set(t.Context(), client, SetInput{Name: "flag", Value: true, Organization: "default", Runner: "7,9", Endpoint: "GET /api/v4/projects/:id"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	writes.AssertMembers(t, want)
+	if _, err := Set(t.Context(), client, SetInput{Name: "flag", Value: true}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for name := range want {
+		t.Run(name, func(t *testing.T) {
+			if got, sent := writes.Member(name); sent {
+				t.Errorf("a set that names no %s sent %s", name, got)
+			}
+		})
+	}
+}

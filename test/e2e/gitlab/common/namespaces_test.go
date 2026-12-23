@@ -58,6 +58,7 @@ func TestNamespaces_Reads_FindTheRunUsersOwn(t *testing.T) {
 			e.T.Errorf("namespace_get(%q) answered id %d path %q kind %q, want the user namespace of that path", rt.Username, got.ID, got.Path, got.Kind)
 		}
 
+		harness.ExpectToolError(s, actionUserNamespaceList, map[string]any{"full_path_search": true}, "full_path_search goes with search")
 		harness.ExpectToolError(s, actionUserNamespaceGet, map[string]any{"id": ""}, "id is required")
 		harness.ExpectToolError(s, actionUserNamespaceExists, map[string]any{"id": ""}, "id is required")
 		harness.ExpectToolError(s, actionUserNamespaceSearch, map[string]any{"query": ""}, "query is required")

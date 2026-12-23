@@ -46,7 +46,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				"is this package allowed by policy",
 			},
 			Tags:  []string{"project", "security", "dependency_firewall", "supply_chain", "policy"},
-			Usage: "Evaluate one package coordinate against a project's Dependency Firewall policies before depending on it. Use when the prompt asks whether a package is allowed, warned or blocked. Pass project_id, ecosystem, name and version. The call is an evaluation and installs nothing.",
+			Usage: "Evaluate one package coordinate against a project's Dependency Firewall policies before depending on it. Use when the prompt asks whether a package is allowed, warned or blocked. Pass project_id, ecosystem, name and version, and operation upload to judge publishing the package instead of depending on it. The call is an evaluation and installs nothing.",
 			RelatedActions: []string{
 				"project.get",
 				"dependency.list",
@@ -56,6 +56,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				toolutil.SchemaPropertyOverride("ecosystem", map[string]any{
 					"enum": ecosystemEnum(),
 				}),
+				toolutil.SchemaEnumOverride("operation", Operations...),
 			},
 			ParameterGuidance: map[string]toolutil.ParameterGuidance{
 				"project_id": {

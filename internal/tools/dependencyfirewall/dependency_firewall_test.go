@@ -408,3 +408,34 @@ func TestEvaluatePackage_CanceledContext(t *testing.T) {
 		t.Fatal("EvaluatePackage() error = nil, want the canceled context")
 	}
 }
+
+// TestEvaluatePackage_Operation_IsSentAsGiven verifies that the operation
+// judged reaches the body in GitLab's spelling, that leaving it out sends
+// none, and that a value GitLab does not judge is refused before any request.
+func TestEvaluatePackage_Operation_IsSentAsGiven(t *testing.T) {
+	input := EvaluatePackageInput{ProjectID: "42", Ecosystem: "npm", Name: "lodash", Version: "4.17.15"}
+	for _, tc := range []struct{ name, operation, want string }{
+		{"upload", " Upload ", `"upload"`},
+		{"left out", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, writes := testutil.RecordWrites(t, `{}`, `{"outcome":"allowed","reason":null}`)
+			asked := input
+			asked.Operation = tc.operation
+			if _, err := EvaluatePackage(t.Context(), client, asked); err != nil {
+				t.Fatalf("EvaluatePackage() error: %v", err)
+			}
+			if got, sent := writes.Member("operation"); got != tc.want || sent != (tc.want != "") {
+				t.Errorf("operation = %s (sent %v), want %q", got, sent, tc.want)
+			}
+		})
+	}
+	t.Run("unknown", func(t *testing.T) {
+		client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+		asked := input
+		asked.Operation = "delete"
+		if _, err := EvaluatePackage(t.Context(), client, asked); err == nil || !strings.Contains(err.Error(), "operation") || !strings.Contains(err.Error(), "download") {
+			t.Errorf("EvaluatePackage() error = %v, want the operations GitLab judges", err)
+		}
+	})
+}

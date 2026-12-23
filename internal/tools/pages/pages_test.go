@@ -1363,3 +1363,30 @@ func TestGetDomain_ReturnsProjectID(t *testing.T) {
 		t.Errorf("got ProjectID %d, want 7", out.ProjectID)
 	}
 }
+
+// TestListAllDomains_Domain_LooksUpThatOne verifies that the domain filter
+// reaches the query only when given, and that the 404 GitLab answers a domain
+// nobody holds with says so.
+func TestListAllDomains_Domain_LooksUpThatOne(t *testing.T) {
+	client, queries := testutil.RecordQueries(t, `[{"domain":"docs.example.com"}]`)
+	out, err := ListAllDomains(t.Context(), client, ListAllDomainsInput{Domain: "docs.example.com"})
+	if err != nil || len(out.Domains) != 1 {
+		t.Fatalf("ListAllDomains() = %+v, %v, want one domain", out, err)
+	}
+	if got, _ := queries.Param("domain"); got != "docs.example.com" {
+		t.Errorf("domain = %q, want docs.example.com", got)
+	}
+	if _, err = ListAllDomains(t.Context(), client, ListAllDomainsInput{}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got, sent := queries.Param("domain"); sent {
+		t.Errorf("a list that names no domain sent %q", got)
+	}
+
+	missing := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 PagesDomain Not Found"}`)
+	}))
+	if _, err = ListAllDomains(t.Context(), missing, ListAllDomainsInput{Domain: "nobody.example.com"}); err == nil || !strings.Contains(err.Error(), "leave domain out") {
+		t.Errorf("ListAllDomains() error = %v, want a hint to leave domain out", err)
+	}
+}

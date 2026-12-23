@@ -329,6 +329,23 @@ func TestAdmin_FeatureFlags(t *testing.T) {
 	adminDeferDelete(e, s, "feature flag "+name, actionAdminFeatureDelete, map[string]any{"name": name})
 
 	harness.DoVoid(s, actionAdminFeatureDelete, map[string]any{"name": name})
+
+	// Set for one organization, or for one endpoint, the flag is on for that
+	// alone, which GitLab calls conditional. An instance that ignored the
+	// scope would turn it on for everyone, so the state is what tells.
+	for _, scope := range []struct {
+		since       int
+		name, value string
+	}{{2, "organization", "1"}, {0, "endpoint", "GET /api/v4/version"}} {
+		if !e.GitLabAtLeast(19, scope.since) {
+			continue
+		}
+		scoped := harness.Do[features.SetOutput](s, actionAdminFeatureSet, map[string]any{"name": name, "value": true, scope.name: scope.value})
+		if scoped.Feature.State != "conditional" {
+			e.T.Errorf("feature_set for one %s answered state %q, want conditional", scope.name, scoped.Feature.State)
+		}
+		harness.DoVoid(s, actionAdminFeatureDelete, map[string]any{"name": name})
+	}
 }
 
 // adminFeatureName is a feature-flag name unique to this run, so two admin
