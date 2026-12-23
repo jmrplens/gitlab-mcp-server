@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	retryablehttp "github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -35,45 +34,59 @@ type ListInput struct {
 
 // StateItem represents a Terraform state.
 //
-// The four times are what client-go's document already selects and decodes,
-// and each is written the way the pinned schema types it on TerraformState:
-// createdAt and updatedAt are Time!, so they are always written, while
-// lockedAt and deletedAt are nullable, null for a state that is unlocked and
-// not scheduled for deletion, and client-go decodes a null into the zero time,
-// so they are left out then rather than written as the year one. The latest
-// version's serial and download path are nullable too, and its two times,
-// which client-go's documents select and decode as well, are Time! on the
-// version and written whenever there is one: the schema lets latestVersion
-// itself be null, for a state nothing has written yet, and client-go decodes
-// that into a version whose times are zero, so they are left out then. The
-// package's tests hold each field to the schema.
+// Each field is written the way the pinned schema types it: createdAt and
+// updatedAt are Time!, so they are always written, while a nullable one is
+// left out when GitLab answers null, such as the lock of an unlocked state,
+// rather than written as the year one. Everything of the latest version is
+// left out for a state nothing has written yet, whose latestVersion is null.
+// What 19.5 adds is absent on an older release, which is not asked (see
+// [List]), and the versions are on the get alone. The package's tests hold
+// each field to the schema.
 type StateItem struct {
 	toolutil.HintableOutput
-	Name                   string `json:"name"`
-	LatestSerial           uint64 `json:"latest_serial,omitempty"`
-	DownloadPath           string `json:"download_path,omitempty"`
-	LatestVersionCreatedAt string `json:"latest_version_created_at,omitempty"`
-	LatestVersionUpdatedAt string `json:"latest_version_updated_at,omitempty"`
-	CreatedAt              string `json:"created_at"`
-	UpdatedAt              string `json:"updated_at"`
-	LockedAt               string `json:"locked_at,omitempty"`
-	DeletedAt              string `json:"deleted_at,omitempty"`
+	Name                   string   `json:"name"`
+	LatestSerial           uint64   `json:"latest_serial,omitempty"`
+	DownloadPath           string   `json:"download_path,omitempty"`
+	LatestVersionCreatedAt string   `json:"latest_version_created_at,omitempty"`
+	LatestVersionUpdatedAt string   `json:"latest_version_updated_at,omitempty"`
+	LatestVersionCreatedBy *UserRef `json:"latest_version_created_by,omitempty"`
+	LatestVersionJob       *JobRef  `json:"latest_version_job,omitempty"`
+	CreatedAt              string   `json:"created_at"`
+	UpdatedAt              string   `json:"updated_at"`
+	LockedAt               string   `json:"locked_at,omitempty"`
+	LockedBy               *UserRef `json:"locked_by,omitempty"`
+	DeletedAt              string   `json:"deleted_at,omitempty"`
+	PermanentDeletionAt    string   `json:"permanent_deletion_at,omitempty"`
+	ProtectionRuleExists   *bool    `json:"protection_rule_exists,omitempty"`
+
+	Versions           []VersionItem                            `json:"versions,omitempty"`
+	VersionsPagination *toolutil.GraphQLForwardPaginationOutput `json:"versions_pagination,omitempty"`
 }
 
-// toStateItem converts a state as client-go decodes it, which the list and
-// the get both answer with.
-func toStateItem(s gl.TerraformState) StateItem {
-	return StateItem{
-		Name:                   s.Name,
-		LatestSerial:           s.LatestVersion.Serial,
-		DownloadPath:           s.LatestVersion.DownloadPath,
-		LatestVersionCreatedAt: toolutil.RFC3339(s.LatestVersion.CreatedAt),
-		LatestVersionUpdatedAt: toolutil.RFC3339(s.LatestVersion.UpdatedAt),
-		CreatedAt:              toolutil.RFC3339(s.CreatedAt),
-		UpdatedAt:              toolutil.RFC3339(s.UpdatedAt),
-		LockedAt:               toolutil.RFC3339(s.LockedAt),
-		DeletedAt:              toolutil.RFC3339(s.DeletedAt),
-	}
+// UserRef is a user a state names: who holds its lock, or who wrote a version.
+type UserRef struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	WebURL   string `json:"web_url"`
+}
+
+// JobRef is the CI/CD job that wrote a version, absent for a version written
+// outside a job or by a job the token may not read.
+type JobRef struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name,omitempty"`
+	WebPath string `json:"web_path,omitempty"`
+}
+
+// VersionItem is one version of a state.
+type VersionItem struct {
+	Serial       uint64   `json:"serial,omitempty"`
+	DownloadPath string   `json:"download_path,omitempty"`
+	CreatedAt    string   `json:"created_at"`
+	UpdatedAt    string   `json:"updated_at"`
+	CreatedBy    *UserRef `json:"created_by,omitempty"`
+	Job          *JobRef  `json:"job,omitempty"`
 }
 
 // ListOutput contains one page of a project's Terraform states, how many
@@ -92,161 +105,21 @@ const listOperation = "gitlab_list_terraform_states"
 // shows the caller none of its states.
 const listNotFoundHint = "verify project_path with project.get; uses GraphQL. Terraform states require Maintainer role to view"
 
-// listStatesQuery is the list's own document rather than client-go's, which
-// asks for the connection with no first, no after, no count and no pageInfo:
-// GitLab caps a connection at 100 nodes, so a project holding more states
-// read as holding 100 and no more, with nothing to ask for the rest by. The
-// nodes select exactly what client-go's list and get select, so a state reads
-// the same through the list as through the get, which is still client-go's.
-const listStatesQuery = `
-query($fullPath: ID!, $first: Int, $after: String) {
-  project(fullPath: $fullPath) {
-    terraformStates(first: $first, after: $after) {
-      count
-      nodes {
-        name
-        createdAt
-        deletedAt
-        latestVersion {
-          createdAt
-          updatedAt
-          downloadPath
-          serial
-        }
-        updatedAt
-        lockedAt
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-}`
-
-// listStatesResponse is the answer to [listStatesQuery]. The project is a
-// pointer because GitLab answers null for a project it does not find or does
-// not show the caller, which is client-go's not-found too.
-type listStatesResponse struct {
-	Data struct {
-		Project *statesProject `json:"project"`
-	} `json:"data"`
-	Errors []toolutil.GraphQLError `json:"errors"`
-}
-
-// statesProject is the project [listStatesQuery] reads the states of.
-type statesProject struct {
-	TerraformStates statesPage `json:"terraformStates"`
-}
-
-// statesPage is one page of a project's states as [listStatesQuery] selects
-// it, with how many states the project has in all.
-type statesPage struct {
-	Count    int                                `json:"count"`
-	Nodes    []stateNode                        `json:"nodes"`
-	PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
-}
-
-// stateNode is one state as [listStatesQuery] selects it. It mirrors client-go's
-// TerraformState field for field, and decodes a null the way it does, into the
-// zero value, so [stateNode.state] hands [toStateItem] what the get hands it.
-// It is declared here rather than borrowed from client-go so the document and
-// the struct that decodes it are this package's, and what the document leaves
-// out is answered under this package.
-type stateNode struct {
-	Name          string           `json:"name"`
-	LatestVersion stateVersionNode `json:"latestVersion"`
-	CreatedAt     time.Time        `json:"createdAt"`
-	UpdatedAt     time.Time        `json:"updatedAt"`
-	DeletedAt     time.Time        `json:"deletedAt"`
-	LockedAt      time.Time        `json:"lockedAt"`
-}
-
-// stateVersionNode is a state's latest version as [listStatesQuery] selects it.
-type stateVersionNode struct {
-	Serial       uint64    `json:"serial"`
-	DownloadPath string    `json:"downloadPath"`
-	CreatedAt    time.Time `json:"createdAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
-}
-
-// state is the node as client-go's TerraformState.
-func (n stateNode) state() gl.TerraformState {
-	return gl.TerraformState{
-		Name:          n.Name,
-		LatestVersion: gl.TerraformStateVersion(n.LatestVersion),
-		CreatedAt:     n.CreatedAt,
-		UpdatedAt:     n.UpdatedAt,
-		DeletedAt:     n.DeletedAt,
-		LockedAt:      n.LockedAt,
-	}
-}
-
-// List retrieves one page of a project's Terraform states.
-func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
-	return listPage(ctx, client, listStatesQuery, input)
-}
-
-// listPage sends document, which is [listStatesQuery] for every caller but the
-// test that hands it a document declaring no page variables, since that is
-// the one way the page variables can be refused.
-func listPage(ctx context.Context, client *gitlabclient.Client, document string, input ListInput) (ListOutput, error) {
-	pageVars, err := input.Variables(document)
-	if err != nil {
-		return ListOutput{}, toolutil.WrapErr(listOperation, err)
-	}
-	var resp listStatesResponse
-	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     document,
-		Variables: toolutil.MergeVariables(pageVars, map[string]any{"fullPath": input.ProjectPath}),
-	}, &resp, gl.WithContext(ctx))
-	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, err, http.StatusNotFound, listNotFoundHint)
-	}
-	return listOutput(resp)
-}
-
-// listOutput reads the answer to [listStatesQuery]. GitLab answers a document
-// it refused with HTTP 200 and a top-level errors array, which client-go does
-// not turn into an error, and a project it does not find or does not show the
-// caller with a null project, which is reported the way a 404 is, hint
-// included, since that is what client-go's list reported it as.
-func listOutput(resp listStatesResponse) (ListOutput, error) {
-	if err := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); err != nil {
-		return ListOutput{}, err
-	}
-	project := resp.Data.Project
-	if project == nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, gl.ErrNotFound, http.StatusNotFound, listNotFoundHint)
-	}
-	items := make([]StateItem, 0, len(project.TerraformStates.Nodes))
-	for _, node := range project.TerraformStates.Nodes {
-		items = append(items, toStateItem(node.state()))
-	}
-	return ListOutput{
-		States:     items,
-		Count:      project.TerraformStates.Count,
-		Pagination: toolutil.ForwardPageInfoToOutput(project.TerraformStates.PageInfo),
-	}, nil
-}
-
 // Get.
 
 // GetInput contains parameters for getting a single Terraform state.
 type GetInput struct {
-	ProjectPath string `json:"project_path" jsonschema:"Full project path (e.g. group/project),required"`
-	Name        string `json:"name" jsonschema:"Terraform state name,required"`
+	ProjectPath   string `json:"project_path" jsonschema:"Full project path (e.g. group/project),required"`
+	Name          string `json:"name" jsonschema:"Terraform state name,required"`
+	VersionsFirst *int   `json:"versions_first,omitempty" jsonschema:"How many of the state's versions to return, newest first (default 20, max 100). Needs GitLab 19.5"`
+	VersionsAfter string `json:"versions_after,omitempty" jsonschema:"Cursor of the next page of versions, from versions_pagination.end_cursor of the previous answer. Needs GitLab 19.5"`
 }
 
-// Get retrieves a specific Terraform state.
-func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (StateItem, error) {
-	s, _, err := client.GL().TerraformStates.Get(input.ProjectPath, input.Name, gl.WithContext(ctx))
-	if err != nil {
-		return StateItem{}, toolutil.WrapErrWithStatusHint("gitlab_get_terraform_state", err, http.StatusNotFound,
-			"verify state name with admin.terraform_state_list; the state may not exist for this project")
-	}
-	return toStateItem(*s), nil
-}
+// getOperation labels every error the get reports.
+const getOperation = "gitlab_get_terraform_state"
+
+// getNotFoundHint is what a caller can check when GitLab finds no such state.
+const getNotFoundHint = "verify state name with admin.terraform_state_list; the state may not exist for this project"
 
 // Delete.
 

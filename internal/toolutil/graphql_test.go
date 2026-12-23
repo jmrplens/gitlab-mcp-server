@@ -9,7 +9,9 @@
 package toolutil
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -1278,4 +1280,37 @@ func TestMergeVariables(t *testing.T) {
 			t.Errorf("c = %v, want 4", result["c"])
 		}
 	})
+}
+
+// TestGraphQLTopLevelError_UndefinedField_IsToldApart verifies that a document
+// refused for naming a field the instance does not have is told from any other
+// refusal, by the code GitLab sends rather than by its words, and that its
+// text stays GitLab's own.
+func TestGraphQLTopLevelError_UndefinedField_IsToldApart(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"the field's code beside another refusal", `[{"message":"first"},{"message":"Field 'x' doesn't exist","extensions":{"code":"undefinedField"}}]`, true},
+		{"the field's code before another refusal", `[{"message":"Field 'x' doesn't exist","extensions":{"code":"undefinedField"}},{"message":"second"}]`, true},
+		{"the field's code with no message", `[{"message":"","extensions":{"code":"undefinedField"}}]`, true},
+		{"another code", `[{"message":"Field 'x' doesn't exist","extensions":{"code":"argumentNotAccepted"}}]`, false},
+		{"the words with no code", `[{"message":"Field 'x' doesn't exist on type 'Y' undefinedField"}]`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var refused []GraphQLError
+			if err := json.Unmarshal([]byte(tt.body), &refused); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			err := fmt.Errorf("wrapped: %w", GraphQLTopLevelError("op", refused))
+			if got := errors.Is(err, ErrGraphQLFieldNotServed); got != tt.want {
+				t.Errorf("errors.Is(%v, ErrGraphQLFieldNotServed) = %v, want %v", err, got, tt.want)
+			}
+			if errors.Is(err, errors.ErrUnsupported) {
+				t.Errorf("errors.Is(%v, errors.ErrUnsupported) = true, want it to be no error but the one it names", err)
+			}
+		})
+	}
 }

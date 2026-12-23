@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -32,6 +31,8 @@ type BranchRuleItem struct {
 	MatchingBranchesCount int                   `json:"matching_branches_count"`
 	CreatedAt             string                `json:"created_at,omitempty"`
 	UpdatedAt             string                `json:"updated_at,omitempty"`
+	IsGroupLevel          *bool                 `json:"is_group_level,omitempty" tier:"premium" jsonschema:"Whether the rule was created on a group rather than on this project, from GitLab 19.3"`
+	SquashOption          string                `json:"squash_option,omitempty" jsonschema:"What the rule asks of squashing on a merge request into these branches, when it overrides the project's setting: Do not allow, Allow, Encourage or Require, in the token user's language"`
 	BranchProtection      *BranchProtection     `json:"branch_protection,omitempty"`
 	ApprovalRules         []ApprovalRule        `json:"approval_rules,omitempty" tier:"premium"`
 	ExternalStatusChecks  []ExternalStatusCheck `json:"external_status_checks,omitempty" tier:"ultimate"`
@@ -62,6 +63,7 @@ type Access struct {
 	AccessLevelDescription string       `json:"access_level_description"`
 	User                   *UserRef     `json:"user,omitempty" tier:"premium"`
 	Group                  *AccessGroup `json:"group,omitempty" tier:"premium"`
+	MemberRole             string       `json:"member_role,omitempty" tier:"ultimate" jsonschema:"Name of the custom role the grant is given to, from GitLab 19.2"`
 }
 
 // PushAccess is a push grant, the one kind that may name a deploy key.
@@ -107,11 +109,12 @@ type AccessDeployKey struct {
 
 // ApprovalRule represents an approval rule associated with a branch rule.
 type ApprovalRule struct {
-	ID                string    `json:"id"`
-	Name              string    `json:"name"`
-	ApprovalsRequired int       `json:"approvals_required"`
-	Type              string    `json:"type,omitempty"`
-	EligibleApprovers []UserRef `json:"eligible_approvers,omitempty"`
+	ID                       string    `json:"id"`
+	Name                     string    `json:"name"`
+	ApprovalsRequired        int       `json:"approvals_required"`
+	Type                     string    `json:"type,omitempty"`
+	CoverageMinimumThreshold *float64  `json:"coverage_minimum_threshold,omitempty" jsonschema:"Coverage percentage below which a coverage rule asks for approval, from GitLab 19.2"`
+	EligibleApprovers        []UserRef `json:"eligible_approvers,omitempty"`
 }
 
 // ExternalStatusCheck represents an external status check on a branch rule.
@@ -134,31 +137,30 @@ type ExternalStatusCheck struct {
 //
 // The same refusal makes the newest field a document selects the oldest
 // release it works on. Measured against GitLab's versioned GraphQL references
-// (16.11, the oldest read, to 19.4), every field the Community document and
-// the base Enterprise document select is served from 16.11, while five the
-// Enterprise document adds are newer: an external status check's hmac (17.3),
-// modificationBlockedByPolicy (18.0), protectedFromPushBySecurityPolicy (18.7)
-// and the two warn-mode flags (18.8). A licensed instance is therefore sent
-// the 18.8 document first and the base one when it refuses a field it does not
-// have (see [List]), so the listing works from 16.11 on every edition and a
-// release from 18.8 reports all five. One from 17.3 to 18.7 is answered
-// without the one or two of them it already serves, the price of two
-// Enterprise documents rather than one per release that added a field.
+// (16.11, the oldest read, to 19.4), every field the base Community document
+// and the base Enterprise document select is served from 16.11, while five the
+// 18.8 Enterprise document adds are newer: an external status check's hmac
+// (17.3), modificationBlockedByPolicy (18.0),
+// protectedFromPushBySecurityPolicy (18.7) and the two warn-mode flags (18.8).
 //
-// The fields GitLab marks as experiments (the rule's and the protection's
-// isGroupLevel, the rule's squashOption, a grant's memberRole) are left out,
-// since GitLab may change or remove an experiment and would then refuse every
-// call, and so is the approval rule's coverageMinimumThreshold, added in 19.2,
-// which would move every release from 18.8 to 19.1 onto the base document for
-// one number. cmd/audit_graphql_shapes declares each.
+// The newest document of each edition adds what GitLab marks as an experiment
+// (a rule's squashOption from 17.9, a grant's memberRole from 19.2 and a rule's
+// isGroupLevel from 19.3) and the approval rule's coverageMinimumThreshold
+// (19.2). GitLab may rename or remove an experiment, and would then refuse the
+// newest document alone: the instance is asked again with the next one, which
+// selects none, so what is lost is those fields and never the listing. See
+// [List] for the order.
 //
 // GitLab also charges each document a complexity it refuses above 250 for an
 // authenticated caller, and branchRules multiplies what one rule costs by the
-// page size. Measured on GitLab.com on 2026-09-26, the Enterprise document
+// page size. Measured on GitLab.com on 2026-09-26, the 18.8 Enterprise document
 // scores 137 at the default page of 20 and 226 at the largest of 100, the base
-// Enterprise one 126 and 208, and the Community one 49 and 80. Selecting each
-// group's parent as well cost 256 at a page of 100, which GitLab refuses, and
-// is why no grant selects it.
+// Enterprise one 126 and 208, and the base Community one 49 and 80, 3 of each
+// being the queryComplexity selection that asked for the figure. Selecting
+// each group's parent as well cost 256 at a page of 100, which GitLab refuses,
+// and is why no grant selects it. The newest Enterprise document is estimated
+// at 243, so it leaves out what says least for its cost: a custom role's id
+// and the sentence GitLab explains a squash option with.
 
 // userRefSelection is every field AccessLevelUser offers, which is also what a
 // user reference is published as wherever this package names one.
@@ -188,6 +190,13 @@ const accessLevelSelection = accessLevelSelectionCE + `
               }
               group {
                 ` + accessGroupSelection + `
+              }`
+
+// accessLevelRoleSelection is a grant as the newest Enterprise document
+// selects it, with the custom role it may be given to.
+const accessLevelRoleSelection = accessLevelSelection + `
+              memberRole {
+                name
               }`
 
 // deployKeySelection is the deploy key a push grant may name.
@@ -220,7 +229,7 @@ const grantListsSelection = `pushAccessLevels {
           }`
 
 // approvalRulesSelection is a rule's approval rules with the users each lets
-// approve, as both Enterprise documents select them.
+// approve, as the two older Enterprise documents select them.
 const approvalRulesSelection = `approvalRules {
           nodes {
             id
@@ -235,10 +244,89 @@ const approvalRulesSelection = `approvalRules {
           }
         }`
 
+// squashOptionSelection is what a rule asks of the squash of a merge request,
+// the one field of the newest documents every edition serves.
+const squashOptionSelection = `squashOption {
+          option
+        }`
+
+// queryListBranchRulesEELatest is the Enterprise document GitLab 19.3 and
+// later answer: the 18.8 one with who created a rule, its squash option, the
+// custom role of a grant and the coverage an approval rule asks for.
+const queryListBranchRulesEELatest = `
+query($projectPath: ID!, $first: Int!, $after: String) {
+  project(fullPath: $projectPath) {
+    branchRules(first: $first, after: $after) {
+      nodes {
+        id
+        name
+        isDefault
+        isProtected
+        isGroupLevel
+        matchingBranchesCount
+        createdAt
+        updatedAt
+        ` + squashOptionSelection + `
+        branchProtection {
+          allowForcePush
+          codeOwnerApprovalRequired
+          modificationBlockedByPolicy
+          protectedFromPushBySecurityPolicy
+          warnModificationBlockedByPolicy
+          warnProtectedFromPushBySecurityPolicy
+          pushAccessLevels {
+            nodes {
+              ` + accessLevelRoleSelection + `
+              ` + deployKeySelection + `
+            }
+          }
+          mergeAccessLevels {
+            nodes {
+              ` + accessLevelRoleSelection + `
+            }
+          }
+          unprotectAccessLevels {
+            nodes {
+              ` + accessLevelRoleSelection + `
+            }
+          }
+        }
+        approvalRules {
+          nodes {
+            id
+            name
+            approvalsRequired
+            coverageMinimumThreshold
+            type
+            eligibleApprovers {
+              nodes {
+                ` + userRefSelection + `
+              }
+            }
+          }
+        }
+        externalStatusChecks {
+          nodes {
+            id
+            name
+            externalUrl
+            hmac
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+`
+
 // queryListBranchRulesEE includes Enterprise-only fields (codeOwnerApprovalRequired,
-// approvalRules, externalStatusChecks, the security-policy flags). Used when the
-// resolved tier is Premium or Ultimate (GITLAB_MCP_TIER=premium/ultimate or a
-// detected EE license), on GitLab 18.8 and later.
+// approvalRules, externalStatusChecks, the security-policy flags). A licensed
+// instance is sent it once it has refused queryListBranchRulesEELatest, which
+// is how GitLab 18.8 to 19.2 answers.
 const queryListBranchRulesEE = `
 query($projectPath: ID!, $first: Int!, $after: String) {
   project(fullPath: $projectPath) {
@@ -318,8 +406,10 @@ query($projectPath: ID!, $first: Int!, $after: String) {
 }
 `
 
-// queryListBranchRulesCE uses only fields available on GitLab Community Edition.
-const queryListBranchRulesCE = `
+// communityHead and communityTail are the two halves of both Community
+// documents, which use only fields GitLab defines outside ee/.
+const (
+	communityHead = `
 query($projectPath: ID!, $first: Int!, $after: String) {
   project(fullPath: $projectPath) {
     branchRules(first: $first, after: $after) {
@@ -331,6 +421,8 @@ query($projectPath: ID!, $first: Int!, $after: String) {
         matchingBranchesCount
         createdAt
         updatedAt
+        `
+	communityTail = `
         branchProtection {
           allowForcePush
           pushAccessLevels {
@@ -354,15 +446,25 @@ query($projectPath: ID!, $first: Int!, $after: String) {
   }
 }
 `
+)
+
+const (
+	// queryListBranchRulesCELatest is the Community document GitLab 17.9 and
+	// later answer, with a rule's squash option.
+	queryListBranchRulesCELatest = communityHead + squashOptionSelection + communityTail
+
+	// queryListBranchRulesCE is the one every release from 16.11 answers.
+	queryListBranchRulesCE = communityHead + communityTail
+)
 
 // GraphQL response structs.
 //
-// The two documents select two shapes, so there are two node types, one per
-// document, rather than one node carrying fields the Community document can
-// never fill: a decoder declaring a field its document does not select holds
-// a value that is always empty, which make check-graphql-shapes refuses. The
-// same holds one level down, which is why a grant has a Community and an
-// Enterprise decoder too.
+// Each document selects a shape of its own, so there is a node type per
+// document rather than one node carrying fields an older or a Community
+// document can never fill: a decoder declaring a field its document does not
+// select holds a value that is always empty, which make check-graphql-shapes
+// refuses. The same holds one level down, which is why a grant has a
+// Community, an Enterprise and a newest Enterprise decoder too.
 
 // gqlNodes is a connection read through its nodes alone: the lists a branch
 // rule carries are short, and none of them is paged by this action.
@@ -423,6 +525,34 @@ type gqlPushAccessLevel struct {
 	DeployKey *gqlDeployKey `json:"deployKey"`
 }
 
+// gqlMemberRole decodes the custom role a grant is given to.
+type gqlMemberRole struct {
+	Name string `json:"name"`
+}
+
+// gqlRoleAccessLevel is a grant as the newest Enterprise document selects it.
+type gqlRoleAccessLevel struct {
+	gqlAccessLevel
+	MemberRole *gqlMemberRole `json:"memberRole"`
+}
+
+// gqlRolePushAccessLevel is a push grant as the newest Enterprise document
+// selects it.
+type gqlRolePushAccessLevel struct {
+	gqlRoleAccessLevel
+	DeployKey *gqlDeployKey `json:"deployKey"`
+}
+
+// accessConverter and pushAccessConverter are what a protection decodes its
+// grants as: the shape its document selects.
+type accessConverter interface {
+	access() Access
+}
+
+type pushAccessConverter interface {
+	pushAccess() PushAccess
+}
+
 // gqlBranchProtectionCE is the protection every edition reports.
 type gqlBranchProtectionCE struct {
 	AllowForcePush    bool                            `json:"allowForcePush"`
@@ -430,20 +560,21 @@ type gqlBranchProtectionCE struct {
 	MergeAccessLevels *gqlNodes[gqlAccessLevelCE]     `json:"mergeAccessLevels"`
 }
 
-// gqlBranchProtectionEEBase is the protection both Enterprise documents
-// select, which every release from 16.11 serves.
-type gqlBranchProtectionEEBase struct {
-	AllowForcePush            bool                          `json:"allowForcePush"`
-	CodeOwnerApprovalRequired bool                          `json:"codeOwnerApprovalRequired"`
-	PushAccessLevels          *gqlNodes[gqlPushAccessLevel] `json:"pushAccessLevels"`
-	MergeAccessLevels         *gqlNodes[gqlAccessLevel]     `json:"mergeAccessLevels"`
-	UnprotectAccessLevels     *gqlNodes[gqlAccessLevel]     `json:"unprotectAccessLevels"`
+// gqlBranchProtectionEEBase is the protection every Enterprise document
+// selects, which every release from 16.11 serves, with its grants decoded as
+// the document selects them.
+type gqlBranchProtectionEEBase[P pushAccessConverter, A accessConverter] struct {
+	AllowForcePush            bool         `json:"allowForcePush"`
+	CodeOwnerApprovalRequired bool         `json:"codeOwnerApprovalRequired"`
+	PushAccessLevels          *gqlNodes[P] `json:"pushAccessLevels"`
+	MergeAccessLevels         *gqlNodes[A] `json:"mergeAccessLevels"`
+	UnprotectAccessLevels     *gqlNodes[A] `json:"unprotectAccessLevels"`
 }
 
-// gqlBranchProtection is the protection the 18.8 Enterprise document selects:
-// the base one with the security-policy flags.
-type gqlBranchProtection struct {
-	gqlBranchProtectionEEBase
+// gqlBranchProtection is the protection the 18.8 Enterprise document and the
+// newest one select: the base one with the security-policy flags.
+type gqlBranchProtection[P pushAccessConverter, A accessConverter] struct {
+	gqlBranchProtectionEEBase[P, A]
 	ModificationBlockedByPolicy           bool `json:"modificationBlockedByPolicy"`
 	ProtectedFromPushBySecurityPolicy     bool `json:"protectedFromPushBySecurityPolicy"`
 	WarnModificationBlockedByPolicy       bool `json:"warnModificationBlockedByPolicy"`
@@ -458,8 +589,21 @@ type gqlApprovalRule struct {
 	EligibleApprovers *gqlNodes[gqlUserRef] `json:"eligibleApprovers"`
 }
 
-// gqlExternalStatusCheckBase is a status check as both Enterprise documents
-// select it.
+// gqlCoverageApprovalRule is an approval rule as the newest Enterprise
+// document selects it, with the coverage a merge request must reach.
+type gqlCoverageApprovalRule struct {
+	gqlApprovalRule
+	CoverageMinimumThreshold *float64 `json:"coverageMinimumThreshold"`
+}
+
+// gqlSquashOption is a rule's squash option, or null for a rule that sets
+// none.
+type gqlSquashOption struct {
+	Option string `json:"option"`
+}
+
+// gqlExternalStatusCheckBase is a status check as every Enterprise document
+// selects it.
 type gqlExternalStatusCheckBase struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -473,7 +617,7 @@ type gqlExternalStatusCheck struct {
 	HMAC bool `json:"hmac"`
 }
 
-// gqlBranchRuleFields are the fields both documents select.
+// gqlBranchRuleFields are the fields every document selects.
 type gqlBranchRuleFields struct {
 	ID                    string  `json:"id"`
 	Name                  string  `json:"name"`
@@ -490,22 +634,40 @@ type gqlBranchRuleNodeCE struct {
 	BranchProtection *gqlBranchProtectionCE `json:"branchProtection"`
 }
 
+// gqlBranchRuleNodeCELatest is a branch rule as the newest Community document
+// selects it.
+type gqlBranchRuleNodeCELatest struct {
+	gqlBranchRuleNodeCE
+	SquashOption *gqlSquashOption `json:"squashOption"`
+}
+
 // gqlBranchRuleNodeEEBase is a branch rule as the base Enterprise document
 // selects it.
 type gqlBranchRuleNodeEEBase struct {
 	gqlBranchRuleFields
-	BranchProtection     *gqlBranchProtectionEEBase            `json:"branchProtection"`
-	ApprovalRules        *gqlNodes[gqlApprovalRule]            `json:"approvalRules"`
-	ExternalStatusChecks *gqlNodes[gqlExternalStatusCheckBase] `json:"externalStatusChecks"`
+	BranchProtection     *gqlBranchProtectionEEBase[gqlPushAccessLevel, gqlAccessLevel] `json:"branchProtection"`
+	ApprovalRules        *gqlNodes[gqlApprovalRule]                                     `json:"approvalRules"`
+	ExternalStatusChecks *gqlNodes[gqlExternalStatusCheckBase]                          `json:"externalStatusChecks"`
 }
 
 // gqlBranchRuleNode is a branch rule as the 18.8 Enterprise document selects
 // it.
 type gqlBranchRuleNode struct {
 	gqlBranchRuleFields
-	BranchProtection     *gqlBranchProtection              `json:"branchProtection"`
-	ApprovalRules        *gqlNodes[gqlApprovalRule]        `json:"approvalRules"`
-	ExternalStatusChecks *gqlNodes[gqlExternalStatusCheck] `json:"externalStatusChecks"`
+	BranchProtection     *gqlBranchProtection[gqlPushAccessLevel, gqlAccessLevel] `json:"branchProtection"`
+	ApprovalRules        *gqlNodes[gqlApprovalRule]                               `json:"approvalRules"`
+	ExternalStatusChecks *gqlNodes[gqlExternalStatusCheck]                        `json:"externalStatusChecks"`
+}
+
+// gqlBranchRuleNodeEELatest is a branch rule as the newest Enterprise document
+// selects it.
+type gqlBranchRuleNodeEELatest struct {
+	gqlBranchRuleFields
+	IsGroupLevel         bool                                                             `json:"isGroupLevel"`
+	SquashOption         *gqlSquashOption                                                 `json:"squashOption"`
+	BranchProtection     *gqlBranchProtection[gqlRolePushAccessLevel, gqlRoleAccessLevel] `json:"branchProtection"`
+	ApprovalRules        *gqlNodes[gqlCoverageApprovalRule]                               `json:"approvalRules"`
+	ExternalStatusChecks *gqlNodes[gqlExternalStatusCheck]                                `json:"externalStatusChecks"`
 }
 
 // branchRuleConverter is what the list decodes a node as: either edition's
@@ -598,6 +760,20 @@ func (a gqlPushAccessLevel) pushAccess() PushAccess {
 	return PushAccess{Access: a.access(), DeployKey: deployKey(a.DeployKey)}
 }
 
+// access converts a grant with the custom role it is given to.
+func (a gqlRoleAccessLevel) access() Access {
+	out := a.gqlAccessLevel.access()
+	if a.MemberRole != nil {
+		out.MemberRole = a.MemberRole.Name
+	}
+	return out
+}
+
+// pushAccess converts a push grant with the custom role it is given to.
+func (a gqlRolePushAccessLevel) pushAccess() PushAccess {
+	return PushAccess{Access: a.access(), DeployKey: deployKey(a.DeployKey)}
+}
+
 // protection converts the protection every edition reports.
 func (p gqlBranchProtectionCE) protection() *BranchProtection {
 	return &BranchProtection{
@@ -607,20 +783,20 @@ func (p gqlBranchProtectionCE) protection() *BranchProtection {
 	}
 }
 
-// protection converts the protection both Enterprise documents select.
-func (p gqlBranchProtectionEEBase) protection() *BranchProtection {
+// protection converts the protection every Enterprise document selects.
+func (p gqlBranchProtectionEEBase[P, A]) protection() *BranchProtection {
 	return &BranchProtection{
 		AllowForcePush:            p.AllowForcePush,
 		CodeOwnerApprovalRequired: new(p.CodeOwnerApprovalRequired),
-		PushAccessLevels:          convertNodes(p.PushAccessLevels, gqlPushAccessLevel.pushAccess),
-		MergeAccessLevels:         convertNodes(p.MergeAccessLevels, gqlAccessLevel.access),
-		UnprotectAccessLevels:     convertNodes(p.UnprotectAccessLevels, gqlAccessLevel.access),
+		PushAccessLevels:          convertNodes(p.PushAccessLevels, P.pushAccess),
+		MergeAccessLevels:         convertNodes(p.MergeAccessLevels, A.access),
+		UnprotectAccessLevels:     convertNodes(p.UnprotectAccessLevels, A.access),
 	}
 }
 
-// protection converts the protection the 18.8 Enterprise document selects,
-// with its security-policy flags.
-func (p gqlBranchProtection) protection() *BranchProtection {
+// protection converts the protection the 18.8 Enterprise document and the
+// newest one select, with its security-policy flags.
+func (p gqlBranchProtection[P, A]) protection() *BranchProtection {
 	out := p.gqlBranchProtectionEEBase.protection()
 	out.ModificationBlockedByPolicy = new(p.ModificationBlockedByPolicy)
 	out.ProtectedFromPushBySecurityPolicy = new(p.ProtectedFromPushBySecurityPolicy)
@@ -643,8 +819,23 @@ func (ar gqlApprovalRule) approvalRule() ApprovalRule {
 	return rule
 }
 
-// statusCheck converts an external status check as both Enterprise documents
-// select it.
+// approvalRule converts an approval rule with the coverage it asks for.
+func (ar gqlCoverageApprovalRule) approvalRule() ApprovalRule {
+	rule := ar.gqlApprovalRule.approvalRule()
+	rule.CoverageMinimumThreshold = ar.CoverageMinimumThreshold
+	return rule
+}
+
+// squashOption reads a rule's squash option, empty for a rule that sets none.
+func (s *gqlSquashOption) squashOption() string {
+	if s == nil {
+		return ""
+	}
+	return s.Option
+}
+
+// statusCheck converts an external status check as every Enterprise document
+// selects it.
 func (esc gqlExternalStatusCheckBase) statusCheck() ExternalStatusCheck {
 	return ExternalStatusCheck{ID: esc.ID, Name: esc.Name, ExternalURL: esc.ExternalURL}
 }
@@ -681,6 +872,28 @@ func (n gqlBranchRuleNodeCE) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
+	return item
+}
+
+// item converts a node of the newest Community document into a
+// [BranchRuleItem], with its squash option.
+func (n gqlBranchRuleNodeCELatest) item() BranchRuleItem {
+	item := n.gqlBranchRuleNodeCE.item()
+	item.SquashOption = n.SquashOption.squashOption()
+	return item
+}
+
+// item converts a node of the newest Enterprise document into a
+// [BranchRuleItem].
+func (n gqlBranchRuleNodeEELatest) item() BranchRuleItem {
+	item := n.gqlBranchRuleFields.item()
+	item.IsGroupLevel = new(n.IsGroupLevel)
+	item.SquashOption = n.SquashOption.squashOption()
+	if n.BranchProtection != nil {
+		item.BranchProtection = n.BranchProtection.protection()
+	}
+	item.ApprovalRules = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
+	item.ExternalStatusChecks = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
 	return item
 }
 
@@ -726,39 +939,36 @@ type ListOutput struct {
 	Pagination toolutil.GraphQLForwardPaginationOutput `json:"pagination"`
 }
 
-// errFieldNotServed marks a document GitLab refused for naming a field the
-// instance does not have, which is how a release older than a document's
-// newest field answers it.
-var errFieldNotServed = errors.New("this GitLab release does not have a field the document selects")
-
-// undefinedFieldCode is the code GitLab's GraphQL validation gives a field the
-// type it is selected on does not define (graphql-ruby's
-// FieldsAreDefinedOnTypeError; GitLab.com answers it with HTTP 200).
-const undefinedFieldCode = "undefinedField"
-
 // List retrieves branch rules for a project via the GitLab GraphQL API.
 // It selects the EE query (with approval rules, external status checks, and
 // code owner approval) when the client is configured for Enterprise, otherwise
 // it uses the CE-compatible query that omits EE-only fields.
 //
-// A licensed instance is sent the 18.8 Enterprise document first, and the base
-// one when it refuses a field the first names: that is how a release from 16.11
-// to 18.7 answers, and it answers before running anything, so a retry repeats
-// no work GitLab did. Holding every licensed instance to the base document
-// instead would leave the four security-policy flags and a status check's hmac
-// unread on every release that serves them, and holding it to the 18.8 one
-// alone would refuse the whole listing, grants included, below 18.8. A
-// refusal of any other kind is reported as it is.
+// An instance is sent the newest document of its edition first, and the next
+// one when it refuses a field that one names
+// ([toolutil.ErrGraphQLFieldNotServed]): that is how an older release answers,
+// and it answers before running anything, so a retry repeats no work GitLab
+// did. Holding every instance to the oldest document instead would leave what
+// newer releases serve unread on them, and holding it to the newest alone would
+// refuse the whole listing, grants included, on an older one. A refusal of any
+// other kind is reported as it is.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if input.ProjectPath == "" {
 		return ListOutput{}, errors.New("list_branch_rules: project_path is required")
 	}
 
 	if !client.IsEnterprise() {
-		return listWith[gqlBranchRuleNodeCE](ctx, client, queryListBranchRulesCE, input)
+		out, err := listWith[gqlBranchRuleNodeCELatest](ctx, client, queryListBranchRulesCELatest, input)
+		if errors.Is(err, toolutil.ErrGraphQLFieldNotServed) {
+			return listWith[gqlBranchRuleNodeCE](ctx, client, queryListBranchRulesCE, input)
+		}
+		return out, err
 	}
-	out, err := listWith[gqlBranchRuleNode](ctx, client, queryListBranchRulesEE, input)
-	if errors.Is(err, errFieldNotServed) {
+	out, err := listWith[gqlBranchRuleNodeEELatest](ctx, client, queryListBranchRulesEELatest, input)
+	if errors.Is(err, toolutil.ErrGraphQLFieldNotServed) {
+		out, err = listWith[gqlBranchRuleNode](ctx, client, queryListBranchRulesEE, input)
+	}
+	if errors.Is(err, toolutil.ErrGraphQLFieldNotServed) {
 		return listWith[gqlBranchRuleNodeEEBase](ctx, client, queryListBranchRulesEEBase, input)
 	}
 	return out, err
@@ -788,7 +998,7 @@ func listWith[N branchRuleConverter](ctx context.Context, client *gitlabclient.C
 
 // gqlBranchRulesConnection holds the paginated list of branch rule nodes.
 //
-// Pagination is the forward half alone, because both documents select that
+// Pagination is the forward half alone, because every document selects that
 // half alone: Project.branchRules accepts first and after and nothing else.
 type gqlBranchRulesConnection[N branchRuleConverter] struct {
 	Nodes    []N                                `json:"nodes"`
@@ -806,38 +1016,7 @@ type gqlResponse[N branchRuleConverter] struct {
 	Data struct {
 		Project *gqlProjectBranchRules[N] `json:"project"`
 	} `json:"data"`
-	Errors []gqlError `json:"errors"`
-}
-
-// gqlError is a top-level GraphQL error with the code GitLab classifies it by,
-// which is what tells a field the instance does not have from any other
-// refusal without reading the message.
-type gqlError struct {
-	Message    string `json:"message"`
-	Extensions struct {
-		Code string `json:"code"`
-	} `json:"extensions"`
-}
-
-// namesUndefinedField reports whether GitLab refused the document for naming a
-// field it does not define.
-func (e gqlError) namesUndefinedField() bool {
-	return e.Extensions.Code == undefinedFieldCode
-}
-
-// refusal reads the top-level errors GitLab answered a document with, marking
-// the error with [errFieldNotServed] when one of them is a field the instance
-// does not have, and answers nil when there are none.
-func refusal(responseErrors []gqlError) error {
-	messages := make([]toolutil.GraphQLError, 0, len(responseErrors))
-	for _, responseError := range responseErrors {
-		messages = append(messages, toolutil.GraphQLError{Message: responseError.Message})
-	}
-	err := toolutil.GraphQLTopLevelError("list_branch_rules", messages)
-	if slices.ContainsFunc(responseErrors, gqlError.namesUndefinedField) {
-		return fmt.Errorf("%w (%w)", err, errFieldNotServed)
-	}
-	return err
+	Errors []toolutil.GraphQLError `json:"errors"`
 }
 
 // doGraphQLList executes a branch rules GraphQL query and returns the output.
@@ -856,7 +1035,7 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 	// array, which client-go does not turn into an error, so a query the
 	// instance refused would otherwise be reported as a missing project.
 	if resp.Data.Project == nil {
-		if graphQLErr := refusal(resp.Errors); graphQLErr != nil {
+		if graphQLErr := toolutil.GraphQLTopLevelError("list_branch_rules", resp.Errors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
 		return ListOutput{}, fmt.Errorf("list_branch_rules: project %q not found", projectPath)

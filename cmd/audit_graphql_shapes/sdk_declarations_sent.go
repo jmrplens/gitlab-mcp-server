@@ -259,7 +259,9 @@ func scanProfilesSDKSent() []sentDeclaration {
 	)
 }
 
-// terraformSDKSent answers the Terraform state service.
+// terraformSDKSent answers the Terraform state service, whose Get the delete
+// sends to read the lock it refuses under. The two state reads send documents
+// of their own, which select what these rows record.
 func terraformSDKSent() []sentDeclaration {
 	const inDefault = "GitLab has served it on every release that serves Terraform states over GraphQL, so it could " +
 		"join the List and Get documents, and whether a client-go merge request adds it is not yet decided."

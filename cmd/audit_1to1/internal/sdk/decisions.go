@@ -240,18 +240,23 @@ var graphqlDecisions = map[string]decision{
 	"vulnerabilities.PipelineSecuritySummary":  {Decision: decisionKeep, Reason: "the pipeline security report summary is GraphQL-only; the wrapper exposes nothing pipeline-scoped"},
 	"vulnerabilities.runVulnerabilityMutation": {Decision: decisionKeep, Reason: "dismiss/confirm/resolve/revert are GraphQL mutations; the wrapper exposes only CreateVulnerability"},
 
-	// KEEP: the wrapper cannot page. TerraformStates.List sends a document that
-	// takes neither first nor after and selects neither count nor pageInfo, and
-	// GitLab caps the connection at 100 nodes, so a project holding more states
-	// read as holding 100 (issue 1341). The handler's document selects of each
-	// state exactly what List and Get select; it retires when client-go's List
-	// pages. The handlers call TerraformStates for every other read, so the decision
-	// names List as the method it reads in place of, and R-ACTION does not list
-	// it as an action to write.
+	// KEEP: the wrapper cannot page and leaves out half of a state.
+	// TerraformStates.List sends a document that takes neither first nor after
+	// and selects neither count nor pageInfo, and GitLab caps the connection at
+	// 100 nodes, so a project holding more states read as holding 100 (issue
+	// 1341). Neither List nor Get selects who holds the lock, who and what job
+	// wrote a version, or the versions before the latest. The waits entry for
+	// terraformstates.getState holds what client-go's structs lack. The list's
+	// decision names List as the method it reads in place of, so R-ACTION does
+	// not list it as an action to write.
 	"terraformstates.listPage": {
 		Decision: decisionKeep,
-		Reason:   "TerraformStates.List takes no first or after and selects no count or pageInfo, so a project with more than 100 states read as holding 100; the handler's paged document selects of each state what List and Get select, and retires when client-go's List pages",
+		Reason:   "TerraformStates.List takes no first or after and selects no count or pageInfo, so a project with more than 100 states read as holding 100, and it selects neither the user holding a lock nor the author and job of a version; the handler's paged document does, and retires when client-go's List pages and selects them",
 		Replaces: []string{"TerraformStates.List"},
+	},
+	"terraformstates.getState": {
+		Decision: decisionKeep,
+		Reason:   "TerraformStates.Get selects neither the user holding a lock, the author and job of a version, the protection flag nor a state's earlier versions; the handler's document selects them, and retires when client-go's Get does. The delete still calls Get to read the lock it refuses under",
 	},
 
 	// KEEP: the wrapper's list takes no search, sort or subscribed filter, and

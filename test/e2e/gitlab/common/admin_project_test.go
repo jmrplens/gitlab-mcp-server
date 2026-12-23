@@ -20,6 +20,7 @@ package common
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -178,6 +179,7 @@ func TestAdmin_TerraformStates(t *testing.T) {
 			got.LatestVersionCreatedAt, got.LatestVersionUpdatedAt)
 	}
 
+	assertTerraformStateVersions(e, s, project, got)
 	lockAndUnlockTerraformState(e, s, project, stateName)
 
 	harness.DoVoid(s, actionAdminTerraformVersionDel, map[string]any{"project_id": project.IDParam(), "name": stateName, "serial": 1})
@@ -198,6 +200,41 @@ func TestAdmin_TerraformStates(t *testing.T) {
 	}
 }
 
+// assertTerraformStateVersions holds a state written twice to the author of
+// its latest version and, from GitLab 19.5, to its version history: the two
+// serials newest first, and the same two one page at a time.
+func assertTerraformStateVersions(e *harness.Env, s *harness.Session, project fixture.Project, got terraformstates.StateItem) {
+	e.T.Helper()
+	if got.LatestVersionCreatedBy == nil || got.LatestVersionCreatedBy.Username == "" {
+		e.T.Errorf("terraform_state_get answered no author of the latest version: %+v", got)
+	}
+	if !e.GitLabAtLeast(19, 5) {
+		return
+	}
+	if serials := terraformSerials(got.Versions); !slices.Equal(serials, []uint64{2, 1}) {
+		e.T.Errorf("terraform_state_get answered the versions %v, want 2 and 1", serials)
+	}
+	page := map[string]any{"project_path": project.Path, "name": got.Name, "versions_first": 1}
+	first := harness.Do[terraformstates.StateItem](s, actionAdminTerraformStateGet, page)
+	if serials := terraformSerials(first.Versions); !slices.Equal(serials, []uint64{2}) || first.VersionsPagination == nil || !first.VersionsPagination.HasNextPage {
+		e.T.Fatalf("terraform_state_get with versions_first=1 answered the versions %v and pagination %+v, want version 2 and a next page", serials, first.VersionsPagination)
+	}
+	second := harness.Do[terraformstates.StateItem](s, actionAdminTerraformStateGet,
+		withParams(page, map[string]any{"versions_after": first.VersionsPagination.EndCursor}))
+	if serials := terraformSerials(second.Versions); !slices.Equal(serials, []uint64{1}) {
+		e.T.Errorf("terraform_state_get after the cursor answered the versions %v, want version 1", serials)
+	}
+}
+
+// terraformSerials lists the serials of a state's versions.
+func terraformSerials(versions []terraformstates.VersionItem) []uint64 {
+	serials := make([]uint64, 0, len(versions))
+	for _, version := range versions {
+		serials = append(serials, version.Serial)
+	}
+	return serials
+}
+
 // lockAndUnlockTerraformState locks the state and reads the lock back, is
 // refused a second lock and an unlock under another lock ID, and unlocks it by
 // its own, reading the state after each step that changes it.
@@ -216,8 +253,8 @@ func lockAndUnlockTerraformState(e *harness.Env, s *harness.Session, project fix
 		e.T.Errorf("terraform_state_lock answered %+v, want the lock taken under %q with its holder, its time and the operation sent", locked, lockID)
 	}
 	held := harness.Do[terraformstates.StateItem](s, actionAdminTerraformStateGet, map[string]any{"project_path": project.Path, "name": stateName})
-	if held.LockedAt == "" {
-		e.T.Errorf("terraform_state_get after the lock answered %+v, want the time it was locked", held)
+	if held.LockedAt == "" || held.LockedBy == nil || held.LockedBy.Username != locked.Who {
+		e.T.Errorf("terraform_state_get after the lock answered locked at %q by %+v, want the time and the holder %q", held.LockedAt, held.LockedBy, locked.Who)
 	}
 	// A second lock is refused with 409, and the error names the lock the
 	// state is held under, so a caller can release that lock by its ID.
@@ -242,7 +279,7 @@ func lockAndUnlockTerraformState(e *harness.Env, s *harness.Session, project fix
 		e.T.Errorf("terraform_state_unlock reported no success: %+v", unlocked)
 	}
 	released := harness.Do[terraformstates.StateItem](s, actionAdminTerraformStateGet, map[string]any{"project_path": project.Path, "name": stateName})
-	if released.LockedAt != "" {
+	if released.LockedAt != "" || released.LockedBy != nil {
 		e.T.Errorf("terraform_state_get after the unlock answered locked since %q, want the state unlocked", released.LockedAt)
 	}
 }

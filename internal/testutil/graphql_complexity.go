@@ -94,6 +94,19 @@ var gitLabFieldCosts = map[string]gitLabFieldCost{
 	// location, calls_gitaly: true.
 	"Vulnerability.location":                 {own: 2},
 	"PipelineSecurityReportFinding.location": {own: 2},
+	// Types::ProjectType branch_rules, calls_gitaly: true, over
+	// BaseResolver's default complexity_multiplier.
+	"Project.branchRules": {own: 2, multiplier: 0.01},
+	// The fields of a branch rule and its protection declared calls_gitaly:
+	// true (Types::Projects::BranchRuleType, Types::BranchRules::
+	// BranchProtectionType and its Enterprise half).
+	"BranchRule.isDefault":                                   {own: 2},
+	"BranchRule.matchingBranchesCount":                       {own: 2},
+	"BranchProtection.pushAccessLevels":                      {own: 2},
+	"BranchProtection.modificationBlockedByPolicy":           {own: 2},
+	"BranchProtection.protectedFromPushBySecurityPolicy":     {own: 2},
+	"BranchProtection.warnModificationBlockedByPolicy":       {own: 2},
+	"BranchProtection.warnProtectedFromPushBySecurityPolicy": {own: 2},
 }
 
 // complexitySchema is the loader the estimate goes through. It is a variable
