@@ -574,10 +574,23 @@ func TestNugetUnsigned_GivesBackThePackageThatWasSigned(t *testing.T) {
 	le.PutUint32(resized[eocd+12:], le.Uint32(signed[eocd+12:])+1)
 	overcounted := bytes.Clone(signed)
 	le.PutUint16(overcounted[eocd+10:], le.Uint16(signed[eocd+10:])+1)
+	// The record of the signature is the last. It holds the length of its
+	// comment 32 bytes in and the offset of its local entry 42 bytes in.
+	last := eocd - 46 - len(".signature.p7s")
+	directory := le.Uint32(signed[eocd+16:])
+	misplaced := bytes.Clone(signed)
+	le.PutUint32(misplaced[last+42:], directory)
+	// The record and the end record agree on a directory one byte longer than
+	// the room before the end record.
+	overrun := bytes.Clone(signed)
+	le.PutUint16(overrun[last+32:], 1)
+	le.PutUint32(overrun[eocd+12:], le.Uint32(signed[eocd+12:])+1)
 	refusals := []struct {
 		name, want string
 		blob       []byte
 	}{
+		{"a signature where the directory starts", fmt.Sprintf(".signature.p7s names a local entry at offset %d, which is past the entries", directory), misplaced},
+		{"a directory into the end record", fmt.Sprintf("the central directory ends at offset %d, past the start of its end record", eocd+1), overrun},
 		{"a record more than there are", fmt.Sprintf("no central directory record at offset %d", eocd), overcounted},
 		{"not a zip", "no end-of-central-directory record", []byte("not a package")},
 		{"an end record cut short", "no end-of-central-directory record", signed[:len(signed)-4]},

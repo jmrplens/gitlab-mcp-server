@@ -941,6 +941,9 @@ func nugetUnsigned(blob []byte) ([]byte, error) {
 	if offset != cdOffset+cdSize {
 		return nil, errors.New("the central directory is not the size its end record says")
 	}
+	if offset > eocd {
+		return nil, fmt.Errorf("the central directory ends at offset %d, past the start of its end record", offset)
+	}
 	var signatures []record
 	for _, r := range records {
 		if r.name == ".signature.p7s" {
@@ -954,6 +957,9 @@ func nugetUnsigned(blob []byte) ([]byte, error) {
 		return nil, errors.New("more than one .signature.p7s entry")
 	}
 	signature := signatures[0]
+	if signature.localsAt >= cdOffset {
+		return nil, fmt.Errorf(".signature.p7s names a local entry at offset %d, which is past the entries", signature.localsAt)
+	}
 	if slices.ContainsFunc(records, func(r record) bool { return r.localsAt > signature.localsAt }) {
 		return nil, errors.New(".signature.p7s is not the last local entry")
 	}
