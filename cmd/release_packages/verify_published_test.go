@@ -457,13 +457,15 @@ func TestAttestedDigests_ReadsTheLinesItWants(t *testing.T) {
 	}
 }
 
-// unsignedZip is a package built by archive/zip with the entries named.
+// unsignedZip is a package built by archive/zip with the entries named, each
+// carrying an extra field and a comment, over which a reader of the central
+// directory finds the next record only by adding up all three lengths.
 func unsignedZip(t *testing.T, comment string, names ...string) []byte {
 	t.Helper()
 	var blob bytes.Buffer
 	w := zip.NewWriter(&blob)
 	for _, name := range names {
-		f, err := w.Create(name)
+		f, err := w.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Extra: []byte{0x55, 0x54, 0x01, 0x00, 0x09}, Comment: "a note"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -585,12 +587,17 @@ func TestNugetUnsigned_GivesBackThePackageThatWasSigned(t *testing.T) {
 	overrun := bytes.Clone(signed)
 	le.PutUint16(overrun[last+32:], 1)
 	le.PutUint32(overrun[eocd+12:], le.Uint32(signed[eocd+12:])+1)
+	// Clipped, so that a read past the end panics rather than finding the
+	// spare capacity of the clone.
+	astray := slices.Clip(bytes.Clone(signed))
+	le.PutUint32(astray[eocd+16:], uint32(len(signed))) //#nosec G115 -- a fixture of a few hundred bytes
 	refusals := []struct {
 		name, want string
 		blob       []byte
 	}{
 		{"a signature where the directory starts", fmt.Sprintf(".signature.p7s names a local entry at offset %d, which is past the entries", directory), misplaced},
 		{"a directory into the end record", fmt.Sprintf("the central directory ends at offset %d, past the start of its end record", eocd+1), overrun},
+		{"a directory where the file ends", fmt.Sprintf("no central directory record at offset %d", len(signed)), astray},
 		{"a record more than there are", fmt.Sprintf("no central directory record at offset %d", eocd), overcounted},
 		{"not a zip", "no end-of-central-directory record", []byte("not a package")},
 		{"an end record cut short", "no end-of-central-directory record", signed[:len(signed)-4]},
