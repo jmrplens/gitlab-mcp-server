@@ -3196,18 +3196,25 @@ func assertRefusedAsInvalidParams(t *testing.T, withheld string, err error) {
 	}
 }
 
-// TestEveryPromptWithSeveralRequiredArguments_RefusesWhenAnyOneIsMissing walks
+// TestEveryPromptWithRequiredArguments_RefusesWhenAnyOneIsMissingOrEmpty walks
 // the registered catalog and withholds each required argument in turn, with
-// every other one supplied.
+// every other one supplied, once left out and once sent empty.
+//
+// The two are refused in different places. go-sdk refuses a request that leaves
+// a required argument out before the prompt is asked, and does not look at what
+// one that is there holds, so an empty value is the only input that reaches the
+// check of this package. A client that renders a form for a prompt's arguments
+// sends one for a field left blank.
 //
 // The sibling gate omits them all at once, which is the case the specification
 // names and is also the one case that cannot tell an `||` from an `&&`: with
 // nothing supplied both readings refuse. Read as an `&&`, a prompt given a
-// merge request IID and no project builds a request against the empty project
-// path and asks GitLab about it, so what the caller is told stops being
-// "you left out project_id" and becomes whatever that instance answers. Zero
-// requests is therefore part of the assertion rather than a nicety.
-func TestEveryPromptWithSeveralRequiredArguments_RefusesWhenAnyOneIsMissing(t *testing.T) {
+// merge request IID and an empty project builds a request against the empty
+// project path and asks GitLab about it, so what the caller is told stops being
+// "project_id is required" and becomes whatever that instance answers. The
+// argument's name in the refusal and zero requests are therefore part of the
+// assertion rather than a nicety.
+func TestEveryPromptWithRequiredArguments_RefusesWhenAnyOneIsMissingOrEmpty(t *testing.T) {
 	var requests atomic.Int64
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
@@ -3223,28 +3230,31 @@ func TestEveryPromptWithSeveralRequiredArguments_RefusesWhenAnyOneIsMissing(t *t
 	var checked int
 	for _, p := range listed.Prompts {
 		required := requiredPromptArguments(p)
-		if len(required) < 2 {
-			continue
-		}
-		checked++
-
 		for _, withheld := range required {
-			t.Run(p.Name+"/without_"+withheld, func(t *testing.T) {
-				before := requests.Load()
-				_, getErr := session.GetPrompt(t.Context(), &mcp.GetPromptParams{
-					Name:      p.Name,
-					Arguments: argumentsExcept(required, withheld),
+			checked++
+			empty := argumentsExcept(required, withheld)
+			empty[withheld] = ""
+			for form, args := range map[string]map[string]string{
+				"/without_":       argumentsExcept(required, withheld),
+				"/with_an_empty_": empty,
+			} {
+				t.Run(p.Name+form+withheld, func(t *testing.T) {
+					before := requests.Load()
+					_, getErr := session.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: p.Name, Arguments: args})
+					assertRefusedAsInvalidParams(t, withheld, getErr)
+					if !strings.Contains(getErr.Error(), withheld) || !strings.Contains(getErr.Error(), "required") {
+						t.Errorf("error = %v, want it to say %q is required", getErr, withheld)
+					}
+					if got := requests.Load() - before; got != 0 {
+						t.Errorf("withholding %q still made %d GitLab request(s)", withheld, got)
+					}
 				})
-				assertRefusedAsInvalidParams(t, withheld, getErr)
-				if got := requests.Load() - before; got != 0 {
-					t.Errorf("withholding %q still made %d GitLab request(s)", withheld, got)
-				}
-			})
+			}
 		}
 	}
 
 	if checked == 0 {
-		t.Fatal("no prompt declared two required arguments, so this gate asserted nothing")
+		t.Fatal("no prompt declared a required argument, so this gate asserted nothing")
 	}
 }
 
