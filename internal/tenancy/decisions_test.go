@@ -183,8 +183,9 @@ func TestDecisions_OrbitReads_DeclareWhatTheyRefuseBeforeARequest(t *testing.T) 
 // the requests an Orbit read sends following a cursor RQB-014, and what one
 // request writes into the operator's telemetry RQB-015. The bounds of a
 // pipeline's test report (issue 1718) and of a trace read's failure search
-// (issue 1714) are pinned here too, because their packages hold only
-// request-bound sites and the gate cannot see them either.
+// (issue 1714), and the longest comment a vulnerability's state change takes,
+// are pinned here too, because their packages hold only request-bound sites
+// and the gate cannot see them either.
 func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *testing.T) {
 	for _, tc := range []struct {
 		row, pkg, name string
@@ -195,6 +196,7 @@ func TestDecisions_RequestBounds_DeclareTheBoundsCheckTenancyCouldNotSee(t *test
 		{"RQB-010", "internal/tools/jobs", "failureWindowContextLines"},
 		{"RQB-010", "internal/tools/jobs", "maxFailurePatternChars"},
 		{"RQB-010", "internal/tools/search", "maxContextLines"},
+		{"RQB-010", "internal/tools/vulnerabilities", "maxCommentRunes"},
 		{"RQB-010", "internal/tools/waitpoll", "transferReasonMaxRunes"},
 		{"RQB-010", "internal/resources", "fileBlobMaxBytes"},
 		{"RQB-010", "internal/tools/pipelines", "maxSuiteTestCases"},
