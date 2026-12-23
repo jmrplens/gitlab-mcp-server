@@ -22,6 +22,10 @@ import (
 // hierarchy, iteration, labels, linkedItems, milestone, startAndDueDate,
 // status and weight) are read by client-go and published by the actions
 // themselves.
+//
+// A read selects every field of a feature it names, so the feature needs the
+// release its newest field arrived in, and the include input of the actions
+// says which one when that is later than 18.9. A field added here can raise it.
 type WorkItemFeatures struct {
 	AgentPlan          *WorkItemAgentPlanFeature          `json:"agent_plan,omitempty" tier:"premium" jsonschema:"Plan written for an agent, its readiness score and its open questions"`
 	AISession          *WorkItemAISessionFeature          `json:"ai_session,omitempty" tier:"premium" jsonschema:"GitLab Duo Agent Platform sessions of the item and the state of the build they made"`

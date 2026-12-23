@@ -181,7 +181,7 @@ type GetInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the project or group (e.g. my-group/my-project),required"`
 	IID      int64  `json:"work_item_iid" jsonschema:"Work item IID,required"`
 
-	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. agent_plan, ai_session, custom_fields, decision_log and escalation_policy need Premium, and progress, requirement_legacy, test_reports, verification_status and vulnerabilities need Ultimate. A widget the item does not have is left out"`
+	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. agent_plan, ai_session, custom_fields, decision_log and escalation_policy need Premium, and progress, requirement_legacy, test_reports, verification_status and vulnerabilities need Ultimate. A widget the item does not have is left out. An older GitLab refuses the whole read over one that needs a later release: development needs 19.4, escalation_policy, escalation_status and severity 19.5, decision_log and requester 19.6, agent_plan and ai_session 19.7"`
 }
 
 // GetOutput is a single work item, as a creation and an update answer it.

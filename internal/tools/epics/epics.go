@@ -552,7 +552,7 @@ type GetInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the group (e.g. my-group),required"`
 	IID      int64  `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
 
-	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more"`
+	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. ai_session needs GitLab 19.7 or later, and an older one refuses the whole read over it"`
 }
 
 // epicFeatures are the features an epic has among the ones a read can name,
