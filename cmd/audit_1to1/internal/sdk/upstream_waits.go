@@ -40,9 +40,9 @@ const (
 	// option constructors client-go exports other than WithContext.
 	formRequestOption = "request-option"
 	// formBodyEdit: a call of toolutil.EditJSONBody, with the keys it
-	// writes into or takes out of the body client-go encoded, or any other
-	// use of the function, with none, since nothing says what is edited
-	// through it.
+	// writes into or takes out of the body client-go encoded, or a use of
+	// it or of toolutil.NullWhenZero other than a call the walk read, with
+	// none, since nothing says what is edited through it.
 	formBodyEdit = "body-edit"
 	// formFixtureRawRequest: the e2e fixture builds a request through one
 	// of client-go's constructors.
@@ -142,8 +142,9 @@ type workaround struct {
 	// Keys are the body keys a body edit writes or takes out, and
 	// UnansweredKeys the ones no predicate of an entry naming the site
 	// explains. KeysUnread marks a body edit whose keys the walk cannot read
-	// (built in another package, more than one call away, or edited through
-	// EditJSONBody under another name), which no predicate can be tied to.
+	// (built in another package, more than one call away, or through
+	// EditJSONBody or NullWhenZero under another name), which no predicate can
+	// be tied to.
 	Keys           []string `json:"keys,omitempty"`
 	UnansweredKeys []string `json:"unanswered_keys,omitempty"`
 	KeysUnread     bool     `json:"keys_unread,omitempty"`
@@ -252,8 +253,9 @@ func calledMethods(usage map[string]*shared.ServiceUsage) map[string]bool {
 // it walked, and reads what is around them: each raw request is given the
 // supersets it decodes and sends and, for one whose function forwards it its
 // verb or options, the calls of that function. A use of
-// toolutil.EditJSONBody that is no call the walk read is a body edit with no
-// keys, which no entry answers.
+// toolutil.EditJSONBody, or of the toolutil.NullWhenZero that hands an edit a
+// key, that is no call the walk read is a body edit with no keys, which no
+// entry answers.
 func walkToolWorkarounds(pkgs []*packages.Package, clientGo *types.Package) (found []workaround, sites map[string]bool, reads *rawReads) {
 	optionFunc := requestOptionFunc(clientGo)
 	constructors := constructorVars(pkgs)
@@ -274,8 +276,10 @@ func walkToolWorkarounds(pkgs []*packages.Package, clientGo *types.Package) (fou
 			found = append(found, scan.workarounds(fn, site)...)
 			reads.read(scan, fn, site)
 		}
-		for _, site := range uncalledUses(pkg, editJSONBodyName, called) {
-			found = append(found, workaround{Form: formBodyEdit, Site: site})
+		for _, name := range []string{editJSONBodyName, nullWhenZeroName} {
+			for _, site := range uncalledUses(pkg, name, called) {
+				found = append(found, workaround{Form: formBodyEdit, Site: site})
+			}
 		}
 	}
 	reads.readCallers(pkgs)
@@ -290,7 +294,8 @@ type bodyScan struct {
 	optionFunc   types.Type
 	constructors map[types.Object]*types.Func
 	byObject     map[types.Object]funcBody
-	// called collects the name each body edit read is called by.
+	// called collects the name each EditJSONBody and NullWhenZero call read is
+	// made by.
 	called map[*ast.Ident]bool
 }
 
@@ -312,9 +317,12 @@ func (s bodyScan) workarounds(fn funcBody, site string) []workaround {
 			}
 			callee := calledObject(s.info, typed)
 			writes = writes || s.isOptionConstructor(callee)
-			if isToolutilFunc(callee, editJSONBodyName) {
+			switch {
+			case isToolutilFunc(callee, editJSONBodyName):
 				s.called[calledIdent(typed)] = true
 				out = append(out, workaround{Form: formBodyEdit, Site: site, Keys: s.bodyEditKeys(fn)})
+			case isToolutilFunc(callee, nullWhenZeroName):
+				s.called[calledIdent(typed)] = true
 			}
 		}
 		return true

@@ -1038,7 +1038,8 @@ func Preset(c *gl.Client) error {
 // namedEditsTool is a tool package that reaches toolutil.EditJSONBody by
 // something other than a call of it: under a second name beside a call of
 // its own, under a package's name, handed to a function, and called in a
-// literal nested inside a package variable's value.
+// literal nested inside a package variable's value. One edit takes a key from
+// toolutil.NullWhenZero under a second name, and one from calls of it.
 const namedEditsTool = `package edits
 
 import (
@@ -1074,6 +1075,22 @@ func Argument(c *gl.Client) error {
 	_, _, err := c.Widgets.UpdateWidget(1, nil, apply(toolutil.EditJSONBody))
 	return err
 }
+
+func Nulled(c *gl.Client, title *string) error {
+	edit := toolutil.BodyEdit{Set: map[string]any{"name": nil}}
+	null := toolutil.NullWhenZero[string]
+	null(title, "hidden", &edit)
+	_, _, err := c.Widgets.UpdateWidget(1, nil, toolutil.EditJSONBody(edit))
+	return err
+}
+
+func Typed(c *gl.Client, title *string) error {
+	var edit toolutil.BodyEdit
+	toolutil.NullWhenZero[string](title, "title", &edit)
+	toolutil.NullWhenZero(title, "name", &edit)
+	_, _, err := c.Widgets.UpdateWidget(1, nil, toolutil.EditJSONBody(edit))
+	return err
+}
 `
 
 // TestBuildUpstreamWaits_ABodyEditReachedAsAValue_IsAFindingWhateverTheEntry
@@ -1081,13 +1098,15 @@ func Argument(c *gl.Client) error {
 // toolutil.EditJSONBody under a local or a package name, handed to a function
 // and called in a literal nested inside a package variable's value are each a
 // body edit whose keys the walk cannot read, at the function or the variable
-// that names it, so an entry listing the site does not answer it. A call
-// beside a second name is still read with its keys, and one in parentheses is
-// a call like any other.
+// that names it, so an entry listing the site does not answer it. So is
+// toolutil.NullWhenZero under another name, whose key would otherwise be
+// missing from an edit the walk read others of. A call beside a second name is
+// still read with its keys, and one in parentheses or with its type argument
+// is a call like any other.
 func TestBuildUpstreamWaits_ABodyEditReachedAsAValue_IsAFindingWhateverTheEntry(t *testing.T) {
 	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/edits/edits.go": namedEditsTool})
 	entries := append(fixtureWaits(), waits.Entry{
-		Category: waits.CategoryUpstream, Sites: []string{"edits.Direct", "edits.Alias", "edits.Argument"},
+		Category: waits.CategoryUpstream, Sites: []string{"edits.Direct", "edits.Alias", "edits.Argument", "edits.Nulled", "edits.Typed"},
 		Predicates: []waits.Predicate{
 			waits.NotNullable{Type: "UpdateWidgetOptions", Field: "Name"},
 			waits.WritesAlways{Type: "UpdateWidgetOptions", Field: "Title", Encoder: waits.EncoderJSON},
@@ -1116,6 +1135,9 @@ func TestBuildUpstreamWaits_ABodyEditReachedAsAValue_IsAFindingWhateverTheEntry(
 		{site: "edits.Alias", keys: "name,title"},
 		{site: "edits.Argument", unread: true},
 		{site: "edits.Direct", keys: "name"},
+		{site: "edits.Nulled", unread: true},
+		{site: "edits.Nulled", keys: "name"},
+		{site: "edits.Typed", keys: "name,title"},
 		{site: "edits.packageAlias", unread: true},
 		{site: "edits.table", unread: true},
 	}
