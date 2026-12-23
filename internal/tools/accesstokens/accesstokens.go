@@ -113,7 +113,7 @@ const (
 // ---------------------------------------------------------------------------.
 
 // Output represents a GitLab access token in responses: what the SDK's token
-// structs decode, granular_scopes included, plus what
+// structs decode, granular_scopes and last_used_ips included, plus what
 // lib/api/entities/personal_access_token.rb and
 // lib/api/entities/resource_access_token.rb send and neither struct carries,
 // read from the captured response (ADR-0021). granular is on every token and
@@ -200,7 +200,7 @@ func fromProjectToken(t *gl.ProjectAccessToken, extra toolutil.ResourceTokenExtr
 		Role:           extra.Role,
 		ResourceType:   extra.ResourceType,
 		ResourceID:     extra.ResourceID,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    t.LastUsedIPs,
 		Token:          t.Token,
 	}
 	if t.CreatedAt != nil {
@@ -238,7 +238,7 @@ func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Out
 		Granular:       extra.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(t.GranularScopes),
 		UserID:         t.UserID,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    t.LastUsedIPs,
 		Token:          t.Token,
 	}
 	if t.CreatedAt != nil {

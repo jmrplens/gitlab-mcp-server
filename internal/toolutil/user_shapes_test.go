@@ -166,12 +166,9 @@ func TestNewPersonalTokenOutput(t *testing.T) {
 	got := NewPersonalTokenOutput(&gl.PersonalAccessToken{
 		ID: 7, Name: "ci-token", Active: true, Token: "glpat-x",
 		Scopes: []string{"api"}, Revoked: false, Description: "ci", UserID: 42,
-		CreatedAt: &created, ExpiresAt: &expires,
+		CreatedAt: &created, ExpiresAt: &expires, LastUsedIPs: []string{"192.0.2.10"},
 		GranularScopes: []*gl.GranularScope{{Access: gl.GranularScopeAccessPersonalProjects, Permissions: []string{"read_job"}, ProjectID: new(int64(3))}},
-	}, TokenExtra{
-		Granular:    true,
-		LastUsedIPs: []string{"192.0.2.10"},
-	})
+	}, TokenExtra{Granular: true})
 	if got.ID != 7 || got.Name != "ci-token" || !got.Active || got.Token != "glpat-x" ||
 		len(got.Scopes) != 1 || got.UserID != 42 {
 		t.Errorf("NewPersonalTokenOutput identity fields = %+v, want mirror", got)
@@ -179,8 +176,11 @@ func TestNewPersonalTokenOutput(t *testing.T) {
 	if len(got.GranularScopes) != 1 || got.GranularScopes[0].ProjectID != 3 || got.GranularScopes[0].Access != "personal_projects" {
 		t.Errorf("NewPersonalTokenOutput granular scopes = %+v, want the SDK's one scope", got.GranularScopes)
 	}
-	if !got.Granular || len(got.LastUsedIPs) != 1 || got.LastUsedIPs[0] != "192.0.2.10" {
-		t.Errorf("NewPersonalTokenOutput captured fields = %+v, want the capture's half", got)
+	if len(got.LastUsedIPs) != 1 || got.LastUsedIPs[0] != "192.0.2.10" {
+		t.Errorf("NewPersonalTokenOutput last used IPs = %v, want the SDK's one address", got.LastUsedIPs)
+	}
+	if !got.Granular {
+		t.Error("NewPersonalTokenOutput granular = false, want the flag the capture read")
 	}
 	if got.CreatedAt != created.Format(time.RFC3339) {
 		t.Errorf("CreatedAt = %q, want RFC3339", got.CreatedAt)

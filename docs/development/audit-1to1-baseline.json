@@ -3097,7 +3097,6 @@
       "toolutil | NoteUserOutput | v3.NoteAuthor|v3.NoteResolvedBy | locked",
       "toolutil | NoteUserOutput | v3.NoteAuthor|v3.NoteResolvedBy | public_email",
       "toolutil | PersonalTokenOutput | v3.PersonalAccessToken | granular",
-      "toolutil | PersonalTokenOutput | v3.PersonalAccessToken | last_used_ips",
       "toolutil | UserBasicOutput | v3.BasicUser | locked",
       "toolutil | UserBasicOutput | v3.BasicUser | public_email",
       "toolutil | UserRefOutput | v3.BasicUser | custom_attributes",

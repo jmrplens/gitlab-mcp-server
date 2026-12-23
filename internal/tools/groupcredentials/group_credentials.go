@@ -74,11 +74,11 @@ type PATOutput struct {
 	Scopes      []string `json:"scopes,omitempty"`
 	UserID      int64    `json:"user_id"`
 	LastUsedAt  string   `json:"last_used_at,omitempty"`
-	// LastUsedIPs, Granular and GranularScopes are keys client-go's
+	LastUsedIPs []string `json:"last_used_ips,omitempty"`
+	Active      bool     `json:"active"`
+	// Granular and GranularScopes are keys client-go's
 	// GroupPersonalAccessToken does not model, read off the captured response
 	// (ADR-0021). GitLab sends the scopes for a fine-grained token alone.
-	LastUsedIPs    []string                            `json:"last_used_ips,omitempty"`
-	Active         bool                                `json:"active"`
 	Granular       bool                                `json:"granular"`
 	GranularScopes []toolutil.TokenGranularScopeOutput `json:"granular_scopes,omitempty"`
 	ExpiresAt      string                              `json:"expires_at,omitempty"`
@@ -121,7 +121,7 @@ func toPATOutput(t *gl.GroupPersonalAccessToken, extra toolutil.GroupTokenExtra)
 		Scopes:         t.Scopes,
 		UserID:         t.UserID,
 		Active:         t.Active,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    t.LastUsedIPs,
 		Granular:       extra.Granular,
 		GranularScopes: extra.GranularScopes,
 	}

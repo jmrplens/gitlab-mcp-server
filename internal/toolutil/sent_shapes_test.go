@@ -142,26 +142,26 @@ func TestCapturedMeasureReaders_KeepNullApartFromZero(t *testing.T) {
 }
 
 // TestCapturedTokenReaders_ReadEachTokenEntity verifies the three token
-// readers: the fields every personal access token entity sends, the
-// impersonation token's own two, and the resource token's two, each read
-// off the key GitLab spells.
+// readers: the flag every personal access token entity sends, the
+// impersonation token's own two fields, and the resource token's three, each
+// read off the key GitLab spells.
 func TestCapturedTokenReaders_ReadEachTokenEntity(t *testing.T) {
-	body := `{"id":1,"granular":true,"last_used_ips":["192.0.2.10"],` +
+	body := `{"id":1,"granular":true,"role":"Maintainer",` +
 		`"impersonation":true,"user_id":9,"resource_type":"project","resource_id":77}`
 
 	plain, err := CapturedToken(gitlabclient.CapturedBody([]byte(body)))
-	if err != nil || !plain.Granular || len(plain.LastUsedIPs) != 1 || plain.LastUsedIPs[0] != "192.0.2.10" {
-		t.Errorf("CapturedToken() = %+v, %v; want the two shared fields", plain, err)
+	if err != nil || !plain.Granular {
+		t.Errorf("CapturedToken() = %+v, %v; want the shared flag", plain, err)
 	}
 
 	impersonation, err := CapturedImpersonationToken(gitlabclient.CapturedBody([]byte(body)))
 	if err != nil || !impersonation.Impersonation || impersonation.UserID != 9 || !impersonation.Granular {
-		t.Errorf("CapturedImpersonationToken() = %+v, %v; want its own two beside the shared ones", impersonation, err)
+		t.Errorf("CapturedImpersonationToken() = %+v, %v; want its own two beside the shared flag", impersonation, err)
 	}
 
 	resource, err := CapturedResourceToken(gitlabclient.CapturedBody([]byte(body)))
-	if err != nil || resource.ResourceType != "project" || resource.ResourceID != 77 || !resource.Granular {
-		t.Errorf("CapturedResourceToken() = %+v, %v; want the resource pair beside the shared ones", resource, err)
+	if err != nil || resource.ResourceType != "project" || resource.ResourceID != 77 || resource.Role != "Maintainer" || !resource.Granular {
+		t.Errorf("CapturedResourceToken() = %+v, %v; want its role and resource beside the shared flag", resource, err)
 	}
 }
 

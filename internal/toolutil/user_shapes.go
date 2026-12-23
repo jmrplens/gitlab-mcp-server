@@ -135,11 +135,10 @@ func ResolveProjectWebURLs(ctx context.Context, projects gl.ProjectsServiceInter
 // impersonation-token and current-user PAT tools: identity, scopes, and
 // RFC3339/ISO-date lifecycle timestamps. The token value is only present on
 // creation responses. Its granular scopes, set when the token is granular and
-// the endpoint asked for them, come from the SDK. It also carries what
-// lib/api/entities/personal_access_token.rb sends and the SDK struct does not
-// model, read from the captured response (ADR-0021): whether the token is
-// granular, and the addresses it was last used from while the instance
-// exposes them.
+// the endpoint asked for them, and the addresses it was last used from, while
+// the instance exposes them, come from the SDK. Whether the token is granular
+// is what lib/api/entities/personal_access_token.rb sends and the SDK struct
+// does not model, read from the captured response (ADR-0021).
 type PersonalTokenOutput struct {
 	ID             int64                      `json:"id"`
 	Name           string                     `json:"name"`
@@ -172,7 +171,7 @@ func NewPersonalTokenOutput(t *gl.PersonalAccessToken, extra TokenExtra) Persona
 		Revoked:        t.Revoked,
 		Description:    t.Description,
 		UserID:         t.UserID,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    t.LastUsedIPs,
 	}
 	if t.CreatedAt != nil {
 		o.CreatedAt = t.CreatedAt.Format(time.RFC3339)

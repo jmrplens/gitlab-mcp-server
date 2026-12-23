@@ -92,7 +92,7 @@ func toPATOutput(token *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOu
 		ID:             token.ID,
 		Name:           token.Name,
 		Revoked:        token.Revoked,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    token.LastUsedIPs,
 		Description:    token.Description,
 		Scopes:         token.Scopes,
 		Granular:       extra.Granular,

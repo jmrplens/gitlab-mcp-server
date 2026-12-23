@@ -75,11 +75,9 @@ const (
 	docIssueRelatedMRs  = "issues.md#list-all-merge-requests-related-to-an-issue"
 	docProjectsGet      = "projects.md#get-a-single-project"
 	docProjectUsersList = "projects.md#list-a-projects-users"
-	// The personal access tokens page prints last_used_ips in its list
-	// example and names it in its notes; granular, impersonation and the
-	// resource pair are exposed by the
-	// entities and printed on no page, which is why the entity is cited in
-	// the comment beside each block below.
+	// A token's granular and impersonation flags and its resource pair are
+	// exposed by the entities and printed on no page, which is why the entity
+	// is cited in the comment beside each block below.
 	// doc/api/merge_requests.md prints merge_status and reference in every
 	// example body and names approvals_before_merge and work_in_progress among
 	// the deprecated keys GitLab still sends; lib/api/entities/merge_request_basic.rb
@@ -668,34 +666,27 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	// from the captured response (ADR-0021, toolutil.CapturedNamespace).
 	"namespaces.Output.ci_minutes_usage": docNamespaces,
 
-	// tokens — lib/api/entities/personal_access_token.rb exposes granular on
-	// every token, and the entities inheriting it add last_used_ips under a
-	// condition; an impersonation token adds its own flag and the user_id
+	// tokens: lib/api/entities/personal_access_token.rb exposes granular on
+	// every token; an impersonation token adds its own flag and the user_id
 	// gl.ImpersonationToken does not model, and a project or group token adds
 	// the resource pair of lib/api/entities/resource_access_token.rb. All are
 	// read from the captured response (ADR-0021, the token readers in
 	// toolutil/sent_shapes.go); granular_scopes and the impersonation token's
 	// description come from client-go since v3.50.0, but for a group's
-	// credential inventory, whose token type it does not model them on.
-	"users.CurrentUserPATOutput.granular":            docPATList,
-	"users.CurrentUserPATOutput.last_used_ips":       docPATList,
-	"impersonationtokens.PATOutput.granular":         docPATList,
-	"impersonationtokens.PATOutput.last_used_ips":    docPATList,
-	"impersonationtokens.Output.granular":            docImpersonationPage,
-	"impersonationtokens.Output.last_used_ips":       docImpersonationPage,
-	"impersonationtokens.Output.impersonation":       docImpersonationPage,
-	"impersonationtokens.Output.user_id":             docImpersonationPage,
-	"groupserviceaccounts.PATOutput.granular":        docServiceAccountPATs,
-	"groupserviceaccounts.PATOutput.last_used_ips":   docServiceAccountPATs,
-	"groupcredentials.PATOutput.granular":            docGroupPATs,
-	"groupcredentials.PATOutput.last_used_ips":       docGroupPATs,
-	"groupcredentials.PATOutput.granular_scopes":     docGroupPATs,
-	"projectserviceaccounts.PATOutput.granular":      docServiceAccountPATs,
-	"projectserviceaccounts.PATOutput.last_used_ips": docServiceAccountPATs,
-	"accesstokens.Output.granular":                   docProjectTokensList,
-	"accesstokens.Output.last_used_ips":              docProjectTokensList,
-	"accesstokens.Output.resource_type":              docGroupTokensList,
-	"accesstokens.Output.resource_id":                docGroupTokensList,
+	// credential inventory, whose token type it does not model the scopes on,
+	// and last_used_ips on every token since v3.71.0.
+	"users.CurrentUserPATOutput.granular":        docPATList,
+	"impersonationtokens.PATOutput.granular":     docPATList,
+	"impersonationtokens.Output.granular":        docImpersonationPage,
+	"impersonationtokens.Output.impersonation":   docImpersonationPage,
+	"impersonationtokens.Output.user_id":         docImpersonationPage,
+	"groupserviceaccounts.PATOutput.granular":    docServiceAccountPATs,
+	"groupcredentials.PATOutput.granular":        docGroupPATs,
+	"groupcredentials.PATOutput.granular_scopes": docGroupPATs,
+	"projectserviceaccounts.PATOutput.granular":  docServiceAccountPATs,
+	"accesstokens.Output.granular":               docProjectTokensList,
+	"accesstokens.Output.resource_type":          docGroupTokensList,
+	"accesstokens.Output.resource_id":            docGroupTokensList,
 
 	// merge requests: what lib/api/entities/merge_request_basic.rb sends on
 	// every merge request that neither gl.BasicMergeRequest nor gl.MergeRequest

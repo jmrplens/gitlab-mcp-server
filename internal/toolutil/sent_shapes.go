@@ -163,12 +163,10 @@ func CapturedLabels(capture *gitlabclient.ResponseCapture, decoded int) ([]Label
 }
 
 // TokenExtra is what lib/api/entities/personal_access_token.rb and the
-// entities inheriting it send on a token that client-go's
-// PersonalAccessToken does not carry: granular on every token, and
-// last_used_ips while the instance has the feature flag on.
+// entities inheriting it send on every token that client-go's
+// PersonalAccessToken does not carry: whether the token is fine-grained.
 type TokenExtra struct {
-	Granular    bool     `json:"granular"`
-	LastUsedIPs []string `json:"last_used_ips"`
+	Granular bool `json:"granular"`
 }
 
 // CapturedToken reads, off the captured answer to a request for one token,
