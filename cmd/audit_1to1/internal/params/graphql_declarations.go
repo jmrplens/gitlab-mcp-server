@@ -31,6 +31,13 @@ func (r *coverRows) add(category, route, names, reason string, params ...string)
 	}
 }
 
+// addContainer appends the declaration of a container and says how many params
+// it holds on each route, zero for a row of a mixed table that names a param
+// itself.
+func (r *coverRows) addContainer(category, route, names, reason, container string, holds int) {
+	*r = append(*r, coverDeclaration{Route: route, Param: container, Category: category, Names: names, Reason: reason, Holds: holds})
+}
+
 // coverDeclarations is every param of a route an action answers over GraphQL
 // that no input of the action offers by its name.
 func coverDeclarations() []coverDeclaration {
@@ -66,8 +73,8 @@ func coverPagination(rows *coverRows) {
 		rows.add(coverOfferedAs, route, "first", reasonFirst, "per_page")
 		rows.add(coverOfferedAs, route, "after", reasonAfter, "cursor")
 	}
-	rows.add(coverNotOfferedYet, routeWorkItemThreads+"/:discussion_id/notes", "Discussion.notes(after)",
-		"group.epic_discussion_get reads the first page of the thread's notes with the thread and takes no cursor for the next",
+	rows.add(coverNotApplied, routeWorkItemThreads+"/:discussion_id/notes", "",
+		"the pair pages the thread's notes, and group.epic_discussion_get reads every page of them and answers the thread whole",
 		"cursor", "per_page")
 	rows.add(coverNotApplied, "PUT /groups/:id/(-/)epics/:epic_iid/issues/:epic_issue_id", "",
 		"the pair pages the list of the epic's issues the route answers a move with (ee/lib/api/epic_issues.rb, at v19.7.0-ee), "+
@@ -87,8 +94,8 @@ func coverEpics(rows *coverRows) {
 	rows.add(coverOfferedAs, routeEpicList, "include_ancestors", reasonGroups, "include_ancestor_groups")
 	rows.add(coverOfferedAs, routeEpicList, "include_descendants", reasonGroups, "include_descendant_groups")
 	rows.add(coverOfferedAs, routeEpicList, "label_name", "Namespace.workItems takes the label names as labelName", "labels")
-	rows.add(coverNotOfferedYet, routeEpicList, "Namespace.workItems(not)",
-		"group.epic_list takes no negated filter: client-go's ListWorkItemsOptions, which it lists through, has no field for one", "not")
+	rows.addContainer(coverNotOfferedYet, routeEpicList, "Namespace.workItems(not)",
+		"group.epic_list takes no negated filter: client-go's ListWorkItemsOptions, which it lists through, has no field for one", "not", 3)
 	for _, route := range []string{routeEpicCreate, routeEpicUpdate} {
 		rows.add(coverOfferedAs, route, "start_date", reasonDates, "start_date_fixed")
 		rows.add(coverOfferedAs, route, "due_date", reasonDates, "due_date_fixed", "end_date")
@@ -171,21 +178,25 @@ func coverWorkItemReads(rows *coverRows) {
 	rows.add(coverOfferedAs, routeWorkItemList, "sort", "a WorkItemSort value names the field and the direction in one (TITLE_ASC)", "order_by")
 	rows.add(coverOfferedAs, routeWorkItemList, "types", "types takes the types GitLab defines by their IssueType value. A type a namespace defines "+
 		"has none, and its filter is the type ID the list does not offer yet", "work_item_type_names")
-	for _, filter := range []struct{ param, argument, reason string }{
-		{"custom_field", "customField", "filters by the value of a custom field"},
-		{"include_archived", "includeArchived", "includes the work items of archived projects"},
-		{"include_descendant_work_items", "includeDescendantWorkItems", "makes parent_ids match every level below a parent"},
-		{"not", "not", "holds the negated filters"},
-		{"or", "or", "holds the filters any of which may match"},
-		{"parent_wildcard_id", "parentWildcardId", "filters by whether a work item has a parent"},
-		{"progress_widget", "progressWidget", "filters by a range of progress"},
-		{"relative_date_filters", "relativeDateFilters", "filters by dates relative to now"},
-		{"status", "status", "filters by status"},
-		{"timeframe", "timeframe", "filters by the period the dates of a work item overlap"},
-		{"verification_status_widget", "verificationStatusWidget", "filters by the verification status of a requirement"},
-		{"work_item_type_ids", "workItemTypeIds", "filters by type ID, one a namespace defines included"},
+	for _, filter := range []struct {
+		param, argument, reason string
+		// holds is how many params a filter that is a container holds.
+		holds int
+	}{
+		{"custom_field", "customField", "filters by the value of a custom field", 4},
+		{"include_archived", "includeArchived", "includes the work items of archived projects", 0},
+		{"include_descendant_work_items", "includeDescendantWorkItems", "makes parent_ids match every level below a parent", 0},
+		{"not", "not", "holds the negated filters", 14},
+		{"or", "or", "holds the filters any of which may match", 3},
+		{"parent_wildcard_id", "parentWildcardId", "filters by whether a work item has a parent", 0},
+		{"progress_widget", "progressWidget", "filters by a range of progress", 2},
+		{"relative_date_filters", "relativeDateFilters", "filters by dates relative to now", 16},
+		{"status", "status", "filters by status", 2},
+		{"timeframe", "timeframe", "filters by the period the dates of a work item overlap", 2},
+		{"verification_status_widget", "verificationStatusWidget", "filters by the verification status of a requirement", 1},
+		{"work_item_type_ids", "workItemTypeIds", "filters by type ID, one a namespace defines included", 0},
 	} {
-		rows.add(coverNotOfferedYet, routeWorkItemList, "Namespace.workItems("+filter.argument+")", filter.reason+reasonListGap, filter.param)
+		rows.addContainer(coverNotOfferedYet, routeWorkItemList, "Namespace.workItems("+filter.argument+")", filter.reason+reasonListGap, filter.param, filter.holds)
 	}
 }
 
@@ -206,17 +217,18 @@ func coverWorkItemWrites(rows *coverRows) {
 			{"features[milestone][milestone_id]", "milestone_id"},
 			{"features[start_and_due_date][due_date]", "due_date"},
 			{"features[start_and_due_date][start_date]", "start_date"},
-			{"features[status][status_id]", "status"},
 			{"features[weight][weight]", "weight"},
 		} {
 			rows.add(coverOfferedAs, route, widget.field, reasonWidget, widget.param)
 		}
+		rows.add(coverOfferedAs, route, "status", "status names one of the five default statuses, whose IDs GitLab fixes. "+
+			"A status a namespace defines is reached by its name instead, in status_name, and no input takes its ID", "features[status][status_id]")
 		rows.add(coverOfferedAs, route, "work_item_type_id",
 			"the type is named by its ID, which issue.work_item_type_list gives for each name", "work_item_type_name")
 		rows.add(coverNotApplied, route, "", reasonRESTShape, "fields")
 	}
 	rows.add(coverOfferedAs, routeWorkItemCreate, "label_ids", reasonWidget, "features[labels][label_ids]")
-	rows.add(coverOfferedAs, routeWorkItemCreate, "linked_items", "linked_items takes the link type and the work items to link", "features[linked_items]")
+	rows.addContainer(coverOfferedAs, routeWorkItemCreate, "linked_items", "linked_items takes the link type and the work items to link", "features[linked_items]", 2)
 	rows.add(coverOfferedAs, routeWorkItemUpdate, "add_label_ids", reasonWidget, "features[labels][add_label_ids]")
 	rows.add(coverOfferedAs, routeWorkItemUpdate, "remove_label_ids", reasonWidget, "features[labels][remove_label_ids]")
 	rows.add(coverOfferedAs, routeWorkItemUpdate, "status_name", reasonWidget, "features[status][name]")
@@ -224,22 +236,27 @@ func coverWorkItemWrites(rows *coverRows) {
 		{routeWorkItemCreate, "WorkItemCreateInput"},
 		{routeWorkItemUpdate, "WorkItemUpdateInput"},
 	} {
-		rows.add(coverNotOfferedYet, input.route, input.name+".agentPlanWidget",
-			"holds the plan an agent wrote and how ready it is"+reasonWriteGap, "features[agent_plan]")
-		rows.add(coverNotOfferedYet, input.route, input.name+".customFieldsWidget",
-			"sets the value of a custom field"+reasonWriteGap, "features[custom_fields]")
+		rows.addContainer(coverNotOfferedYet, input.route, input.name+".agentPlanWidget",
+			"holds the plan an agent wrote and how ready it is"+reasonWriteGap, "features[agent_plan]", 3)
+		rows.addContainer(coverNotOfferedYet, input.route, input.name+".customFieldsWidget",
+			"sets the value of a custom field"+reasonWriteGap, "features[custom_fields]", 5)
 	}
-	for _, missing := range []struct{ param, element, reason string }{
-		{"confidential", "WorkItemUpdateInput.confidential", "changes whether the work item is confidential"},
-		{"features[award_emoji]", "WorkItemUpdateInput.awardEmojiWidget", "adds, removes or toggles a reaction"},
-		{"features[crm_contacts][operation_mode]", "WorkItemWidgetCrmContactsUpdateInput.operationMode", "adds contacts or removes them rather than replacing the list"},
-		{"features[current_user_todos]", "WorkItemUpdateInput.currentUserTodosWidget", "adds a to-do or marks one done"},
-		{"features[notes]", "WorkItemUpdateInput.notesWidget", "locks the discussion"},
-		{"features[notifications]", "WorkItemUpdateInput.notificationsWidget", "subscribes the caller"},
-		{"features[progress]", "WorkItemUpdateInput.progressWidget", "sets the progress of an objective or a key result"},
-		{"features[time_tracking]", "WorkItemUpdateInput.timeTrackingWidget", "sets the estimate and logs time spent"},
-		{"features[verification_status]", "WorkItemUpdateInput.verificationStatusWidget", "sets the verification status of a requirement"},
+	for _, missing := range []struct {
+		param, element, reason string
+		// holds is how many params a widget holds, and zero for a row that
+		// names the param itself.
+		holds int
+	}{
+		{"confidential", "WorkItemUpdateInput.confidential", "changes whether the work item is confidential", 0},
+		{"features[award_emoji]", "WorkItemUpdateInput.awardEmojiWidget", "adds, removes or toggles a reaction", 2},
+		{"features[crm_contacts][operation_mode]", "WorkItemWidgetCrmContactsUpdateInput.operationMode", "adds contacts or removes them rather than replacing the list", 0},
+		{"features[current_user_todos]", "WorkItemUpdateInput.currentUserTodosWidget", "adds a to-do or marks one done", 2},
+		{"features[notes]", "WorkItemUpdateInput.notesWidget", "locks the discussion", 1},
+		{"features[notifications]", "WorkItemUpdateInput.notificationsWidget", "subscribes the caller", 1},
+		{"features[progress]", "WorkItemUpdateInput.progressWidget", "sets the progress of an objective or a key result", 3},
+		{"features[time_tracking]", "WorkItemUpdateInput.timeTrackingWidget", "sets the estimate and logs time spent", 4},
+		{"features[verification_status]", "WorkItemUpdateInput.verificationStatusWidget", "sets the verification status of a requirement", 1},
 	} {
-		rows.add(coverNotOfferedYet, routeWorkItemUpdate, missing.element, missing.reason+reasonWriteGap, missing.param)
+		rows.addContainer(coverNotOfferedYet, routeWorkItemUpdate, missing.element, missing.reason+reasonWriteGap, missing.param, missing.holds)
 	}
 }

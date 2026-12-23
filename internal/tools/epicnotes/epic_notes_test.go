@@ -7,15 +7,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -1829,10 +1833,10 @@ func TestFormatListMarkdown(t *testing.T) {
 }
 
 // measuredListComplexity is the complexity GitLab.com reported for
-// queryListWorkItemNotes at first=100 on 2026-09-26, read from the refusal an
-// anonymous request gets above 200. It is the figure the page every get sends
-// costs, and the most a list may ask for.
-const measuredListComplexity = 220
+// queryListWorkItemNotes at first=100 on 2026-12-23, read from a
+// queryComplexity { score } selection whose own cost of 2 is taken off. It is
+// the figure the page every get sends costs, and the most a list may ask for.
+const measuredListComplexity = 244
 
 // TestQueryListWorkItemNotes_Complexity_IsTheMeasuredFigureUnderGitLabsLimit
 // verifies the list document still costs what GitLab measured it at, and that
@@ -1998,6 +2002,213 @@ func TestWrites_TextWithAQuickActionThatAsks_IsRefusedBeforeAnyRequest(t *testin
 			err := write()
 			if err == nil || !strings.Contains(err.Error(), "moves the item to another project or group (`/move other-group`)") || !strings.Contains(err.Error(), "confirm=true") {
 				t.Errorf("%s error = %v, want the refusal that asks about the quick action", name, err)
+			}
+		})
+	}
+}
+
+// epicThreads serves the notes of epic &1 of my-group the way GitLab pages
+// them: a page of threads in creation order, each with a page of its notes,
+// and a cursor that counts the items before the next one. Each thread is the
+// IDs of its notes. The page sizes are two rather than GitLab's 100 threads
+// and 200 notes, so that a case crosses a page with a handful of notes.
+type epicThreads struct {
+	threads [][]int64
+	// answered is how many requests are answered before failure takes over,
+	// and zero answers every one.
+	answered int
+	failure  http.HandlerFunc
+
+	mu    sync.Mutex
+	asked []string
+}
+
+// epicThreadsPage is how many threads, and how many notes of a thread, one
+// answer of [epicThreads] holds.
+const epicThreadsPage = 2
+
+// cursors are the two cursors each request carried, "threads/notes", in the
+// order the requests came.
+func (e *epicThreads) cursors() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.asked)
+}
+
+// serve answers a request for a page of threads.
+func (e *epicThreads) serve(t *testing.T) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Variables struct {
+				After      string `json:"after"`
+				NotesAfter string `json:"notesAfter"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		vars := body.Variables
+		e.mu.Lock()
+		e.asked = append(e.asked, vars.After+"/"+vars.NotesAfter)
+		requests := len(e.asked)
+		e.mu.Unlock()
+		if e.answered > 0 && requests > e.answered {
+			e.failure(w, r)
+			return
+		}
+		threads, pageInfo := pageOf(t, e.threads, vars.After)
+		first, _ := strconv.Atoi(vars.After)
+		nodes := make([]string, len(threads))
+		for index, notes := range threads {
+			nodes[index] = threadJSON(t, first+index, notes, vars.NotesAfter)
+		}
+		testutil.RespondGraphQL(w, http.StatusOK, `{"namespace": {"workItem": {"id": "gid://gitlab/WorkItem/1", "widgets": [{}, {"discussions": {"pageInfo": `+
+			pageInfo+`, "nodes": [`+strings.Join(nodes, ",")+`]}}]}}}`)
+	}
+}
+
+// threadJSON is thread index with the page of its notes that follows after.
+func threadJSON(t *testing.T, index int, notes []int64, after string) string {
+	t.Helper()
+	page, pageInfo := pageOf(t, notes, after)
+	nodes := make([]string, len(page))
+	for i, id := range page {
+		nodes[i] = fmt.Sprintf(`{"id": "gid://gitlab/Note/%d", "body": "note %d", "author": {"username": "alice"}}`, id, id)
+	}
+	return fmt.Sprintf(`{"id": "gid://gitlab/Discussion/d%d", "notes": {"pageInfo": %s, "nodes": [%s]}}`, index, pageInfo, strings.Join(nodes, ","))
+}
+
+// pageOf is the page of items that follows after, with the pageInfo GitLab
+// describes it by.
+func pageOf[T any](t *testing.T, items []T, after string) (page []T, pageInfo string) {
+	t.Helper()
+	from := 0
+	if after != "" {
+		var err error
+		if from, err = strconv.Atoi(after); err != nil {
+			t.Errorf("cursor %q is none this mock gave out", after)
+		}
+	}
+	from = min(from, len(items))
+	to := min(from+epicThreadsPage, len(items))
+	if to == len(items) {
+		return items[from:to], `{"hasNextPage": false, "endCursor": null}`
+	}
+	return items[from:to], fmt.Sprintf(`{"hasNextPage": true, "endCursor": "%d"}`, to)
+}
+
+// TestGet_FindsTheNoteWhereverItStands verifies that a note is found past the
+// first page of threads, which holds the epic's oldest, and past the notes
+// GitLab answers of a long thread at once, and that a note on the first page
+// still costs the one request it always did.
+func TestGet_FindsTheNoteWhereverItStands(t *testing.T) {
+	threads := [][]int64{{1}, {2, 3, 4}, {5}, {6, 7, 8, 9, 10}, {11}}
+	for _, tt := range []struct {
+		note    int64
+		cursors []string
+	}{
+		{note: 1, cursors: []string{"/"}},
+		{note: 3, cursors: []string{"/"}},
+		{note: 4, cursors: []string{"/", "/2"}},
+		{note: 6, cursors: []string{"/", "/2", "2/"}},
+		{note: 10, cursors: []string{"/", "/2", "2/", "2/2", "2/4"}},
+		{note: 11, cursors: []string{"/", "/2", "2/", "2/2", "2/4", "4/"}},
+	} {
+		t.Run(strconv.FormatInt(tt.note, 10), func(t *testing.T) {
+			epic := &epicThreads{threads: threads}
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": epic.serve(t)}))
+			out, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 1, NoteID: tt.note})
+			if err != nil {
+				t.Fatalf("Get() error = %v", err)
+			}
+			if out.ID != tt.note {
+				t.Errorf("Get() answered note %d, want %d", out.ID, tt.note)
+			}
+			if got := epic.cursors(); !slices.Equal(got, tt.cursors) {
+				t.Errorf("requests carried the cursors %q, want %q", got, tt.cursors)
+			}
+		})
+	}
+}
+
+// TestGet_NoteOnNoPage_IsNotFoundAfterTheLast verifies that a note is said not
+// to exist only once every page has been read.
+func TestGet_NoteOnNoPage_IsNotFoundAfterTheLast(t *testing.T) {
+	epic := &epicThreads{threads: [][]int64{{1}, {2}, {3}}}
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": epic.serve(t)}))
+	_, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+	if want := `epicNoteGet: note 9 not found on epic &1 in group "my-group"`; err == nil || err.Error() != want {
+		t.Errorf("Get() error = %v, want %q", err, want)
+	}
+	if got, want := epic.cursors(), []string{"/", "2/"}; !slices.Equal(got, want) {
+		t.Errorf("requests carried the cursors %q, want %q", got, want)
+	}
+}
+
+// TestList_AnswersEveryNoteOfItsThreads verifies that a list answers every
+// note of the threads on its page, long threads waiting on one cursor sharing
+// the request that completes them, each note beside the rest of its thread,
+// and that the pagination it publishes is still that of the threads.
+func TestList_AnswersEveryNoteOfItsThreads(t *testing.T) {
+	epic := &epicThreads{threads: [][]int64{{1}, {2}, {3, 4, 5}, {6, 7, 8, 9}, {10}}}
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": epic.serve(t)}))
+	out, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 1, After: "2"})
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	ids := make([]int64, len(out.Notes))
+	for i, note := range out.Notes {
+		ids[i] = note.ID
+	}
+	if want := []int64{3, 4, 5, 6, 7, 8, 9}; !slices.Equal(ids, want) {
+		t.Errorf("List() answered the notes %v, want %v", ids, want)
+	}
+	if want := (toolutil.GraphQLForwardPaginationOutput{HasNextPage: true, EndCursor: "4"}); out.Pagination != want {
+		t.Errorf("pagination = %+v, want %+v", out.Pagination, want)
+	}
+	if got, want := epic.cursors(), []string{"2/", "2/2"}; !slices.Equal(got, want) {
+		t.Errorf("requests carried the cursors %q, want %q", got, want)
+	}
+}
+
+// TestLongThread_TheRestCannotBeRead_IsAnError verifies that neither read
+// passes over the rest of a thread when the request for it fails, and that a
+// walk whose next page repeats its cursor ends rather than asking again.
+func TestLongThread_TheRestCannotBeRead_IsAnError(t *testing.T) {
+	forbidden := func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "forbidden", http.StatusForbidden) }
+	stuck := func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, `{"namespace": {"workItem": {"id": "gid://gitlab/WorkItem/1", "widgets": [{"discussions": {"pageInfo": {"hasNextPage": true, "endCursor": "2"}, "nodes": []}}]}}}`)
+	}
+	get := func(ctx context.Context, client *gitlabclient.Client) error {
+		_, err := Get(ctx, client, GetInput{FullPath: testFullPath, IID: 1, NoteID: 6})
+		return err
+	}
+	list := func(ctx context.Context, client *gitlabclient.Client) error {
+		_, err := List(ctx, client, ListInput{FullPath: testFullPath, IID: 1})
+		return err
+	}
+	long, short := [][]int64{{1, 2, 3}, {5}, {6}}, [][]int64{{1}, {5}, {6}}
+	for _, tt := range []struct {
+		name    string
+		threads [][]int64
+		failure http.HandlerFunc
+		read    func(ctx context.Context, client *gitlabclient.Client) error
+		want    string
+	}{
+		{"get, the rest of the thread refused", long, forbidden, get, "epicNoteGet"},
+		{"get, the next threads refused", short, forbidden, get, "epicNoteGet"},
+		{"get, the next page repeats its cursor", short, stuck, get, "epicNoteGet: GitLab says more follows on this epic"},
+		{"list, the rest of the thread refused", long, forbidden, list, "epicNoteList"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			epic := &epicThreads{threads: tt.threads, answered: 1, failure: tt.failure}
+			err := tt.read(t.Context(), testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": epic.serve(t)})))
+			if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one opening %q", err, tt.want)
+			}
+			if got := len(epic.cursors()); got != 2 {
+				t.Errorf("%d requests were sent, want 2", got)
 			}
 		})
 	}

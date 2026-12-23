@@ -471,7 +471,7 @@ func epicSentDeclarations() []sentDeclaration {
 			Reason: "Discussion delegates created_at to its first note (app/models/discussion.rb), and the thread's " +
 				"notes are published in order, each with its created_at, so the thread's creation time is the first note's, " +
 				"published as notes[0].created_at. Selecting it again costs six in the list query's complexity at a page of " +
-				"a hundred, against a limit that query sits 30 under.",
+				"a hundred, against a limit that query sits 12 under.",
 		},
 		{
 			Package:    epicDiscussionsPkg,
@@ -491,7 +491,7 @@ func epicSentDeclarations() []sentDeclaration {
 				"Discussion.override_discussion_id rewrites it, which only OutOfContextDiscussion does, for a commit's " +
 				"thread shown on a merge request. A thread on an epic is never one, so reply_id is the thread's id, " +
 				"published as id, which is what the reply action takes. Selecting it again costs six in the list query's " +
-				"complexity at a page of a hundred, against a limit that query sits 30 under.",
+				"complexity at a page of a hundred, against a limit that query sits 12 under.",
 		},
 		{
 			Package:    epicDiscussionsPkg,

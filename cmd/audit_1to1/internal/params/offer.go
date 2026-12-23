@@ -4,6 +4,7 @@
 package params
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
@@ -50,7 +51,7 @@ func (o offerer) offers(param string) bool {
 // nestedOffers reports whether the schema properties hold the bracketed
 // param through the field each segment names, a list's items read through.
 func nestedOffers(properties map[string]any, param string) bool {
-	segments := strings.Split(strings.NewReplacer("[]", "", "]", "").Replace(param), "[")
+	segments := paramSegments(param)
 	last := len(segments) - 1
 	for _, segment := range segments[:last] {
 		node, declared := properties[segment].(map[string]any)
@@ -61,6 +62,52 @@ func nestedOffers(properties map[string]any, param string) bool {
 	}
 	_, declared := properties[segments[last]]
 	return declared
+}
+
+// paramSegments are the names a param's brackets nest, outermost first, and
+// the param alone when it has none.
+func paramSegments(param string) []string {
+	return strings.Split(strings.NewReplacer("[]", "", "]", "").Replace(param), "[")
+}
+
+// filterVariants are the containers of a list whose members carry the names of
+// the list's plain filters: the negated ones, the ones any of which may match,
+// and the dates relative to now (`relative_date_filters[closed_after][unit]`
+// beside `closed_after`).
+var filterVariants = []string{"not", "or", "relative_date_filters"}
+
+// closedUnder is the field among properties that could be the one an input
+// closed a gap with, and empty when none could. offers finds a param by the
+// name GitLab gives it, and an input seldom keeps that name for a widget: it
+// spells `features[notes][discussion_locked]` as discussion_locked. So a gap
+// is looked for under the end of the param, alone and with each name it sits
+// under (award_emoji_name), under each container (status for `status[name]`)
+// and under the GraphQL argument that carries it, in the case an input
+// writes. A field named some other way is not seen.
+//
+// The features every widget of a work item sits under names none of them, and
+// the names inside a [filterVariants] container are those of the plain
+// filters, which an input offers beside it, so neither is looked for. A
+// container the input has as an object was already read through its members,
+// and is still a gap for the one it lacks.
+func closedUnder(properties map[string]any, param, argument string) string {
+	segments := paramSegments(param)
+	if segments[0] == "features" && len(segments) > 1 {
+		segments = segments[1:]
+	}
+	names := []string{shared.NormalizeSDKTag(strings.TrimSuffix(argument[strings.LastIndexAny(argument, ".(")+1:], ")")), segments[0]}
+	if !slices.Contains(filterVariants, segments[0]) {
+		names = append(names, segments[:len(segments)-1]...)
+		for from := range segments {
+			names = append(names, strings.Join(segments[from:], "_"))
+		}
+	}
+	for _, name := range names {
+		if node, declared := properties[name].(map[string]any); declared && len(schemaProperties(itemsOf(node))) == 0 {
+			return name
+		}
+	}
+	return ""
 }
 
 // itemsOf returns the schema a list's elements are held to, or the node

@@ -562,23 +562,31 @@ func TestSearch_Order_ReachesTheQueryAsAsked(t *testing.T) {
 	}
 }
 
-// TestSearch_Order_WhatGitLabWouldIgnoreIsRefusedBeforeAnyRequest verifies
-// that an order GitLab would drop without a word is refused by each of the
-// four ordered searches with nothing sent: one of the two parameters alone, a
-// field the scope is not sorted by, and a direction that is neither.
-func TestSearch_Order_WhatGitLabWouldIgnoreIsRefusedBeforeAnyRequest(t *testing.T) {
+// TestSearch_Order_IgnoredOrUndocumentedIsRefusedBeforeAnyRequest verifies
+// that each of the four ordered searches refuses, with nothing sent, an order
+// GitLab would drop without a word (one of the two parameters alone, a field
+// no search sorts by and a direction that is neither) and one it applies on
+// some scopes without documenting it.
+func TestSearch_Order_IgnoredOrUndocumentedIsRefusedBeforeAnyRequest(t *testing.T) {
+	type refusal struct {
+		orderBy, sort, want string
+	}
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	for name, ordered := range orderedSearches() {
-		refusals := map[string]struct {
-			orderBy, sort, want string
-		}{
-			"order_by alone":    {"created_at", "", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
-			"sort alone":        {"", "asc", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
-			"another field":     {"updated_at", "asc", `invalid order_by "updated_at": use ` + strings.Join(ordered.fields, " or ")},
-			"another direction": {"created_at", "ascending", `invalid sort "ascending": use asc or desc`},
+		fields := strings.Join(ordered.fields, " or ")
+		refusals := map[string]refusal{
+			"order_by alone":             {"created_at", "", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
+			"sort alone":                 {"", "asc", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
+			"a field no search sorts by": {"relevance", "asc", `invalid order_by "relevance": use ` + fields},
+			"an undocumented update":     {"updated_at", "asc", `invalid order_by "updated_at": use ` + fields},
+			"an undocumented popularity": {"popularity", "desc", `invalid order_by "popularity": use ` + fields},
+			"another direction":          {"created_at", "ascending", `invalid sort "ascending": use asc or desc`},
 		}
-		for refusal, tt := range refusals {
-			t.Run(name+"/"+refusal, func(t *testing.T) {
+		if !slices.Contains(ordered.fields, "title") {
+			refusals["the title of a scope not sorted by it"] = refusal{"title", "asc", `invalid order_by "title": use ` + fields}
+		}
+		for refused, tt := range refusals {
+			t.Run(name+"/"+refused, func(t *testing.T) {
 				err := ordered.run(t.Context(), client, searchedIn{order: resultOrder{orderBy: tt.orderBy, sort: tt.sort}})
 				if want := ordered.operation + ": " + tt.want; err == nil || err.Error() != want {
 					t.Errorf("error = %v, want %q", err, want)

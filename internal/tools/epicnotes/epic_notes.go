@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -41,10 +42,11 @@ const noteUserRefFields = "id username"
 // page size (complexity_multiplier 0.05), so every field here costs six in the
 // query that get and list send. GitLab refuses a query above 250 from any
 // caller but an administrator, before running it. Measured on GitLab.com on
-// 2026-09-26, the list query costs 220 at first=100, the page every get sends;
-// the selection issue 968 first widened cost 274 and was refused on every
-// call. The package's tests hold the figure, so a field added here is measured
-// against that limit before it ships.
+// 2026-12-23, the list query costs 244 at first=100, the page every get sends,
+// 24 of it to name each thread and learn whether its notes go on, which leaves
+// room for one more field; the selection issue 968 first widened cost 274 and
+// was refused on every call. The package's tests hold the figure, so a field
+// added here is measured against that limit before it ships.
 const noteFields = `
       id
       body
@@ -65,8 +67,12 @@ const noteFields = `
       resolvedBy { ` + noteUserRefFields + ` }
       url`
 
+// queryListWorkItemNotes reads a page of the epic's threads, each with a page
+// of its notes: the first one, or the one that follows notesAfter when
+// [completeThreads] asks for the rest of the long threads. The thread's ID is
+// what tells one thread's notes from another's then, and is not published.
 const queryListWorkItemNotes = `
-query($fullPath: ID!, $iid: String!, $first: Int, $after: String) {
+query($fullPath: ID!, $iid: String!, $first: Int, $after: String, $notesAfter: String) {
   namespace(fullPath: $fullPath) {
     workItem(iid: $iid) {
       id
@@ -78,7 +84,12 @@ query($fullPath: ID!, $iid: String!, $first: Int, $after: String) {
               endCursor
             }
             nodes {
-              notes {
+              id
+              notes(after: $notesAfter) {
+                pageInfo {
+                  hasNextPage
+                  endCursor
+                }
                 nodes {` + noteFields + `
                 }
               }
@@ -165,14 +176,14 @@ type gqlNoteUserRef struct {
 	Username string `json:"username"`
 }
 
-// gqlNoteNodes holds a list of note nodes.
-type gqlNoteNodes struct {
-	Nodes []gqlNoteNode `json:"nodes"`
-}
+// gqlNoteConnection is a page of a thread's notes.
+type gqlNoteConnection = epicworkitems.NoteConnection[gqlNoteNode]
 
-// gqlDiscussionNoteNodes holds the notes within a discussion.
+// gqlDiscussionNoteNodes holds the notes within a discussion, and the ID that
+// tells which one they are.
 type gqlDiscussionNoteNodes struct {
-	Notes gqlNoteNodes `json:"notes"`
+	ID    string            `json:"id"`
+	Notes gqlNoteConnection `json:"notes"`
 }
 
 // gqlDiscussionsConnection holds a paginated list of discussion nodes.
@@ -190,6 +201,17 @@ type gqlDiscussionsWidget struct {
 type gqlNotesWorkItem struct {
 	ID      string                 `json:"id"`
 	Widgets []gqlDiscussionsWidget `json:"widgets"`
+}
+
+// discussions is the page of threads the notes widget answered with, and an
+// empty last page when the work item has no such widget.
+func (w *gqlNotesWorkItem) discussions() gqlDiscussionsConnection {
+	for _, widget := range w.Widgets {
+		if widget.Discussions != nil {
+			return *widget.Discussions
+		}
+	}
+	return gqlDiscussionsConnection{}
 }
 
 // gqlNamespaceNotesWorkItem wraps a work item inside a namespace for notes queries.
@@ -228,6 +250,44 @@ func queryNotes(ctx context.Context, client *gitlabclient.Client, query string, 
 		return nil, epicworkitems.EpicNotAnswered(read.op, resp.Errors, read.fullPath, read.iid)
 	}
 	return resp.Data.Namespace.WorkItem, nil
+}
+
+// completeThreads reads the notes of threads GitLab did not answer whole, by
+// asking for the page of threads query and vars answered again, from where
+// their notes stopped.
+func completeThreads(ctx context.Context, client *gitlabclient.Client, query string, vars map[string]any, read notesRead, threads []gqlDiscussionNoteNodes) error {
+	return epicworkitems.CompleteThreads(read.op, threadNotes(threads), func(notesAfter string) ([]epicworkitems.ThreadNotes[gqlNoteNode], error) {
+		next := maps.Clone(vars)
+		next["notesAfter"] = notesAfter
+		workItem, err := queryNotes(ctx, client, query, next, read)
+		if err != nil {
+			return nil, err
+		}
+		return threadNotes(workItem.discussions().Nodes), nil
+	})
+}
+
+// threadNotes names each thread and points at its notes, which is how
+// [epicworkitems.CompleteThreads] reads and extends them.
+func threadNotes(threads []gqlDiscussionNoteNodes) []epicworkitems.ThreadNotes[gqlNoteNode] {
+	notes := make([]epicworkitems.ThreadNotes[gqlNoteNode], len(threads))
+	for idx := range threads {
+		notes[idx] = epicworkitems.ThreadNotes[gqlNoteNode]{ID: threads[idx].ID, Notes: &threads[idx].Notes}
+	}
+	return notes
+}
+
+// findNote is the note gid among the notes read of threads, and false when
+// none of them holds it.
+func findNote(threads []gqlDiscussionNoteNodes, gid string) (gqlNoteNode, bool) {
+	for _, thread := range threads {
+		for _, note := range thread.Notes.Nodes {
+			if note.ID == gid {
+				return note, true
+			}
+		}
+	}
+	return gqlNoteNode{}, false
 }
 
 // nodeToOutput converts a GraphQL note node to the MCP output format. Per the
@@ -410,38 +470,45 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 	}
 	vars["fullPath"] = input.FullPath
 	vars["iid"] = strconv.FormatInt(input.IID, 10)
-	workItem, err := queryNotes(ctx, client, query, vars, notesRead{
+	read := notesRead{
 		op:       "epicNoteList",
 		hint:     "verify full_path (group path) and iid (epic IID) with group.epic_list; epics are migrated to Work Items. Premium/Ultimate license required",
 		fullPath: input.FullPath,
 		iid:      input.IID,
-	})
+	}
+	workItem, err := queryNotes(ctx, client, query, vars, read)
 	if err != nil {
 		return ListOutput{}, err
 	}
+	page := workItem.discussions()
+	if restErr := completeThreads(ctx, client, query, vars, read, page.Nodes); restErr != nil {
+		return ListOutput{}, restErr
+	}
 
 	var notes []Output
-	var pageInfo toolutil.GraphQLRawForwardPageInfo
-	for _, w := range workItem.Widgets {
-		if w.Discussions == nil {
-			continue
-		}
-		pageInfo = w.Discussions.PageInfo
-		for _, disc := range w.Discussions.Nodes {
-			for _, n := range disc.Notes.Nodes {
-				notes = append(notes, nodeToOutput(n))
-			}
+	for _, disc := range page.Nodes {
+		for _, n := range disc.Notes.Nodes {
+			notes = append(notes, nodeToOutput(n))
 		}
 	}
 
 	return ListOutput{
 		Notes:      notes,
-		Pagination: toolutil.ForwardPageInfoToOutput(pageInfo),
+		Pagination: toolutil.ForwardPageInfoToOutput(page.PageInfo),
 	}, nil
 }
 
-// Get retrieves a single note on an epic by querying the notes widget
-// and matching by note ID.
+// Get retrieves a single note on an epic by reading the notes widget a page of
+// threads at a time until one holds the note ID, the rest of its long threads
+// included. GitLab answers the oldest threads first, and every label, state or
+// date change of the epic is one of them, so a recent note is often not on the
+// first page.
+//
+// GitLab can read a note by its ID alone, whatever it is on, and the note
+// writes do so to learn where it is. That tells an epic's note by its address,
+// which is refused when GitLab is reached under another path than the one it
+// writes its addresses with: the safe answer for a write, and one that would
+// withhold from this read a note it answers today.
 func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
 	if err := epicworkitems.RequireEpic(ctx, "epicNoteGet", input.FullPath, input.IID); err != nil {
 		return Output{}, err
@@ -451,34 +518,39 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	}
 
 	targetGID := toolutil.FormatGID("Note", input.NoteID)
-	workItem, err := queryNotes(ctx, client, queryListWorkItemNotes, map[string]any{
-		"fullPath": input.FullPath,
-		"iid":      strconv.FormatInt(input.IID, 10),
-		"first":    toolutil.GraphQLMaxFirst,
-	}, notesRead{
+	read := notesRead{
 		op:       "epicNoteGet",
 		hint:     "verify full_path + iid with group.epic_list; verify note_id (numeric) with group.epic_note_list; system-generated notes may have restricted access",
 		fullPath: input.FullPath,
 		iid:      input.IID,
-	})
-	if err != nil {
-		return Output{}, err
 	}
-
-	for _, w := range workItem.Widgets {
-		if w.Discussions == nil {
-			continue
-		}
-		for _, disc := range w.Discussions.Nodes {
-			for _, n := range disc.Notes.Nodes {
-				if n.ID == targetGID {
-					return nodeToOutput(n), nil
-				}
-			}
-		}
+	vars := map[string]any{
+		"fullPath": input.FullPath,
+		"iid":      strconv.FormatInt(input.IID, 10),
+		"first":    toolutil.GraphQLMaxFirst,
 	}
-
-	return Output{}, fmt.Errorf("epicNoteGet: note %d not found on epic &%d in group %q", input.NoteID, input.IID, input.FullPath)
+	after := ""
+	workItem, err := queryNotes(ctx, client, queryListWorkItemNotes, vars, read)
+	for ; err == nil; workItem, err = queryNotes(ctx, client, queryListWorkItemNotes, vars, read) {
+		page := workItem.discussions()
+		if note, found := findNote(page.Nodes, targetGID); found {
+			return nodeToOutput(note), nil
+		}
+		if restErr := completeThreads(ctx, client, queryListWorkItemNotes, vars, read, page.Nodes); restErr != nil {
+			return Output{}, restErr
+		}
+		if note, found := findNote(page.Nodes, targetGID); found {
+			return nodeToOutput(note), nil
+		}
+		if !page.PageInfo.HasNextPage {
+			return Output{}, fmt.Errorf("epicNoteGet: note %d not found on epic &%d in group %q", input.NoteID, input.IID, input.FullPath)
+		}
+		if after, err = epicworkitems.NextCursor(read.op, page.PageInfo, after); err != nil {
+			return Output{}, err
+		}
+		vars["after"] = after
+	}
+	return Output{}, err
 }
 
 // Create adds a new note to an epic via the createNote GraphQL mutation.

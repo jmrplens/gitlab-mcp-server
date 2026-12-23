@@ -116,15 +116,23 @@
 // R-REQUIRED, and every other one is a finding until a declaration of
 // graphql_declarations.go answers it (`over_graphql` in the report). A path
 // param and a file's attribute are not judged, and a container is judged by
-// its members, a declaration on the container answering all of them.
+// its members. A declaration on the container answers all of them and says how
+// many they are, so a param GitLab adds to one, or takes from it, fails the
+// gate until somebody has read it.
 //
 // Each declaration says something that is looked up, so it goes stale when it
 // stops being so: `offered-as` names the input field that carries the param,
 // `rest-only` the GraphQL argument that would and that the release's pinned
 // schema lacks, and `not-offered-yet` the argument that does, a gap of this
-// server kept in view. `declared-not-applied` is a param GitLab drops on the
-// route or one that shapes the REST answer alone, and names nothing. One that
-// answers no finding, a param an input offers now included, is stale too.
+// server kept in view. A gap is closed as often under another name as under
+// GitLab's, `features[notes][discussion_locked]` as discussion_locked, which
+// the lookup by name does not find, so a `not-offered-yet` declaration also
+// fails once an input of the route's actions has a field named after the end
+// of the param, a container it sits under or the argument that carries it. A
+// field named some other way is not seen. `declared-not-applied` is a param
+// GitLab drops on the route or one that shapes or pages the REST answer alone,
+// and names nothing. One that answers no finding, a param an input offers now
+// included, is stale too.
 //
 // A param GitLab reads on a route without declaring it is in no record, so
 // this scope cannot see it: R-REQUIRED declares the ones an action sends
