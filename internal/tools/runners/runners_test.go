@@ -519,6 +519,41 @@ func TestListJobs_UserCounts_AreReadPerJob(t *testing.T) {
 	}
 }
 
+// TestListJobs_Pipeline_IsPublishedWholePerJob verifies a runner's jobs
+// publish their pipelines whole, as the job package's handlers do: the five
+// keys client-go's JobPipeline models and, per job in order, the five the
+// capture reads. No two values of the two pipelines agree.
+func TestListJobs_Pipeline_IsPublishedWholePerJob(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+
+			`{"id":100,"pipeline":{"id":50,"iid":5,"project_id":41,"sha":"aa11","ref":"main","status":"success","source":"push",`+
+			`"created_at":"2026-02-01T00:00:00Z","updated_at":"2026-02-02T00:00:00Z","web_url":"https://gitlab.example.com/p/50"}},`+
+			`{"id":101,"pipeline":{"id":60,"iid":6,"project_id":42,"sha":"bb22","ref":"dev","status":"failed","source":"web",`+
+			`"created_at":"2026-02-03T00:00:00Z","updated_at":"2026-02-04T00:00:00Z","web_url":"https://gitlab.example.com/p/60"}}]`)
+	}))
+	want := []jobs.PipelineObject{
+		{
+			ID: 50, IID: 5, ProjectID: 41, SHA: "aa11", Ref: "main", Status: "success", Source: "push",
+			CreatedAt: "2026-02-01T00:00:00Z", UpdatedAt: "2026-02-02T00:00:00Z", WebURL: "https://gitlab.example.com/p/50",
+		},
+		{
+			ID: 60, IID: 6, ProjectID: 42, SHA: "bb22", Ref: "dev", Status: "failed", Source: "web",
+			CreatedAt: "2026-02-03T00:00:00Z", UpdatedAt: "2026-02-04T00:00:00Z", WebURL: "https://gitlab.example.com/p/60",
+		},
+	}
+	out, err := ListJobs(context.Background(), client, ListJobsInput{RunnerID: 10})
+	if err != nil || len(out.Jobs) != len(want) {
+		t.Fatalf("ListJobs() = %+v, %v", out, err)
+	}
+	for i := range want {
+		t.Run(want[i].Ref, func(t *testing.T) {
+			if got := out.Jobs[i].Pipeline; got == nil || *got != want[i] {
+				t.Errorf("job %d pipeline = %+v, want %+v", i, got, want[i])
+			}
+		})
+	}
+}
+
 // TestToJobListOutput_AnAnswerTheReaderCannotHold_IsReported verifies the
 // converter reports a captured answer it cannot pair with the jobs client-go
 // decoded rather than listing them without their measures. It is not

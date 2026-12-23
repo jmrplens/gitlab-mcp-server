@@ -54,9 +54,12 @@ const (
 		"rest of the project to project.get, which the group card names as a next step with the ID of a project it embeds."
 	reasonApprovalRuleGroups = "ee/lib/api/entities/approval_rule.rb exposes an approval rule's groups using " +
 		"::API::Entities::Group, the whole group, and the project rule (ProjectApprovalRule) and the merge request rule " +
-		"(MergeRequestApprovalRule) both extend it. The rule's row of each group keeps what names it (its ID, names, paths, " +
+		"(MergeRequestApprovalRule) both extend it. The rules of the approval state (MergeRequestApprovalStateRule) and of the " +
+		"approval settings (ProjectApprovalSettingRule, MergeRequestApprovalSettingRule) render their groups the same way. " +
+		"The rule's row of each group keeps what names it (its ID, names, paths, " +
 		"visibility, avatar and web URL), which is what says who may approve, and leaves the rest of the group to " +
-		"group.get, which the rule's Markdown names as a next step with the ID of a group the rule embeds."
+		"group.get, which the Markdown of a rule, of a list of rules, of the approval state and of the approval settings " +
+		"each names as a next step with the ID of a group a rule embeds."
 )
 
 // embeddedCompactProperties are the embedded rows the nested comparison

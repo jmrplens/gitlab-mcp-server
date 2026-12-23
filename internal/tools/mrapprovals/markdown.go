@@ -22,14 +22,14 @@ const (
 // [GroupOutput] keeps only what names the group (the audit declares the rest
 // as left to group.get), so the step carries the ID of the first group that
 // has one as the example to pass. Rules whose groups carry no ID get no step.
-func approverGroupHints(rules ...RuleOutput) []string {
-	for _, r := range rules {
-		for _, g := range r.Groups {
-			if g != nil && g.ID > 0 {
-				return []string{toolutil.HintAction(actionGroupGet,
-					"read one of the approver groups in full, passing its ID as group_id (for example "+
-						strconv.FormatInt(g.ID, 10)+")")}
-			}
+// Every formatter of a rule adds it: the approval rules, the approval state
+// and the approval settings each embed the groups in a rule type of their own.
+func approverGroupHints(groups []*GroupOutput) []string {
+	for _, g := range groups {
+		if g != nil && g.ID > 0 {
+			return []string{toolutil.HintAction(actionGroupGet,
+				"read one of the approver groups in full, passing its ID as group_id (for example "+
+					strconv.FormatInt(g.ID, 10)+")")}
 		}
 	}
 	return nil
@@ -122,7 +122,9 @@ func FormatStateMarkdown(s StateOutput) string {
 		return b.String()
 	}
 	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", labelApprovedBy)
+	var groups []*GroupOutput
 	for _, r := range s.Rules {
+		groups = append(groups, r.Groups...)
 		t.Row(
 			strconv.FormatInt(r.ID, 10),
 			toolutil.EscapeMdTableCell(r.Name),
@@ -132,10 +134,10 @@ func FormatStateMarkdown(s StateOutput) string {
 			userList(r.ApprovedBy),
 		)
 	}
-	c.End(
+	c.End(append([]string{
 		toolutil.HintAction(actionMRApprove, hintApproveMR),
 		toolutil.HintAction(actionMRUnapprove, "withdraw an approval"),
-	)
+	}, approverGroupHints(groups)...)...)
 	return b.String()
 }
 
@@ -168,7 +170,9 @@ func FormatRulesMarkdown(out RulesOutput) string {
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "MR Approval Rules", len(out.Rules), out.Pagination)
 	b.WriteString(toolutil.MarkdownTableHeader("ID", "Name", "Type", "Required", "Eligible"))
+	var groups []*GroupOutput
 	for _, r := range out.Rules {
+		groups = append(groups, r.Groups...)
 		b.WriteString(toolutil.MarkdownTableRow(
 			strconv.FormatInt(r.ID, 10),
 			toolutil.EscapeMdTableCell(r.Name),
@@ -181,7 +185,7 @@ func FormatRulesMarkdown(out RulesOutput) string {
 		toolutil.HintAction(actionApprovalRuleCreate, "add a rule"),
 		toolutil.HintAction(actionApprovalRuleUpdate, "change an existing rule"),
 		toolutil.HintAction(actionApprovalRuleDelete, "remove a rule"),
-	}, approverGroupHints(out.Rules...)...)...)
+	}, approverGroupHints(groups)...)...)
 	return b.String()
 }
 
@@ -296,7 +300,7 @@ func FormatRuleMarkdown(r RuleOutput) string {
 		toolutil.HintAction(actionApprovalRuleUpdate, "modify this rule"),
 		toolutil.HintAction(actionApprovalRuleDelete, "remove this rule"),
 		toolutil.HintAction(actionMRMerge, "merge once the rule is satisfied"),
-	}, approverGroupHints(r)...)...)
+	}, approverGroupHints(r.Groups)...)...)
 	return b.String()
 }
 
@@ -314,7 +318,9 @@ func FormatMRSettingsMarkdown(s MRSettingsOutput) string {
 		return b.String()
 	}
 	t := c.Table("Rules", "ID", "Name", "Type", "Required", "Approved", "Code Owner", labelApprovedBy, "Commented By")
+	var groups []*GroupOutput
 	for _, r := range s.Rules {
+		groups = append(groups, r.Groups...)
 		t.Row(
 			strconv.FormatInt(r.ID, 10),
 			toolutil.EscapeMdTableCell(r.Name),
@@ -326,10 +332,10 @@ func FormatMRSettingsMarkdown(s MRSettingsOutput) string {
 			userList(r.CommentedBy),
 		)
 	}
-	c.End(
+	c.End(append([]string{
 		toolutil.HintAction(actionApprovalRuleGet, "read one of these rules in full"),
 		toolutil.HintAction(actionMRApprove, hintApproveMR),
-	)
+	}, approverGroupHints(groups)...)...)
 	return b.String()
 }
 

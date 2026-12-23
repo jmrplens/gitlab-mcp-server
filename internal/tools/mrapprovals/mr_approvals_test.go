@@ -1907,6 +1907,66 @@ func TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
 	})
 }
 
+// TestApprovalStateAndSettingsMarkdown_ApproverGroups_NameGroupGet verifies
+// that the approval state and the approval settings of a merge request, whose
+// rules embed the same compact group rows the approval rules do, close with
+// the same next step: group.get with the first group that carries an ID, found
+// past a rule with no group, a null entry and a group without an ID, and no
+// such step when no group of any rule carries one.
+func TestApprovalStateAndSettingsMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	const (
+		groupHint     = "- Use action 'group.get' to read one of the approver groups in full, passing its ID as group_id (for example 77)\n"
+		settingsHints = "\n---\n💡 **Next steps:**\n" +
+			"- Use action 'merge_request.approval_rule_get' to read one of these rules in full\n" +
+			"- Use action 'merge_request.approve' to approve this merge request\n"
+	)
+	identified := []*GroupOutput{nil, {Name: "noid"}, {ID: 77, FullPath: "acme/leads"}, {ID: 78, FullPath: "acme/qa"}}
+	unidentified := []*GroupOutput{nil, {Name: "noid"}}
+	for _, tc := range []struct {
+		name   string
+		groups []*GroupOutput
+		hint   string
+	}{
+		{name: "a group with an ID", groups: identified, hint: groupHint},
+		{name: "no group with an ID", groups: unidentified, hint: ""},
+	} {
+		t.Run("state/"+tc.name, func(t *testing.T) {
+			got := FormatStateMarkdown(StateOutput{Rules: []StateRuleOutput{
+				{ID: 1, Name: "A", RuleType: "regular"},
+				{ID: 2, Name: "B", RuleType: "regular", Groups: tc.groups},
+			}})
+			want := "## MR Approval State\n\n" +
+				"- **Rules overwritten**: ❌\n" +
+				"- **Rules**: 2\n\n" +
+				"### Rules\n\n" +
+				"| ID | Name | Type | Required | Approved | Approved By |\n" +
+				"| --- | --- | --- | --- | --- | --- |\n" +
+				"| 1 | A | regular | 0 | ❌ |  |\n" +
+				"| 2 | B | regular | 0 | ❌ |  |\n" + stateHints + tc.hint
+			if got != want {
+				t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+			}
+		})
+		t.Run("settings/"+tc.name, func(t *testing.T) {
+			got := FormatMRSettingsMarkdown(MRSettingsOutput{Rules: []SettingRuleOutput{
+				{ID: 1, Name: "A", RuleType: "regular"},
+				{ID: 2, Name: "B", RuleType: "regular", Groups: tc.groups},
+			}})
+			want := "## MR Approval Settings\n\n" +
+				"- **Rules overwritten**: ❌\n" +
+				"- **Rules**: 2\n\n" +
+				"### Rules\n\n" +
+				"| ID | Name | Type | Required | Approved | Code Owner | Approved By | Commented By |\n" +
+				"| --- | --- | --- | --- | --- | --- | --- | --- |\n" +
+				"| 1 | A | regular | 0 | ❌ | ❌ |  |  |\n" +
+				"| 2 | B | regular | 0 | ❌ | ❌ |  |  |\n" + settingsHints + tc.hint
+			if got != want {
+				t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+			}
+		})
+	}
+}
+
 // TestFormatRuleMarkdown_Minimal verifies that a rule GitLab sent nothing
 // optional for shows no label with nothing after it.
 func TestFormatRuleMarkdown_Minimal(t *testing.T) {
