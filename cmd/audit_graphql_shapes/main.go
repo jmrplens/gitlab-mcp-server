@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/vektah/gqlparser/v2/ast"
@@ -57,6 +58,10 @@ type auditRun struct {
 	// fixture run is not asked to explain the real tree's decisions, and
 	// reports every one of them stale for not matching a synthetic one.
 	declarations []sentDeclaration
+	// undecided names the packages whose unanswered sent findings are only
+	// reported; one anywhere else fails the run. Nil fails none, which is what
+	// a fixture run is given (see [unansweredSent]).
+	undecided []string
 	// sdk selects the client-go half of the audit (see [runSDK]), which is
 	// held to sdkDeclarations, carried here for the same reason.
 	sdk             bool
@@ -98,6 +103,7 @@ func runMain(args []string, out, errOut io.Writer) int {
 		schemaPath:      *schemaPath,
 		reportPath:      *reportPath,
 		declarations:    declaredSent,
+		undecided:       undecidedSent,
 		sdk:             *sdk,
 		sdkDeclarations: declaredSDK,
 	}
@@ -160,7 +166,7 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 	}
 	problems = append(problems, unpaired...)
 
-	stale, err := reportSent(cfg, out, sentRun{
+	stale, unanswered, err := reportSent(cfg, out, sentRun{
 		provenance: provenance,
 		pkgs:       loaded.pkgs,
 		pairings:   pairings,
@@ -179,44 +185,46 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 		findings:   findings,
 		problems:   problems,
 		stale:      stale,
+		unanswered: unanswered,
 	})
 }
 
 // auditResult is everything one run produced, gathered so the renderer takes
 // the run rather than a row of positional arguments: the provenance line every
 // summary ends with, the pairings that were judged, the findings filed under
-// them, the problems that belong to no pairing, and the declarations that no
-// longer answer anything.
+// them, the problems that belong to no pairing, the declarations that no
+// longer answer anything, and the offered fields nothing answers.
 type auditResult struct {
 	provenance string
 	pairings   []pairing
 	findings   []finding
 	problems   []problem
 	stale      []string
+	unanswered []string
 }
 
 // reportSent classifies what the schema offers and nobody selects, writes the
-// report where -report names, and returns the stale declarations as the
-// problems they are.
+// report where -report names, and returns what of it fails the run: the
+// declarations that answer nothing, and the fields nothing answers in a
+// package that has decided about its own (see [undecidedSent]).
 //
-// The findings themselves are not problems and never fail the run: a field
-// GitLab offers that this server does not surface is a candidate for the
-// surface rather than a defect in it, and the tier and deprecation oracles
-// this dimension lacks mean a portion of them are not gaps at all. A
-// declaration that answers nothing is a different statement, and is held to
-// the same bar every declaration table here is held to.
-func reportSent(cfg auditRun, out io.Writer, run sentRun) ([]string, error) {
+// A field GitLab offers that this server does not surface is a candidate for
+// the surface rather than a defect in it, and the tier and deprecation oracles
+// this dimension lacks mean a portion of them are not gaps at all. So what a
+// package owes is a decision, which a declaration records, and not the field.
+func reportSent(cfg auditRun, out io.Writer, run sentRun) (stale, unanswered []string, err error) {
 	found := dedupeSent(run.offered, collectPublished(run.pkgs), run.selected, absolute(cfg.dir))
 	classified, unused := classifySent(cfg.declarations, found)
 	written := newSentReport(run.provenance, len(run.pairings), run.coverage, uncovered(cfg.dir, run.pairings), classified, unused)
 
 	if cfg.reportPath != "" {
-		if err := writeSentReport(cfg.reportPath, written); err != nil {
-			return nil, err
+		if writeErr := writeSentReport(cfg.reportPath, written); writeErr != nil {
+			return nil, nil, writeErr
 		}
 		fmt.Fprint(out, sentLine(cfg.reportPath, written.Summary, written.Check.Uncovered))
 	}
-	return staleSentDeclarations(unused), nil
+	unanswered, spent := unansweredSent(cfg.undecided, classified)
+	return append(staleSentDeclarations(unused), spent...), unanswered, nil
 }
 
 // sentRun is what one walk produced for the sent dimension, gathered so the
@@ -343,7 +351,7 @@ func report(cfg auditRun, out, errOut io.Writer, result auditResult) int {
 	for _, trouble := range result.problems {
 		fmt.Fprintf(errOut, "%s (%s): %s\n", trouble.Package, relative(trouble.Position, root), trouble.Message)
 	}
-	for _, message := range result.stale {
+	for _, message := range slices.Concat(result.stale, result.unanswered) {
 		fmt.Fprintf(errOut, "sent_declarations.go: %s\n", message)
 	}
 
@@ -351,9 +359,9 @@ func report(cfg auditRun, out, errOut io.Writer, result auditResult) int {
 		fmt.Fprintf(errOut, "\n%s found no send to judge under %s\n", prefix, strings.Join(cfg.patterns, " "))
 		return 1
 	}
-	if disagreements > 0 || len(result.problems) > 0 || len(result.stale) > 0 {
-		fmt.Fprintf(errOut, "\n%s %d disagreement(s) in %d pairing(s), %d unpaired or unreadable, %d stale declaration(s)%s (%s)\n",
-			prefix, disagreements, len(result.pairings), len(result.problems), len(result.stale), unjudged.clause(), result.provenance)
+	if disagreements > 0 || len(result.problems) > 0 || len(result.stale) > 0 || len(result.unanswered) > 0 {
+		fmt.Fprintf(errOut, "\n%s %d disagreement(s) in %d pairing(s), %d unpaired or unreadable, %d stale declaration(s)%s%s (%s)\n",
+			prefix, disagreements, len(result.pairings), len(result.problems), len(result.stale), unansweredClause(result.unanswered), unjudged.clause(), result.provenance)
 		return 1
 	}
 	fmt.Fprintf(out, "%s %d pairing(s) agree with their documents, %d selection(s) nothing reads%s (%s)\n",
