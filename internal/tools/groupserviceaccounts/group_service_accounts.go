@@ -117,7 +117,7 @@ func toPATOutput(pat *gl.PersonalAccessToken, extra toolutil.TokenExtra) PATOutp
 		Granular:       extra.Granular,
 		GranularScopes: toolutil.NewTokenGranularScopes(pat.GranularScopes),
 		UserID:         pat.UserID,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    pat.LastUsedIPs,
 		Active:         pat.Active,
 		Token:          pat.Token,
 	}

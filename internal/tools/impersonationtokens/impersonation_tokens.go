@@ -26,13 +26,13 @@ const errUserIDPositive = "user_id must be a positive integer"
 const grantNeedsGitLab196Hint = "the administrator route takes granular_scopes from GitLab 19.6 on; an older instance requires classic scopes there, so send scopes instead, or create the fine-grained token on GitLab 19.6 or later"
 
 // Output represents an impersonation token: what [gl.ImpersonationToken]
-// decodes, its description and granular_scopes (set on a granular token the
-// endpoint asked them for) included, plus what
-// lib/api/entities/impersonation_token.rb sends and the SDK struct does not
-// carry, read from the captured response (ADR-0021). The user_id comes from
-// the personal access token entity it inherits, which the SDK models on
-// PersonalAccessToken alone; impersonation and granular are on every
-// impersonation token, and last_used_ips while the instance exposes them.
+// decodes, its description, its granular_scopes (set on a granular token the
+// endpoint asked them for) and its last_used_ips (sent while the instance
+// exposes them) included, plus what lib/api/entities/impersonation_token.rb
+// sends and the SDK struct does not carry, read from the captured response
+// (ADR-0021). The user_id comes from the personal access token entity it
+// inherits, which the SDK models on PersonalAccessToken alone; impersonation
+// and granular are on every impersonation token.
 type Output struct {
 	toolutil.HintableOutput
 	ID             int64                               `json:"id"`
@@ -139,7 +139,7 @@ func toOutput(t *gl.ImpersonationToken, extra toolutil.ImpersonationTokenExtra) 
 		Description:    t.Description,
 		UserID:         extra.UserID,
 		Impersonation:  extra.Impersonation,
-		LastUsedIPs:    extra.LastUsedIPs,
+		LastUsedIPs:    t.LastUsedIPs,
 	}
 	if t.CreatedAt != nil {
 		o.CreatedAt = t.CreatedAt.Format(time.RFC3339)

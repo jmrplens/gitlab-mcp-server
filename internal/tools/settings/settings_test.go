@@ -879,9 +879,9 @@ func TestFormatGetMarkdown_EveryCuratedKey_RendersUnderTheCategoryThatOwnsIt(t *
 // word, so the patch used to be sent with that key missing, GitLab answered 200
 // for the keys that survived, and the tool rendered a settings card: nothing in
 // the exchange said the change had not been made, and the model reported the
-// instance reconfigured. Measured against the pinned live record (19.6.1), the
-// PUT route declares 762 top-level params and the options struct of client-go
-// v3.70.0 models 520 of them, sixty-nine of which v3.68.0 added.
+// instance reconfigured. Measured against the pinned live record (19.7.0), the
+// PUT route declares 827 top-level params and the options struct of client-go
+// v3.71.0 models 523 of them.
 func TestUpdate_KeyTheClientDoesNotModel_RefusedBeforeAnythingIsSent(t *testing.T) {
 	var asked atomic.Bool
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
