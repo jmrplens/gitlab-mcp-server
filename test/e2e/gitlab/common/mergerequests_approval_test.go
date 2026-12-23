@@ -100,11 +100,14 @@ func TestMergeRequestApproval_Lifecycle_ApproveUnapproveMerge(t *testing.T) {
 		// What the fixture guarantees is that one approval now stands;
 		// whether the request counts as approved is GitLab's reading of a
 		// request that requires none, which is logged rather than asserted.
-		// The draft written just before goes out with the approval.
+		// The draft written just before goes out with the approval, which
+		// GitLab older than 18.6 ignores being asked.
 		text := "reviewed from the " + string(surface) + " surface"
 		draft := harness.Do[mrdraftnotes.Output](s, actionMRReviewDraftNoteCreate, withParams(params, map[string]any{"note": text}))
 		approved := harness.Do[mergerequests.ApproveOutput](s, actionMergeRequestApprove, withParams(params, map[string]any{"publish_review": true}))
-		assertDraftPublished(e, s, params, draft.ID, text)
+		if e.GitLabAtLeast(18, 6) {
+			assertDraftPublished(e, s, params, draft.ID, text)
+		}
 		if approved.ApprovedBy == 0 {
 			e.T.Errorf("approve answered %+v, want the request approved by one user", approved)
 		}

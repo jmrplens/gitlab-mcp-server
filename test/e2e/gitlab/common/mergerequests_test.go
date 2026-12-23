@@ -24,16 +24,23 @@ import (
 
 // TestMergeRequest_Create_FromABranchWithACommit creates a branch on every
 // surface in a shared project, commits a file on it and opens a merge
-// request from it, reading each object back off the answer that made it.
+// request from it, reading each object back off the answer that made it. The
+// label the create leaves off exists before it, since GitLab looks it up
+// before it creates the names of labels and leaves on one it did not find.
 //
 // Replaces: TestMeta_MergeTrains, TestMeta_ExternalStatusChecks, TestIndividual_MRDependenciesList
 func TestMergeRequest_Create_FromABranchWithACommit(t *testing.T) {
 	e := harness.New(t)
 
-	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
-		return fixture.NewProject(e, fixture.WithNamePrefix("mrcreate"))
-	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
-		s := e.On(surface)
+	type createFixture struct {
+		project fixture.Project
+		dropped fixture.Label
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) createFixture {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("mrcreate"))
+		return createFixture{project: project, dropped: fixture.NewLabel(e, project, "dropped")}
+	}, func(e *harness.Env, surface harness.Surface, f createFixture) {
+		s, project := e.On(surface), f.project
 		params := map[string]any{"project_id": project.IDParam()}
 		branch := "feature/" + e.Name("mr")
 
@@ -59,7 +66,7 @@ func TestMergeRequest_Create_FromABranchWithACommit(t *testing.T) {
 
 		opened := harness.Do[mergerequests.Output](s, actionMergeRequestCreate, withParams(params, map[string]any{
 			"source_branch": branch, "target_branch": project.DefaultBranch, "title": e.Name("mr"),
-			"labels": []string{"kept", "dropped"}, "add_labels": []string{"added"}, "remove_labels": []string{"dropped"},
+			"labels": []string{"kept", f.dropped.Name}, "add_labels": []string{"added"}, "remove_labels": []string{f.dropped.Name},
 		}))
 		slices.Sort(opened.Labels)
 		if !slices.Equal(opened.Labels, []string{"added", "kept"}) {

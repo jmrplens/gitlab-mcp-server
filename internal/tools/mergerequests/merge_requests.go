@@ -63,10 +63,12 @@ type CreateInput struct {
 	ReviewerIDs []int64  `json:"reviewer_ids,omitempty" jsonschema:"User IDs to add as reviewers"`
 	Labels      []string `json:"labels,omitempty" jsonschema:"Label names to apply"`
 	// Issuable::Callbacks::Labels adds AddLabels to Labels and then takes
-	// RemoveLabels off. A quick action of the description hands it the same
-	// two changes by ID, and it reads no title where it has an ID.
+	// RemoveLabels off, which it looks up after it creates the names of
+	// AddLabels and before those of Labels. A quick action of the description
+	// hands it the same two changes by ID, and it reads no title where it has
+	// an ID.
 	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels, or alone. GitLab ignores it when a /label quick action of the description adds a label"`
-	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new merge request, whether labels, add_labels or a /label quick action of the description brings them. GitLab ignores it when an /unlabel quick action of the description names a label"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new merge request, whether labels, add_labels or a /label quick action of the description brings them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on. GitLab ignores remove_labels when an /unlabel quick action of the description names a label"`
 	MilestoneID  int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate with the merge request. Mutually exclusive with milestone"`
 	Milestone    string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the merge request without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
 
@@ -541,7 +543,7 @@ type ApproveInput struct {
 	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID            int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
 	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
-	PublishReview    *bool                `json:"publish_review,omitempty" jsonschema:"Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone"`
+	PublishReview    *bool                `json:"publish_review,omitempty" jsonschema:"Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone. GitLab reads it from 18.6: an older one ignores it, so it approves and leaves the drafts unpublished"`
 	ApprovalPassword string               `json:"approval_password,omitempty" tier:"premium" secret:"true" jsonschema:"The caller's own GitLab password. Pass it only when the project requires approvers to authenticate again and the user supplied it for this approval. It never works where the group or instance forces SAML sign-in. Treat as secret: do not log or store it, and redact it in telemetry/errors"`
 }
 
@@ -2018,7 +2020,7 @@ func Reviewers(ctx context.Context, client *gitlabclient.Client, input Participa
 type CreatePipelineInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
-	Async     *bool                `json:"async,omitempty"       jsonschema:"Create the pipeline in the background. The answer is then creation_queued with no pipeline in it, and the creation can still fail: read merge_request.pipelines to find the pipeline"`
+	Async     *bool                `json:"async,omitempty"       jsonschema:"Create the pipeline in the background. The answer is then creation_queued with every pipeline field empty (id 0), and the creation can still fail: read merge_request.pipelines to find the pipeline"`
 }
 
 // CreatePipelineOutput is the pipeline a merge request create_pipeline
