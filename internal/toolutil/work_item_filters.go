@@ -29,7 +29,7 @@ type WorkItemFilterInputs struct {
 	NotMyReactionEmoji     string                      `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude items the authenticated user reacted to with this emoji, e.g. thumbsup"`
 	NotWeight              string                      `json:"not_weight,omitempty" tier:"premium" jsonschema:"Exclude items with this weight, quoted as a string, e.g. 3"`
 	NotHealthStatusFilter  []string                    `json:"not_health_status_filter,omitempty" tier:"ultimate" jsonschema:"Exclude items with any of these health statuses: onTrack, needsAttention or atRisk. An item with no health status is kept"`
-	NotCustomField         []WorkItemCustomFieldFilter `json:"not_custom_field,omitempty" tier:"premium" jsonschema:"Exclude items by the options selected in a custom field. Needs GitLab 18.4 or later"`
+	NotCustomField         []WorkItemCustomFieldFilter `json:"not_custom_field,omitempty" tier:"premium" jsonschema:"Exclude items by the options selected in a custom field. When one of the selected_option_values is not an option of the field, GitLab drops the whole exclusion and returns the list unfiltered by it, with no error. Needs GitLab 18.4 or later"`
 	OrAssigneeUsernames    []string                    `json:"or_assignee_usernames,omitempty" jsonschema:"Items assigned to at least one of these usernames, where assignee_usernames asks for all of them"`
 	OrAuthorUsernames      []string                    `json:"or_author_usernames,omitempty" jsonschema:"Items created by any of these usernames"`
 	OrLabelNames           []string                    `json:"or_label_names,omitempty" jsonschema:"Items with at least one of these labels, where label_name asks for all of them"`

@@ -290,6 +290,8 @@ type ListInput struct {
 	NotParentIDs               []string `json:"not_parent_ids,omitempty" tier:"ultimate" jsonschema:"Exclude epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form. Needs GitLab 18.3 or later"`
 	ParentWildcardID           string   `json:"parent_wildcard_id,omitempty" tier:"ultimate" jsonschema:"Filter by whether an epic has a parent epic: ANY or NONE. Refused beside parent_ids. Needs GitLab 18.5 or later"`
 	IncludeDescendantWorkItems *bool    `json:"include_descendant_work_items,omitempty" tier:"ultimate" jsonschema:"With parent_ids, match the epics at every level below each parent instead of its direct children only. Needs GitLab 18.3 or later"`
+	Status                     string   `json:"status,omitempty" tier:"premium" jsonschema:"Filter by one of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. Needs GitLab 19.7 or later, since an older one gives epics no status"`
+	StatusName                 string   `json:"status_name,omitempty" tier:"premium" jsonschema:"Filter by a status by the name it has in the namespace, a custom one included. Refused beside status. Needs GitLab 19.7 or later, since an older one gives epics no status"`
 	toolutil.WorkItemFilterInputs
 	toolutil.GraphQLCursorPaginationInput
 	toolutil.PaginationInput
@@ -404,6 +406,12 @@ func namesWorkItemsAttribute(in ListInput) string {
 	}
 	if in.Subscribed != "" {
 		return "subscribed"
+	}
+	if in.Status != "" {
+		return "status"
+	}
+	if in.StatusName != "" {
+		return "status_name"
 	}
 	// The REST endpoint excludes labels and one author too, so neither moves
 	// a listing off it.
@@ -571,6 +579,8 @@ type CreateInput struct {
 	LinkedItems  *CreateLinkedItems `json:"linked_items,omitempty" tier:"ultimate" jsonschema:"Epics to link to the new one, all with the same link type"`
 	Weight       *int64             `json:"weight,omitempty" tier:"premium" jsonschema:"Weight of the epic"`
 	HealthStatus string             `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk)"`
+	Status       string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
+	StatusName   string             `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -580,16 +590,12 @@ type CreateInput struct {
 
 // UpdateInput defines parameters for updating an existing epic.
 //
-// There is no status here. An Epic work item carries no STATUS widget, so the
-// mutation refuses the field: the widget list gitlab.com answered on
-// 2026-09-07 for
-// namespace(fullPath: "gitlab-org") { workItemTypes { nodes { name widgetDefinitions { type } } } }
-// gives Epic AI_SESSION, ASSIGNEES, AWARD_EMOJI, COLOR, CURRENT_USER_TODOS,
-// CUSTOM_FIELDS, DESCRIPTION, HEALTH_STATUS, HIERARCHY, LABELS, LINKED_ITEMS,
-// MILESTONE, NOTES, NOTIFICATIONS, PARTICIPANTS, START_AND_DUE_DATE,
-// TIME_TRACKING, VERIFICATION_STATUS and WEIGHT, and neither STATUS nor
-// ITERATION nor CRM_CONTACTS. Issue and Task carry all three, which is where
-// the field was copied from.
+// An Epic work item carries neither the ITERATION nor the CRM_CONTACTS widget,
+// so the mutation refuses both and this action takes neither. GitLab 19.7
+// lists the widgets of the type in
+// ee/app/models/work_items/types_framework/system_defined/definitions/epic.rb.
+// STATUS is among them: epics got it in 19.5 behind a flag that 19.7 turns on
+// everywhere (work_item_status_for_epics).
 type UpdateInput struct {
 	FullPath    string  `json:"full_path" jsonschema:"Full path of the group (e.g. my-group),required"`
 	IID         int64   `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
@@ -613,6 +619,8 @@ type UpdateInput struct {
 	// ClearHealthStatus removes the health status, which "" cannot: the
 	// served enum takes non-empty strings only (issue 1508).
 	ClearHealthStatus bool   `json:"clear_health_status,omitempty" tier:"ultimate" jsonschema:"Set true to remove the health status. Refused beside health_status"`
+	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab leaves the epic's status as it was with no error. Needs GitLab 19.7 or later"`
+	StatusName        string `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
 	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version group.epic_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -632,11 +640,10 @@ type DeleteInput struct {
 // policy it carries the union of what each source exposes; fields absent on a
 // given source stay at their zero value.
 //
-// There is no status and no iteration_id. Both were always null: an Epic work
-// item carries neither the STATUS nor the ITERATION widget, per the widget list
-// gitlab.com answered on 2026-09-07 for
-// namespace(fullPath: "gitlab-org") { workItemTypes { nodes { name widgetDefinitions { type } } } },
-// and neither is a field of the REST epic. There is no user_notes_count and no
+// There is no iteration_id. It was always null: an Epic work item does not
+// carry the ITERATION widget (see [UpdateInput]), and it is not a field of the
+// REST epic. status is no field of the REST epic either, so only the Work
+// Items reads fill it. There is no user_notes_count and no
 // url either: gl.Epic declares both, and GitLab's OpenAPI record, its
 // doc/api/epics.md example bodies and a live gitlab.com response agree that no
 // epic endpoint sends either one.
@@ -680,6 +687,7 @@ type Output struct {
 	DueDateFromInheritedSource   string `json:"due_date_from_inherited_source,omitempty"`
 	EndDate                      string `json:"end_date,omitempty"`
 
+	Status       string                     `json:"status,omitempty" tier:"premium" jsonschema:"Name of the epic's status, a custom one included. Sent only by the Work Items reads, as lock_version is, and from GitLab 19.7"`
 	HealthStatus string                     `json:"health_status,omitempty" tier:"ultimate"`
 	Weight       *int64                     `json:"weight,omitempty" tier:"premium"`
 	MilestoneID  *int64                     `json:"milestone_id,omitempty"`
@@ -819,6 +827,9 @@ func toOutput(wi *gl.WorkItem) Output {
 	}
 	if wi.HealthStatus != nil {
 		out.HealthStatus = *wi.HealthStatus
+	}
+	if wi.Status != nil {
+		out.Status = *wi.Status
 	}
 	if wi.Parent != nil {
 		out.ParentIID = wi.Parent.IID
@@ -1154,13 +1165,11 @@ func buildWorkItemsListOptions(input ListInput, cursor toolutil.GraphQLCursor) (
 		// As of client-go v2.49.0, ListWorkItems returns only CE fields by
 		// default; EE fields are omitted unless requested via ReturnedFields.
 		// Epics are Premium/Ultimate and the output maps EE fields (weight,
-		// color, health_status), so opt into them explicitly or they silently
-		// come back empty. status and iteration are deliberately not asked
-		// for: an Epic carries neither widget, per the widget list gitlab.com
-		// answered on 2026-09-07 for namespace(fullPath: "gitlab-org")
-		// { workItemTypes { nodes { name widgetDefinitions { type } } } }.
+		// color, health_status, status), so opt into them explicitly or they
+		// silently come back empty. iteration is deliberately not asked for:
+		// an Epic does not carry that widget, see [UpdateInput].
 		ReturnedFields: append(append([]string(nil), gl.WorkItemDefaultListFields()...),
-			"color", "healthStatus", "weight"),
+			"color", "healthStatus", "status", "weight"),
 	}
 	applyWorkItemsCursor(opts, cursor)
 	applyWorkItemsTextFilters(opts, input)
@@ -1176,6 +1185,9 @@ func buildWorkItemsListOptions(input ListInput, cursor toolutil.GraphQLCursor) (
 // client-go's ListWorkItemsOptions has no field for, nil when the caller gave
 // none of them.
 func workItemsFilterOption(input ListInput) (gl.RequestOptionFunc, error) {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
+		return nil, err
+	}
 	filters, err := input.Params(map[string]string{
 		"closed_after": input.ClosedAfter, "closed_before": input.ClosedBefore,
 		"created_after": input.CreatedAfter, "created_before": input.CreatedBefore,
@@ -1185,6 +1197,8 @@ func workItemsFilterOption(input ListInput) (gl.RequestOptionFunc, error) {
 	if err != nil {
 		return nil, err
 	}
+	filters["status[id]"] = toolutil.WorkItemStatusGID(input.Status)
+	filters["status[name]"] = input.StatusName
 	parents := toolutil.WorkItemParentFilters{
 		ParentIDs:                  input.ParentIDs,
 		NotParentIDs:               input.NotParentIDs,
@@ -1371,7 +1385,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if askErr := toolutil.ConfirmQuickActions(ctx, "epicCreate", input.Description); askErr != nil {
 		return Output{}, askErr
 	}
-	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeEpic, opts, gl.WithContext(ctx))
+	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeEpic, opts, gl.WithContext(ctx),
+		toolutil.WorkItemStatusNameOption(input.StatusName))
 	if err != nil {
 		// A creation GitLab ran and answered without the epic, null with no
 		// error or nulled by its non-null type, which client-go reports as an
@@ -1387,9 +1402,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 }
 
 // buildCreateOptions maps a CreateInput onto the Work Items create options,
-// refusing a date or a creation time it cannot read.
+// refusing a date or a creation time it cannot read and a status named twice.
 func buildCreateOptions(input CreateInput) (*gl.CreateWorkItemOptions, error) {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
+		return nil, err
+	}
 	opts := &gl.CreateWorkItemOptions{Title: input.Title}
+	if input.Status != "" {
+		opts.Status = new(toolutil.WorkItemStatusGID(input.Status))
+	}
 	if err := parseCreateDates(input, opts); err != nil {
 		return nil, err
 	}
@@ -1468,7 +1489,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if askErr := confirmUpdateRemovals(ctx, client, input); askErr != nil {
 		return Output{}, askErr
 	}
-	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals)
+	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
+		toolutil.WorkItemStatusNameOption(input.StatusName))
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("epicUpdate", resp, err,
@@ -1484,14 +1506,21 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 // buildUpdateOptions maps an UpdateInput onto the Work Items update options
 // and the request option that sends the removals the input asks for, nil when
-// it asks for none, refusing a date it cannot read and a negative reference.
+// it asks for none, refusing a date it cannot read, a negative reference and a
+// status named twice.
 //
 // The parent, milestone, dates and health status follow the clearing
 // convention of [toolutil.WorkItemWidgetInputs]: 0 removes a reference, ""
 // removes a date and clear_health_status the health status, which client-go
 // cannot send by itself. An empty description is sent as one.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
+		return nil, nil, err
+	}
 	opts := &gl.UpdateWorkItemOptions{LockVersion: input.LockVersion}
+	if input.Status != "" {
+		opts.Status = new(toolutil.WorkItemStatusGID(input.Status))
+	}
 	if input.Title != "" {
 		opts.Title = &input.Title
 	}

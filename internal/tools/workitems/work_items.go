@@ -83,33 +83,6 @@ type WorkItemItem struct {
 	ClosedAt     string                         `json:"closed_at,omitempty"`
 }
 
-// mapStatusToID maps a human-readable status string to the GitLab WorkItemStatusID GID.
-func mapStatusToID(s string) gl.WorkItemStatusID {
-	switch s {
-	case "TODO":
-		return gl.WorkItemStatusToDo
-	case "IN_PROGRESS":
-		return gl.WorkItemStatusInProgress
-	case "DONE":
-		return gl.WorkItemStatusDone
-	case "WONT_DO":
-		return gl.WorkItemStatusWontDo
-	case "DUPLICATE":
-		return gl.WorkItemStatusDuplicate
-	default:
-		return gl.WorkItemStatusID(s)
-	}
-}
-
-// checkStatusInputs refuses a status sent both by its ID and by its name,
-// which GitLab's status widget takes one of.
-func checkStatusInputs(status, name string) error {
-	if status != "" && name != "" {
-		return errors.New("status and status_name cannot be sent together: send status for one of the five default statuses, or status_name for any status of the namespace by its name")
-	}
-	return nil
-}
-
 // workItemToItem maps work item to item between API and evaluator models.
 func workItemToItem(wi *gl.WorkItem) WorkItemItem {
 	item := WorkItemItem{
@@ -645,7 +618,7 @@ func pagination(resp *gl.Response) toolutil.GraphQLPaginationOutput {
 // that owns it, global ID wrapping included, so every field here is a plain
 // numeric ID or a plain string.
 func buildCreateOptions(input CreateInput) (*gl.CreateWorkItemOptions, error) {
-	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
 		return nil, err
 	}
 	opts := &gl.CreateWorkItemOptions{
@@ -681,7 +654,7 @@ func applyCreateCore(opts *gl.CreateWorkItemOptions, input CreateInput) {
 		opts.Confidential = input.Confidential
 	}
 	if input.Status != "" {
-		status := mapStatusToID(input.Status)
+		status := toolutil.WorkItemStatusGID(input.Status)
 		opts.Status = &status
 	}
 	// The three id lists are handed over as the caller gave them, for the
@@ -812,7 +785,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // since the description widget takes "" and client-go sends whatever pointer
 // it is handed.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
-	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
 		return nil, nil, err
 	}
 	opts := &gl.UpdateWorkItemOptions{Description: input.Description, LockVersion: input.LockVersion}
@@ -857,7 +830,7 @@ func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.Reques
 		opts.Color = &input.Color
 	}
 	if input.Status != "" {
-		status := mapStatusToID(input.Status)
+		status := toolutil.WorkItemStatusGID(input.Status)
 		opts.Status = &status
 	}
 	return opts, removals, nil

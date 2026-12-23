@@ -1423,6 +1423,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.epic_update.add_label_ids":                          clearNotStored(reasonLabelOperation),
 	"group.epic_update.color":                                  clearRequired(reasonWorkItemColor),
 	"group.epic_update.remove_label_ids":                       clearNotStored(reasonLabelOperation),
+	"group.epic_update.status_name":                            clearRequired("an epic always has a status, so there is none to clear it to"),
 	"group.epic_update.title":                                  clearRequired("an epic has a title"),
 	"group.group_board_update.name":                            clearRequired("a board has a name"),
 	"group.group_label_update.color":                           clearRequired("a label has a color"),

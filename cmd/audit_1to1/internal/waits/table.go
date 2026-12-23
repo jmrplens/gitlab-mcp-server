@@ -210,7 +210,7 @@ var upstreamWaits = []Entry{
 			LacksKey{Type: "CreateWorkItemOptions", Key: "StatusName"},
 			LacksKey{Type: "UpdateWorkItemOptions", Key: "StatusName"},
 		},
-		Reason: "the work item options carry a status by its ID alone, where GitLab's status widget also takes the name a status has in the namespace; issue.work_item_create and issue.work_item_update write statusWidget.name into the mutation input through a request option",
+		Reason: "the work item options carry a status by its ID alone, where GitLab's status widget also takes the name a status has in the namespace; issue.work_item_create, issue.work_item_update, group.epic_create and group.epic_update write statusWidget.name into the mutation input through a request option",
 	},
 	{
 		Category:   CategoryUpstream,

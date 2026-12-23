@@ -81,7 +81,7 @@ func checkNotIterationWildcard(wildcard string) error {
 // field for, nil when the caller gave none of them.
 func filterOption(input ListInput) (gl.RequestOptionFunc, error) {
 	if err := errors.Join(
-		checkStatusInputs(input.Status, input.StatusName),
+		toolutil.CheckWorkItemStatus(input.Status, input.StatusName),
 		toolutil.RefuseTogether("types", len(input.Types) > 0, "work_item_type_ids", len(input.WorkItemTypeIDs) > 0),
 		toolutil.RefuseTogether("not_types", len(input.NotTypes) > 0, "not_work_item_type_ids", len(input.NotWorkItemTypeIDs) > 0),
 		toolutil.RefuseTogether("not_iteration_id", len(input.NotIterationID) > 0, "not_iteration_wildcard_id", input.NotIterationWildcard != ""),
@@ -97,7 +97,7 @@ func filterOption(input ListInput) (gl.RequestOptionFunc, error) {
 		"not[releaseTag]":          input.NotReleaseTag,
 		"not[iterationId]":         input.NotIterationID,
 		"not[iterationWildcardId]": input.NotIterationWildcard,
-		"status[id]":               mapStatusToID(input.Status),
+		"status[id]":               toolutil.WorkItemStatusGID(input.Status),
 		"status[name]":             input.StatusName,
 		"verificationStatusWidget[verificationStatus]": input.VerificationStatus,
 		"includeArchived":       input.IncludeArchived,
@@ -137,7 +137,7 @@ func filterOverrides() []toolutil.InputSchemaOverride {
 		toolutil.SchemaEnumOverride("parent_wildcard_id", "ANY", "NONE"),
 		toolutil.SchemaItemsOverride("not_types", map[string]any{"enum": issueTypeValues}),
 		toolutil.SchemaEnumOverride("not_iteration_wildcard_id", iterationCurrent),
-		toolutil.SchemaEnumOverride("status", "TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"),
+		toolutil.WorkItemStatusOverride(),
 		toolutil.SchemaEnumOverride("verification_status", "FAILED", "MISSING", "PASSED"),
 		toolutil.SchemaPropertyOverride("progress.greater_than_or_equal_to", bounds),
 		toolutil.SchemaPropertyOverride("progress.less_than_or_equal_to", bounds),

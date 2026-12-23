@@ -329,6 +329,9 @@ func TestActionSpecs_PublishedVocabularies(t *testing.T) {
 		{"weight wildcard", "gitlab_epic_list", "weight_wildcard_id", "enum", []any{"ANY", "NONE"}},
 		{"subscription status", "gitlab_epic_list", "subscribed", "enum", []any{"EXPLICITLY_SUBSCRIBED", "EXPLICITLY_UNSUBSCRIBED"}},
 		{"health status filter", "gitlab_epic_list", "health_status_filter", "enum", []any{"ANY", "NONE", "atRisk", "needsAttention", "onTrack"}},
+		{"status filter", "gitlab_epic_list", "status", "enum", []any{"TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"}},
+		{"status of a new epic", "gitlab_epic_create", "status", "enum", []any{"TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"}},
+		{"status an update sets", "gitlab_epic_update", "status", "enum", []any{"TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"}},
 		{"searchable fields on the array items", "gitlab_epic_list", "in.", "enum", []any{"TITLE", "DESCRIPTION"}},
 		{"link type nested in linked_items", "gitlab_epic_create", "linked_items.link_type", "enum", []any{"BLOCKED_BY", "BLOCKS", "RELATED"}},
 	}

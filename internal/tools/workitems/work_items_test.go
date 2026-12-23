@@ -1531,7 +1531,7 @@ func TestCreate_AllOptions(t *testing.T) {
 
 // TestCreate_WithStatus verifies that Create maps a documented status string
 // (e.g. "IN_PROGRESS") to the corresponding GitLab work item status GID via
-// mapStatusToID and forwards it in the CreateWorkItem request. No other
+// toolutil.WorkItemStatusGID and forwards it in the CreateWorkItem request. No other
 // Create test sets input.Status, so a regression that dropped or
 // mis-mapped the status would go unnoticed and silently create work items
 // with the wrong initial status.
@@ -2191,29 +2191,6 @@ func TestUpdate_StatusNotSet(t *testing.T) {
 	}
 	if out.WorkItem.Title != "No status" {
 		t.Errorf("Title = %q", out.WorkItem.Title)
-	}
-}
-
-// TestMapStatusToID verifies all known status strings and a fallback.
-func TestMapStatusToID(t *testing.T) {
-	tests := []struct {
-		input string
-		want  gl.WorkItemStatusID
-	}{
-		{"TODO", gl.WorkItemStatusToDo},
-		{"IN_PROGRESS", gl.WorkItemStatusInProgress},
-		{"DONE", gl.WorkItemStatusDone},
-		{"WONT_DO", gl.WorkItemStatusWontDo},
-		{"DUPLICATE", gl.WorkItemStatusDuplicate},
-		{"custom-gid", gl.WorkItemStatusID("custom-gid")},
-	}
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got := mapStatusToID(tt.input)
-			if got != tt.want {
-				t.Errorf("mapStatusToID(%q) = %q, want %q", tt.input, got, tt.want)
-			}
-		})
 	}
 }
 

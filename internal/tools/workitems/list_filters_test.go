@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -36,7 +38,7 @@ func TestList_UnmodeledFilters_ReachTheWire(t *testing.T) {
 		{"not_release_tag", FilterInputs{NotReleaseTag: []string{"v1"}}, "not", not("releaseTag", []any{"v1"})},
 		{"not_iteration_id", FilterInputs{NotIterationID: []string{"gid://gitlab/Iteration/4"}}, "not", not("iterationId", []any{"gid://gitlab/Iteration/4"})},
 		{"not_iteration_wildcard_id", FilterInputs{NotIterationWildcard: "CURRENT"}, "not", not("iterationWildcardId", "CURRENT")},
-		{"status", FilterInputs{Status: "DONE"}, "status", map[string]any{"id": string(mapStatusToID("DONE"))}},
+		{"status", FilterInputs{Status: "DONE"}, "status", map[string]any{"id": string(gl.WorkItemStatusDone)}},
 		{"status_name", FilterInputs{StatusName: "In review"}, "status", map[string]any{"name": "In review"}},
 		{"progress from", FilterInputs{Progress: &Range{GreaterThanOrEqualTo: new(int64(0))}}, "progressWidget", map[string]any{"greaterThanOrEqualTo": float64(0)}},
 		{"progress to", FilterInputs{Progress: &Range{LessThanOrEqualTo: new(int64(100))}}, "progressWidget", map[string]any{"lessThanOrEqualTo": float64(100)}},
@@ -136,6 +138,7 @@ func TestActionSpecs_UnmodeledFilters_SayWhatTheyLeaveOut(t *testing.T) {
 		{"not_release_tag", "whose milestone belongs to no release"},
 		{"not_release_tag", "with a group it does not exclude the tags"},
 		{"not_iteration_wildcard_id", "send iteration_wildcard_id"},
+		{"not_custom_field", "drops the whole exclusion and returns the list unfiltered by it"},
 		{"not_milestone_wildcard_id", "Only items in an open milestone with a start date come back"},
 	}
 	for _, tc := range cases {

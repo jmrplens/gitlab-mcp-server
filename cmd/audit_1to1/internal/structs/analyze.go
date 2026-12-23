@@ -150,7 +150,7 @@ const (
 	docEpicsAuthor = "epics.md#list-all-group-epics (a live GET /api/v4/groups/gitlab-org/epics on 2026-09-07 answered with eight author keys; gl.EpicAuthor declares six and gl.BasicUser seven, neither of them locked or public_email)"
 	// epicPhantomWidget is the reason every widget-backed work item option an
 	// Epic does not carry is absent from the epic inputs.
-	epicPhantomWidget = "an Epic carries no STATUS, ITERATION or CRM_CONTACTS widget, so GitLab refuses the field; exposed on internal/tools/workitems, where the type is the caller's to choose"
+	epicPhantomWidget = "an Epic carries no ITERATION or CRM_CONTACTS widget, so GitLab refuses the field; exposed on internal/tools/workitems, where the type is the caller's to choose"
 	// epicReleaseFilter is the reason the two release filters are absent, which
 	// is not the widget one: the schema does accept them here, and it is the
 	// epic that has nothing for them to match.
@@ -397,7 +397,6 @@ var docOmittedFields = &declarationTable{name: "docOmittedFields", entries: map[
 	// then, since gl.Epic declares none of them. Why each is absent, and what to
 	// declare if a converter takes gl.Epic again, is recorded beside the
 	// converters in internal/tools/epics (toLinkItem).
-	"epics.Output.status":       epicPhantomWidget,
 	"epics.Output.iteration_id": epicPhantomWidget,
 	"epics.Output.parent":       "exposed flattened as parent_iid + parent_path (the two fields of gl.WorkItemIID)",
 	// terraformstates: gl.TerraformState nests the latest version, and the
@@ -1023,20 +1022,19 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 	"pipelines.ListMineInput.cursor":            "exposed as page_token, the next_page_token a page publishes: a next link is applied whole by toolutil.KeysetContinuation, its cursor included, and a bare cursor is wired to opts.Cursor",
 
 	// Phantom widget inputs: gl.*WorkItemOptions is the options struct of every
-	// work item type, and an Epic carries neither the STATUS, ITERATION nor
+	// work item type, and an Epic carries neither the ITERATION nor the
 	// CRM_CONTACTS widget, so GitLab refuses each of these on an epic. The
-	// widget list gitlab.com answered on 2026-09-07 for
-	// namespace(fullPath: "gitlab-org") { workItemTypes { nodes { name widgetDefinitions { type } } } }
-	// gives Epic AI_SESSION, ASSIGNEES, AWARD_EMOJI, COLOR, CURRENT_USER_TODOS,
+	// widgets GitLab 19.7 gives the type in
+	// ee/app/models/work_items/types_framework/system_defined/definitions/epic.rb
+	// are AI_SESSION, ASSIGNEES, AWARD_EMOJI, COLOR, CURRENT_USER_TODOS,
 	// CUSTOM_FIELDS, DESCRIPTION, HEALTH_STATUS, HIERARCHY, LABELS,
 	// LINKED_ITEMS, MILESTONE, NOTES, NOTIFICATIONS, PARTICIPANTS,
-	// START_AND_DUE_DATE, TIME_TRACKING, VERIFICATION_STATUS and WEIGHT, while
-	// Issue and Task carry the other three. internal/tools/workitems exposes
-	// them, because there the type is the caller's to choose.
-	"epics.CreateInput.status":              epicPhantomWidget,
+	// START_AND_DUE_DATE, STATUS, TIME_TRACKING, VERIFICATION_STATUS and
+	// WEIGHT, while Issue and Task carry the other two.
+	// internal/tools/workitems exposes them, because there the type is the
+	// caller's to choose.
 	"epics.CreateInput.iteration_id":        epicPhantomWidget,
 	"epics.CreateInput.crm_contact_ids":     epicPhantomWidget,
-	"epics.UpdateInput.status":              epicPhantomWidget,
 	"epics.UpdateInput.iteration_id":        epicPhantomWidget,
 	"epics.UpdateInput.crm_contact_ids":     epicPhantomWidget,
 	"epics.ListInput.iteration_id":          epicPhantomWidget,
@@ -1053,7 +1051,7 @@ var acceptedMissingInputs = &declarationTable{name: "acceptedMissingInputs", ent
 
 	// Work item options this action pins rather than publishes.
 	"epics.ListInput.types":           "pinned to EPIC: this action lists epics, and the type is what makes it that action rather than workitems.list",
-	"epics.ListInput.returned_fields": "pinned to the fragment the epic output maps; a caller choosing it could select status or iteration, widgets an Epic does not carry",
+	"epics.ListInput.returned_fields": "pinned to the fragment the epic output maps; a caller choosing it could select iteration, a widget an Epic does not carry",
 
 	// Deprecated params the current endpoint replaced.
 	"grouplabels.DeleteInput.name": "deprecated DELETE /groups/:id/labels name param; current endpoint uses label_id in path",

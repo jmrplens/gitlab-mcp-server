@@ -323,9 +323,7 @@ func workItemCreateEnumOverrides() []toolutil.InputSchemaOverride {
 		}),
 		// Unknown values would otherwise be forwarded verbatim as a status GID
 		// and rejected by GitLab with an opaque 400.
-		toolutil.SchemaPropertyOverride("status", map[string]any{
-			"enum": []any{"TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"},
-		}),
+		toolutil.WorkItemStatusOverride(),
 		// created_at is a full timestamp, unlike the two date-only fields
 		// beside it, and is not one of the names toolutil knows centrally.
 		toolutil.SchemaFormatOverride("created_at", "date-time"),
@@ -338,7 +336,7 @@ func workItemCreateEnumOverrides() []toolutil.InputSchemaOverride {
 // enum. It listed the empty string that removed the health status (issue
 // 1303) until clear_health_status took that over, since Gemini refuses an
 // empty string in an enum and with it every request carrying the tool (issue
-// 1508). status from the mapStatusToID lookup table (WorkItemStatusID GIDs).
+// 1508). status from the names toolutil.WorkItemStatusGID reads.
 func workItemUpdateEnumOverrides() []toolutil.InputSchemaOverride {
 	return []toolutil.InputSchemaOverride{
 		toolutil.SchemaPropertyOverride("state_event", map[string]any{
@@ -347,8 +345,6 @@ func workItemUpdateEnumOverrides() []toolutil.InputSchemaOverride {
 		toolutil.SchemaPropertyOverride("health_status", map[string]any{
 			"enum": []any{"onTrack", "needsAttention", "atRisk"},
 		}),
-		toolutil.SchemaPropertyOverride("status", map[string]any{
-			"enum": []any{"TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"},
-		}),
+		toolutil.WorkItemStatusOverride(),
 	}
 }

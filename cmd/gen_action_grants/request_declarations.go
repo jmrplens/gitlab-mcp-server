@@ -106,15 +106,15 @@ func workItemFragment(features ...string) string {
 // default and, on an Enterprise instance, all five Enterprise features
 // (workitems.listReturnedFields, the widest default, since a caller's
 // returned_fields only narrows it), and group.epic_list the default with
-// color, healthStatus and weight, an epic carrying neither a status nor an
-// iteration (epics.buildWorkItemsListOptions). Get, create and update need no
+// color, healthStatus, status and weight, an epic carrying no iteration
+// (epics.buildWorkItemsListOptions). Get, create and update need no
 // declaration: their templates read no value, so graphqldocs renders them
 // from client-go's own source and the walk reads what they send.
 var (
 	workItemListFragment = workItemFragment(append(slices.Clone(workItemDefaultListFeatures),
 		"color", "healthStatus", "iteration", "status", "weight")...)
 	epicListFragment = workItemFragment(append(slices.Clone(workItemDefaultListFeatures),
-		"color", "healthStatus", "weight")...)
+		"color", "healthStatus", "status", "weight")...)
 )
 
 // The work item list documents client-go assembles from its ListWorkItems

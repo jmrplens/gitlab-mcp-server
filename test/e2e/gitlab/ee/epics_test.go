@@ -96,10 +96,11 @@ type filteredEpics struct {
 
 // TestEpics_List_FiltersBothAPIsAnswer lists a parent epic and its child
 // through the filters client-go has no field for, on every surface: by their
-// parent and by the period their dates overlap, which the Work Items API
-// answers, and by the author excluded, which the REST endpoint answers with
-// its page numbers. The one exclusion only REST takes is refused beside a
-// filter only the Work Items API does.
+// parent, by the period their dates overlap and by their status, given by its
+// ID and by its name, which the Work Items API answers, and by the author
+// excluded, which the REST endpoint answers with its page numbers. The one
+// exclusion only REST takes is refused beside a filter only the Work Items API
+// does.
 func TestEpics_List_FiltersBothAPIsAnswer(t *testing.T) {
 	e := harness.New(t)
 
@@ -107,8 +108,11 @@ func TestEpics_List_FiltersBothAPIsAnswer(t *testing.T) {
 		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("epicfilters"))
 		s := e.On(harness.SurfaceDynamic)
 		parent := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
-			"full_path": group.Path, "title": e.Name("parent"), "start_date": "2026-02-01", "due_date": "2026-03-01",
+			"full_path": group.Path, "title": e.Name("parent"), "start_date": "2026-02-01", "due_date": "2026-03-01", "status": "IN_PROGRESS",
 		})
+		if parent.Status != "In progress" {
+			e.T.Errorf("epic_create with status IN_PROGRESS answered the status %q, want In progress", parent.Status)
+		}
 		child := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
 			"full_path": group.Path, "title": e.Name("child"), "start_date": "2027-02-01", "due_date": "2027-03-01", "parent_id": parent.ID,
 		})
@@ -127,6 +131,8 @@ func TestEpics_List_FiltersBothAPIsAnswer(t *testing.T) {
 			{map[string]any{"parent_wildcard_id": "NONE"}, []int64{world.parent.IID}},
 			{map[string]any{"parent_wildcard_id": "ANY"}, []int64{world.child.IID}},
 			{map[string]any{"timeframe": map[string]any{"start": "2027-01-01", "end": "2027-12-31"}}, []int64{world.child.IID}},
+			{map[string]any{"status": "IN_PROGRESS"}, []int64{world.parent.IID}},
+			{map[string]any{"status_name": "To do"}, []int64{world.child.IID}},
 			{map[string]any{"not_author_username": []string{world.parent.Author.Username}, "per_page": int64(5)}, []int64{}},
 		} {
 			listed := harness.Do[epics.ListOutput](s, actionEpicList, withParams(params, asked.filter))
