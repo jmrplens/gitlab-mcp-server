@@ -378,6 +378,54 @@ func TestSecurityScanProfileGroup_Description_OffersTheNamesTheirReleasesAndTheR
 	}
 }
 
+// neededRelease matches the sentence an input names a GitLab release in, and
+// releaseNumber each release it names.
+var (
+	neededRelease = regexp.MustCompile(`Needs GitLab [^"]*`)
+	releaseNumber = regexp.MustCompile(`\b(\d+)\.(\d+)\b`)
+)
+
+// TestWorkItemInputs_NamedRelease_IsOneTheRequestRunsOn holds every release an
+// input of these actions names to one the request it goes in can run on.
+// client-go reads the item with WorkItem.features, which GitLab has from 18.9,
+// so an older GitLab refuses the whole request whatever release the input
+// itself arrived in. A filter both lists share may name an older one for the
+// work item list, which reaches it when returned_fields asks for no widget,
+// as long as it names the one the epic list needs too.
+func TestWorkItemInputs_NamedRelease_IsOneTheRequestRunsOn(t *testing.T) {
+	const featuresMajor, featuresMinor = 18, 9
+	specsByTool, err := actionSpecGroupsByTool(CollectActionSpecs(newGitLabDotComClient(t)))
+	if err != nil {
+		t.Fatalf("actionSpecGroupsByTool() error = %v", err)
+	}
+	for tool, actions := range map[string][]string{
+		"gitlab_issue": {"work_item_get", "work_item_create", "work_item_update"},
+		"gitlab_group": {"epic_list", "epic_get", "epic_create", "epic_update"},
+	} {
+		for _, action := range actions {
+			t.Run(tool+"/"+action, func(t *testing.T) {
+				index := slices.IndexFunc(specsByTool[tool], func(spec toolutil.ActionSpec) bool { return spec.Name == action })
+				if index < 0 {
+					t.Fatalf("%s has no action %q", tool, action)
+				}
+				schema, marshalErr := json.Marshal(specsByTool[tool][index].Route.InputSchema)
+				if marshalErr != nil {
+					t.Fatalf("marshal the input schema: %v", marshalErr)
+				}
+				for _, sentence := range neededRelease.FindAllString(string(schema), -1) {
+					if !slices.ContainsFunc(releaseNumber.FindAllStringSubmatch(sentence, -1), func(release []string) bool {
+						major, _ := strconv.Atoi(release[1])
+						minor, _ := strconv.Atoi(release[2])
+						return major > featuresMajor || major == featuresMajor && minor >= featuresMinor
+					}) {
+						t.Errorf("an input says %q, and the request it goes in needs GitLab %d.%d", sentence, featuresMajor, featuresMinor)
+					}
+				}
+			})
+		}
+	}
+}
+
 // sourceToolPackageNames supports source tool package names assertions in tools tests.
 func sourceToolPackageNames(t *testing.T) map[string]struct{} {
 	t.Helper()

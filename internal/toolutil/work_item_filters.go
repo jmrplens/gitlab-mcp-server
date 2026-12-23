@@ -20,6 +20,10 @@ import (
 // GitLab's Namespace.workItems, named as the REST list of work items names
 // it, with not[x] and or[x] flattened to not_x and or_x as every negated
 // filter of this server is.
+//
+// One that arrived between 18.1 and 18.9 names two releases: its own, which
+// the work item list reaches when returned_fields asks for no widget, and
+// 18.9, the first with the WorkItem.features every epic list selects.
 type WorkItemFilterInputs struct {
 	NotAssigneeUsernames   []string                    `json:"not_assignee_usernames,omitempty" jsonschema:"Exclude items assigned to any of these usernames"`
 	NotAuthorUsername      []string                    `json:"not_author_username,omitempty" jsonschema:"Exclude items created by any of these usernames"`
@@ -29,11 +33,11 @@ type WorkItemFilterInputs struct {
 	NotMyReactionEmoji     string                      `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude items the authenticated user reacted to with this emoji, e.g. thumbsup"`
 	NotWeight              string                      `json:"not_weight,omitempty" tier:"premium" jsonschema:"Exclude items with this weight, quoted as a string, e.g. 3"`
 	NotHealthStatusFilter  []string                    `json:"not_health_status_filter,omitempty" tier:"ultimate" jsonschema:"Exclude items with any of these health statuses: onTrack, needsAttention or atRisk. An item with no health status is kept"`
-	NotCustomField         []WorkItemCustomFieldFilter `json:"not_custom_field,omitempty" tier:"premium" jsonschema:"Exclude items by the options selected in a custom field. When one of the selected_option_values is not an option of the field, GitLab drops the whole exclusion and returns the list unfiltered by it, with no error. Needs GitLab 18.4 or later"`
+	NotCustomField         []WorkItemCustomFieldFilter `json:"not_custom_field,omitempty" tier:"premium" jsonschema:"Exclude items by the options selected in a custom field. When one of the selected_option_values is not an option of the field, GitLab drops the whole exclusion and returns the list unfiltered by it, with no error. Needs GitLab 18.4 or later, and 18.9 in group.epic_list"`
 	OrAssigneeUsernames    []string                    `json:"or_assignee_usernames,omitempty" jsonschema:"Items assigned to at least one of these usernames, where assignee_usernames asks for all of them"`
 	OrAuthorUsernames      []string                    `json:"or_author_usernames,omitempty" jsonschema:"Items created by any of these usernames"`
 	OrLabelNames           []string                    `json:"or_label_names,omitempty" jsonschema:"Items with at least one of these labels, where label_name asks for all of them"`
-	OrCustomField          []WorkItemCustomFieldFilter `json:"or_custom_field,omitempty" tier:"premium" jsonschema:"Items with at least one of the options named in a custom field, where custom_field asks for all of them. Needs GitLab 18.4 or later"`
+	OrCustomField          []WorkItemCustomFieldFilter `json:"or_custom_field,omitempty" tier:"premium" jsonschema:"Items with at least one of the options named in a custom field, where custom_field asks for all of them. Needs GitLab 18.4 or later, and 18.9 in group.epic_list"`
 	CustomField            []WorkItemCustomFieldFilter `json:"custom_field,omitempty" tier:"premium" jsonschema:"Filter by the options selected in custom fields of the select type"`
 	RelativeDateFilters    *WorkItemRelativeDates      `json:"relative_date_filters,omitempty" jsonschema:"Date filters relative to today, resolved by GitLab in the instance's time zone. Each is refused beside the absolute filter of the same name. Needs GitLab 19.6 or later"`
 	Timeframe              *WorkItemTimeframe          `json:"timeframe,omitempty" jsonschema:"Items whose start and due dates overlap this period, of three and a half years at most. Read for a group full_path only: GitLab ignores it for a project"`
@@ -44,9 +48,9 @@ type WorkItemFilterInputs struct {
 // their IDs or their values, one of each pair.
 type WorkItemCustomFieldFilter struct {
 	CustomFieldID        int64    `json:"custom_field_id,omitempty" jsonschema:"Numeric ID of the custom field. Send this or custom_field_name"`
-	CustomFieldName      string   `json:"custom_field_name,omitempty" jsonschema:"Name of the custom field. Send this or custom_field_id. Needs GitLab 18.3 or later"`
+	CustomFieldName      string   `json:"custom_field_name,omitempty" jsonschema:"Name of the custom field. Send this or custom_field_id. Needs GitLab 18.3 or later, and 18.9 in group.epic_list"`
 	SelectedOptionIDs    []int64  `json:"selected_option_ids,omitempty" jsonschema:"Numeric IDs of the options. Send these or selected_option_values"`
-	SelectedOptionValues []string `json:"selected_option_values,omitempty" jsonschema:"Values of the options as they read in GitLab. Send these or selected_option_ids. Needs GitLab 18.3 or later"`
+	SelectedOptionValues []string `json:"selected_option_values,omitempty" jsonschema:"Values of the options as they read in GitLab. Send these or selected_option_ids. Needs GitLab 18.3 or later, and 18.9 in group.epic_list"`
 }
 
 // WorkItemRelativeDates are the eight date filters counted from today.

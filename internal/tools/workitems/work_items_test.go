@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -3165,6 +3166,29 @@ func TestList_ReturnedFields_SelectTheFragment(t *testing.T) {
 		t.Run("omits "+unwanted, func(t *testing.T) {
 			if strings.Contains(got.Query, unwanted) {
 				t.Errorf("query still asks for %q:\n%s", unwanted, got.Query)
+			}
+		})
+	}
+}
+
+// TestList_ReturnedFields_NamesTheOnesAnOlderGitLabRefuses holds the fields
+// the description says a GitLab older than 18.9 refuses to the ones client-go
+// asks for inside WorkItem.features, which is the field that release added.
+// Without them the list runs from 18.1, so the older releases its filters name
+// are reached only by a caller told which fields to leave out.
+func TestList_ReturnedFields_NamesTheOnesAnOlderGitLabRefuses(t *testing.T) {
+	description, _ := schemaProperty(t, workItemToolProperties(t, "gitlab_list_work_items"), "returned_fields")["description"].(string)
+	_, refused, _ := strings.Cut(description, "A GitLab older than 18.9 refuses")
+	words := strings.FieldsFunc(refused, func(r rune) bool { return !unicode.IsLetter(r) })
+	for _, field := range gl.WorkItemDefaultListFields() {
+		t.Run(field, func(t *testing.T) {
+			var got graphQLRequest
+			client := testutil.NewTestClient(t, recordGraphQL(t, &got, emptyWorkItemsResponse))
+			if _, err := List(t.Context(), client, ListInput{FullPath: testFullPath, ReturnedFields: []string{field}}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if asked := strings.Contains(got.Query, "features {"); slices.Contains(words, field) != asked {
+				t.Errorf("described as %q, want %s among the fields refused: %t", description, field, asked)
 			}
 		})
 	}

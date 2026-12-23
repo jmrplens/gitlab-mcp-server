@@ -287,9 +287,9 @@ type ListInput struct {
 	IncludeDescendants  *bool    `json:"include_descendants,omitempty" jsonschema:"Include epics from descendant groups"`
 
 	NotAuthorID                *int64   `json:"not_author_id,omitempty" jsonschema:"Exclude epics created by the user with this ID. Refused beside not_author_username, and beside a filter only the Work Items API answers, which takes not_author_username alone"`
-	NotParentIDs               []string `json:"not_parent_ids,omitempty" tier:"ultimate" jsonschema:"Exclude epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form. Needs GitLab 18.3 or later"`
-	ParentWildcardID           string   `json:"parent_wildcard_id,omitempty" tier:"ultimate" jsonschema:"Filter by whether an epic has a parent epic: ANY or NONE. Refused beside parent_ids. Needs GitLab 18.5 or later"`
-	IncludeDescendantWorkItems *bool    `json:"include_descendant_work_items,omitempty" tier:"ultimate" jsonschema:"With parent_ids, match the epics at every level below each parent instead of its direct children only. Needs GitLab 18.3 or later"`
+	NotParentIDs               []string `json:"not_parent_ids,omitempty" tier:"ultimate" jsonschema:"Exclude epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form"`
+	ParentWildcardID           string   `json:"parent_wildcard_id,omitempty" tier:"ultimate" jsonschema:"Filter by whether an epic has a parent epic: ANY or NONE. Refused beside parent_ids"`
+	IncludeDescendantWorkItems *bool    `json:"include_descendant_work_items,omitempty" tier:"ultimate" jsonschema:"With parent_ids, match the epics at every level below each parent instead of its direct children only"`
 	Status                     string   `json:"status,omitempty" tier:"premium" jsonschema:"Filter by one of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. Needs GitLab 19.7 or later, since an older one gives epics no status"`
 	StatusName                 string   `json:"status_name,omitempty" tier:"premium" jsonschema:"Filter by a status by the name it has in the namespace, a custom one included. Refused beside status. Needs GitLab 19.7 or later, since an older one gives epics no status"`
 	toolutil.WorkItemFilterInputs
