@@ -38,15 +38,18 @@ const (
 )
 
 // replaceQuotedVariables puts, in place of a proxy or a certificate path that
-// holds a credential or another setting, one that reaches nothing and whose
+// holds a credential or another setting, one meant to reach nothing and whose
 // name says which variable to look at. What a request does is unchanged: no
 // host is spelled as the proxy that is replaced, so the request still fails
 // rather than leaving the deployment's proxy aside, and no file could be
 // opened at the path, so it is still passed over.
 //
-// The trailing NOSONAR suppresses go:S5332, the cleartext protocol heuristic:
-// RFC 6761 keeps .invalid from ever resolving, so nothing travels to the
-// address, over HTTP or otherwise.
+// The trailing NOSONAR suppresses go:S5332, the cleartext protocol heuristic.
+// Nothing here opens a connection, and RFC 6761 reserves .invalid, so the DNS
+// has no answer for the name and nothing travels to the address. A hosts file,
+// or a resolver of the deployment's own, can still map the name, and a request
+// then goes over HTTP to the machine somebody chose there: the address holds
+// nothing of the value it replaces, only the variable's name.
 func replaceQuotedVariables() {
 	for _, name := range proxyVariables {
 		if proxyHoldsMore(os.Getenv(name)) {
