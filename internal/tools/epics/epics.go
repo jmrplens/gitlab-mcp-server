@@ -579,7 +579,7 @@ type CreateInput struct {
 	LinkedItems  *CreateLinkedItems `json:"linked_items,omitempty" tier:"ultimate" jsonschema:"Epics to link to the new one, all with the same link type"`
 	Weight       *int64             `json:"weight,omitempty" tier:"premium" jsonschema:"Weight of the epic"`
 	HealthStatus string             `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk)"`
-	Status     string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
+	Status       string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
 	StatusName   string             `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
 	toolutil.WorkItemContentInputs
 	// Confirm is declared so the input schema advertises the reserved confirm

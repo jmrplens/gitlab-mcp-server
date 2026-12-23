@@ -4,6 +4,7 @@
 package workitems
 
 import (
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -77,6 +78,86 @@ func TestCreate_UnmodeledInputs_ReachTheWire(t *testing.T) {
 	}
 }
 
+// TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists verifies what a
+// caller is told when a creation that names a vulnerability fails. GitLab
+// saves the item before it links the two, so a link it refuses leaves an item
+// behind that a second call would duplicate.
+func TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists(t *testing.T) {
+	const (
+		unlinked = `{"data":{"workItemCreate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"7","workItemType":{"name":"Issue"},"state":"OPEN","title":"T","webUrl":"https://gitlab.example.com/ns/proj/-/work_items/7"},"errors":["Issue has already been linked"]}}}`
+		refused  = `{"data":{"workItemCreate":{"workItem":null,"errors":["Title is too long"]}}}`
+		crashed  = `{"errors":[{"message":"Internal server error"}]}`
+	)
+	cases := []struct {
+		name            string
+		vulnerabilityID int64
+		status          int
+		response        string
+		want            []string
+		reject          string
+	}{
+		{
+			"created and not linked", 5, http.StatusOK, unlinked,
+			[]string{"Issue has already been linked", "IID 7", "https://gitlab.example.com/ns/proj/-/work_items/7", "Do not create it again", "vulnerability.issue_link_create"},
+			"may exist",
+		},
+		{"not created", 5, http.StatusOK, refused, []string{"Title is too long"}, "vulnerability"},
+		{
+			"server error", 5, http.StatusInternalServerError, crashed,
+			[]string{"may exist", "issue.work_item_list", "vulnerability.issue_link_create"},
+			"Do not create it again",
+		},
+		{"server error with no vulnerability", 0, http.StatusInternalServerError, crashed, nil, "may exist"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, tc.response)
+			}))
+			_, err := Create(t.Context(), client, CreateInput{
+				FullPath: testFullPath, WorkItemTypeID: testTypeGID, Title: "T", VulnerabilityID: tc.vulnerabilityID,
+			})
+			if err == nil {
+				t.Fatal("error = nil, want the failure reported")
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to say %q", err, want)
+				}
+			}
+			if strings.Contains(err.Error(), tc.reject) {
+				t.Errorf("error = %q, want no %q in it", err, tc.reject)
+			}
+		})
+	}
+}
+
+// TestWriteInputs_WhatGitLabDropsOrKeeps_IsDescribed holds the inputs whose
+// outcome GitLab does not report to a description that states it.
+func TestWriteInputs_WhatGitLabDropsOrKeeps_IsDescribed(t *testing.T) {
+	create, update := workItemToolProperties(t, "gitlab_create_work_item"), workItemToolProperties(t, "gitlab_update_work_item")
+	nested := func(props map[string]any, parent, name string) map[string]any {
+		inner, _ := schemaProperty(t, props, parent)["properties"].(map[string]any)
+		return schemaProperty(t, inner, name)
+	}
+	cases := []struct {
+		name     string
+		property map[string]any
+		want     string
+	}{
+		{"development.merge_request_ids", nested(create, "development", "merge_request_ids"), "ignores an ID it does not know"},
+		{"vulnerability_id", schemaProperty(t, create, "vulnerability_id"), "leaves the item created"},
+		{"current_user_todos.todo_id", nested(update, "current_user_todos", "todo_id"), "changes nothing, with no error"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if description, _ := tc.property["description"].(string); !strings.Contains(description, tc.want) {
+				t.Errorf("described as %q, want it to say %q", description, tc.want)
+			}
+		})
+	}
+}
+
 // TestUpdate_UnmodeledInputs_ReachTheWire is the same proof for the update.
 func TestUpdate_UnmodeledInputs_ReachTheWire(t *testing.T) {
 	cases := []struct {
@@ -98,6 +179,14 @@ func TestUpdate_UnmodeledInputs_ReachTheWire(t *testing.T) {
 			UpdateInput{CRMContactIDs: []int64{4}, CRMContactsOperationMode: "APPEND"},
 			"crmContactsWidget",
 			map[string]any{"contactIds": []any{"gid://gitlab/CustomerRelations::Contact/4"}, "operationMode": "APPEND"},
+		},
+		{
+			"crm_contacts_operation_mode REMOVE repeats a contact",
+			UpdateInput{CRMContactIDs: []int64{4, 5}, CRMContactsOperationMode: "REMOVE"},
+			"crmContactsWidget",
+			map[string]any{"contactIds": []any{
+				"gid://gitlab/CustomerRelations::Contact/4", "gid://gitlab/CustomerRelations::Contact/5", "gid://gitlab/CustomerRelations::Contact/4",
+			}, "operationMode": "REMOVE"},
 		},
 		{
 			"progress",

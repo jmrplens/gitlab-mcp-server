@@ -10,9 +10,12 @@ package workitems
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -22,7 +25,7 @@ type CreateWidgetInputs struct {
 	TriageInputs
 	Development          *DevelopmentInput          `json:"development,omitempty" jsonschema:"Merge requests to link to the new work item. Needs GitLab 19.2 or later"`
 	DiscussionsToResolve *DiscussionsToResolveInput `json:"discussions_to_resolve,omitempty" jsonschema:"Threads of a merge request to resolve in favor of the new work item, which records them. Needs GitLab 17.8 or later"`
-	VulnerabilityID      int64                      `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. Needs GitLab 17.9 or later"`
+	VulnerabilityID      int64                      `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so. Needs GitLab 17.9 or later"`
 }
 
 // UpdateWidgetInputs are the inputs of an update client-go has no field for.
@@ -54,7 +57,7 @@ type AgentPlan struct {
 
 // DevelopmentInput names merge requests to link to a new work item.
 type DevelopmentInput struct {
-	MergeRequestIDs []int64 `json:"merge_request_ids" jsonschema:"Global numeric IDs of the merge requests, not their IIDs. At most 100,required"`
+	MergeRequestIDs []int64 `json:"merge_request_ids" jsonschema:"Global numeric IDs of the merge requests, not their IIDs. At most 100. GitLab ignores an ID it does not know and a link it cannot save, with no error,required"`
 	LinkType        string  `json:"link_type,omitempty" jsonschema:"RELATED (the default), or CLOSES for merge requests that close the work item when they merge"`
 }
 
@@ -72,9 +75,62 @@ type ProgressInput struct {
 	EndValue     *int64 `json:"end_value,omitempty" jsonschema:"Value that counts as 100 percent, other than start_value. Keeps the current one when left out"`
 }
 
-// contactsReplace is the mode in which crm_contact_ids is the whole list,
-// which is GitLab's default and the one an empty list has a meaning in.
-const contactsReplace = "REPLACE"
+const (
+	// contactsReplace is the mode in which crm_contact_ids is the whole list,
+	// which is GitLab's default and the one an empty list has a meaning in.
+	contactsReplace = "REPLACE"
+	// contactsRemove is the mode that takes away the contacts named.
+	contactsRemove = "REMOVE"
+)
+
+// contactsToSend is the contact list as GitLab has to receive it for the mode
+// to do what it says. GitLab compares the list with the contacts of the item
+// before it reads the mode, and changes nothing when the two are equal
+// (set_contacts in app/services/work_items/callbacks/crm_contacts.rb, 17.3 to
+// 19.7), so a REMOVE naming every contact the item has would answer a success
+// and remove none. One of them is sent twice: an item holds a contact once, so
+// the lists are never equal, and GitLab drops the repetition before it removes
+// anything.
+func contactsToSend(mode string, contacts []int64) []int64 {
+	if mode != contactsRemove || len(contacts) == 0 {
+		return contacts
+	}
+	return slices.Concat(contacts, contacts[:1])
+}
+
+// unlinkedCreation describes a failed creation that named a vulnerability,
+// and is nil for one GitLab refused before it saved the item. GitLab saves
+// the item, then links it: a link it refuses is answered with the item beside
+// the error, and a user who may not link one with a server error that leaves
+// the item out (VulnerabilityIssueLinks::CreateService raises), so a caller
+// told only of the failure would create the item twice.
+func unlinkedCreation(capture *gitlabclient.ResponseCapture, err error) error {
+	var answer struct {
+		Data struct {
+			WorkItemCreate struct {
+				WorkItem *struct {
+					IID    string `json:"iid"`
+					WebURL string `json:"webUrl"`
+				} `json:"workItem"`
+			} `json:"workItemCreate"`
+		} `json:"data"`
+	}
+	// A body that is not JSON names no work item, and the error the caller
+	// gets is the one client-go made of it.
+	if decodeErr := capture.Decode(&answer); decodeErr == nil && answer.Data.WorkItemCreate.WorkItem != nil {
+		created := answer.Data.WorkItemCreate.WorkItem
+		return toolutil.WrapErrWithHint("create_work_item", err, fmt.Sprintf(
+			"the work item was created with IID %s (%s), and only its link to the vulnerability failed. Do not create it again: solve what GitLab says and link it with vulnerability.issue_link_create",
+			created.IID, created.WebURL,
+		))
+	}
+	if toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
+		return toolutil.WrapErrWithHint("create_work_item", err,
+			"the work item may exist without its link to the vulnerability, since GitLab saves it first and answers this way when the user may not link the two. Look for it with "+
+				actionWorkItemList+" before creating it again, and link it with vulnerability.issue_link_create")
+	}
+	return nil
+}
 
 // createWidgetOption is the request option that adds the inputs client-go has
 // no field for to a creation, nil when the call gives none.

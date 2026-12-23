@@ -586,9 +586,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return GetOutput{}, askErr
 	}
 
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
 		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
+		if input.VulnerabilityID > 0 {
+			if unlinked := unlinkedCreation(capture, err); unlinked != nil {
+				return GetOutput{}, unlinked
+			}
+		}
 		// A creation GitLab ran and answered without the work item, null with
 		// no error or nulled by its non-null type, which client-go reports as
 		// an empty response and as a failed mutation, is one a fine-grained
@@ -816,7 +822,7 @@ func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.Reques
 		opts.AssigneeIDs = input.AssigneeIDs
 	}
 	if input.CRMContactIDs != nil {
-		opts.CRMContactIDs = input.CRMContactIDs
+		opts.CRMContactIDs = contactsToSend(input.CRMContactsOperationMode, input.CRMContactIDs)
 	}
 	// Both label lists go over as given: client-go builds the labels widget
 	// only when one of them has entries, so guarding them here was a copy of

@@ -70,7 +70,7 @@ const noTimeEstimate = "0"
 // WorkItemTodoChange is one change of the caller's to-dos on an item.
 type WorkItemTodoChange struct {
 	Action string `json:"action" jsonschema:"ADD or MARK_AS_DONE,required"`
-	TodoID int64  `json:"todo_id,omitempty" jsonschema:"Numeric ID of the to-do to mark as done. Without it every pending to-do of the user on the item is marked. Refused with ADD"`
+	TodoID int64  `json:"todo_id,omitempty" jsonschema:"Numeric ID of the to-do to mark as done. Without it every pending to-do of the user on the item is marked. An ID that is not one of those changes nothing, with no error. Refused with ADD"`
 }
 
 // WorkItemTimelog is one entry of time spent.
