@@ -28,6 +28,10 @@ const (
 	problemUnreadable    = "the params are built in a way the walk does not read"
 )
 
+// keylessBuiltins are the builtins that take a map, add no key to it and give
+// it no other name.
+var keylessBuiltins = []string{"clear", "delete", "len"}
+
 // UnmodeledSend is one call of toolutil.SendUnmodeledParams: the params a
 // handler adds to the request a client-go method builds because no field of
 // its options carries them. R-PARAM holds each to a wait and to the pinned
@@ -349,13 +353,14 @@ func (r *paramsReader) readAssigned(values []ast.Expr, i int, fn funcBody) {
 }
 
 // readHandedOn reports a call that is handed variable whole, but for the send
-// itself and for a builtin, which adds no key. An append keeps the map in the
-// list it answers, so it accounts for nothing and [paramsReader.finish]
-// reports it.
+// itself and for a builtin that is done with the map once it answers. Any
+// other builtin keeps it: append in the list it answers, new behind the
+// pointer, panic for the recover that ends it. Those account for nothing, so
+// [paramsReader.finish] reports them.
 func (r *paramsReader) readHandedOn(call *ast.CallExpr, variable *types.Var) {
 	callee := calledObject(r.info, call)
 	builtin, isBuiltin := callee.(*types.Builtin)
-	if isBuiltin && builtin.Name() == "append" {
+	if isBuiltin && !slices.Contains(keylessBuiltins, builtin.Name()) {
 		return
 	}
 	r.account(call.Args...)

@@ -182,6 +182,42 @@ func Appended(c *gl.Client) error {
 	return err
 }
 
+func Pointed(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	pointer := new(params)
+	(*pointer)["invented"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func pointed() (params toolutil.UnmodeledParams) {
+	defer func() { (*new(params))["invented"] = 2 }()
+	return toolutil.UnmodeledParams{"known": 1}
+}
+
+func PointedResult(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(pointed()))
+	return err
+}
+
+func Panicked(c *gl.Client) (err error) {
+	params := toolutil.UnmodeledParams{"known": 1}
+	defer func() {
+		recover().(toolutil.UnmodeledParams)["invented"] = 2
+		_, err = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	}()
+	panic(params)
+}
+
+func Emptied(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	delete(params, "known")
+	clear(params)
+	params["kept"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
 func Renamed(c *gl.Client) error {
 	params := toolutil.UnmodeledParams{"known": 1}
 	sent := params
@@ -228,14 +264,15 @@ func Held(c *gl.Client) error {
 // way the params are built. A literal in place, one a method or a function of
 // the package returns, a variable with the keys assigned into it, a declared
 // one, one sent under a second name, one compared, measured, ranged over and
-// indexed on the way, the value of a call that returns another before or after
-// it, a named result a bare return answers and a function that calls itself
-// are each read into the client-go method and the sorted keys; nil adds
-// nothing. A computed key, params the caller hands in, params handed to
-// another function, params kept under another name, in a struct or in a list,
-// a field, a conversion and an option kept in a variable are each a problem,
-// with the keys that could be read beside it, so no send passes as one of
-// nothing.
+// indexed on the way, one a delete and a clear take keys out of, whose keys
+// all count, the value of a call that returns another before or after it, a
+// named result a bare return answers and a function that calls itself are
+// each read into the client-go method and the sorted keys; nil adds nothing. A
+// computed key, params the caller hands in, params handed to another function,
+// params kept under another name, in a struct, in a list, behind the pointer
+// new answers or in a panic, a field, a conversion and an option kept in a
+// variable are each a problem, with the keys that could be read beside it, so
+// no send passes as one of nothing.
 func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing.T) {
 	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/senders/senders.go": unmodeledTool})
 
@@ -254,6 +291,7 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 		{Site: "senders.Counted", Method: archive, Params: []string{"counted"}},
 		{Site: "senders.Declared", Method: archive, Params: []string{"extra"}},
 		{Site: "senders.Early", Method: archive, Params: []string{"color", "shape"}},
+		{Site: "senders.Emptied", Method: archive, Params: []string{"kept", "known"}},
 		{Site: "senders.Field", Method: archive, Problem: problemUnreadable},
 		{Site: "senders.HandedOn", Method: archive, Params: []string{"known"}, Problem: problemHandedOn},
 		{Site: "senders.Held", Params: []string{"known"}, Problem: problemNotHanded},
@@ -264,6 +302,9 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 		{Site: "senders.NamedResult", Method: archive, Params: []string{"known"}},
 		{Site: "senders.Nothing", Method: archive},
 		{Site: "senders.Outside", Method: archive, Params: []string{"added"}, Problem: problemOutside},
+		{Site: "senders.Panicked", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "senders.Pointed", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "senders.PointedResult", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
 		{Site: "senders.Renamed", Method: archive, Params: []string{"added", "known"}},
 		{Site: "senders.Variable", Method: archive, Params: []string{"color", "shape", "weight"}},
 	}
@@ -524,7 +565,8 @@ func TestReadToolRequests_AHelperWithTwoResults_IsReadAtEach(t *testing.T) {
 
 // namedTool is a tool package that reaches toolutil.SendUnmodeledParams by
 // something other than a call of it in a function: each way the function
-// value can be handed about, and a call where no function body holds it.
+// value can be handed about, and a call in a literal nested inside a package
+// variable's value.
 const namedTool = `package names
 
 import (
@@ -610,12 +652,12 @@ func Seam(c *gl.Client) error {
 // TestReadToolRequests_AFunctionReachedAsAValue_IsReported verifies that no
 // send is lost behind a function value. toolutil.SendUnmodeledParams under a
 // local or a package name, in a struct field, handed to a function, returned,
-// converted, and called in a literal that is no function's body are each
-// reported where the function is named; a method that wraps it is reported
-// for the params its caller hands in, so a method value of it hides nothing.
-// The call in parentheses is a call like any other and is read. Params built
-// by a function a variable holds are unreadable, since another assignment can
-// put another function there.
+// converted, and called in a literal nested inside a package variable's value
+// are each reported where the function is named; a method that wraps it is
+// reported for the params its caller hands in, so a method value of it hides
+// nothing. The call in parentheses is a call like any other and is read.
+// Params built by a function a variable holds are unreadable, since another
+// assignment can put another function there.
 func TestReadToolRequests_AFunctionReachedAsAValue_IsReported(t *testing.T) {
 	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/names/names.go": namedTool})
 
