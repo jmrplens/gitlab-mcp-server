@@ -30,6 +30,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"io"
 	"maps"
@@ -372,12 +373,12 @@ func TestParseVerifyArgs_DefaultsAndRefusals(t *testing.T) {
 		t.Errorf("parsed %+v, want %+v", o, want)
 	}
 	refusals := map[string][]string{
-		"--nuget-digests needs a file":    {"1.2.3", "dist", "--nuget-digests"},
-		"--retry-budget needs a value":    {"1.2.3", "dist", "--retry-budget"},
-		"--retry-delay needs a number":    {"1.2.3", "dist", "--retry-delay", "soon"},
-		"unknown option --verbose":        {"1.2.3", "dist", "--verbose"},
-		"takes the release version":       {"1.2.3"},
-		"takes the release version and t": {"1.2.3", "dist", "extra"},
+		"--nuget-digests needs a file":                        {"1.2.3", "dist", "--nuget-digests"},
+		"--retry-budget needs a value":                        {"1.2.3", "dist", "--retry-budget"},
+		`--retry-delay needs a number of seconds, got "soon"`: {"1.2.3", "dist", "--retry-delay", "soon"},
+		"unknown option --verbose":                            {"1.2.3", "dist", "--verbose"},
+		"takes the release version":                           {"1.2.3"},
+		"takes the release version and t":                     {"1.2.3", "dist", "extra"},
 	}
 	for message, args := range refusals {
 		t.Run(message, func(t *testing.T) {
@@ -398,6 +399,8 @@ func TestRunVerifyPublished_RefusesWhatItCannotRead(t *testing.T) {
 	if err := os.WriteFile(sums, []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, dir, "others", []byte(strings.Repeat("a", 64)+"  other.tar.gz\n"))
+	writeFile(t, dir, "notices", []byte(strings.Repeat("a", 64)+"  "+noticesName+"\n"))
 	cases := []struct {
 		name string
 		args []string
@@ -406,6 +409,8 @@ func TestRunVerifyPublished_RefusesWhatItCannotRead(t *testing.T) {
 	}{
 		{"usage", []string{"1.2.3"}, 2, "takes the release version"},
 		{"no checksums.txt", []string{"1.2.3", "missing"}, 1, "missing"},
+		{"checksums of nothing released", []string{"1.2.3", "others"}, 1, "names none of the release binaries"},
+		{"checksums of the notices alone", []string{"1.2.3", "notices"}, 1, "names none of the release binaries"},
 		{"no digests file", []string{"1.2.3", dir, "--skip-npm", "--skip-pypi", "--nuget-digests", "gone"}, 1, "gone"},
 	}
 	for _, tc := range cases {
@@ -567,10 +572,13 @@ func TestNugetUnsigned_GivesBackThePackageThatWasSigned(t *testing.T) {
 	copy(damaged[le.Uint32(signed[eocd+16:]):], "XXXX")
 	resized := bytes.Clone(signed)
 	le.PutUint32(resized[eocd+12:], le.Uint32(signed[eocd+12:])+1)
+	overcounted := bytes.Clone(signed)
+	le.PutUint16(overcounted[eocd+10:], le.Uint16(signed[eocd+10:])+1)
 	refusals := []struct {
 		name, want string
 		blob       []byte
 	}{
+		{"a record more than there are", fmt.Sprintf("no central directory record at offset %d", eocd), overcounted},
 		{"not a zip", "no end-of-central-directory record", []byte("not a package")},
 		{"an end record cut short", "no end-of-central-directory record", signed[:len(signed)-4]},
 		{"bytes after the end record", "bytes follow", append(bytes.Clone(signed), "junk"...)},
@@ -631,6 +639,9 @@ func TestCheckPypiProvenance_NamesEachDepartureOnce(t *testing.T) {
 		return publisher
 	}
 	good := encodedStatement(t, pypiPublishType, [2]string{wheel, digest})
+	// All that release.yml signs, in a statement that is not in-toto's v1.
+	otherType := base64.StdEncoding.EncodeToString([]byte(`{"_type": "https://in-toto.io/Statement/v0.1", "predicateType": "` + pypiPublishType +
+		`", "subject": [{"name": "` + wheel + `", "digest": {"sha256": "` + digest + `"}}]}`))
 	cases := []struct {
 		name string
 		body []byte
@@ -652,6 +663,10 @@ func TestCheckPypiProvenance_NamesEachDepartureOnce(t *testing.T) {
 		{"another predicate", provenanceDocument(t, ours(nil), encodedStatement(t, "https://slsa.dev/provenance/v1", [2]string{wheel, digest})), "https://slsa.dev/provenance/v1"},
 		{"a second subject", provenanceDocument(t, ours(nil), encodedStatement(t, pypiPublishType, [2]string{wheel, digest}, [2]string{"other.whl", digest})), "other.whl"},
 		{"no attestation", provenanceDocument(t, ours(nil)), "it states nothing"},
+		{"another publisher's bundle without an attestation", provenanceDocument(t, ours(map[string]any{"workflow": "other.yml"})), "it names GitHub jmrplens/gitlab-mcp-server other.yml"},
+		{"bundles that are no list", []byte(`{"version": 1, "attestation_bundles": {}}`), "is not a version 1 provenance"},
+		{"a bundle without attestations", []byte(`{"version": 1, "attestation_bundles": [{"publisher": {}}]}`), "names no publisher or no attestations"},
+		{"a statement of another type", provenanceDocument(t, ours(nil), otherType), "no attestation release.yml signed states"},
 	}
 	provenanceURL := pypiIntegrity + pypiDist + "/1.0.0/" + wheel + "/provenance"
 	for _, tc := range cases {
@@ -786,6 +801,7 @@ func TestNpmPackage_ADownloadItCannotRead_IsNamed(t *testing.T) {
 		want    string
 	}{
 		"no tarball":                   {map[string][]json.RawMessage{meta: servedBody(t, []byte(`{"dist": {}}`))}, "answers no dist.tarball"},
+		"metadata that is not JSON":    {map[string][]json.RawMessage{meta: servedBody(t, []byte("<html>"))}, "answers no dist.tarball"},
 		"not gzip":                     {map[string][]json.RawMessage{meta: named(tarball), tarball: servedBody(t, []byte("plain"))}, "EOF"},
 		"bad request":                  {map[string][]json.RawMessage{meta: {json.RawMessage("400")}}, "HTTP 400 Bad Request"},
 		"a tarball that is not served": {map[string][]json.RawMessage{meta: named(tarball)}, "HTTP 404 Not Found (still failing after 1 attempt(s))"},
@@ -834,6 +850,25 @@ func TestWheelContents_ADownloadItCannotRead_IsNamed(t *testing.T) {
 				t.Errorf("wheel: %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestCheckNuget_RuntimePackagesNotServed_AreEachNamed verifies that every
+// runtime package nuget.org does not serve is a problem of its own, rather
+// than the first ending the check.
+func TestCheckNuget_RuntimePackagesNotServed_AreEachNamed(t *testing.T) {
+	v, _ := newScriptedVerify(t, nil)
+	clock := newFakeClock()
+	v.deadline = &retryDeadline{now: clock.clock, sleep: clock.sleep}
+	v.digests = map[string]string{}
+	var want []string
+	for _, p := range releasePlatforms {
+		v.digests[p.asset] = strings.Repeat("e", 64)
+		want = append(want, "nuget "+p.rid+": could not read the published package: HTTP 404 Not Found (still failing after 1 attempt(s))")
+	}
+	v.checkNuget(nil, false)
+	if len(v.problems) != 1+len(want) || !slices.Equal(v.problems[1:], want) {
+		t.Errorf("problems %q, want the listing's and %q", v.problems, want)
 	}
 }
 

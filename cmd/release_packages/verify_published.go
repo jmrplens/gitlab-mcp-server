@@ -174,7 +174,7 @@ func (v *verifyPublished) fetch(rawURL string, wait allowance) ([]byte, error) {
 		if err == nil {
 			return body, nil
 		}
-		if wait == nil || !wait.wait() {
+		if !wait.wait() {
 			return nil, &fetchError{attempts: attempt, cause: err}
 		}
 		v.sayf("  .. %s: %v; retrying (attempt %d)", rawURL, err, attempt+1)
@@ -724,7 +724,7 @@ func (v *verifyPublished) checkPypiProvenance(served map[string]string) {
 		var others []string
 		for _, bundle := range bundles {
 			others = append(others, describePublisher(bundle.publisher))
-			if slices.IndexFunc(pypiPublisher, func(field [2]string) bool { return bundle.publisher[field[0]] != field[1] }) < 0 {
+			if ourPublisher(bundle) {
 				ours = append(ours, bundle.statements...)
 			}
 		}
