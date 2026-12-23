@@ -1645,7 +1645,7 @@ func TestBuildOverrideParams_OneFieldAlone_IsAnOverride(t *testing.T) {
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := buildOverrideParams(in); got == nil {
+			if buildOverrideParams(in) == nil {
 				t.Errorf("buildOverrideParams(%+v) = nil, want the override sent", in)
 			}
 		})

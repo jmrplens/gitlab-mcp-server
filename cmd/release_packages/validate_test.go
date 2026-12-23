@@ -443,7 +443,7 @@ func TestStopCommand_AnyServer_HasEndedOnReturn(t *testing.T) {
 			t.Errorf("the server printed %q, %v; want it to say it is tidy", line, readErr)
 		}
 		stopCommand(cmd, time.Hour)
-		if code := cmd.ProcessState.ExitCode(); code != tidyExit {
+		if cmd.ProcessState.ExitCode() != tidyExit {
 			t.Errorf("the server ended with %v, want its own exit status %d: it was given time to end", cmd.ProcessState, tidyExit)
 		}
 	})

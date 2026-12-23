@@ -1242,11 +1242,9 @@ class AuthenticationWalk
     form = form_of(method)
     return nil unless form
 
-    unconditional_calls(form).each do |operation, calldata, _line|
-      chain = chain_of(operation, calldata, method)
-      return @chains[key] = chain if chain
-    end
-    nil
+    @chains[key] = unconditional_calls(form).lazy.filter_map do |operation, calldata, _line|
+      chain_of(operation, calldata, method)
+    end.first
   end
 
   # helper is the method a call on the endpoint resolves to through the
@@ -1271,14 +1269,12 @@ def authentication_of(route)
   return nil unless endpoint.is_a?(Grape::Endpoint)
 
   walk = AuthenticationWalk.new(endpoint.send(:build_helpers) || Module.new, route.request_method.to_s)
-  AUTHENTICATION_FILTERS.each do |filters, at|
-    Array(endpoint.send(filters)).each do |filter|
-      site = walk.site(filter, at)
-      return site if site
-    end
+  code = AUTHENTICATION_FILTERS.flat_map do |filters, at|
+    Array(endpoint.send(filters)).map { |filter| [filter, at] }
   end
   source = endpoint.respond_to?(:source) ? endpoint.source : nil
-  source && walk.site(source, ROUTE_BLOCK)
+  code << [source, ROUTE_BLOCK] if source
+  code.lazy.filter_map { |callable, at| walk.site(callable, at) }.first
 end
 
 # ---------------------------------------------------------------------------

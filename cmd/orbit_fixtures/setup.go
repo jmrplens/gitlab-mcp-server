@@ -126,7 +126,7 @@ func setupFromArgs(args []string, getenv func(string) string, stderr io.Writer) 
 func mergePollInterval(getenv func(string) string) (time.Duration, error) {
 	value := firstNonEmpty(getenv("ORBIT_FIXTURES_MERGE_POLL_SECONDS"), "2")
 	seconds, err := strconv.ParseFloat(value, 64)
-	if err != nil || !(seconds >= 0) || seconds >= float64(math.MaxInt64)/float64(time.Second) {
+	if err != nil || math.IsNaN(seconds) || seconds < 0 || seconds >= float64(math.MaxInt64)/float64(time.Second) {
 		return 0, fmt.Errorf("ORBIT_FIXTURES_MERGE_POLL_SECONDS=%q is not a number of seconds, zero or more", value)
 	}
 	return time.Duration(seconds * float64(time.Second)), nil

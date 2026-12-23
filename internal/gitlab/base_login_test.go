@@ -213,7 +213,7 @@ func TestBaseLoginTransport_OnlyAChainThatNeverLeft_CarriesTheLogin(t *testing.T
 			if !errors.Is(err, errSent) {
 				t.Fatalf("RoundTrip() = %v, want the base transport's answer", err)
 			}
-			if got := strings.HasPrefix(sent, "Basic "); got != tt.want {
+			if strings.HasPrefix(sent, "Basic ") != tt.want {
 				t.Errorf("Authorization sent = %q, want the login sent = %v", sent, tt.want)
 			}
 			if tt.authorization != "" && sent != tt.authorization {

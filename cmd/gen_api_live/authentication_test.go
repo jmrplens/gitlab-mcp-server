@@ -297,6 +297,10 @@ module Helpers
   def by_chain
     direct
   end
+  def twice
+    direct
+    authenticate!
+  end
   def behind_branch(flag = rand > 2)
     authenticate! if flag
   end
@@ -323,6 +327,8 @@ end
   ["direct", "GET", proc { direct }],
   ["by_super", "GET", proc { by_super }],
   ["by_chain", "GET", proc { by_chain }],
+  ["twice below", "GET", proc { twice }],
+  ["twice in the block", "GET", proc { direct; authenticate! }],
   ["behind_branch", "GET", proc { behind_branch }],
   ["after_return", "GET", proc { after_return }],
   ["after_rescue", "GET", proc { after_rescue }],
@@ -355,20 +361,118 @@ func authenticationWalkSource(t *testing.T) string {
 // AuthenticationWalk itself, with Ruby, over helpers written in each form it
 // has to read: authenticate! called directly, through another helper, and
 // through super, which Ruby compiles with no method name in its calldata, all
-// authenticate every request; behind a branch, after an early return and
-// after a rescue clause it does not; and authenticate_non_get! does only on a
-// route mounted for a method other than GET or HEAD. The count floors and the
-// table checks read the walk's output over all of GitLab; this reads how it
-// takes each form apart. Without Ruby on the path the test is skipped.
+// authenticate every request; code that authenticates twice, a helper's or the
+// block's own, is recorded by the first of its calls; behind a branch, after an
+// early return and after a rescue clause it does not; and authenticate_non_get!
+// does only on a route mounted for a method other than GET or HEAD. The count
+// floors and the table checks read the walk's output over all of GitLab; this
+// reads how it takes each form apart. Without Ruby on the path the test is
+// skipped.
 func TestAuthenticationWalk_RubyForms_AreReadAsTheyRun(t *testing.T) {
 	t.Parallel()
+	got := runRuby(t, authenticationWalkStubs+authenticationWalkSource(t)+"\n"+authenticationWalkFixture)
+	want := []string{
+		"direct=direct>authenticate!",
+		"by_super=by_super>super>authenticate!",
+		"by_chain=by_chain>direct>authenticate!",
+		"twice below=twice>direct>authenticate!",
+		"twice in the block=direct>authenticate!",
+		"behind_branch=nil",
+		"after_return=nil",
+		"after_rescue=nil",
+		"non_get on GET=nil",
+		"non_get on POST=non_get>authenticate_non_get!",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the walk read the fixture as\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// authenticationOfFixture stands in for the endpoints Grape mounts, each with
+// the filters it runs before its block and the block, and prints for each
+// route where authentication_of finds that every request is authenticated and
+// through which call. A filter list left out is nil, as Grape answers for a
+// namespace that stacked none.
+const authenticationOfFixture = `module Grape
+  Endpoint = Struct.new(:befores, :before_validations, :after_validations, :source, keyword_init: true) do
+    def build_helpers
+      Module.new do
+        def signed_in
+          authenticate!
+        end
+        def noted
+          rand
+        end
+      end
+    end
+  end
+end
+Route = Struct.new(:app, :request_method)
+walked = proc { authenticate! }
+helped = proc { signed_in }
+idle = proc { noted }
+{
+  "a filter before" => { befores: [walked], source: helped },
+  "the second filter of a list" => { befores: [idle, helped], source: walked },
+  "a filter of the second list" => { befores: [idle], before_validations: [helped], after_validations: [walked] },
+  "a filter of the last list" => { befores: [], after_validations: [walked], source: helped },
+  "the block alone" => { befores: [idle], source: helped },
+  "no filter and no block" => {},
+  "nothing that authenticates" => { befores: [idle], after_validations: [idle], source: idle },
+}.each do |name, parts|
+  site = authentication_of(Route.new(Grape::Endpoint.new(**parts), "GET"))
+  puts "#{name}=#{site ? "#{site["at"]}:#{site["calls"].join(">")}" : "nil"}"
+end
+puts "a mounted application=#{authentication_of(Route.new(Object.new, "GET")).inspect}"
+`
+
+// authenticationOfSource is introspect.rb's authentication_of, which runs
+// beside [authenticationWalkSource].
+func authenticationOfSource(t *testing.T) string {
+	t.Helper()
+	_, rest, found := strings.Cut(introspectScript, "\ndef authentication_of(")
+	body, _, closed := strings.Cut(rest, "\nend\n")
+	if !found || !closed {
+		t.Fatal("introspect.rb holds no whole authentication_of")
+	}
+	return "\ndef authentication_of(" + body + "\nend\n"
+}
+
+// TestAuthenticationOf_FiltersAndBlock_TheFirstThatAuthenticatesIsTheSite runs
+// introspect.rb's authentication_of itself, with Ruby, over stand-in endpoints:
+// the site is the first of the filters, in the order Grape runs them, that
+// authenticates every request, whatever a later one or the block does; the
+// block is the site only when no filter is; and an endpoint with neither, one
+// whose code authenticates nobody and a route that mounts another application
+// have none. Without Ruby on the path the test is skipped.
+func TestAuthenticationOf_FiltersAndBlock_TheFirstThatAuthenticatesIsTheSite(t *testing.T) {
+	t.Parallel()
+	got := runRuby(t, authenticationWalkStubs+authenticationWalkSource(t)+authenticationOfSource(t)+authenticationOfFixture)
+	want := []string{
+		"a filter before=before:authenticate!",
+		"the second filter of a list=before:signed_in>authenticate!",
+		"a filter of the second list=before_validation:signed_in>authenticate!",
+		"a filter of the last list=after_validation:authenticate!",
+		"the block alone=endpoint:signed_in>authenticate!",
+		"no filter and no block=nil",
+		"nothing that authenticates=nil",
+		"a mounted application=nil",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("authentication_of read the fixture as\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// runRuby runs script with Ruby and returns the lines it prints, or skips the
+// test where Ruby is not on the path. Ruby on Windows ends each line with
+// CRLF, which is read as the end of one.
+func runRuby(t *testing.T, script string) []string {
+	t.Helper()
 	ruby, err := exec.LookPath("ruby")
 	if err != nil {
 		t.Skip("ruby is not installed")
 	}
-	dir := t.TempDir()
-	script := authenticationWalkStubs + authenticationWalkSource(t) + "\n" + authenticationWalkFixture
-	path := filepath.Join(dir, "walk.rb")
+	path := filepath.Join(t.TempDir(), "fixture.rb")
 	if err = os.WriteFile(path, []byte(script), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -376,21 +480,7 @@ func TestAuthenticationWalk_RubyForms_AreReadAsTheyRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ruby %s: %v\n%s", path, err, out)
 	}
-	want := []string{
-		"direct=direct>authenticate!",
-		"by_super=by_super>super>authenticate!",
-		"by_chain=by_chain>direct>authenticate!",
-		"behind_branch=nil",
-		"after_return=nil",
-		"after_rescue=nil",
-		"non_get on GET=nil",
-		"non_get on POST=non_get>authenticate_non_get!",
-	}
-	// Ruby on Windows ends each line it puts with CRLF.
-	lines := strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n")
-	if got := strings.Split(lines, "\n"); !reflect.DeepEqual(got, want) {
-		t.Errorf("the walk read the fixture as\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
+	return strings.Split(strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n"), "\n")
 }
 
 // TestAuthenticationFixtures_ClearTheFloor holds the fixture every other case
