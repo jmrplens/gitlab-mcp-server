@@ -328,6 +328,38 @@ func TestGet_Success(t *testing.T) {
 	}
 }
 
+// TestGet_SearchedGroups_AreSentAsGiven verifies that each flag choosing where
+// the label is looked for reaches the query under its own name, false
+// included, and that a flag left out sends nothing.
+func TestGet_SearchedGroups_AreSentAsGiven(t *testing.T) {
+	cases := []struct {
+		name  string
+		input GetInput
+		want  map[string]string
+	}{
+		{name: "no ancestors", input: GetInput{IncludeAncestorGroups: new(false)}, want: map[string]string{"include_ancestor_groups": "false"}},
+		{name: "descendants", input: GetInput{IncludeDescendantGroups: new(true)}, want: map[string]string{"include_descendant_groups": "true"}},
+		{name: "project labels too", input: GetInput{OnlyGroupLabels: new(false)}, want: map[string]string{"only_group_labels": "false"}},
+		{name: "left out", want: map[string]string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, labelJSON)
+			tc.input.GroupID, tc.input.LabelID = "10", "1"
+
+			if _, err := Get(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("Get() unexpected error: %v", err)
+			}
+			for _, param := range []string{"include_ancestor_groups", "include_descendant_groups", "only_group_labels"} {
+				got, sent := recorder.Param(param)
+				if want, given := tc.want[param]; sent != given || got != want {
+					t.Errorf("%s = %q (sent %v), want %q (sent %v)", param, got, sent, want, given)
+				}
+			}
+		})
+	}
+}
+
 // TestGet_EmptyGroupID verifies the Get_EmptyGroupID handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the returned output matches the expected fields.

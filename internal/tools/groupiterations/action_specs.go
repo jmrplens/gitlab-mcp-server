@@ -5,6 +5,7 @@ package groupiterations
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/iterationdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -22,7 +23,7 @@ func IssueActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 					"current group iteration",
 				},
 				Tags:           []string{"issue", "iteration"},
-				Usage:          "List a group's iterations (sprints) with optional state and search filters, ordered by due date and paged with page and per_page. Those of ancestor groups are included unless include_ancestors is false. Use state='current' to find the active sprint.",
+				Usage:          "List a group's iterations (sprints) with optional state, search (in title or, with in, cadence title) and updated date filters, ordered by due date and paged with page and per_page. Those of ancestor groups are included unless include_ancestors is false, and those of subgroups only with include_descendants. Use state='current' to find the active sprint.",
 				RelatedActions: []string{"group.get", "group.list", "issue.list"},
 				ParameterGuidance: map[string]toolutil.ParameterGuidance{
 					"group_id": {
@@ -41,12 +42,10 @@ func IssueActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 						ExampleBinding: `params.search:"sprint"`,
 					},
 				},
-				InputSchemaOverrides: []toolutil.InputSchemaOverride{
-					toolutil.SchemaEnumOverride("state", "opened", "upcoming", "current", "closed", "all"),
-				},
-				OpenWorld:    true,
-				Edition:      "premium",
-				OwnerPackage: "groupiterations",
+				InputSchemaOverrides: iterationdata.ListFilterSchema(),
+				OpenWorld:            true,
+				Edition:              "premium",
+				OwnerPackage:         "groupiterations",
 				IndividualTool: toolutil.IndividualToolSpec{
 					Name:        "gitlab_list_group_iterations",
 					Title:       toolutil.TitleFromName("gitlab_list_group_iterations"),

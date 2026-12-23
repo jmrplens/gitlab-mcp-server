@@ -150,7 +150,7 @@ func decorateIssueNoteMeta(options *toolutil.ActionSpecOptions, individualTool s
 		}
 		options.IndividualTool.Description = "Add a comment (note) to an issue. Returns: the created note with id, author, body, timestamps, and resolvable/internal flags. See also: gitlab_issue_note_list, gitlab_issue_get, gitlab_create_issue_discussion."
 	case "gitlab_issue_note_list":
-		options.Usage = "List all comments (notes) on an issue, including system notes. Use when the task asks to read an issue's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination."
+		options.Usage = "List all comments (notes) on an issue, including system notes. Use when the task asks to read an issue's discussion, recent comments, or activity. activity_filter narrows to only_comments or only_activity. Supports order_by, sort, and offset pagination."
 		options.Aliases = []string{"list issue comments", "show issue notes", "read issue discussion", "get issue comments"}
 		options.RelatedActions = []string{actionIssueNoteGet, actionIssueNoteCreate, actionIssueGet, actionIssueDiscussions}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -166,6 +166,7 @@ func decorateIssueNoteMeta(options *toolutil.ActionSpecOptions, individualTool s
 		// https://docs.gitlab.com/api/notes/ (list project issue notes): notes order by created_at or updated_at only.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at"),
+			toolutil.SchemaEnumOverride("activity_filter", "all_notes", "only_comments", "only_activity"),
 		}
 	case "gitlab_issue_note_get":
 		options.Usage = "Get one issue note by params.note_id. Use when the task references a specific comment or note ID on an issue."

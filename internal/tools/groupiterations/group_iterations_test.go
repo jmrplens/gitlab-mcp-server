@@ -188,6 +188,56 @@ func TestList_QueryParams(t *testing.T) {
 	}
 }
 
+// TestList_FiltersClientGoDoesNotModel_AreSent verifies that the searched
+// fields, the descendants and each end of the updated span reach the query
+// beside what client-go writes, and that a request naming none sends none.
+func TestList_FiltersClientGoDoesNotModel_AreSent(t *testing.T) {
+	cases := []struct {
+		name  string
+		input ListInput
+		want  map[string]string
+	}{
+		{
+			name: "all",
+			input: ListInput{Search: "sprint", ListFilters: iterationdata.ListFilters{
+				In: []string{"cadence_title"}, IncludeDescendants: true, UpdatedAfter: "2026-01-02", UpdatedBefore: "2026-03-04T05:06:07Z",
+			}},
+			want: map[string]string{
+				"search": "sprint", "in[]": "cadence_title", "include_descendants": "true",
+				"updated_after": "2026-01-02T00:00:00Z", "updated_before": "2026-03-04T05:06:07Z",
+			},
+		},
+		{name: "none", want: map[string]string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, `[]`)
+			tc.input.GroupID = "5"
+
+			if _, err := List(t.Context(), client, tc.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			for _, param := range []string{"search", "in[]", "include_descendants", "updated_after", "updated_before"} {
+				got, sent := recorder.Param(param)
+				if want, given := tc.want[param]; sent != given || got != want {
+					t.Errorf("%s = %q (sent %v), want %q (sent %v)", param, got, sent, want, given)
+				}
+			}
+		})
+	}
+}
+
+// TestList_DateGitLabCannotRead_IsRefusedBeforeTheRequest verifies that an
+// updated date that does not parse is refused by name with nothing sent.
+func TestList_DateGitLabCannotRead_IsRefusedBeforeTheRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+
+	_, err := List(t.Context(), client, ListInput{GroupID: "5", UpdatedAfter: "last week"})
+	if err == nil || !strings.Contains(err.Error(), "updated_after must be") {
+		t.Errorf("List() error = %v, want updated_after refused", err)
+	}
+}
+
 // TestList_Schema_OffersNoOrderingOrKeysetArgument verifies that the group
 // iteration list publishes no order_by, sort, pagination or page_token, and
 // refuses each before any request (issue 1600). GET /groups/:id/iterations

@@ -20,6 +20,7 @@ type ListInput struct {
 	State            string               `json:"state,omitempty" jsonschema:"Filter by state: opened, upcoming, current, closed, all"`
 	Search           string               `json:"search,omitempty" jsonschema:"Search by title"`
 	IncludeAncestors *bool                `json:"include_ancestors,omitempty" jsonschema:"Include the iterations of the ancestors of the project's group (default true). Pass false for that group's own iterations only"`
+	iterationdata.ListFilters
 	toolutil.PaginationInput
 }
 
@@ -42,8 +43,18 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.ProjectID == "" {
 		return ListOutput{}, toolutil.ErrFieldRequired("project_id")
 	}
+	updated, err := input.Read(input.Search)
+	if err != nil {
+		return ListOutput{}, toolutil.WrapErrWithMessage("gitlab_list_project_iterations", err)
+	}
 	opts := iterationdata.NewProjectListOptions(input.Page, input.PerPage, input.State, input.Search, input.IncludeAncestors)
-	items, resp, err := client.GL().ProjectIterations.ListProjectIterations(string(input.ProjectID), opts, gl.WithContext(ctx))
+	items, resp, err := client.GL().ProjectIterations.ListProjectIterations(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"in":                  input.In,
+			"include_descendants": input.IncludeDescendants,
+			"updated_after":       updated.After,
+			"updated_before":      updated.Before,
+		}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("gitlab_list_project_iterations", err, http.StatusNotFound, "verify project_id with project.get. Iterations require Premium license")
 	}

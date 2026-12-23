@@ -5,6 +5,7 @@ package projectiterations
 
 import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/iterationdata"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -41,7 +42,7 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 			"show project sprints",
 			"project iteration cadences",
 		},
-		Usage:          "List the iterations (time-boxed sprints) scoped to one project, including those inherited from ancestor groups unless include_ancestors is false. Use this when the prompt asks for a project's sprints, current iteration, or upcoming cadences. Filter by state (opened, upcoming, current, closed, all) and search by title. Iterations are a Premium/Ultimate feature: a 404 usually means the instance or project tier lacks iteration support, not that the project is missing.",
+		Usage:          "List the iterations (time-boxed sprints) scoped to one project, including those inherited from ancestor groups unless include_ancestors is false. Use this when the prompt asks for a project's sprints, current iteration, or upcoming cadences. Filter by state (opened, upcoming, current, closed, all), search by title or, with in, by cadence title, and narrow by updated date. Iterations are a Premium/Ultimate feature: a 404 usually means the instance or project tier lacks iteration support, not that the project is missing.",
 		Tags:           []string{"issue", "iteration", "sprint"},
 		RelatedActions: []string{actionListGroup, actionIssueList, actionMilestoneList},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
@@ -62,12 +63,10 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 			},
 		},
 		// https://docs.gitlab.com/api/iterations/#list-project-iterations
-		InputSchemaOverrides: []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("state", "opened", "upcoming", "current", "closed", "all"),
-		},
-		OpenWorld:    true,
-		Edition:      "premium",
-		OwnerPackage: ownerPackage,
+		InputSchemaOverrides: iterationdata.ListFilterSchema(),
+		OpenWorld:            true,
+		Edition:              "premium",
+		OwnerPackage:         ownerPackage,
 		IndividualTool: toolutil.IndividualToolSpec{
 			Name:        individualTool,
 			Title:       toolutil.TitleFromName(individualTool),

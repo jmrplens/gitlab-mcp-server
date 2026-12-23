@@ -440,6 +440,33 @@ func TestLabelGet_Success(t *testing.T) {
 	}
 }
 
+// TestLabelGet_IncludeAncestorGroups_IsSentAsGiven verifies that both values
+// reach the query, false above all since GitLab reads an absent one as true,
+// and that nothing is sent when the caller leaves it out.
+func TestLabelGet_IncludeAncestorGroups_IsSentAsGiven(t *testing.T) {
+	cases := []struct {
+		name  string
+		value *bool
+		want  string
+	}{
+		{name: "false", value: new(false), want: "false"},
+		{name: "true", value: new(true), want: "true"},
+		{name: "left out"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, labelJSON)
+
+			if _, err := Get(t.Context(), client, GetInput{ProjectID: "42", LabelID: "bug", IncludeAncestorGroups: tc.value}); err != nil {
+				t.Fatalf("Get() unexpected error: %v", err)
+			}
+			if got, sent := recorder.Param("include_ancestor_groups"); got != tc.want || sent != (tc.value != nil) {
+				t.Errorf("include_ancestor_groups = %q (sent %v), want %q", got, sent, tc.want)
+			}
+		})
+	}
+}
+
 // TestLabelGet_NotFound verifies LabelGet when not found.
 func TestLabelGet_NotFound(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

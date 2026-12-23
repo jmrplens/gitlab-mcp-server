@@ -69,7 +69,8 @@ type UpdateNoteInput struct {
 	IssueIID     int64                `json:"issue_iid" jsonschema:"Issue internal ID,required"`
 	DiscussionID string               `json:"discussion_id" jsonschema:"Discussion ID,required"`
 	NoteID       int64                `json:"note_id" jsonschema:"Note ID to update,required"`
-	Body         string               `json:"body" jsonschema:"Updated note body,required"`
+	Body         string               `json:"body,omitempty" jsonschema:"Updated note body. Pass either body or resolved, not both"`
+	Resolved     *bool                `json:"resolved,omitempty" jsonschema:"True to resolve the note, false to reopen it, on a resolvable thread. Pass either body or resolved, not both"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -204,7 +205,22 @@ func AddNote(ctx context.Context, client *gitlabclient.Client, input AddNoteInpu
 	return capturedThreadNoteWrite("issue_discussion_add_note", note, resp, captured)
 }
 
-// UpdateNote updates an existing issue discussion note.
+// checkNoteUpdate holds an edit to exactly one of a body and a resolution,
+// which is what GitLab takes (exactly_one_of :body, :resolved,
+// lib/api/discussions.rb).
+func checkNoteUpdate(input UpdateNoteInput) error {
+	const op = "issue_discussion_update_note"
+	if input.Body == "" && input.Resolved == nil {
+		return errors.New(op + ": pass body to replace the note's text, or resolved to resolve or reopen it")
+	}
+	if input.Body != "" && input.Resolved != nil {
+		return errors.New(op + ": body and resolved are mutually exclusive, so edit the text in one call and resolve in another")
+	}
+	return nil
+}
+
+// UpdateNote edits the text of an issue discussion note, or resolves or
+// reopens it.
 func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNoteInput) (NoteOutput, error) {
 	if err := toolutil.RequireProjectItem(ctx, "issue_discussion_update_note", input.ProjectID, "issue_iid", input.IssueIID); err != nil {
 		return NoteOutput{}, err
@@ -215,20 +231,39 @@ func UpdateNote(ctx context.Context, client *gitlabclient.Client, input UpdateNo
 	if input.NoteID <= 0 {
 		return NoteOutput{}, toolutil.ErrRequiredInt64("issue_discussion_update_note", "note_id")
 	}
+	if err := checkNoteUpdate(input); err != nil {
+		return NoteOutput{}, err
+	}
 	if askErr := toolutil.ConfirmQuickActions(ctx, "issue_discussion_update_note", input.Body); askErr != nil {
 		return NoteOutput{}, askErr
 	}
-	opts := &gl.UpdateIssueDiscussionNoteOptions{
-		Body: new(input.Body),
+	opts := &gl.UpdateIssueDiscussionNoteOptions{}
+	if input.Body != "" {
+		opts.Body = new(input.Body)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	note, resp, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx))
+	note, resp, err := client.GL().Discussions.UpdateIssueDiscussionNote(string(input.ProjectID), input.IssueIID, input.DiscussionID, input.NoteID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"resolved": input.Resolved}))
 	if err != nil {
+		if input.Resolved != nil {
+			return NoteOutput{}, resolveNoteError(err)
+		}
 		err = toolutil.CommandsOnlyEditDecodeError(resp, err, input.NoteID)
 		return NoteOutput{}, toolutil.WrapErrWithStatusHint("issue_discussion_update_note", err, http.StatusForbidden,
 			"only the note author can edit a discussion note")
 	}
 	return capturedThreadNoteEdit("issue_discussion_update_note", note, resp, captured, input.NoteID)
+}
+
+// resolveNoteError says why GitLab refused to resolve or reopen one note: the
+// role it takes, or that the note starts no thread, which it answers with 400.
+func resolveNoteError(err error) error {
+	const op = "issue_discussion_update_note"
+	if toolutil.IsPermissionRefusal(err) {
+		return toolutil.WrapErrWithHint(op, err, resolveForbiddenHint)
+	}
+	return toolutil.WrapErrWithStatusHint(op, err, http.StatusBadRequest,
+		"only a note of a discussion thread can be resolved, not a standalone comment or a system note. issue.discussion_get shows each note's resolvable flag")
 }
 
 // DeleteNote deletes an issue discussion note.

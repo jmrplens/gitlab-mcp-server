@@ -3604,6 +3604,41 @@ func TestCreate_SuccessCov(t *testing.T) {
 	}
 }
 
+// TestCreate_ParamsClientGoDoesNotModel_AreSent verifies that the labels to
+// add and to leave off and the discussion lock reach the body, a false lock
+// included, and that an input naming none sends none.
+func TestCreate_ParamsClientGoDoesNotModel_AreSent(t *testing.T) {
+	cases := []struct {
+		name  string
+		input CreateInput
+		want  map[string]string
+	}{
+		{
+			name:  "all",
+			input: CreateInput{Labels: []string{"bug"}, AddLabels: []string{"triage", "ux"}, RemoveLabels: []string{"stale"}, DiscussionLocked: new(true)},
+			want:  map[string]string{"labels": `"bug"`, "add_labels": `"triage,ux"`, "remove_labels": `"stale"`, "discussion_locked": "true"},
+		},
+		{name: "false lock", input: CreateInput{DiscussionLocked: new(false)}, want: map[string]string{"discussion_locked": "false"}},
+		{name: "none", want: map[string]string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, `{}`, issueJSONNoTasks)
+			tc.input.ProjectID, tc.input.Title = testProjectID, "Test"
+
+			if _, err := Create(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("Create() error = %v", err)
+			}
+			for _, param := range []string{"labels", "add_labels", "remove_labels", "discussion_locked"} {
+				got, sent := recorder.Member(param)
+				if want, given := tc.want[param]; sent != given || got != want {
+					t.Errorf("%s = %s (sent %v), want %s (sent %v)", param, got, sent, want, given)
+				}
+			}
+		})
+	}
+}
+
 // TestCreate_WithCreatedAt verifies Create when with created at.
 func TestCreate_WithCreatedAt(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(issueMockHandler))

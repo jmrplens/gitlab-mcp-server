@@ -24,8 +24,9 @@ import (
 // personal project of each surface's own, reads it back with next steps that
 // name the calls that surface takes, subscribes to it, reads the
 // subscription back, ends it, and shows the promotion of a personal
-// project's label refused; then promotes a label of a group project and
-// finds it among the group's labels.
+// project's label refused; then promotes a label of a subgroup's project,
+// finds it among the subgroup's labels, and reads it and a label of the group
+// above from the project, with and without the ancestor groups.
 //
 // Replaces: TestMeta_ProjectLabelsDeep
 func TestProjectLabels_SubscribeAndPromote_ReadBack(t *testing.T) {
@@ -65,7 +66,8 @@ func TestProjectLabels_SubscribeAndPromote_ReadBack(t *testing.T) {
 		refused := harness.ExpectToolError(s, actionProjectLabelPromote, label, "promote")
 		e.T.Logf("the promotion of a personal project's label is refused: %s", firstLine(refused))
 
-		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("promotion"))
+		parent := fixture.NewGroup(e, fixture.WithGroupNamePrefix("labelparent"))
+		group := fixture.NewSubgroup(e, parent, fixture.WithShortGroupName("promotion"))
 		grouped := fixture.NewProject(e, fixture.WithNamePrefix("groupedlabels"), fixture.InGroup(group))
 		promotable := e.Name("promotable")
 		groupedLabel := harness.Do[labeldata.Output](s, actionProjectLabelCreate, map[string]any{"project_id": grouped.IDParam(), "name": promotable, "color": labelColor})
@@ -76,6 +78,22 @@ func TestProjectLabels_SubscribeAndPromote_ReadBack(t *testing.T) {
 		if !groupHasLabel(e, group, promotable) {
 			e.T.Errorf("group %d does not hold the label %q after its promotion", group.ID, promotable)
 		}
+
+		// The project always reads the labels of its own group, which now
+		// holds the promoted one, and the labels of the groups above that
+		// group unless include_ancestor_groups is false.
+		above := fixture.NewGroupLabel(e, parent, "inherited")
+		own := harness.Do[labeldata.Output](s, actionProjectLabelGet, map[string]any{
+			"project_id": grouped.IDParam(), "label_id": promotable, "include_ancestor_groups": false,
+		})
+		if own.Name != promotable || own.IsProjectLabel == nil || *own.IsProjectLabel {
+			e.T.Errorf("label_get without the ancestor groups answered %+v, want the group label %q", own, promotable)
+		}
+		inherited := map[string]any{"project_id": grouped.IDParam(), "label_id": above.Name}
+		if found := harness.Do[labeldata.Output](s, actionProjectLabelGet, inherited); found.ID != above.ID {
+			e.T.Errorf("label_get answered %+v, want the label %d of the group above", found, above.ID)
+		}
+		harness.Refused(s, actionProjectLabelGet, withParams(inherited, map[string]any{"include_ancestor_groups": false}), harness.FailureNotFound)
 	})
 }
 

@@ -60,14 +60,14 @@ func contentDeclarations() []paramDeclaration {
 		add(categoryDeclaredNotApplied, reasonWikiNoteConfidentialUpdate, "PUT "+notes+"/:note_id", "confidential")
 		add(categoryUpstream, reasonWikiFrontMatter, "POST /"+scope+"/:id/wikis", "front_matter")
 		add(categoryUpstream, reasonWikiFrontMatter, "PUT /"+scope+"/:id/wikis/:slug", "front_matter")
-		add(categoryUpstream, reasonIterationListFilters, "GET /"+scope+"/:id/iterations", "in", "include_descendants", "updated_after", "updated_before")
+		declared = append(declared, awaiting("GET /"+scope+"/:id/iterations", reasonIterationListFilters, "in", "include_descendants", "updated_after", "updated_before")...)
 	}
 	for _, route := range []string{"GET /snippets", "GET /snippets/public"} {
 		add(categoryUpstream, reasonSnippetListDates, route, "created_after", "created_before")
 	}
 	add(categoryUpstream, reasonPagesDomainFilter, "GET /pages/domains", "domain")
 	add(categoryDeclaredNotApplied, reasonPagesDomainRename, "POST /projects/:id/pages/domains", "user_provided_certificate", "user_provided_key")
-	add(categoryUpstream, reasonGroupLabelGet, "GET /groups/:id/labels/:name", "include_ancestor_groups", "include_descendant_groups", "only_group_labels")
-	add(categoryUpstream, reasonProjectLabelGet, "GET /projects/:id/labels/:name", "include_ancestor_groups")
+	declared = append(declared, awaiting("GET /groups/:id/labels/:name", reasonGroupLabelGet, "include_ancestor_groups", "include_descendant_groups", "only_group_labels")...)
+	declared = append(declared, awaiting("GET /projects/:id/labels/:name", reasonProjectLabelGet, "include_ancestor_groups")...)
 	return declared
 }

@@ -46,6 +46,33 @@ func TestIssue_CreateAndUpdate_TitleFollows(t *testing.T) {
 	})
 }
 
+// TestIssue_Create_AddsRemovesLabelsAndLocksTheDiscussion creates an issue on
+// every surface with a label, one to add and one to leave off, and with its
+// discussion locked, and reads all of it off the answer. The label left off is
+// created first, since GitLab looks it up before it creates the names of
+// labels and leaves on one it did not find.
+func TestIssue_Create_AddsRemovesLabelsAndLocksTheDiscussion(t *testing.T) {
+	e := harness.New(t)
+
+	type createFixture struct {
+		project fixture.Project
+		dropped fixture.Label
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) createFixture {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("issuecreatelabels"))
+		return createFixture{project: project, dropped: fixture.NewLabel(e, project, "dropped")}
+	}, func(e *harness.Env, surface harness.Surface, f createFixture) {
+		created := harness.Do[issues.Output](e.On(surface), actionIssueCreate, map[string]any{
+			"project_id": f.project.IDParam(), "title": e.Name("issue"), "labels": []string{"kept", f.dropped.Name},
+			"add_labels": []string{"added"}, "remove_labels": []string{f.dropped.Name}, "discussion_locked": true,
+		})
+		slices.Sort(created.Labels)
+		if !slices.Equal(created.Labels, []string{"added", "kept"}) || !created.DiscussionLocked {
+			e.T.Errorf("issue create answered labels %v and discussion_locked %t, want added and kept, locked", created.Labels, created.DiscussionLocked)
+		}
+	})
+}
+
 // TestIssue_Update_StaleLockVersion_IsRefused retitles an issue of its own on
 // every surface with the lock_version its read answered with, then sends the
 // same version again: GitLab 19.7 refuses the second retitle with 409, since

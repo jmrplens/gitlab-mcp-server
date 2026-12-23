@@ -19,6 +19,8 @@ import (
 type GetInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	LabelID   toolutil.StringOrInt `json:"label_id"   jsonschema:"Label ID or name,required"`
+
+	IncludeAncestorGroups *bool `json:"include_ancestor_groups,omitempty" jsonschema:"Also find a label of the groups above the project's group (default true). false looks among the labels of the project and of its own group"`
 }
 
 // CreateInput defines parameters for creating a label.
@@ -128,7 +130,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, errors.New("labelGet: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	l, _, err := client.GL().Labels.GetLabel(string(input.ProjectID), string(input.LabelID), gl.WithContext(ctx))
+	l, _, err := client.GL().Labels.GetLabel(string(input.ProjectID), string(input.LabelID), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"include_ancestor_groups": input.IncludeAncestorGroups}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("labelGet", err, http.StatusNotFound,
 			"verify label_id (numeric ID or name) with project.label_list; label names are case-sensitive")

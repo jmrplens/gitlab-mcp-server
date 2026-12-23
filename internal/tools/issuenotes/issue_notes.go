@@ -62,6 +62,8 @@ type ListInput struct {
 	IssueIID  int64                `json:"issue_iid"          jsonschema:"Issue internal ID,required"`
 	OrderBy   string               `json:"order_by,omitempty" jsonschema:"Order by field (created_at, updated_at)"`
 	Sort      string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
+
+	ActivityFilter string `json:"activity_filter,omitempty" jsonschema:"Which notes to list: all_notes (GitLab's default), only_comments, or only_activity (system notes alone)"`
 	toolutil.PaginationInput
 }
 
@@ -181,7 +183,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	notes, resp, err := client.GL().Notes.ListIssueNotes(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx))
+	notes, resp, err := client.GL().Notes.ListIssueNotes(string(input.ProjectID), input.IssueIID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"activity_filter": input.ActivityFilter}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("issueNoteList", err, http.StatusNotFound,
 			"verify project_id and issue_iid with issue.get")
