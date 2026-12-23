@@ -9,7 +9,21 @@ package repository
 import (
 	"regexp"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
+
+// TestActionSpecs_TreePagination_OffersWhatTheTreeTakes holds the tree to the
+// methods its route takes: GitLab calls the default legacy there, answers
+// offset, which the shared parameter offers, with 400, and takes none for a
+// whole recursive tree.
+func TestActionSpecs_TreePagination_OffersWhatTheTreeTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{"tree.pagination": {"legacy", "keyset", "none"}})
+}
 
 // TestActionSpecs_ChangelogVersion_IsHeldToTheSemanticVersionGitLabRequires
 // verifies that the two changelog actions, and no other, publish version with

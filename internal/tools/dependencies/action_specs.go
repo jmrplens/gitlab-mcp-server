@@ -97,6 +97,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 			ValueSource:    "Pipeline numeric ID to export dependencies from.",
 			ExampleBinding: "params.pipeline_id:100",
 		}
+		overrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("export_type", "sbom")}
 	case "project_export_create":
 		aliases = []string{"export project dependency list", "project sbom export", "project dependencies csv export"}
 		usage = "Export a project's dependency list as a JSON object, CSV or CycloneDX 1.6 SBOM. " + projectExportTypeGuidance + exportCreationGuidance

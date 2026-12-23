@@ -518,6 +518,7 @@ func userInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOverr
 				"enum":        []any{"instance_type", "group_type", "project_type"},
 				"description": "Runner scope: instance_type (shared), group_type (requires group_id), or project_type (requires project_id).",
 			}),
+			toolutil.SchemaEnumOverride("access_level", "not_protected", "ref_protected"),
 		}
 	case "gitlab_list_user_contribution_events":
 		// Docs: https://docs.gitlab.com/api/events/#list-a-users-contribution-events

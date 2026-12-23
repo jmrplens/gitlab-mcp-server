@@ -73,6 +73,9 @@ func doraMetricReadSpec(name string, route toolutil.ActionRoute, individualTool 
 			toolutil.SchemaPropertyOverride("interval", map[string]any{
 				"enum": []any{"daily", "monthly", "all"},
 			}),
+			// Environment.tiers, which ee/lib/api/dora/metrics.rb takes each
+			// tier of the list from.
+			toolutil.SchemaItemsEnumOverride("environment_tiers", "production", "staging", "testing", "development", "other"),
 		},
 	}
 	switch name {

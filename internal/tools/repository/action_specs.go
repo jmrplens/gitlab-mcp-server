@@ -118,6 +118,9 @@ func repositoryOptionsForAction(individualTool string) toolutil.ActionSpecOption
 				ExampleBinding: `params.ref:"main"`,
 			},
 		}
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPaginationOverride(" none returns the whole tree in one answer and needs recursive:true.", "none"),
+		}
 		options.IndividualTool.Description = "List repository tree items. Returns: paths, object IDs, entry types (blob/tree/commit), modes, each entry's last commit when with_last_commit is set, and pagination metadata. See also: gitlab_repository_blob, gitlab_repository_raw_blob, gitlab_branch_list."
 	case "gitlab_repository_blob":
 		options.Usage = "Get blob metadata/content for a specific file path and ref. Use when you need one file's content or metadata after locating its path."

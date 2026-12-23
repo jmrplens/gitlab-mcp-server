@@ -182,7 +182,7 @@ type PolicyListOutput struct {
 // filters and the page.
 type GroupPolicyListInput struct {
 	GroupID        toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	TriggerType    string               `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns"`
+	TriggerType    string               `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes"`
 	LifecycleState string               `json:"lifecycle_state,omitempty" jsonschema:"Return only active policies (GitLab's default), only disabled ones, or all of them"`
 	PolicyPageInput
 }
@@ -206,7 +206,7 @@ func (in PolicyPageInput) apply(opts *gl.ListOptions) {
 // listed, the filters and the page.
 type OrganizationPolicyListInput struct {
 	OrganizationID int64   `json:"organization_id" jsonschema:"Organization ID,required"`
-	TriggerType    string  `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns"`
+	TriggerType    string  `json:"trigger_type,omitempty" jsonschema:"Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes"`
 	LifecycleState string  `json:"lifecycle_state,omitempty" jsonschema:"Return only active policies (GitLab's default), only disabled ones, or all of them"`
 	NamespaceIDs   []int64 `json:"namespace_ids,omitempty" jsonschema:"Return only the policies of these namespaces, usually a group and its ancestors, plus the organization-wide ones. Up to 21 IDs"`
 	PolicyPageInput

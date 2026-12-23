@@ -47,7 +47,7 @@ type CreateInput struct {
 	IssueIID        int                  `json:"issue_iid" jsonschema:"Source issue IID,required"`
 	TargetProjectID string               `json:"target_project_id" jsonschema:"Target project ID or path,required"`
 	TargetIssueIID  string               `json:"target_issue_iid" jsonschema:"Target issue IID,required"`
-	LinkType        string               `json:"link_type" jsonschema:"Link type: relates_to (default), blocks, or is_blocked_by"`
+	LinkType        string               `json:"link_type" jsonschema:"Link type. Defaults to relates_to. The other two need Premium"`
 }
 
 // DeleteInput holds parameters for deleting an issue link.

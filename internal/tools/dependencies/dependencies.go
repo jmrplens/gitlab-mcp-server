@@ -25,7 +25,7 @@ type ListInput struct {
 // CreateExportInput defines parameters for creating a dependency list export.
 type CreateExportInput struct {
 	PipelineID int64  `json:"pipeline_id" jsonschema:"Pipeline ID to export dependencies from,required"`
-	ExportType string `json:"export_type,omitempty" jsonschema:"Export type (default: sbom)"`
+	ExportType string `json:"export_type,omitempty" jsonschema:"Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default"`
 }
 
 // CreateProjectExportInput defines parameters for exporting a project's

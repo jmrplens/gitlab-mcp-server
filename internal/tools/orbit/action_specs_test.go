@@ -355,6 +355,25 @@ func TestOrbit_QuerySpec_TeachesGQL(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ResponseFormat_PublishesWhatEachRouteTakes holds the four
+// actions that read an Orbit REST route to the formats that route takes: gql
+// for the two queries, and never json, which the handler reads as raw only for
+// a call that skips the schema. The scopes of orbit.grep stay open, since
+// GitLab reads mr and MergeRequest as well as merge_requests.
+func TestActionSpecs_ResponseFormat_PublishesWhatEachRouteTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"query.response_format":       {"raw", "llm", "gql"},
+		"named_query.response_format": {"raw", "llm", "gql"},
+		"context.response_format":     {"raw", "llm"},
+		"grep.response_format":        {"raw", "llm"},
+		"grep.scopes":                 nil,
+	})
+}
+
 // TestOrbit_QueryResponseFormat_NamesTheThreeFormats verifies that the schema
 // description of orbit.query's response_format names the three formats
 // POST /orbit/query takes, gql among them, that orbit.dsl, whose MCP tool

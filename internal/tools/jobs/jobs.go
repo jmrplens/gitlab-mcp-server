@@ -112,7 +112,7 @@ func rawJobsOutput(jobs []*jobAPI, resp *gl.Response) ListOutput {
 type ListInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"               jsonschema:"Project ID or URL-encoded path,required"`
 	PipelineID     int64                `json:"pipeline_id"              jsonschema:"Pipeline ID to list jobs for,required"`
-	Scope          []string             `json:"scope,omitempty"          jsonschema:"Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled"`
+	Scope          []string             `json:"scope,omitempty"          jsonschema:"Job statuses to list. Every status when omitted"`
 	IncludeRetried bool                 `json:"include_retried,omitempty" jsonschema:"Include retried jobs in the response"`
 	toolutil.PaginationInput
 }
@@ -570,7 +570,7 @@ const maxArtifactBytes = 1 << 20
 // anything a caller wants (issue 1165).
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"      jsonschema:"Project ID or URL-encoded path,required"`
-	Scope     []string             `json:"scope,omitempty" jsonschema:"Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled"`
+	Scope     []string             `json:"scope,omitempty" jsonschema:"Job statuses to list. Every status when omitted"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -609,7 +609,7 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 type BridgeListInput struct {
 	ProjectID      toolutil.StringOrInt `json:"project_id"  jsonschema:"Project ID or URL-encoded path,required"`
 	PipelineID     int64                `json:"pipeline_id" jsonschema:"Pipeline ID to list bridge jobs for,required"`
-	Scope          []string             `json:"scope,omitempty" jsonschema:"Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled"`
+	Scope          []string             `json:"scope,omitempty" jsonschema:"Job statuses to list. Every status when omitted"`
 	IncludeRetried bool                 `json:"include_retried,omitempty" jsonschema:"Include retried bridge jobs in the response"`
 	toolutil.PaginationInput
 }

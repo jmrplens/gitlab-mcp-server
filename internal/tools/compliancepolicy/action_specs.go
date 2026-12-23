@@ -5,6 +5,7 @@ package compliancepolicy
 
 import (
 	"maps"
+	"slices"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -119,6 +120,30 @@ var (
 	policyModes               = []string{"audit", "warn", "enforce"}
 )
 
+// The triggers a policy responds to, Triggers::ALL of the
+// gitlab-policy-store gem at GitLab 19.7.0-ee. A group policy takes the first
+// list alone (its NAMESPACE_SCOPED_TYPES): the three deployment and
+// environment triggers carry no group, and GitLab refuses a group policy
+// written with one.
+var (
+	policyGroupTriggers = []string{
+		"project.before_settings_update", "project.after_create", "project.after_transfer", "ai_agent.before_tool_call",
+	}
+	policyTriggers = slices.Concat(policyGroupTriggers, []string{
+		"deployment_requested", "environment_advanced", "deployment_promoted",
+	})
+)
+
+// policyWriteTriggers returns the triggers a create or an update takes.
+func policyWriteTriggers(individualTool string) []string {
+	switch individualTool {
+	case toolStoreGroupCreate, toolStoreGroupUpdate:
+		return policyGroupTriggers
+	default:
+		return policyTriggers
+	}
+}
+
 // policyStoreReadSpec builds a read of the policy store: a catalog or one
 // policy.
 func policyStoreReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -131,6 +156,7 @@ func policyStoreListSpec(name string, route toolutil.ActionRoute, individualTool
 	options := policyStoreOptions(individualTool)
 	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("lifecycle_state", policyListLifecycleStates...),
+		toolutil.SchemaEnumOverride("trigger_type", policyTriggers...),
 	}
 	return toolutil.NewReadActionSpec(name, route, options)
 }
@@ -141,6 +167,7 @@ func policyStoreCreateSpec(name string, route toolutil.ActionRoute, individualTo
 	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("mode", policyModes...),
 		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
+		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
 	}
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
@@ -153,6 +180,7 @@ func policyStoreUpdateSpec(name string, route toolutil.ActionRoute, individualTo
 	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("mode", policyModes...),
 		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
+		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
 		toolutil.SchemaAnyOfRequired("name", "description", "trigger_type", "rules", "actions", "mode", "lifecycle_state", "policy_scope", "scope_rego"),
 	}
 	return toolutil.NewUpdateActionSpec(name, route, options)
@@ -242,9 +270,9 @@ var (
 	storeTriggerGuidance = toolutil.ParameterGuidance{
 		SemanticRole:   "policy_trigger",
 		ValueSource:    "An id compliance_policy.store_trigger_list returns.",
-		ExampleBinding: `params.trigger_type:"deployment_requested"`,
+		ExampleBinding: `params.trigger_type:"project.after_create"`,
 		CommonConfusions: []string{
-			"A group policy takes only the triggers that carry the group hierarchy: Project settings change requested, Project created, Project transferred and, from GitLab 19.7, AI agent tool call requested, whose ids the trigger list gives.",
+			"A group policy takes only the triggers that carry the group hierarchy: the three project ones and, from GitLab 19.7, the AI agent tool call one.",
 			"The AI agent tool call trigger is listed only where the ai_agent_tool_call_policies feature flag is on for the whole instance, and its policies take mode enforce alone.",
 		},
 	}

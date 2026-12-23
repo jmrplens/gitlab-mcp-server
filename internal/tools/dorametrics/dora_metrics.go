@@ -21,7 +21,7 @@ type ProjectInput struct {
 	StartDate        string               `json:"start_date,omitempty"        jsonschema:"Start date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to three months ago"`
 	EndDate          string               `json:"end_date,omitempty"          jsonschema:"End date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to today"`
 	Interval         string               `json:"interval,omitempty"          jsonschema:"Aggregation interval: daily, monthly, all (default: daily)"`
-	EnvironmentTiers []string             `json:"environment_tiers,omitempty" jsonschema:"Filter by environment tiers (e.g. production, staging)"`
+	EnvironmentTiers []string             `json:"environment_tiers,omitempty" jsonschema:"Environment tiers to count. GitLab counts production alone when omitted"`
 }
 
 // GroupInput defines parameters for retrieving group-level DORA metrics.
@@ -31,7 +31,7 @@ type GroupInput struct {
 	StartDate        string               `json:"start_date,omitempty"        jsonschema:"Start date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to three months ago"`
 	EndDate          string               `json:"end_date,omitempty"          jsonschema:"End date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to today"`
 	Interval         string               `json:"interval,omitempty"          jsonschema:"Aggregation interval: daily, monthly, all (default: daily)"`
-	EnvironmentTiers []string             `json:"environment_tiers,omitempty" jsonschema:"Filter by environment tiers (e.g. production, staging)"`
+	EnvironmentTiers []string             `json:"environment_tiers,omitempty" jsonschema:"Environment tiers to count. GitLab counts production alone when omitted"`
 }
 
 // MetricOutput represents a single DORA metric data point.

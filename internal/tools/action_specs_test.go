@@ -1256,9 +1256,6 @@ const (
 	// clearingNotStored is a field that names an operation, a credential, a
 	// file or a moment rather than a stored value an update can empty.
 	clearingNotStored clearingCategory = "not-stored"
-	// clearingOneOf is a field that takes one of a fixed set of values, of
-	// which the empty string is none.
-	clearingOneOf clearingCategory = "one-of"
 	// clearingUnexercised is a field of an action whose write the probe's
 	// generic answers cannot reach; its package's own tests hold its clears.
 	clearingUnexercised clearingCategory = "unexercised"
@@ -1285,11 +1282,6 @@ func clearRequired(reason string) clearingDeclaration {
 // value.
 func clearNotStored(reason string) clearingDeclaration {
 	return clearingDeclaration{category: clearingNotStored, reason: reason}
-}
-
-// clearOneOf declares a field that takes one of a fixed set of values.
-func clearOneOf(reason string) clearingDeclaration {
-	return clearingDeclaration{category: clearingOneOf, reason: reason}
 }
 
 // clearUnexercised declares a field of an action the probe cannot drive to its
@@ -1529,7 +1521,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"repository.file_update.last_commit_id":                    clearNotStored(reasonCommitMetadata),
 	"repository.file_update.start_branch":                      clearNotStored(reasonCommitMetadata),
 	"repository.update_submodule.commit_message":               clearNotStored(reasonCommitMetadata),
-	"runner.update.access_level":                               clearOneOf("one of not_protected or ref_protected"),
 	"snippet.project_update.content":                           clearRequired(reasonSnippetContent),
 	"snippet.project_update.file_name":                         clearRequired(reasonSnippetFileName),
 	"snippet.project_update.files":                             clearNotStored("each entry is a file action (create, update, delete or move), so an empty list changes nothing"),

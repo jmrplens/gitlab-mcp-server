@@ -20,6 +20,24 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_Scope_PublishesEveryJobStatus holds the three job lists to
+// the thirteen statuses GitLab filters by, on the elements of the list.
+func TestActionSpecs_Scope_PublishesEveryJobStatus(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	statuses := []string{
+		"created", "waiting_for_resource", "preparing", "waiting_for_callback", "pending", "running",
+		"success", "failed", "canceling", "canceled", "skipped", "manual", "scheduled",
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"list.scope":         statuses,
+		"list_project.scope": statuses,
+		"list_bridges.scope": statuses,
+	})
+}
+
 // TestCatalogSurface_ConfirmDeclined verifies that a declined confirmation
 // stops erase, delete_artifacts and delete_project_artifacts before GitLab is
 // reached, and answers with an error result that says the user declined. The

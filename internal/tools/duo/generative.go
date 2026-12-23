@@ -108,7 +108,7 @@ type CompletionContextInput struct {
 type CodeCompletionInput struct {
 	CurrentFile     CompletionFileInput      `json:"current_file"               jsonschema:"The file suggestions are generated for,required"`
 	Intent          string                   `json:"intent,omitempty"           jsonschema:"Intent of the request: completion of the code at the cursor, or generation from a comment or an instruction"`
-	GenerationType  string                   `json:"generation_type,omitempty"  jsonschema:"Type of the event that triggered a generation request, such as comment, empty_function or small_file"`
+	GenerationType  string                   `json:"generation_type,omitempty"  jsonschema:"What triggered a generation request"`
 	UserInstruction string                   `json:"user_instruction,omitempty" jsonschema:"The user's instruction for Code Suggestions"`
 	ProjectPath     string                   `json:"project_path,omitempty"     jsonschema:"Full path of the project the file belongs to"`
 	Context         []CompletionContextInput `json:"context,omitempty"          jsonschema:"Additional files or snippets to use as context"`

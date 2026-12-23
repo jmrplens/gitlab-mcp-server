@@ -38,7 +38,7 @@ type EntityContextInput struct {
 	// Expand asks for the object's graph neighborhood beside its summary.
 	Expand bool `json:"expand,omitempty" jsonschema:"Attach the graph neighborhood of a work item, merge request or job, which GitLab reads with one graph query billed like orbit.query; false reads the summary alone"`
 	// ResponseFormat is raw or llm.
-	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default) or llm (compact text). json is read as raw."`
+	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default) or llm (compact text)."`
 }
 
 // contextExample is the reference orbit.context offers as its example, the
@@ -51,6 +51,7 @@ const contextExample = "gitlab-org/gitlab#7"
 func contextInput() orbitInput {
 	return orbitInput{overrides: []toolutil.InputSchemaOverride{
 		toolutil.SchemaPropertyOverride("tokens", map[string]any{"examples": []any{[]any{contextExample}}}),
+		toolutil.SchemaEnumOverride("response_format", contentFormats...),
 	}}
 }
 

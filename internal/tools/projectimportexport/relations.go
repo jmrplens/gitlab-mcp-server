@@ -317,7 +317,7 @@ func RelationsExportDownload(ctx context.Context, client *gitlabclient.Client, i
 // an existing project.
 type RelationImportInput struct {
 	Path          string `json:"path"                     jsonschema:"Full path of the existing project the relation is imported into, such as my-group/my-project,required"`
-	Relation      string `json:"relation"                 jsonschema:"The relation to import: issues, merge_requests, milestones or ci_pipelines,required"`
+	Relation      string `json:"relation"                 jsonschema:"The relation to import,required"`
 	FilePath      string `json:"file_path,omitempty"      jsonschema:"Canonical path to a local project export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Only one of file_path or content_base64 should be provided."`
 	ContentBase64 string `json:"content_base64,omitempty" jsonschema:"Base64-encoded project export archive. Only one of file_path or content_base64 should be provided."`
 }

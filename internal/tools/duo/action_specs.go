@@ -77,13 +77,23 @@ const (
 	actionAgentAuditEventCreate  = "duo.agent_audit_event_create"
 )
 
-// The values GitLab's params accept: the environments a flow runs in, the
-// resources a Chat question can be about, a completion's intents, the agent
+// The values GitLab's params accept: the environments a flow runs in, what
+// can say it started one (Workflow::CLIENT_SOURCE_TYPES), the resources a
+// Chat question can be about, a completion's intents and what triggers a
+// generation (Instruction::GENERATION_TRIGGER_TYPES), the agent
 // types and sync types of an external session (AGENT_TYPES and
 // Ai::Governance::Session.sync_types), the statuses a session listing
 // filters by and the two a session ends in.
 var (
-	workflowEnvironments  = []string{"ide", "web", "chat_partial", "chat", "ambient"}
+	workflowEnvironments = []string{"ide", "web", "chat_partial", "chat", "ambient"}
+	workflowSources      = []string{
+		"merge_request_code_conflict", "merge_request_dependency_bump", "merge_request_fix_pipeline",
+		"merge_request_resolve_discussion", "work_item_to_merge_request", "work_item_plan_to_merge_request",
+		"work_item_update_implementation", "fix_pipeline", "convert_platform_ci_pipeline",
+		"vulnerability_leaked_token_rotation", "duo_cli_interactive", "duo_cli_run", "duo_cli_acp",
+		"ide_extension", "web_chat", "mobile_chat",
+	}
+	generationTypes       = []string{"comment", "empty_function", "small_file"}
 	chatResourceTypes     = []string{"issue", "epic", "group", "project", "merge_request", "commit", "build", "work_item"}
 	completionIntents     = []string{"completion", "generation"}
 	completionContextType = []string{"file", "snippet"}
@@ -188,7 +198,10 @@ var duoMeta = map[string]duoActionMeta{
 		tags:        []string{"workflow", "agent_platform"},
 		related:     []string{actionAgentPrivilegeList, actionWorkflowTrace, actionWorkflowResume, actionWorkflowToolList},
 		description: "Create, and optionally start, a GitLab Duo Agent Platform flow. Returns: the session with id, web_url, status, privileges and workload. See also: gitlab_duo_workflow_trace, gitlab_duo_workflow_agent_privilege_list.",
-		enums:       []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("environment", workflowEnvironments...)},
+		enums: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("environment", workflowEnvironments...),
+			toolutil.SchemaEnumOverride("source", workflowSources...),
+		},
 	},
 	toolWorkflowRestart: {
 		usage:       "Restart a project workflow that failed or was stopped as a new session with the same flow, goal and privileges. The original keeps its status, and the answer is the new session, with its own id." + duoAvailability,
@@ -279,6 +292,7 @@ var duoMeta = map[string]duoActionMeta{
 		enums: []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("intent", completionIntents...),
 			toolutil.SchemaEnumOverride("context.type", completionContextType...),
+			toolutil.SchemaEnumOverride("generation_type", generationTypes...),
 		},
 	},
 	toolCodeSuggestionsEnabled: {

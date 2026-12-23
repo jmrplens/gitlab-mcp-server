@@ -130,6 +130,9 @@ func createOptions() toolutil.ActionSpecOptions {
 				CommonConfusions: []string{"Omit for a plain relates_to relationship."},
 			},
 		},
+		InputSchemaOverrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("link_type", "relates_to", "blocks", "is_blocked_by"),
+		},
 		OpenWorld:    true,
 		OwnerPackage: "issuelinks",
 		IndividualTool: toolutil.IndividualToolSpec{
