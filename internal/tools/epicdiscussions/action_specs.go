@@ -152,7 +152,7 @@ func decorateEpicDiscussionMeta(options *toolutil.ActionSpecOptions, individualT
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.IndividualTool.Description = "Get a single epic discussion thread by its discussion id. Returns: the thread with its resolution state and every note (id, author username, body, system and internal flags, timestamps). See also: gitlab_list_epic_discussions, gitlab_add_epic_discussion_note, gitlab_epic_get."
 	case "gitlab_create_epic_discussion":
-		options.Usage = "Open a new discussion thread on a group epic with an initial note via the createNote GraphQL mutation. Use this to start a threaded conversation rather than a flat comment (use group.epic_note_create for a non-threaded note). Quick actions in the body are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and opens no thread."
+		options.Usage = "Open a new discussion thread on a group epic with an initial note via the createNote GraphQL mutation. Use this to start a threaded conversation rather than a flat comment (use group.epic_note_create for a non-threaded note). Quick actions in the body are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and opens no thread. internal=true opens an internal thread, which only members with the Planner role, or Reporter and above, can read, its replies included."
 		options.Aliases = []string{"gitlab_create_epic_discussion", "create epic discussion", "start epic discussion thread", "open epic discussion"}
 		options.RelatedActions = []string{actionDiscussionAddNote, actionDiscussionList, actionEpicNoteList, actionEpicGet}
 		options.ParameterGuidance = epicScopeGuidance()
@@ -162,7 +162,7 @@ func decorateEpicDiscussionMeta(options *toolutil.ActionSpecOptions, individualT
 		)
 		options.IndividualTool.Description = "Create a new discussion thread on a group epic with an initial note. Returns: the created thread (discussion id) with its first note, plus the status of any quick actions the body carried. See also: gitlab_add_epic_discussion_note, gitlab_list_epic_discussions, gitlab_epic_note_create."
 	case "gitlab_add_epic_discussion_note":
-		options.Usage = "Reply to an existing epic discussion thread by adding a note via the createNote GraphQL mutation. Use this after group.epic_discussion_list or group.epic_discussion_create to continue a thread. Cannot reply to a system-generated discussion. Quick actions in the body are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and kept as no note."
+		options.Usage = "Reply to an existing epic discussion thread by adding a note via the createNote GraphQL mutation. Use this after group.epic_discussion_list or group.epic_discussion_create to continue a thread. A reply to an internal thread is internal, and a reply to any other is not. Cannot reply to a system-generated discussion. Quick actions in the body are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and kept as no note."
 		options.Aliases = []string{"gitlab_add_epic_discussion_note", "reply to epic discussion", "add note to epic discussion", "comment on epic thread"}
 		options.RelatedActions = []string{actionDiscussionCreate, actionDiscussionGet, actionDiscussionUpdateNote, actionEpicNoteList}
 		options.ParameterGuidance = epicScopeGuidance()

@@ -6,6 +6,7 @@ package vulnerabilities
 import (
 	"context"
 	"fmt"
+	"unicode/utf8"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -28,8 +29,8 @@ mutation($id: VulnerabilityID!, $comment: String, $dismissalReason: Vulnerabilit
 `
 
 const mutationConfirm = `
-mutation($id: VulnerabilityID!) {
-  vulnerabilityConfirm(input: {id: $id}) {
+mutation($id: VulnerabilityID!, $comment: String) {
+  vulnerabilityConfirm(input: {id: $id, comment: $comment}) {
     vulnerability {` + vulnFields + `
     }
     errors
@@ -38,8 +39,8 @@ mutation($id: VulnerabilityID!) {
 `
 
 const mutationResolve = `
-mutation($id: VulnerabilityID!) {
-  vulnerabilityResolve(input: {id: $id}) {
+mutation($id: VulnerabilityID!, $comment: String) {
+  vulnerabilityResolve(input: {id: $id, comment: $comment}) {
     vulnerability {` + vulnFields + `
     }
     errors
@@ -48,8 +49,8 @@ mutation($id: VulnerabilityID!) {
 `
 
 const mutationRevert = `
-mutation($id: VulnerabilityID!) {
-  vulnerabilityRevertToDetected(input: {id: $id}) {
+mutation($id: VulnerabilityID!, $comment: String) {
+  vulnerabilityRevertToDetected(input: {id: $id, comment: $comment}) {
     vulnerability {` + vulnFields + `
     }
     errors
@@ -125,24 +126,44 @@ func runVulnerabilityMutation(ctx context.Context, client *gitlabclient.Client, 
 	return MutationOutput{Vulnerability: nodeToItem(*result.Vulnerability)}, nil
 }
 
+// maxCommentRunes is the longest comment GitLab records on a state change, in
+// characters (Vulnerabilities::StateTransition::COMMENT_MAX_LENGTH,
+// ee/app/models/vulnerabilities/state_transition.rb).
+const maxCommentRunes = 50_000
+
+// stateChangeVars builds the variables of a state mutation: the vulnerability
+// and the comment, which is left out when the caller gave none, so that GitLab
+// records a change with no comment rather than an empty one. It refuses a
+// change that names no vulnerability, and a comment longer than GitLab takes,
+// before anything is sent.
+func stateChangeVars(operation, id, comment string) (map[string]any, error) {
+	if id == "" {
+		return nil, toolutil.ErrRequiredString(operation, "id")
+	}
+	if length := utf8.RuneCountInString(comment); length > maxCommentRunes {
+		return nil, fmt.Errorf("%s: comment is %d characters long, and GitLab takes at most %d", operation, length, maxCommentRunes)
+	}
+	vars := map[string]any{"id": id}
+	if comment != "" {
+		vars["comment"] = comment
+	}
+	return vars, nil
+}
+
 // Dismiss.
 
 // DismissInput is the input for dismissing a vulnerability.
 type DismissInput struct {
 	ID              string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
-	Comment         string `json:"comment,omitempty" jsonschema:"Reason for dismissal"`
+	Comment         string `json:"comment,omitempty" jsonschema:"Reason for dismissal, at most 50,000 characters"`
 	DismissalReason string `json:"dismissal_reason,omitempty" jsonschema:"Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE"`
 }
 
 // Dismiss dismisses a vulnerability via the GitLab GraphQL API.
 func Dismiss(ctx context.Context, client *gitlabclient.Client, input DismissInput) (MutationOutput, error) {
-	if input.ID == "" {
-		return MutationOutput{}, toolutil.ErrRequiredString("dismiss_vulnerability", "id")
-	}
-
-	vars := map[string]any{"id": input.ID}
-	if input.Comment != "" {
-		vars["comment"] = input.Comment
+	vars, err := stateChangeVars("dismiss_vulnerability", input.ID, input.Comment)
+	if err != nil {
+		return MutationOutput{}, err
 	}
 	if input.DismissalReason != "" {
 		vars["dismissalReason"] = input.DismissalReason
@@ -157,17 +178,19 @@ func Dismiss(ctx context.Context, client *gitlabclient.Client, input DismissInpu
 
 // ConfirmInput is the input for confirming a vulnerability.
 type ConfirmInput struct {
-	ID string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	ID      string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	Comment string `json:"comment,omitempty" jsonschema:"Why the vulnerability is confirmed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already confirmed does not change, and its comment is dropped"`
 }
 
 // Confirm confirms a vulnerability via the GitLab GraphQL API.
 func Confirm(ctx context.Context, client *gitlabclient.Client, input ConfirmInput) (MutationOutput, error) {
-	if input.ID == "" {
-		return MutationOutput{}, toolutil.ErrRequiredString("confirm_vulnerability", "id")
+	vars, err := stateChangeVars("confirm_vulnerability", input.ID, input.Comment)
+	if err != nil {
+		return MutationOutput{}, err
 	}
 
 	return runVulnerabilityMutation(ctx, client, "confirm_vulnerability", mutationConfirm,
-		"verify the vulnerability GID is valid and the vulnerability is in a confirmable state", map[string]any{"id": input.ID},
+		"verify the vulnerability GID is valid and the vulnerability is in a confirmable state", vars,
 		"vulnerabilityConfirm")
 }
 
@@ -175,17 +198,19 @@ func Confirm(ctx context.Context, client *gitlabclient.Client, input ConfirmInpu
 
 // ResolveInput is the input for resolving a vulnerability.
 type ResolveInput struct {
-	ID string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	ID      string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	Comment string `json:"comment,omitempty" jsonschema:"How the vulnerability was fixed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already resolved does not change, and its comment is dropped"`
 }
 
 // Resolve resolves a vulnerability via the GitLab GraphQL API.
 func Resolve(ctx context.Context, client *gitlabclient.Client, input ResolveInput) (MutationOutput, error) {
-	if input.ID == "" {
-		return MutationOutput{}, toolutil.ErrRequiredString("resolve_vulnerability", "id")
+	vars, err := stateChangeVars("resolve_vulnerability", input.ID, input.Comment)
+	if err != nil {
+		return MutationOutput{}, err
 	}
 
 	return runVulnerabilityMutation(ctx, client, "resolve_vulnerability", mutationResolve,
-		"verify the vulnerability GID is valid and the vulnerability is in a resolvable state", map[string]any{"id": input.ID},
+		"verify the vulnerability GID is valid and the vulnerability is in a resolvable state", vars,
 		"vulnerabilityResolve")
 }
 
@@ -193,16 +218,18 @@ func Resolve(ctx context.Context, client *gitlabclient.Client, input ResolveInpu
 
 // RevertInput is the input for reverting a vulnerability to detected state.
 type RevertInput struct {
-	ID string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	ID      string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	Comment string `json:"comment,omitempty" jsonschema:"Why the vulnerability goes back to detected, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already detected does not change, and its comment is dropped"`
 }
 
 // Revert reverts a vulnerability to detected state via the GitLab GraphQL API.
 func Revert(ctx context.Context, client *gitlabclient.Client, input RevertInput) (MutationOutput, error) {
-	if input.ID == "" {
-		return MutationOutput{}, toolutil.ErrRequiredString("revert_vulnerability", "id")
+	vars, err := stateChangeVars("revert_vulnerability", input.ID, input.Comment)
+	if err != nil {
+		return MutationOutput{}, err
 	}
 
 	return runVulnerabilityMutation(ctx, client, "revert_vulnerability", mutationRevert,
-		"verify the vulnerability GID is valid and the vulnerability is in resolved or dismissed state", map[string]any{"id": input.ID},
+		"verify the vulnerability GID is valid and the vulnerability is in resolved or dismissed state", vars,
 		"vulnerabilityRevertToDetected")
 }

@@ -86,13 +86,17 @@ type scopedSearchFunc[T any] func(any, string, *gl.SearchOptions, ...gl.RequestO
 type globalSearchFunc[T any] func(string, *gl.SearchOptions, ...gl.RequestOptionFunc) ([]T, *gl.Response, error)
 
 type scopedSearchArgs[T any] struct {
-	query         string
-	projectID     toolutil.StringOrInt
-	groupID       toolutil.StringOrInt
-	ref           string
-	page          int
-	perPage       int
-	searchType    string
+	query      string
+	projectID  toolutil.StringOrInt
+	groupID    toolutil.StringOrInt
+	ref        string
+	page       int
+	perPage    int
+	searchType string
+	// order is the order the caller asked for, and orderFields the fields the
+	// scope is sorted by. A search GitLab does not sort leaves both unset.
+	order         resultOrder
+	orderFields   []string
 	operation     string
 	projectSearch scopedSearchFunc[T]
 	groupSearch   scopedSearchFunc[T]
@@ -130,6 +134,9 @@ func runScopedSearch[T any](ctx context.Context, args scopedSearchArgs[T]) ([]T,
 	opts, err := searchOpts(args.page, args.perPage, args.ref, args.searchType)
 	if err != nil {
 		return nil, nil, err
+	}
+	if orderErr := args.order.apply(args.operation, args.orderFields, opts); orderErr != nil {
+		return nil, nil, orderErr
 	}
 
 	items, resp, err := args.search(ctx, opts)
@@ -290,6 +297,8 @@ type MergeRequestsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query text (param 'query' not 'search'),required"`
+	OrderBy   string               `json:"order_by,omitempty"   jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it"`
+	Sort      string               `json:"sort,omitempty"       jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -312,6 +321,7 @@ func MergeRequests(ctx context.Context, client *gitlabclient.Client, input Merge
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mrs, resp, err := runScopedSearch(ctx, scopedSearchArgs[*gl.MergeRequest]{
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
+		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: titledOrderFields,
 		searchType: input.SearchType, operation: "searchMergeRequests", projectSearch: searchClient.MergeRequestsByProject,
 		groupSearch: searchClient.MergeRequestsByGroup, globalSearch: searchClient.MergeRequests,
 	})
@@ -341,6 +351,8 @@ type IssuesInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query text (param 'query' not 'search'),required"`
+	OrderBy   string               `json:"order_by,omitempty"   jsonschema:"Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built"`
+	Sort      string               `json:"sort,omitempty"       jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -363,6 +375,7 @@ func Issues(ctx context.Context, client *gitlabclient.Client, input IssuesInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	foundIssues, resp, err := runScopedSearch(ctx, scopedSearchArgs[*gl.Issue]{
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
+		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: titledOrderFields,
 		searchType: input.SearchType, operation: "searchIssues", projectSearch: searchClient.IssuesByProject,
 		groupSearch: searchClient.IssuesByGroup, globalSearch: searchClient.Issues,
 	})
@@ -544,6 +557,8 @@ func Notes(ctx context.Context, client *gitlabclient.Client, input NotesInput) (
 type ProjectsInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id,omitempty" jsonschema:"Group ID or URL-encoded path. Omit for a global search"`
 	Query   string               `json:"query"              jsonschema:"Search query string,required"`
+	OrderBy string               `json:"order_by,omitempty" jsonschema:"Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order"`
+	Sort    string               `json:"sort,omitempty"     jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -572,6 +587,10 @@ func Projects(ctx context.Context, client *gitlabclient.Client, input ProjectsIn
 	opts, err := searchOpts(input.Page, input.PerPage, "", input.SearchType)
 	if err != nil {
 		return ProjectsOutput{}, err
+	}
+	order := resultOrder{orderBy: input.OrderBy, sort: input.Sort}
+	if orderErr := order.apply("searchProjects", createdOrderFields, opts); orderErr != nil {
+		return ProjectsOutput{}, orderErr
 	}
 
 	var (
@@ -686,6 +705,8 @@ type UsersInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id,omitempty" jsonschema:"Project ID or URL-encoded path (optional)"`
 	GroupID   toolutil.StringOrInt `json:"group_id,omitempty"   jsonschema:"Group ID or URL-encoded path (optional)"`
 	Query     string               `json:"query"                jsonschema:"Search query string,required"`
+	OrderBy   string               `json:"order_by,omitempty"   jsonschema:"Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order"`
+	Sort      string               `json:"sort,omitempty"       jsonschema:"Direction of order_by: asc or desc. Send order_by with it"`
 	TypeInput
 	toolutil.PaginationInput
 }
@@ -713,6 +734,7 @@ func Users(ctx context.Context, client *gitlabclient.Client, input UsersInput) (
 	searchClient := client.GL().Search
 	users, resp, err := runScopedSearch(ctx, scopedSearchArgs[*gl.User]{
 		query: input.Query, projectID: input.ProjectID, groupID: input.GroupID, page: input.Page, perPage: input.PerPage,
+		order: resultOrder{orderBy: input.OrderBy, sort: input.Sort}, orderFields: createdOrderFields,
 		searchType: input.SearchType, operation: "searchUsers", projectSearch: searchClient.UsersByProject,
 		groupSearch: searchClient.UsersByGroup, globalSearch: searchClient.Users,
 	})

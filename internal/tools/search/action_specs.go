@@ -167,6 +167,7 @@ func searchProjectsSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options.Tags = append(options.Tags, "project", "repository", "namespace")
 	options.RelatedActions = []string{"project.get", "project.list", actionSearchCode}
 	options.IndividualTool.Description = "Search projects globally or within a group by name, path, or description. Returns: matching projects with namespace, visibility, default branch, and web URL plus pagination metadata. See also: gitlab_project_get, gitlab_project_list, gitlab_search_code."
+	options.InputSchemaOverrides = orderOverrides(createdOrderFields)
 	return toolutil.NewReadActionSpec(specProjects, searchRoute(client, Projects), options)
 }
 
@@ -200,6 +201,7 @@ func decorateSearchMeta(options *toolutil.ActionSpecOptions, individualTool stri
 	if meta.description != "" {
 		options.IndividualTool.Description = meta.description
 	}
+	options.InputSchemaOverrides = append(options.InputSchemaOverrides, meta.overrides...)
 }
 
 // searchActionMetaEntry is the discovery metadata for one search action.
@@ -209,6 +211,7 @@ type searchActionMetaEntry struct {
 	tags        []string
 	related     []string
 	description string
+	overrides   []toolutil.InputSchemaOverride
 }
 
 // searchActionMeta maps each per-scope search tool to its discovery metadata.
@@ -216,14 +219,16 @@ type searchActionMetaEntry struct {
 // group_id or project_id is supplied (project_id takes priority over group_id).
 var searchActionMeta = map[string]searchActionMetaEntry{
 	"gitlab_search_merge_requests": {
-		usage:       "Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project.",
+		usage:       "Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. order_by with sort orders the results by created_at or title.",
+		overrides:   orderOverrides(titledOrderFields),
 		aliases:     []string{"search merge requests", "search MRs", "full-text MR search", "find MRs by content"},
 		tags:        []string{"merge_request"},
 		related:     []string{actionSearchIssues, "merge_request.list", "merge_request.get"},
 		description: "Search merge requests across global, group, or project scope. Returns: matching merge requests with title, state, author, source and target branches, and web URL plus pagination metadata. See also: gitlab_search_issues, gitlab_mr_list, gitlab_mr_get.",
 	},
 	"gitlab_search_issues": {
-		usage:       "Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead.",
+		usage:       "Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. order_by with sort orders the results by created_at or title.",
+		overrides:   orderOverrides(titledOrderFields),
 		aliases:     []string{"search issues", "search tickets", "full-text issue search", "find issues by content"},
 		tags:        []string{"issue"},
 		related:     []string{actionSearchMergeRequests, "issue.list", "issue.get"},
@@ -259,6 +264,7 @@ var searchActionMeta = map[string]searchActionMetaEntry{
 	},
 	"gitlab_search_users": {
 		usage:       "Search users by name or username across global, group (group_id), or project (project_id) scope. Use to resolve a person to their user record before assigning or mentioning them.",
+		overrides:   orderOverrides(createdOrderFields),
 		aliases:     []string{"global user search", "find people by name", "look up user account", "full-text user search"},
 		tags:        []string{"user"},
 		related:     []string{"user.get", "user.list", actionProjectMembers},

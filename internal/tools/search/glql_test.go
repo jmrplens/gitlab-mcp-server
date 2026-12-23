@@ -336,6 +336,18 @@ func TestFormatGLQLMarkdown(t *testing.T) {
 			t.Errorf("a last page names a next page:\n%s", md)
 		}
 	})
+	for name, page := range map[string]GLQLPageInfo{
+		"a next page without a cursor": {HasNextPage: true},
+		"a cursor without a next page": {EndCursor: "eyJpZCI6IjEifQ"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			half := out
+			half.Data.PageInfo = page
+			if md := FormatGLQLMarkdown(half); strings.Contains(md, "Cursor of the next page") {
+				t.Errorf("%+v names a cursor to follow:\n%s", page, md)
+			}
+		})
+	}
 	t.Run("no fields listed", func(t *testing.T) {
 		md := FormatGLQLMarkdown(GLQLOutput{Data: GLQLData{Count: 2, Nodes: []any{map[string]any{"state": "OPEN", "iid": "7"}, nil}}})
 		if !strings.Contains(md, "| iid | state |") || !strings.Contains(md, "| 7 | OPEN |") {
@@ -373,6 +385,7 @@ func TestGLQLCellText(t *testing.T) {
 		{"string", "opened", "opened"},
 		{"bool", true, "true"},
 		{"number", 245.5, "245.5"},
+		{"number of several decimals", 0.125, "0.125"},
 		{"list", []any{"a", nil, "b"}, "a, b"},
 		{"connection", map[string]any{"nodes": []any{map[string]any{"title": "v1"}}}, "v1"},
 		{"user", map[string]any{"username": "jane", "name": "Jane"}, "@jane"},
@@ -420,8 +433,16 @@ func TestFormatGLQLSchemaMarkdown(t *testing.T) {
 	)
 	t.Run("bare document", func(t *testing.T) {
 		bare := FormatGLQLSchemaMarkdown(GLQLSchemaOutput{Sources: []GLQLSchemaSource{{Name: "Jobs"}}})
-		if !strings.HasPrefix(bare, "## GLQL Schema\n") || !strings.Contains(bare, "### Jobs\n") || strings.Contains(bare, "### Operators") {
-			t.Errorf("markdown of a bare document:\n%s", bare)
+		if !strings.HasPrefix(bare, "## GLQL Schema\n") || strings.Count(bare, "\n### ") != 1 || !strings.Contains(bare, "\n### Jobs\n") {
+			t.Errorf("markdown of a bare document, want the one section of its source:\n%s", bare)
+		}
+	})
+	t.Run("mode of a single scope", func(t *testing.T) {
+		single := FormatGLQLSchemaMarkdown(GLQLSchemaOutput{Sources: []GLQLSchemaSource{{
+			Name: "Jobs", Modes: []any{map[string]any{"mode": "Standard", "multi_scope": false}},
+		}}})
+		if !strings.Contains(single, "**Standard mode**\n") {
+			t.Errorf("a mode of a single scope says it accepts several:\n%s", single)
 		}
 	})
 	t.Run("registry", func(t *testing.T) {

@@ -158,7 +158,7 @@ func decorateEpicNoteMeta(options *toolutil.ActionSpecOptions, individualTool st
 		}
 		options.IndividualTool.Description = "Get a single epic note by its ID. Returns: the note with author, body, timestamps, system and internal flags, and resolution state. See also: gitlab_epic_note_list, gitlab_epic_note_update, gitlab_epic_note_delete."
 	case "gitlab_epic_note_create":
-		options.Usage = "Add a comment (note) to an epic. Use when the task asks to comment on, reply to, or annotate an existing epic. The body is rendered as GitLab Flavored Markdown. Quick actions in the body (for example /label ~bug) are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and kept as no note."
+		options.Usage = "Add a comment (note) to an epic. Use when the task asks to comment on, reply to, or annotate an existing epic. The body is rendered as GitLab Flavored Markdown. Quick actions in the body (for example /label ~bug) are run against the epic and quick_actions_status reports what they did. A body of quick actions alone is run and kept as no note. internal=true posts an internal note, which only members with the Planner role, or Reporter and above, can read."
 		options.Aliases = []string{"comment on epic", "add epic comment", "reply to epic", "post epic note"}
 		options.RelatedActions = []string{actionEpicGet, actionEpicNoteList, actionEpicDiscussionGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

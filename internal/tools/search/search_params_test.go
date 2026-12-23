@@ -8,6 +8,9 @@
 // range GitLab accepts is refused before any request, GitLab's refusal of a
 // parameter on a backend that does not take it reaches the caller naming the
 // backend it needs, and the backend that answered is kept for the Markdown.
+// It also holds the order the four ordered searches take, order_by and sort:
+// each reaches the query as asked, and what GitLab would ignore without a
+// word is refused before any request.
 package search
 
 import (
@@ -16,6 +19,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,6 +29,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // searchTypeHeader is the response header GitLab names the backend that
@@ -453,6 +458,170 @@ func codeClient(t *testing.T) *gitlabclient.Client {
 	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSONWithPagination(w, http.StatusOK, oneBlobBody, defaultPagination)
 	}))
+}
+
+// searchedIn is where a search looks and in what order it asks for the
+// results: the path is that of the route the search is sent to.
+type searchedIn struct {
+	project, group toolutil.StringOrInt
+	path           string
+	order          resultOrder
+}
+
+// orderedSearch is one of the four searches that take an order: the name its
+// errors carry, the fields it takes, the routes it reaches and its handler.
+type orderedSearch struct {
+	operation string
+	fields    []string
+	routes    []searchedIn
+	run       func(ctx context.Context, client *gitlabclient.Client, in searchedIn) error
+}
+
+// orderedSearches returns the four searches that take an order, by the name
+// of their action.
+func orderedSearches() map[string]orderedSearch {
+	inProject := searchedIn{project: "42", path: pathSearchProject}
+	inGroup := searchedIn{group: "7", path: pathSearchGroup}
+	inInstance := searchedIn{path: pathSearchGlobal}
+	return map[string]orderedSearch{
+		"issues": {
+			operation: "searchIssues", fields: []string{"created_at", "title"}, routes: []searchedIn{inProject, inGroup, inInstance},
+			run: func(ctx context.Context, client *gitlabclient.Client, in searchedIn) error {
+				_, err := Issues(ctx, client, IssuesInput{ProjectID: in.project, GroupID: in.group, Query: "alpha", OrderBy: in.order.orderBy, Sort: in.order.sort})
+				return err
+			},
+		},
+		"merge_requests": {
+			operation: "searchMergeRequests", fields: []string{"created_at", "title"}, routes: []searchedIn{inProject, inGroup, inInstance},
+			run: func(ctx context.Context, client *gitlabclient.Client, in searchedIn) error {
+				_, err := MergeRequests(ctx, client, MergeRequestsInput{ProjectID: in.project, GroupID: in.group, Query: "alpha", OrderBy: in.order.orderBy, Sort: in.order.sort})
+				return err
+			},
+		},
+		"projects": {
+			operation: "searchProjects", fields: []string{"created_at"}, routes: []searchedIn{inGroup, inInstance},
+			run: func(ctx context.Context, client *gitlabclient.Client, in searchedIn) error {
+				_, err := Projects(ctx, client, ProjectsInput{GroupID: in.group, Query: "alpha", OrderBy: in.order.orderBy, Sort: in.order.sort})
+				return err
+			},
+		},
+		"users": {
+			operation: "searchUsers", fields: []string{"created_at"}, routes: []searchedIn{inProject, inGroup, inInstance},
+			run: func(ctx context.Context, client *gitlabclient.Client, in searchedIn) error {
+				_, err := Users(ctx, client, UsersInput{ProjectID: in.project, GroupID: in.group, Query: "alpha", OrderBy: in.order.orderBy, Sort: in.order.sort})
+				return err
+			},
+		},
+	}
+}
+
+// asks returns every request the search is tested with: on each of its
+// routes, no order and each field in both directions.
+func (s orderedSearch) asks() []searchedIn {
+	orders := []resultOrder{{}}
+	for _, field := range s.fields {
+		orders = append(orders, resultOrder{orderBy: field, sort: "asc"}, resultOrder{orderBy: field, sort: "desc"})
+	}
+	var asks []searchedIn
+	for _, in := range s.routes {
+		for _, in.order = range orders {
+			asks = append(asks, in)
+		}
+	}
+	return asks
+}
+
+// TestSearch_Order_ReachesTheQueryAsAsked verifies that each of the four
+// ordered searches sends order_by and sort as the caller gave them, on every
+// route it reaches, for every field it takes and in both directions, and
+// sends neither when the caller gave neither, so that GitLab keeps its own
+// order.
+func TestSearch_Order_ReachesTheQueryAsAsked(t *testing.T) {
+	for name, ordered := range orderedSearches() {
+		for _, in := range ordered.asks() {
+			order := in.order
+			t.Run(name+in.path+"/"+order.orderBy+order.sort, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					query := r.URL.Query()
+					if r.URL.Path != in.path || query.Get("scope") != name {
+						t.Errorf("search sent to %s in scope %q, want %s in scope %q", r.URL.Path, query.Get("scope"), in.path, name)
+					}
+					if query.Has("order_by") != (order.orderBy != "") || query.Get("order_by") != order.orderBy {
+						t.Errorf("query %q, want order_by %q, absent when empty", r.URL.RawQuery, order.orderBy)
+					}
+					if query.Has("sort") != (order.sort != "") || query.Get("sort") != order.sort {
+						t.Errorf("query %q, want sort %q, absent when empty", r.URL.RawQuery, order.sort)
+					}
+					testutil.RespondJSON(w, http.StatusOK, `[]`)
+				}))
+				if err := ordered.run(t.Context(), client, in); err != nil {
+					t.Fatalf("%s error = %v", name, err)
+				}
+			})
+		}
+	}
+}
+
+// TestSearch_Order_WhatGitLabWouldIgnoreIsRefusedBeforeAnyRequest verifies
+// that an order GitLab would drop without a word is refused by each of the
+// four ordered searches with nothing sent: one of the two parameters alone, a
+// field the scope is not sorted by, and a direction that is neither.
+func TestSearch_Order_WhatGitLabWouldIgnoreIsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	for name, ordered := range orderedSearches() {
+		refusals := map[string]struct {
+			orderBy, sort, want string
+		}{
+			"order_by alone":    {"created_at", "", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
+			"sort alone":        {"", "asc", "order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order"},
+			"another field":     {"updated_at", "asc", `invalid order_by "updated_at": use ` + strings.Join(ordered.fields, " or ")},
+			"another direction": {"created_at", "ascending", `invalid sort "ascending": use asc or desc`},
+		}
+		for refusal, tt := range refusals {
+			t.Run(name+"/"+refusal, func(t *testing.T) {
+				err := ordered.run(t.Context(), client, searchedIn{order: resultOrder{orderBy: tt.orderBy, sort: tt.sort}})
+				if want := ordered.operation + ": " + tt.want; err == nil || err.Error() != want {
+					t.Errorf("error = %v, want %q", err, want)
+				}
+			})
+		}
+	}
+}
+
+// TestSearch_Order_PublishesTheFieldsEachScopeTakes verifies that the input
+// schema of each ordered search publishes exactly the fields its handler
+// takes and the two directions, and that no other search offers an order,
+// which GitLab ignores there on every backend.
+func TestSearch_Order_PublishesTheFieldsEachScopeTakes(t *testing.T) {
+	ordered := orderedSearches()
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, http.NotFoundHandler())) {
+		t.Run(spec.Name, func(t *testing.T) {
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			_, offersField := properties["order_by"]
+			_, offersDirection := properties["sort"]
+			search, takes := ordered[spec.Name]
+			if offersField != takes || offersDirection != takes {
+				t.Fatalf("order_by offered = %v and sort offered = %v, want %v for both", offersField, offersDirection, takes)
+			}
+			if !takes {
+				return
+			}
+			published := map[string][]any{}
+			for _, override := range spec.InputSchemaOverrides {
+				published[override.PropertyPath], _ = override.Values["enum"].([]any)
+			}
+			var fields []any
+			for _, field := range search.fields {
+				fields = append(fields, field)
+			}
+			if !slices.Equal(published["order_by"], fields) {
+				t.Errorf("order_by enum = %v, want %v", published["order_by"], fields)
+			}
+			if !slices.Equal(published["sort"], []any{"asc", "desc"}) {
+				t.Errorf("sort enum = %v, want asc and desc", published["sort"])
+			}
+		})
+	}
 }
 
 // TestSearchCode_ContextAtTheBounds_Accepted verifies that 0 and 20, the two

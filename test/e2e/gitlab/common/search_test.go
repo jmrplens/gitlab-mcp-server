@@ -395,6 +395,59 @@ func TestSearchProjects_PageTwoOfThree_ReportsNoTotal(t *testing.T) {
 	})
 }
 
+// orderedIssues is a project whose two issues share a word in their titles,
+// the older one titled to sort last.
+type orderedIssues struct {
+	project      fixture.Project
+	query        string
+	older, newer fixture.Issue
+}
+
+// TestSearchIssues_Order_IsTheOneAsked opens two issues sharing a word, the
+// older one titled to sort after the newer, and asks the issue scope for the
+// word in each of the four orders on every surface: by creation and by title
+// the two answer in opposite orders, so an order GitLab ignored, which would
+// answer the newest first every time, fails two of the four. An order given
+// by one of its two parameters alone is refused, since GitLab drops it
+// without a word.
+func TestSearchIssues_Order_IsTheOneAsked(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) orderedIssues {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("searchorder"), fixture.WithoutReadme())
+		word := searchTail(e.Name("order"))
+		return orderedIssues{
+			project: project, query: word,
+			older: fixture.NewIssue(e, project, "zulu "+word),
+			newer: fixture.NewIssue(e, project, "alpha "+word),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f orderedIssues) {
+		s := e.On(surface)
+		params := map[string]any{"project_id": f.project.IDParam(), "query": f.query, "search_type": "basic"}
+		found := harness.Eventually(s, actionSearchIssues, params, searchInterval, searchWait,
+			func(out search.IssuesOutput) bool { return len(out.Issues) == 2 })
+		if found.Issues[0].IID != f.newer.IID {
+			e.T.Errorf("the search for %q without an order answered issue #%d first, want the newest, #%d", f.query, found.Issues[0].IID, f.newer.IID)
+		}
+
+		for _, order := range []struct {
+			orderBy, sort string
+			first, second int64
+		}{
+			{"created_at", "asc", f.older.IID, f.newer.IID},
+			{"created_at", "desc", f.newer.IID, f.older.IID},
+			{"title", "asc", f.newer.IID, f.older.IID},
+			{"title", "desc", f.older.IID, f.newer.IID},
+		} {
+			out := harness.Do[search.IssuesOutput](s, actionSearchIssues, withParams(params, map[string]any{"order_by": order.orderBy, "sort": order.sort}))
+			if len(out.Issues) != 2 || out.Issues[0].IID != order.first || out.Issues[1].IID != order.second {
+				e.T.Errorf("the search for %q by %s %s answered %+v, want issue #%d and then #%d", f.query, order.orderBy, order.sort, out.Issues, order.first, order.second)
+			}
+		}
+		harness.ExpectToolError(s, actionSearchIssues, withParams(params, map[string]any{"order_by": "title"}), "order_by and sort go together")
+	})
+}
+
 // TestSearchType_Basic_IsAcceptedAndAnswers asks the code scope for the
 // fixture file with search_type set to basic on every surface, which every
 // instance serves, and finds the file.

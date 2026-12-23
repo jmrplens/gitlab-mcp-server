@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -747,6 +748,53 @@ func TestCreate_CreatedNoteWithoutItsDiscussion_PublishesTheNoteAndAnEmptyThread
 	}
 	if len(out.Notes) != 1 || out.Notes[0].ID != 200 {
 		t.Errorf("Create() Notes = %+v, want the created note published regardless", out.Notes)
+	}
+}
+
+// TestCreate_Internal_IsSentOnlyWhenTheCallerSetIt verifies that opening a
+// thread sends internal with the caller's value, false included, and no
+// internal variable at all when the caller left it out, and that the first
+// note's own flag reaches the output: GitLab opens an ordinary thread, with
+// no error, for a caller who may not mark a note internal, so the answer is
+// where the caller learns it.
+func TestCreate_Internal_IsSentOnlyWhenTheCallerSetIt(t *testing.T) {
+	tests := map[string]struct {
+		internal *bool
+		want     map[string]any
+	}{
+		"internal": {new(true), map[string]any{"noteableId": "gid://gitlab/WorkItem/1", "body": "new thread", "internal": true}},
+		"ordinary": {new(false), map[string]any{"noteableId": "gid://gitlab/WorkItem/1", "body": "new thread", "internal": false}},
+		"unset":    {nil, map[string]any{"noteableId": "gid://gitlab/WorkItem/1", "body": "new thread"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			internal := tt.internal != nil && *tt.internal
+			created := strings.Replace(gqlCreateNoteData, `"system": false`, `"system": false, "internal": `+strconv.FormatBool(internal), 1)
+			handler := graphqlMux(map[string]http.HandlerFunc{
+				"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondGraphQL(w, http.StatusOK, gqlWorkItemGIDData)
+				},
+				"createNote": func(w http.ResponseWriter, r *http.Request) {
+					vars, err := testutil.ParseGraphQLVariables(r)
+					if err != nil {
+						t.Errorf("ParseGraphQLVariables error: %v", err)
+					}
+					if !reflect.DeepEqual(vars, tt.want) {
+						t.Errorf("Create() variables = %v, want %v", vars, tt.want)
+					}
+					testutil.RespondGraphQL(w, http.StatusOK, created)
+				},
+			})
+
+			out, err := Create(t.Context(), testutil.NewTestClient(t, handler),
+				CreateInput{FullPath: testFullPath, IID: 5, Body: "new thread", Internal: tt.internal})
+			if err != nil {
+				t.Fatalf("Create() error = %v, want nil", err)
+			}
+			if len(out.Notes) != 1 || out.Notes[0].Internal != internal {
+				t.Errorf("Create() Notes = %+v, want one note with internal %v", out.Notes, internal)
+			}
+		})
 	}
 }
 

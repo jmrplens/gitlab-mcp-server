@@ -17,7 +17,7 @@ func TestDeclaredRequiredness_EveryEntryNamesADirectionACategoryAndAReason(t *te
 	categories := map[string]bool{
 		categoryConditional: true, categoryHandlerDefault: true, categoryOneAlternative: true,
 		categorySoleAttribute: true, categorySDKSendsNull: true, categoryUnusableWithout: true,
-		categoryGraphQLArgument: true,
+		categoryGraphQLArgument: true, categoryReadUndeclared: true,
 	}
 	declared := declaredRequiredness()
 	if len(declared) == 0 {
@@ -35,23 +35,44 @@ func TestDeclaredRequiredness_EveryEntryNamesADirectionACategoryAndAReason(t *te
 // TestDeclaredRequiredness_OrderingDeclarations_AnswerAnOrderingFieldWithACitation
 // verifies the pairing the ordering rule depends on: a declaration answers a
 // field no route declares only for an ordering field, the one kind the rule
-// holds, only as a GraphQL argument, and with the file and line of GitLab's
-// source that reads it, which is what issue 1670 asks a kept field to cite.
+// holds, only as a GraphQL argument or as a param the route reads without
+// declaring it, and with the file and line of GitLab's source that reads it,
+// under the directory of its kind, which is what issue 1670 asks a kept field
+// to cite.
 func TestDeclaredRequiredness_OrderingDeclarations_AnswerAnOrderingFieldWithACitation(t *testing.T) {
+	sources := map[string]string{categoryGraphQLArgument: "ee/app/graphql/", categoryReadUndeclared: "lib/api/"}
 	for key, answer := range declaredRequiredness() {
 		ordering := answer.Direction == DirectionNoRouteDeclares
-		graphql := answer.Category == categoryGraphQLArgument
-		if !ordering && !graphql {
+		source, known := sources[answer.Category]
+		if !ordering && !known {
 			continue
 		}
 		t.Run(key.action+"/"+key.field, func(t *testing.T) {
-			if !ordering || !graphql || !orderingFields[key.field] {
-				t.Errorf("declaration %+v of %s, want direction %s, category %s and an ordering field", answer, key.field, DirectionNoRouteDeclares, categoryGraphQLArgument)
+			if !ordering || !known || !orderingFields[key.field] {
+				t.Errorf("declaration %+v of %s, want direction %s, a category of %v and an ordering field", answer, key.field, DirectionNoRouteDeclares, sources)
 			}
-			if !strings.Contains(answer.Reason, "ee/app/graphql/") || !strings.Contains(answer.Reason, ".rb:") {
-				t.Errorf("reason = %q, want a file and line of GitLab's GraphQL source", answer.Reason)
+			if !strings.Contains(answer.Reason, source) || !strings.Contains(answer.Reason, ".rb:") {
+				t.Errorf("reason = %q, want a file and line of GitLab's source under %s", answer.Reason, source)
 			}
 		})
+	}
+}
+
+// TestDeclaredRequiredness_SearchOrder_IsDeclaredForEveryScopeThatOffersIt
+// verifies the pair the three search routes read without declaring is
+// declared for the four search actions that offer it, so neither the live
+// record, which does not name the two params, nor this rule reads as GitLab
+// dropping them.
+func TestDeclaredRequiredness_SearchOrder_IsDeclaredForEveryScopeThatOffersIt(t *testing.T) {
+	declared := declaredRequiredness()
+	for _, action := range []string{"search.issues", "search.merge_requests", "search.projects", "search.users"} {
+		for field := range orderingFields {
+			t.Run(action+"/"+field, func(t *testing.T) {
+				if answer := declared[declarationKey{action: action, field: field}]; answer.Category != categoryReadUndeclared {
+					t.Errorf("declaration = %+v, want category %s", answer, categoryReadUndeclared)
+				}
+			})
+		}
 	}
 }
 
