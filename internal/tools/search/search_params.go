@@ -66,6 +66,13 @@ const regexpParseHint = "exact code search reads the query as a regular expressi
 // alone (Gitlab::SearchResults#apply_sort), and advanced search to projects and
 // users as well (Search::Elastic::Sorts::Base), by created_at. No backend
 // sorts any other scope this package searches, so none offers an order.
+//
+// GitLab sorts by more than it documents: updated_at, popularity on issues,
+// and on advanced search the other sorts of a work item, its weight and due
+// date among them (Search::Elastic::Sorts::WorkItem). doc/api/search.md names
+// created_at and title as the allowed values, so a release can drop the rest
+// without a word, and none is offered here. The issue and merge request lists
+// document updated_at and popularity, and filter by text too.
 const (
 	orderByCreatedAt = "created_at"
 	orderByTitle     = "title"
@@ -91,10 +98,12 @@ type resultOrder struct {
 }
 
 // apply puts the order on opts, whose list options carry both parameters into
-// the query. It refuses what GitLab would ignore without a word: one of the
-// two sent without the other, a field that is not one of fields, or a
-// direction that is neither, any of which would answer results in the default
-// order to a caller who asked for another.
+// the query. It refuses one of the two sent without the other, a direction
+// that is neither, and a field that is not one of fields. GitLab ignores the
+// first two, and a field the scope is not sorted by, without a word, which
+// would answer results in the default order to a caller who asked for another.
+// The fields it sorts by and does not document are refused because its
+// documentation does not allow them.
 func (o resultOrder) apply(operation string, fields []string, opts *gl.SearchOptions) error {
 	if o == (resultOrder{}) {
 		return nil
