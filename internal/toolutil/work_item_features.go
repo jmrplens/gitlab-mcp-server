@@ -495,7 +495,7 @@ type WorkItemTimelogEntry struct {
 
 // WorkItemVerificationStatusFeature is the verification of a requirement.
 type WorkItemVerificationStatusFeature struct {
-	VerificationStatus string `json:"verification_status,omitempty" jsonschema:"unverified, passed or failed"`
+	VerificationStatus string `json:"verification_status,omitempty" jsonschema:"unverified, satisfied or failed"`
 }
 
 // WorkItemVulnerabilitiesFeature is the vulnerabilities tied to the item.

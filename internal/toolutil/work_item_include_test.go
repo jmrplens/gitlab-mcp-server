@@ -228,6 +228,21 @@ func TestWorkItemInclude_Answer_IsPublishedAsNamed(t *testing.T) {
 	}
 }
 
+// TestWorkItemVerificationStatusFeature_DescribesTheValuesGitLabAnswers
+// verifies the published values are the ones a read answers. GitLab maps a
+// passed test report to satisfied (STATUS_MAP in
+// ee/app/models/work_items/widgets/verification_status.rb), so the passed an
+// update sends is never read back under that name.
+func TestWorkItemVerificationStatusFeature_DescribesTheValuesGitLabAnswers(t *testing.T) {
+	field, ok := reflect.TypeFor[WorkItemVerificationStatusFeature]().FieldByName("VerificationStatus")
+	if !ok {
+		t.Fatal("the feature has no VerificationStatus field")
+	}
+	if got, want := field.Tag.Get("jsonschema"), "unverified, satisfied or failed"; got != want {
+		t.Errorf("described as %q, want %q", got, want)
+	}
+}
+
 // TestWorkItemInclude_NothingNamed_LeavesTheReadAlone verifies a call that
 // names no feature sends client-go's own query and gets no features.
 func TestWorkItemInclude_NothingNamed_LeavesTheReadAlone(t *testing.T) {
