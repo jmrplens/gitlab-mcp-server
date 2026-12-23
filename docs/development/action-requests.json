@@ -13848,6 +13848,7 @@
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.author",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.lastEditedBy",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.resolvedBy",
+            "namespace.workItem.widgets.discussions.nodes.notes.pageInfo",
             "namespace.workItem.widgets.discussions.nodes.resolvedBy",
             "namespace.workItem.widgets.discussions.pageInfo"
           ],
@@ -13888,6 +13889,7 @@
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.author",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.lastEditedBy",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.resolvedBy",
+            "namespace.workItem.widgets.discussions.nodes.notes.pageInfo",
             "namespace.workItem.widgets.discussions.nodes.resolvedBy",
             "namespace.workItem.widgets.discussions.pageInfo"
           ],
@@ -14535,6 +14537,7 @@
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.author",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.lastEditedBy",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.resolvedBy",
+            "namespace.workItem.widgets.discussions.nodes.notes.pageInfo",
             "namespace.workItem.widgets.discussions.pageInfo"
           ],
           "class": "mandatory",
@@ -14574,6 +14577,7 @@
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.author",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.lastEditedBy",
             "namespace.workItem.widgets.discussions.nodes.notes.nodes.resolvedBy",
+            "namespace.workItem.widgets.discussions.nodes.notes.pageInfo",
             "namespace.workItem.widgets.discussions.pageInfo"
           ],
           "class": "mandatory",
