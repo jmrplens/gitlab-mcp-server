@@ -56,6 +56,9 @@ func NullWhenZero[T comparable](value *T, key string, edit *BodyEdit) *T {
 // It is meant for the POST, PUT and PATCH routes, whose options client-go
 // writes as a JSON object. A body that is not one, or cannot be read, fails the
 // request rather than sending it without the edit it was asked to carry.
+//
+// It corrects what the option struct writes. A param the struct has no field
+// for is added with [SendUnmodeledParams], whatever the verb.
 func EditJSONBody(edit BodyEdit) gl.RequestOptionFunc {
 	if len(edit.Set) == 0 && len(edit.Drop) == 0 {
 		return nil
@@ -65,25 +68,50 @@ func EditJSONBody(edit BodyEdit) gl.RequestOptionFunc {
 		if err != nil {
 			return fmt.Errorf("read the request body to edit it: %w", err)
 		}
-		body := map[string]any{}
-		if len(raw) > 0 {
-			decoder := json.NewDecoder(bytes.NewReader(raw))
-			// Numbers stay as written, so an ID beside the edit is sent as
-			// client-go encoded it rather than through a float64.
-			decoder.UseNumber()
-			if err = decoder.Decode(&body); err != nil {
-				return fmt.Errorf("decode the request body to edit it: %w", err)
-			}
+		body, err := decodeBodyObject(raw)
+		if err != nil {
+			return err
 		}
 		for _, key := range edit.Drop {
 			delete(body, key)
 		}
 		maps.Copy(body, edit.Set)
-		// A map of what encoding/json decoded, plus values the handler chose,
-		// marshals without error, and SetBody takes a byte slice without one;
-		// both are joined rather than branched on so that neither impossible
-		// failure is left untested.
-		rewritten, marshalErr := json.Marshal(body)
-		return errors.Join(marshalErr, req.SetBody(rewritten))
+		return setJSONBody(req, body)
 	}
+}
+
+// decodeBodyObject reads the JSON object client-go encoded as a request body,
+// its numbers as written. No body, and the null client-go writes for options
+// that are nil, are an object with nothing in it.
+func decodeBodyObject(raw []byte) (map[string]any, error) {
+	if len(raw) == 0 {
+		return map[string]any{}, nil
+	}
+	body, err := decodeNumbers[map[string]any](raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode the request body to change it: %w", err)
+	}
+	if body == nil {
+		body = map[string]any{}
+	}
+	return body, nil
+}
+
+// decodeNumbers decodes one JSON document keeping its numbers as written, so
+// an ID is sent as it was encoded rather than through a float64.
+func decodeNumbers[T any](raw []byte) (T, error) {
+	var value T
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	err := decoder.Decode(&value)
+	return value, err
+}
+
+// setJSONBody makes body the body req sends, on every attempt. A map of what
+// encoding/json decoded, plus values the handler chose, marshals without
+// error, and SetBody takes a byte slice without one; both are joined rather
+// than branched on so that neither impossible failure is left untested.
+func setJSONBody(req *retryablehttp.Request, body map[string]any) error {
+	rewritten, err := json.Marshal(body)
+	return errors.Join(err, req.SetBody(rewritten))
 }
