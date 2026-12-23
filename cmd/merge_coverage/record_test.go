@@ -17,6 +17,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -175,6 +176,28 @@ func TestNewRecord_FixtureTree_RecordsWhatTheRunsReached(t *testing.T) {
 
 	if got := string(rec.encode()); got != fixtureRecord {
 		t.Errorf("record =\n%s\nwant\n%s", got, fixtureRecord)
+	}
+}
+
+// TestReachedDeclarations_SameNameInTwoFiles_IsOneEntryAFile holds two
+// declarations of one name in neighboring files of a package, as every init
+// is, to an entry each: a block of the second file is not added to the first
+// file's declaration.
+func TestReachedDeclarations_SameNameInTwoFiles_IsOneEntryAFile(t *testing.T) {
+	writeTree(t, map[string]string{
+		"test/e2e/internal/fixture/a.go": "package fixture\n\nfunc init() {\n\t_ = 1\n}\n",
+		"test/e2e/internal/fixture/b.go": "package fixture\n\nfunc init() {\n\t_ = 2\n}\n",
+	})
+	profile := "mode: set\n" + fixturePkg + "/a.go:3.13,4.7 1 1\n" + fixturePkg + "/b.go:3.13,4.7 1 1\n"
+
+	got, err := readHalves(t, profile, profile).reachedDeclarations(map[string]bool{fixturePkg: true})
+
+	want := []recordDeclaration{
+		{File: "test/e2e/internal/fixture/a.go", Declaration: "func init", SHA256: sum("func init() {\n\t_ = 1\n}"), Reached: []string{"0.13,1.7 1"}},
+		{File: "test/e2e/internal/fixture/b.go", Declaration: "func init", SHA256: sum("func init() {\n\t_ = 2\n}"), Reached: []string{"0.13,1.7 1"}},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("reachedDeclarations() = %+v, %v, want %+v", got, err, want)
 	}
 }
 

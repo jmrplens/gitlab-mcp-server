@@ -175,15 +175,40 @@ func TestRunTree_EveryPackage_IsMeasuredAndSummarized(t *testing.T) {
 	}
 }
 
-// TestHeadCommit_ARepository_NamesItsHEAD verifies what a tree run given no
-// -commit names: the commit git says HEAD is in the directory the tree is
-// measured in.
-func TestHeadCommit_ARepository_NamesItsHEAD(t *testing.T) {
+// TestRunTree_NoCommitGiven_NamesTheDirectorysHEAD verifies what a tree run
+// given no -commit names in its summary: the commit git says HEAD is in the
+// directory the tree is measured in.
+func TestRunTree_NoCommitGiven_NamesTheDirectorysHEAD(t *testing.T) {
 	t.Parallel()
+	dir, head := repositoryAtOneCommit(t)
+	recipe := treeRecipe()
+	var stdout, stderr bytes.Buffer
+	if got := runTree(t.Context(), []string{"-records", t.TempDir(), "-dir", dir}, &stdout, &stderr, treeLister(treeListing(), nil), recipe.run); got != 0 {
+		t.Fatalf("runTree() = %d, want 0; stderr:\n%s", got, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), head) {
+		t.Errorf("the summary does not name HEAD, %s:\n%s", head, stdout.String())
+	}
+}
+
+// TestHeadCommit_NoGit_IsTheLookupsFailure verifies that a host without git is
+// told so, rather than that the directory is no repository.
+func TestHeadCommit_NoGit_IsTheLookupsFailure(t *testing.T) {
+	t.Setenv("PATH", "")
+	if head, err := headCommit(t.Context(), "."); !errors.Is(err, exec.ErrNotFound) || head != "" {
+		t.Errorf("headCommit = %q, %v; want no commit and git not found", head, err)
+	}
+}
+
+// repositoryAtOneCommit makes a repository holding one empty commit, and
+// returns its directory and that commit, skipping the test where git is not
+// installed.
+func repositoryAtOneCommit(t *testing.T) (dir, head string) {
+	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skipf("git is not installed here: %v", err)
 	}
-	dir := t.TempDir()
+	dir = t.TempDir()
 	env := append(os.Environ(), "GIT_CONFIG_GLOBAL="+filepath.Join(dir, "absent"), "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
 		"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
@@ -198,9 +223,7 @@ func TestHeadCommit_ARepository_NamesItsHEAD(t *testing.T) {
 	}
 	git("init", "-q")
 	git("commit", "-q", "--allow-empty", "-m", "base")
-	if got, err := headCommit(t.Context(), dir); err != nil || got != git("rev-parse", "HEAD") {
-		t.Errorf("headCommit = %q, %v; want HEAD, %s", got, err, git("rev-parse", "HEAD"))
-	}
+	return dir, git("rev-parse", "HEAD")
 }
 
 // TestRunTree_Summary_IsWrittenBesideStdout verifies -summary: the file holds

@@ -190,10 +190,12 @@ func TestLoggedNames_LeavesOutWhatIsNotSpelledAsAName(t *testing.T) {
 	got := LoggedNames([]string{
 		"gitlab_group_protected_environment_lst", "issue.lst", "Issues",
 		"x;GITLAB_TOKEN=" + shownValueToken, shownValueToken, shownValueRoutable, "FAKEfakeFAKEfake0001", "fakefakefakefake0001",
+		// A runner registration token in lower case is spelled as a word of a name.
+		"gitlab_gr1348941" + "fakefakefakefake0001",
 	})
 	want := []string{
 		"gitlab_group_protected_environment_lst", "issue.lst",
-		NotShown, NotShown, NotShown, NotShown, NotShown, NotShown,
+		NotShown, NotShown, NotShown, NotShown, NotShown, NotShown, NotShown,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("LoggedNames() = %q, want %q", got, want)
@@ -381,6 +383,9 @@ func TestAddressHoldsCredential_JudgesAURLAndABareAddress(t *testing.T) {
 		{"a private key in a path", "https://otel.example.com/-----BEGIN", true},
 		{"a setting in a path", "https://otel.example.com/x:GITLAB_TOKEN:x", true},
 		{"a setting run into a path named as a token", "https://otel.example.com/glagent-production-cluster-01-gitlab_token:x", true},
+		{"a setting behind an escaped slash, seen only as written", "https://otel.example.com/a%2FGITLAB_OTHER=x", true},
+		{"a URL that does not parse", "https://otel.example.com:port/v1", false},
+		{"a URL that does not parse, with a token", "https://otel.example.com:port/" + shownValueToken, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -442,6 +447,11 @@ func TestPublishedTextHoldsCredential_KnowsACredentialFromProse(t *testing.T) {
 		{"a short list after a colon", "token: api,read_api,write_repository", false, false},
 		{"a long word after a colon", "credentials: characteristically short-lived", false, false},
 		{"a header in prose", "Authorization: Bearer authentication", false, false},
+		{"a comma after a colon, before what reads as a key", "token:, FAKEfake0001", false, false},
+		{"the shortest key with no digit", "token: FAKEfakeFAKEfakeFAKE", false, true},
+		{"a word one letter shorter, in mixed case", "token: FAKEfakeFAKEfakeFAK", false, false},
+		{"a word of another alphabet's letters after a colon", "password: contraseña1", false, false},
+		{"a word longer than a key after a colon", "token: supercalifragilisticexpialidocious", false, false},
 
 		{"a secret key", "for example aws_secret_access_key=k", false, true},
 		{"a private key's name", "for example private_key = k", false, true},

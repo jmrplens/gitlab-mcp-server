@@ -64,6 +64,12 @@ func TestReplaceQuotedVariables_LeavesNoCredentialToBeNamed(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// crypto/x509 reports the path of a file it cannot read, so one it reads,
+	// or passes over because it is not there, is left as written.
+	namedAsToken := filepath.Join(roots, "glpat-FAKEfake"+runtimeEnvKey)
+	if err := os.WriteFile(namedAsToken, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	// One line of base64 is longer than any name a file may have.
 	key := "-----BEGIN PRIVATE KEY-----" + strings.Repeat("A", 300) + runtimeEnvKey
 	list := string(filepath.ListSeparator)
@@ -86,6 +92,9 @@ func TestReplaceQuotedVariables_LeavesNoCredentialToBeNamed(t *testing.T) {
 		{"a bundle that is not there", rootFileVariable, "/nonexistent/ca.pem", "/nonexistent/ca.pem"},
 		{"a key for the bundle", rootFileVariable, key, "/SSL_CERT_FILE-is-not-a-path"},
 		{"a path under a file", rootFileVariable, underFile, underFileWant},
+		{"a path under a file that holds no credential", rootFileVariable, filepath.Join(file, "ca.pem"), filepath.Join(file, "ca.pem")},
+		{"a bundle whose name holds a credential", rootFileVariable, namedAsToken, namedAsToken},
+		{"a bundle that is not there, whose name holds a credential", rootFileVariable, namedAsToken + ".old", namedAsToken + ".old"},
 		{"directories", rootDirsVariable, roots + list + "/nonexistent", roots + list + "/nonexistent"},
 		{"a key among the directories", rootDirsVariable, roots + list + key, roots + list + "/SSL_CERT_DIR-is-not-a-path"},
 	} {

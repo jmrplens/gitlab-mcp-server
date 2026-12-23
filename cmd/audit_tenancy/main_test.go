@@ -288,6 +288,7 @@ func TestRunMain_ParsesTheCommandLine(t *testing.T) {
 		{name: "stray argument", args: []string{"./internal/..."}, wantCode: 2, wantStderr: "unexpected arguments"},
 		{name: "compare with one binary", args: []string{"-compare-binaries", "a"}, wantCode: 2, wantStderr: "takes two binaries"},
 		{name: "two bases", args: []string{"-compare-base", "HEAD", "-compare-base-tree", "t"}, wantCode: 2, wantStderr: "give one of -compare-base and -compare-base-tree"},
+		{name: "a base beside an argument", args: []string{"-compare-base", "HEAD", "./internal/..."}, wantCode: 2, wantStderr: "give one of -compare-base and -compare-base-tree"},
 		{name: "a base beside binaries", args: []string{"-compare-base", "HEAD", "-compare-binaries", "a", "b"}, wantCode: 2, wantStderr: "give one of -compare-base and -compare-base-tree"},
 	}
 	for _, tt := range tests {

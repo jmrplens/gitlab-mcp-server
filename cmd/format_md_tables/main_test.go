@@ -440,6 +440,38 @@ func TestFormatMarkdownTableFile_WriteError(t *testing.T) {
 	}
 }
 
+// TestFormatMarkdownTableFile_ARewrittenFile_KeepsItsMode verifies that a file
+// rewritten in place keeps the mode it had, so formatting a page others may
+// read does not close it to them.
+func TestFormatMarkdownTableFile_ARewrittenFile_KeepsItsMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps no POSIX mode")
+	}
+	root := t.TempDir()
+	target := filepath.Join(root, "page.md")
+	writeTestFile(t, target, "| A | B |\n| --- | ---: |\n| one | 2 |\n")
+	const mode = os.FileMode(0o644)
+	if err := os.Chmod(target, mode); err != nil { //#nosec G302 -- the mode a page of the repository has
+		t.Fatal(err)
+	}
+	rootFS, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rootFS.Close()
+
+	if changed, formatErr := formatMarkdownTableFile(rootFS, "page.md", false); formatErr != nil || !changed {
+		t.Fatalf("formatMarkdownTableFile() = %t, %v; want the file rewritten", changed, formatErr)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != mode {
+		t.Errorf("mode after the rewrite = %o, want %o", got, mode)
+	}
+}
+
 func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {

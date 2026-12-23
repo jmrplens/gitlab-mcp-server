@@ -9,10 +9,12 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -126,6 +128,93 @@ func TestRunMain_CompareBaseTree_BuildsTheTreeGiven(t *testing.T) {
 				t.Errorf("runMain(%q) = %d with %q on stderr, want 1 and %q", tc.args, code, caseStderr.String(), tc.says)
 			}
 		})
+	}
+}
+
+// TestRunMain_CompareBase_NothingToWorkWith_FailsWithTheReason checks that a
+// proof that cannot start says what it lacks and passes nothing: a temporary
+// directory, git to export the base with, and go to build either side.
+func TestRunMain_CompareBase_NothingToWorkWith_FailsWithTheReason(t *testing.T) {
+	absent := filepath.Join(t.TempDir(), "absent")
+	for _, tc := range []struct {
+		name      string
+		variables []string
+		value     string
+		args      []string
+		says      []string
+	}{
+		{name: "no temporary directory", variables: []string{"TMPDIR", "TMP", "TEMP"}, value: absent, args: []string{"-compare-base", "HEAD"}, says: []string{absent}},
+		{name: "no git", variables: []string{"PATH"}, args: []string{"-compare-base", "HEAD"}, says: []string{"exporting HEAD: ", `"git"`, "not found"}},
+		{name: "no go", variables: []string{"PATH"}, args: []string{"-compare-base-tree", t.TempDir()}, says: []string{"building ./cmd/server in ", `"go"`, "not found"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, name := range tc.variables {
+				t.Setenv(name, tc.value)
+			}
+			var stdout, stderr bytes.Buffer
+			if code := runMain(append([]string{"-dir", "."}, tc.args...), &stdout, &stderr); code != 1 || stdout.Len() != 0 {
+				t.Errorf("runMain(%q) = %d with %q on stdout, want 1 and no verdict", tc.args, code, stdout.String())
+			}
+			for _, part := range tc.says {
+				if !strings.Contains(stderr.String(), part) {
+					t.Errorf("stderr = %q, want it to say %q", stderr.String(), part)
+				}
+			}
+		})
+	}
+}
+
+// TestExtractTar_WhatCannotBeWritten_IsAnError checks that an export that does
+// not land whole is an error rather than a tree missing a file, which would
+// build to other code, or to none, and be read as a verdict: a destination
+// that is no directory, a stream that is no archive, one cut short inside a
+// file, and a file whose name a directory of the archive already holds.
+func TestExtractTar_WhatCannotBeWritten_IsAnError(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	whole := tarOf(t, &tar.Header{Name: "a.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4}).Bytes()
+	const headerAndTwoBytes = 512 + 2
+	for _, tc := range []struct {
+		name    string
+		archive io.Reader
+		dest    string
+		want    error
+	}{
+		{name: "the destination is a file", archive: bytes.NewReader(whole), dest: file},
+		{name: "no archive", archive: strings.NewReader(strings.Repeat("x", 1024)), dest: t.TempDir(), want: tar.ErrHeader},
+		{name: "cut short inside a file", archive: bytes.NewReader(whole[:headerAndTwoBytes]), dest: t.TempDir(), want: io.ErrUnexpectedEOF},
+		{
+			name: "a directory holds the file's name",
+			archive: tarOf(t,
+				&tar.Header{Name: "a/", Typeflag: tar.TypeDir, Mode: 0o755},
+				&tar.Header{Name: "a", Typeflag: tar.TypeReg, Mode: 0o644, Size: 4}),
+			dest: t.TempDir(),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := extractTar(tc.archive, tc.dest)
+			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) {
+				t.Errorf("extractTar = %v, want an error wrapping %v", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestExtractTar_ADestinationThatCannotBeOpened_IsAnError checks that a
+// directory that is there and may not be read is an error, not a base with
+// nothing in it.
+func TestExtractTar_ADestinationThatCannotBeOpened_IsAnError(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a system and a user file permissions bind")
+	}
+	dest := filepath.Join(t.TempDir(), "closed")
+	if err := os.Mkdir(dest, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := extractTar(tarOf(t), dest); !errors.Is(err, os.ErrPermission) {
+		t.Errorf("extractTar into a directory nobody may read = %v, want a permission error", err)
 	}
 }
 

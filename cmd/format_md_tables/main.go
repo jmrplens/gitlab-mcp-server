@@ -233,11 +233,9 @@ func formatMarkdownTableFile(rootFS *os.Root, path string, check bool) (bool, er
 	if !changed || check {
 		return changed, nil
 	}
-	info, err := rootFS.Stat(path)
-	if err != nil {
-		return false, fmt.Errorf(statPathErrorFormat, path, err)
-	}
-	writeErr := rootFS.WriteFile(path, []byte(formatted), info.Mode().Perm())
+	// The file is the one just read, and writing to a file that exists keeps
+	// its mode: the one given here is only for a file it would create.
+	writeErr := rootFS.WriteFile(path, []byte(formatted), 0o600)
 	if writeErr != nil {
 		return false, fmt.Errorf("write %s: %w", path, writeErr)
 	}

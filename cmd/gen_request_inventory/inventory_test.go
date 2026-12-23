@@ -632,6 +632,7 @@ func TestDifferences_StaleArtifact_NamesTheRequestsThatMoved(t *testing.T) {
 		{Package: "internal/tools/issues", Kind: requestinventory.KindREST, Method: http.MethodPost, Path: "/projects/:id/issues", Body: []string{"description", "title"}},
 		{Package: "internal/tools/epics", Kind: requestinventory.KindGraphQL, Method: http.MethodPost, Path: "/api/graphql", Operation: "query group", Variables: []string{"fullPath", "iid"}},
 		{Package: "internal/tools/branches", Kind: requestinventory.KindREST, Method: http.MethodGet, Path: "/projects/:id/repository/branches"},
+		{Package: "internal/tools/commits", Kind: requestinventory.KindREST, Method: http.MethodPost, Path: "/projects/:id/repository/commits", Body: []string{"actions"}, Members: []string{"actions[][action]", "actions[][file_path]"}},
 		{Package: "internal/tools/tags", Kind: requestinventory.KindREST, Method: http.MethodGet, Path: "/projects/:id/repository/tags"},
 	}
 
@@ -639,11 +640,12 @@ func TestDifferences_StaleArtifact_NamesTheRequestsThatMoved(t *testing.T) {
 
 	want := strings.Join([]string{
 		"",
-		"  now issued and not in the committed inventory (4):",
+		"  now issued and not in the committed inventory (5):",
 		"    internal/tools/issues GET /projects/:id/issues ?per_page,state",
 		"    internal/tools/issues POST /projects/:id/issues {description,title}",
 		"    internal/tools/epics POST /api/graphql query group $fullPath,iid",
 		"    internal/tools/branches GET /projects/:id/repository/branches",
+		"    internal/tools/commits POST /projects/:id/repository/commits {actions} {{actions[][action],actions[][file_path]}}",
 		"  in the committed inventory and no longer issued (2):",
 		"    internal/tools/milestones GET /projects/:id/repository/branches",
 		"    internal/tools/issues PUT /projects/:id/issues/:issue_id ?confidential {assignee_ids}",

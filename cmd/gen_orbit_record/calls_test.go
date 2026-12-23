@@ -180,15 +180,18 @@ func TestMakeCall_RefusesACallItCannotRecordFromOneAnswer(t *testing.T) {
 	}
 }
 
-// TestMakeCall_AnAccountGitLabDeclined_IsARefusal verifies the two failures a
+// TestMakeCall_AnAccountGitLabDeclined_IsARefusal verifies the failures a
 // recording allowed to go without an answer records rather than stops on, and
-// that they carry the request the handler sent: a 403, and a GraphQL answer
-// with null where the handler reads. Any other failure is not one.
+// that they carry the request the handler sent: a 401 or a 403, and a GraphQL
+// answer with null where the handler reads. Any other failure is not one, an
+// answered 200 the handler could not read included.
 func TestMakeCall_AnAccountGitLabDeclined_IsARefusal(t *testing.T) {
 	answers := orbitAnswers()
 	answers[keyQueryRaw] = fakeAnswer{status: 403, contentType: "application/json", body: `{"message":"403 Forbidden"}`}
 	answers[keyGraphStatus] = fakeAnswer{status: 200, contentType: "application/json", body: `{"data":{"group":{"orbit":null},"project":null}}`}
 	answers[keyStatus] = fakeAnswer{status: 500, contentType: "application/json", body: `{"message":"500"}`}
+	answers[keyQueryLLM] = fakeAnswer{status: 401, contentType: "application/json", body: `{"message":"401 Unauthorized"}`}
+	answers[keyNamedQueryRaw] = fakeAnswer{status: 200, contentType: "application/json", body: `{"result":`}
 	proxy, client := startProxy(t, &fakeGitLab{answers: answers})
 	cases := []struct {
 		name    string
@@ -198,7 +201,9 @@ func TestMakeCall_AnAccountGitLabDeclined_IsARefusal(t *testing.T) {
 	}{
 		{name: "a 403", spec: callSpecs()[7], refused: true, want: "POST /orbit/query answered 403"},
 		{name: "null where the handler reads", spec: callSpecs()[10], refused: true, want: "POST /api/graphql (query OrbitGraphStatusByPath) answered 200 with null"},
+		{name: "a 401", spec: callSpecs()[8], refused: true, want: "POST /orbit/query answered 401"},
 		{name: "a 500", spec: callSpecs()[0], want: "orbit.status (default) failed"},
+		{name: "a 200 the handler cannot read", spec: callSpecs()[19], want: "orbit.named_query (raw) failed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,6 +269,15 @@ func TestMakeCall_ATopLevelGroupsAccessWithNoIndex_IsARefusal(t *testing.T) {
 				t.Fatalf("refusal = %v (%+v), want %q with the request", err, refused, want)
 			}
 		})
+	}
+}
+
+// TestDeclinedByAccess_AnAnswerThatNamesNoAccess_IsNoRefusal verifies that a
+// missing index is read as the account declined only when GitLab names the
+// access it declined it under: a subgroup's status names none.
+func TestDeclinedByAccess_AnAnswerThatNamesNoAccess_IsNoRefusal(t *testing.T) {
+	if reason, declined := declinedByAccess(exchange{status: 200}, orbit.GraphStatusOutput{}); declined || reason != "" {
+		t.Errorf("declinedByAccess() = %q, %t, want no refusal", reason, declined)
 	}
 }
 

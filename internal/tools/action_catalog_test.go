@@ -983,6 +983,49 @@ func TestServedOnInstanceClass_ReadsTheTwoFlags(t *testing.T) {
 	}
 }
 
+// TestForInstanceClass_KeepsWhatTheClassIsServed holds the filter to each group
+// a class can meet: one served whole passes as it came, one served in part
+// keeps the rest in order, and one with nothing left is dropped rather than
+// registered as a tool with no action. The groups it was handed are the
+// caller's, and are left as they were.
+func TestForInstanceClass_KeepsWhatTheClassIsServed(t *testing.T) {
+	groups := []ActionSpecGroup{
+		{ToolName: "gitlab_everywhere", Actions: []toolutil.ActionSpec{{Name: "get"}}},
+		{ToolName: "gitlab_mixed", Actions: []toolutil.ActionSpec{{Name: "list"}, {Name: "dotcom", GitLabDotComOnly: true}, {Name: "self_managed", SelfManagedOnly: true}, {Name: "delete"}}},
+		{ToolName: "gitlab_dotcom", Actions: []toolutil.ActionSpec{{Name: "query", GitLabDotComOnly: true}}},
+		{ToolName: "gitlab_self_managed", Actions: []toolutil.ActionSpec{{Name: "index", SelfManagedOnly: true}}},
+	}
+	names := func(served []ActionSpecGroup) []string {
+		var out []string
+		for _, group := range served {
+			line := []string{group.ToolName + ":"}
+			for _, action := range group.Actions {
+				line = append(line, action.Name)
+			}
+			out = append(out, strings.Join(line, " "))
+		}
+		return out
+	}
+	before := names(groups)
+	for _, tt := range []struct {
+		name   string
+		dotcom bool
+		want   []string
+	}{
+		{name: "self-managed", want: []string{"gitlab_everywhere: get", "gitlab_mixed: list self_managed delete", "gitlab_self_managed: index"}},
+		{name: "GitLab.com", dotcom: true, want: []string{"gitlab_everywhere: get", "gitlab_mixed: list dotcom delete", "gitlab_dotcom: query"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := names(forInstanceClass(groups, tt.dotcom)); !slices.Equal(got, tt.want) {
+				t.Errorf("forInstanceClass = %q, want %q", got, tt.want)
+			}
+			if after := names(groups); !slices.Equal(after, before) {
+				t.Errorf("the groups handed in became %q, want them left as %q", after, before)
+			}
+		})
+	}
+}
+
 // assertCatalogHasAction checks catalog has action invariants for tests.
 func assertCatalogHasAction(t *testing.T, catalog *actioncatalog.Catalog, actionID actioncatalog.ActionID) {
 	t.Helper()

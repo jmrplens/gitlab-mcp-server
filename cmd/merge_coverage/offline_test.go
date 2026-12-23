@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -44,6 +45,19 @@ func TestRunProfiles_TakesEveryRunProfileAndNothingElse(t *testing.T) {
 				t.Errorf("runProfiles(%s) = %v, want the runs to make named", empty, emptyErr)
 			}
 		})
+	}
+}
+
+// TestRunProfiles_ADirectoryThatCannotBeListed_IsItsOwnFailure checks that a
+// directory the system refuses to list is reported with its reason, and not as
+// one no run has written to, which would send the reader to run the suite.
+func TestRunProfiles_ADirectoryThatCannotBeListed_IsItsOwnFailure(t *testing.T) {
+	got, err := runProfiles("reports\x00")
+	if !errors.Is(err, syscall.EINVAL) || strings.Contains(err.Error(), "test-e2e") {
+		t.Errorf("runProfiles = %v, want the system's refusal and no run named", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("runProfiles = %q, want none", got)
 	}
 }
 
@@ -130,6 +144,27 @@ func TestRunMain_RunOfflineAndOnlineDir_MergeWhatTheyFind(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "Runs: `ce-coverprofile.out`.") || !strings.Contains(stdout.String(), "| `test/e2e/internal/fixture` | 2/6 (33.3%) | 1/6 (16.6%) | 3/6 (50.0%) | 1 |") {
 		t.Errorf("stdout =\n%s\nwant the report of the fixture package", stdout.String())
+	}
+}
+
+// TestRunMain_RunOffline_ARunProfileNamedFirst_IsNotWrittenOver holds the
+// offline tests to the profile -offline names, whatever order the command line
+// names the two halves in: a run profile is never the file they write.
+func TestRunMain_RunOffline_ARunProfileNamedFirst_IsNotWrittenOver(t *testing.T) {
+	reports := t.TempDir()
+	online := writeProfile(t, reports, "ce-coverprofile.out", onlineProfile)
+	offline := filepath.Join(reports, "e2e-support-offline.out")
+	calls := stubRunGo(t, offlineProfile, false)
+	var stdout, stderr bytes.Buffer
+	args := []string{"-packages", fixturePkg, "-online", online, "-run-offline", "-offline", offline}
+	if code := runMain(args, &stdout, &stderr); code != 0 {
+		t.Fatalf("runMain() = %d, want 0; stderr:\n%s", code, stderr.String())
+	}
+	if len(*calls) != 1 || !slices.Contains((*calls)[0].args, "-coverprofile="+offline) {
+		t.Errorf("the go command was run as %+v, want once with -coverprofile=%s", *calls, offline)
+	}
+	if kept, err := os.ReadFile(online); err != nil || string(kept) != onlineProfile {
+		t.Errorf("the run profile holds %q (%v), want it as the run left it", kept, err)
 	}
 }
 

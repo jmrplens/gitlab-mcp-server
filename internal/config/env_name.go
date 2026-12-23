@@ -312,9 +312,7 @@ func RetiredEnvUses() (refuse, warn []string) {
 		if _, set := os.LookupEnv(EnvPrefix + removed.Name); set {
 			warn = append(warn, removed.removedLine(EnvPrefix+removed.Name))
 		}
-		if removed.OldSpelling == "" {
-			continue
-		}
+		// A setting that never had one names "", which no environment sets.
 		if _, set := os.LookupEnv(removed.OldSpelling); set {
 			warn = append(warn, removed.oldSpellingLine())
 		}

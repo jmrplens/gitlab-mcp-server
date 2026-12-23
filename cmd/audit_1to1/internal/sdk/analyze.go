@@ -12,6 +12,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/structs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/waits"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 )
 
@@ -231,11 +232,8 @@ func buildReport(root string, gapsOnly bool) (report, error) {
 
 	// An AWAITING_SCHEMA_PIN declaration waits for the gitlab.com pin the
 	// test transport validates against, and goes stale when it serves the
-	// field.
-	pinned, err := graphqlschema.Schema()
-	if err != nil {
-		return report{}, fmt.Errorf("load the pinned gitlab.com schema: %w", err)
-	}
+	// field. The pin is embedded in this binary, so it loads or no run does.
+	pinned := cmdutil.Must(graphqlschema.Schema())
 	awaiting := staleAwaitingPinDeclarations(declaredServices, awaitingPinFields, schemaServes(pinned))
 
 	stale := mergeStale(staleServiceDeclarations(services, serviceDeclarations), awaiting, declaredTwice, staleGraphQLDecisions(operations, graphqlDecisions),
