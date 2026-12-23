@@ -4,7 +4,7 @@
 // resolve_test.go covers the resolution of an epic thread over REST: the
 // route it sends by the epic's ID and the thread's hex ID, the body it
 // carries, the thread it decodes, the refusals before any request, the hint
-// a 404 carries and the caller's context.
+// a 404 carries, a request that cannot be built and the caller's context.
 package epicdiscussions
 
 import (
@@ -149,6 +149,20 @@ func TestResolve_UndecodableThread_IsAnError(t *testing.T) {
 				t.Fatal("Resolve() error = nil, want the decoding error")
 			}
 		})
+	}
+}
+
+// TestResolve_RequestNotBuilt_IsReportedAndSendsNothing holds a resolution
+// whose request could not be built to that error under its operation. The path
+// is made of escaped segments and the body holds one boolean, so no input
+// makes the request fail.
+func TestResolve_RequestNotBuilt_IsReportedAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	yes := true
+	_, err := Resolve(t.Context(), client, ResolveInput{FullPath: "my-group", EpicID: 7, DiscussionID: "abc", Resolved: &yes})
+	refused.AssertOnly(t, err, http.MethodPut, "/api/v4/groups/my-group/epics/7/discussions/abc")
+	if err != nil && !strings.Contains(err.Error(), "epic_discussion_resolve") {
+		t.Errorf("error = %v, want it reported under epic_discussion_resolve", err)
 	}
 }
 
