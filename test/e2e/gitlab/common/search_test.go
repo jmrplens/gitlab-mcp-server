@@ -439,10 +439,12 @@ func TestSearchIssues_Order_IsTheOneAsked(t *testing.T) {
 			{"title", "asc", f.newer.IID, f.older.IID},
 			{"title", "desc", f.older.IID, f.newer.IID},
 		} {
-			out := harness.Do[search.IssuesOutput](s, actionSearchIssues, withParams(params, map[string]any{"order_by": order.orderBy, "sort": order.sort}))
-			if len(out.Issues) != 2 || out.Issues[0].IID != order.first || out.Issues[1].IID != order.second {
-				e.T.Errorf("the search for %q by %s %s answered %+v, want issue #%d and then #%d", f.query, order.orderBy, order.sort, out.Issues, order.first, order.second)
-			}
+			e.Run(order.orderBy+" "+order.sort, func(e *harness.Env) {
+				out := harness.Do[search.IssuesOutput](s.In(e), actionSearchIssues, withParams(params, map[string]any{"order_by": order.orderBy, "sort": order.sort}))
+				if len(out.Issues) != 2 || out.Issues[0].IID != order.first || out.Issues[1].IID != order.second {
+					e.T.Errorf("the search for %q by %s %s answered %+v, want issue #%d and then #%d", f.query, order.orderBy, order.sort, out.Issues, order.first, order.second)
+				}
+			})
 		}
 		harness.ExpectToolError(s, actionSearchIssues, withParams(params, map[string]any{"order_by": "title"}), "order_by and sort go together")
 	})
