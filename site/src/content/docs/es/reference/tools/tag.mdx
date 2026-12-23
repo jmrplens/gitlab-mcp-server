@@ -177,12 +177,12 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Tag: Protect en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#tag))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro             | Tipo             | Requerido | Descripción                                                                  |
-| --------------------- | ---------------- | --------- | ---------------------------------------------------------------------------- |
-| `project_id`          | `string/integer` | sí        | Project ID or URL-encoded path                                               |
-| `tag_name`            | `string`         | sí        | Tag name or wildcard pattern (e.g. 'v\*')                                    |
-| `allowed_to_create`   | `object[]`       | no        | Granular create permissions (user_id, group_id, deploy_key_id, access_level) |
-| `create_access_level` | `integer`        | no        | Access level allowed to create (0=No access, 30=Developer, 40=Maintainer)    |
+| Parámetro             | Tipo                              | Requerido | Descripción                                                                                                                       |
+| --------------------- | --------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`          | `string/integer`                  | sí        | Project ID or URL-encoded path                                                                                                    |
+| `tag_name`            | `string`                          | sí        | Tag name or wildcard pattern (e.g. 'v\*')                                                                                         |
+| `allowed_to_create`   | `object[]`                        | no        | Granular create permissions (user_id, group_id, deploy_key_id, access_level)                                                      |
+| `create_access_level` | `integer` (`0`, `30`, `40`, `60`) | no        | Role allowed to create the tag, Maintainer when left out: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com). |
 
 ### `tag.unprotect`
 

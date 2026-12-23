@@ -506,7 +506,7 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 
 **Parameters:**
 
-- `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
+- `branch_filter_strategy` (string): How push_events_branch_filter is read. all_branches ignores it. Defaults to wildcard
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `custom_headers` (array of objects): Custom HTTP headers sent with every delivery, one key and value each. A hook holds at most 20
 - `custom_webhook_template` (string): Custom payload template (JSON) sent instead of the default webhook body
@@ -616,7 +616,7 @@ Get a batched background migration. Returns: the migration with job class, table
 
 **Parameters:**
 
-- `database` (string): Database the migration runs on, such as main or ci. Defaults to main
+- `database` (string): Database the migration runs on. Defaults to main
 - `id` (integer) (required): Batched background migration ID, as admin.batched_background_migration_list returns it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -627,7 +627,7 @@ List batched background migrations. Returns: the migrations with id, job class, 
 
 **Parameters:**
 
-- `database` (string): Database to read, such as main or ci. Defaults to main
+- `database` (string): Database to read. Defaults to main
 - `job_class_name` (string): Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -639,7 +639,7 @@ Pause a batched background migration. Requires confirmation. Returns: the migrat
 **Parameters:**
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `database` (string): Database the migration runs on, such as main or ci. Defaults to main
+- `database` (string): Database the migration runs on. Defaults to main
 - `id` (integer) (required): Batched background migration ID, as admin.batched_background_migration_list returns it
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -650,7 +650,7 @@ Resume a batched background migration. Returns: the migration with its new statu
 
 **Parameters:**
 
-- `database` (string): Database the migration runs on, such as main or ci. Defaults to main
+- `database` (string): Database the migration runs on. Defaults to main
 - `id` (integer) (required): Batched background migration ID, as admin.batched_background_migration_list returns it
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -661,7 +661,7 @@ Get a batched background operation. Returns: the operation with partition, job c
 
 **Parameters:**
 
-- `database` (string): Database the operation runs on, such as main or ci. Defaults to main
+- `database` (string): Database the operation runs on. Defaults to main
 - `id` (integer) (required): Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -672,7 +672,7 @@ List batched background operations. Returns: the operations with their cell_loca
 
 **Parameters:**
 
-- `database` (string): Database to read, such as main or ci. Defaults to main
+- `database` (string): Database to read. Defaults to main
 - `job_class_name` (string): Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -683,7 +683,7 @@ Restart a batched background operation. Returns: the operation with its new stat
 
 **Parameters:**
 
-- `database` (string): Database the operation runs on, such as main or ci. Defaults to main
+- `database` (string): Database the operation runs on. Defaults to main
 - `id` (integer) (required): Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -695,7 +695,7 @@ Stop a batched background operation. Requires confirmation. Returns: the operati
 **Parameters:**
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `database` (string): Database the operation runs on, such as main or ci. Defaults to main
+- `database` (string): Database the operation runs on. Defaults to main
 - `id` (integer) (required): Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -829,7 +829,7 @@ Get a database dictionary table. Returns: the table with its size and feature ca
 
 **Parameters:**
 
-- `database_name` (string) (required): Database the table belongs to: main or ci
+- `database_name` (string) (required): Database the table belongs to
 - `table_name` (string) (required): Name of the table, such as projects
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -840,7 +840,7 @@ List database dictionary tables. Returns: every table of the database with its s
 
 **Parameters:**
 
-- `database_name` (string) (required): Database whose tables are listed, such as main or ci
+- `database_name` (string) (required): Database whose tables are listed
 - `table_size` (string): Return only tables of this size classification: small, medium, large or over_limit
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -851,7 +851,7 @@ List pending database migrations. Returns: the pending migrations with version, 
 
 **Parameters:**
 
-- `database` (string): Database to read the migrations of, such as main or ci. Defaults to main
+- `database` (string): Database to read the migrations of. Defaults to main
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1189,7 +1189,7 @@ List offline transfer exports. Returns: the exports with id, status, bucket, exp
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `sort` (string): Order of the exports by creation date: desc (the default) or asc
-- `status` (string): Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled
+- `status` (string): Return only the exports in this status. canceled is taken from GitLab 19.7
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1220,7 +1220,7 @@ List offline transfer imports. Returns: the imports with id, status, bucket, exp
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `sort` (string): Order of the imports by creation date: desc (the default) or asc
-- `status` (string): Return only the imports in this status: created, started, finished, timeout, failed or canceled
+- `status` (string): Return only the imports in this status
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -1953,9 +1953,9 @@ Protect a branch or wildcard with push/merge/unprotect access levels and optiona
 - `allowed_to_unprotect` (array of objects): Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)
 - `branch_name` (string) (required): Branch name or wildcard (e.g. 'main' or 'release/*')
 - `code_owner_approval_required` (boolean): Require CODEOWNERS approval for changes to matching files
-- `merge_access_level` (integer): Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.
+- `merge_access_level` (integer): Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_merge entries when any is given.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `push_access_level` (integer): Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.
+- `push_access_level` (integer): Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given.
 - `unprotect_access_level` (integer): Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -2039,7 +2039,7 @@ Change plan limits. Returns: every limit of the plan after the change, as the re
 - `npm_max_file_size` (integer): Maximum NPM package file size in bytes
 - `nuget_max_file_size` (integer): Maximum NuGet package file size in bytes
 - `pipeline_hierarchy_size` (integer): Maximum number of downstream pipelines in a pipeline's hierarchy tree
-- `plan_name` (string) (required): Plan name to update (e.g. default, free, bronze, silver, gold, premium, ultimate)
+- `plan_name` (string) (required): Plan whose limits are changed. default is the plan of a self-managed instance
 - `pypi_max_file_size` (integer): Maximum PyPI package file size in bytes
 - `service_desk_outbound_emails_per_day` (integer): Maximum number of outbound Service Desk emails per day, per top-level namespace. 0 for unlimited
 - `service_desk_outbound_emails_per_hour` (integer): Maximum number of outbound Service Desk emails per hour, per top-level namespace. 0 for unlimited
@@ -2272,7 +2272,7 @@ Create a commit with multiple file actions (create/update/delete/move/chmod) on 
 - `start_branch` (string): Branch to start from if target branch does not exist
 - `start_project` (string): Project ID or path of the source project to start the branch from (for cross-project commits)
 - `start_sha` (string): SHA to start from if target branch does not exist (alternative to start_branch)
-- `stats` (boolean): Include commit stats (additions, deletions, total) in the response
+- `stats` (boolean): Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -2323,7 +2323,7 @@ Get a single commit from a project by SHA (full, short, branch, or tag). Returns
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA hash to retrieve
-- `stats` (boolean): Include commit stats (additions, deletions, total). Defaults to true on GitLab
+- `stats` (boolean): Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2338,7 +2338,7 @@ List repository commits for a project, optionally filtered by ref_name, since/un
 - `first_parent` (boolean): Follow only the first parent commit upon seeing a merge commit
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
-- `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
+- `pagination` (string): Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page.
 - `path` (string): File path to filter commits by (only commits touching this path)
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -2419,7 +2419,7 @@ Set or update the pipeline status of a commit (used by external CI/reporting int
 **Parameters:**
 
 - `context` (string): Status context label (overrides name)
-- `coverage` (number): Code coverage percentage
+- `coverage` (number): Code coverage percentage. 0 records that nothing is covered. Omit it when the status reports no coverage
 - `description` (string): Short description of the status
 - `name` (string): Status name / context
 - `pipeline_id` (integer): Pipeline ID to associate the status with
@@ -2512,7 +2512,7 @@ List the policy store security policies of a group. Returns: each policy's id, n
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page on GitLab 19.7 and later: the next_page_token of the previous response, passed back unchanged. GitLab 19.7 refuses page, which only an older GitLab that answered next_page takes. Leave both out for the first page
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `trigger_type` (string): Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns
+- `trigger_type` (string): Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2590,7 +2590,7 @@ List the policy store security policies of an organization. Returns: each policy
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page on GitLab 19.7 and later: the next_page_token of the previous response, passed back unchanged. GitLab 19.7 refuses page, which only an older GitLab that answered next_page takes. Leave both out for the first page
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `trigger_type` (string): Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns
+- `trigger_type` (string): Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -2757,7 +2757,7 @@ Create a dependency list export (SBOM) for a pipeline. Returns: export ID and st
 
 **Parameters:**
 
-- `export_type` (string): Export type (default: sbom)
+- `export_type` (string): Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default
 - `pipeline_id` (integer) (required): Pipeline ID to export dependencies from
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -2878,7 +2878,7 @@ Create an impersonation token for a user with classic scopes or a fine-grained g
 - `expires_at` (string): Token expiration date (YYYY-MM-DD)
 - `granular_scopes` (array of objects): Grant of a fine-grained token, one entry per access and its permissions. Send this or scopes, not both
 - `name` (string) (required): Name of the impersonation token
-- `scopes` (array of strings): Classic scopes of the token (api/read_user/read_api/read_repository/write_repository/read_registry/write_registry/sudo/admin_mode/create_runner/manage_runner/ai_features/k8s_proxy). Send this or granular_scopes, not both
+- `scopes` (array of strings): Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 - `user_id` (integer) (required): GitLab user ID
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -2947,10 +2947,10 @@ Create a package protection rule for a project. Returns: the new rule's id, proj
 
 **Parameters:**
 
-- `minimum_access_level_for_delete` (string): Minimum access level for delete (maintainer, owner, admin)
-- `minimum_access_level_for_push` (string): Minimum access level for push (maintainer, owner, admin)
+- `minimum_access_level_for_delete` (string): Minimum access level for delete. Without one a Maintainer can delete. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default
+- `minimum_access_level_for_push` (string): Minimum access level for push. Without one a Developer can push. Send at least one of the two levels
 - `package_name_pattern` (string) (required): Package name pattern with optional wildcards (e.g. @my-scope/my-pkg*)
-- `package_type` (string) (required): Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list
+- `package_type` (string) (required): Package type protected by the rule
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -2965,7 +2965,7 @@ Create a personal access token for a user with classic scopes or, from GitLab 19
 - `expires_at` (string): Token expiration date (YYYY-MM-DD)
 - `granular_scopes` (array of objects): Grant of a fine-grained token, one entry per access and its permissions, applied to the user the token is for (GitLab 19.6 and later). Send this or scopes, not both
 - `name` (string) (required): Name of the personal access token
-- `scopes` (array of strings): Classic scopes of the token. Send this or granular_scopes, not both
+- `scopes` (array of strings): Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 - `user_id` (integer) (required): GitLab user ID
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -3123,7 +3123,7 @@ Create a runner linked to the current user. Returns: runner ID, authentication t
 
 **Parameters:**
 
-- `access_level` (string): Access level: not_protected or ref_protected
+- `access_level` (string): Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone
 - `description` (string): Runner description
 - `group_id` (integer): Group ID (required for group_type runners)
 - `locked` (boolean): Whether the runner should be locked
@@ -3425,7 +3425,7 @@ Delete (disable) a group integration by slug. Requires Owner role on the group.
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `slug` (string) (required): Integration slug to disable (e.g. slack, jira, harbor)
+- `slug` (string) (required): Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -3515,13 +3515,13 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_delete_integration
 
-Delete (disable) a project integration by slug. Supports the same slugs as get, plus 'slack-application' for disabling the GitLab for Slack app.
+Delete (disable) a project integration by slug. gitlab-slack-application is the GitLab for Slack app.
 
 **Parameters:**
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `slug` (string) (required): Integration slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, datadog, drone-ci, github, harbor, jenkins, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands)
+- `slug` (string) (required): Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
@@ -3924,7 +3924,7 @@ Create a deploy token for a group. Returns: the created deploy token including i
 - `expires_at` (string): Expiry, an ISO 8601 timestamp such as 2025-01-01T00:00:00Z, or a date such as 2025-01-01 read as midnight UTC
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `name` (string) (required): Deploy token name
-- `scopes` (array of strings) (required): Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry)
+- `scopes` (array of strings) (required): Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy
 - `username` (string): Username for the deploy token
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -3938,7 +3938,7 @@ Create a deploy token for a project. Returns: the created deploy token including
 - `expires_at` (string): Expiry, an ISO 8601 timestamp such as 2025-01-01T00:00:00Z, or a date such as 2025-01-01 read as midnight UTC
 - `name` (string) (required): Deploy token name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scopes` (array of strings) (required): Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry)
+- `scopes` (array of strings) (required): Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy
 - `username` (string): Username for the deploy token
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -4344,7 +4344,7 @@ Generate code completions with GitLab Duo Code Suggestions. Returns: the complet
 
 - `context` (array of objects): Additional files or snippets to use as context
 - `current_file` (object) (required): The file suggestions are generated for
-- `generation_type` (string): Type of the event that triggered a generation request, such as comment, empty_function or small_file
+- `generation_type` (string): What triggered a generation request
 - `intent` (string): Intent of the request: completion of the code at the cursor, or generation from a comment or an instruction
 - `project_path` (string): Full path of the project the file belongs to
 - `stream` (boolean): When true, GitLab streams the answer in chunks, which this action returns as the text it received
@@ -4385,7 +4385,7 @@ Create, and optionally start, a GitLab Duo Agent Platform flow. Returns: the ses
 **Parameters:**
 
 - `additional_context` (array of objects): Additional context for the flow, each element with a Category and a Content
-- `agent_privileges` (array of integers): Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. GitLab defaults to all of them
+- `agent_privileges` (array of integers): Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. Left out: the privileges the namespace's governance rules allow, or GitLab's defaults. An empty list grants none, and needs an empty pre_approved_agent_privileges beside it
 - `ai_catalog_item_consumer_id` (integer): ID of the AI Catalog item consumer that configures which catalog item to run. Needs project_id
 - `ai_catalog_item_version_id` (integer): ID of the AI Catalog item version that sourced the flow configuration
 - `allow_agent_to_request_user` (boolean): When true (GitLab's default), the agent may pause to ask the user questions. When false it runs to completion without input
@@ -4397,9 +4397,9 @@ Create, and optionally start, a GitLab Duo Agent Platform flow. Returns: the ses
 - `issue_id` (integer): IID of the issue to associate the flow with. Needs project_id
 - `merge_request_id` (integer): IID of the merge request to associate the flow with. Needs project_id
 - `namespace_id` (string or integer): ID or path of the namespace to associate the flow with
-- `pre_approved_agent_privileges` (array of integers): Privilege IDs the agent may use without asking for approval, a subset of agent_privileges
+- `pre_approved_agent_privileges` (array of integers): Privilege IDs the agent may use without asking for approval, a subset of agent_privileges. Left out: GitLab pre-approves its own choice of them. An empty list beside agent_privileges makes the agent ask for each
 - `project_id` (string or integer): ID or path of the project to associate the flow with
-- `source` (string): Where the session was triggered from: a GitLab feature entry point such as merge_request_code_conflict, or a client surface such as ide_extension
+- `source` (string): Where the session was triggered from: a GitLab feature or a client surface. GitLab records what the caller says
 - `source_branch` (string): Source branch of the CI pipeline the flow runs in. GitLab defaults to the branch the goal names or the default branch
 - `start_workflow` (boolean): When true, starts the flow right after creating it
 - `workflow_definition` (string): Flow type identifier, for example developer/v1. Not with ai_catalog_item_consumer_id, which takes precedence
@@ -4572,8 +4572,8 @@ Edit an instance system hook, including event triggers, SSL verification, URL se
 
 **Parameters:**
 
-- `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
-- `confirm` (boolean): Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `branch_filter_strategy` (string): How push_events_branch_filter is read. all_branches ignores it
+- `confirm` (boolean): Confirms an edit that points the system hook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `custom_headers` (array of objects): Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused
 - `custom_webhook_template` (string): Updated custom payload template (JSON) sent instead of the default webhook body. Pass an empty string to remove it. Omit the field to leave it untouched
 - `description` (string): Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -4588,7 +4588,7 @@ Edit an instance system hook, including event triggers, SSL verification, URL se
 - `repository_update_events` (boolean): Trigger on repository update events
 - `signing_token` (string): Updated write-only signing token for webhook signature validation
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)
+- `token` (string): Updated secret token for payload validation. Pass an empty string to remove it. Omit the field to leave it untouched, except that GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)
 - `url` (string): Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header
 - `url_variables` (array of objects): Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then in a second edit the new url with a url_variables entry for each of its placeholders and the hook's token if it has one, then its custom_headers in a third: a new address clears the token and the headers, and the variables too when they go with it in one edit
 
@@ -5809,7 +5809,7 @@ Get the four DORA DevOps performance metrics aggregated across a group over a da
 **Parameters:**
 
 - `end_date` (string): End date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to today
-- `environment_tiers` (array of strings): Filter by environment tiers (e.g. production, staging)
+- `environment_tiers` (array of strings): Environment tiers to count. GitLab counts production alone when omitted
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `interval` (string): Aggregation interval: daily, monthly, all (default: daily)
 - `metric` (string) (required): DORA metric type: deployment_frequency, lead_time_for_changes, time_to_restore_service, change_failure_rate
@@ -5836,7 +5836,7 @@ Get details of a specific group integration by slug. Requires Owner role on the 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `slug` (string) (required): Integration slug to read (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list
+- `slug` (string) (required): Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -5930,12 +5930,12 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_integration
 
-Get details of a specific project integration by slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, drone-ci, github, harbor, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands).
+Get details of a specific project integration by slug.
 
 **Parameters:**
 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `slug` (string) (required): Integration slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, datadog, drone-ci, github, harbor, jenkins, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands)
+- `slug` (string) (required): Integration slug. slack-slash-commands is taken before GitLab 19.0 alone
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6059,7 +6059,7 @@ Get plan limits for a plan. Returns: every limit GitLab sends (package file size
 
 **Parameters:**
 
-- `plan_name` (string): Plan name to filter (e.g. default, free, bronze, silver, gold, premium, ultimate)
+- `plan_name` (string): Plan whose limits are read. Defaults to default, the plan of a self-managed instance
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -6102,7 +6102,7 @@ Get the four DORA DevOps performance metrics for a project over a date window. R
 **Parameters:**
 
 - `end_date` (string): End date (YYYY-MM-DD). A timestamp is read for its date. GitLab defaults to today
-- `environment_tiers` (array of strings): Filter by environment tiers (e.g. production, staging)
+- `environment_tiers` (array of strings): Environment tiers to count. GitLab counts production alone when omitted
 - `interval` (string): Aggregation interval: daily, monthly, all (default: daily)
 - `metric` (string) (required): DORA metric type: deployment_frequency, lead_time_for_changes, time_to_restore_service, change_failure_rate
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -6508,7 +6508,7 @@ Create a new group access token with specified name, scopes, access level, and o
 - `expires_at` (string): Expiry date in YYYY-MM-DD format
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `name` (string) (required): Token name
-- `scopes` (array of strings) (required): Token scopes: api, read_api, read_repository, write_repository, etc.
+- `scopes` (array of strings) (required): Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -7139,7 +7139,7 @@ Create a webhook on a GitLab group. Requires confirmation. Returns: the created 
 - `signing_token` (string): Write-only signing token for webhook signature validation
 - `subgroup_events` (boolean): Trigger on subgroup events
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Secret token for payload validation
+- `token` (string): Secret token for payload validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `url` (string) (required): Webhook URL
 - `url_variables` (array of objects): Values for the {name} placeholders of the webhook URL, one key and value each. On an edit, each one named is set and the hook's other variables are kept
 - `vulnerability_events` (boolean): Trigger on vulnerability events
@@ -7194,7 +7194,7 @@ Update a GitLab group webhook. Pointing it at another URL or replacing a secret 
 - `branch_filter_strategy` (string): Branch filter strategy (wildcard, regex, all_branches)
 - `confidential_issues_events` (boolean): Trigger on confidential issue events
 - `confidential_note_events` (boolean): Trigger on confidential note events
-- `confirm` (boolean): Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `confirm` (boolean): Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `custom_headers` (array of objects): Custom HTTP headers added to webhook requests
 - `custom_webhook_template` (string): Custom payload template (JSON) sent instead of the default webhook body. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `deployment_events` (boolean): Trigger on deployment events
@@ -7220,7 +7220,7 @@ Update a GitLab group webhook. Pointing it at another URL or replacing a secret 
 - `signing_token` (string): Write-only signing token for webhook signature validation
 - `subgroup_events` (boolean): Trigger on subgroup events
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Secret token for payload validation
+- `token` (string): Secret token for payload validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `url` (string): New webhook URL
 - `url_variables` (array of objects): Values for the {name} placeholders of the webhook URL, one key and value each. On an edit, each one named is set and the hook's other variables are kept
 - `vulnerability_events` (boolean): Trigger on vulnerability events
@@ -7238,7 +7238,7 @@ List the delivered events of a GitLab group webhook (Premium/Ultimate). Returns:
 - `hook_id` (integer) (required): Group hook ID
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `status` (array of strings): Only events answered with these HTTP status codes (e.g. 200, 500) or classes (successful, client_failure, server_failure)
+- `status` (array of strings): Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -7365,7 +7365,7 @@ Update a pending invitation to a group: its access level, expiry date or custom 
 
 **Parameters:**
 
-- `access_level` (integer): Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
+- `access_level` (integer): Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level
 - `email` (string) (required): Email address the pending invitation was sent to
 - `expires_at` (string): Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
@@ -7383,7 +7383,7 @@ List groups invited to a GitLab group. Returns: the invited groups with path and
 - `min_access_level` (integer): Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
-- `relation` (array of strings): Filter by relation (direct, inherited)
+- `relation` (array of strings): Filter by relation: a group invited to this one directly, or inherited from a group above it
 - `search` (string): Filter invited groups by name or path
 - `with_custom_attributes` (boolean): Include custom attributes in the response
 
@@ -7446,9 +7446,9 @@ List labels in a group with filtering and pagination. Returns: matching labels w
 
 - `archived` (boolean): Filter by archived state: true returns only archived labels, false only active labels. Omit for both
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `include_ancestor_groups` (boolean): Include labels from ancestor groups
+- `include_ancestor_groups` (boolean): Include labels from ancestor groups (default true). Pass false to leave them out
 - `include_descendant_groups` (boolean): Include labels from descendant groups
-- `only_group_labels` (boolean): Only return group-level labels (exclude project labels)
+- `only_group_labels` (boolean): Only return group-level labels (default true). Pass false to include the labels of the group's projects
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Filter labels by keyword search
@@ -7611,7 +7611,7 @@ List accessible GitLab groups with filtering and pagination. Returns: matching g
 **Parameters:**
 
 - `active` (boolean): Filter by active (true) or inactive/archived (false) groups
-- `all_available` (boolean): Show all groups accessible by the authenticated user
+- `all_available` (boolean): True for every group the authenticated user can access, false for only the groups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence
 - `archived` (boolean): Limit to archived groups (true) or non-archived (false)
 - `custom_attributes` (object): Filter groups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response
 - `marked_for_deletion_on` (string): Filter to groups marked for deletion on this date (YYYY-MM-DD)
@@ -8156,10 +8156,10 @@ Protect a group-level branch or wildcard, optionally with per-user, per-group or
 - `allowed_to_unprotect` (array of objects): Users, groups or custom roles allowed to unprotect
 - `code_owner_approval_required` (boolean): Require code owner approval
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `merge_access_level` (integer): Merge access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)
+- `merge_access_level` (integer): Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 - `name` (string) (required): Branch name or wildcard to protect
-- `push_access_level` (integer): Push access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)
-- `unprotect_access_level` (integer): Unprotect access level (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here
+- `push_access_level` (integer): Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
+- `unprotect_access_level` (integer): Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -8487,7 +8487,7 @@ Create a personal access token for a group service account.
 - `expires_at` (string): Expiration date (YYYY-MM-DD)
 - `group_id` (string) (required): Group ID or URL-encoded path
 - `name` (string) (required): Token name
-- `scopes` (array of strings) (required): Token scopes (e.g. api read_api read_user)
+- `scopes` (array of strings) (required): Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 - `service_account_id` (integer) (required): Service account user ID
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -8648,7 +8648,7 @@ List the direct subgroups of a GitLab group. Returns: subgroups with path, name,
 **Parameters:**
 
 - `active` (boolean): Filter by active (true) or inactive/archived (false) subgroups
-- `all_available` (boolean): Show all subgroups accessible by the authenticated user
+- `all_available` (boolean): True for every subgroup the authenticated user can access, false for only the subgroups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence
 - `archived` (boolean): Limit to archived subgroups (true) or non-archived (false)
 - `custom_attributes` (object): Filter subgroups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
@@ -9623,7 +9623,7 @@ Create a link between two issues (optionally across projects). Returns: the crea
 **Parameters:**
 
 - `issue_iid` (integer) (required): Source issue IID
-- `link_type` (string): Link type: relates_to (default), blocks, or is_blocked_by
+- `link_type` (string): Link type. Defaults to relates_to. The other two need Premium
 - `project_id` (string or integer) (required): Source project ID or URL-encoded path
 - `target_issue_iid` (string) (required): Target issue IID
 - `target_project_id` (string) (required): Target project ID or path
@@ -11084,7 +11084,7 @@ List CI jobs for one pipeline, newest first, with status filters, retried jobs o
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `pipeline_id` (integer) (required): Pipeline ID to list jobs for
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scope` (array of strings): Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled
+- `scope` (array of strings): Job statuses to list. Every status when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11099,7 +11099,7 @@ List CI bridge (trigger) jobs for one pipeline with status filters and page-numb
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `pipeline_id` (integer) (required): Pipeline ID to list bridge jobs for
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scope` (array of strings): Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled
+- `scope` (array of strings): Job statuses to list. Every status when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11114,7 +11114,7 @@ List CI jobs in one project, newest first and retried jobs included, with status
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scope` (array of strings): Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled
+- `scope` (array of strings): Job statuses to list. Every status when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11182,7 +11182,7 @@ Create a project label with required name and hex color, plus optional descripti
 - `color` (string) (required): Label color in hex format (e.g. #FF0000)
 - `description` (string): Label description
 - `name` (string) (required): Label name
-- `priority` (integer): Label priority (lower is higher priority, 0 means no priority)
+- `priority` (integer): Label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Omit it for a label with no priority
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -11218,7 +11218,7 @@ List labels in a project with optional search, counts, ancestor-group inclusion,
 **Parameters:**
 
 - `archived` (boolean): Filter by archived state: true returns only archived labels, false only active labels. Omit for both
-- `include_ancestor_groups` (boolean): Include labels from ancestor groups
+- `include_ancestor_groups` (boolean): Include labels from ancestor groups (default true). Pass false for the project's own labels only
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -11273,7 +11273,7 @@ Update an existing project label (new_name, color, description, priority, archiv
 - `label_id` (string or integer): Label ID or name. Give this or name
 - `name` (string): Name of the label to update, used to select it when label_id is not given
 - `new_name` (string): New label name
-- `priority` (integer): New label priority, where 0 removes the priority GitLab has
+- `priority` (integer): New label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Pass null to remove the priority. Omit the field to leave it untouched
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -11753,12 +11753,12 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_group_iterations
 
-List a group's iterations (sprints), optionally filtered by state, search term, or ancestor groups. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.
+List a group's iterations (sprints), optionally filtered by state or search term, those of ancestor groups included unless include_ancestors is false. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.
 
 **Parameters:**
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `include_ancestors` (boolean): Include ancestor iterations
+- `include_ancestors` (boolean): Include the iterations of ancestor groups (default true). Pass false for the group's own iterations only
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `search` (string): Search by title
@@ -12082,11 +12082,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_project_iterations
 
-List iterations (sprints) for a project, optionally including ancestor-group iterations. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.
+List iterations (sprints) for a project, those of ancestor groups included unless include_ancestors is false. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.
 
 **Parameters:**
 
-- `include_ancestors` (boolean): Include ancestor iterations
+- `include_ancestors` (boolean): Include the iterations of the ancestors of the project's group (default true). Pass false for that group's own iterations only
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -12425,7 +12425,7 @@ List work item types for a namespace. Returns: id, name, and enabled flag for ea
 - `full_path` (string) (required): Project or group full path (namespace path)
 - `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
 - `name` (string): Filter by work item type name, an IssueType enum value such as ISSUE or TASK
-- `only_available` (boolean): Return only available work item types
+- `only_available` (boolean): True for only the types the authenticated user can use, false for every type unfiltered. Left out: the types the namespace's license and feature flags serve
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12510,7 +12510,7 @@ Mark a database migration as complete. Returns: a success status. See also: gitl
 **Parameters:**
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
-- `database` (string): Database the migration belongs to. Defaults to main.
+- `database` (string): Database the migration belongs to. Defaults to main
 - `version` (integer) (required): Migration version number to mark as successful
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -12953,7 +12953,7 @@ Open a new merge request from a source branch into a target branch. Returns: the
 **Parameters:**
 
 - `allow_collaboration` (boolean): Allow commits from upstream members who can merge to target branch
-- `approvals_before_merge` (integer): Number of approvals required before this MR can be merged (deprecated. Use the approval rules API)
+- `approvals_before_merge` (integer): Number of approvals required before this MR can be merged (deprecated. Use the approval rules API). Where the project lets merge requests override its approval rules, sets the approvals this MR needs from any eligible user, 0 for none, in place of the project's number. The project's named rules still apply. Omit to keep the project's rules
 - `assignee_id` (integer): Single user ID to assign (use assignee_ids for multiple)
 - `assignee_ids` (array of integers): User IDs to assign
 - `confirm` (boolean): Confirms running the quick actions the description carries. Pass true only after the user approves that. Only required when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
@@ -14465,7 +14465,7 @@ Download a package file from a project's Conan v1 remote. Returns: the file byte
 **Parameters:**
 
 - `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
-- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `file_name` (string) (required): The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_revision` (string): The package revision. The v1 remote serves revision 0 alone, its default
@@ -14492,7 +14492,7 @@ Download a recipe file from a project's Conan v1 remote. Returns: the file bytes
 
 **Parameters:**
 
-- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `file_name` (string) (required): The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
@@ -14509,7 +14509,7 @@ Download a package file from a project's Conan v2 remote. Returns: the file byte
 **Parameters:**
 
 - `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
-- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `file_name` (string) (required): The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_revision` (string) (required): The package revision, the hash conan list prints for it
@@ -14526,7 +14526,7 @@ Download a recipe file from a project's Conan v2 remote. Returns: the file bytes
 
 **Parameters:**
 
-- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `file_name` (string) (required): The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
@@ -14979,7 +14979,7 @@ Download a package file from the instance's Conan v1 remote. Returns: the file b
 **Parameters:**
 
 - `conan_package_reference` (string) (required): The package reference, the hash Conan computes from the package's settings and options
-- `file_name` (string) (required): The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz
+- `file_name` (string) (required): The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_revision` (string): The package revision. The v1 remote serves revision 0 alone, its default
@@ -15001,7 +15001,7 @@ Download a recipe file from the instance's Conan v1 remote. Returns: the file by
 
 **Parameters:**
 
-- `file_name` (string) (required): The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz
+- `file_name` (string) (required): The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe
 - `package_channel` (string) (required): The recipe's channel, such as stable, or _ for a recipe published without one
 - `package_name` (string) (required): The recipe name
 - `package_username` (string) (required): The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one
@@ -15585,7 +15585,7 @@ Get the latest pipeline of a ref (the default branch when ref is omitted): the o
 - `updated_after` (string): Return pipelines updated after date (ISO 8601 format). Applies to the list fallback.
 - `updated_before` (string): Return pipelines updated before date (ISO 8601 format). Applies to the list fallback.
 - `username` (string): Filter by username that triggered the pipeline. Applies to the list fallback.
-- `yaml_errors` (boolean): Return only pipelines with YAML errors. Applies to the list fallback.
+- `yaml_errors` (boolean): True for only the pipelines with YAML errors, false for only those without. Left out: both. Applies to the list fallback.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15611,7 +15611,7 @@ List project pipelines with filters and pagination. Returns: pipeline IDs, refs,
 - `updated_after` (string): Return pipelines updated after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)
 - `updated_before` (string): Return pipelines updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)
 - `username` (string): Filter by username that triggered the pipeline
-- `yaml_errors` (boolean): Return only pipelines with YAML errors
+- `yaml_errors` (boolean): True for only the pipelines with YAML errors, false for only those without. Left out: both
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -16008,7 +16008,7 @@ Create a new project access token with specified name, scopes, access level, and
 - `expires_at` (string): Expiry date in YYYY-MM-DD format
 - `name` (string) (required): Token name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scopes` (array of strings) (required): Token scopes: api, read_api, read_repository, write_repository, etc.
+- `scopes` (array of strings) (required): Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -16137,7 +16137,7 @@ Create a project approval rule. Returns: the created rule with name, approvals_r
 - `name` (string) (required): Rule name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `protected_branch_ids` (array of integers): Protected branch IDs to scope the rule to
-- `report_type` (string): Report type for report-approver rules (e.g. code_coverage, license_scanning)
+- `report_type` (string): Report a report_approver rule reads. code_coverage is the one value GitLab accepts
 - `rule_type` (string): Rule type: any_approver (the pre-configured default rule with approvals_required 0), regular (an ordinary approval rule), or report_approver (reserved for rules GitLab creates from merge request approval policies, do not send it)
 - `user_ids` (array of integers): User IDs to assign as approvers
 - `usernames` (array of strings): Usernames to assign as approvers
@@ -16222,15 +16222,15 @@ Create an approval rule through the approval settings API. Returns: the rule. Se
 - `name` (string) (required): Name of the rule, up to 1024 characters
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `protected_branch_ids` (array of integers): IDs of protected branches the rule is scoped to
-- `report_type` (string): Report a report_approver rule reads: code_coverage, the one value GitLab accepts
+- `report_type` (string): Report a report_approver rule reads. code_coverage is the one value GitLab accepts
 - `rule_type` (string): Rule type: regular (GitLab's default), any_approver, or report_approver for a code coverage rule
 - `scanners` (array of strings): Security scanners a report rule considers
-- `severity_levels` (array of strings): Severity levels a report rule considers
+- `severity_levels` (array of strings): Severity levels a report rule considers. A rule created without them takes unknown, high and critical, and an empty list is stored as given
 - `user_ids` (array of integers): IDs of users to add as approvers
 - `usernames` (array of strings): Usernames of approvers, added beside user_ids
 - `users` (array of integers): Deprecated: use user_ids. IDs of users to add as approvers
 - `vulnerabilities_allowed` (integer): Number of vulnerabilities a report rule allows
-- `vulnerability_states` (array of strings): Vulnerability states a report rule considers
+- `vulnerability_states` (array of strings): Vulnerability states a report rule considers. A rule created without them takes new_needs_triage and new_dismissed, and an empty list is stored as given
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -16263,12 +16263,12 @@ Update an approval rule through the approval settings API. Returns: the rule. Se
 - `protected_branch_ids` (array of integers): IDs of protected branches the rule is scoped to
 - `remove_hidden_groups` (boolean): Drop the groups the caller cannot see when the rule's groups are replaced. GitLab reads it only beside group_ids, which lists the visible groups to keep: alone it changes nothing, and group_ids [] with it removes the visible groups as well
 - `scanners` (array of strings): Security scanners a report rule considers
-- `severity_levels` (array of strings): Severity levels a report rule considers
+- `severity_levels` (array of strings): Severity levels a report rule considers. A rule created without them takes unknown, high and critical, and an empty list is stored as given
 - `user_ids` (array of integers): IDs of users to add as approvers
 - `usernames` (array of strings): Usernames of approvers, added beside user_ids
 - `users` (array of integers): Deprecated: use user_ids. IDs of users to add as approvers
 - `vulnerabilities_allowed` (integer): Number of vulnerabilities a report rule allows
-- `vulnerability_states` (array of strings): Vulnerability states a report rule considers
+- `vulnerability_states` (array of strings): Vulnerability states a report rule considers. A rule created without them takes new_needs_triage and new_dismissed, and an empty list is stored as given
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -16300,7 +16300,7 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 **Parameters:**
 
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merge when pipeline is skipped
-- `analytics_access_level` (string): Analytics access level (disabled, private, enabled)
+- `analytics_access_level` (string): Analytics access level
 - `approvals_before_merge` (integer): Number of approvals required before merge (deprecated: use Merge Request Approvals API)
 - `auto_cancel_pending_pipelines` (string): Auto-cancel redundant pending pipelines when a newer pipeline starts: enabled or disabled.
 - `auto_devops_deploy_strategy` (string): Auto DevOps deploy strategy: continuous (auto-deploy to production), manual (require manual gate), or timed_incremental (deploy incrementally with time delays).
@@ -16309,28 +16309,28 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 - `avatar` (object): Avatar image to upload with the project, from a local file or base64 content
 - `build_git_strategy` (string): Git strategy for CI builds: fetch (reuse existing clone, faster) or clone (fresh clone every time).
 - `build_timeout` (integer): Build timeout in seconds
-- `builds_access_level` (string): CI/CD builds access level (disabled, private, enabled)
+- `builds_access_level` (string): CI/CD builds access level
 - `ci_config_path` (string): Custom CI/CD configuration file path
 - `cicd_catalog_enabled` (boolean): Publish the project as a CI/CD catalog resource
 - `container_expiration_policy_attributes` (object): Container registry cleanup policy attributes
-- `container_registry_access_level` (string): Container registry access level (disabled, private, enabled)
+- `container_registry_access_level` (string): Container registry access level
 - `container_registry_enabled` (boolean): Enable container registry (deprecated: use container_registry_access_level)
 - `default_branch` (string): Default branch name. GitLab applies it only together with initialize_with_readme. A project created without a README is empty and takes the instance's default branch name whatever is sent here
 - `description` (string): Project description
 - `emails_disabled` (boolean): Disable email notifications (deprecated: use emails_enabled)
 - `emails_enabled` (boolean): Enable email notifications
 - `enforce_auth_checks_on_uploads` (boolean): Enforce authorization checks on uploads
-- `environments_access_level` (string): Environments access level (disabled, private, enabled)
+- `environments_access_level` (string): Environments access level
 - `external_authorization_classification_label` (string): External authorization classification label
-- `feature_flags_access_level` (string): Feature flags access level (disabled, private, enabled)
-- `forking_access_level` (string): Forking access level (disabled, private, enabled)
+- `feature_flags_access_level` (string): Feature flags access level
+- `forking_access_level` (string): Forking access level
 - `group_runners_enabled` (boolean): Enable group runners
 - `group_with_project_templates_id` (integer): Group ID that provides the custom project templates
 - `import_url` (string): URL to import repository from
-- `infrastructure_access_level` (string): Infrastructure access level (disabled, private, enabled)
+- `infrastructure_access_level` (string): Infrastructure access level
 - `initialize_with_readme` (boolean): Initialize with a README
 - `issue_branch_template` (string): Template for branch names created from issues
-- `issues_access_level` (string): Issues access level (disabled, private, enabled)
+- `issues_access_level` (string): Issues access level
 - `issues_enabled` (boolean): Enable issues feature (deprecated: use issues_access_level)
 - `jobs_enabled` (boolean): Enable CI/CD jobs (deprecated: use builds_access_level)
 - `lfs_enabled` (boolean): Enable Git LFS
@@ -16338,39 +16338,39 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 - `merge_method` (string): Merge method: merge (default merge commit), rebase_merge (rebase then merge commit), or ff (fast-forward, no merge commit).
 - `merge_request_title_regex` (string): Regex that MR titles must match
 - `merge_request_title_regex_description` (string): Human-readable description for the MR title regex
-- `merge_requests_access_level` (string): Merge requests access level (disabled, private, enabled)
+- `merge_requests_access_level` (string): Merge requests access level
 - `merge_requests_enabled` (boolean): Enable merge requests feature (deprecated: use merge_requests_access_level)
 - `mirror` (boolean): Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead
 - `mirror_trigger_builds` (boolean): Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
-- `model_experiments_access_level` (string): Model experiments access level (disabled, private, enabled)
-- `model_registry_access_level` (string): Model registry access level (disabled, private, enabled)
-- `monitor_access_level` (string): Monitor access level (disabled, private, enabled)
+- `model_experiments_access_level` (string): Model experiments access level
+- `model_registry_access_level` (string): Model registry access level
+- `monitor_access_level` (string): Monitor access level
 - `mr_default_title_template` (string): Template for default merge request titles
 - `name` (string): Project name, derived from the path when left out. Provide name, path or both
 - `namespace_id` (integer): Namespace ID (defaults to personal namespace)
 - `only_allow_merge_if_all_discussions_are_resolved` (boolean): Only allow merge when all discussions are resolved
 - `only_allow_merge_if_all_status_checks_passed` (boolean): Only allow merge when all external status checks pass
 - `only_allow_merge_if_pipeline_succeeds` (boolean): Only allow merge when pipeline succeeds
-- `package_registry_access_level` (string): Package registry access level (disabled, private, enabled)
+- `package_registry_access_level` (string): Package registry access level. public lets anyone pull a package, whatever the project's visibility
 - `packages_enabled` (boolean): Enable packages feature (deprecated: use package_registry_access_level)
-- `pages_access_level` (string): Pages access level (disabled, private, enabled, public)
+- `pages_access_level` (string): Pages access level. public shows the site to anyone, whatever the project's visibility
 - `path` (string): Project path slug, derived from the name when left out. Provide name, path or both
 - `printing_merge_request_link_enabled` (boolean): Show the create-merge-request link after pushing
 - `public_builds` (boolean): Enable public access to pipelines (deprecated: use public_jobs)
 - `public_jobs` (boolean): Enable public access to pipelines
-- `releases_access_level` (string): Releases access level (disabled, private, enabled)
+- `releases_access_level` (string): Releases access level
 - `remove_source_branch_after_merge` (boolean): Remove source branch after merge by default
-- `repository_access_level` (string): Repository access level (disabled, private, enabled)
+- `repository_access_level` (string): Repository access level
 - `repository_storage` (string): Repository storage shard name (admin only)
 - `request_access_enabled` (boolean): Allow users to request access
-- `requirements_access_level` (string): Requirements access level (disabled, private, enabled)
+- `requirements_access_level` (string): Requirements access level
 - `resolve_outdated_diff_discussions` (boolean): Auto-resolve outdated diff discussions
 - `resource_group_default_process_mode` (string): Default process mode for resource groups: unordered (run in parallel), oldest_first, newest_first, or newest_ready_first.
-- `security_and_compliance_access_level` (string): Security and compliance access level (disabled, private, enabled)
+- `security_and_compliance_access_level` (string): Security and compliance access level
 - `service_desk_enabled` (boolean): Enable Service Desk
 - `shared_runners_enabled` (boolean): Enable shared runners
 - `show_default_award_emojis` (boolean): Show default award emojis on issues/MRs
-- `snippets_access_level` (string): Snippets access level (disabled, private, enabled)
+- `snippets_access_level` (string): Snippets access level
 - `snippets_enabled` (boolean): Enable snippets feature (deprecated: use snippets_access_level)
 - `squash_commit_template` (string): Template for squash commit messages
 - `squash_option` (string): Squash commits on merge: never (not allowed), always (always squash), default_on (squash by default, overridable per MR), or default_off (no squash by default, overridable per MR).
@@ -16381,7 +16381,7 @@ Create a new GitLab project. Returns: the created project with id, path_with_nam
 - `topics` (array of strings): Topic tags for the project
 - `use_custom_template` (boolean): Use a custom group/instance project template
 - `visibility` (string): Visibility level (private, internal, public)
-- `wiki_access_level` (string): Wiki access level (disabled, private, enabled)
+- `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature (deprecated: use wiki_access_level)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -16393,7 +16393,7 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 **Parameters:**
 
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merge when pipeline is skipped
-- `analytics_access_level` (string): Analytics access level (disabled, private, enabled)
+- `analytics_access_level` (string): Analytics access level
 - `approvals_before_merge` (integer): Number of approvals required before merge (deprecated: use Merge Request Approvals API)
 - `auto_cancel_pending_pipelines` (string): Auto-cancel redundant pending pipelines when a newer pipeline starts: enabled or disabled.
 - `auto_devops_deploy_strategy` (string): Auto DevOps deploy strategy: continuous (auto-deploy to production), manual (require manual gate), or timed_incremental (deploy incrementally with time delays).
@@ -16402,28 +16402,28 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 - `avatar` (object): Avatar image to upload with the project, from a local file or base64 content
 - `build_git_strategy` (string): Git strategy for CI builds: fetch (reuse existing clone, faster) or clone (fresh clone every time).
 - `build_timeout` (integer): Build timeout in seconds
-- `builds_access_level` (string): CI/CD builds access level (disabled, private, enabled)
+- `builds_access_level` (string): CI/CD builds access level
 - `ci_config_path` (string): Custom CI/CD configuration file path
 - `cicd_catalog_enabled` (boolean): Publish the project as a CI/CD catalog resource
 - `container_expiration_policy_attributes` (object): Container registry cleanup policy attributes
-- `container_registry_access_level` (string): Container registry access level (disabled, private, enabled)
+- `container_registry_access_level` (string): Container registry access level
 - `container_registry_enabled` (boolean): Enable container registry (deprecated: use container_registry_access_level)
 - `default_branch` (string): Default branch name. GitLab applies it only together with initialize_with_readme. A project created without a README is empty and takes the instance's default branch name whatever is sent here
 - `description` (string): Project description
 - `emails_disabled` (boolean): Disable email notifications (deprecated: use emails_enabled)
 - `emails_enabled` (boolean): Enable email notifications
 - `enforce_auth_checks_on_uploads` (boolean): Enforce authorization checks on uploads
-- `environments_access_level` (string): Environments access level (disabled, private, enabled)
+- `environments_access_level` (string): Environments access level
 - `external_authorization_classification_label` (string): External authorization classification label
-- `feature_flags_access_level` (string): Feature flags access level (disabled, private, enabled)
-- `forking_access_level` (string): Forking access level (disabled, private, enabled)
+- `feature_flags_access_level` (string): Feature flags access level
+- `forking_access_level` (string): Forking access level
 - `group_runners_enabled` (boolean): Enable group runners
 - `group_with_project_templates_id` (integer): Group ID that provides the custom project templates
 - `import_url` (string): URL to import repository from
-- `infrastructure_access_level` (string): Infrastructure access level (disabled, private, enabled)
+- `infrastructure_access_level` (string): Infrastructure access level
 - `initialize_with_readme` (boolean): Initialize with a README
 - `issue_branch_template` (string): Template for branch names created from issues
-- `issues_access_level` (string): Issues access level (disabled, private, enabled)
+- `issues_access_level` (string): Issues access level
 - `issues_enabled` (boolean): Enable issues feature (deprecated: use issues_access_level)
 - `jobs_enabled` (boolean): Enable CI/CD jobs (deprecated: use builds_access_level)
 - `lfs_enabled` (boolean): Enable Git LFS
@@ -16431,39 +16431,39 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 - `merge_method` (string): Merge method: merge (default merge commit), rebase_merge (rebase then merge commit), or ff (fast-forward, no merge commit).
 - `merge_request_title_regex` (string): Regex that MR titles must match
 - `merge_request_title_regex_description` (string): Human-readable description for the MR title regex
-- `merge_requests_access_level` (string): Merge requests access level (disabled, private, enabled)
+- `merge_requests_access_level` (string): Merge requests access level
 - `merge_requests_enabled` (boolean): Enable merge requests feature (deprecated: use merge_requests_access_level)
 - `mirror` (boolean): Enable pull mirroring from import_url. Deprecated by GitLab on this route: configure the pull mirror with project.pull_mirror_configure instead
 - `mirror_trigger_builds` (boolean): Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
-- `model_experiments_access_level` (string): Model experiments access level (disabled, private, enabled)
-- `model_registry_access_level` (string): Model registry access level (disabled, private, enabled)
-- `monitor_access_level` (string): Monitor access level (disabled, private, enabled)
+- `model_experiments_access_level` (string): Model experiments access level
+- `model_registry_access_level` (string): Model registry access level
+- `monitor_access_level` (string): Monitor access level
 - `mr_default_title_template` (string): Template for default merge request titles
 - `name` (string) (required): Project name
 - `namespace_id` (integer): Namespace ID (defaults to personal namespace)
 - `only_allow_merge_if_all_discussions_are_resolved` (boolean): Only allow merge when all discussions are resolved
 - `only_allow_merge_if_all_status_checks_passed` (boolean): Only allow merge when all external status checks pass
 - `only_allow_merge_if_pipeline_succeeds` (boolean): Only allow merge when pipeline succeeds
-- `package_registry_access_level` (string): Package registry access level (disabled, private, enabled)
+- `package_registry_access_level` (string): Package registry access level. public lets anyone pull a package, whatever the project's visibility
 - `packages_enabled` (boolean): Enable packages feature (deprecated: use package_registry_access_level)
-- `pages_access_level` (string): Pages access level (disabled, private, enabled, public)
+- `pages_access_level` (string): Pages access level. public shows the site to anyone, whatever the project's visibility
 - `path` (string): Project path slug, derived from the name when left out. Provide name, path or both
 - `printing_merge_request_link_enabled` (boolean): Show the create-merge-request link after pushing
 - `public_builds` (boolean): Enable public access to pipelines (deprecated: use public_jobs)
 - `public_jobs` (boolean): Enable public access to pipelines
-- `releases_access_level` (string): Releases access level (disabled, private, enabled)
+- `releases_access_level` (string): Releases access level
 - `remove_source_branch_after_merge` (boolean): Remove source branch after merge by default
-- `repository_access_level` (string): Repository access level (disabled, private, enabled)
+- `repository_access_level` (string): Repository access level
 - `repository_storage` (string): Repository storage shard name (admin only)
 - `request_access_enabled` (boolean): Allow users to request access
-- `requirements_access_level` (string): Requirements access level (disabled, private, enabled)
+- `requirements_access_level` (string): Requirements access level
 - `resolve_outdated_diff_discussions` (boolean): Auto-resolve outdated diff discussions
 - `resource_group_default_process_mode` (string): Default process mode for resource groups: unordered (run in parallel), oldest_first, newest_first, or newest_ready_first.
-- `security_and_compliance_access_level` (string): Security and compliance access level (disabled, private, enabled)
+- `security_and_compliance_access_level` (string): Security and compliance access level
 - `service_desk_enabled` (boolean): Enable Service Desk
 - `shared_runners_enabled` (boolean): Enable shared runners
 - `show_default_award_emojis` (boolean): Show default award emojis on issues/MRs
-- `snippets_access_level` (string): Snippets access level (disabled, private, enabled)
+- `snippets_access_level` (string): Snippets access level
 - `snippets_enabled` (boolean): Enable snippets feature (deprecated: use snippets_access_level)
 - `squash_commit_template` (string): Template for squash commit messages
 - `squash_option` (string): Squash commits on merge: never (not allowed), always (always squash), default_on (squash by default, overridable per MR), or default_off (no squash by default, overridable per MR).
@@ -16475,7 +16475,7 @@ Create a project on behalf of a user (admin). Returns: the created project with 
 - `use_custom_template` (boolean): Use a custom group/instance project template
 - `user_id` (integer) (required): Target user ID who will own the project
 - `visibility` (string): Visibility level (private, internal, public)
-- `wiki_access_level` (string): Wiki access level (disabled, private, enabled)
+- `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature (deprecated: use wiki_access_level)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -16653,7 +16653,7 @@ Fork a project. Returns: the new fork with id, path_with_namespace, forked_from_
 **Parameters:**
 
 - `branches` (string): Branches to fork (empty=all)
-- `description` (string): Description for the forked project
+- `description` (string): Description for the forked project. Omit it to copy the upstream project's. An empty string leaves the fork with none
 - `mr_default_target_self` (boolean): MR default target is the fork itself instead of upstream
 - `name` (string): Name for the forked project
 - `namespace` (string): Namespace ID or path to fork into (deprecated: use namespace_id or namespace_path)
@@ -16717,7 +16717,7 @@ Add a webhook to a project. Requires confirmation. Returns: the created webhook 
 
 **Parameters:**
 
-- `branch_filter_strategy` (string): Branch filter strategy (wildcard, regex, all_branches)
+- `branch_filter_strategy` (string): How push_events_branch_filter is read. all_branches ignores it
 - `confidential_issues_events` (boolean): Trigger on confidential issue events
 - `confidential_note_events` (boolean): Trigger on confidential note events
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
@@ -16743,7 +16743,7 @@ Add a webhook to a project. Requires confirmation. Returns: the created webhook 
 - `resource_deploy_token_events` (boolean): Trigger on resource deploy token events
 - `signing_token` (string): Write-only signing token for webhook signature validation
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Secret token for validation
+- `token` (string): Secret token for validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `url` (string) (required): Webhook URL
 - `url_variables` (array of objects): Values for the {name} placeholders of the webhook URL, one key and value each. On an edit, each one named is set and the hook's other variables are kept
 - `vulnerability_events` (boolean): Trigger on vulnerability events
@@ -16795,10 +16795,10 @@ Edit a project webhook. Pointing it at another URL or replacing a secret require
 
 **Parameters:**
 
-- `branch_filter_strategy` (string): Branch filter strategy (wildcard, regex, all_branches)
+- `branch_filter_strategy` (string): How push_events_branch_filter is read. all_branches ignores it
 - `confidential_issues_events` (boolean): Trigger on confidential issue events
 - `confidential_note_events` (boolean): Trigger on confidential note events
-- `confirm` (boolean): Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `confirm` (boolean): Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `custom_headers` (array of objects): Custom HTTP headers sent with each webhook request (key/value pairs)
 - `custom_webhook_template` (string): Custom webhook payload template. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `deployment_events` (boolean): Trigger on deployment events
@@ -16822,7 +16822,7 @@ Edit a project webhook. Pointing it at another URL or replacing a secret require
 - `resource_deploy_token_events` (boolean): Trigger on resource deploy token events
 - `signing_token` (string): Write-only signing token for webhook signature validation
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Secret token for validation
+- `token` (string): Secret token for validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched
 - `url` (string): Updated webhook URL
 - `url_variables` (array of objects): Values for the {name} placeholders of the webhook URL, one key and value each. On an edit, each one named is set and the hook's other variables are kept
 - `vulnerability_events` (boolean): Trigger on vulnerability events
@@ -16840,7 +16840,7 @@ List a project webhook's delivered events. Returns: each event's trigger, reques
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `status` (array of strings): Response statuses to keep: codes such as 200 or 500, or the categories successful, client_failure and server_failure
+- `status` (array of strings): Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -17163,7 +17163,7 @@ List groups invited to a project. Returns: invited groups with id, full_path, an
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `relation` (array of strings): Filter by group relation to the project (e.g. direct, inherited)
+- `relation` (array of strings): Filter by group relation to the project: a group invited to it directly, or inherited from a group above it
 - `search` (string): Search by group name
 - `with_custom_attributes` (boolean): Include custom attributes in the response (admin only)
 
@@ -17454,7 +17454,7 @@ Import one relation of a project export into an existing project. Returns: the i
 - `content_base64` (string): Base64-encoded project export archive. Only one of file_path or content_base64 should be provided.
 - `file_path` (string): Canonical path to a local project export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Only one of file_path or content_base64 should be provided.
 - `path` (string) (required): Full path of the existing project the relation is imported into, such as my-group/my-project
-- `relation` (string) (required): The relation to import: issues, merge_requests, milestones or ci_pipelines
+- `relation` (string) (required): The relation to import
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -17606,7 +17606,7 @@ Create a personal access token for a GitLab project service account. Returns: th
 - `expires_at` (string): Expiration date in YYYY-MM-DD format
 - `name` (string) (required): Token name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `scopes` (array of strings) (required): Token scopes (e.g. api, read_api, read_user)
+- `scopes` (array of strings) (required): Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing
 - `service_account_id` (integer) (required): Service account user ID
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -17888,7 +17888,7 @@ Update a project's settings. Returns: the updated project with its current confi
 
 - `allow_merge_on_skipped_pipeline` (boolean): Allow merge when pipeline is skipped
 - `allow_pipeline_trigger_approve_deployment` (boolean): Allow pipeline triggerer to approve deployment
-- `analytics_access_level` (string): Analytics access level (disabled, private, enabled)
+- `analytics_access_level` (string): Analytics access level
 - `approvals_before_merge` (integer): Number of approvals required before merge. Pass 0 to require none. Omit the field to leave it untouched
 - `auto_cancel_pending_pipelines` (string): Auto-cancel redundant pending pipelines when a newer pipeline starts: enabled or disabled.
 - `auto_devops_deploy_strategy` (string): Auto DevOps deploy strategy: continuous (auto-deploy to production), manual (require manual gate), or timed_incremental (deploy incrementally with time delays).
@@ -17898,7 +17898,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `automatic_rebase_enabled` (boolean): Rebase the source branch automatically before merge
 - `build_git_strategy` (string): Git strategy for CI builds: fetch (reuse existing clone, faster) or clone (fresh clone every time).
 - `build_timeout` (integer): Build timeout in seconds. GitLab accepts 10 minutes to one month
-- `builds_access_level` (string): CI/CD builds access level (disabled, private, enabled)
+- `builds_access_level` (string): CI/CD builds access level
 - `ci_config_path` (string): Custom CI/CD configuration file path. Pass an empty string to go back to the default .gitlab-ci.yml. Omit the field to leave it untouched
 - `ci_default_git_depth` (integer): Default Git clone depth for CI/CD, 0 to 1000. Pass 0 to fetch the whole history. Omit the field to leave it untouched
 - `ci_delete_pipelines_in_seconds` (integer): Auto-delete pipelines older than this many seconds, at least a day. Pass 0 to stop deleting them. Omit the field to leave it untouched
@@ -17913,7 +17913,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `cicd_catalog_enabled` (boolean): Publish the project as a CI/CD catalog resource
 - `confirm` (boolean): Confirms arming mirror_overwrites_diverged_branches, which discards local commits on each diverged branch the mirror pulls. Pass true only after the user approves that. Only required when this call sets it true, also while turning the mirror off, or when it enables, re-aims or changes the branch filter of a mirror that is on and has it, or one whose settings cannot be read. A change of the filter asks even when it narrows, unless the mirror already pulls every branch. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `container_expiration_policy_attributes` (object): Container registry cleanup policy attributes
-- `container_registry_access_level` (string): Container registry access level (disabled, private, enabled)
+- `container_registry_access_level` (string): Container registry access level
 - `container_registry_enabled` (boolean): Enable container registry (deprecated: use container_registry_access_level)
 - `default_branch` (string): New default branch
 - `description` (string): New description. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -17923,15 +17923,15 @@ Update a project's settings. Returns: the updated project with its current confi
 - `emails_disabled` (boolean): Disable email notifications (deprecated: use emails_enabled)
 - `emails_enabled` (boolean): Enable email notifications
 - `enforce_auth_checks_on_uploads` (boolean): Enforce authorization checks on uploads
-- `environments_access_level` (string): Environments access level (disabled, private, enabled)
+- `environments_access_level` (string): Environments access level
 - `external_authorization_classification_label` (string): External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched
-- `feature_flags_access_level` (string): Feature flags access level (disabled, private, enabled)
-- `forking_access_level` (string): Forking access level (disabled, private, enabled)
+- `feature_flags_access_level` (string): Feature flags access level
+- `forking_access_level` (string): Forking access level
 - `group_runners_enabled` (boolean): Enable group runners
 - `import_url` (string): URL to import/mirror repository from
-- `infrastructure_access_level` (string): Infrastructure access level (disabled, private, enabled)
+- `infrastructure_access_level` (string): Infrastructure access level
 - `issue_branch_template` (string): Template for branch names created from issues. Pass an empty string to go back to the default template. Omit the field to leave it untouched
-- `issues_access_level` (string): Issues access level (disabled, private, enabled)
+- `issues_access_level` (string): Issues access level
 - `issues_enabled` (boolean): Enable/disable issues feature (use 'issues_enabled' not 'issues_access_level')
 - `issues_template` (string): Default issue description template. Pass an empty string to remove it. Omit the field to leave it untouched
 - `jobs_enabled` (boolean): Enable CI/CD jobs
@@ -17943,7 +17943,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `merge_pipelines_enabled` (boolean): Enable merged results pipelines
 - `merge_request_title_regex` (string): Regex that MR titles must match. Pass an empty string to remove it. Omit the field to leave it untouched
 - `merge_request_title_regex_description` (string): Human-readable description for the MR title regex. Pass an empty string to remove it. Omit the field to leave it untouched
-- `merge_requests_access_level` (string): Merge requests access level (disabled, private, enabled)
+- `merge_requests_access_level` (string): Merge requests access level
 - `merge_requests_enabled` (boolean): Enable merge requests feature
 - `merge_requests_template` (string): Default merge request description template. Pass an empty string to remove it. Omit the field to leave it untouched
 - `merge_train_enforcement` (string): Who may merge a merge request around the merge train: allow_bypass, enforce_for_all_users or enforce_with_owner_override. It has no effect unless merge trains are enabled
@@ -17954,9 +17954,9 @@ Update a project's settings. Returns: the updated project with its current confi
 - `mirror_overwrites_diverged_branches` (boolean): Replace each diverged branch the mirror pulls with the source's version on every sync, discarding this project's own commits on it. Without it GitLab stops updating a diverged branch instead. Setting it true, also while turning the mirror off, needs the user's approval: confirm=true once they approve, or an elicitation prompt. Clearing it never does. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
 - `mirror_trigger_builds` (boolean): Trigger pipelines for mirror updates. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
 - `mirror_user_id` (integer): User ID used to run mirror updates (admin only). Deprecated by GitLab on this route, but project.pull_mirror_configure always runs the mirror as the caller, so this param is the only way to run it as another user
-- `model_experiments_access_level` (string): Model experiments access level (disabled, private, enabled)
-- `model_registry_access_level` (string): Model registry access level (disabled, private, enabled)
-- `monitor_access_level` (string): Monitor access level (disabled, private, enabled)
+- `model_experiments_access_level` (string): Model experiments access level
+- `model_registry_access_level` (string): Model registry access level
+- `monitor_access_level` (string): Monitor access level
 - `mr_default_target_self` (boolean): Default merge request target to the project itself (for forks)
 - `mr_default_title_template` (string): Template for default merge request titles. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `name` (string): New project name
@@ -17964,9 +17964,9 @@ Update a project's settings. Returns: the updated project with its current confi
 - `only_allow_merge_if_all_status_checks_passed` (boolean): Only allow merge when all external status checks pass
 - `only_allow_merge_if_pipeline_succeeds` (boolean): Only allow merge when pipeline succeeds
 - `only_mirror_protected_branches` (boolean): Only mirror protected branches. Deprecated by GitLab on this route: use project.pull_mirror_configure instead
-- `package_registry_access_level` (string): Package registry access level (disabled, private, enabled)
+- `package_registry_access_level` (string): Package registry access level. public lets anyone pull a package, whatever the project's visibility
 - `packages_enabled` (boolean): Enable packages feature (deprecated: use package_registry_access_level)
-- `pages_access_level` (string): Pages access level (disabled, private, enabled, public)
+- `pages_access_level` (string): Pages access level. public shows the site to anyone, whatever the project's visibility
 - `path` (string): New project path slug
 - `prevent_merge_without_jira_issue` (boolean): Require an associated Jira issue before merge
 - `printing_merge_request_link_enabled` (boolean): Show the create-merge-request link after pushing
@@ -17974,22 +17974,22 @@ Update a project's settings. Returns: the updated project with its current confi
 - `protect_merge_request_pipelines` (boolean): Prevent merge request pipeline settings from being modified by users with lower permissions
 - `public_builds` (boolean): Enable public access to pipelines
 - `public_jobs` (boolean): Enable public access to pipelines
-- `releases_access_level` (string): Releases access level (disabled, private, enabled)
+- `releases_access_level` (string): Releases access level
 - `remove_avatar` (boolean): Remove the project's avatar. To replace it instead, use project.upload_avatar
 - `remove_source_branch_after_merge` (boolean): Remove source branch after merge by default
-- `repository_access_level` (string): Repository access level (disabled, private, enabled)
+- `repository_access_level` (string): Repository access level
 - `repository_storage` (string): Repository storage shard name (admin only)
 - `request_access_enabled` (boolean): Allow users to request access
-- `requirements_access_level` (string): Requirements access level (disabled, private, enabled)
+- `requirements_access_level` (string): Requirements access level
 - `resolve_outdated_diff_discussions` (boolean): Auto-resolve outdated diff discussions
 - `resource_group_default_process_mode` (string): Default process mode for resource groups: unordered (run in parallel), oldest_first, newest_first, or newest_ready_first.
 - `restrict_user_defined_variables` (boolean): Restrict user-defined pipeline variables (deprecated: use ci_pipeline_variables_minimum_override_role)
 - `reviewer_assignment_strategy` (string): Strategy used to automatically assign reviewers to merge requests: disabled or code_owners. The former dap_powered value was removed in GitLab 19.4 and only appears in responses of projects configured before then
-- `security_and_compliance_access_level` (string): Security and compliance access level (disabled, private, enabled)
+- `security_and_compliance_access_level` (string): Security and compliance access level
 - `service_desk_enabled` (boolean): Enable Service Desk
 - `shared_runners_enabled` (boolean): Enable shared runners
 - `show_default_award_emojis` (boolean): Show default award emojis on issues/MRs
-- `snippets_access_level` (string): Snippets access level (disabled, private, enabled)
+- `snippets_access_level` (string): Snippets access level
 - `snippets_enabled` (boolean): Enable snippets feature (deprecated: use snippets_access_level)
 - `squash_commit_template` (string): Template for squash commit messages. Pass an empty string to go back to the default template. Omit the field to leave it untouched
 - `squash_option` (string): Squash commits on merge: never (not allowed), always (always squash), default_on (squash by default, overridable per MR), or default_off (no squash by default, overridable per MR).
@@ -17997,7 +17997,7 @@ Update a project's settings. Returns: the updated project with its current confi
 - `tag_list` (array of strings): Project tags (deprecated: use topics). Pass [] to remove every tag. Omit the field to leave them untouched
 - `topics` (array of strings): Topic tags for the project. Pass [] to remove every topic. Omit the field to leave them untouched
 - `visibility` (string): Visibility level (private, internal, public)
-- `wiki_access_level` (string): Wiki access level (disabled, private, enabled)
+- `wiki_access_level` (string): Wiki access level
 - `wiki_enabled` (boolean): Enable wiki feature
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -18389,8 +18389,8 @@ Update a container registry repository-path protection rule. Returns: the update
 
 **Parameters:**
 
-- `minimum_access_level_for_delete` (string): Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched
-- `minimum_access_level_for_push` (string): Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched
+- `minimum_access_level_for_delete` (string): Minimum access level for delete. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched. One of: "maintainer", "owner", "admin", "".
+- `minimum_access_level_for_push` (string): Minimum access level for push. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched. One of: "maintainer", "owner", "admin", "".
 - `project_id` (string or integer) (required): Project ID or path
 - `repository_path_pattern` (string): Repository path pattern: the project's full path in lower case, then the path of the images to protect, where * matches any characters. GitLab refuses a pattern that does not start with the project's full path
 - `rule_id` (integer) (required): Protection rule ID
@@ -18438,8 +18438,8 @@ Update a container registry tag protection rule. Returns: the updated rule. See 
 
 **Parameters:**
 
-- `minimum_access_level_for_delete` (string): Minimum access level to delete matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched
-- `minimum_access_level_for_push` (string): Minimum access level to push matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched
+- `minimum_access_level_for_delete` (string): Minimum access level to delete matching tags. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched. One of: "maintainer", "owner", "admin", "".
+- `minimum_access_level_for_push` (string): Minimum access level to push matching tags. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched. One of: "maintainer", "owner", "admin", "".
 - `project_id` (string or integer) (required): Project ID or path
 - `rule_id` (integer) (required): Tag protection rule ID
 - `tag_name_pattern` (string): Tag name pattern as a RE2 regular expression
@@ -18482,7 +18482,7 @@ Create a release for a tag, optionally creating the tag from a ref and attaching
 - `assets` (object): Asset links to attach to the release at creation time
 - `description` (string): Release notes (Markdown supported)
 - `milestones` (array of strings): Milestone titles to associate with the release
-- `name` (string): Release title
+- `name` (string): Release title. Omit it to take the tag name. An empty string leaves the release with no title
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref` (string): Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref
 - `released_at` (string): Date of the release in ISO 8601 format
@@ -18948,7 +18948,7 @@ List repository tree items. Returns: paths, object IDs, entry types (blob/tree/c
 
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
-- `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
+- `pagination` (string): Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page. none returns the whole tree in one answer and needs recursive:true.
 - `path` (string): Path inside the repository to list (default: root)
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -19455,7 +19455,7 @@ Register a new runner with a registration token, optional info hashmap, tags, an
 
 **Parameters:**
 
-- `access_level` (string): Access level: not_protected, ref_protected
+- `access_level` (string): Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone
 - `active` (boolean): Deprecated: registration active state. Prefer paused instead
 - `description` (string): Runner description
 - `info` (object): Runner manager info hashmap (name, version, revision, platform, architecture)
@@ -19550,7 +19550,7 @@ Update a runner's configuration (description, pause state, tags, locked, access 
 
 **Parameters:**
 
-- `access_level` (string): Access level: not_protected, ref_protected
+- `access_level` (string): Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone
 - `active` (boolean): Deprecated: runner active state. Prefer paused instead
 - `description` (string): Runner description. Pass an empty string to remove it. Omit the field to leave it untouched
 - `locked` (boolean): Whether runner is locked to current project
@@ -20385,7 +20385,7 @@ List the subgroups (descendant groups) of a GitLab group. Returns: descendant gr
 **Parameters:**
 
 - `active` (boolean): Filter by active (true) or inactive/archived (false) subgroups
-- `all_available` (boolean): Show all subgroups accessible by the authenticated user
+- `all_available` (boolean): True for every subgroup the authenticated user can access, false for only the subgroups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence
 - `archived` (boolean): Limit to archived subgroups (true) or non-archived (false)
 - `custom_attributes` (object): Filter subgroups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
@@ -20502,7 +20502,7 @@ Protect a tag or wildcard pattern with create access levels. Returns: the protec
 **Parameters:**
 
 - `allowed_to_create` (array of objects): Granular create permissions (user_id, group_id, deploy_key_id, access_level)
-- `create_access_level` (integer): Access level allowed to create (0=No access, 30=Developer, 40=Maintainer)
+- `create_access_level` (integer): Role allowed to create the tag, Maintainer when left out: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tag_name` (string) (required): Tag name or wildcard pattern (e.g. 'v*')
 
@@ -20579,7 +20579,7 @@ Exchange this request's credential for a short-lived JWT of one modular service'
 
 **Parameters:**
 
-- `audience` (string) (required): Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller
+- `audience` (string) (required): Modular service the token is minted for. GitLab serves gitlab-artifact-registry to every caller and refuses each of the others where its feature flag is off
 - `expires_in` (integer): Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries
 - `organization_id` (integer): ID of the organization to mint the token for. Needed for Artifact Central (audience gitlab-artifact-registry) when the caller belongs to more than one
 - `resource` (string): Global ID of the resource the token grants access to, such as gid://gitlab/Project/1. The gitlab-gitregister audience also takes the full path of the project. Required for the gitlab-repositories and gitlab-gitregister audiences and ignored for the others. GitLab 19.7 and later
@@ -20841,10 +20841,10 @@ Update an existing package protection rule by its id. Returns: the updated rule'
 
 **Parameters:**
 
-- `minimum_access_level_for_delete` (string): Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched
-- `minimum_access_level_for_push` (string): Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched
+- `minimum_access_level_for_delete` (string): Minimum access level for delete. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default. One of: "owner", "admin", "".
+- `minimum_access_level_for_push` (string): Minimum access level for push. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. One of: "maintainer", "owner", "admin", "".
 - `package_name_pattern` (string): Package name pattern with optional wildcards
-- `package_type` (string): Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list
+- `package_type` (string): Package type protected by the rule
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `rule_id` (integer) (required): Package protection rule ID
 
@@ -20857,12 +20857,12 @@ Update a project external status check service. Sending external_url or shared_s
 **Parameters:**
 
 - `check_id` (integer) (required): External status check ID to update
-- `confirm` (boolean): Confirms pointing the check at the host external_url names, or replacing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `confirm` (boolean): Confirms pointing the check at the host external_url names, or replacing or removing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `external_url` (string): Updated external URL
 - `name` (string): Updated name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `protected_branch_ids` (array of integers): Updated protected branch IDs. Pass [] to scope the check to every branch again. Omit the field to leave them untouched
-- `shared_secret` (string): Updated shared secret for HMAC verification
+- `shared_secret` (string): Updated shared secret for HMAC verification. Pass an empty string to remove it, after which GitLab stops signing its requests. Omit the field to leave it untouched
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -22584,7 +22584,7 @@ Update a work item saved view by numeric ID. Returns: the updated view with id, 
 **Parameters:**
 
 - `description` (string): New description for the saved view. Pass an empty string to remove it. Omit the field to leave it untouched
-- `display_settings` (object): Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Omit to leave the existing settings unchanged
+- `display_settings` (object): Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Pass an empty object to reset them. Omit to leave the existing settings unchanged
 - `filters` (object): Replacement filters. Omit to leave the existing filters unchanged
 - `is_private` (boolean): Whether the view is private to the user who created it
 - `name` (string): New name for the saved view

@@ -915,7 +915,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_get_group_storage_move_for_group: Get a single repository storage move for a specific group.
 - gitlab_get_impersonation_token: Get a single impersonation token for a user by token id.
 - gitlab_get_instance_audit_event: Get a single instance-level audit event by ID (administrator only).
-- gitlab_get_integration: Get details of a specific project integration by slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, emails-on-push, pipel...
+- gitlab_get_integration: Get details of a specific project integration by slug.
 - gitlab_get_issue_discussion: Get a single issue discussion thread by its discussion id.
 - gitlab_get_issue_statistics: Get global issue count statistics: of the issues the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and of every issue the ...
 - gitlab_get_job_token_access_settings: Get a project's CI/CD job token access settings.
@@ -1341,7 +1341,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_list_group_badges: List badges for a group, including inherited group badges.
 - gitlab_list_group_epic_label_events: List label events for a group epic (Premium/Ultimate).
 - gitlab_list_group_integrations: List all active integrations configured on a group.
-- gitlab_list_group_iterations: List a group's iterations (sprints), optionally filtered by state, search term, or ancestor groups.
+- gitlab_list_group_iterations: List a group's iterations (sprints), optionally filtered by state or search term, those of ancestor groups included unless include_ancestors is false.
 - gitlab_list_group_markdown_uploads: List all Markdown uploads in a group.
 - gitlab_list_group_member_roles: List group-level custom member roles.
 - gitlab_list_group_packages: List packages across a group and its descendant projects with optional filters and ordering.
@@ -1366,7 +1366,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_list_project_badges: List badges for a project, including inherited group badges.
 - gitlab_list_project_dependencies: List dependencies for a GitLab project.
 - gitlab_list_project_external_status_checks: List a project's external status check services.
-- gitlab_list_project_iterations: List iterations (sprints) for a project, optionally including ancestor-group iterations.
+- gitlab_list_project_iterations: List iterations (sprints) for a project, those of ancestor groups included unless include_ancestors is false.
 - gitlab_list_project_merge_trains: List all merge trains in a project.
 - gitlab_list_project_mirrors: List a project's push (remote) mirrors.
 - gitlab_list_project_mr_external_status_checks: List the external status checks for a merge request and their status.

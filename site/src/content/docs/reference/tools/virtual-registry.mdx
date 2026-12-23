@@ -115,14 +115,14 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Virtual Registry Cleanup Policy: Create at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#virtual_registry))
 - **Behavior**: writes, not idempotent
 
-| Parameter                    | Type             | Mandatory | Description                                                  |
-| ---------------------------- | ---------------- | --------- | ------------------------------------------------------------ |
-| `group_id`                   | `string/integer` | yes       | Top-level group ID or URL-encoded full path                  |
-| `cadence`                    | `integer`        | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
-| `enabled`                    | `boolean`        | no        | Whether the policy runs                                      |
-| `keep_n_days_after_download` | `integer`        | no        | Days a cache entry is kept after its last download, 1 to 365 |
-| `notify_on_failure`          | `boolean`        | no        | Whether the group's owners are notified of a failed run      |
-| `notify_on_success`          | `boolean`        | no        | Whether the group's owners are notified of a successful run  |
+| Parameter                    | Type                                   | Mandatory | Description                                                  |
+| ---------------------------- | -------------------------------------- | --------- | ------------------------------------------------------------ |
+| `group_id`                   | `string/integer`                       | yes       | Top-level group ID or URL-encoded full path                  |
+| `cadence`                    | `integer` (`1`, `7`, `14`, `30`, `90`) | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
+| `enabled`                    | `boolean`                              | no        | Whether the policy runs                                      |
+| `keep_n_days_after_download` | `integer`                              | no        | Days a cache entry is kept after its last download, 1 to 365 |
+| `notify_on_failure`          | `boolean`                              | no        | Whether the group's owners are notified of a failed run      |
+| `notify_on_success`          | `boolean`                              | no        | Whether the group's owners are notified of a successful run  |
 
 ### `virtual_registry.cleanup_policy_delete`
 
@@ -165,14 +165,14 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Virtual Registry Cleanup Policy: Update at group ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#virtual_registry))
 - **Behavior**: writes, idempotent
 
-| Parameter                    | Type             | Mandatory | Description                                                  |
-| ---------------------------- | ---------------- | --------- | ------------------------------------------------------------ |
-| `group_id`                   | `string/integer` | yes       | Top-level group ID or URL-encoded full path                  |
-| `cadence`                    | `integer`        | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
-| `enabled`                    | `boolean`        | no        | Whether the policy runs                                      |
-| `keep_n_days_after_download` | `integer`        | no        | Days a cache entry is kept after its last download, 1 to 365 |
-| `notify_on_failure`          | `boolean`        | no        | Whether the group's owners are notified of a failed run      |
-| `notify_on_success`          | `boolean`        | no        | Whether the group's owners are notified of a successful run  |
+| Parameter                    | Type                                   | Mandatory | Description                                                  |
+| ---------------------------- | -------------------------------------- | --------- | ------------------------------------------------------------ |
+| `group_id`                   | `string/integer`                       | yes       | Top-level group ID or URL-encoded full path                  |
+| `cadence`                    | `integer` (`1`, `7`, `14`, `30`, `90`) | no        | Days between two runs: 1, 7, 14, 30 or 90                    |
+| `enabled`                    | `boolean`                              | no        | Whether the policy runs                                      |
+| `keep_n_days_after_download` | `integer`                              | no        | Days a cache entry is kept after its last download, 1 to 365 |
+| `notify_on_failure`          | `boolean`                              | no        | Whether the group's owners are notified of a failed run      |
+| `notify_on_success`          | `boolean`                              | no        | Whether the group's owners are notified of a successful run  |
 
 Also needs at least one of: `enabled`; `keep_n_days_after_download`; `cadence`; `notify_on_success`; `notify_on_failure`.
 

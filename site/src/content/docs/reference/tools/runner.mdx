@@ -543,19 +543,19 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: a request GitLab does not judge by the grant ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, not idempotent
 
-| Parameter          | Type       | Mandatory | Description                                                                   |
-| ------------------ | ---------- | --------- | ----------------------------------------------------------------------------- |
-| `token`            | `string`   | yes       | Registration token                                                            |
-| `access_level`     | `string`   | no        | Access level: not_protected, ref_protected                                    |
-| `active`           | `boolean`  | no        | Deprecated: registration active state. Prefer paused instead                  |
-| `description`      | `string`   | no        | Runner description                                                            |
-| `info`             | `object`   | no        | Runner manager info hashmap (name, version, revision, platform, architecture) |
-| `locked`           | `boolean`  | no        | Lock runner to current project                                                |
-| `maintenance_note` | `string`   | no        | Maintenance note                                                              |
-| `maximum_timeout`  | `integer`  | no        | Maximum job timeout in seconds                                                |
-| `paused`           | `boolean`  | no        | Register in paused state                                                      |
-| `run_untagged`     | `boolean`  | no        | Whether to run untagged jobs                                                  |
-| `tag_list`         | `string[]` | no        | List of runner tags                                                           |
+| Parameter          | Type                                        | Mandatory | Description                                                                                                |
+| ------------------ | ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
+| `token`            | `string`                                    | yes       | Registration token                                                                                         |
+| `access_level`     | `string` (`not_protected`, `ref_protected`) | no        | Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone |
+| `active`           | `boolean`                                   | no        | Deprecated: registration active state. Prefer paused instead                                               |
+| `description`      | `string`                                    | no        | Runner description                                                                                         |
+| `info`             | `object`                                    | no        | Runner manager info hashmap (name, version, revision, platform, architecture)                              |
+| `locked`           | `boolean`                                   | no        | Lock runner to current project                                                                             |
+| `maintenance_note` | `string`                                    | no        | Maintenance note                                                                                           |
+| `maximum_timeout`  | `integer`                                   | no        | Maximum job timeout in seconds                                                                             |
+| `paused`           | `boolean`                                   | no        | Register in paused state                                                                                   |
+| `run_untagged`     | `boolean`                                   | no        | Whether to run untagged jobs                                                                               |
+| `tag_list`         | `string[]`                                  | no        | List of runner tags                                                                                        |
 
 ### `runner.remove`
 
@@ -671,18 +671,18 @@ No parameters.
 - **Fine-grained token**: Runner: Update at project or group or instance ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#runner))
 - **Behavior**: writes, idempotent
 
-| Parameter          | Type       | Mandatory | Description                                                                                              |
-| ------------------ | ---------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `runner_id`        | `integer`  | yes       | Runner ID                                                                                                |
-| `access_level`     | `string`   | no        | Access level: not_protected, ref_protected                                                               |
-| `active`           | `boolean`  | no        | Deprecated: runner active state. Prefer paused instead                                                   |
-| `description`      | `string`   | no        | Runner description. Pass an empty string to remove it. Omit the field to leave it untouched              |
-| `locked`           | `boolean`  | no        | Whether runner is locked to current project                                                              |
-| `maintenance_note` | `string`   | no        | Maintenance note for the runner. Pass an empty string to remove it. Omit the field to leave it untouched |
-| `maximum_timeout`  | `integer`  | no        | Maximum job timeout in seconds                                                                           |
-| `paused`           | `boolean`  | no        | Pause/unpause the runner                                                                                 |
-| `run_untagged`     | `boolean`  | no        | Whether to run untagged jobs                                                                             |
-| `tag_list`         | `string[]` | no        | List of runner tags. Pass \[\] to remove every tag. Omit the field to leave them untouched               |
+| Parameter          | Type                                        | Mandatory | Description                                                                                                |
+| ------------------ | ------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------- |
+| `runner_id`        | `integer`                                   | yes       | Runner ID                                                                                                  |
+| `access_level`     | `string` (`not_protected`, `ref_protected`) | no        | Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone |
+| `active`           | `boolean`                                   | no        | Deprecated: runner active state. Prefer paused instead                                                     |
+| `description`      | `string`                                    | no        | Runner description. Pass an empty string to remove it. Omit the field to leave it untouched                |
+| `locked`           | `boolean`                                   | no        | Whether runner is locked to current project                                                                |
+| `maintenance_note` | `string`                                    | no        | Maintenance note for the runner. Pass an empty string to remove it. Omit the field to leave it untouched   |
+| `maximum_timeout`  | `integer`                                   | no        | Maximum job timeout in seconds                                                                             |
+| `paused`           | `boolean`                                   | no        | Pause/unpause the runner                                                                                   |
+| `run_untagged`     | `boolean`                                   | no        | Whether to run untagged jobs                                                                               |
+| `tag_list`         | `string[]`                                  | no        | List of runner tags. Pass \[\] to remove every tag. Omit the field to leave them untouched                 |
 
 ### `runner.verify`
 

@@ -5622,6 +5622,7 @@
       "method": "POST",
       "path": "/projects/:project_id/statuses/abc123",
       "body": [
+        "coverage",
         "description",
         "name",
         "state"
@@ -11631,6 +11632,10 @@
         "ai_settings_attributes[require_sandbox]",
         "ai_settings_attributes[web_search_enabled]",
         "default_branch_protection_defaults[allow_force_push]",
+        "default_branch_protection_defaults[allowed_to_merge]",
+        "default_branch_protection_defaults[allowed_to_merge][][access_level]",
+        "default_branch_protection_defaults[allowed_to_push]",
+        "default_branch_protection_defaults[allowed_to_push][][access_level]",
         "default_branch_protection_defaults[code_owner_approval_required]",
         "default_branch_protection_defaults[developer_can_initial_push]"
       ],
@@ -12440,7 +12445,7 @@
         "with_custom_attributes"
       ],
       "identifiers": {
-        ":group_id": 1
+        ":group_id": 2
       }
     },
     {
@@ -13797,6 +13802,168 @@
       "package": "internal/tools/integrations",
       "kind": "rest",
       "method": "DELETE",
+      "path": "/projects/:project_id/integrations/apple-app-store",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/apple-app-store",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/asana",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/asana",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/assembla",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/assembla",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/bamboo",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/bamboo",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/bugzilla",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/bugzilla",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/buildkite",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/buildkite",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/campfire",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/campfire",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/clickup",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/clickup",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/confluence",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/confluence",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
       "path": "/projects/:project_id/integrations/datadog",
       "identifiers": {
         ":project_id": 1
@@ -13815,6 +13982,24 @@
       "package": "internal/tools/integrations",
       "kind": "rest",
       "method": "DELETE",
+      "path": "/projects/:project_id/integrations/diffblue-cover",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/diffblue-cover",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
       "path": "/projects/:project_id/integrations/emails-on-push",
       "identifiers": {
         ":project_id": 1
@@ -13825,6 +14010,42 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/integrations/emails-on-push",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/ewm",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/ewm",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/git-guardian",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/git-guardian",
       "identifiers": {
         ":project_id": 1
       }
@@ -13834,6 +14055,87 @@
       "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/integrations/gitlab-slack-application",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/gitlab-slack-application",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/google-cloud-platform-artifact-registry",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/google-cloud-platform-artifact-registry",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/google-cloud-platform-workload-identity-federation",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/google-cloud-platform-workload-identity-federation",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/google-play",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/google-play",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/hangouts-chat",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/hangouts-chat",
       "identifiers": {
         ":project_id": 1
       }
@@ -13861,6 +14163,24 @@
       "kind": "rest",
       "method": "PUT",
       "path": "/projects/:project_id/integrations/harbor",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/irker",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/irker",
       "identifiers": {
         ":project_id": 1
       }
@@ -13922,6 +14242,33 @@
     {
       "package": "internal/tools/integrations",
       "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/jira-cloud-app",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/linear",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/linear",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
       "method": "DELETE",
       "path": "/projects/:project_id/integrations/matrix",
       "identifiers": {
@@ -13951,6 +14298,78 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/integrations/packagist",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/phorge",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/phorge",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/pivotaltracker",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/pivotaltracker",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/pumble",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/pumble",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/pushover",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/pushover",
       "identifiers": {
         ":project_id": 1
       }
@@ -13985,6 +14404,78 @@
       ],
       "identifiers": {
         ":project_id": 2
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/squash-tm",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/squash-tm",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/teamcity",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/teamcity",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/unify-circuit",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/unify-circuit",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "DELETE",
+      "path": "/projects/:project_id/integrations/webex-teams",
+      "identifiers": {
+        ":project_id": 1
+      }
+    },
+    {
+      "package": "internal/tools/integrations",
+      "kind": "rest",
+      "method": "GET",
+      "path": "/projects/:project_id/integrations/webex-teams",
+      "identifiers": {
+        ":project_id": 1
       }
     },
     {
@@ -16017,7 +16508,9 @@
       "method": "PUT",
       "path": "/projects/:project_id/labels/:label_id",
       "body": [
-        "description"
+        "description",
+        "new_name",
+        "priority"
       ],
       "identifiers": {
         ":label_id": 1,
@@ -25328,7 +25821,7 @@
         "files[][previous_path]"
       ],
       "identifiers": {
-        ":project_id": 2,
+        ":project_id": 3,
         ":snippet_id": 3
       }
     },

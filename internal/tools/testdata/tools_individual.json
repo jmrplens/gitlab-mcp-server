@@ -5656,7 +5656,12 @@
       "additionalProperties": false,
       "properties": {
         "branch_filter_strategy": {
-          "description": "Branch filter strategy: wildcard, regex, or all_branches",
+          "description": "How push_events_branch_filter is read. all_branches ignores it. Defaults to wildcard",
+          "enum": [
+            "wildcard",
+            "regex",
+            "all_branches"
+          ],
           "type": "string"
         },
         "confirm": {
@@ -6482,7 +6487,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database the migration runs on, such as main or ci. Defaults to main",
+          "description": "Database the migration runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -6558,7 +6572,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database to read, such as main or ci. Defaults to main",
+          "description": "Database to read. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "job_class_name": {
@@ -6659,7 +6682,16 @@
           "type": "boolean"
         },
         "database": {
-          "description": "Database the migration runs on, such as main or ci. Defaults to main",
+          "description": "Database the migration runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -6736,7 +6768,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database the migration runs on, such as main or ci. Defaults to main",
+          "description": "Database the migration runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -6812,7 +6853,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database the operation runs on, such as main or ci. Defaults to main",
+          "description": "Database the operation runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -6892,7 +6942,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database to read, such as main or ci. Defaults to main",
+          "description": "Database to read. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "job_class_name": {
@@ -6993,7 +7052,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database the operation runs on, such as main or ci. Defaults to main",
+          "description": "Database the operation runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -7077,7 +7145,16 @@
           "type": "boolean"
         },
         "database": {
-          "description": "Database the operation runs on, such as main or ci. Defaults to main",
+          "description": "Database the operation runs on. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "id": {
@@ -8136,7 +8213,11 @@
       "additionalProperties": false,
       "properties": {
         "database_name": {
-          "description": "Database the table belongs to: main or ci",
+          "description": "Database the table belongs to",
+          "enum": [
+            "main",
+            "ci"
+          ],
           "type": "string"
         },
         "table_name": {
@@ -8198,7 +8279,16 @@
       "additionalProperties": false,
       "properties": {
         "database_name": {
-          "description": "Database whose tables are listed, such as main or ci",
+          "description": "Database whose tables are listed",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "table_size": {
@@ -8289,7 +8379,16 @@
       "additionalProperties": false,
       "properties": {
         "database": {
-          "description": "Database to read the migrations of, such as main or ci. Defaults to main",
+          "description": "Database to read the migrations of. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         }
       },
@@ -11387,7 +11486,14 @@
           "type": "string"
         },
         "status": {
-          "description": "Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled",
+          "description": "Return only the exports in this status. canceled is taken from GitLab 19.7",
+          "enum": [
+            "created",
+            "started",
+            "finished",
+            "failed",
+            "canceled"
+          ],
           "type": "string"
         }
       },
@@ -11572,6 +11678,10 @@
               },
               "source_type": {
                 "description": "Type of the entity: group_entity or project_entity",
+                "enum": [
+                  "group_entity",
+                  "project_entity"
+                ],
                 "type": "string"
               }
             },
@@ -11799,7 +11909,15 @@
           "type": "string"
         },
         "status": {
-          "description": "Return only the imports in this status: created, started, finished, timeout, failed or canceled",
+          "description": "Return only the imports in this status",
+          "enum": [
+            "created",
+            "started",
+            "finished",
+            "timeout",
+            "failed",
+            "canceled"
+          ],
           "type": "string"
         }
       },
@@ -20292,7 +20410,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -20354,7 +20472,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -20416,7 +20534,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -20477,8 +20595,11 @@
           ]
         },
         "merge_access_level": {
-          "description": "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.",
-          "type": "integer"
+          "description": "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_merge entries when any is given.",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -20488,8 +20609,11 @@
           ]
         },
         "push_access_level": {
-          "description": "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.",
-          "type": "integer"
+          "description": "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given.",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "unprotect_access_level": {
           "description": "Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.",
@@ -21119,7 +21243,20 @@
           ]
         },
         "plan_name": {
-          "description": "Plan name to update (e.g. default, free, bronze, silver, gold, premium, ultimate)",
+          "description": "Plan whose limits are changed. default is the plan of a self-managed instance",
+          "enum": [
+            "default",
+            "free",
+            "bronze",
+            "silver",
+            "premium",
+            "gold",
+            "ultimate",
+            "ultimate_trial",
+            "ultimate_trial_paid_customer",
+            "premium_trial",
+            "opensource"
+          ],
           "type": "string"
         },
         "pypi_max_file_size": {
@@ -21844,7 +21981,7 @@
           "description": "Metadata for the release. Omit it, or leave out its components, to have GitLab read the components from the repository",
           "properties": {
             "components": {
-              "description": "The release's components, each with its name, spec and type. Omit to have GitLab read them from the templates directory at the release's commit, which is what a caller should do unless it means to publish other component metadata than the repository holds",
+              "description": "The release's components, each with its name, spec and type. Omit to have GitLab read them from the templates directory at the release's commit, which is what a caller should do unless it means to publish other component metadata than the repository holds. An empty list publishes a version with no components",
               "items": {
                 "additionalProperties": false,
                 "properties": {
@@ -23568,16 +23705,26 @@
                 "type": "string"
               },
               "content": {
-                "description": "File content (required for create and update)",
-                "type": "string"
+                "description": "File content. Required for update. An empty string empties the file, on a move too. Left out, create makes an empty file and move keeps the content",
+                "type": [
+                  "null",
+                  "string"
+                ]
               },
               "encoding": {
                 "description": "Content encoding: 'text' (default) or 'base64'",
+                "enum": [
+                  "text",
+                  "base64"
+                ],
                 "type": "string"
               },
               "execute_filemode": {
-                "description": "When true, enable or disable the executable flag on the file",
-                "type": "boolean"
+                "description": "Required for chmod: true sets the executable flag on the file, false removes it",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
               },
               "file_path": {
                 "description": "Full path of the file (e.g. src/main.go)",
@@ -23647,8 +23794,11 @@
           "type": "string"
         },
         "stats": {
-          "description": "Include commit stats (additions, deletions, total) in the response",
-          "type": "boolean"
+          "description": "Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -24766,8 +24916,11 @@
           "type": "string"
         },
         "stats": {
-          "description": "Include commit stats (additions, deletions, total). Defaults to true on GitLab",
-          "type": "boolean"
+          "description": "Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -24976,7 +25129,11 @@
           "type": "string"
         },
         "pagination": {
-          "description": "Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.",
+          "description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page.",
+          "enum": [
+            "legacy",
+            "keyset"
+          ],
           "type": "string"
         },
         "path": {
@@ -26043,8 +26200,11 @@
           "type": "string"
         },
         "coverage": {
-          "description": "Code coverage percentage",
-          "type": "number"
+          "description": "Code coverage percentage. 0 records that nothing is covered. Omit it when the status reports no coverage",
+          "type": [
+            "null",
+            "number"
+          ]
         },
         "description": {
           "description": "Short description of the status",
@@ -26503,6 +26663,13 @@
             "properties": {
               "type": {
                 "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
+                "enum": [
+                  "block",
+                  "require_approval",
+                  "set_setting",
+                  "log_audit_trail",
+                  "ask_user"
+                ],
                 "type": "string"
               },
               "value": {
@@ -26567,6 +26734,11 @@
             "properties": {
               "type": {
                 "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "enum": [
+                  "custom",
+                  "setting_validation",
+                  "ai_tool_call_control"
+                ],
                 "type": "string"
               },
               "value": {
@@ -26589,6 +26761,12 @@
         },
         "trigger_type": {
           "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call"
+          ],
           "type": "string"
         }
       },
@@ -27015,7 +27193,16 @@
           "type": "integer"
         },
         "trigger_type": {
-          "description": "Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns",
+          "description": "Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
+          ],
           "type": "string"
         }
       },
@@ -27247,6 +27434,13 @@
             "properties": {
               "type": {
                 "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
+                "enum": [
+                  "block",
+                  "require_approval",
+                  "set_setting",
+                  "log_audit_trail",
+                  "ask_user"
+                ],
                 "type": "string"
               },
               "value": {
@@ -27329,6 +27523,11 @@
             "properties": {
               "type": {
                 "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "enum": [
+                  "custom",
+                  "setting_validation",
+                  "ai_tool_call_control"
+                ],
                 "type": "string"
               },
               "value": {
@@ -27354,6 +27553,12 @@
         },
         "trigger_type": {
           "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call"
+          ],
           "type": [
             "null",
             "string"
@@ -27525,6 +27730,13 @@
             "properties": {
               "type": {
                 "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
+                "enum": [
+                  "block",
+                  "require_approval",
+                  "set_setting",
+                  "log_audit_trail",
+                  "ask_user"
+                ],
                 "type": "string"
               },
               "value": {
@@ -27586,6 +27798,11 @@
             "properties": {
               "type": {
                 "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "enum": [
+                  "custom",
+                  "setting_validation",
+                  "ai_tool_call_control"
+                ],
                 "type": "string"
               },
               "value": {
@@ -27608,6 +27825,15 @@
         },
         "trigger_type": {
           "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
+          ],
           "type": "string"
         }
       },
@@ -28035,7 +28261,16 @@
           "type": "integer"
         },
         "trigger_type": {
-          "description": "Return only the policies that respond to this trigger, one ID compliance_policy.store_trigger_list returns",
+          "description": "Return only the policies that respond to this trigger, which compliance_policy.store_trigger_list describes",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
+          ],
           "type": "string"
         }
       },
@@ -28267,6 +28502,13 @@
             "properties": {
               "type": {
                 "description": "Action, one ID compliance_policy.store_action_list returns (block, require_approval, set_setting, log_audit_trail or, from GitLab 19.7, ask_user)",
+                "enum": [
+                  "block",
+                  "require_approval",
+                  "set_setting",
+                  "log_audit_trail",
+                  "ask_user"
+                ],
                 "type": "string"
               },
               "value": {
@@ -28346,6 +28588,11 @@
             "properties": {
               "type": {
                 "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "enum": [
+                  "custom",
+                  "setting_validation",
+                  "ai_tool_call_control"
+                ],
                 "type": "string"
               },
               "value": {
@@ -28371,6 +28618,15 @@
         },
         "trigger_type": {
           "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "enum": [
+            "project.before_settings_update",
+            "project.after_create",
+            "project.after_transfer",
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
+          ],
           "type": [
             "null",
             "string"
@@ -30754,7 +31010,10 @@
       "additionalProperties": false,
       "properties": {
         "export_type": {
-          "description": "Export type (default: sbom)",
+          "description": "Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default",
+          "enum": [
+            "sbom"
+          ],
           "type": "string"
         },
         "pipeline_id": {
@@ -32178,8 +32437,32 @@
           "type": "string"
         },
         "scopes": {
-          "description": "Classic scopes of the token (api/read_user/read_api/read_repository/write_repository/read_registry/write_registry/sudo/admin_mode/create_runner/manage_runner/ai_features/k8s_proxy). Send this or granular_scopes, not both",
+          "description": "Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular",
+              "read_user",
+              "sudo",
+              "admin_mode",
+              "read_service_ping"
+            ],
             "type": "string"
           },
           "type": [
@@ -33527,11 +33810,20 @@
       "additionalProperties": false,
       "properties": {
         "minimum_access_level_for_delete": {
-          "description": "Minimum access level for delete (maintainer, owner, admin)",
+          "description": "Minimum access level for delete. Without one a Maintainer can delete. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default",
+          "enum": [
+            "owner",
+            "admin"
+          ],
           "type": "string"
         },
         "minimum_access_level_for_push": {
-          "description": "Minimum access level for push (maintainer, owner, admin)",
+          "description": "Minimum access level for push. Without one a Developer can push. Send at least one of the two levels",
+          "enum": [
+            "maintainer",
+            "owner",
+            "admin"
+          ],
           "type": "string"
         },
         "package_name_pattern": {
@@ -33539,7 +33831,19 @@
           "type": "string"
         },
         "package_type": {
-          "description": "Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list",
+          "description": "Package type protected by the rule",
+          "enum": [
+            "cargo",
+            "conan",
+            "generic",
+            "helm",
+            "maven",
+            "npm",
+            "nuget",
+            "pypi",
+            "rubygems",
+            "terraform_module"
+          ],
           "type": "string"
         },
         "project_id": {
@@ -33681,8 +33985,32 @@
           "type": "string"
         },
         "scopes": {
-          "description": "Classic scopes of the token. Send this or granular_scopes, not both",
+          "description": "Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular",
+              "read_user",
+              "sudo",
+              "admin_mode",
+              "read_service_ping"
+            ],
             "type": "string"
           },
           "type": [
@@ -36101,7 +36429,11 @@
       "additionalProperties": false,
       "properties": {
         "access_level": {
-          "description": "Access level: not_protected or ref_protected",
+          "description": "Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone",
+          "enum": [
+            "not_protected",
+            "ref_protected"
+          ],
           "type": "string"
         },
         "description": {
@@ -37897,7 +38229,54 @@
           ]
         },
         "slug": {
-          "description": "Integration slug to disable (e.g. slack, jira, harbor)",
+          "description": "Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone",
+          "enum": [
+            "asana",
+            "assembla",
+            "bamboo",
+            "bugzilla",
+            "buildkite",
+            "campfire",
+            "clickup",
+            "confluence",
+            "custom-issue-tracker",
+            "datadog",
+            "diffblue-cover",
+            "discord",
+            "drone-ci",
+            "emails-on-push",
+            "ewm",
+            "external-wiki",
+            "git-guardian",
+            "gitlab-slack-application",
+            "google-cloud-platform-workload-identity-federation",
+            "hangouts-chat",
+            "harbor",
+            "irker",
+            "jira",
+            "linear",
+            "matrix",
+            "mattermost",
+            "mattermost-slash-commands",
+            "microsoft-teams",
+            "packagist",
+            "phorge",
+            "pipelines-email",
+            "pivotaltracker",
+            "pumble",
+            "pushover",
+            "redmine",
+            "slack",
+            "slack-slash-commands",
+            "squash-tm",
+            "teamcity",
+            "telegram",
+            "unify-circuit",
+            "webex-teams",
+            "youtrack",
+            "workday",
+            "zentao"
+          ],
           "type": "string"
         }
       },
@@ -38305,7 +38684,7 @@
   },
   {
     "name": "gitlab_delete_integration",
-    "description": "Delete (disable) a project integration by slug. Supports the same slugs as get, plus 'slack-application' for disabling the GitLab for Slack app.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_integrations, gitlab_get_integration.",
+    "description": "Delete (disable) a project integration by slug. gitlab-slack-application is the GitLab for Slack app.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_integrations, gitlab_get_integration.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -38321,7 +38700,58 @@
           ]
         },
         "slug": {
-          "description": "Integration slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, datadog, drone-ci, github, harbor, jenkins, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands)",
+          "description": "Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone",
+          "enum": [
+            "asana",
+            "assembla",
+            "bamboo",
+            "bugzilla",
+            "buildkite",
+            "campfire",
+            "clickup",
+            "confluence",
+            "custom-issue-tracker",
+            "datadog",
+            "diffblue-cover",
+            "discord",
+            "drone-ci",
+            "emails-on-push",
+            "ewm",
+            "external-wiki",
+            "git-guardian",
+            "gitlab-slack-application",
+            "google-cloud-platform-workload-identity-federation",
+            "hangouts-chat",
+            "harbor",
+            "irker",
+            "jira",
+            "linear",
+            "matrix",
+            "mattermost",
+            "mattermost-slash-commands",
+            "microsoft-teams",
+            "packagist",
+            "phorge",
+            "pipelines-email",
+            "pivotaltracker",
+            "pumble",
+            "pushover",
+            "redmine",
+            "slack",
+            "slack-slash-commands",
+            "squash-tm",
+            "teamcity",
+            "telegram",
+            "unify-circuit",
+            "webex-teams",
+            "youtrack",
+            "apple-app-store",
+            "github",
+            "google-cloud-platform-artifact-registry",
+            "google-play",
+            "jenkins",
+            "slack-application"
+          ],
           "type": "string"
         }
       },
@@ -41344,8 +41774,17 @@
           "type": "string"
         },
         "scopes": {
-          "description": "Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry)",
+          "description": "Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy",
           "items": {
+            "enum": [
+              "read_repository",
+              "read_registry",
+              "write_registry",
+              "read_package_registry",
+              "write_package_registry",
+              "read_virtual_registry",
+              "write_virtual_registry"
+            ],
             "type": "string"
           },
           "type": [
@@ -41448,8 +41887,17 @@
           ]
         },
         "scopes": {
-          "description": "Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry)",
+          "description": "Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy",
           "items": {
+            "enum": [
+              "read_repository",
+              "read_registry",
+              "write_registry",
+              "read_package_registry",
+              "write_package_registry",
+              "read_virtual_registry",
+              "write_virtual_registry"
+            ],
             "type": "string"
           },
           "type": [
@@ -46661,7 +47109,21 @@
             "additionalProperties": false,
             "properties": {
               "category": {
-                "description": "Category of the context element, such as file, merge_request, issue or snippet",
+                "description": "Category of the context element",
+                "enum": [
+                  "file",
+                  "snippet",
+                  "merge_request",
+                  "issue",
+                  "dependency",
+                  "local_git",
+                  "terminal",
+                  "user_rule",
+                  "repository",
+                  "directory",
+                  "agent_user_environment",
+                  "attachments"
+                ],
                 "type": "string"
               },
               "content": {
@@ -46862,7 +47324,12 @@
           "type": "object"
         },
         "generation_type": {
-          "description": "Type of the event that triggered a generation request, such as comment, empty_function or small_file",
+          "description": "What triggered a generation request",
+          "enum": [
+            "comment",
+            "empty_function",
+            "small_file"
+          ],
           "type": "string"
         },
         "intent": {
@@ -47159,7 +47626,7 @@
           ]
         },
         "agent_privileges": {
-          "description": "Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. GitLab defaults to all of them",
+          "description": "Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. Left out: the privileges the namespace's governance rules allow, or GitLab's defaults. An empty list grants none, and needs an empty pre_approved_agent_privileges beside it",
           "items": {
             "type": "integer"
           },
@@ -47241,7 +47708,7 @@
           ]
         },
         "pre_approved_agent_privileges": {
-          "description": "Privilege IDs the agent may use without asking for approval, a subset of agent_privileges",
+          "description": "Privilege IDs the agent may use without asking for approval, a subset of agent_privileges. Left out: GitLab pre-approves its own choice of them. An empty list beside agent_privileges makes the agent ask for each",
           "items": {
             "type": "integer"
           },
@@ -47258,7 +47725,25 @@
           ]
         },
         "source": {
-          "description": "Where the session was triggered from: a GitLab feature entry point such as merge_request_code_conflict, or a client surface such as ide_extension",
+          "description": "Where the session was triggered from: a GitLab feature or a client surface. GitLab records what the caller says",
+          "enum": [
+            "merge_request_code_conflict",
+            "merge_request_dependency_bump",
+            "merge_request_fix_pipeline",
+            "merge_request_resolve_discussion",
+            "work_item_to_merge_request",
+            "work_item_plan_to_merge_request",
+            "work_item_update_implementation",
+            "fix_pipeline",
+            "convert_platform_ci_pipeline",
+            "vulnerability_leaked_token_rotation",
+            "duo_cli_interactive",
+            "duo_cli_run",
+            "duo_cli_acp",
+            "ide_extension",
+            "web_chat",
+            "mobile_chat"
+          ],
           "type": "string"
         },
         "source_branch": {
@@ -48778,11 +49263,16 @@
       "additionalProperties": false,
       "properties": {
         "branch_filter_strategy": {
-          "description": "Branch filter strategy: wildcard, regex, or all_branches",
+          "description": "How push_events_branch_filter is read. all_branches ignores it",
+          "enum": [
+            "wildcard",
+            "regex",
+            "all_branches"
+          ],
           "type": "string"
         },
         "confirm": {
-          "description": "Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
+          "description": "Confirms an edit that points the system hook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
         "custom_headers": {
@@ -48898,8 +49388,11 @@
           ]
         },
         "token": {
-          "description": "Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)",
-          "type": "string",
+          "description": "Updated secret token for payload validation. Pass an empty string to remove it. Omit the field to leave it untouched, except that GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         },
         "url": {
@@ -67041,8 +67534,15 @@
           "type": "string"
         },
         "environment_tiers": {
-          "description": "Filter by environment tiers (e.g. production, staging)",
+          "description": "Environment tiers to count. GitLab counts production alone when omitted",
           "items": {
+            "enum": [
+              "production",
+              "staging",
+              "testing",
+              "development",
+              "other"
+            ],
             "type": "string"
           },
           "type": [
@@ -67303,7 +67803,55 @@
           ]
         },
         "slug": {
-          "description": "Integration slug to read (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list",
+          "description": "Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone",
+          "enum": [
+            "asana",
+            "assembla",
+            "bamboo",
+            "bugzilla",
+            "buildkite",
+            "campfire",
+            "clickup",
+            "confluence",
+            "custom-issue-tracker",
+            "datadog",
+            "diffblue-cover",
+            "discord",
+            "drone-ci",
+            "emails-on-push",
+            "ewm",
+            "external-wiki",
+            "git-guardian",
+            "gitlab-slack-application",
+            "google-cloud-platform-workload-identity-federation",
+            "hangouts-chat",
+            "harbor",
+            "irker",
+            "jira",
+            "jira-cloud-app",
+            "linear",
+            "matrix",
+            "mattermost",
+            "mattermost-slash-commands",
+            "microsoft-teams",
+            "packagist",
+            "phorge",
+            "pipelines-email",
+            "pivotaltracker",
+            "pumble",
+            "pushover",
+            "redmine",
+            "slack",
+            "slack-slash-commands",
+            "squash-tm",
+            "teamcity",
+            "telegram",
+            "unify-circuit",
+            "webex-teams",
+            "youtrack",
+            "workday",
+            "zentao"
+          ],
           "type": "string"
         }
       },
@@ -68323,7 +68871,7 @@
   },
   {
     "name": "gitlab_get_integration",
-    "description": "Get details of a specific project integration by slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, drone-ci, github, harbor, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands).\n\nReturns: JSON with integration details.\n\nSee also: gitlab_list_integrations, gitlab_delete_integration.",
+    "description": "Get details of a specific project integration by slug.\n\nReturns: JSON with integration details.\n\nSee also: gitlab_list_integrations, gitlab_delete_integration.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -68335,7 +68883,58 @@
           ]
         },
         "slug": {
-          "description": "Integration slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, datadog, drone-ci, github, harbor, jenkins, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands)",
+          "description": "Integration slug. slack-slash-commands is taken before GitLab 19.0 alone",
+          "enum": [
+            "asana",
+            "assembla",
+            "bamboo",
+            "bugzilla",
+            "buildkite",
+            "campfire",
+            "clickup",
+            "confluence",
+            "custom-issue-tracker",
+            "datadog",
+            "diffblue-cover",
+            "discord",
+            "drone-ci",
+            "emails-on-push",
+            "ewm",
+            "external-wiki",
+            "git-guardian",
+            "gitlab-slack-application",
+            "google-cloud-platform-workload-identity-federation",
+            "hangouts-chat",
+            "harbor",
+            "irker",
+            "jira",
+            "jira-cloud-app",
+            "linear",
+            "matrix",
+            "mattermost",
+            "mattermost-slash-commands",
+            "microsoft-teams",
+            "packagist",
+            "phorge",
+            "pipelines-email",
+            "pivotaltracker",
+            "pumble",
+            "pushover",
+            "redmine",
+            "slack",
+            "slack-slash-commands",
+            "squash-tm",
+            "teamcity",
+            "telegram",
+            "unify-circuit",
+            "webex-teams",
+            "youtrack",
+            "apple-app-store",
+            "github",
+            "google-cloud-platform-artifact-registry",
+            "google-play",
+            "jenkins"
+          ],
           "type": "string"
         }
       },
@@ -70405,7 +71004,20 @@
       "additionalProperties": false,
       "properties": {
         "plan_name": {
-          "description": "Plan name to filter (e.g. default, free, bronze, silver, gold, premium, ultimate)",
+          "description": "Plan whose limits are read. Defaults to default, the plan of a self-managed instance",
+          "enum": [
+            "default",
+            "free",
+            "bronze",
+            "silver",
+            "premium",
+            "gold",
+            "ultimate",
+            "ultimate_trial",
+            "ultimate_trial_paid_customer",
+            "premium_trial",
+            "opensource"
+          ],
           "type": "string"
         }
       },
@@ -71072,8 +71684,15 @@
           "type": "string"
         },
         "environment_tiers": {
-          "description": "Filter by environment tiers (e.g. production, staging)",
+          "description": "Environment tiers to count. GitLab counts production alone when omitted",
           "items": {
+            "enum": [
+              "production",
+              "staging",
+              "testing",
+              "development",
+              "other"
+            ],
             "type": "string"
           },
           "type": [
@@ -76980,8 +77599,28 @@
           "type": "string"
         },
         "scopes": {
-          "description": "Token scopes: api, read_api, read_repository, write_repository, etc.",
+          "description": "Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular"
+            ],
             "type": "string"
           },
           "type": [
@@ -83295,6 +83934,11 @@
             },
             "prompt_injection_protection_level": {
               "description": "Prompt injection protection level (no_checks, log_only, interrupt)",
+              "enum": [
+                "no_checks",
+                "log_only",
+                "interrupt"
+              ],
               "type": "string"
             },
             "require_sandbox": {
@@ -83379,8 +84023,9 @@
               ]
             },
             "allowed_to_merge": {
-              "description": "Access levels allowed to merge (30=Developer, 40=Maintainer). GitLab applies the highest provided",
+              "description": "Access levels allowed to merge (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30",
               "items": {
+                "description": "One of: 0, 30, 40, 60.",
                 "type": "integer"
               },
               "type": [
@@ -83389,8 +84034,9 @@
               ]
             },
             "allowed_to_push": {
-              "description": "Access levels allowed to push (30=Developer, 40=Maintainer). GitLab applies the highest provided",
+              "description": "Access levels allowed to push (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30",
               "items": {
+                "description": "One of: 0, 30, 40, 60.",
                 "type": "integer"
               },
               "type": [
@@ -86687,13 +87333,14 @@
                 "type": "string"
               },
               "value": {
-                "description": "Header value (write-only. Masked on read)",
+                "description": "Header value (write-only. Not returned by the API)",
                 "type": "string",
                 "writeOnly": true
               }
             },
             "required": [
-              "key"
+              "key",
+              "value"
             ],
             "type": "object"
           },
@@ -86862,8 +87509,11 @@
           ]
         },
         "token": {
-          "description": "Secret token for payload validation",
-          "type": "string",
+          "description": "Secret token for payload validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         },
         "url": {
@@ -87359,7 +88009,7 @@
           ]
         },
         "confirm": {
-          "description": "Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
+          "description": "Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
         "custom_headers": {
@@ -87372,13 +88022,14 @@
                 "type": "string"
               },
               "value": {
-                "description": "Header value (write-only. Masked on read)",
+                "description": "Header value (write-only. Not returned by the API)",
                 "type": "string",
                 "writeOnly": true
               }
             },
             "required": [
-              "key"
+              "key",
+              "value"
             ],
             "type": "object"
           },
@@ -87551,8 +88202,11 @@
           ]
         },
         "token": {
-          "description": "Secret token for payload validation",
-          "type": "string",
+          "description": "Secret token for payload validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         },
         "url": {
@@ -87853,7 +88507,7 @@
           "type": "integer"
         },
         "status": {
-          "description": "Only events answered with these HTTP status codes (e.g. 200, 500) or classes (successful, client_failure, server_failure)",
+          "description": "Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure",
           "items": {
             "type": "string"
           },
@@ -89118,7 +89772,7 @@
       "additionalProperties": false,
       "properties": {
         "access_level": {
-          "description": "Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level",
+          "description": "Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level",
           "type": "integer"
         },
         "email": {
@@ -89230,8 +89884,12 @@
           "type": "integer"
         },
         "relation": {
-          "description": "Filter by relation (direct, inherited)",
+          "description": "Filter by relation: a group invited to this one directly, or inherited from a group above it",
           "items": {
+            "enum": [
+              "direct",
+              "inherited"
+            ],
             "type": "string"
           },
           "type": [
@@ -90235,16 +90893,22 @@
           ]
         },
         "include_ancestor_groups": {
-          "description": "Include labels from ancestor groups",
-          "type": "boolean"
+          "description": "Include labels from ancestor groups (default true). Pass false to leave them out",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "include_descendant_groups": {
           "description": "Include labels from descendant groups",
           "type": "boolean"
         },
         "only_group_labels": {
-          "description": "Only return group-level labels (exclude project labels)",
-          "type": "boolean"
+          "description": "Only return group-level labels (default true). Pass false to include the labels of the group's projects",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -91401,8 +92065,11 @@
           ]
         },
         "all_available": {
-          "description": "Show all groups accessible by the authenticated user",
-          "type": "boolean"
+          "description": "True for every group the authenticated user can access, false for only the groups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "archived": {
           "description": "Limit to archived groups (true) or non-archived (false)",
@@ -100532,7 +101199,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -100594,7 +101261,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -100656,7 +101323,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -100720,7 +101387,7 @@
           ]
         },
         "merge_access_level": {
-          "description": "Merge access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+          "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
           "type": [
             "null",
             "integer"
@@ -100731,14 +101398,14 @@
           "type": "string"
         },
         "push_access_level": {
-          "description": "Push access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+          "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
           "type": [
             "null",
             "integer"
           ]
         },
         "unprotect_access_level": {
-          "description": "Unprotect access level (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here",
+          "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
           "type": [
             "null",
             "integer"
@@ -101004,7 +101671,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -101066,7 +101733,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -101128,7 +101795,7 @@
                 ]
               },
               "access_level": {
-                "description": "Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)",
+                "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -106167,8 +106834,32 @@
           "type": "string"
         },
         "scopes": {
-          "description": "Token scopes (e.g. api read_api read_user)",
+          "description": "Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular",
+              "read_user",
+              "sudo",
+              "admin_mode",
+              "read_service_ping"
+            ],
             "type": "string"
           },
           "type": [
@@ -108095,8 +108786,11 @@
           ]
         },
         "all_available": {
-          "description": "Show all subgroups accessible by the authenticated user",
-          "type": "boolean"
+          "description": "True for every subgroup the authenticated user can access, false for only the subgroups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "archived": {
           "description": "Limit to archived subgroups (true) or non-archived (false)",
@@ -112138,6 +112832,11 @@
             },
             "prompt_injection_protection_level": {
               "description": "Prompt injection protection level (no_checks, log_only, interrupt)",
+              "enum": [
+                "no_checks",
+                "log_only",
+                "interrupt"
+              ],
               "type": "string"
             },
             "require_sandbox": {
@@ -112235,8 +112934,9 @@
               ]
             },
             "allowed_to_merge": {
-              "description": "Access levels allowed to merge (30=Developer, 40=Maintainer). GitLab applies the highest provided",
+              "description": "Access levels allowed to merge (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30",
               "items": {
+                "description": "One of: 0, 30, 40, 60.",
                 "type": "integer"
               },
               "type": [
@@ -112245,8 +112945,9 @@
               ]
             },
             "allowed_to_push": {
-              "description": "Access levels allowed to push (30=Developer, 40=Maintainer). GitLab applies the highest provided",
+              "description": "Access levels allowed to push (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30",
               "items": {
+                "description": "One of: 0, 30, 40, 60.",
                 "type": "integer"
               },
               "type": [
@@ -117751,6 +118452,11 @@
             },
             "analytics_access_level": {
               "description": "Override analytics access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "approvals_before_merge": {
@@ -117762,10 +118468,19 @@
             },
             "auto_cancel_pending_pipelines": {
               "description": "Override whether pending pipelines are auto-canceled (enabled, disabled)",
+              "enum": [
+                "enabled",
+                "disabled"
+              ],
               "type": "string"
             },
             "auto_devops_deploy_strategy": {
               "description": "Override the Auto DevOps deploy strategy (continuous, manual, timed_incremental)",
+              "enum": [
+                "continuous",
+                "manual",
+                "timed_incremental"
+              ],
               "type": "string"
             },
             "auto_devops_enabled": {
@@ -117784,6 +118499,10 @@
             },
             "build_git_strategy": {
               "description": "Override the Git strategy of jobs (fetch, clone)",
+              "enum": [
+                "fetch",
+                "clone"
+              ],
               "type": "string"
             },
             "build_timeout": {
@@ -117795,10 +118514,20 @@
             },
             "builds_access_level": {
               "description": "Override CI/CD builds access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_access_level": {
               "description": "Override container registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_enabled": {
@@ -117814,6 +118543,11 @@
             },
             "environments_access_level": {
               "description": "Override environments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "external_authorization_classification_label": {
@@ -117822,18 +118556,38 @@
             },
             "feature_flags_access_level": {
               "description": "Override feature flags access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "forking_access_level": {
               "description": "Override forking access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "infrastructure_access_level": {
               "description": "Override infrastructure access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_access_level": {
               "description": "Override issues access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_enabled": {
@@ -117858,6 +118612,11 @@
             },
             "merge_requests_access_level": {
               "description": "Override merge requests access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "merge_requests_enabled": {
@@ -117869,14 +118628,29 @@
             },
             "model_experiments_access_level": {
               "description": "Override model experiments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "model_registry_access_level": {
               "description": "Override model registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "monitor_access_level": {
               "description": "Override monitor access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "only_allow_merge_if_all_discussions_are_resolved": {
@@ -117894,11 +118668,23 @@
               ]
             },
             "package_registry_access_level": {
-              "description": "Override package registry access level (disabled, private, enabled)",
+              "description": "Override package registry access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "pages_access_level": {
               "description": "Override Pages access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "printing_merge_request_link_enabled": {
@@ -117917,6 +118703,11 @@
             },
             "releases_access_level": {
               "description": "Override releases access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "remove_source_branch_after_merge": {
@@ -117928,6 +118719,11 @@
             },
             "repository_access_level": {
               "description": "Override repository access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "request_access_enabled": {
@@ -117939,6 +118735,11 @@
             },
             "requirements_access_level": {
               "description": "Override requirements access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "resolve_outdated_diff_discussions": {
@@ -117950,6 +118751,11 @@
             },
             "security_and_compliance_access_level": {
               "description": "Override security and compliance access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "service_desk_enabled": {
@@ -117968,6 +118774,11 @@
             },
             "snippets_access_level": {
               "description": "Override snippets access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "snippets_enabled": {
@@ -117983,6 +118794,12 @@
             },
             "squash_option": {
               "description": "Override the squash option (never, always, default_on, default_off)",
+              "enum": [
+                "never",
+                "always",
+                "default_on",
+                "default_off"
+              ],
               "type": "string"
             },
             "suggestion_commit_message": {
@@ -118000,6 +118817,11 @@
             },
             "wiki_access_level": {
               "description": "Override wiki access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "wiki_enabled": {
@@ -131156,7 +131978,12 @@
           "type": "integer"
         },
         "link_type": {
-          "description": "Link type: relates_to (default), blocks, or is_blocked_by",
+          "description": "Link type. Defaults to relates_to. The other two need Premium",
+          "enum": [
+            "relates_to",
+            "blocks",
+            "is_blocked_by"
+          ],
           "type": "string"
         },
         "project_id": {
@@ -167140,8 +167967,23 @@
           ]
         },
         "scope": {
-          "description": "Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled",
+          "description": "Job statuses to list. Every status when omitted",
           "items": {
+            "enum": [
+              "created",
+              "waiting_for_resource",
+              "preparing",
+              "waiting_for_callback",
+              "pending",
+              "running",
+              "success",
+              "failed",
+              "canceling",
+              "canceled",
+              "skipped",
+              "manual",
+              "scheduled"
+            ],
             "type": "string"
           },
           "type": [
@@ -167810,8 +168652,23 @@
           ]
         },
         "scope": {
-          "description": "Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled",
+          "description": "Job statuses to list. Every status when omitted",
           "items": {
+            "enum": [
+              "created",
+              "waiting_for_resource",
+              "preparing",
+              "waiting_for_callback",
+              "pending",
+              "running",
+              "success",
+              "failed",
+              "canceling",
+              "canceled",
+              "skipped",
+              "manual",
+              "scheduled"
+            ],
             "type": "string"
           },
           "type": [
@@ -168313,8 +169170,23 @@
           ]
         },
         "scope": {
-          "description": "Filter by job status: created, pending, preparing, waiting_for_resource, waiting_for_callback, running, success, failed, canceled, canceling, skipped, manual, scheduled",
+          "description": "Job statuses to list. Every status when omitted",
           "items": {
+            "enum": [
+              "created",
+              "waiting_for_resource",
+              "preparing",
+              "waiting_for_callback",
+              "pending",
+              "running",
+              "success",
+              "failed",
+              "canceling",
+              "canceled",
+              "skipped",
+              "manual",
+              "scheduled"
+            ],
             "type": "string"
           },
           "type": [
@@ -170965,8 +171837,11 @@
           "type": "string"
         },
         "priority": {
-          "description": "Label priority (lower is higher priority, 0 means no priority)",
-          "type": "integer"
+          "description": "Label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Omit it for a label with no priority",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -171261,8 +172136,11 @@
           ]
         },
         "include_ancestor_groups": {
-          "description": "Include labels from ancestor groups",
-          "type": "boolean"
+          "description": "Include labels from ancestor groups (default true). Pass false for the project's own labels only",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -171720,7 +172598,7 @@
           "type": "string"
         },
         "priority": {
-          "description": "New label priority, where 0 removes the priority GitLab has",
+          "description": "New label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Pass null to remove the priority. Omit the field to leave it untouched",
           "type": [
             "null",
             "integer"
@@ -175499,6 +176377,10 @@
         },
         "wip": {
           "description": "Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft",
+          "enum": [
+            "yes",
+            "no"
+          ],
           "type": "string"
         }
       },
@@ -179442,7 +180324,7 @@
   },
   {
     "name": "gitlab_list_group_iterations",
-    "description": "List a group's iterations (sprints), optionally filtered by state, search term, or ancestor groups. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.",
+    "description": "List a group's iterations (sprints), optionally filtered by state or search term, those of ancestor groups included unless include_ancestors is false. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -179454,8 +180336,11 @@
           ]
         },
         "include_ancestors": {
-          "description": "Include ancestor iterations",
-          "type": "boolean"
+          "description": "Include the iterations of ancestor groups (default true). Pass false for the group's own iterations only",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -184742,13 +185627,16 @@
   },
   {
     "name": "gitlab_list_project_iterations",
-    "description": "List iterations (sprints) for a project, optionally including ancestor-group iterations. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.",
+    "description": "List iterations (sprints) for a project, those of ancestor groups included unless include_ancestors is false. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "include_ancestors": {
-          "description": "Include ancestor iterations",
-          "type": "boolean"
+          "description": "Include the iterations of the ancestors of the project's group (default true). Pass false for that group's own iterations only",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -191722,8 +192610,11 @@
           "type": "string"
         },
         "only_available": {
-          "description": "Return only available work item types",
-          "type": "boolean"
+          "description": "True for only the types the authenticated user can use, false for every type unfiltered. Left out: the types the namespace's license and feature flags serve",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -192656,7 +193547,16 @@
           "type": "boolean"
         },
         "database": {
-          "description": "Database the migration belongs to. Defaults to main.",
+          "description": "Database the migration belongs to. Defaults to main",
+          "enum": [
+            "main",
+            "ci",
+            "sec",
+            "pm",
+            "mr_diff",
+            "geo",
+            "embedding"
+          ],
           "type": "string"
         },
         "version": {
@@ -201513,8 +202413,11 @@
           ]
         },
         "approvals_before_merge": {
-          "description": "Number of approvals required before this MR can be merged (deprecated. Use the approval rules API)",
-          "type": "integer"
+          "description": "Number of approvals required before this MR can be merged (deprecated. Use the approval rules API). Where the project lets merge requests override its approval rules, sets the approvals this MR needs from any eligible user, 0 for none, in place of the project's number. The project's named rules still apply. Omit to keep the project's rules",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "assignee_id": {
           "description": "Single user ID to assign (use assignee_ids for multiple)",
@@ -232913,7 +233816,15 @@
           "type": "string"
         },
         "file_name": {
-          "description": "The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz",
+          "description": "The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -233057,7 +233968,15 @@
       "additionalProperties": false,
       "properties": {
         "file_name": {
-          "description": "The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz",
+          "description": "The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -233150,7 +234069,15 @@
           "type": "string"
         },
         "file_name": {
-          "description": "The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz",
+          "description": "The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -233246,7 +234173,15 @@
       "additionalProperties": false,
       "properties": {
         "file_name": {
-          "description": "The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz",
+          "description": "The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -236696,7 +237631,15 @@
           "type": "string"
         },
         "file_name": {
-          "description": "The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz",
+          "description": "The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -236821,7 +237764,15 @@
       "additionalProperties": false,
       "properties": {
         "file_name": {
-          "description": "The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz",
+          "description": "The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe",
+          "enum": [
+            "conanfile.py",
+            "conanmanifest.txt",
+            "conan_sources.tgz",
+            "conan_export.tgz",
+            "conaninfo.txt",
+            "conan_package.tgz"
+          ],
           "type": "string"
         },
         "package_channel": {
@@ -242273,8 +243224,11 @@
           "type": "string"
         },
         "yaml_errors": {
-          "description": "Return only pipelines with YAML errors. Applies to the list fallback.",
-          "type": "boolean"
+          "description": "True for only the pipelines with YAML errors, false for only those without. Left out: both. Applies to the list fallback.",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -242625,8 +243579,11 @@
           "type": "string"
         },
         "yaml_errors": {
-          "description": "Return only pipelines with YAML errors",
-          "type": "boolean"
+          "description": "True for only the pipelines with YAML errors, false for only those without. Left out: both",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -248444,8 +249401,28 @@
           ]
         },
         "scopes": {
-          "description": "Token scopes: api, read_api, read_repository, write_repository, etc.",
+          "description": "Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular"
+            ],
             "type": "string"
           },
           "type": [
@@ -250046,7 +251023,10 @@
           ]
         },
         "report_type": {
-          "description": "Report type for report-approver rules (e.g. code_coverage, license_scanning)",
+          "description": "Report a report_approver rule reads. code_coverage is the one value GitLab accepts",
+          "enum": [
+            "code_coverage"
+          ],
           "type": "string"
         },
         "rule_type": {
@@ -252257,7 +253237,10 @@
           ]
         },
         "report_type": {
-          "description": "Report a report_approver rule reads: code_coverage, the one value GitLab accepts",
+          "description": "Report a report_approver rule reads. code_coverage is the one value GitLab accepts",
+          "enum": [
+            "code_coverage"
+          ],
           "type": "string"
         },
         "rule_type": {
@@ -252275,7 +253258,7 @@
           ]
         },
         "severity_levels": {
-          "description": "Severity levels a report rule considers",
+          "description": "Severity levels a report rule considers. A rule created without them takes unknown, high and critical, and an empty list is stored as given",
           "items": {
             "type": "string"
           },
@@ -252322,7 +253305,7 @@
           ]
         },
         "vulnerability_states": {
-          "description": "Vulnerability states a report rule considers",
+          "description": "Vulnerability states a report rule considers. A rule created without them takes new_needs_triage and new_dismissed, and an empty list is stored as given",
           "items": {
             "type": "string"
           },
@@ -252875,7 +253858,7 @@
           ]
         },
         "severity_levels": {
-          "description": "Severity levels a report rule considers",
+          "description": "Severity levels a report rule considers. A rule created without them takes unknown, high and critical, and an empty list is stored as given",
           "items": {
             "type": "string"
           },
@@ -252922,7 +253905,7 @@
           ]
         },
         "vulnerability_states": {
-          "description": "Vulnerability states a report rule considers",
+          "description": "Vulnerability states a report rule considers. A rule created without them takes new_needs_triage and new_dismissed, and an empty list is stored as given",
           "items": {
             "type": "string"
           },
@@ -254485,7 +255468,12 @@
           ]
         },
         "analytics_access_level": {
-          "description": "Analytics access level (disabled, private, enabled)",
+          "description": "Analytics access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "approvals_before_merge": {
@@ -254561,7 +255549,12 @@
           "type": "integer"
         },
         "builds_access_level": {
-          "description": "CI/CD builds access level (disabled, private, enabled)",
+          "description": "CI/CD builds access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "ci_config_path": {
@@ -254629,7 +255622,12 @@
           ]
         },
         "container_registry_access_level": {
-          "description": "Container registry access level (disabled, private, enabled)",
+          "description": "Container registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "container_registry_enabled": {
@@ -254669,7 +255667,12 @@
           ]
         },
         "environments_access_level": {
-          "description": "Environments access level (disabled, private, enabled)",
+          "description": "Environments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "external_authorization_classification_label": {
@@ -254677,11 +255680,21 @@
           "type": "string"
         },
         "feature_flags_access_level": {
-          "description": "Feature flags access level (disabled, private, enabled)",
+          "description": "Feature flags access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "forking_access_level": {
-          "description": "Forking access level (disabled, private, enabled)",
+          "description": "Forking access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "group_runners_enabled": {
@@ -254700,7 +255713,12 @@
           "type": "string"
         },
         "infrastructure_access_level": {
-          "description": "Infrastructure access level (disabled, private, enabled)",
+          "description": "Infrastructure access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "initialize_with_readme": {
@@ -254712,7 +255730,12 @@
           "type": "string"
         },
         "issues_access_level": {
-          "description": "Issues access level (disabled, private, enabled)",
+          "description": "Issues access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "issues_enabled": {
@@ -254758,7 +255781,12 @@
           "type": "string"
         },
         "merge_requests_access_level": {
-          "description": "Merge requests access level (disabled, private, enabled)",
+          "description": "Merge requests access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "merge_requests_enabled": {
@@ -254783,15 +255811,30 @@
           ]
         },
         "model_experiments_access_level": {
-          "description": "Model experiments access level (disabled, private, enabled)",
+          "description": "Model experiments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "model_registry_access_level": {
-          "description": "Model registry access level (disabled, private, enabled)",
+          "description": "Model registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "monitor_access_level": {
-          "description": "Monitor access level (disabled, private, enabled)",
+          "description": "Monitor access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "mr_default_title_template": {
@@ -254822,7 +255865,13 @@
           "type": "boolean"
         },
         "package_registry_access_level": {
-          "description": "Package registry access level (disabled, private, enabled)",
+          "description": "Package registry access level. public lets anyone pull a package, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "packages_enabled": {
@@ -254833,7 +255882,13 @@
           ]
         },
         "pages_access_level": {
-          "description": "Pages access level (disabled, private, enabled, public)",
+          "description": "Pages access level. public shows the site to anyone, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "path": {
@@ -254862,7 +255917,12 @@
           ]
         },
         "releases_access_level": {
-          "description": "Releases access level (disabled, private, enabled)",
+          "description": "Releases access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "remove_source_branch_after_merge": {
@@ -254873,7 +255933,12 @@
           ]
         },
         "repository_access_level": {
-          "description": "Repository access level (disabled, private, enabled)",
+          "description": "Repository access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "repository_storage": {
@@ -254888,7 +255953,12 @@
           ]
         },
         "requirements_access_level": {
-          "description": "Requirements access level (disabled, private, enabled)",
+          "description": "Requirements access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "resolve_outdated_diff_discussions": {
@@ -254909,7 +255979,12 @@
           "type": "string"
         },
         "security_and_compliance_access_level": {
-          "description": "Security and compliance access level (disabled, private, enabled)",
+          "description": "Security and compliance access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "service_desk_enabled": {
@@ -254934,7 +256009,12 @@
           ]
         },
         "snippets_access_level": {
-          "description": "Snippets access level (disabled, private, enabled)",
+          "description": "Snippets access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "snippets_enabled": {
@@ -255007,7 +256087,12 @@
           "type": "string"
         },
         "wiki_access_level": {
-          "description": "Wiki access level (disabled, private, enabled)",
+          "description": "Wiki access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "wiki_enabled": {
@@ -256107,7 +257192,12 @@
           ]
         },
         "analytics_access_level": {
-          "description": "Analytics access level (disabled, private, enabled)",
+          "description": "Analytics access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "approvals_before_merge": {
@@ -256183,7 +257273,12 @@
           "type": "integer"
         },
         "builds_access_level": {
-          "description": "CI/CD builds access level (disabled, private, enabled)",
+          "description": "CI/CD builds access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "ci_config_path": {
@@ -256251,7 +257346,12 @@
           ]
         },
         "container_registry_access_level": {
-          "description": "Container registry access level (disabled, private, enabled)",
+          "description": "Container registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "container_registry_enabled": {
@@ -256291,7 +257391,12 @@
           ]
         },
         "environments_access_level": {
-          "description": "Environments access level (disabled, private, enabled)",
+          "description": "Environments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "external_authorization_classification_label": {
@@ -256299,11 +257404,21 @@
           "type": "string"
         },
         "feature_flags_access_level": {
-          "description": "Feature flags access level (disabled, private, enabled)",
+          "description": "Feature flags access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "forking_access_level": {
-          "description": "Forking access level (disabled, private, enabled)",
+          "description": "Forking access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "group_runners_enabled": {
@@ -256322,7 +257437,12 @@
           "type": "string"
         },
         "infrastructure_access_level": {
-          "description": "Infrastructure access level (disabled, private, enabled)",
+          "description": "Infrastructure access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "initialize_with_readme": {
@@ -256334,7 +257454,12 @@
           "type": "string"
         },
         "issues_access_level": {
-          "description": "Issues access level (disabled, private, enabled)",
+          "description": "Issues access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "issues_enabled": {
@@ -256380,7 +257505,12 @@
           "type": "string"
         },
         "merge_requests_access_level": {
-          "description": "Merge requests access level (disabled, private, enabled)",
+          "description": "Merge requests access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "merge_requests_enabled": {
@@ -256405,15 +257535,30 @@
           ]
         },
         "model_experiments_access_level": {
-          "description": "Model experiments access level (disabled, private, enabled)",
+          "description": "Model experiments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "model_registry_access_level": {
-          "description": "Model registry access level (disabled, private, enabled)",
+          "description": "Model registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "monitor_access_level": {
-          "description": "Monitor access level (disabled, private, enabled)",
+          "description": "Monitor access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "mr_default_title_template": {
@@ -256444,7 +257589,13 @@
           "type": "boolean"
         },
         "package_registry_access_level": {
-          "description": "Package registry access level (disabled, private, enabled)",
+          "description": "Package registry access level. public lets anyone pull a package, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "packages_enabled": {
@@ -256455,7 +257606,13 @@
           ]
         },
         "pages_access_level": {
-          "description": "Pages access level (disabled, private, enabled, public)",
+          "description": "Pages access level. public shows the site to anyone, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "path": {
@@ -256484,7 +257641,12 @@
           ]
         },
         "releases_access_level": {
-          "description": "Releases access level (disabled, private, enabled)",
+          "description": "Releases access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "remove_source_branch_after_merge": {
@@ -256495,7 +257657,12 @@
           ]
         },
         "repository_access_level": {
-          "description": "Repository access level (disabled, private, enabled)",
+          "description": "Repository access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "repository_storage": {
@@ -256510,7 +257677,12 @@
           ]
         },
         "requirements_access_level": {
-          "description": "Requirements access level (disabled, private, enabled)",
+          "description": "Requirements access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "resolve_outdated_diff_discussions": {
@@ -256531,7 +257703,12 @@
           "type": "string"
         },
         "security_and_compliance_access_level": {
-          "description": "Security and compliance access level (disabled, private, enabled)",
+          "description": "Security and compliance access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "service_desk_enabled": {
@@ -256556,7 +257733,12 @@
           ]
         },
         "snippets_access_level": {
-          "description": "Snippets access level (disabled, private, enabled)",
+          "description": "Snippets access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "snippets_enabled": {
@@ -256633,7 +257815,12 @@
           "type": "string"
         },
         "wiki_access_level": {
-          "description": "Wiki access level (disabled, private, enabled)",
+          "description": "Wiki access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "wiki_enabled": {
@@ -260270,8 +261457,11 @@
           "type": "string"
         },
         "description": {
-          "description": "Description for the forked project",
-          "type": "string"
+          "description": "Description for the forked project. Omit it to copy the upstream project's. An empty string leaves the fork with none",
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "mr_default_target_self": {
           "description": "MR default target is the fork itself instead of upstream",
@@ -262616,7 +263806,12 @@
       "additionalProperties": false,
       "properties": {
         "branch_filter_strategy": {
-          "description": "Branch filter strategy (wildcard, regex, all_branches)",
+          "description": "How push_events_branch_filter is read. all_branches ignores it",
+          "enum": [
+            "wildcard",
+            "regex",
+            "all_branches"
+          ],
           "type": "string"
         },
         "confidential_issues_events": {
@@ -262809,8 +264004,11 @@
           ]
         },
         "token": {
-          "description": "Secret token for validation",
-          "type": "string",
+          "description": "Secret token for validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         },
         "url": {
@@ -263276,7 +264474,12 @@
       "additionalProperties": false,
       "properties": {
         "branch_filter_strategy": {
-          "description": "Branch filter strategy (wildcard, regex, all_branches)",
+          "description": "How push_events_branch_filter is read. all_branches ignores it",
+          "enum": [
+            "wildcard",
+            "regex",
+            "all_branches"
+          ],
           "type": "string"
         },
         "confidential_issues_events": {
@@ -263294,7 +264497,7 @@
           ]
         },
         "confirm": {
-          "description": "Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
+          "description": "Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
         "custom_headers": {
@@ -263473,8 +264676,11 @@
           ]
         },
         "token": {
-          "description": "Secret token for validation",
-          "type": "string",
+          "description": "Secret token for validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         },
         "url": {
@@ -263768,7 +264974,7 @@
           ]
         },
         "status": {
-          "description": "Response statuses to keep: codes such as 200 or 500, or the categories successful, client_failure and server_failure",
+          "description": "Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure",
           "items": {
             "type": "string"
           },
@@ -264777,6 +265983,11 @@
             },
             "analytics_access_level": {
               "description": "Override analytics access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "approvals_before_merge": {
@@ -264788,10 +265999,19 @@
             },
             "auto_cancel_pending_pipelines": {
               "description": "Override whether pending pipelines are auto-canceled (enabled, disabled)",
+              "enum": [
+                "enabled",
+                "disabled"
+              ],
               "type": "string"
             },
             "auto_devops_deploy_strategy": {
               "description": "Override the Auto DevOps deploy strategy (continuous, manual, timed_incremental)",
+              "enum": [
+                "continuous",
+                "manual",
+                "timed_incremental"
+              ],
               "type": "string"
             },
             "auto_devops_enabled": {
@@ -264810,6 +266030,10 @@
             },
             "build_git_strategy": {
               "description": "Override the Git strategy of jobs (fetch, clone)",
+              "enum": [
+                "fetch",
+                "clone"
+              ],
               "type": "string"
             },
             "build_timeout": {
@@ -264821,10 +266045,20 @@
             },
             "builds_access_level": {
               "description": "Override CI/CD builds access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_access_level": {
               "description": "Override container registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_enabled": {
@@ -264840,6 +266074,11 @@
             },
             "environments_access_level": {
               "description": "Override environments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "external_authorization_classification_label": {
@@ -264848,18 +266087,38 @@
             },
             "feature_flags_access_level": {
               "description": "Override feature flags access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "forking_access_level": {
               "description": "Override forking access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "infrastructure_access_level": {
               "description": "Override infrastructure access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_access_level": {
               "description": "Override issues access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_enabled": {
@@ -264884,6 +266143,11 @@
             },
             "merge_requests_access_level": {
               "description": "Override merge requests access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "merge_requests_enabled": {
@@ -264895,14 +266159,29 @@
             },
             "model_experiments_access_level": {
               "description": "Override model experiments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "model_registry_access_level": {
               "description": "Override model registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "monitor_access_level": {
               "description": "Override monitor access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "only_allow_merge_if_all_discussions_are_resolved": {
@@ -264920,11 +266199,23 @@
               ]
             },
             "package_registry_access_level": {
-              "description": "Override package registry access level (disabled, private, enabled)",
+              "description": "Override package registry access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "pages_access_level": {
               "description": "Override Pages access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "printing_merge_request_link_enabled": {
@@ -264943,6 +266234,11 @@
             },
             "releases_access_level": {
               "description": "Override releases access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "remove_source_branch_after_merge": {
@@ -264954,6 +266250,11 @@
             },
             "repository_access_level": {
               "description": "Override repository access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "request_access_enabled": {
@@ -264965,6 +266266,11 @@
             },
             "requirements_access_level": {
               "description": "Override requirements access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "resolve_outdated_diff_discussions": {
@@ -264976,6 +266282,11 @@
             },
             "security_and_compliance_access_level": {
               "description": "Override security and compliance access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "service_desk_enabled": {
@@ -264994,6 +266305,11 @@
             },
             "snippets_access_level": {
               "description": "Override snippets access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "snippets_enabled": {
@@ -265009,6 +266325,12 @@
             },
             "squash_option": {
               "description": "Override the squash option (never, always, default_on, default_off)",
+              "enum": [
+                "never",
+                "always",
+                "default_on",
+                "default_off"
+              ],
               "type": "string"
             },
             "suggestion_commit_message": {
@@ -265026,6 +266348,11 @@
             },
             "wiki_access_level": {
               "description": "Override wiki access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "wiki_enabled": {
@@ -265234,6 +266561,11 @@
             },
             "analytics_access_level": {
               "description": "Override analytics access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "approvals_before_merge": {
@@ -265245,10 +266577,19 @@
             },
             "auto_cancel_pending_pipelines": {
               "description": "Override whether pending pipelines are auto-canceled (enabled, disabled)",
+              "enum": [
+                "enabled",
+                "disabled"
+              ],
               "type": "string"
             },
             "auto_devops_deploy_strategy": {
               "description": "Override the Auto DevOps deploy strategy (continuous, manual, timed_incremental)",
+              "enum": [
+                "continuous",
+                "manual",
+                "timed_incremental"
+              ],
               "type": "string"
             },
             "auto_devops_enabled": {
@@ -265267,6 +266608,10 @@
             },
             "build_git_strategy": {
               "description": "Override the Git strategy of jobs (fetch, clone)",
+              "enum": [
+                "fetch",
+                "clone"
+              ],
               "type": "string"
             },
             "build_timeout": {
@@ -265278,10 +266623,20 @@
             },
             "builds_access_level": {
               "description": "Override CI/CD builds access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_access_level": {
               "description": "Override container registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "container_registry_enabled": {
@@ -265297,6 +266652,11 @@
             },
             "environments_access_level": {
               "description": "Override environments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "external_authorization_classification_label": {
@@ -265305,18 +266665,38 @@
             },
             "feature_flags_access_level": {
               "description": "Override feature flags access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "forking_access_level": {
               "description": "Override forking access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "infrastructure_access_level": {
               "description": "Override infrastructure access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_access_level": {
               "description": "Override issues access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "issues_enabled": {
@@ -265341,6 +266721,11 @@
             },
             "merge_requests_access_level": {
               "description": "Override merge requests access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "merge_requests_enabled": {
@@ -265352,14 +266737,29 @@
             },
             "model_experiments_access_level": {
               "description": "Override model experiments access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "model_registry_access_level": {
               "description": "Override model registry access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "monitor_access_level": {
               "description": "Override monitor access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "only_allow_merge_if_all_discussions_are_resolved": {
@@ -265377,11 +266777,23 @@
               ]
             },
             "package_registry_access_level": {
-              "description": "Override package registry access level (disabled, private, enabled)",
+              "description": "Override package registry access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "pages_access_level": {
               "description": "Override Pages access level (disabled, private, enabled, public)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled",
+                "public"
+              ],
               "type": "string"
             },
             "printing_merge_request_link_enabled": {
@@ -265400,6 +266812,11 @@
             },
             "releases_access_level": {
               "description": "Override releases access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "remove_source_branch_after_merge": {
@@ -265411,6 +266828,11 @@
             },
             "repository_access_level": {
               "description": "Override repository access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "request_access_enabled": {
@@ -265422,6 +266844,11 @@
             },
             "requirements_access_level": {
               "description": "Override requirements access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "resolve_outdated_diff_discussions": {
@@ -265433,6 +266860,11 @@
             },
             "security_and_compliance_access_level": {
               "description": "Override security and compliance access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "service_desk_enabled": {
@@ -265451,6 +266883,11 @@
             },
             "snippets_access_level": {
               "description": "Override snippets access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "snippets_enabled": {
@@ -265466,6 +266903,12 @@
             },
             "squash_option": {
               "description": "Override the squash option (never, always, default_on, default_off)",
+              "enum": [
+                "never",
+                "always",
+                "default_on",
+                "default_off"
+              ],
               "type": "string"
             },
             "suggestion_commit_message": {
@@ -265483,6 +266926,11 @@
             },
             "wiki_access_level": {
               "description": "Override wiki access level (disabled, private, enabled)",
+              "enum": [
+                "disabled",
+                "private",
+                "enabled"
+              ],
               "type": "string"
             },
             "wiki_enabled": {
@@ -269607,8 +271055,12 @@
           ]
         },
         "relation": {
-          "description": "Filter by group relation to the project (e.g. direct, inherited)",
+          "description": "Filter by group relation to the project: a group invited to it directly, or inherited from a group above it",
           "items": {
+            "enum": [
+              "direct",
+              "inherited"
+            ],
             "type": "string"
           },
           "type": [
@@ -278596,7 +280048,13 @@
           "type": "string"
         },
         "relation": {
-          "description": "The relation to import: issues, merge_requests, milestones or ci_pipelines",
+          "description": "The relation to import",
+          "enum": [
+            "issues",
+            "merge_requests",
+            "milestones",
+            "ci_pipelines"
+          ],
           "type": "string"
         }
       },
@@ -280678,8 +282136,32 @@
           ]
         },
         "scopes": {
-          "description": "Token scopes (e.g. api, read_api, read_user)",
+          "description": "Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing",
           "items": {
+            "enum": [
+              "api",
+              "read_api",
+              "read_repository",
+              "write_repository",
+              "read_registry",
+              "write_registry",
+              "read_virtual_registry",
+              "write_virtual_registry",
+              "create_runner",
+              "manage_runner",
+              "k8s_proxy",
+              "self_rotate",
+              "ai_features",
+              "mcp",
+              "mcp_orbit",
+              "read_observability",
+              "write_observability",
+              "granular",
+              "read_user",
+              "sudo",
+              "admin_mode",
+              "read_service_ping"
+            ],
             "type": "string"
           },
           "type": [
@@ -282473,8 +283955,11 @@
                 "type": "string"
               },
               "content": {
-                "description": "File content (for create/update)",
-                "type": "string"
+                "description": "File content. Required for create and update, which refuse an empty string. On a move, leave it out to keep the file's content. An empty string there empties the file, which GitLab refuses for the first entry of files",
+                "type": [
+                  "null",
+                  "string"
+                ]
               },
               "file_path": {
                 "description": "Snippet file path to create/update/delete. For project_update use the file_path returned by project_get",
@@ -287375,7 +288860,12 @@
           ]
         },
         "analytics_access_level": {
-          "description": "Analytics access level (disabled, private, enabled)",
+          "description": "Analytics access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "approvals_before_merge": {
@@ -287446,7 +288936,12 @@
           ]
         },
         "builds_access_level": {
-          "description": "CI/CD builds access level (disabled, private, enabled)",
+          "description": "CI/CD builds access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "ci_config_path": {
@@ -287599,7 +289094,12 @@
           ]
         },
         "container_registry_access_level": {
-          "description": "Container registry access level (disabled, private, enabled)",
+          "description": "Container registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "container_registry_enabled": {
@@ -287663,7 +289163,12 @@
           ]
         },
         "environments_access_level": {
-          "description": "Environments access level (disabled, private, enabled)",
+          "description": "Environments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "external_authorization_classification_label": {
@@ -287674,11 +289179,21 @@
           ]
         },
         "feature_flags_access_level": {
-          "description": "Feature flags access level (disabled, private, enabled)",
+          "description": "Feature flags access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "forking_access_level": {
-          "description": "Forking access level (disabled, private, enabled)",
+          "description": "Forking access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "group_runners_enabled": {
@@ -287693,7 +289208,12 @@
           "type": "string"
         },
         "infrastructure_access_level": {
-          "description": "Infrastructure access level (disabled, private, enabled)",
+          "description": "Infrastructure access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "issue_branch_template": {
@@ -287704,7 +289224,12 @@
           ]
         },
         "issues_access_level": {
-          "description": "Issues access level (disabled, private, enabled)",
+          "description": "Issues access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "issues_enabled": {
@@ -287787,7 +289312,12 @@
           ]
         },
         "merge_requests_access_level": {
-          "description": "Merge requests access level (disabled, private, enabled)",
+          "description": "Merge requests access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "merge_requests_enabled": {
@@ -287863,15 +289393,30 @@
           ]
         },
         "model_experiments_access_level": {
-          "description": "Model experiments access level (disabled, private, enabled)",
+          "description": "Model experiments access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "model_registry_access_level": {
-          "description": "Model registry access level (disabled, private, enabled)",
+          "description": "Model registry access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "monitor_access_level": {
-          "description": "Monitor access level (disabled, private, enabled)",
+          "description": "Monitor access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "mr_default_target_self": {
@@ -287921,7 +289466,13 @@
           ]
         },
         "package_registry_access_level": {
-          "description": "Package registry access level (disabled, private, enabled)",
+          "description": "Package registry access level. public lets anyone pull a package, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "packages_enabled": {
@@ -287932,7 +289483,13 @@
           ]
         },
         "pages_access_level": {
-          "description": "Pages access level (disabled, private, enabled, public)",
+          "description": "Pages access level. public shows the site to anyone, whatever the project's visibility",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled",
+            "public"
+          ],
           "type": "string"
         },
         "path": {
@@ -287982,7 +289539,12 @@
           ]
         },
         "releases_access_level": {
-          "description": "Releases access level (disabled, private, enabled)",
+          "description": "Releases access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "remove_avatar": {
@@ -287997,7 +289559,12 @@
           ]
         },
         "repository_access_level": {
-          "description": "Repository access level (disabled, private, enabled)",
+          "description": "Repository access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "repository_storage": {
@@ -288012,7 +289579,12 @@
           ]
         },
         "requirements_access_level": {
-          "description": "Requirements access level (disabled, private, enabled)",
+          "description": "Requirements access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "resolve_outdated_diff_discussions": {
@@ -288048,7 +289620,12 @@
           "type": "string"
         },
         "security_and_compliance_access_level": {
-          "description": "Security and compliance access level (disabled, private, enabled)",
+          "description": "Security and compliance access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "service_desk_enabled": {
@@ -288073,7 +289650,12 @@
           ]
         },
         "snippets_access_level": {
-          "description": "Snippets access level (disabled, private, enabled)",
+          "description": "Snippets access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "snippets_enabled": {
@@ -288137,7 +289719,12 @@
           "type": "string"
         },
         "wiki_access_level": {
-          "description": "Wiki access level (disabled, private, enabled)",
+          "description": "Wiki access level",
+          "enum": [
+            "disabled",
+            "private",
+            "enabled"
+          ],
           "type": "string"
         },
         "wiki_enabled": {
@@ -291043,7 +292630,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -291105,7 +292692,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -291167,7 +292754,7 @@
                 ]
               },
               "access_level": {
-                "description": "Coarse access level (0=No access, 30=Developer, 40=Maintainer)",
+                "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
                 "type": [
                   "null",
                   "integer"
@@ -294291,14 +295878,14 @@
       "additionalProperties": false,
       "properties": {
         "minimum_access_level_for_delete": {
-          "description": "Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched",
+          "description": "Minimum access level for delete. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched. One of: \"maintainer\", \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
           ]
         },
         "minimum_access_level_for_push": {
-          "description": "Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched",
+          "description": "Minimum access level for push. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched. One of: \"maintainer\", \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
@@ -294654,14 +296241,14 @@
       "additionalProperties": false,
       "properties": {
         "minimum_access_level_for_delete": {
-          "description": "Minimum access level to delete matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched",
+          "description": "Minimum access level to delete matching tags. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched. One of: \"maintainer\", \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
           ]
         },
         "minimum_access_level_for_push": {
-          "description": "Minimum access level to push matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched",
+          "description": "Minimum access level to push matching tags. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched. One of: \"maintainer\", \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
@@ -294885,6 +296472,12 @@
                   },
                   "link_type": {
                     "description": "Asset link type: other (default), runbook, image, or package",
+                    "enum": [
+                      "other",
+                      "runbook",
+                      "image",
+                      "package"
+                    ],
                     "type": "string"
                   },
                   "name": {
@@ -294924,8 +296517,11 @@
           ]
         },
         "name": {
-          "description": "Release title",
-          "type": "string"
+          "description": "Release title. Omit it to take the tag name. An empty string leaves the release with no title",
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -300952,7 +302548,12 @@
           "type": "string"
         },
         "pagination": {
-          "description": "Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.",
+          "description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page. none returns the whole tree in one answer and needs recursive:true.",
+          "enum": [
+            "legacy",
+            "keyset",
+            "none"
+          ],
           "type": "string"
         },
         "path": {
@@ -307455,7 +309056,11 @@
       "additionalProperties": false,
       "properties": {
         "access_level": {
-          "description": "Access level: not_protected, ref_protected",
+          "description": "Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone",
+          "enum": [
+            "not_protected",
+            "ref_protected"
+          ],
           "type": "string"
         },
         "active": {
@@ -308034,7 +309639,11 @@
       "additionalProperties": false,
       "properties": {
         "access_level": {
-          "description": "Access level: not_protected, ref_protected",
+          "description": "Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone",
+          "enum": [
+            "not_protected",
+            "ref_protected"
+          ],
           "type": "string"
         },
         "active": {
@@ -313632,7 +315241,7 @@
   },
   {
     "name": "gitlab_set_integration",
-    "description": "Configure (create or update) any project integration by slug, passing the integration's documented parameters in a free-form `config` object. Use this generic action for integrations without a dedicated tool (e.g. slack, harbor, jenkins, google-play, apple-app-store, prometheus, microsoft-teams, mattermost, discord).\n\nCommon slugs: slack, jira, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, harbor, drone-ci, github, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, matrix, redmine, youtrack, slack-slash-commands, mattermost-slash-commands, google-play, apple-app-store, prometheus, bamboo, buildkite, campfire, confluence, packagist, pivotaltracker, pumble, pushover, teamcity, unify-circuit, webex-teams, zentao, gitlab-slack-application.\n\nThe `config` object is sent verbatim as the request body. See doc/api/integrations.md for the exact fields each integration accepts (for example slack expects `webhook`. Harbor expects `url`, `project_name`, `username`, `password`). Requires confirmation.\n\nReturns: JSON with the resulting integration details.\n\nSee also: gitlab_get_integration, gitlab_list_integrations, gitlab_delete_integration, gitlab_set_jira_integration.",
+    "description": "Configure (create or update) any project integration by slug, passing the integration's documented parameters in a free-form `config` object. Use this generic action for integrations without a dedicated tool (e.g. slack, harbor, jenkins, google-play, apple-app-store, prometheus, microsoft-teams, mattermost, discord).\n\nCommon slugs: slack, jira, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, harbor, drone-ci, github, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, matrix, redmine, youtrack, slack-slash-commands, mattermost-slash-commands, google-play, apple-app-store, prometheus, bamboo, buildkite, campfire, confluence, packagist, pivotaltracker, pumble, pushover, teamcity, unify-circuit, webex-teams, gitlab-slack-application.\n\nThe `config` object is sent verbatim as the request body. See doc/api/integrations.md for the exact fields each integration accepts (for example slack expects `webhook`. Harbor expects `url`, `project_name`, `username`, `password`). Requires confirmation.\n\nReturns: JSON with the resulting integration details.\n\nSee also: gitlab_get_integration, gitlab_list_integrations, gitlab_delete_integration, gitlab_set_jira_integration.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -319133,8 +320742,11 @@
                 "type": "string"
               },
               "content": {
-                "description": "File content (for create/update)",
-                "type": "string"
+                "description": "File content. Required for create and update, which refuse an empty string. On a move, leave it out to keep the file's content. An empty string there empties the file, which GitLab refuses for the first entry of files",
+                "type": [
+                  "null",
+                  "string"
+                ]
               },
               "file_path": {
                 "description": "Snippet file path to create/update/delete. For project_update use the file_path returned by project_get",
@@ -319532,8 +321144,11 @@
           ]
         },
         "all_available": {
-          "description": "Show all subgroups accessible by the authenticated user",
-          "type": "boolean"
+          "description": "True for every subgroup the authenticated user can access, false for only the subgroups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "archived": {
           "description": "Limit to archived subgroups (true) or non-archived (false)",
@@ -321265,8 +322880,11 @@
             "additionalProperties": false,
             "properties": {
               "access_level": {
-                "description": "Access level (0, 30, 40)",
-                "type": "integer"
+                "description": "Role allowed to create the tag: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
+                "type": [
+                  "null",
+                  "integer"
+                ]
               },
               "deploy_key_id": {
                 "description": "Deploy key ID allowed to create",
@@ -321289,8 +322907,11 @@
           ]
         },
         "create_access_level": {
-          "description": "Access level allowed to create (0=No access, 30=Developer, 40=Maintainer)",
-          "type": "integer"
+          "description": "Role allowed to create the tag, Maintainer when left out: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com).",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -322359,7 +323980,13 @@
       "additionalProperties": false,
       "properties": {
         "audience": {
-          "description": "Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller",
+          "description": "Modular service the token is minted for. GitLab serves gitlab-artifact-registry to every caller and refuses each of the others where its feature flag is off",
+          "enum": [
+            "gitlab-artifact-registry",
+            "gitlab-autoflow",
+            "gitlab-repositories",
+            "gitlab-gitregister"
+          ],
           "type": "string"
         },
         "expires_in": {
@@ -324717,14 +326344,14 @@
       "additionalProperties": false,
       "properties": {
         "minimum_access_level_for_delete": {
-          "description": "Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched",
+          "description": "Minimum access level for delete. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default. One of: \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
           ]
         },
         "minimum_access_level_for_push": {
-          "description": "Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched",
+          "description": "Minimum access level for push. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. One of: \"maintainer\", \"owner\", \"admin\", \"\".",
           "type": [
             "null",
             "string"
@@ -324735,7 +326362,19 @@
           "type": "string"
         },
         "package_type": {
-          "description": "Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list",
+          "description": "Package type protected by the rule",
+          "enum": [
+            "cargo",
+            "conan",
+            "generic",
+            "helm",
+            "maven",
+            "npm",
+            "nuget",
+            "pypi",
+            "rubygems",
+            "terraform_module"
+          ],
           "type": "string"
         },
         "project_id": {
@@ -324813,7 +326452,7 @@
           "type": "integer"
         },
         "confirm": {
-          "description": "Confirms pointing the check at the host external_url names, or replacing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
+          "description": "Confirms pointing the check at the host external_url names, or replacing or removing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
         "external_url": {
@@ -324843,8 +326482,11 @@
           ]
         },
         "shared_secret": {
-          "description": "Updated shared secret for HMAC verification",
-          "type": "string",
+          "description": "Updated shared secret for HMAC verification. Pass an empty string to remove it, after which GitLab stops signing its requests. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "string"
+          ],
           "writeOnly": true
         }
       },
@@ -343000,7 +344642,7 @@
         },
         "display_settings": {
           "additionalProperties": true,
-          "description": "Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Omit to leave the existing settings unchanged",
+          "description": "Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Pass an empty object to reset them. Omit to leave the existing settings unchanged",
           "properties": {},
           "type": "object"
         },

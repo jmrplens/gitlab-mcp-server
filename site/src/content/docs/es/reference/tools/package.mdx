@@ -176,17 +176,17 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                 | Tipo             | Requerido | Descripción                                                                                              |
-| ------------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `conan_package_reference` | `string`         | sí        | The package reference, the hash Conan computes from the package's settings and options                   |
-| `file_name`               | `string`         | sí        | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
-| `package_channel`         | `string`         | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`            | `string`         | sí        | The recipe name                                                                                          |
-| `package_username`        | `string`         | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`         | `string`         | sí        | The recipe version, such as 1.0.0                                                                        |
-| `project_id`              | `string/integer` | sí        | Project ID or URL-encoded path                                                                           |
-| `package_revision`        | `string`         | no        | The package revision. The v1 remote serves revision 0 alone, its default                                 |
-| `recipe_revision`         | `string`         | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+| Parámetro                 | Tipo                                                                                                                          | Requerido | Descripción                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `conan_package_reference` | `string`                                                                                                                      | sí        | The package reference, the hash Conan computes from the package's settings and options                             |
+| `file_name`               | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package |
+| `package_channel`         | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                                      |
+| `package_name`            | `string`                                                                                                                      | sí        | The recipe name                                                                                                    |
+| `package_username`        | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one           |
+| `package_version`         | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                                  |
+| `project_id`              | `string/integer`                                                                                                              | sí        | Project ID or URL-encoded path                                                                                     |
+| `package_revision`        | `string`                                                                                                                      | no        | The package revision. The v1 remote serves revision 0 alone, its default                                           |
+| `recipe_revision`         | `string`                                                                                                                      | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                            |
 
 ### `package.conan_ping`
 
@@ -214,15 +214,15 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro          | Tipo             | Requerido | Descripción                                                                                              |
-| ------------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `file_name`        | `string`         | sí        | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
-| `package_channel`  | `string`         | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`     | `string`         | sí        | The recipe name                                                                                          |
-| `package_username` | `string`         | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`  | `string`         | sí        | The recipe version, such as 1.0.0                                                                        |
-| `project_id`       | `string/integer` | sí        | Project ID or URL-encoded path                                                                           |
-| `recipe_revision`  | `string`         | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+| Parámetro          | Tipo                                                                                                                          | Requerido | Descripción                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe         |
+| `package_channel`  | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string`                                                                                                                      | sí        | The recipe name                                                                                          |
+| `package_username` | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                        |
+| `project_id`       | `string/integer`                                                                                                              | sí        | Project ID or URL-encoded path                                                                           |
+| `recipe_revision`  | `string`                                                                                                                      | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
 
 ### `package.conan_v2_package_file_download`
 
@@ -235,17 +235,17 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                 | Tipo             | Requerido | Descripción                                                                                              |
-| ------------------------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `conan_package_reference` | `string`         | sí        | The package reference, the hash Conan computes from the package's settings and options                   |
-| `file_name`               | `string`         | sí        | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
-| `package_channel`         | `string`         | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`            | `string`         | sí        | The recipe name                                                                                          |
-| `package_revision`        | `string`         | sí        | The package revision, the hash conan list prints for it                                                  |
-| `package_username`        | `string`         | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`         | `string`         | sí        | The recipe version, such as 1.0.0                                                                        |
-| `project_id`              | `string/integer` | sí        | Project ID or URL-encoded path                                                                           |
-| `recipe_revision`         | `string`         | sí        | The recipe revision, the hash conan list prints for it                                                   |
+| Parámetro                 | Tipo                                                                                                                          | Requerido | Descripción                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `conan_package_reference` | `string`                                                                                                                      | sí        | The package reference, the hash Conan computes from the package's settings and options                             |
+| `file_name`               | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package |
+| `package_channel`         | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                                      |
+| `package_name`            | `string`                                                                                                                      | sí        | The recipe name                                                                                                    |
+| `package_revision`        | `string`                                                                                                                      | sí        | The package revision, the hash conan list prints for it                                                            |
+| `package_username`        | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one           |
+| `package_version`         | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                                  |
+| `project_id`              | `string/integer`                                                                                                              | sí        | Project ID or URL-encoded path                                                                                     |
+| `recipe_revision`         | `string`                                                                                                                      | sí        | The recipe revision, the hash conan list prints for it                                                             |
 
 ### `package.conan_v2_recipe_file_download`
 
@@ -258,15 +258,15 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro          | Tipo             | Requerido | Descripción                                                                                              |
-| ------------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `file_name`        | `string`         | sí        | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
-| `package_channel`  | `string`         | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`     | `string`         | sí        | The recipe name                                                                                          |
-| `package_username` | `string`         | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`  | `string`         | sí        | The recipe version, such as 1.0.0                                                                        |
-| `project_id`       | `string/integer` | sí        | Project ID or URL-encoded path                                                                           |
-| `recipe_revision`  | `string`         | sí        | The recipe revision, the hash conan list prints for it                                                   |
+| Parámetro          | Tipo                                                                                                                          | Requerido | Descripción                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe         |
+| `package_channel`  | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string`                                                                                                                      | sí        | The recipe name                                                                                          |
+| `package_username` | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                        |
+| `project_id`       | `string/integer`                                                                                                              | sí        | Project ID or URL-encoded path                                                                           |
+| `recipe_revision`  | `string`                                                                                                                      | sí        | The recipe revision, the hash conan list prints for it                                                   |
 
 ### `package.debian_distribution_create`
 
@@ -896,16 +896,16 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro                 | Tipo     | Requerido | Descripción                                                                                              |
-| ------------------------- | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `conan_package_reference` | `string` | sí        | The package reference, the hash Conan computes from the package's settings and options                   |
-| `file_name`               | `string` | sí        | The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz                          |
-| `package_channel`         | `string` | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`            | `string` | sí        | The recipe name                                                                                          |
-| `package_username`        | `string` | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`         | `string` | sí        | The recipe version, such as 1.0.0                                                                        |
-| `package_revision`        | `string` | no        | The package revision. The v1 remote serves revision 0 alone, its default                                 |
-| `recipe_revision`         | `string` | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+| Parámetro                 | Tipo                                                                                                                          | Requerido | Descripción                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `conan_package_reference` | `string`                                                                                                                      | sí        | The package reference, the hash Conan computes from the package's settings and options                             |
+| `file_name`               | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package |
+| `package_channel`         | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                                      |
+| `package_name`            | `string`                                                                                                                      | sí        | The recipe name                                                                                                    |
+| `package_username`        | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one           |
+| `package_version`         | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                                  |
+| `package_revision`        | `string`                                                                                                                      | no        | The package revision. The v1 remote serves revision 0 alone, its default                                           |
+| `recipe_revision`         | `string`                                                                                                                      | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                            |
 
 ### `package.instance_conan_ping`
 
@@ -931,14 +931,14 @@ Sin parámetros.
 - **Token de grano fino**: Package: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro          | Tipo     | Requerido | Descripción                                                                                              |
-| ------------------ | -------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `file_name`        | `string` | sí        | The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz                             |
-| `package_channel`  | `string` | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
-| `package_name`     | `string` | sí        | The recipe name                                                                                          |
-| `package_username` | `string` | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
-| `package_version`  | `string` | sí        | The recipe version, such as 1.0.0                                                                        |
-| `recipe_revision`  | `string` | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
+| Parámetro          | Tipo                                                                                                                          | Requerido | Descripción                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `file_name`        | `string` (`conanfile.py`, `conanmanifest.txt`, `conan_sources.tgz`, `conan_export.tgz`, `conaninfo.txt`, `conan_package.tgz`) | sí        | The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe         |
+| `package_channel`  | `string`                                                                                                                      | sí        | The recipe's channel, such as stable, or _ for a recipe published without one                            |
+| `package_name`     | `string`                                                                                                                      | sí        | The recipe name                                                                                          |
+| `package_username` | `string`                                                                                                                      | sí        | The recipe's user: the project's full path with + in place of /, or _ for a recipe published without one |
+| `package_version`  | `string`                                                                                                                      | sí        | The recipe version, such as 1.0.0                                                                        |
+| `recipe_revision`  | `string`                                                                                                                      | no        | The recipe revision. The v1 remote serves revision 0 alone, its default                                  |
 
 ### `package.instance_maven_file_download`
 
@@ -1173,13 +1173,13 @@ Sin parámetros.
 - **Token de grano fino**: Package: Create en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro                         | Tipo             | Requerido | Descripción                                                                                                                       |
-| --------------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `package_name_pattern`            | `string`         | sí        | Package name pattern with optional wildcards (e.g. @my-scope/my-pkg\*)                                                            |
-| `package_type`                    | `string`         | sí        | Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list |
-| `project_id`                      | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                    |
-| `minimum_access_level_for_delete` | `string`         | no        | Minimum access level for delete (maintainer, owner, admin)                                                                        |
-| `minimum_access_level_for_push`   | `string`         | no        | Minimum access level for push (maintainer, owner, admin)                                                                          |
+| Parámetro                         | Tipo                                                                                                            | Requerido | Descripción                                                                                                                                                                   |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package_name_pattern`            | `string`                                                                                                        | sí        | Package name pattern with optional wildcards (e.g. @my-scope/my-pkg\*)                                                                                                        |
+| `package_type`                    | `string` (`cargo`, `conan`, `generic`, `helm`, `maven`, `npm`, `nuget`, `pypi`, `rubygems`, `terraform_module`) | sí        | Package type protected by the rule                                                                                                                                            |
+| `project_id`                      | `string/integer`                                                                                                | sí        | Project ID or URL-encoded path                                                                                                                                                |
+| `minimum_access_level_for_delete` | `string` (`owner`, `admin`)                                                                                     | no        | Minimum access level for delete. Without one a Maintainer can delete. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default |
+| `minimum_access_level_for_push`   | `string` (`maintainer`, `owner`, `admin`)                                                                       | no        | Minimum access level for push. Without one a Developer can push. Send at least one of the two levels                                                                          |
 
 ### `package.protection_rule_delete`
 
@@ -1225,14 +1225,14 @@ Sin parámetros.
 - **Token de grano fino**: Package: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                         | Tipo             | Requerido | Descripción                                                                                                                                                               |
-| --------------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`                      | `string/integer` | sí        | Project ID or URL-encoded path                                                                                                                                            |
-| `rule_id`                         | `integer`        | sí        | Package protection rule ID                                                                                                                                                |
-| `minimum_access_level_for_delete` | `string`         | no        | Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched |
-| `minimum_access_level_for_push`   | `string`         | no        | Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched   |
-| `package_name_pattern`            | `string`         | no        | Package name pattern with optional wildcards                                                                                                                              |
-| `package_type`                    | `string`         | no        | Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list                                         |
+| Parámetro                         | Tipo                                                                                                            | Requerido | Descripción                                                                                                                                                                                                                                             |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`                      | `string/integer`                                                                                                | sí        | Project ID or URL-encoded path                                                                                                                                                                                                                          |
+| `rule_id`                         | `integer`                                                                                                       | sí        | Package protection rule ID                                                                                                                                                                                                                              |
+| `minimum_access_level_for_delete` | `string` (`owner`, `admin`, `""`)                                                                               | no        | Minimum access level for delete. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default |
+| `minimum_access_level_for_push`   | `string` (`maintainer`, `owner`, `admin`, `""`)                                                                 | no        | Minimum access level for push. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched                                                                                                            |
+| `package_name_pattern`            | `string`                                                                                                        | no        | Package name pattern with optional wildcards                                                                                                                                                                                                            |
+| `package_type`                    | `string` (`cargo`, `conan`, `generic`, `helm`, `maven`, `npm`, `nuget`, `pypi`, `rubygems`, `terraform_module`) | no        | Package type protected by the rule                                                                                                                                                                                                                      |
 
 ### `package.publish`
 
@@ -1449,13 +1449,13 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Token de grano fino**: Container Repository Protection Rule: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                         | Tipo             | Requerido | Descripción                                                                                                                                                                                                        |
-| --------------------------------- | ---------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `project_id`                      | `string/integer` | sí        | Project ID or path                                                                                                                                                                                                 |
-| `rule_id`                         | `integer`        | sí        | Protection rule ID                                                                                                                                                                                                 |
-| `minimum_access_level_for_delete` | `string`         | no        | Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched                           |
-| `minimum_access_level_for_push`   | `string`         | no        | Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched                           |
-| `repository_path_pattern`         | `string`         | no        | Repository path pattern: the project's full path in lower case, then the path of the images to protect, where \* matches any characters. GitLab refuses a pattern that does not start with the project's full path |
+| Parámetro                         | Tipo                                            | Requerido | Descripción                                                                                                                                                                                                        |
+| --------------------------------- | ----------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `project_id`                      | `string/integer`                                | sí        | Project ID or path                                                                                                                                                                                                 |
+| `rule_id`                         | `integer`                                       | sí        | Protection rule ID                                                                                                                                                                                                 |
+| `minimum_access_level_for_delete` | `string` (`maintainer`, `owner`, `admin`, `""`) | no        | Minimum access level for delete. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched                                                      |
+| `minimum_access_level_for_push`   | `string` (`maintainer`, `owner`, `admin`, `""`) | no        | Minimum access level for push. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched                                                      |
+| `repository_path_pattern`         | `string`                                        | no        | Repository path pattern: the project's full path in lower case, then the path of the images to protect, where \* matches any characters. GitLab refuses a pattern that does not start with the project's full path |
 
 ### `package.registry_tag_delete`
 
@@ -1594,13 +1594,13 @@ Además necesita al menos uno de estos: `minimum_access_level_for_push`; `minimu
 - **Token de grano fino**: Container Registry Protection Tag Rule: Update en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#package))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro                         | Tipo             | Requerido | Descripción                                                                                                                                                                                           |
-| --------------------------------- | ---------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `project_id`                      | `string/integer` | sí        | Project ID or path                                                                                                                                                                                    |
-| `rule_id`                         | `integer`        | sí        | Tag protection rule ID                                                                                                                                                                                |
-| `minimum_access_level_for_delete` | `string`         | no        | Minimum access level to delete matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched |
-| `minimum_access_level_for_push`   | `string`         | no        | Minimum access level to push matching tags (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched |
-| `tag_name_pattern`                | `string`         | no        | Tag name pattern as a RE2 regular expression                                                                                                                                                          |
+| Parámetro                         | Tipo                                            | Requerido | Descripción                                                                                                                                                                |
+| --------------------------------- | ----------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`                      | `string/integer`                                | sí        | Project ID or path                                                                                                                                                         |
+| `rule_id`                         | `integer`                                       | sí        | Tag protection rule ID                                                                                                                                                     |
+| `minimum_access_level_for_delete` | `string` (`maintainer`, `owner`, `admin`, `""`) | no        | Minimum access level to delete matching tags. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched |
+| `minimum_access_level_for_push`   | `string` (`maintainer`, `owner`, `admin`, `""`) | no        | Minimum access level to push matching tags. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched |
+| `tag_name_pattern`                | `string`                                        | no        | Tag name pattern as a RE2 regular expression                                                                                                                               |
 
 ### `package.rpm_file_download`
 
