@@ -141,17 +141,13 @@ var routeFamilies = []routeFamily{
 	// of the three scopes (issue.work_item_*_list,
 	// issue.namespace_work_item_*_list and issue.group_work_item_*_list).
 	overGraphQL([]string{"issue.work_item_list"}, 3, on(http.MethodGet), "/*/*/-/work_items",
-		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL. "+
-			"The row answers the route and not its params, which R-PARAM judges only on a route an action sends: progress_widget and relative_date_filters, "+
-			"which GitLab 19.7 added here, exist over GraphQL as progressWidget and relativeDateFilters, and client-go's ListWorkItemsOptions, which the action lists through, models neither"),
+		"lists the work items of a group, a project or a namespace through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_list does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_create"}, 3, on(http.MethodPost), "/*/*/-/work_items",
 		"creates a work item through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_create does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_get"}, 3, on(http.MethodGet), workItemPattern,
 		"reads a work item through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_get does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_update", "issue.work_item_convert"}, 3, on(http.MethodPatch), workItemPattern,
-		"updates a work item through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_update and, for its type, issue.work_item_convert do over GraphQL. "+
-			"Of the params GitLab 19.7 added here, lock_version is the update's lock_version and features[status][name] its status_name, work_item_type_id is the conversion's type, "+
-			"and work_item_type_name is the same change by a name, whose ID issue.work_item_type_list gives"),
+		"updates a work item through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_update and, for its type, issue.work_item_convert do over GraphQL"),
 	overGraphQL([]string{"issue.work_item_delete"}, 3, on(http.MethodDelete), workItemPattern,
 		"deletes a work item through the REST API GitLab serves behind the work_item_rest_api flag, which issue.work_item_delete does over GraphQL"),
 	overGraphQL([]string{"issue.work_item_update"}, 6, on(http.MethodPost, http.MethodDelete), "/*/*/-/work_items/*/children/*",

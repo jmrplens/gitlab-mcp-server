@@ -32,7 +32,9 @@
 //     with brackets looked up as an input spells it (`not[author_id]` as
 //     `not_author_id`, `custom_headers[key]` under `custom_headers`), and a
 //     GitLab name an input fills from another field through the aliases
-//     R-REQUIRED declares.
+//     R-REQUIRED declares;
+//   - the routes an action answers over GraphQL, as R-ROUTE classifies them,
+//     and the GraphQL schema pinned for the live record's release.
 //
 // # How a param is judged
 //
@@ -102,6 +104,32 @@
 // `offered_unrecorded` param: an input that offers it can send it, so its
 // answer is a test that sends it, a handler that stops dropping it, or the
 // field withdrawn, after which a declaration may answer it.
+//
+// # Routes an action answers over GraphQL
+//
+// A route R-ROUTE calls covered-by-graphql, by a family row or by the
+// COVERED_GRAPHQL decision of its client-go method, is one no action sends,
+// so nothing above judges its params: the `comment` of a vulnerability's
+// confirmation and the `internal` of a new epic note went unoffered with
+// every gate green. Each param such a route declares is held to an input of
+// the actions the row names, by its own name or through an alias of
+// R-REQUIRED, and every other one is a finding until a declaration of
+// graphql_declarations.go answers it (`over_graphql` in the report). A path
+// param and a file's attribute are not judged, and a container is judged by
+// its members, a declaration on the container answering all of them.
+//
+// Each declaration says something that is looked up, so it goes stale when it
+// stops being so: `offered-as` names the input field that carries the param,
+// `rest-only` the GraphQL argument that would and that the release's pinned
+// schema lacks, and `not-offered-yet` the argument that does, a gap of this
+// server kept in view. `declared-not-applied` is a param GitLab drops on the
+// route or one that shapes the REST answer alone, and names nothing. One that
+// answers no finding, a param an input offers now included, is stale too.
+//
+// A param GitLab reads on a route without declaring it is in no record, so
+// this scope cannot see it: R-REQUIRED declares the ones an action sends
+// (`read-undeclared`).
+//
 // It reads the committed request record, so in CI it runs beside R-GRANT under
 // the FRESHNESS deferral.
 package params

@@ -109,16 +109,17 @@
 // A REST route whose operation an action of the catalog does over GraphQL is
 // covered-by-graphql, with that action: a group's work item's discussions,
 // notes and children among them, which the group.epic_* actions read by the
-// work item's iid whatever its type. The protocol a package manager's or
-// MLflow's own client speaks is client-protocol, except a download: a route
-// that serves what a package or a model version holds (one of its files, its
-// archive, its source or a file inside it, such as a Go module's go.mod) is
-// tracked, so the action that downloads it stays in view, while an index or
-// a metadata document a client reads to find and resolve packages (Debian's
-// Release and Packages files, Helm's index.yaml, RPM's repodata, RubyGems'
-// spec indexes and gemspecs), and the URL or the location of the content,
-// are the protocol's. Everything else GitLab serves to a caller with a token
-// is tracked by the issue of its domain, an administrator's, a GitLab.com
-// and a tier's route among them, and so is a public_endpoint route, which a
-// token reaches as any other.
+// work item's iid whatever its type. The row answers the route, and R-PARAM
+// holds each param the route declares to an input of that action. The
+// protocol a package manager's or MLflow's own client speaks is
+// client-protocol, except a download: a route that serves what a package or a
+// model version holds (one of its files, its archive, its source or a file
+// inside it, such as a Go module's go.mod) is tracked, so the action that
+// downloads it stays in view, while an index or a metadata document a client
+// reads to find and resolve packages (Debian's Release and Packages files,
+// Helm's index.yaml, RPM's repodata, RubyGems' spec indexes and gemspecs), and
+// the URL or the location of the content, are the protocol's. Everything else
+// GitLab serves to a caller with a token is tracked by the issue of its
+// domain, an administrator's, a GitLab.com and a tier's route among them, and
+// so is a public_endpoint route, which a token reaches as any other.
 package routes
