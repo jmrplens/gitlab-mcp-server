@@ -44,9 +44,9 @@ type WorkItemFilterInputs struct {
 // their IDs or their values, one of each pair.
 type WorkItemCustomFieldFilter struct {
 	CustomFieldID        int64    `json:"custom_field_id,omitempty" jsonschema:"Numeric ID of the custom field. Send this or custom_field_name"`
-	CustomFieldName      string   `json:"custom_field_name,omitempty" jsonschema:"Name of the custom field. Send this or custom_field_id"`
+	CustomFieldName      string   `json:"custom_field_name,omitempty" jsonschema:"Name of the custom field. Send this or custom_field_id. Needs GitLab 18.3 or later"`
 	SelectedOptionIDs    []int64  `json:"selected_option_ids,omitempty" jsonschema:"Numeric IDs of the options. Send these or selected_option_values"`
-	SelectedOptionValues []string `json:"selected_option_values,omitempty" jsonschema:"Values of the options as they read in GitLab. Send these or selected_option_ids"`
+	SelectedOptionValues []string `json:"selected_option_values,omitempty" jsonschema:"Values of the options as they read in GitLab. Send these or selected_option_ids. Needs GitLab 18.3 or later"`
 }
 
 // WorkItemRelativeDates are the eight date filters counted from today.

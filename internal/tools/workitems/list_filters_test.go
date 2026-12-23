@@ -151,6 +151,32 @@ func TestActionSpecs_UnmodeledFilters_SayWhatTheyLeaveOut(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_CustomFieldFilterByNameOrValue_NamesItsRelease holds the two
+// keys that arrived after the filter itself to the release they need. GitLab
+// 18.1 and 18.2 take a custom field by its ID and its options by theirs alone,
+// so they refuse a list that names either in words.
+func TestActionSpecs_CustomFieldFilterByNameOrValue_NamesItsRelease(t *testing.T) {
+	filter := schemaProperty(t, workItemToolProperties(t, "gitlab_list_work_items"), "custom_field")
+	entry, _ := schemaProperty(t, filter, "items")["properties"].(map[string]any)
+	const release = "Needs GitLab 18.3 or later"
+	for _, tc := range []struct {
+		property string
+		want     bool
+	}{
+		{"custom_field_id", false},
+		{"custom_field_name", true},
+		{"selected_option_ids", false},
+		{"selected_option_values", true},
+	} {
+		t.Run(tc.property, func(t *testing.T) {
+			description, _ := schemaProperty(t, entry, tc.property)["description"].(string)
+			if strings.Contains(description, release) != tc.want {
+				t.Errorf("described as %q, want %q in it: %t", description, release, tc.want)
+			}
+		})
+	}
+}
+
 // TestList_UnmodeledFilters_RefusedBeforeTheRequest proves a pair GitLab takes
 // one of, a value it ignores and a range that matches nothing are refused in
 // words that name the inputs, with nothing sent.
