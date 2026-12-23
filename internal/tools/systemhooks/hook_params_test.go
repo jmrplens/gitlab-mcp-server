@@ -136,6 +136,37 @@ func TestAddAndEdit_AnIncompleteEntry_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+// TestEditInput_FieldDescriptions_SayWhatGitLabClearsOrRefuses holds the
+// descriptions a caller plans an edit from to what the edit costs without a
+// word in the answer: a new address clears the secret token
+// (WebHooks::Hook#reset_token) with the headers and the variables, and an
+// instance before 19.7 drops the logging flags, which leaves an edit of them
+// alone with no parameters, a 400.
+func TestEditInput_FieldDescriptions_SayWhatGitLabClearsOrRefuses(t *testing.T) {
+	for field, wants := range map[string][]string{
+		"URL":                     {"clears the hook's secret token unless the same edit sends token", "clears every custom header"},
+		"Token":                   {"clears it when url changes"},
+		"URLVariables":            {"first send a url without placeholders", "the hook's token if it has one", "custom_headers in a third"},
+		"LogSuccessfulDeliveries": {"refuses an edit that sends nothing else"},
+		"LogFailedDeliveries":     {"refuses an edit that sends nothing else"},
+	} {
+		t.Run(field, func(t *testing.T) {
+			declared, ok := reflect.TypeFor[EditInput]().FieldByName(field)
+			if !ok {
+				t.Fatalf("EditInput has no field %s", field)
+			}
+			description := declared.Tag.Get("jsonschema")
+			for _, want := range wants {
+				t.Run(want, func(t *testing.T) {
+					if !strings.Contains(description, want) {
+						t.Errorf("description = %q, want it to say %q", description, want)
+					}
+				})
+			}
+		})
+	}
+}
+
 // TestEdit_CustomHeadersWithAURL_AreRefusedBeforeAnyRequest verifies that an
 // edit does not send custom headers beside a URL: GitLab clears every custom
 // header of a hook whose address changes, the ones of the same request

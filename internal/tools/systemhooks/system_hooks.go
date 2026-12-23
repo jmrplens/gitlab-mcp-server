@@ -125,10 +125,10 @@ type AddOutput struct {
 // EditInput is the input for editing a system hook.
 type EditInput struct {
 	ID                     int64   `json:"id"                        jsonschema:"System hook ID to edit,required"`
-	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL" secret:"true"`
+	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header" secret:"true"`
 	Name                   *string `json:"name,omitempty"            jsonschema:"Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description            *string `json:"description,omitempty"     jsonschema:"Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation" secret:"true"`
+	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)" secret:"true"`
 	SigningToken           string  `json:"signing_token,omitempty"   jsonschema:"Updated write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool   `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name). Pass an empty string to remove it. Omit the field to leave it untouched"`
@@ -140,9 +140,9 @@ type EditInput struct {
 	EnableSSLVerification  *bool   `json:"enable_ssl_verification,omitempty" jsonschema:"Enable SSL verification for the hook URL"`
 
 	CustomHeaders           []HookCustomHeaderInput `json:"custom_headers,omitempty" jsonschema:"Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused"`
-	URLVariables            []HookURLVariableInput  `json:"url_variables,omitempty" jsonschema:"Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then the new url with a url_variables entry for each of its placeholders in a second edit: GitLab clears them all otherwise"`
-	LogSuccessfulDeliveries *bool                   `json:"log_successful_deliveries,omitempty" jsonschema:"Record successful deliveries in the hook's recent events. From GitLab 19.7, and an older instance ignores it"`
-	LogFailedDeliveries     *bool                   `json:"log_failed_deliveries,omitempty" jsonschema:"Record failed deliveries in the hook's recent events. From GitLab 19.7, and an older instance ignores it"`
+	URLVariables            []HookURLVariableInput  `json:"url_variables,omitempty" jsonschema:"Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then in a second edit the new url with a url_variables entry for each of its placeholders and the hook's token if it has one, then its custom_headers in a third: a new address clears the token and the headers, and the variables too when they go with it in one edit"`
+	LogSuccessfulDeliveries *bool                   `json:"log_successful_deliveries,omitempty" jsonschema:"Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else"`
+	LogFailedDeliveries     *bool                   `json:"log_failed_deliveries,omitempty" jsonschema:"Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -534,7 +534,7 @@ func SetURLVariable(ctx context.Context, client *gitlabclient.Client, input SetU
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
 			return toolutil.WrapErrWithHint("system_hook_set_url_variable", err,
 				"a key starts with a letter and holds letters, digits after them, and dots, underscores or hyphens between groups; a value is 1 to 2048 characters. "+
-					"GitLab also refuses a new value for a variable its URL uses: send admin.system_hook_edit with a url without placeholders, then a second admin.system_hook_edit with the url and a url_variables entry for each placeholder")
+					"GitLab also refuses a new value for a variable its URL uses: send admin.system_hook_edit with a url without placeholders, then a second admin.system_hook_edit with the url, a url_variables entry for each placeholder and its token if the hook has one, then a third with its custom_headers, since a new address clears the token and the headers")
 		}
 		return toolutil.WrapErrWithStatusHint("system_hook_set_url_variable", err, http.StatusNotFound,
 			"verify hook_id with admin.system_hook_list; URL variable keys are case-sensitive and referenced by placeholders in the hook URL")
