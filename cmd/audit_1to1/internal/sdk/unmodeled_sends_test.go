@@ -229,12 +229,13 @@ func Held(c *gl.Client) error {
 // the package returns, a variable with the keys assigned into it, a declared
 // one, one sent under a second name, one compared, measured, ranged over and
 // indexed on the way, the value of a call that returns another before or after
-// it and a function that calls itself are each read into the client-go method
-// and the sorted keys; nil adds nothing. A computed key, params the caller
-// hands in, params handed to another function, params kept under another name,
-// in a struct or in a list, a named result, a field, a conversion and an
-// option kept in a variable are each a problem, with the keys that could be
-// read beside it, so no send passes as one of nothing.
+// it, a named result a bare return answers and a function that calls itself
+// are each read into the client-go method and the sorted keys; nil adds
+// nothing. A computed key, params the caller hands in, params handed to
+// another function, params kept under another name, in a struct or in a list,
+// a field, a conversion and an option kept in a variable are each a problem,
+// with the keys that could be read beside it, so no send passes as one of
+// nothing.
 func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing.T) {
 	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/senders/senders.go": unmodeledTool})
 
@@ -260,7 +261,7 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 		{Site: "senders.Literal", Method: "Widgets.UpdateWidget", Params: []string{"color", "not[shape]"}},
 		{Site: "senders.Looped", Method: archive, Params: []string{"looped"}},
 		{Site: "senders.Method", Method: "Widgets.ListWidgets", Params: []string{"color", "shape"}},
-		{Site: "senders.NamedResult", Method: archive, Problem: problemUnreadable},
+		{Site: "senders.NamedResult", Method: archive, Params: []string{"known"}},
 		{Site: "senders.Nothing", Method: archive},
 		{Site: "senders.Outside", Method: archive, Params: []string{"added"}, Problem: problemOutside},
 		{Site: "senders.Renamed", Method: archive, Params: []string{"added", "known"}},
@@ -291,6 +292,153 @@ func assertSends(t *testing.T, sends, want []UnmodeledSend) {
 			}
 		})
 	}
+}
+
+// ownedTool is a tool package whose params variables are declared in every
+// place one can be: by the function, as its parameter or its result, by a
+// closure in it, by a range and by the package. Each is assigned in the
+// function that sends it, which says nothing about what it held before.
+const ownedTool = `package owners
+
+import (
+	gl "example.com/fixture/gitlab.com/gitlab-org/api/client-go/v3"
+	"example.com/fixture/internal/toolutil"
+)
+
+var shared = toolutil.UnmodeledParams{"hidden": 1}
+
+func Parameter(c *gl.Client, params toolutil.UnmodeledParams) error {
+	if params == nil {
+		params = toolutil.UnmodeledParams{"known": 1}
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func PackageVariable(c *gl.Client, reset bool) error {
+	if reset {
+		shared = toolutil.UnmodeledParams{"known": 1}
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(shared))
+	return err
+}
+
+func ClosureParameter(c *gl.Client) error {
+	send := func(params toolutil.UnmodeledParams) error {
+		if params == nil {
+			params = toolutil.UnmodeledParams{"known": 1}
+		}
+		_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+		return err
+	}
+	return send(toolutil.UnmodeledParams{"hidden": 1})
+}
+
+func ClosureResult(c *gl.Client) {
+	build := func() (params toolutil.UnmodeledParams) {
+		params = toolutil.UnmodeledParams{"known": 1}
+		defer func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }()
+		return toolutil.UnmodeledParams{"hidden": 1}
+	}
+	build()
+}
+
+func ClosureVariable(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	add := func() { (params["added"]) = 1 }
+	add()
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func Result(c *gl.Client) (params toolutil.UnmodeledParams, err error) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	defer func() { _, err = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }()
+	if err != nil {
+		return params, err
+	}
+	return toolutil.UnmodeledParams{"answered": 1}, nil
+}
+
+func deferred() (params toolutil.UnmodeledParams) {
+	defer func() { params["late"] = 1 }()
+	return toolutil.UnmodeledParams{"known": 1}
+}
+
+func Deferred(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(deferred()))
+	return err
+}
+
+func RangeDeclared(c *gl.Client, list []toolutil.UnmodeledParams) error {
+	for _, params := range list {
+		params["known"] = 1
+		if _, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func RangeAssigned(c *gl.Client, list []toolutil.UnmodeledParams) error {
+	var params toolutil.UnmodeledParams
+	for _, params = range list {
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func RangeKey(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{}
+	for params["counted"] = range 3 {
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func TypeSwitch(c *gl.Client, value any) error {
+	switch params := value.(type) {
+	case toolutil.UnmodeledParams:
+		params["known"] = 1
+		_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+		return err
+	}
+	return nil
+}
+`
+
+// TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal verifies
+// that where a params variable is declared, and not where it is assigned,
+// decides whether the walk has seen all it can hold. One the caller hands in,
+// to the function or to a closure, and one of the package carry keys nobody
+// here wrote, so an assignment beside them leaves the problem standing. A
+// range hands over the maps of a list and a type switch the value it looks
+// at, a problem each, and a range writes a key when a key is its target. A
+// function's own named result is local: it holds what the body assigns it,
+// what each return hands it and what a deferred function adds after. A
+// closure's holds what its returns hand it, which the walk does not follow
+// and reports.
+func TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal(t *testing.T) {
+	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/owners/owners.go": ownedTool})
+
+	read, err := ReadToolRequests(fixture.root)
+	if err != nil {
+		t.Fatalf("ReadToolRequests: %v", err)
+	}
+	const archive = "Widgets.ArchiveWidget"
+	assertSends(t, read.Unmodeled, []UnmodeledSend{
+		{Site: "owners.ClosureParameter", Method: archive, Params: []string{"known"}, Problem: problemOutside},
+		{Site: "owners.ClosureResult", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
+		{Site: "owners.ClosureVariable", Method: archive, Params: []string{"added", "known"}},
+		{Site: "owners.Deferred", Method: archive, Params: []string{"known", "late"}},
+		{Site: "owners.PackageVariable", Method: archive, Params: []string{"known"}, Problem: problemOutside},
+		{Site: "owners.Parameter", Method: archive, Params: []string{"known"}, Problem: problemOutside},
+		{Site: "owners.RangeAssigned", Method: archive, Problem: problemUnreadable},
+		{Site: "owners.RangeDeclared", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
+		{Site: "owners.RangeKey", Method: archive, Params: []string{"counted"}},
+		{Site: "owners.Result", Method: archive, Params: []string{"answered", "known"}},
+		{Site: "owners.TypeSwitch", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
+	})
 }
 
 // namedTool is a tool package that reaches toolutil.SendUnmodeledParams by

@@ -140,7 +140,7 @@ func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, 
 		}
 		called[calledIdent(call)] = true
 		reader := newParamsReader(info, byObject)
-		reader.read(call.Args[0], 0, fn.body)
+		reader.read(call.Args[0], 0, fn)
 		reader.finish()
 		if methodOf[call] == "" {
 			reader.problems[problemNotHanded] = true
@@ -182,9 +182,9 @@ func newParamsReader(info *types.Info, byObject map[types.Object]funcBody) *para
 	}
 }
 
-// read adds the keys of the value expr has in body, the result at index when
+// read adds the keys of the value expr has in fn, the result at index when
 // expr is a call that returns several.
-func (r *paramsReader) read(expr ast.Expr, index int, body *ast.BlockStmt) {
+func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
 	switch typed := ast.Unparen(expr).(type) {
 	case *ast.CompositeLit:
 		for _, elt := range typed.Elts {
@@ -199,7 +199,7 @@ func (r *paramsReader) read(expr ast.Expr, index int, body *ast.BlockStmt) {
 			return
 		}
 		if variable := identVar(r.info, typed); r.first(variable) {
-			r.readVariable(variable, body)
+			r.readVariable(variable, fn)
 		}
 	case *ast.CallExpr:
 		callee, isLocal := r.byObject[calledObject(r.info, typed)]
@@ -223,57 +223,59 @@ func (r *paramsReader) first(obj types.Object) bool {
 }
 
 // readReturns adds the keys of the value callee returns at index, whichever
-// return it leaves by.
+// return it leaves by. The result's own variable is read as well: a bare
+// return answers what the body wrote into it, and a deferred function can add
+// to it after any return. A result with no name is written nowhere.
 func (r *paramsReader) readReturns(callee funcBody, index int) {
+	if result := callee.signature.Results().At(index); r.first(result) {
+		r.readVariable(result, callee)
+	}
 	ast.Inspect(callee.body, func(node ast.Node) bool {
 		switch typed := node.(type) {
 		case *ast.FuncLit:
 			return false
 		case *ast.ReturnStmt:
-			if len(typed.Results) == 0 {
-				r.problems[problemUnreadable] = true
-			}
-			r.readAssigned(typed.Results, index, callee.body)
+			r.readAssigned(typed.Results, index, callee)
 		}
 		return true
 	})
 }
 
-// readVariable adds what body writes into variable: each value it is
-// assigned whole and each key assigned into it. A variable body never
-// declares comes from its caller, one handed to another function may gain
+// readVariable adds what fn writes into variable: each value it is assigned
+// whole and each key assigned into it. One handed to another function may gain
 // keys there, and one kept under another name may gain them through it, so
-// each is a problem.
-func (r *paramsReader) readVariable(variable *types.Var, body *ast.BlockStmt) {
+// each is a problem. What the variable holds besides is for
+// [paramsReader.readOrigin] to say.
+func (r *paramsReader) readVariable(variable *types.Var, fn funcBody) {
 	declared := false
-	ast.Inspect(body, func(node ast.Node) bool {
+	ast.Inspect(fn.body, func(node ast.Node) bool {
 		switch typed := node.(type) {
 		case *ast.AssignStmt:
 			for i, target := range typed.Lhs {
-				if index, isIndex := target.(*ast.IndexExpr); isIndex && assignedVar(r.info, index.X) == variable {
-					r.addKey(index.Index)
-				}
-				if assignedVar(r.info, target) == variable {
-					declared = true
-					r.account(target)
-					r.readAssigned(typed.Rhs, i, body)
+				if r.readTarget(target, variable) {
+					r.readAssigned(typed.Rhs, i, fn)
 				}
 			}
 		case *ast.IndexExpr:
 			r.account(typed.X)
 		case *ast.RangeStmt:
 			r.account(typed.X)
+			key, value := r.readTarget(typed.Key, variable), r.readTarget(typed.Value, variable)
+			if key || value {
+				// What a range hands over is held by the list it reads.
+				r.problems[problemUnreadable] = true
+			}
 		case *ast.BinaryExpr:
 			r.account(typed.X, typed.Y)
 		case *ast.Ident:
+			declared = declared || r.info.Defs[typed] == variable
 			if identVar(r.info, typed) == variable {
 				r.uses = append(r.uses, typed)
 			}
 		case *ast.ValueSpec:
 			for i, name := range typed.Names {
 				if r.info.Defs[name] == variable {
-					declared = true
-					r.readAssigned(typed.Values, i, body)
+					r.readAssigned(typed.Values, i, fn)
 				}
 			}
 		case *ast.CallExpr:
@@ -281,23 +283,61 @@ func (r *paramsReader) readVariable(variable *types.Var, body *ast.BlockStmt) {
 		}
 		return true
 	})
-	if !declared {
+	r.readOrigin(variable, fn, declared)
+}
+
+// readOrigin adds what variable can hold that no assignment in fn says, which
+// is decided by what declares it and not by an assignment beside it: a
+// parameter, a closure's as well, and a variable of the package hold what a
+// caller or the rest of the package put there. A result of fn holds what each
+// return hands it, and a closure's result the same of returns the walk does
+// not follow. A local variable holds nothing else, but for the one a type
+// switch binds, which no identifier declares.
+func (r *paramsReader) readOrigin(variable *types.Var, fn funcBody, declared bool) {
+	switch variable.Kind() {
+	case types.LocalVar:
+		if !declared {
+			r.problems[problemUnreadable] = true
+		}
+	case types.ResultVar:
+		index := slices.Index(slices.Collect(fn.signature.Results().Variables()), variable)
+		if index < 0 {
+			r.problems[problemUnreadable] = true
+			return
+		}
+		if r.first(fn.object) {
+			r.readReturns(fn, index)
+		}
+	default:
 		r.problems[problemOutside] = true
 	}
 }
 
+// readTarget reads one target of an assignment or of a range: an element of
+// variable adds its key, and variable itself is reported as assigned.
+func (r *paramsReader) readTarget(target ast.Expr, variable *types.Var) (assigned bool) {
+	if index, isIndex := ast.Unparen(target).(*ast.IndexExpr); isIndex && assignedVar(r.info, index.X) == variable {
+		r.addKey(index.Index)
+	}
+	if assignedVar(r.info, target) != variable {
+		return false
+	}
+	r.account(target)
+	return true
+}
+
 // readAssigned adds the keys of the value at place i of an assignment or a
-// return: the value written there, a result of the one call that fills every
-// place, or, with no values, nothing.
-func (r *paramsReader) readAssigned(values []ast.Expr, i int, body *ast.BlockStmt) {
+// return in fn: the value written there, a result of the one call that fills
+// every place, or, with no values, nothing.
+func (r *paramsReader) readAssigned(values []ast.Expr, i int, fn funcBody) {
 	if len(values) == 0 {
 		return
 	}
 	if i < len(values) {
-		r.read(values[i], 0, body)
+		r.read(values[i], 0, fn)
 		return
 	}
-	r.read(values[0], i, body)
+	r.read(values[0], i, fn)
 }
 
 // readHandedOn reports a call that is handed variable whole, but for the send
