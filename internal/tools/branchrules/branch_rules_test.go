@@ -580,7 +580,9 @@ func TestList_ServerError(t *testing.T) {
 // TestList_CE verifies that a Community listing publishes what its document
 // selects, the push and merge grants and a deploy key among them, and leaves
 // every Enterprise field absent rather than false: a Community instance was
-// never asked whether code owners must approve, so it has not said no.
+// never asked whether code owners must approve, so it has not said no. The one
+// squash option a Community instance reports is the project's own, on the rule
+// for all branches: a branch rule overrides it on Premium and Ultimate alone.
 func TestList_CE(t *testing.T) {
 	var sent string
 	handler := graphqlMux(map[string]http.HandlerFunc{
@@ -603,7 +605,7 @@ func TestList_CE(t *testing.T) {
 							"matchingBranchesCount": 1,
 							"createdAt": "2026-01-15T10:00:00Z",
 							"updatedAt": null,
-							"squashOption": {"option": "Allow"},
+							"squashOption": null,
 							"branchProtection": {
 								"allowForcePush": false,
 								"pushAccessLevels": {"nodes": [
@@ -615,6 +617,16 @@ func TestList_CE(t *testing.T) {
 									{"accessLevel": 30, "accessLevelDescription": "Developers + Maintainers"}
 								]}
 							}
+						}, {
+							"id": "gid://gitlab/Projects::AllBranchesRule/7",
+							"name": "All branches",
+							"isDefault": false,
+							"isProtected": false,
+							"matchingBranchesCount": 4,
+							"createdAt": null,
+							"updatedAt": null,
+							"squashOption": {"option": "Allow"},
+							"branchProtection": null
 						}],
 						"pageInfo": {"hasNextPage": false, "hasPreviousPage": false, "endCursor": "", "startCursor": ""}
 					}
@@ -631,9 +643,15 @@ func TestList_CE(t *testing.T) {
 	if sent != queryListBranchRulesCELatest {
 		t.Errorf("List() sent a document other than the newest Community one on a Free instance:\n%s", sent)
 	}
-	if len(out.Rules) != 1 {
-		t.Fatalf("expected 1 rule, got %d", len(out.Rules))
+	if len(out.Rules) != 2 {
+		t.Fatalf("expected 2 rules, got %d", len(out.Rules))
 	}
+	assertRule(t, "rule for all branches", out.Rules[1], BranchRuleItem{
+		ID:                    "gid://gitlab/Projects::AllBranchesRule/7",
+		Name:                  "All branches",
+		MatchingBranchesCount: 4,
+		SquashOption:          "Allow",
+	})
 	assertRule(t, "rule", out.Rules[0], BranchRuleItem{
 		ID:                    "gid://gitlab/Projects::BranchRule/8",
 		Name:                  "main",
@@ -641,7 +659,6 @@ func TestList_CE(t *testing.T) {
 		IsProtected:           true,
 		MatchingBranchesCount: 1,
 		CreatedAt:             "2026-01-15T10:00:00Z",
-		SquashOption:          "Allow",
 		BranchProtection: &BranchProtection{
 			PushAccessLevels: []PushAccess{
 				{AccessLevel: 40, AccessLevelDescription: "Maintainers"},
