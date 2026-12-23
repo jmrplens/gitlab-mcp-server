@@ -23,11 +23,13 @@
 package main
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"hash/crc32"
 	"io"
 	"maps"
@@ -641,6 +643,9 @@ func TestCheckPypiProvenance_NamesEachDepartureOnce(t *testing.T) {
 		{"a bundle without a publisher", []byte(`{"version": 1, "attestation_bundles": [{"attestations": []}]}`), "names no publisher"},
 		{"a statement that is not base64", provenanceDocument(t, ours(nil), "not base64!"), "cannot be read"},
 		{"a statement that is a list", provenanceDocument(t, ours(nil), base64.StdEncoding.EncodeToString([]byte("[1]"))), "is not a JSON object"},
+		{"a statement that is not JSON", provenanceDocument(t, ours(nil), base64.StdEncoding.EncodeToString([]byte("{"))), "is not base64 of a JSON object: unexpected end of JSON input"},
+		{"an attestation without a statement", []byte(`{"version": 1, "attestation_bundles": [{"publisher": {}, "attestations": [{"envelope": {}}]}]}`), "it carries no statement"},
+		{"no bundle at all", []byte(`{"version": 1, "attestation_bundles": []}`), "it names no publisher"},
 		{"another repository", provenanceDocument(t, ours(map[string]any{"repository": "someone/else"}), good), "names GitHub someone/else release.yml (environment release)"},
 		{"no environment", provenanceDocument(t, ours(map[string]any{"environment": nil}), good), "release.yml (environment None)"},
 		{"other bytes", provenanceDocument(t, ours(nil), encodedStatement(t, pypiPublishType, [2]string{wheel, zero})), wheel + " at sha256 " + zero},
@@ -690,56 +695,173 @@ func servedBody(t *testing.T, body []byte) []json.RawMessage {
 	return []json.RawMessage{encoded}
 }
 
-// TestVerifyPublished_DownloadsItCannotRead_AreNamed holds what a download
-// that arrives but cannot be read reports: npm metadata naming no tarball
-// and a tarball that is not gzip, a wheel that is not a zip or carries no
-// binary, a runtime package carrying none, and a package that cannot be
-// unsigned or has no attested digest.
-func TestVerifyPublished_DownloadsItCannotRead_AreNamed(t *testing.T) {
-	newRun := func(answers map[string][]json.RawMessage) (*verifyPublished, *scriptedRegistries) {
-		registries := &scriptedRegistries{t: t, answers: answers}
-		return &verifyPublished{
-			version: "1.0.0", stdout: &bytes.Buffer{}, client: &http.Client{Transport: registries},
-			budget: &retryBudget{},
-		}, registries
+// damagedZip is an archive whose one entry, named name, does not match the
+// checksum recorded for it.
+func damagedZip(t *testing.T, name string) []byte {
+	t.Helper()
+	blob := unsignedZip(t, "", name)
+	record := bytes.Index(blob, []byte("PK\x01\x02"))
+	const checksumAt = 16
+	blob[record+checksumAt] ^= 0xff
+	return blob
+}
+
+// unreachable is a registry no request reaches until failures of them have
+// failed, and next after that.
+type unreachable struct {
+	failures int
+	next     http.RoundTripper
+}
+
+func (u *unreachable) RoundTrip(req *http.Request) (*http.Response, error) {
+	if u.failures > 0 {
+		u.failures--
+		return nil, errors.New("connection reset by peer")
 	}
+	return u.next.RoundTrip(req)
+}
+
+// TestVerifyPublished_Fetch_ARequestThatNeverArrives_IsWaitedForAsA404Is
+// verifies that a connection that fails spends the same allowance as a
+// package not served yet: said and asked again while there is some, and
+// reported with how often it was tried when there is none.
+func TestVerifyPublished_Fetch_ARequestThatNeverArrives_IsWaitedForAsA404Is(t *testing.T) {
+	const asked = "https://registry.npmjs.org/p"
+	for _, tc := range []struct {
+		name, said, refused string
+		remaining           float64
+	}{
+		{name: "with time left", remaining: 20, said: `connection reset by peer; retrying (attempt 2)`},
+		{name: "with none", refused: "connection reset by peer (still failing after 1 attempt(s))"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			clock := newFakeClock()
+			registries := &scriptedRegistries{t: t, answers: map[string][]json.RawMessage{asked: servedBody(t, []byte("served"))}}
+			v := &verifyPublished{
+				stdout: &out, client: &http.Client{Transport: &unreachable{failures: 1, next: registries}},
+				budget: &retryBudget{remaining: tc.remaining, delay: 20, sleep: clock.sleep},
+			}
+			body, err := v.fetch(asked, v.budget)
+			if tc.refused != "" {
+				if body != nil || err == nil || !strings.HasSuffix(err.Error(), tc.refused) || out.Len() != 0 {
+					t.Errorf("fetch = %q, %v, saying %q; want the failure %q alone", body, err, out.String(), tc.refused)
+				}
+				return
+			}
+			if err != nil || string(body) != "served" || !strings.HasPrefix(out.String(), "  .. "+asked+": ") || !strings.HasSuffix(out.String(), tc.said+"\n") {
+				t.Errorf("fetch = %q, %v, saying %q; want what the second attempt was served, after %q", body, err, out.String(), tc.said)
+			}
+			if !slices.Equal(clock.slept, []float64{20}) {
+				t.Errorf("slept %v, want one wait of 20s", clock.slept)
+			}
+		})
+	}
+}
+
+// newScriptedVerify is a run of version 1.0.0 with no allowance to wait,
+// over registries that serve answers alone.
+func newScriptedVerify(t *testing.T, answers map[string][]json.RawMessage) (*verifyPublished, *scriptedRegistries) {
+	t.Helper()
+	registries := &scriptedRegistries{t: t, answers: answers}
+	return &verifyPublished{
+		version: "1.0.0", stdout: &bytes.Buffer{}, client: &http.Client{Transport: registries},
+		budget: &retryBudget{},
+	}, registries
+}
+
+// TestNpmPackage_ADownloadItCannotRead_IsNamed holds what an npm package
+// that never arrives, or arrives and cannot be read, reports: metadata
+// naming no tarball or no address for one, and a tarball that is not served,
+// not gzip, not a tar or cut short.
+func TestNpmPackage_ADownloadItCannotRead_IsNamed(t *testing.T) {
 	linux := releasePlatforms[0]
 	meta := npmRegistry + strings.ReplaceAll(strings.ReplaceAll(npmPlatformName(linux), "@", "%40"), "/", "%2F") + "/1.0.0"
 	tarball := "https://registry.npmjs.org/tarball.tgz"
-	npmCases := map[string]struct {
+	named := func(url string) []json.RawMessage {
+		return servedBody(t, []byte(`{"dist": {"tarball": "`+url+`"}}`))
+	}
+	for name, tc := range map[string]struct {
 		answers map[string][]json.RawMessage
 		want    string
 	}{
-		"no tarball":  {map[string][]json.RawMessage{meta: servedBody(t, []byte(`{"dist": {}}`))}, "answers no dist.tarball"},
-		"not gzip":    {map[string][]json.RawMessage{meta: servedBody(t, []byte(`{"dist": {"tarball": "`+tarball+`"}}`)), tarball: servedBody(t, []byte("plain"))}, "EOF"},
-		"bad request": {map[string][]json.RawMessage{meta: {json.RawMessage("400")}}, "HTTP 400 Bad Request"},
-	}
-	for name, tc := range npmCases {
-		t.Run("npm "+name, func(t *testing.T) {
-			v, _ := newRun(tc.answers)
+		"no tarball":                   {map[string][]json.RawMessage{meta: servedBody(t, []byte(`{"dist": {}}`))}, "answers no dist.tarball"},
+		"not gzip":                     {map[string][]json.RawMessage{meta: named(tarball), tarball: servedBody(t, []byte("plain"))}, "EOF"},
+		"bad request":                  {map[string][]json.RawMessage{meta: {json.RawMessage("400")}}, "HTTP 400 Bad Request"},
+		"a tarball that is not served": {map[string][]json.RawMessage{meta: named(tarball)}, "HTTP 404 Not Found (still failing after 1 attempt(s))"},
+		"a tarball at no address":      {map[string][]json.RawMessage{meta: named("https://[registry")}, "missing ']' in host"},
+		"a tarball that is no tar": {map[string][]json.RawMessage{meta: named(tarball), tarball: servedBody(t, gzipOf(t, func(w io.Writer) error {
+			_, err := w.Write(bytes.Repeat([]byte("x"), 512))
+			return err
+		}))}, tar.ErrHeader.Error()},
+		"a tarball cut in the binary": {map[string][]json.RawMessage{meta: named(tarball), tarball: servedBody(t, gzipOf(t, func(w io.Writer) error {
+			tw := tar.NewWriter(w)
+			err := tw.WriteHeader(&tar.Header{Name: "package/" + binaryName, Mode: 0o755, Size: 4, Typeflag: tar.TypeReg})
+			_, writeErr := tw.Write([]byte("no"))
+			return errors.Join(err, writeErr)
+		}))}, io.ErrUnexpectedEOF.Error()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v, _ := newScriptedVerify(t, tc.answers)
 			if _, _, _, err := v.npmPackage(linux); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("npm package: %v, want %q", err, tc.want)
 			}
 		})
 	}
+}
 
-	wheelURL := "https://files.pythonhosted.org/w.whl"
-	wheelCases := map[string]struct {
+// TestWheelContents_ADownloadItCannotRead_IsNamed holds what a wheel that is
+// not served, is not a zip, is damaged or carries no binary reports.
+func TestWheelContents_ADownloadItCannotRead_IsNamed(t *testing.T) {
+	const wheelURL = "https://files.pythonhosted.org/w.whl"
+	for name, tc := range map[string]struct {
 		blob []byte
 		want string
 	}{
-		"not a zip":  {[]byte("plain"), "not a valid zip file"},
-		"no binary":  {unsignedZip(t, "", "README.md"), "ships no binary under"},
-		"no license": {unsignedZip(t, "", pypiNorm+"-1.0.0.data/scripts/README"), "ships no binary under"},
-	}
-	for name, tc := range wheelCases {
-		t.Run("wheel "+name, func(t *testing.T) {
-			v, _ := newRun(map[string][]json.RawMessage{wheelURL: servedBody(t, tc.blob)})
+		"not a zip":                   {[]byte("plain"), "not a valid zip file"},
+		"no binary":                   {unsignedZip(t, "", "README.md"), "ships no binary under"},
+		"no license":                  {unsignedZip(t, "", pypiNorm+"-1.0.0.data/scripts/README"), "ships no binary under"},
+		"not served":                  {nil, "HTTP 404 Not Found (still failing after 1 attempt(s))"},
+		"notices that cannot be read": {damagedZip(t, pypiNorm+"-1.0.0.dist-info/licenses/"+noticesName), "zip: checksum error"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answers := map[string][]json.RawMessage{}
+			if tc.blob != nil {
+				answers[wheelURL] = servedBody(t, tc.blob)
+			}
+			v, _ := newScriptedVerify(t, answers)
 			if _, _, _, err := v.wheelContents(wheelURL); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("wheel: %v, want %q", err, tc.want)
 			}
 		})
 	}
+}
+
+// TestVerifyPublished_DownloadsItCannotRead_AreNamed holds what the checks
+// report over a wheel listing and a pointer package that are not served, a
+// runtime package carrying no binary, and a package that cannot be unsigned
+// or has no attested digest.
+func TestVerifyPublished_DownloadsItCannotRead_AreNamed(t *testing.T) {
+	t.Run("a wheel listing that is not served", func(t *testing.T) {
+		v, registries := newScriptedVerify(t, nil)
+		if served := v.checkPypi(); len(served) != 0 {
+			t.Errorf("served %v, want no wheel to judge the provenance of", served)
+		}
+		if want := "pypi: could not list the published wheels: HTTP 404 Not Found (still failing after 1 attempt(s))"; len(v.problems) != 1 || v.problems[0] != want || len(registries.calls) != 1 {
+			t.Errorf("problems %q after asking %q, want %q alone after one", v.problems, registries.calls, want)
+		}
+	})
+
+	t.Run("an attested pointer that is not served", func(t *testing.T) {
+		v, _ := newScriptedVerify(t, nil)
+		clock := newFakeClock()
+		v.deadline = &retryDeadline{now: clock.clock, sleep: clock.sleep}
+		pointer := nugetPackageName(nugetID, "1.0.0")
+		v.checkNuget(map[string]string{pointer: strings.Repeat("e", 64)}, true)
+		if want := "nuget " + nugetID + ": could not read the published package: HTTP 404 Not Found (still failing after 1 attempt(s))"; !slices.Contains(v.problems, want) {
+			t.Errorf("problems %q, want %q", v.problems, want)
+		}
+	})
 
 	t.Run("a runtime package without its binary", func(t *testing.T) {
 		if _, err := nugetBinary(unsignedZip(t, "", "README.md"), "linux-x64", "url"); err == nil || !strings.Contains(err.Error(), "ships no gitlab-mcp-server binary") {
@@ -751,7 +873,7 @@ func TestVerifyPublished_DownloadsItCannotRead_AreNamed(t *testing.T) {
 	})
 
 	t.Run("attested packages that cannot be judged", func(t *testing.T) {
-		v, _ := newRun(nil)
+		v, _ := newScriptedVerify(t, nil)
 		v.checkAttestedNupkg("linux-x64", []byte("x"), "url", "a.nupkg", map[string]string{})
 		v.checkAttestedNupkg("linux-x64", []byte("plain"), "url", "a.nupkg", map[string]string{"a.nupkg": "0"})
 		if len(v.problems) != 2 || !strings.Contains(v.problems[0], "recorded no attested digest") ||
