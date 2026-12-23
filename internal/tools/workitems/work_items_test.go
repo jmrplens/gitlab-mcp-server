@@ -3269,6 +3269,73 @@ func TestGet_WidgetFields_RoundTripFromTheFixture(t *testing.T) {
 	}
 }
 
+// TestGet_Include_AsksForTheWidgetsAndPublishesThem verifies include adds the
+// widgets it names to the query, and that they come back beside the work item,
+// in the answer and in the card.
+func TestGet_Include_AsksForTheWidgetsAndPublishesThem(t *testing.T) {
+	var query string
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read request body: %v", err)
+		}
+		query = string(raw)
+		testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/42","iid":"42","title":"Outage","included":{`+
+			`"severity":{"severity":"CRITICAL"},"time_tracking":{"time_estimate":3600,"total_time_spent":60,"human_readable_attributes":null,"timelogs":null}}}}}}`)
+	}))
+	out, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 42, Include: []string{"severity", "time_tracking"}})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if !strings.Contains(query, "included: features { severity {") || !strings.Contains(query, "time_tracking: timeTracking {") {
+		t.Errorf("the query asks for other widgets than include names: %s", query)
+	}
+	if out.WorkItem.IID != 42 || out.Features == nil || out.Features.Severity == nil || out.Features.Severity.Severity != "CRITICAL" ||
+		out.Features.TimeTracking == nil || out.Features.TimeTracking.TimeEstimate != 3600 {
+		t.Errorf("read %+v with features %+v, want both widgets of the item", out.WorkItem, out.Features)
+	}
+	text := extractText(t, FormatReadMarkdown(out))
+	for _, want := range []string{"## Work Item #42: Outage", "### Included widgets", `"severity": "CRITICAL"`} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(text, want) {
+				t.Errorf("the card does not show it:\n%s", text)
+			}
+		})
+	}
+}
+
+// TestGet_Include_Refusals verifies a widget nothing offers is refused before
+// any request, and that a refusal include brings about says what to leave out
+// where one of the work item itself still says how to find it.
+func TestGet_Include_Refusals(t *testing.T) {
+	tests := []struct {
+		name    string
+		include []string
+		answer  string
+		want    string
+	}{
+		{"unknown widget", []string{"weight"}, "", `invalid include "weight"`},
+		{"too complex", []string{"notes"}, `{"errors":[{"message":"Query has complexity of 300, which exceeds max complexity of 250"}]}`, "name fewer widgets"},
+		{"older GitLab", []string{"agent_plan"}, `{"errors":[{"message":"Field 'agentPlan' doesn't exist on type 'WorkItemFeatures'"}]}`, "out of include"},
+		{"unreadable widget", []string{"severity"}, `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/42","iid":"42","included":{"severity":7}}}}}`, "get_work_item"},
+		{"no such item", []string{"severity"}, `{"data":{"namespace":{"workItem":null}}}`, "issue.work_item_list"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tt.answer == "" {
+					t.Error("a request was sent")
+				}
+				testutil.RespondJSON(w, http.StatusOK, tt.answer)
+			}))
+			_, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 42, Include: tt.include})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one holding %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestFormatGetMarkdown_WidgetFields checks the whole card of a work item
 // carrying every widget value, since a field nothing prints is a field a reader
 // never sees. The parent is a nested object rather than a reference with a

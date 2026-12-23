@@ -180,25 +180,44 @@ func applyWidgetFields(item *WorkItemItem, wi *gl.WorkItem) {
 type GetInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the project or group (e.g. my-group/my-project),required"`
 	IID      int64  `json:"work_item_iid" jsonschema:"Work item IID,required"`
+
+	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. agent_plan, ai_session, custom_fields, decision_log and escalation_policy need Premium, and progress, requirement_legacy, test_reports, verification_status and vulnerabilities need Ultimate. A widget the item does not have is left out"`
 }
 
-// GetOutput is the output for getting a single work item.
+// GetOutput is a single work item, as a creation and an update answer it.
 type GetOutput struct {
 	toolutil.HintableOutput
 	WorkItem WorkItemItem `json:"work_item"`
 }
 
+// ReadOutput is a single work item with the widgets the read named.
+type ReadOutput struct {
+	GetOutput
+	Features *toolutil.WorkItemFeatures `json:"features,omitempty" jsonschema:"The widgets include named, without the ones the item does not have"`
+}
+
 // Get retrieves a single work item by IID.
-func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetOutput, error) {
+func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (ReadOutput, error) {
 	if input.IID <= 0 {
-		return GetOutput{}, toolutil.ErrRequiredInt64("get_work_item", "work_item_iid")
+		return ReadOutput{}, toolutil.ErrRequiredInt64("get_work_item", "work_item_iid")
 	}
-	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx))
+	ctx, included, err := toolutil.IncludeWorkItemFeatures(ctx, input.Include, toolutil.WorkItemFeatureNames())
 	if err != nil {
-		return GetOutput{}, toolutil.WrapErrWithStatusHint("get_work_item", err, http.StatusNotFound,
+		return ReadOutput{}, fmt.Errorf("get_work_item: %w", err)
+	}
+	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(included))
+	if err != nil {
+		if hint := included.Hint(err); hint != "" {
+			return ReadOutput{}, toolutil.WrapErrWithHint("get_work_item", err, hint)
+		}
+		return ReadOutput{}, toolutil.WrapErrWithStatusHint("get_work_item", err, http.StatusNotFound,
 			"verify full_path (group or project path) and iid (work item IID) with issue.work_item_list; Work Items API is experimental. Verify GitLab version supports the work item type")
 	}
-	return GetOutput{WorkItem: workItemToItem(wi)}, nil
+	features, err := included.Features()
+	if err != nil {
+		return ReadOutput{}, toolutil.WrapErr("get_work_item", err)
+	}
+	return ReadOutput{WorkItem: workItemToItem(wi), Features: features}, nil
 }
 
 // List.

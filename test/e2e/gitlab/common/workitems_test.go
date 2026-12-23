@@ -27,6 +27,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -353,6 +354,45 @@ func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
 		}
 		if read.TimeStats == nil || read.TimeStats.TimeEstimate != 3*60*60 || read.TimeStats.TotalTimeSpent != 90*60 {
 			e.T.Errorf("the issue reads the time %+v, want 3h estimated and 1h 30m spent", read.TimeStats)
+		}
+	})
+}
+
+// TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut reads one issue on
+// every surface naming each widget client-go's query leaves out, one at a
+// time, so that a selection this GitLab refuses is told by the widget it is
+// for. The time tracking of an issue every edition has, and a severity no
+// issue has, are held to what they answer.
+//
+// On a Community image the query is refused whatever it includes, so it holds
+// that refusal instead.
+func TestWorkItems_Get_IncludesEachWidgetClientGoLeavesOut(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wiinclude"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		issue := fixture.NewIssue(e, project, e.Name("item"))
+		params := map[string]any{"full_path": project.Path, "work_item_iid": issue.IID}
+		if !e.Runtime().Enterprise {
+			assertCommunityWidgetRefusal(e, s, actionWorkItemGet, withParams(params, map[string]any{"include": []string{"time_tracking"}}))
+			return
+		}
+
+		for _, widget := range toolutil.WorkItemFeatureNames() {
+			e.Run(widget, func(e *harness.Env) {
+				read := harness.Do[workitems.ReadOutput](s.In(e), actionWorkItemGet, withParams(params, map[string]any{"include": []string{widget}}))
+				if read.WorkItem.IID != issue.IID || read.Features == nil {
+					e.T.Fatalf("work_item_get answered #%d with features %+v, want #%d and its features", read.WorkItem.IID, read.Features, issue.IID)
+				}
+				if widget == "time_tracking" && read.Features.TimeTracking == nil {
+					e.T.Error("the issue has no time tracking, want it")
+				}
+				if widget == "severity" && read.Features.Severity != nil {
+					e.T.Errorf("the issue has the severity %+v, want none outside an incident", read.Features.Severity)
+				}
+			})
 		}
 	})
 }

@@ -203,6 +203,15 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"toolutil.SendWorkItemInclude"},
+		Predicates: lacksKeys("WorkItem",
+			"agent_plan", "ai_session", "award_emoji", "crm_contacts", "current_user_todos", "custom_fields", "decision_log", "designs", "development",
+			"email_participants", "error_tracking", "escalation_policy", "escalation_status", "linked_resources", "notes", "notifications", "participants",
+			"progress", "requester", "requirement_legacy", "severity", "test_reports", "time_tracking", "verification_status", "vulnerabilities"),
+		Reason: "WorkItem models none of these widgets and GetWorkItem always asks for the same fields, so issue.work_item_get and group.epic_get add the ones a call names to the query client-go built, through a request option, and decode them from the captured response. description is among them for who edited it and its tasks, since WorkItem carries its text alone",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.ApplyWorkItemWidgets"},
 		Predicates: []Predicate{
 			FieldKind{Type: "UpdateWorkItemOptions", Field: "MilestoneID", Kind: kindInt64Pointer},

@@ -103,6 +103,9 @@ func epicReadSpec(name string, route toolutil.ActionRoute, individualTool string
 	if individualTool == "gitlab_epic_list" {
 		opts.InputSchemaOverrides = epicListEnumOverrides()
 	}
+	if individualTool == "gitlab_epic_get" {
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.WorkItemIncludeOverride(epicFeatures)}
+	}
 	return toolutil.NewReadActionSpec(name, route, opts)
 }
 
@@ -236,10 +239,10 @@ func decorateEpicMeta(opts *toolutil.ActionSpecOptions, individualTool string) {
 		opts.RelatedActions = []string{actionEpicGet, actionEpicCreate, actionGroupGet}
 		opts.IndividualTool.Description = "List epics in a group with filtering and pagination. Returns: matching epics with state, labels, author, assignees, dates, children, and the pagination block of whichever API answered. See also: gitlab_epic_get, gitlab_epic_create, gitlab_epic_get_links."
 	case "gitlab_epic_get":
-		opts.Usage = "Get one exact epic by full_path plus epic_iid. Use this after list results or when the prompt already names a concrete epic number."
+		opts.Usage = "Get one exact epic by full_path plus epic_iid. Use this after list results or when the prompt already names a concrete epic number. include adds widgets the answer leaves out, such as time_tracking, participants, custom_fields or the first notes."
 		opts.Aliases = []string{individualTool, "get epic", "show epic details", "fetch epic"}
 		opts.RelatedActions = []string{actionEpicList, actionEpicUpdate, actionEpicDelete, actionEpicGetLinks}
-		opts.IndividualTool.Description = "Get a single epic from a group by epic IID. Returns: epic metadata, state, status, labels, author, assignees, start/due dates, health status, weight, parent, and linked items. See also: gitlab_epic_list, gitlab_epic_update, gitlab_epic_get_links, gitlab_epic_delete."
+		opts.IndividualTool.Description = "Get a single epic from a group by epic IID. Returns: epic metadata, state, status, labels, author, assignees, start/due dates, health status, weight, parent, and linked items, and under features the widgets include names. See also: gitlab_epic_list, gitlab_epic_update, gitlab_epic_get_links, gitlab_epic_delete."
 	case "gitlab_epic_get_links":
 		opts.Usage = "List the child epics of a parent epic by full_path plus epic_iid. Use when the prompt asks for sub-epics or the epic hierarchy below a known epic."
 		opts.Aliases = []string{individualTool, "list child epics", "show sub-epics", "epic children"}
