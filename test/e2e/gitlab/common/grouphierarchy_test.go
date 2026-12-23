@@ -58,7 +58,8 @@ func groupIDs(listed []groups.Output) []int64 {
 // direct members of the top group and of its subgroup, which inherits the
 // member without holding it, and the direct subgroups of the top group,
 // which leave out the grandchild group.subgroups lists among its
-// descendants.
+// descendants. It also lists the top group's direct members with the member
+// skipped, which the edition decides.
 func TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
@@ -69,6 +70,14 @@ func TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited(t *testing
 
 		if direct := harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, top); !containsID(groupMemberIDs(direct.Members), f.member.ID) {
 			e.T.Errorf("the top group's direct members %v do not hold user %d", groupMemberIDs(direct.Members), f.member.ID)
+		}
+		// Both editions declare skip_users and only the Enterprise one applies
+		// it, licensed or not: a Community instance lists the member still.
+		skipping := withParams(top, map[string]any{"skip_users": []int64{f.member.ID}})
+		others := groupMemberIDs(harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, skipping).Members)
+		if skipped := !containsID(others, f.member.ID); len(others) == 0 || skipped != e.Runtime().Enterprise {
+			e.T.Errorf("the top group's direct members with user %d skipped are %v on an instance whose Enterprise flag is %t, want its owner listed and the user left out on Enterprise Edition alone",
+				f.member.ID, others, e.Runtime().Enterprise)
 		}
 		if direct := harness.Do[groups.MemberListOutput](s, actionGroupMemberDirectList, child); containsID(groupMemberIDs(direct.Members), f.member.ID) {
 			e.T.Errorf("the subgroup's direct members %v hold user %d, who is only inherited", groupMemberIDs(direct.Members), f.member.ID)
@@ -84,6 +93,36 @@ func TestGroupDirectLists_MembersAndSubgroups_LeaveOutWhatIsInherited(t *testing
 		descendants := harness.Do[groups.ListOutput](s, actionGroupSubgroups, top)
 		if ids := groupIDs(descendants.Groups); !containsID(ids, f.grandchild.ID) {
 			e.T.Errorf("the top group's descendants are %v, want %d among them", ids, f.grandchild.ID)
+		}
+	})
+}
+
+// TestGroupProjects_IncludeAncestorGroups_AddsTheParentsProject lists the
+// projects of an empty subgroup, which are none, and again with its
+// ancestors', which adds the project its parent holds.
+func TestGroupProjects_IncludeAncestorGroups_AddsTheParentsProject(t *testing.T) {
+	e := harness.New(t)
+
+	type family struct {
+		child   fixture.Group
+		project fixture.Project
+	}
+	harness.SurfacesWith(e, func(e *harness.Env) family {
+		top := fixture.NewGroup(e, fixture.WithGroupNamePrefix("ancestors"))
+		return family{
+			child:   fixture.NewSubgroup(e, top, fixture.WithShortGroupName("child")),
+			project: fixture.NewProject(e, fixture.WithNamePrefix("ancestors"), fixture.InGroup(top)),
+		}
+	}, func(e *harness.Env, surface harness.Surface, f family) {
+		s := e.On(surface)
+		child := map[string]any{"group_id": f.child.IDParam()}
+
+		if own := harness.Do[groups.ListProjectsOutput](s, actionGroupProjects, child); len(own.Projects) != 0 {
+			e.T.Errorf("the subgroup's own projects are %+v, want none", own.Projects)
+		}
+		all := harness.Do[groups.ListProjectsOutput](s, actionGroupProjects, withParams(child, map[string]any{"include_ancestor_groups": true}))
+		if len(all.Projects) != 1 || all.Projects[0].ID != f.project.ID {
+			e.T.Errorf("the subgroup's projects with its ancestors' are %+v, want project %d alone", all.Projects, f.project.ID)
 		}
 	})
 }

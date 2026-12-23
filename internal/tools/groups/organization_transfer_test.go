@@ -15,6 +15,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-retryablehttp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
@@ -64,6 +67,38 @@ func TestTransferToOrganization_Refusals(t *testing.T) {
 			client := testutil.NewTestClient(t, handler)
 			if _, err := TransferToOrganization(t.Context(), client, tt.input); err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want one naming %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestRequestsBuiltHere_RefusedWhileBuilt_ReturnTheError verifies that the
+// three handlers that build their own request, for a route client-go has no
+// method for, report one that cannot be built and send nothing. The refusal
+// comes from a default option of the client, since no input reaches it.
+func TestRequestsBuiltHere_RefusedWhileBuilt_ReturnTheError(t *testing.T) {
+	errRefused := errors.New("refused while it was built")
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	if err := gl.WithRequestOptions(func(*retryablehttp.Request) error { return errRefused })(client.GL()); err != nil {
+		t.Fatalf("install the refusal: %v", err)
+	}
+	for name, call := range map[string]func() error{
+		"organization transfer": func() error {
+			_, err := TransferToOrganization(t.Context(), client, TransferToOrganizationInput{GroupID: "7", OrganizationID: 3})
+			return err
+		},
+		"certificate clusters": func() error {
+			_, err := CertClusterDiscover(t.Context(), client, CertClusterDiscoverInput{GroupID: 7})
+			return err
+		},
+		"hook events": func() error {
+			_, err := HookEventList(t.Context(), client, HookEventListInput{GroupID: "7", HookID: 1})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := call(); !errors.Is(err, errRefused) {
+				t.Errorf("error = %v, want the refusal", err)
 			}
 		})
 	}

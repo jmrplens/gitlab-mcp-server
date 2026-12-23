@@ -88,6 +88,7 @@ type AddHookInput struct {
 	// that shares the other fields does not.
 	URL string `json:"url" jsonschema:"Webhook URL,required" secret:"true"`
 	HookInput
+	AddHookDeliveryInput
 }
 
 // EditHookInput defines parameters for editing an existing group hook.
@@ -95,6 +96,7 @@ type EditHookInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	HookID  int64                `json:"hook_id"  jsonschema:"Hook ID to edit,required"`
 	HookInput
+	EditHookDeliveryInput
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -469,7 +471,8 @@ func AddHook(ctx context.Context, client *gitlabclient.Client, input AddHookInpu
 	opts := applyAddHookOpts(hook)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	h, _, err := client.GL().Groups.AddGroupHook(string(input.GroupID), opts, gl.WithContext(ctx))
+	h, _, err := client.GL().Groups.AddGroupHook(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookDelivery(input.DuoFlowCallbackEnabled, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		return HookOutput{}, toolutil.WrapErrWithStatusHint("AddHook", err, http.StatusBadRequest,
 			"requires Owner role; url must be HTTP(S) and reachable; token is shared secret for X-Gitlab-Token header; enable specific event flags (push_events, merge_requests_events, etc.); enable_ssl_verification recommended")
@@ -500,7 +503,8 @@ func EditHook(ctx context.Context, client *gitlabclient.Client, input EditHookIn
 	opts := applyEditHookOpts(input.HookInput)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	h, _, err := client.GL().Groups.EditGroupHook(string(input.GroupID), input.HookID, opts, gl.WithContext(ctx))
+	h, _, err := client.GL().Groups.EditGroupHook(string(input.GroupID), input.HookID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookDelivery(input.DuoFlowCallbackEnabled, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		return HookOutput{}, toolutil.WrapErrWithStatusHint("EditHook", err, http.StatusNotFound,
 			"verify hook_id with group.hook_list; requires Owner role; updates merge with existing config. Unset fields keep current values")

@@ -82,12 +82,17 @@ func TestGroupHooks_Lifecycle_AddListGetEditDelete(t *testing.T) {
 
 		added := harness.Do[groups.HookOutput](s, actionGroupHookAdd, withParams(params, map[string]any{
 			"url": hookInitialURL, "push_events": true, "name": e.Name("grouphook"),
+			"log_successful_deliveries": true, "log_failed_deliveries": false,
 		}))
 		if added.ID == 0 || added.URL != hookInitialURL || added.Name == "" {
 			e.T.Fatalf("hook_add answered %+v, want a named hook on %s with an ID", added, hookInitialURL)
 		}
-		if e.GitLabAtLeast(19, 7) && (added.LogSuccessfulDeliveries == nil || added.LogFailedDeliveries == nil) {
-			e.T.Errorf("hook_add answered no delivery logging on a 19.7 instance: %+v", added.HookDeliveryLogging)
+		// Both are the opposite of what a new hook gets when they are left
+		// out, so the answer tells whether GitLab read them. An instance
+		// before 19.7 ignores them and answers neither.
+		logged := added.HookDeliveryLogging
+		if e.GitLabAtLeast(19, 7) && (logged.LogSuccessfulDeliveries == nil || !*logged.LogSuccessfulDeliveries || logged.LogFailedDeliveries == nil || *logged.LogFailedDeliveries) {
+			e.T.Errorf("hook_add answered the delivery logging %+v, want successes on and failures off", logged)
 		}
 		hook := withParams(params, map[string]any{"hook_id": added.ID})
 

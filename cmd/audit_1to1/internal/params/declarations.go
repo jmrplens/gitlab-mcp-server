@@ -195,7 +195,6 @@ func paramDeclarations() []paramDeclaration {
 			"ee/lib/ee/api/helpers.rb:119-127) and no finder, model or service names them, so a list applies neither"
 		reasonMirrorWebhook = "ee/lib/api/project_mirror.rb declares action and the pull_request.* keys for the GitHub " +
 			"pull request event a webhook posts to the route (ProcessGithubEventService), which no caller of an action writes"
-		reasonUnmodeledGroups = "UpdateGroupOptions and CreateGroupOptions lack the group params GitLab 19.5 added"
 		reasonUnmodeledSearch = "SearchOptions lacks the merge request filters the group and project search routes take"
 		reasonUpstreamTest    = "ee/lib/api/virtual_registries/container/upstreams.rb and packages/maven/upstreams.rb declare " +
 			"use :pagination on the group resource both a group's upstream listing and its test of a URL sit under, " +
@@ -264,8 +263,6 @@ func paramDeclarations() []paramDeclaration {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: categoryUpstream, Reason: reason})
 		}
 	}
-	unmodeled("PUT /groups/:id", reasonUnmodeledGroups, "duo_auto_mode_availability", "duo_code_review_decisions_enabled")
-	unmodeled("POST /groups", reasonUnmodeledGroups, "duo_auto_mode_availability")
 	for _, route := range []string{"GET /groups/:id/(-/)search", "GET /projects/:id/(-/)search"} {
 		// The negations stand as the one container they sit under.
 		unmodeled(route, reasonUnmodeledSearch, "author_username", "label_name", "not", "source_branch", "target_branch")

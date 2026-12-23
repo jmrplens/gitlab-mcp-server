@@ -285,6 +285,7 @@ type MembersListInput struct {
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
 	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
+	State        string               `json:"state,omitempty" tier:"premium" jsonschema:"Limit to the members in this state: awaiting, who still need an approval, or active (Premium/Ultimate)"`
 	toolutil.PaginationInput
 }
 
@@ -918,7 +919,8 @@ func MembersList(ctx context.Context, client *gitlabclient.Client, input Members
 	opts := membersListOptions(input)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	memberList, resp, err := client.GL().Groups.ListAllGroupMembers(string(input.GroupID), opts, gl.WithContext(ctx))
+	memberList, resp, err := client.GL().Groups.ListAllGroupMembers(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"state": input.State}))
 	if err != nil {
 		return MemberListOutput{}, toolutil.WrapErrWithStatusHint("MembersList", err, http.StatusNotFound,
 			"verify group_id with group.get; private group membership requires the caller to be a member")
@@ -1190,6 +1192,9 @@ type CreateInput struct {
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
 	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the group, from a local file or base64 content. With it, default_branch_protection_defaults may name one access level each for allowed_to_push and allowed_to_merge, since the upload is refused with more"`
+
+	SharedSettingsInput
+	LDAPLinkInput
 }
 
 // UpdateInput defines parameters for updating a group.
@@ -1264,6 +1269,9 @@ type UpdateInput struct {
 	// answers by removing the group's avatar (lib/api/groups.rb). A new
 	// image goes through group.upload_avatar.
 	RemoveAvatar bool `json:"remove_avatar,omitempty" jsonschema:"Remove the group's avatar. To replace it instead, use group.upload_avatar"`
+
+	SharedSettingsInput
+	UpdateSettingsInput
 }
 
 // DeleteInput defines parameters for deleting a group.
@@ -1316,6 +1324,8 @@ type ListProjectsInput struct {
 	WithSecurityReports      *bool                `json:"with_security_reports,omitempty"      tier:"ultimate" jsonschema:"Limit to projects with security reports (Ultimate)"`
 	IDAfter                  int64                `json:"id_after,omitempty"                   jsonschema:"Return projects with ID greater than this value. GitLab reads it from 19.7 and ignores it before"`
 	IDBefore                 int64                `json:"id_before,omitempty"                  jsonschema:"Return projects with ID less than this value. GitLab reads it from 19.7 and ignores it before"`
+	IncludeAncestorGroups    bool                 `json:"include_ancestor_groups,omitempty"    jsonschema:"Include the projects of the group's ancestor groups"`
+	CustomAttributes         map[string]string    `json:"custom_attributes,omitempty"          jsonschema:"Limit to projects with these custom attribute key/value pairs (administrators only, and GitLab ignores it for anyone else). Distinct from with_custom_attributes, which only includes them in the response"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -1394,6 +1404,10 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.DefaultBranch = new(input.DefaultBranch)
 	}
 	applyCreateGroupExtras(input, opts)
+	link, err := ldapLink("groupCreate", input.LDAPLinkInput)
+	if err != nil {
+		return DetailOutput{}, err
+	}
 	avatar, release, err := openAvatar("groupCreate", input.Avatar)
 	if err != nil {
 		return DetailOutput{}, err
@@ -1404,7 +1418,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	g, _, err := client.GL().Groups.CreateGroup(opts, gl.WithContext(ctx))
+	g, _, err := client.GL().Groups.CreateGroup(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(sharedSettings(input.SharedSettingsInput)), toolutil.SendUnmodeledParams(link))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return DetailOutput{}, toolutil.WrapErrWithHint("groupCreate", err, "creating groups requires Owner role on the parent namespace")
@@ -1456,6 +1471,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if input.GroupID == "" {
 		return DetailOutput{}, errors.New("groupUpdate: group_id is required")
 	}
+	if err := checkUpdateSettings("groupUpdate", input.UpdateSettingsInput); err != nil {
+		return DetailOutput{}, err
+	}
 
 	opts := &gl.UpdateGroupOptions{}
 	if input.Name != "" {
@@ -1497,7 +1515,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	g, _, err := client.GL().Groups.UpdateGroup(string(input.GroupID), opts, gl.WithContext(ctx))
+	g, _, err := client.GL().Groups.UpdateGroup(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(sharedSettings(input.SharedSettingsInput)), toolutil.SendUnmodeledParams(updateSettings(input.UpdateSettingsInput)))
 	if err != nil {
 		// GitLab refuses a caller with neither ability, admin_group or
 		// admin_runners, with 403, which is every member below Owner, and one
@@ -1781,10 +1800,15 @@ func ListProjects(ctx context.Context, client *gitlabclient.Client, input ListPr
 		opts.WithSecurityReports = input.WithSecurityReports
 	}
 
-	// The ID bounds go before the continuation, which replaces the whole query
-	// with that of GitLab's own link, one of the bounds included.
+	// The filters client-go does not model go before the continuation, which
+	// replaces the whole query with that of GitLab's own link, the filters
+	// included.
 	projects, resp, err := client.GL().Groups.ListGroupProjects(string(input.GroupID), opts, gl.WithContext(ctx),
-		groupProjectsIDBounds(input.IDAfter, input.IDBefore), toolutil.KeysetContinuation(input.KeysetPaginationInput))
+		groupProjectsIDBounds(input.IDAfter, input.IDBefore),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"include_ancestor_groups": input.IncludeAncestorGroups, "custom_attributes": input.CustomAttributes,
+		}),
+		toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListProjectsOutput{}, toolutil.WrapErrWithStatusHint("groupListProjects", err, http.StatusNotFound,
 			"verify group_id with group.get. Use include_subgroups=true to also list projects in descendant groups")

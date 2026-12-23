@@ -4,13 +4,13 @@
 package params
 
 // groupsDeclarations answers the findings of lot L04 of issue 1599 on the
-// group, membership, SAML link and group hook routes that no input offers:
-// the params client-go does not model, each named with the option struct or
-// the method that lacks it, and the custom attribute filter three group
-// routes declare and never read. The params of the group create and update
-// that GitLab 19.5 added keep their rows in [paramDeclarations], which
-// appends this table after its own rows, in the order lotDeclarations names
-// the lots.
+// group, membership, SAML link and group hook routes: the params client-go
+// does not model that these actions offer and send all the same, each a wait;
+// the ones client-go is about to model or an input of another package lacks,
+// each named with the option struct or the method that lacks it; and the
+// params GitLab declares on a group route and never applies.
+// [paramDeclarations] appends this table after its own rows, in the order
+// lotDeclarations names the lots.
 func groupsDeclarations() []paramDeclaration {
 	// The reasons are local so the coverage profile, which marks function
 	// bodies only, sees them.
@@ -22,6 +22,22 @@ func groupsDeclarations() []paramDeclaration {
 			"lib/api/helpers/groups_helpers.rb (optional_params_ce) and ee/lib/ee/api/helpers/groups_helpers.rb " +
 			"(optional_params_ee and optional_update_params_ee) declare on PUT /groups/:id at v19.6.1-ee " +
 			"and Groups::UpdateService applies"
+		reasonGroupAISettings = "client-go's group AiSettingsAttributes models neither key of ai_settings_attributes GitLab " +
+			"19.7 added, and a client-go merge request that adds both is open"
+		reasonGroupCreateAgents = "ee/app/services/ee/groups/create_service.rb deletes foundational_agents_statuses in " +
+			"remove_unallowed_params, so a new group stores none; group.update sets them"
+		reasonGroupCreateAmazonQ = "ee/app/services/ee/groups/update_service.rb alone reads amazon_q_auto_review_enabled " +
+			"(update_amazon_q!) and takes it off the attributes (non_assignable_group_params); Groups::CreateService hands it " +
+			"to Group.new, and a group has no such attribute; group.update sets it"
+		reasonGroupCreateBeforeSettings = "app/services/groups/create_service.rb build_group hands these to Group.new before " +
+			"build_namespace_settings, and their setters are delegated to namespace_settings with allow_nil " +
+			"(app/models/namespace.rb, app/models/group.rb), so the value goes nowhere; group.update sets both"
+		reasonGroupRuleNames = "ee/app/models/ee/namespace.rb build_ai_feature_rules looks the subgroup of a rule up by " +
+			"through_namespace[id] alone, and nothing under ee/app/services or ee/lib reads its name or path; the input " +
+			"sends the ID as through_namespace_id"
+		reasonGroupUpdateLDAP = "ee/app/models/ee/group.rb defines ldap_cn and ldap_access as readers of the first LDAP link " +
+			"alone, and Groups::UpdateService assigns every param to the group, so an edit carrying either fails and sets no link; " +
+			"group.ldap_link_add and group.ldap_link_delete edit the links"
 		reasonGroupHook = "client-go's AddGroupHookOptions and EditGroupHookOptions do not model duo_flow_callback_enabled, " +
 			"nor the log_successful_deliveries and log_failed_deliveries of GitLab 19.7, " +
 			"which ee/lib/api/group_hooks.rb declares on the create and the edit of a group hook"
@@ -59,40 +75,46 @@ func groupsDeclarations() []paramDeclaration {
 			declared = append(declared, paramDeclaration{Route: route, Param: param, Category: category, Reason: reason})
 		}
 	}
-	add("POST /groups", categoryUpstream, reasonGroupCreate,
-		"ai_settings_attributes[auto_model_routing_enabled]", "ai_settings_attributes[external_agent_audit_event_content_enabled]",
-		"amazon_q_auto_review_enabled", "duo_code_suggestions_availability", "duo_custom_agents_availability",
-		"duo_custom_flows_availability", "duo_external_agents_availability", "duo_foundational_flows_availability",
-		"duo_scheduled_automations_availability", "foundational_agents_statuses",
-		"ldap_access", "ldap_cn", "lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
-		"resource_access_token_notify_inherited", "show_diff_preview_in_email", "tool_approval_for_session_availability")
-	add("PUT /groups/:id", categoryUpstream, reasonGroupUpdate,
-		"ai_governance_dap_dashboard_enabled", "ai_governance_external_agents_dashboard_enabled",
-		"ai_governance_mcp_auditing_enabled", "ai_settings_attributes[auto_model_routing_enabled]",
-		"ai_settings_attributes[external_agent_audit_event_content_enabled]",
-		"amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
-		"create_code_review_flow_consent", "duo_code_review_default_level", "duo_code_review_level_allowed",
-		"duo_code_suggestions_availability",
-		"duo_core_features_enabled", "duo_custom_agents_availability", "duo_custom_flows_availability",
-		"duo_external_agents_availability", "duo_foundational_flows_availability", "duo_namespace_access_rules",
-		"duo_scheduled_automations_availability", "duo_template_project_id",
-		"enabled_foundational_flows", "foundational_agents_statuses", "ldap_access", "ldap_cn",
-		"lock_ai_governance_dap_dashboard_enabled", "lock_ai_governance_external_agents_dashboard_enabled",
-		"lock_ai_governance_mcp_auditing_enabled", "lock_resource_access_token_notify_inherited", "model_prompt_cache_enabled",
-		"resource_access_token_notify_inherited",
-		"show_diff_preview_in_email", "tool_approval_for_session_availability")
-	for _, route := range []string{"POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
-		add(route, categoryUpstream, reasonGroupHook,
-			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")
+	for _, route := range []string{"POST /groups", "PUT /groups/:id"} {
+		add(route, categoryUpstream, reasonGroupAISettings,
+			"ai_settings_attributes[auto_model_routing_enabled]", "ai_settings_attributes[external_agent_audit_event_content_enabled]")
 	}
-	add("GET /groups/:id/projects", categoryUpstream, reasonGroupProjects, "custom_attributes", "include_ancestor_groups")
-	add("GET /groups/:id/projects/shared", categoryUpstream, reasonGroupSharedProjects, "custom_attributes")
+	sharedSettings := []string{
+		"duo_auto_mode_availability", "duo_code_suggestions_availability", "duo_custom_agents_availability",
+		"duo_custom_flows_availability", "duo_external_agents_availability", "duo_foundational_flows_availability",
+		"duo_scheduled_automations_availability", "lock_resource_access_token_notify_inherited",
+		"resource_access_token_notify_inherited", "tool_approval_for_session_availability",
+	}
+	declared = append(declared, awaiting("POST /groups", reasonGroupCreate, append([]string{"ldap_access", "ldap_cn"}, sharedSettings...)...)...)
+	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateAgents, "foundational_agents_statuses")
+	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateAmazonQ, "amazon_q_auto_review_enabled")
+	add("POST /groups", categoryDeclaredNotApplied, reasonGroupCreateBeforeSettings, "model_prompt_cache_enabled", "show_diff_preview_in_email")
+	declared = append(declared, awaiting("PUT /groups/:id", reasonGroupUpdate, append([]string{
+		"ai_governance_dap_dashboard_enabled", "ai_governance_external_agents_dashboard_enabled",
+		"ai_governance_mcp_auditing_enabled", "amazon_q_auto_review_enabled", "auto_duo_code_review_enabled",
+		"create_code_review_flow_consent", "duo_code_review_decisions_enabled", "duo_code_review_default_level",
+		"duo_code_review_level_allowed", "duo_core_features_enabled", "duo_namespace_access_rules", "duo_template_project_id",
+		"enabled_foundational_flows", "foundational_agents_statuses",
+		"lock_ai_governance_dap_dashboard_enabled", "lock_ai_governance_external_agents_dashboard_enabled",
+		"lock_ai_governance_mcp_auditing_enabled", "model_prompt_cache_enabled", "show_diff_preview_in_email",
+	}, sharedSettings...)...)...)
+	add("PUT /groups/:id", categoryDeclaredNotApplied, reasonGroupRuleNames,
+		"duo_namespace_access_rules[through_namespace][full_path]", "duo_namespace_access_rules[through_namespace][name]")
+	add("PUT /groups/:id", categoryDeclaredNotApplied, reasonGroupUpdateLDAP, "ldap_access", "ldap_cn")
+	for _, route := range []string{"POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
+		declared = append(declared, awaiting(route, reasonGroupHook,
+			"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries")...)
+	}
+	declared = append(declared, awaiting("GET /groups/:id/projects", reasonGroupProjects, "custom_attributes", "include_ancestor_groups")...)
+	declared = append(declared, awaiting("GET /groups/:id/projects/shared", reasonGroupSharedProjects, "custom_attributes")...)
 	for _, route := range []string{"GET /groups/:id", "GET /groups/:id/groups/shared", "GET /groups/:id/invited_groups"} {
 		add(route, categoryDeclaredNotApplied, reasonCustomAttributesUnread, "custom_attributes")
 	}
+	declared = append(declared, awaiting("GET /groups/:id/members", reasonMemberFilters, "skip_users", "with_saml_identity")...)
+	declared = append(declared, awaiting("GET /groups/:id/members/all", reasonMemberState, "state")...)
+	add("GET /projects/:id/members", categoryUpstream, reasonMemberFilters, "skip_users", "with_saml_identity")
+	add("GET /projects/:id/members/all", categoryUpstream, reasonMemberState, "state")
 	for _, scope := range []string{"groups", "projects"} {
-		add("GET /"+scope+"/:id/members", categoryUpstream, reasonMemberFilters, "skip_users", "with_saml_identity")
-		add("GET /"+scope+"/:id/members/all", categoryUpstream, reasonMemberState, "state")
 		add("POST /"+scope+"/:id/members", categoryUpstream, reasonInviteSource, "invite_source")
 	}
 	add("DELETE /projects/:id/members/:user_id", categoryUpstream, reasonProjectMemberDelete, "skip_subresources", "unassign_issuables")
