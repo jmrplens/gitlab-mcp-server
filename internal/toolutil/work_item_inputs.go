@@ -23,7 +23,7 @@ import (
 // and answers the write as a success, so each description says so.
 type WorkItemContentInputs struct {
 	CustomFields []WorkItemCustomFieldValue `json:"custom_fields,omitempty" tier:"premium" jsonschema:"Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.10 or later"`
-	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.5 or later"`
+	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.5 or later, and 17.6 on a creation"`
 }
 
 // WorkItemCustomFieldValue is the value of one custom field. An empty one,
