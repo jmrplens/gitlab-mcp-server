@@ -204,6 +204,10 @@ func options(name, tool string) toolutil.ActionSpecOptions {
 			toolutil.SchemaPropertyOverride(fieldProjectID, map[string]any{"examples": []any{numericProjectExample}}),
 		}
 	}
+	switch name {
+	case nameConanRecipe, nameConanPackage, nameInstanceConanRecipe, nameInstanceConanPackage, nameConanV2Recipe, nameConanV2Package:
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("file_name", conanFileNames...)}
+	}
 	return opts
 }
 

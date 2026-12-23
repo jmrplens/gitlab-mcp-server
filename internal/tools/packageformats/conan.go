@@ -34,6 +34,15 @@ const (
 	fieldConanRecipeRevision = "recipe_revision"
 )
 
+// conanFileNames are the files every Conan download route takes, a recipe's
+// and a package's alike (CONAN_RECIPE_FILES and CONAN_PACKAGE_FILES in
+// lib/gitlab/regex/packages.rb at GitLab 19.7.0-ee). The schema offers all of
+// them on both kinds of route, as GitLab does: the upload routes take the
+// same list, so a file of the other kind can be there to download.
+var conanFileNames = []string{
+	"conanfile.py", "conanmanifest.txt", "conan_sources.tgz", "conan_export.tgz", "conaninfo.txt", "conan_package.tgz",
+}
+
 // hintConanNotFound is the 404 hint of a Conan download.
 const hintConanNotFound = "verify the recipe reference (name, version, user and channel, _ for a recipe published without a user or channel) and the file name; the v1 remotes take revision 0, and GitLab answers 404 for a recipe or a file it does not hold"
 
@@ -50,7 +59,7 @@ type ConanRecipeFileInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	ConanReference
 	RecipeRevision string `json:"recipe_revision,omitempty" jsonschema:"The recipe revision. The v1 remote serves revision 0 alone, its default"`
-	FileName       string `json:"file_name"                 jsonschema:"The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz,required"`
+	FileName       string `json:"file_name"                 jsonschema:"The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe,required"`
 }
 
 // ConanPackageFileInput names one package file of a project's v1 remote.
@@ -60,7 +69,7 @@ type ConanPackageFileInput struct {
 	RecipeRevision        string `json:"recipe_revision,omitempty"  jsonschema:"The recipe revision. The v1 remote serves revision 0 alone, its default"`
 	ConanPackageReference string `json:"conan_package_reference"    jsonschema:"The package reference, the hash Conan computes from the package's settings and options,required"`
 	PackageRevision       string `json:"package_revision,omitempty" jsonschema:"The package revision. The v1 remote serves revision 0 alone, its default"`
-	FileName              string `json:"file_name"                  jsonschema:"The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz,required"`
+	FileName              string `json:"file_name"                  jsonschema:"The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package,required"`
 }
 
 // InstanceConanRecipeFileInput names one recipe file of the instance's v1
@@ -68,7 +77,7 @@ type ConanPackageFileInput struct {
 type InstanceConanRecipeFileInput struct {
 	ConanReference
 	RecipeRevision string `json:"recipe_revision,omitempty" jsonschema:"The recipe revision. The v1 remote serves revision 0 alone, its default"`
-	FileName       string `json:"file_name"                 jsonschema:"The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz,required"`
+	FileName       string `json:"file_name"                 jsonschema:"The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe,required"`
 }
 
 // InstanceConanPackageFileInput names one package file of the instance's v1
@@ -78,7 +87,7 @@ type InstanceConanPackageFileInput struct {
 	RecipeRevision        string `json:"recipe_revision,omitempty"  jsonschema:"The recipe revision. The v1 remote serves revision 0 alone, its default"`
 	ConanPackageReference string `json:"conan_package_reference"    jsonschema:"The package reference, the hash Conan computes from the package's settings and options,required"`
 	PackageRevision       string `json:"package_revision,omitempty" jsonschema:"The package revision. The v1 remote serves revision 0 alone, its default"`
-	FileName              string `json:"file_name"                  jsonschema:"The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz,required"`
+	FileName              string `json:"file_name"                  jsonschema:"The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package,required"`
 }
 
 // ConanV2RecipeFileInput names one recipe file of a recipe revision of a
@@ -87,7 +96,7 @@ type ConanV2RecipeFileInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	ConanReference
 	RecipeRevision string `json:"recipe_revision" jsonschema:"The recipe revision, the hash conan list prints for it,required"`
-	FileName       string `json:"file_name"       jsonschema:"The recipe file, such as conanfile.py, conanmanifest.txt or conan_export.tgz,required"`
+	FileName       string `json:"file_name"       jsonschema:"The recipe file. conaninfo.txt and conan_package.tgz belong to a package rather than to a recipe,required"`
 }
 
 // ConanV2PackageFileInput names one package file of a package revision of a
@@ -98,7 +107,7 @@ type ConanV2PackageFileInput struct {
 	RecipeRevision        string `json:"recipe_revision"         jsonschema:"The recipe revision, the hash conan list prints for it,required"`
 	ConanPackageReference string `json:"conan_package_reference" jsonschema:"The package reference, the hash Conan computes from the package's settings and options,required"`
 	PackageRevision       string `json:"package_revision"        jsonschema:"The package revision, the hash conan list prints for it,required"`
-	FileName              string `json:"file_name"               jsonschema:"The package file, such as conaninfo.txt, conanmanifest.txt or conan_package.tgz,required"`
+	FileName              string `json:"file_name"               jsonschema:"The package file. conanfile.py, conan_sources.tgz and conan_export.tgz belong to a recipe rather than to a package,required"`
 }
 
 // ConanPingProjectInput names the project whose remote is checked.

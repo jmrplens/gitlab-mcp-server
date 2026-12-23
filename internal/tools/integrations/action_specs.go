@@ -29,9 +29,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		integrationReadSpec("integration_list", toolutil.RouteAction(client, List), "gitlab_list_integrations",
 			"List all integrations (services) configured for a project, including their active status.\n\nReturns: JSON array of integration items with id, title, slug, and active flag.\n\nSee also: gitlab_get_integration, gitlab_set_jira_integration, gitlab_delete_integration."),
 		integrationReadSpec("integration_get", toolutil.RouteAction(client, Get), "gitlab_get_integration",
-			"Get details of a specific project integration by slug (e.g. jira, slack, discord, mattermost, microsoft-teams, telegram, datadog, jenkins, emails-on-push, pipelines-email, external-wiki, custom-issue-tracker, drone-ci, github, harbor, matrix, packagist, redmine, youtrack, slack-slash-commands, mattermost-slash-commands).\n\nReturns: JSON with integration details.\n\nSee also: gitlab_list_integrations, gitlab_delete_integration."),
+			"Get details of a specific project integration by slug.\n\nReturns: JSON with integration details.\n\nSee also: gitlab_list_integrations, gitlab_delete_integration."),
 		integrationDeleteSpec("integration_delete", toolutil.DestructiveAction(client, deleteOutput), "gitlab_delete_integration",
-			"Delete (disable) a project integration by slug. Supports the same slugs as get, plus 'slack-application' for disabling the GitLab for Slack app.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_integrations, gitlab_get_integration."),
+			"Delete (disable) a project integration by slug. gitlab-slack-application is the GitLab for Slack app.\n\nReturns: confirmation message.\n\nSee also: gitlab_list_integrations, gitlab_get_integration."),
 		integrationCreateSpec("integration_set_jira", toolutil.RouteAction(client, SetJira), "gitlab_set_jira_integration",
 			"Configure the Jira integration for a project. Sets up the connection to a Jira instance with URL, credentials, and event triggers. Requires confirmation.\n\nReturns: JSON with the configured Jira integration details.\n\nSee also: gitlab_list_integrations, gitlab_get_integration."),
 		integrationCreateSpec("integration_set", toolutil.RouteAction(client, SetIntegration), "gitlab_set_integration",
@@ -263,6 +263,12 @@ func applyIntegrationMeta(opts toolutil.ActionSpecOptions, individualTool string
 	opts.Usage = meta.usage
 	opts.Aliases = append([]string{individualTool}, meta.aliases...)
 	opts.RelatedActions = append([]string(nil), meta.related...)
+	switch individualTool {
+	case "gitlab_get_integration", "gitlab_delete_integration":
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", projectIntegrationSlugs...)}
+	case "gitlab_get_group_integration", "gitlab_delete_group_integration":
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", groupIntegrationSlugs...)}
+	}
 	return opts
 }
 

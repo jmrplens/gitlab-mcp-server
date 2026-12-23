@@ -130,8 +130,8 @@ type UpdateProtectionRuleInput struct {
 	ProjectID                   toolutil.StringOrInt          `json:"project_id" jsonschema:"Project ID or path,required"`
 	RuleID                      int64                         `json:"rule_id" jsonschema:"Protection rule ID,required"`
 	RepositoryPathPattern       string                        `json:"repository_path_pattern,omitempty" jsonschema:"Repository path pattern: the project's full path in lower case, then the path of the images to protect, where * matches any characters. GitLab refuses a pattern that does not start with the project's full path"`
-	MinimumAccessLevelForPush   *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched"`
-	MinimumAccessLevelForDelete *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched"`
+	MinimumAccessLevelForPush   *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push. Pass an empty string to remove it, which GitLab accepts while the delete level stays set. Omit the field to leave it untouched"`
+	MinimumAccessLevelForDelete *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete. Pass an empty string to remove it, which GitLab accepts while the push level stays set. Omit the field to leave it untouched"`
 }
 
 // UpdateProtectionRule updates a container registry protection rule.

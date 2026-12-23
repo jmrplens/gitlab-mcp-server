@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -22,13 +23,22 @@ type ListInput struct {
 
 // GetInput is not needed — GitLab API has no get-single-rule endpoint.
 
+// What the create and the update take (the enums of
+// app/models/packages/protection/rule.rb at GitLab 19.7.0-ee). maintainer is
+// no delete level: it is what a rule without one already asks for.
+var (
+	protectedPackageTypes = []string{"cargo", "conan", "generic", "helm", "maven", "npm", "nuget", "pypi", "rubygems", "terraform_module"}
+	pushLevels            = []string{"maintainer", "owner", "admin"}
+	deleteLevels          = []string{"owner", "admin"}
+)
+
 // CreateInput holds parameters for creating a package protection rule.
 type CreateInput struct {
 	ProjectID                   toolutil.StringOrInt         `json:"project_id"                              jsonschema:"Project ID or URL-encoded path,required"`
 	PackageNamePattern          string                       `json:"package_name_pattern"                    jsonschema:"Package name pattern with optional wildcards (e.g. @my-scope/my-pkg*),required"`
-	PackageType                 string                       `json:"package_type"                            jsonschema:"Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list,required"`
-	MinimumAccessLevelForPush   gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push (maintainer, owner, admin)"`
-	MinimumAccessLevelForDelete gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete (maintainer, owner, admin)"`
+	PackageType                 string                       `json:"package_type"                            jsonschema:"Package type protected by the rule,required"`
+	MinimumAccessLevelForPush   gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push. Without one a Developer can push. Send at least one of the two levels"`
+	MinimumAccessLevelForDelete gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete. Without one a Maintainer can delete. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default"`
 }
 
 // UpdateInput holds parameters for updating a package protection rule.
@@ -36,13 +46,13 @@ type UpdateInput struct {
 	ProjectID          toolutil.StringOrInt `json:"project_id"                              jsonschema:"Project ID or URL-encoded path,required"`
 	RuleID             int64                `json:"rule_id"                                 jsonschema:"Package protection rule ID,required"`
 	PackageNamePattern string               `json:"package_name_pattern,omitempty"          jsonschema:"Package name pattern with optional wildcards"`
-	PackageType        string               `json:"package_type,omitempty"                  jsonschema:"Package type protected by the rule, spelled as GitLab names the registry format, for example npm. GitLab documents no closed list"`
+	PackageType        string               `json:"package_type,omitempty"                  jsonschema:"Package type protected by the rule"`
 	// The two levels are pointers so an empty one, the caller removing the
 	// minimum, is told from one left out: the update route documents null
 	// among their values, and GitLab stores a rule without either minimum
 	// (issue 1306).
-	MinimumAccessLevelForPush   *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched"`
-	MinimumAccessLevelForDelete *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete (maintainer, owner, admin). Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched"`
+	MinimumAccessLevelForPush   *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_push,omitempty" jsonschema:"Minimum access level for push. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched"`
+	MinimumAccessLevelForDelete *gl.ProtectionRuleAccessLevel `json:"minimum_access_level_for_delete,omitempty" jsonschema:"Minimum access level for delete. Pass an empty string to remove the minimum, which GitLab stores as null. Omit the field to leave it untouched. GitLab drops it while the project's packages_protected_packages_delete feature flag is off, the default"`
 }
 
 // DeleteInput holds parameters for deleting a package protection rule.
@@ -129,7 +139,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, in CreateInput) (O
 	rule, _, err := client.GL().ProtectedPackages.CreatePackageProtectionRules(string(in.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("packageProtectionRuleCreate", err, http.StatusBadRequest,
-			"package_name_pattern must be a glob (e.g. com.example.*); package_type must be one of {npm, maven, conan, nuget, pypi, generic, golang, debian, rubygems, helm, terraform_module}; minimum_access_level_for_push and minimum_access_level_for_delete must be one of {maintainer, owner, admin}")
+			"package_name_pattern must be a glob (e.g. com.example.*); package_type must be one of {"+strings.Join(protectedPackageTypes, ", ")+"}; minimum_access_level_for_push must be one of {"+strings.Join(pushLevels, ", ")+"} and minimum_access_level_for_delete one of {"+strings.Join(deleteLevels, ", ")+"}, with at least one of the two sent")
 	}
 	return toOutput(rule), nil
 }

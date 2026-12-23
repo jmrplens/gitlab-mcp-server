@@ -143,8 +143,9 @@ const repositoryPathPatternForm = `^[a-z0-9]+(([._/]|__|-*)[a-z0-9*])*$`
 // lib/api/project_container_registry_protection_rules.rb and its tag rule
 // sibling list as values. A repository rule's create also names at least
 // one of its two levels, GitLab's at_least_one_of, which the example left
-// out. An update's levels also take an empty string, which removes one, and
-// keep no enum.
+// out. An update's levels also take an empty string, which removes one, so
+// their enum is one the handler holds a call to rather than one a client is
+// served.
 func registryInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOverride {
 	switch individualTool {
 	case toolRegistryProtCreate:
@@ -155,11 +156,20 @@ func registryInputSchemaOverrides(individualTool string) []toolutil.InputSchemaO
 			toolutil.SchemaAnyOfRequired("minimum_access_level_for_push", "minimum_access_level_for_delete"),
 		}
 	case toolRegistryProtUpdate:
-		return []toolutil.InputSchemaOverride{toolutil.SchemaPatternOverride("repository_path_pattern", repositoryPathPatternForm)}
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaPatternOverride("repository_path_pattern", repositoryPathPatternForm),
+			toolutil.SchemaEnumOverride("minimum_access_level_for_push", "maintainer", "owner", "admin", ""),
+			toolutil.SchemaEnumOverride("minimum_access_level_for_delete", "maintainer", "owner", "admin", ""),
+		}
 	case toolRegistryTagProtCreate:
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("minimum_access_level_for_push", "maintainer", "owner", "admin"),
 			toolutil.SchemaEnumOverride("minimum_access_level_for_delete", "maintainer", "owner", "admin"),
+		}
+	case toolRegistryTagProtUpdate:
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("minimum_access_level_for_push", "maintainer", "owner", "admin", ""),
+			toolutil.SchemaEnumOverride("minimum_access_level_for_delete", "maintainer", "owner", "admin", ""),
 		}
 	}
 	return nil

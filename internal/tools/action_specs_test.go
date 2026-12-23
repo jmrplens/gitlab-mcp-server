@@ -1500,7 +1500,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"mr_review.suggestion_apply.commit_message":                clearNotStored("describes the commit the apply makes, not a value stored on the suggestion: an empty one leaves GitLab its default message"),
 	"mr_review.suggestion_batch_apply.commit_message":          clearNotStored("describes the commit the apply makes, not a value stored on the suggestions: an empty one leaves GitLab its default message"),
 	"package.protection_rule_update.package_name_pattern":      clearRequired("a package protection rule matches a package name pattern (app/models/packages/protection/rule.rb validates its presence)"),
-	"package.protection_rule_update.package_type":              clearRequired("a package protection rule protects one package type (app/models/packages/protection/rule.rb validates its presence)"),
 	"package.registry_rule_update.repository_path_pattern":     clearRequired("a protection rule matches a repository path pattern"),
 	"package.registry_tag_rule_update.tag_name_pattern":        clearRequired("a tag protection rule matches a tag name pattern"),
 	"pipeline.schedule_update.cron":                            clearRequired("a schedule has a cron expression"),

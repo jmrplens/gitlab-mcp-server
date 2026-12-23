@@ -6,6 +6,7 @@ package protectedpackages
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -57,8 +58,28 @@ func protectedPackageOptions(individualTool string) toolutil.ActionSpecOptions {
 		OwnerPackage:   "protectedpackages",
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
 	}
+	options.InputSchemaOverrides = protectedPackageInputOverrides(individualTool)
 	applyProtectedPackageDiscovery(&options, individualTool)
 	return options
+}
+
+// protectedPackageInputOverrides states the values GitLab takes for a rule's
+// package type and its two levels. An update's levels also take an empty
+// string, which the handler sends as the null that removes the minimum.
+func protectedPackageInputOverrides(individualTool string) []toolutil.InputSchemaOverride {
+	push, remove := pushLevels, deleteLevels
+	switch individualTool {
+	case "gitlab_create_package_protection_rule":
+	case "gitlab_update_package_protection_rule":
+		push, remove = append(slices.Clone(push), ""), append(slices.Clone(remove), "")
+	default:
+		return nil
+	}
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("package_type", protectedPackageTypes...),
+		toolutil.SchemaEnumOverride("minimum_access_level_for_push", push...),
+		toolutil.SchemaEnumOverride("minimum_access_level_for_delete", remove...),
+	}
 }
 
 // applyProtectedPackageDiscovery layers per-tool discovery metadata

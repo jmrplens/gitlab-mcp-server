@@ -16,6 +16,41 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_ClosedInputs_PublishTheirValues holds the create and the
+// update to the package types and the levels GitLab takes: maintainer for a
+// push and not for a delete, and the empty string an update removes a minimum
+// with, which no create takes.
+func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	types := []string{"cargo", "conan", "generic", "helm", "maven", "npm", "nuget", "pypi", "rubygems", "terraform_module"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"protection_rule_create.package_type":                    types,
+		"protection_rule_create.minimum_access_level_for_push":   {"maintainer", "owner", "admin"},
+		"protection_rule_create.minimum_access_level_for_delete": {"owner", "admin"},
+		"protection_rule_update.package_type":                    types,
+		"protection_rule_update.minimum_access_level_for_push":   {"maintainer", "owner", "admin", ""},
+		"protection_rule_update.minimum_access_level_for_delete": {"owner", "admin", ""},
+	})
+}
+
+// TestActionSpecs_UpdateDeleteLevelMaintainer_IsRefusedBeforeAnyRequest
+// verifies the level the description used to offer for a delete, which GitLab
+// answers with a 400, is refused by the action on every surface with the
+// values it takes. An update's levels hold the empty string, so their enum is
+// one no client is served and the handler is what holds a call to it.
+func TestActionSpecs_UpdateDeleteLevelMaintainer_IsRefusedBeforeAnyRequest(t *testing.T) {
+	byTool := protectedPackageSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	_, err := byTool["gitlab_update_package_protection_rule"].Route.Handler(t.Context(), map[string]any{
+		"project_id": testProjectID, "rule_id": 1, "minimum_access_level_for_delete": "maintainer",
+	})
+	if err == nil || !strings.Contains(err.Error(), "minimum_access_level_for_delete") || !strings.Contains(err.Error(), `"owner", "admin"`) {
+		t.Errorf("Handler() error = %v, want a refusal naming the parameter and its values", err)
+	}
+}
+
 // TestActionSpecs_CallAllRoutes exercises every package protection rule tool through its canonical route.
 func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	byTool := protectedPackageSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, protectedPackagesActionHandler())))

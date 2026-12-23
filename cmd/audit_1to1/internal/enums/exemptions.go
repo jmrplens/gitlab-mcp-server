@@ -74,6 +74,7 @@ const (
 	tokenStateAll         = "lib/api/helpers/personal_access_tokens_helpers.rb:12 declares state with values all, active and inactive for every token list at v19.6.1-ee; client-go's AccessTokenState has no constant for all" //nolint:gosec // a source citation, not a credential
 	dependencyManagerList = "ee/lib/api/dependencies.rb:38 declares package_manager with values: ::Sbom::DependenciesFinder::FILTER_PACKAGE_MANAGERS_VALUES at v19.6.1-ee, which hold it; client-go's DependencyPackageManagerValue has no constant for it"
 	pipelineSourceKeys    = "lib/api/ci/user_pipelines.rb:31 declares source with values: ::Ci::Pipeline.sources.keys at v19.6.1-ee, which hold it; client-go's PipelineSource has no constant for it"
+	registryLevelRemoved  = "lib/api/project_container_registry_protection_rules.rb and its tag rule sibling declare the update's levels with values: <levels> << \"\" at v19.7.0-ee, the empty string unsetting the level; client-go's ProtectionRuleAccessLevel has no constant for it"
 	todoActionRouteValue  = "lib/api/todos.rb:54 declares action with values: Todo.action_names at v19.6.1-ee, which hold it; client-go's TodoAction has no constant for it"
 	reviewerStrategyDAP   = "doc/api/projects.md documents reviewer_assignment_strategy as disabled or code_owners on input; dap_powered can only be read back from projects configured before GitLab 19.4"
 )
@@ -241,18 +242,22 @@ func buildAcceptedEnumGaps() map[string]string {
 		"todos.ListInput.action=review_changes_requested":      todoActionRouteValue,
 
 		// --- Values the route declares and client-go has no constant for (extras) ---
-		"accesstokens.GroupListInput.state=all":                                tokenStateAll,
-		"dependencies.ListInput.package_manager=apk":                           dependencyManagerList,
-		"dependencies.ListInput.package_manager=bun":                           dependencyManagerList,
-		"dependencies.ListInput.package_manager=cargo":                         dependencyManagerList,
-		"dependencies.ListInput.package_manager=conda":                         dependencyManagerList,
-		"dependencies.ListInput.package_manager=poetry":                        dependencyManagerList,
-		"dependencies.ListInput.package_manager=pub":                           dependencyManagerList,
-		"pipelines.ListMineInput.source=container_registry_push":               pipelineSourceKeys,
-		"pipelines.ListMineInput.source=dependency_management_security_update": pipelineSourceKeys,
-		"pipelines.ListMineInput.source=duo_workflow":                          pipelineSourceKeys,
-		"pipelines.ListMineInput.source=pipeline_execution_policy_schedule":    pipelineSourceKeys,
-		"pipelines.ListMineInput.source=unknown":                               pipelineSourceKeys,
+		"accesstokens.GroupListInput.state=all":                                           tokenStateAll,
+		"containerregistry.UpdateProtectionRuleInput.minimum_access_level_for_delete=":    registryLevelRemoved,
+		"containerregistry.UpdateProtectionRuleInput.minimum_access_level_for_push=":      registryLevelRemoved,
+		"containerregistry.UpdateTagProtectionRuleInput.minimum_access_level_for_delete=": registryLevelRemoved,
+		"containerregistry.UpdateTagProtectionRuleInput.minimum_access_level_for_push=":   registryLevelRemoved,
+		"dependencies.ListInput.package_manager=apk":                                      dependencyManagerList,
+		"dependencies.ListInput.package_manager=bun":                                      dependencyManagerList,
+		"dependencies.ListInput.package_manager=cargo":                                    dependencyManagerList,
+		"dependencies.ListInput.package_manager=conda":                                    dependencyManagerList,
+		"dependencies.ListInput.package_manager=poetry":                                   dependencyManagerList,
+		"dependencies.ListInput.package_manager=pub":                                      dependencyManagerList,
+		"pipelines.ListMineInput.source=container_registry_push":                          pipelineSourceKeys,
+		"pipelines.ListMineInput.source=dependency_management_security_update":            pipelineSourceKeys,
+		"pipelines.ListMineInput.source=duo_workflow":                                     pipelineSourceKeys,
+		"pipelines.ListMineInput.source=pipeline_execution_policy_schedule":               pipelineSourceKeys,
+		"pipelines.ListMineInput.source=unknown":                                          pipelineSourceKeys,
 
 		// --- Event filter values the model holds and the page omits (extras) ---
 		"events.ListContributionEventsInput.action=transferred": eventFilterAccepted,
