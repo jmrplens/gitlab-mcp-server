@@ -90,6 +90,7 @@ func TestEditJSONBody_SetsAndDropsKeys(t *testing.T) {
 		{"replace a value", `{"levels":[30]}`, BodyEdit{Set: map[string]any{"levels": []int{}}}, `{"levels":[]}`},
 		{"a large number is kept as written", `{"id":12345678901234567890}`, BodyEdit{Drop: []string{"x"}}, `{"id":12345678901234567890}`},
 		{"an empty body becomes an object", ``, BodyEdit{Set: map[string]any{"a": nil}}, `{"a":null}`},
+		{"the null of nil options becomes an object", `null`, BodyEdit{Set: map[string]any{"a": nil}}, `{"a":null}`},
 		{"set and drop together", `{"a":1,"b":2}`, BodyEdit{Set: map[string]any{"c": "x"}, Drop: []string{"a"}}, `{"b":2,"c":"x"}`},
 	}
 	for _, tt := range tests {

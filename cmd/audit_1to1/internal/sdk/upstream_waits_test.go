@@ -142,6 +142,10 @@ func NullWhenZero[T comparable](value *T, key string, edit *BodyEdit) *T {
 
 func EditJSONBody(edit BodyEdit) gl.RequestOptionFunc { return nil }
 
+type UnmodeledParams map[string]any
+
+func SendUnmodeledParams(params UnmodeledParams) gl.RequestOptionFunc { return nil }
+
 func PresetEdit() BodyEdit { return BodyEdit{Set: map[string]any{"name": nil}} }
 
 func TimestampParam(name string) gl.RequestOptionFunc { return nil }

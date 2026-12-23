@@ -67,6 +67,7 @@ const (
 	toolutilPathSuffix    = "/internal/toolutil"
 	toolutilSitePrefix    = "toolutil."
 	editJSONBodyName      = "EditJSONBody"
+	sendUnmodeledName     = "SendUnmodeledParams"
 	nullWhenZeroName      = "NullWhenZero"
 	bodyEditName          = "BodyEdit"
 	bodyEditSetName       = "Set"
@@ -728,11 +729,13 @@ func spellOptions(info *types.Info, expr ast.Expr) string {
 
 // toolutilWorkarounds names every function the shared toolutil package
 // exports, and lists as a request option each one that returns a
-// RequestOptionFunc, but EditJSONBody, whose every call the walk judges on
-// its own. The package is read from the types the tool packages import, so
-// it is known by its signatures and not walked. Only what it exports is a
-// site: a tool package can call nothing else, and an unexported function is
-// reached through an exported one, which is the site an entry names.
+// RequestOptionFunc, but the two whose every call is judged on its own:
+// EditJSONBody, by this walk, and SendUnmodeledParams, by R-PARAM, which
+// holds each param it adds to a wait of its route. The package is read from
+// the types the tool packages import, so it is known by its signatures and
+// not walked. Only what it exports is a site: a tool package can call nothing
+// else, and an unexported function is reached through an exported one, which
+// is the site an entry names.
 func toolutilWorkarounds(pkgs []*packages.Package, clientGo *types.Package) (found []workaround, sites map[string]bool) {
 	sites = map[string]bool{}
 	toolutil := importedPackage(pkgs, toolutilPathSuffix)
@@ -746,7 +749,7 @@ func toolutilWorkarounds(pkgs []*packages.Package, clientGo *types.Package) (fou
 			continue
 		}
 		sites[toolutilSitePrefix+name] = true
-		if name != editJSONBodyName && returnsType(fn.Signature(), optionFunc) {
+		if name != editJSONBodyName && name != sendUnmodeledName && returnsType(fn.Signature(), optionFunc) {
 			found = append(found, workaround{Form: formRequestOption, Site: toolutilSitePrefix + name})
 		}
 	}
