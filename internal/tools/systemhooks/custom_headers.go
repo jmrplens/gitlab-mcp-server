@@ -43,8 +43,8 @@ const (
 // value.
 type SetCustomHeaderInput struct {
 	ID    int64  `json:"id"    jsonschema:"System hook ID,required"`
-	Key   string `json:"key"   jsonschema:"Name of the HTTP header, such as Authorization or X-Api-Key,required"`
-	Value string `json:"value" jsonschema:"Value of the header, which GitLab stores and never returns,required" secret:"true"`
+	Key   string `json:"key"   jsonschema:"Name of the HTTP header, such as Authorization or X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters,required"`
+	Value string `json:"value" jsonschema:"Value of the header, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads

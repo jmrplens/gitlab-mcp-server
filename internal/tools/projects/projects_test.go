@@ -7000,7 +7000,9 @@ func TestSetWebhookURLVariable_APIError(t *testing.T) {
 
 // TestSetWebhookURLVariable_IllegalKey422_HintsKeyFormat verifies that a
 // GitLab 19 422 "Illegal key or value" response is wrapped with a hint about
-// the accepted key characters and the non-empty value requirement.
+// the key and the value GitLab accepts, which is the schema every kind of hook
+// is held to (app/validators/json_schemas/web_hooks_url_variables.json): a key
+// may hold digits after its letters, and cannot start with one.
 func TestSetWebhookURLVariable_IllegalKey422_HintsKeyFormat(t *testing.T) {
 	// The request under test is the write, so the server runs with
 	// confirmation switched off: what the guard asks, and when, is held by
@@ -7010,12 +7012,12 @@ func TestSetWebhookURLVariable_IllegalKey422_HintsKeyFormat(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusUnprocessableEntity, `{"error":"Illegal key or value"}`)
 	}))
 	err := SetWebhookURLVariable(context.Background(), client, SetWebhookURLVariableInput{
-		ProjectID: "42", HookID: 1, Key: "var1", Value: testValueVar,
+		ProjectID: "42", HookID: 1, Key: "1var", Value: testValueVar,
 	})
 	if err == nil {
 		t.Fatal(errExpectedAPI)
 	}
-	if !strings.Contains(err.Error(), "letters and underscores") {
+	if !strings.Contains(err.Error(), "a key starts with a letter and holds letters, digits after them") {
 		t.Errorf("error = %q, want key-format hint", err.Error())
 	}
 }

@@ -167,6 +167,36 @@ func TestEditInput_FieldDescriptions_SayWhatGitLabClearsOrRefuses(t *testing.T) 
 	}
 }
 
+// TestHookEntries_FieldDescriptions_StateTheFormGitLabHoldsThemTo holds the
+// descriptions of a custom header and of a URL variable, on every input that
+// takes one, to the form GitLab's schemas ask for
+// (app/validators/json_schemas/web_hooks_custom_headers.json and
+// web_hooks_url_variables.json): both names have the same one, and a header's
+// value is refused with a space at either end.
+func TestHookEntries_FieldDescriptions_StateTheFormGitLabHoldsThemTo(t *testing.T) {
+	const name = "Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen"
+	for _, tc := range []struct {
+		input reflect.Type
+		value string
+	}{
+		{input: reflect.TypeFor[HookCustomHeaderInput](), value: "no space at either end"},
+		{input: reflect.TypeFor[SetCustomHeaderInput](), value: "no space at either end"},
+		{input: reflect.TypeFor[HookURLVariableInput](), value: "2048 characters"},
+		{input: reflect.TypeFor[SetURLVariableInput](), value: "2048 characters"},
+	} {
+		t.Run(tc.input.Name(), func(t *testing.T) {
+			for field, want := range map[string]string{"Key": name, "Value": tc.value} {
+				t.Run(field, func(t *testing.T) {
+					declared, _ := tc.input.FieldByName(field)
+					if description := declared.Tag.Get("jsonschema"); !strings.Contains(description, want) {
+						t.Errorf("description = %q, want it to say %q", description, want)
+					}
+				})
+			}
+		})
+	}
+}
+
 // TestEdit_CustomHeadersWithAURL_AreRefusedBeforeAnyRequest verifies that an
 // edit does not send custom headers beside a URL: GitLab clears every custom
 // header of a hook whose address changes, the ones of the same request

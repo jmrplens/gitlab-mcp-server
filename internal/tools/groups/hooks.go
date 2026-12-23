@@ -663,8 +663,8 @@ func DeleteHookCustomHeader(ctx context.Context, client *gitlabclient.Client, in
 type SetHookURLVariableInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	HookID  int64                `json:"hook_id"  jsonschema:"Webhook ID,required"`
-	Key     string               `json:"key"      jsonschema:"URL variable key name. Letters and underscores only. GitLab rejects keys containing digits,required"`
-	Value   string               `json:"value"    jsonschema:"URL variable value (write-only). Must be non-empty,required" secret:"true"`
+	Key     string               `json:"key"      jsonschema:"URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen,required"`
+	Value   string               `json:"value"    jsonschema:"URL variable value (write-only), 1 to 2048 characters,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -700,7 +700,7 @@ func SetHookURLVariable(ctx context.Context, client *gitlabclient.Client, input 
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
 			return toolutil.WrapErrWithHint("groupSetHookURLVariable", err,
-				"URL variable keys accept only letters and underscores (digits are rejected) and the value must be non-empty")
+				"a key starts with a letter and holds letters, digits after them, and dots, underscores or hyphens between groups; a value is 1 to 2048 characters")
 		}
 		return toolutil.WrapErrWithStatusHint("groupSetHookURLVariable", err, http.StatusNotFound,
 			"webhook not found. Use group.hook_list to verify hook_id; requires Owner role")
