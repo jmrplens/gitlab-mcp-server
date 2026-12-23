@@ -2277,7 +2277,9 @@ audit-1to1-required-report:
 ## FAILS on a finding of any class no declaration answers, and on a declaration in
 ## cmd/audit_1to1/internal/params/declarations*.go that answers nothing, so every param
 ## of a reached route is sent by a recorded request or answered by a category and a
-## reason (issue 1599). It reads the committed request record, the
+## reason (issue 1599). A route an action answers over GraphQL is sent by no request, so
+## each param it declares is held to an input of that action instead, or to a declaration
+## in graphql_declarations.go. It reads the committed request record, the
 ## inventory and the live record and loads the tool packages for their raw requests; CI
 ## runs it under the FRESHNESS deferral with R-GRANT.
 audit-1to1-params:

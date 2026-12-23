@@ -110,7 +110,7 @@ func TestJudgeCovers_TheStandInTree_HoldsEachParamToAnInputOrADeclaration(t *tes
 	in.declarations = []coverDeclaration{
 		coverRow(coverRESTOnly, coverCreate, "created_at", "CreateWidgetInput.createdAt"),
 		coverRow(coverOfferedAs, coverCreate, "features[size]", "size"),
-		coverRow(coverNotOfferedYet, "POST /*/:id/widgets", "features", "CreateWidgetInput.color"),
+		coverRow(coverNotOfferedYet, "POST /*/:id/widgets", "features", "CreateWidgetInput.color").holding(1),
 		coverRow(coverNotOfferedYet, coverList, "cursor", "Query.widgets(after)"),
 		coverRow(coverNotApplied, coverList, "fields", ""),
 	}
@@ -139,7 +139,9 @@ func TestJudgeCovers_TheStandInTree_HoldsEachParamToAnInputOrADeclaration(t *tes
 // a declaration fails the gate, one per case: a category the table does not
 // define, no reason, no finding answered, an input field that does not exist
 // on the route's action or on the one it names, an argument the schema gained
-// or never could have, one it lacks, and a name nothing reads.
+// or never could have, one it lacks, a gap an input closed under another
+// name, a container that holds another number of params than the row says, and
+// a name nothing reads.
 func TestJudgeCovers_ADeclarationThatDescribesNothing_IsNamed(t *testing.T) {
 	unexplained := coverRow(coverNotApplied, coverList, "fields", "")
 	unexplained.Reason = " "
@@ -162,6 +164,23 @@ func TestJudgeCovers_ADeclarationThatDescribesNothing_IsNamed(t *testing.T) {
 		{"a field the schema lacks", coverRow(coverRESTOnly, coverList, "cursor", "Query.gadgets(page)"), `the release schema has nothing "Query.gadgets(page)" could belong to`},
 		{"an argument the field lacks", coverRow(coverRESTOnly, coverList, "cursor", "Query.widgets(page)"), ""},
 		{"an argument the schema lacks", coverRow(coverNotOfferedYet, coverList, "cursor", "Query.widgets(page)"), `the release schema has no "Query.widgets(page)"`},
+		{
+			"a gap an input closed", coverRow(coverNotOfferedYet, coverCreate, "features[size]", "CreateWidgetInput.color"),
+			`the input of widget.create has the field "size" now: declare the param offered-as it, or say in another category what the field is`,
+		},
+		{"a gap no input closed", coverRow(coverNotOfferedYet, coverCreate, "features[color]", "CreateWidgetInput.color"), ""},
+		{
+			"a container that gained a param", coverRow(coverNotApplied, coverCreate, "features", "").holding(1),
+			"written for a container of 1, and answers 2 on " + coverCreate + ": read which params came or went before changing the count",
+		},
+		{
+			"a param that became a container", coverRow(coverNotApplied, coverCreate, "features", ""),
+			"written for a container of 0, and answers 2 on " + coverCreate + ": read which params came or went before changing the count",
+		},
+		{
+			"a container that is one param", coverRow(coverNotApplied, coverList, "fields", "").holding(2),
+			"written for a container of 2, and answers 0 on " + coverList + ": read which params came or went before changing the count",
+		},
 		{"a name nothing reads", coverRow(coverNotApplied, coverList, "fields", "Query.widgets(after)"), `names "Query.widgets(after)", which nothing reads`},
 	}
 	for _, tc := range cases {
@@ -180,13 +199,57 @@ func TestJudgeCovers_ADeclarationThatDescribesNothing_IsNamed(t *testing.T) {
 	}
 }
 
+// TestClosedUnder_TheNamesAnInputCouldGiveTheParam verifies the names a gap is
+// looked for under among an input's fields: the end of the param, alone and
+// with what it sits under, each container it sits under, and the argument
+// that carries it. The body's own features is no name for a widget, the bare
+// name of a negated, alternative or relative filter is the plain filter, and
+// a container an input has as an object is judged through its members.
+func TestClosedUnder_TheNamesAnInputCouldGiveTheParam(t *testing.T) {
+	text := map[string]any{"type": "string"}
+	object := func(member string) map[string]any {
+		return map[string]any{"type": "object", "properties": map[string]any{member: text}}
+	}
+	cases := []struct {
+		name, param, argument, field string
+		node                         map[string]any
+		want                         string
+	}{
+		{"the last name", "features[notes][discussion_locked]", "", "discussion_locked", text, "discussion_locked"},
+		{"the last two", "features[award_emoji][name]", "", "award_emoji_name", text, "award_emoji_name"},
+		{"every name", "timeframe[start]", "", "timeframe_start", text, "timeframe_start"},
+		{"the container", "status[name]", "", "status", text, "status"},
+		{"a container in the middle", "features[time_tracking][timelog][summary]", "", "time_tracking", text, "time_tracking"},
+		{"the argument", "due_date_is_fixed", "WorkItemWidgetStartAndDueDateUpdateInput.isFixed", "is_fixed", text, "is_fixed"},
+		{"the argument of a field", "activity_filter", "WorkItemWidgetNotes.discussions(filter)", "filter", text, "filter"},
+		{"the widget's argument", "features[agent_plan][content]", "WorkItemUpdateInput.agentPlanWidget", "agent_plan_widget", text, "agent_plan_widget"},
+		{"the body's features", "features[notes][discussion_locked]", "", "features", text, ""},
+		{"features that hold nothing", "features", "WorkItemUpdateInput.notesWidget", "notes_widget", text, "notes_widget"},
+		{"a negated filter's own name", "not[author_username]", "Namespace.workItems(not)", "author_username", text, ""},
+		{"an alternative filter's own name", "or[label_names]", "Namespace.workItems(or)", "label_names", text, ""},
+		{"a relative date's plain filter", "relative_date_filters[closed_after][unit]", "Namespace.workItems(relativeDateFilters)", "closed_after", text, ""},
+		{"a negated filter as one field", "not[author_username]", "Namespace.workItems(not)", "not", text, "not"},
+		{"a container with other members", "status[name]", "Namespace.workItems(status)", "status", object("id"), ""},
+		{"a list with other members", "features[custom_fields][text_value]", "", "custom_fields", map[string]any{"type": "array", "items": object("custom_field_id")}, ""},
+		{"nothing of the name", "features[notes][discussion_locked]", "WorkItemUpdateInput.notesWidget", "notes_url", text, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			properties := map[string]any{tc.field: tc.node}
+			if got := closedUnder(properties, tc.param, tc.argument); got != tc.want {
+				t.Errorf("closedUnder(%s, %s) with the field %s = %q, want %q", tc.param, tc.argument, tc.field, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestJudgeCovers_OneDeclarationOnSeveralRoutes_IsNamedOnce verifies a
 // declaration whose check fails on each route it answers is one problem, and
 // that problems are sorted.
 func TestJudgeCovers_OneDeclarationOnSeveralRoutes_IsNamedOnce(t *testing.T) {
 	in := coverFixture(t)
 	in.declarations = []coverDeclaration{
-		coverRow(coverNotOfferedYet, coverCreate, "features", "CreateWidgetInput.weight"),
+		coverRow(coverNotOfferedYet, coverCreate, "features", "CreateWidgetInput.weight").holding(2),
 		coverRow(coverNotApplied, coverCreate, "created_at", "x"),
 	}
 	_, problems := judgeCovers(in)
@@ -194,6 +257,32 @@ func TestJudgeCovers_OneDeclarationOnSeveralRoutes_IsNamedOnce(t *testing.T) {
 		"graphql " + coverCreate + ` created_at (declared-not-applied): names "x", which nothing reads`,
 		"graphql " + coverCreate + ` features (not-offered-yet): the release schema has no "CreateWidgetInput.weight"`,
 	}
+	if !slices.Equal(problems, want) {
+		t.Errorf("problems = %q, want %q", problems, want)
+	}
+}
+
+// TestJudgeCovers_AContainerARouteLostWhole_IsMiscountedThere verifies a
+// declaration on a container is held to its count on every route it is
+// written for, the one where it answers nothing included: an input that offers
+// every member there, or a record without them, leaves the declaration used by
+// the other routes, so nothing else would say it. A declaration that names the
+// param itself has no count to hold and is written for a route that may lack
+// it.
+func TestJudgeCovers_AContainerARouteLostWhole_IsMiscountedThere(t *testing.T) {
+	const everyScope, projectCreate = "POST /*/:id/widgets", "POST /projects/:id/widgets"
+	in := coverFixture(t)
+	in.covers = append(in.covers, routes.Cover{Route: projectCreate, Actions: []string{"widget.create"}})
+	in.routes[projectCreate] = &apilive.Route{Path: "/api/:version/projects/:id/widgets", Params: map[string]apilive.Param{
+		"id": param("String"), "title": param("String"),
+	}}
+	in.declarations = []coverDeclaration{
+		coverRow(coverNotApplied, everyScope, "features", "").holding(2),
+		coverRow(coverNotApplied, everyScope, "created_at", ""),
+	}
+	_, problems := judgeCovers(in)
+	want := []string{"graphql " + everyScope + " features (declared-not-applied): written for a container of 2, and answers 0 on " +
+		projectCreate + ": read which params came or went before changing the count"}
 	if !slices.Equal(problems, want) {
 		t.Errorf("problems = %q, want %q", problems, want)
 	}

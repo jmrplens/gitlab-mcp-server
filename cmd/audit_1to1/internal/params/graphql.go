@@ -29,19 +29,21 @@ const (
 	coverRESTOnly = "rest-only"
 	// coverNotOfferedYet is a param GraphQL takes and no input offers, a gap
 	// of this server rather than a decision, whose Names is the argument
-	// that carries it. It goes stale once an input offers the param.
+	// that carries it. It goes stale once an input offers the param, by its
+	// own name or by one [closedUnder] looks for.
 	coverNotOfferedYet = "not-offered-yet"
 	// coverNotApplied is a param GitLab drops or refuses on the route, or
-	// that shapes the REST answer alone, so the action has nothing to offer.
+	// that shapes or pages the REST answer alone, so the action has nothing
+	// to offer.
 	coverNotApplied = "declared-not-applied"
 )
 
 // coverChecks says, for each category, what is wrong with the Names of a
-// declaration, empty when nothing is.
-var coverChecks = map[string]func(d coverDeclaration, in coverInput, actions []string) string{
+// declaration on a finding it answers, empty when nothing is.
+var coverChecks = map[string]func(d coverDeclaration, in coverInput, finding CoverFinding) string{
 	coverOfferedAs:     missingField,
 	coverRESTOnly:      presentArgument,
-	coverNotOfferedYet: missingArgument,
+	coverNotOfferedYet: closedGap,
 	coverNotApplied:    unreadName,
 }
 
@@ -62,6 +64,18 @@ type coverDeclaration struct {
 	// "Type.field(argument)" for an argument of a field.
 	Names  string
 	Reason string
+	// Holds is how many params of each route a declaration on a container
+	// answers, and zero for one that names the param itself. A param GitLab
+	// adds to the container then fails the gate until somebody reads it,
+	// rather than taking the reason of the ones that were there.
+	Holds int
+}
+
+// holding is the declaration of a container that holds count params of each
+// route it is on.
+func (d coverDeclaration) holding(count int) coverDeclaration {
+	d.Holds = count
+	return d
 }
 
 // label names the declaration in a report.
@@ -131,6 +145,10 @@ func judgeCovers(in coverInput) (report CoverReport, problems []string) {
 	report.Summary.Declared = map[string]int{}
 	used := make([]bool, len(in.declarations))
 	for _, cover := range in.covers {
+		// The declarations on a container the route is written for, and the ones
+		// that answer a param of it, each with how many of a container's it
+		// answers.
+		held := containersOn(in.declarations, cover.Route)
 		route := in.routes[cover.Route]
 		offer := offerer{schemas: in.schemas, aliases: in.aliases, actions: cover.Actions}
 		for _, param := range leafParams(route) {
@@ -147,8 +165,9 @@ func judgeCovers(in coverInput) (report CoverReport, problems []string) {
 			}
 			used[index] = true
 			declaration := in.declarations[index]
+			held[index] += declaration.membersIn(param)
 			if check, known := coverChecks[declaration.Category]; known {
-				if problem := check(declaration, in, cover.Actions); problem != "" {
+				if problem := check(declaration, in, finding); problem != "" {
 					problems = append(problems, declaration.label()+": "+problem)
 				}
 			}
@@ -156,6 +175,7 @@ func judgeCovers(in coverInput) (report CoverReport, problems []string) {
 			report.Declared = append(report.Declared, finding)
 			report.Summary.Declared[declaration.Category]++
 		}
+		problems = append(problems, miscounted(in.declarations, held, cover.Route)...)
 	}
 	report.Summary.NotOffered = len(report.Findings)
 	for index, declaration := range in.declarations {
@@ -165,6 +185,42 @@ func judgeCovers(in coverInput) (report CoverReport, problems []string) {
 	}
 	slices.Sort(problems)
 	return report, slices.Compact(problems)
+}
+
+// membersIn is what a param a declaration answers adds to the count of the
+// container it names: one for a member, none for the param it names itself.
+func (d coverDeclaration) membersIn(param string) int {
+	if param == d.Param {
+		return 0
+	}
+	return 1
+}
+
+// containersOn starts the count of every declaration on a container that is
+// written for a route, by its index, so one that answers no param there is
+// miscounted rather than passed over.
+func containersOn(declarations []coverDeclaration, route string) map[int]int {
+	held := map[int]int{}
+	for index, d := range declarations {
+		if d.Holds > 0 && routeMatches(d.Route, route) {
+			held[index] = 0
+		}
+	}
+	return held
+}
+
+// miscounted says which declarations answer another number of a container's
+// params on a route than they were written for. held has the count of every
+// one [containersOn] starts and of every other that answers a param there.
+func miscounted(declarations []coverDeclaration, held map[int]int, route string) []string {
+	var problems []string
+	for index, count := range held {
+		if declaration := declarations[index]; count != declaration.Holds {
+			problems = append(problems, fmt.Sprintf("%s: written for a container of %d, and answers %d on %s: read which params came or went before changing the count",
+				declaration.label(), declaration.Holds, count, route))
+		}
+	}
+	return problems
 }
 
 // leafParams names, sorted, the params of a route that hold no other: a
@@ -203,8 +259,8 @@ func coverProblem(d coverDeclaration, used bool) string {
 
 // missingField says that no input of the actions, or of the one Names opens
 // with, has the field a declaration says carries the param.
-func missingField(d coverDeclaration, in coverInput, actions []string) string {
-	field := d.Names
+func missingField(d coverDeclaration, in coverInput, finding CoverFinding) string {
+	actions, field := finding.Actions, d.Names
 	if action, own, named := strings.Cut(d.Names, " "); named {
 		actions, field = []string{action}, own
 	}
@@ -216,7 +272,7 @@ func missingField(d coverDeclaration, in coverInput, actions []string) string {
 
 // presentArgument says that the schema has the argument a declaration says
 // it lacks, or nothing the argument could belong to.
-func presentArgument(d coverDeclaration, in coverInput, _ []string) string {
+func presentArgument(d coverDeclaration, in coverInput, _ CoverFinding) string {
 	owner, found := schemaElement(in.schema, d.Names)
 	if !owner {
 		return fmt.Sprintf("the release schema has nothing %q could belong to", d.Names)
@@ -227,18 +283,23 @@ func presentArgument(d coverDeclaration, in coverInput, _ []string) string {
 	return ""
 }
 
-// missingArgument says that the schema lacks the argument a declaration says
-// carries the param.
-func missingArgument(d coverDeclaration, in coverInput, _ []string) string {
+// closedGap says that the schema lacks the argument a declaration says carries
+// the param no input offers, or that an input has a field that looks to be it.
+func closedGap(d coverDeclaration, in coverInput, finding CoverFinding) string {
 	if _, found := schemaElement(in.schema, d.Names); !found {
 		return fmt.Sprintf("the release schema has no %q", d.Names)
+	}
+	for _, action := range finding.Actions {
+		if field := closedUnder(schemaProperties(in.schemas[action]), finding.Param, d.Names); field != "" {
+			return fmt.Sprintf("the input of %s has the field %q now: declare the param offered-as it, or say in another category what the field is", action, field)
+		}
 	}
 	return ""
 }
 
 // unreadName says that a declaration whose category looks nothing up names
 // something.
-func unreadName(d coverDeclaration, _ coverInput, _ []string) string {
+func unreadName(d coverDeclaration, _ coverInput, _ CoverFinding) string {
 	if d.Names != "" {
 		return fmt.Sprintf("names %q, which nothing reads", d.Names)
 	}
