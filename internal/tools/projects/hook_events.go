@@ -39,7 +39,7 @@ const (
 type HookEventListInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"       jsonschema:"Project ID or URL-encoded path,required"`
 	HookID    int64                `json:"hook_id"          jsonschema:"ID of the project webhook, as project.hook_list lists it,required"`
-	Status    []string             `json:"status,omitempty" jsonschema:"Response statuses to keep: codes such as 200 or 500, or the categories successful, client_failure and server_failure"`
+	Status    []string             `json:"status,omitempty" jsonschema:"Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure"`
 	toolutil.PaginationInput
 }
 

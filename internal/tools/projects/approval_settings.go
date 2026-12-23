@@ -226,7 +226,7 @@ type ApprovalSettingRuleCreateInput struct {
 	Name              string               `json:"name"                  jsonschema:"Name of the rule, up to 1024 characters,required"`
 	ApprovalsRequired int64                `json:"approvals_required"    jsonschema:"Number of approvals the rule requires,required"`
 	RuleType          string               `json:"rule_type,omitempty"   jsonschema:"Rule type: regular (GitLab's default), any_approver, or report_approver for a code coverage rule"`
-	ReportType        string               `json:"report_type,omitempty" jsonschema:"Report a report_approver rule reads: code_coverage, the one value GitLab accepts"`
+	ReportType        string               `json:"report_type,omitempty" jsonschema:"Report a report_approver rule reads. code_coverage is the one value GitLab accepts"`
 	ApprovalSettingRuleFields
 }
 

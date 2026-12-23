@@ -564,14 +564,35 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("resource_type", "user", "group", "project"),
 		}
-	case "gitlab_mark_migration":
-		// Docs: https://docs.gitlab.com/api/database_migrations/ document no
-		// value list: the API accepts whatever Gitlab::Database.all_database_names
-		// holds on that instance, so no enum. The tag's "e.g. main or ci" read as one.
+	case "gitlab_mark_migration", toolPendingMigrations, toolBBMList, toolBBMGet, toolBBMPause, toolBBMResume,
+		toolBBOList, toolBBOGet, toolBBOStop, toolBBORestart:
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("database", databaseNames...)}
+	case toolDictionaryList:
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("database_name", databaseNames...)}
+	case toolDictionaryGet:
+		// API: lib/api/admin/dictionary.rb declares these two alone at GitLab
+		// 19.7.
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("database_name", "main", "ci")}
+	case "gitlab_get_plan_limits", "gitlab_change_plan_limits":
+		// API: lib/api/admin/plan_limits.rb takes Plan.all_plans, the plans
+		// of GitLab.com and its trials beside default.
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("plan_name",
+			"default", "free", "bronze", "silver", "premium", "gold", "ultimate",
+			"ultimate_trial", "ultimate_trial_paid_customer", "premium_trial", "opensource")}
+	case toolOfflineExportList:
+		// API: Import::Offline::Export.all_human_statuses at GitLab 19.7.
 		return []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("database", map[string]any{
-				"description": "Database the migration belongs to. Defaults to main.",
-			}),
+			toolutil.SchemaEnumOverride("status", "created", "started", "finished", "failed", "canceled"),
+		}
+	case toolOfflineImportList:
+		// API: Import::Offline::Import.all_human_statuses at GitLab 19.7.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("status", "created", "started", "finished", "timeout", "failed", "canceled"),
+		}
+	case "gitlab_add_system_hook", "gitlab_edit_system_hook":
+		// API: lib/api/system_hooks.rb takes WebHook.branch_filter_strategies.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("branch_filter_strategy", "wildcard", "regex", "all_branches"),
 		}
 	case "gitlab_set_feature_flag":
 		// Docs: https://docs.gitlab.com/api/features/#set-or-create-a-feature

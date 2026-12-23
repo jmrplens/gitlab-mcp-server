@@ -166,7 +166,7 @@ type CreateInput struct {
 	EmailsDisabled             *bool  `json:"emails_disabled,omitempty" jsonschema:"Disable email notifications (deprecated: use emails_enabled)"`
 	ShowDefaultAwardEmojis     *bool  `json:"show_default_award_emojis,omitempty" jsonschema:"Show default award emojis on issues/MRs"`
 	PackagesEnabled            *bool  `json:"packages_enabled,omitempty" jsonschema:"Enable packages feature (deprecated: use package_registry_access_level)"`
-	PackageRegistryAccessLevel string `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level (disabled, private, enabled)"`
+	PackageRegistryAccessLevel string `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level. public lets anyone pull a package, whatever the project's visibility"`
 
 	// Auto DevOps
 	AutoDevopsEnabled        *bool  `json:"auto_devops_enabled,omitempty" jsonschema:"Enable Auto DevOps for the project"`
@@ -197,25 +197,25 @@ type CreateInput struct {
 
 	// Access control
 	RequestAccessEnabled             *bool  `json:"request_access_enabled,omitempty" jsonschema:"Allow users to request access"`
-	PagesAccessLevel                 string `json:"pages_access_level,omitempty" jsonschema:"Pages access level (disabled, private, enabled, public)"`
-	ContainerRegistryAccessLevel     string `json:"container_registry_access_level,omitempty" jsonschema:"Container registry access level (disabled, private, enabled)"`
-	SnippetsAccessLevel              string `json:"snippets_access_level,omitempty" jsonschema:"Snippets access level (disabled, private, enabled)"`
-	IssuesAccessLevel                string `json:"issues_access_level,omitempty" jsonschema:"Issues access level (disabled, private, enabled)"`
-	MergeRequestsAccessLevel         string `json:"merge_requests_access_level,omitempty" jsonschema:"Merge requests access level (disabled, private, enabled)"`
-	WikiAccessLevel                  string `json:"wiki_access_level,omitempty" jsonschema:"Wiki access level (disabled, private, enabled)"`
-	BuildsAccessLevel                string `json:"builds_access_level,omitempty" jsonschema:"CI/CD builds access level (disabled, private, enabled)"`
-	RepositoryAccessLevel            string `json:"repository_access_level,omitempty" jsonschema:"Repository access level (disabled, private, enabled)"`
-	ForkingAccessLevel               string `json:"forking_access_level,omitempty" jsonschema:"Forking access level (disabled, private, enabled)"`
-	AnalyticsAccessLevel             string `json:"analytics_access_level,omitempty" jsonschema:"Analytics access level (disabled, private, enabled)"`
-	ReleasesAccessLevel              string `json:"releases_access_level,omitempty" jsonschema:"Releases access level (disabled, private, enabled)"`
-	EnvironmentsAccessLevel          string `json:"environments_access_level,omitempty" jsonschema:"Environments access level (disabled, private, enabled)"`
-	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level (disabled, private, enabled)"`
-	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level (disabled, private, enabled)"`
-	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level (disabled, private, enabled)"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level (disabled, private, enabled)"`
-	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level (disabled, private, enabled)"`
-	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level (disabled, private, enabled)"`
-	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level (disabled, private, enabled)"`
+	PagesAccessLevel                 string `json:"pages_access_level,omitempty" jsonschema:"Pages access level. public shows the site to anyone, whatever the project's visibility"`
+	ContainerRegistryAccessLevel     string `json:"container_registry_access_level,omitempty" jsonschema:"Container registry access level"`
+	SnippetsAccessLevel              string `json:"snippets_access_level,omitempty" jsonschema:"Snippets access level"`
+	IssuesAccessLevel                string `json:"issues_access_level,omitempty" jsonschema:"Issues access level"`
+	MergeRequestsAccessLevel         string `json:"merge_requests_access_level,omitempty" jsonschema:"Merge requests access level"`
+	WikiAccessLevel                  string `json:"wiki_access_level,omitempty" jsonschema:"Wiki access level"`
+	BuildsAccessLevel                string `json:"builds_access_level,omitempty" jsonschema:"CI/CD builds access level"`
+	RepositoryAccessLevel            string `json:"repository_access_level,omitempty" jsonschema:"Repository access level"`
+	ForkingAccessLevel               string `json:"forking_access_level,omitempty" jsonschema:"Forking access level"`
+	AnalyticsAccessLevel             string `json:"analytics_access_level,omitempty" jsonschema:"Analytics access level"`
+	ReleasesAccessLevel              string `json:"releases_access_level,omitempty" jsonschema:"Releases access level"`
+	EnvironmentsAccessLevel          string `json:"environments_access_level,omitempty" jsonschema:"Environments access level"`
+	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
+	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
+	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
+	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
+	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
 
 	// Deprecated fields surfaced for 1:1 SDK parity
 	TagList []string `json:"tag_list,omitempty" jsonschema:"Project tags (deprecated: use topics)"`
@@ -600,10 +600,10 @@ type UpdateInput struct {
 	SharedRunnersEnabled                      *bool                `json:"shared_runners_enabled,omitempty"   jsonschema:"Enable shared runners"`
 	PublicBuilds                              *bool                `json:"public_builds,omitempty"            jsonschema:"Enable public access to pipelines"`
 	PackagesEnabled                           *bool                `json:"packages_enabled,omitempty"         jsonschema:"Enable packages feature (deprecated: use package_registry_access_level)"`
-	PackageRegistryAccessLevel                string               `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level (disabled, private, enabled)"`
-	PagesAccessLevel                          string               `json:"pages_access_level,omitempty"       jsonschema:"Pages access level (disabled, private, enabled, public)"`
-	ContainerRegistryAccessLevel              string               `json:"container_registry_access_level,omitempty" jsonschema:"Container registry access level (disabled, private, enabled)"`
-	SnippetsAccessLevel                       string               `json:"snippets_access_level,omitempty"    jsonschema:"Snippets access level (disabled, private, enabled)"`
+	PackageRegistryAccessLevel                string               `json:"package_registry_access_level,omitempty" jsonschema:"Package registry access level. public lets anyone pull a package, whatever the project's visibility"`
+	PagesAccessLevel                          string               `json:"pages_access_level,omitempty"       jsonschema:"Pages access level. public shows the site to anyone, whatever the project's visibility"`
+	ContainerRegistryAccessLevel              string               `json:"container_registry_access_level,omitempty" jsonschema:"Container registry access level"`
+	SnippetsAccessLevel                       string               `json:"snippets_access_level,omitempty"    jsonschema:"Snippets access level"`
 	CIConfigPath                              *string              `json:"ci_config_path,omitempty"           jsonschema:"Custom CI/CD configuration file path. Pass an empty string to go back to the default .gitlab-ci.yml. Omit the field to leave it untouched"`
 	AllowMergeOnSkippedPipeline               *bool                `json:"allow_merge_on_skipped_pipeline,omitempty" jsonschema:"Allow merge when pipeline is skipped"`
 	RemoveSourceBranchAfterMerge              *bool                `json:"remove_source_branch_after_merge,omitempty" jsonschema:"Remove source branch after merge by default"`
@@ -702,22 +702,22 @@ type UpdateInput struct {
 	ExternalAuthorizationClassificationLabel *string `json:"external_authorization_classification_label,omitempty" tier:"premium" jsonschema:"External authorization classification label. Pass an empty string to remove it. Omit the field to leave it untouched"`
 
 	// Access control (additive)
-	IssuesAccessLevel                string `json:"issues_access_level,omitempty" jsonschema:"Issues access level (disabled, private, enabled)"`
-	MergeRequestsAccessLevel         string `json:"merge_requests_access_level,omitempty" jsonschema:"Merge requests access level (disabled, private, enabled)"`
-	WikiAccessLevel                  string `json:"wiki_access_level,omitempty" jsonschema:"Wiki access level (disabled, private, enabled)"`
-	BuildsAccessLevel                string `json:"builds_access_level,omitempty" jsonschema:"CI/CD builds access level (disabled, private, enabled)"`
-	RepositoryAccessLevel            string `json:"repository_access_level,omitempty" jsonschema:"Repository access level (disabled, private, enabled)"`
-	ForkingAccessLevel               string `json:"forking_access_level,omitempty" jsonschema:"Forking access level (disabled, private, enabled)"`
-	AnalyticsAccessLevel             string `json:"analytics_access_level,omitempty" jsonschema:"Analytics access level (disabled, private, enabled)"`
-	ReleasesAccessLevel              string `json:"releases_access_level,omitempty" jsonschema:"Releases access level (disabled, private, enabled)"`
-	EnvironmentsAccessLevel          string `json:"environments_access_level,omitempty" jsonschema:"Environments access level (disabled, private, enabled)"`
-	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level (disabled, private, enabled)"`
-	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level (disabled, private, enabled)"`
-	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level (disabled, private, enabled)"`
-	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level (disabled, private, enabled)"`
-	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level (disabled, private, enabled)"`
-	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level (disabled, private, enabled)"`
-	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level (disabled, private, enabled)"`
+	IssuesAccessLevel                string `json:"issues_access_level,omitempty" jsonschema:"Issues access level"`
+	MergeRequestsAccessLevel         string `json:"merge_requests_access_level,omitempty" jsonschema:"Merge requests access level"`
+	WikiAccessLevel                  string `json:"wiki_access_level,omitempty" jsonschema:"Wiki access level"`
+	BuildsAccessLevel                string `json:"builds_access_level,omitempty" jsonschema:"CI/CD builds access level"`
+	RepositoryAccessLevel            string `json:"repository_access_level,omitempty" jsonschema:"Repository access level"`
+	ForkingAccessLevel               string `json:"forking_access_level,omitempty" jsonschema:"Forking access level"`
+	AnalyticsAccessLevel             string `json:"analytics_access_level,omitempty" jsonschema:"Analytics access level"`
+	ReleasesAccessLevel              string `json:"releases_access_level,omitempty" jsonschema:"Releases access level"`
+	EnvironmentsAccessLevel          string `json:"environments_access_level,omitempty" jsonschema:"Environments access level"`
+	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Feature flags access level"`
+	InfrastructureAccessLevel        string `json:"infrastructure_access_level,omitempty" jsonschema:"Infrastructure access level"`
+	MonitorAccessLevel               string `json:"monitor_access_level,omitempty" jsonschema:"Monitor access level"`
+	RequirementsAccessLevel          string `json:"requirements_access_level,omitempty" jsonschema:"Requirements access level"`
+	SecurityAndComplianceAccessLevel string `json:"security_and_compliance_access_level,omitempty" jsonschema:"Security and compliance access level"`
+	ModelExperimentsAccessLevel      string `json:"model_experiments_access_level,omitempty" jsonschema:"Model experiments access level"`
+	ModelRegistryAccessLevel         string `json:"model_registry_access_level,omitempty" jsonschema:"Model registry access level"`
 
 	// RemoveAvatar sends avatar as an empty value, which PUT /projects/:id
 	// maps to CarrierWave's remove_avatar (lib/api/projects.rb). A new
@@ -2508,7 +2508,7 @@ type HookOptionsInput struct {
 	SigningToken              string  `json:"signing_token,omitempty" jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEventsBranchFilter    *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	CustomWebhookTemplate     *string `json:"custom_webhook_template,omitempty" jsonschema:"Custom webhook payload template. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
-	BranchFilterStrategy      string  `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy (wildcard, regex, all_branches)"`
+	BranchFilterStrategy      string  `json:"branch_filter_strategy,omitempty" jsonschema:"How push_events_branch_filter is read. all_branches ignores it"`
 	PushEvents                *bool   `json:"push_events,omitempty" jsonschema:"Trigger on push events"`
 	IssuesEvents              *bool   `json:"issues_events,omitempty" jsonschema:"Trigger on issue events"`
 	ConfidentialIssuesEvents  *bool   `json:"confidential_issues_events,omitempty" jsonschema:"Trigger on confidential issue events"`
@@ -3193,7 +3193,7 @@ type ListInvitedGroupsInput struct {
 	ProjectID            toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Search               string               `json:"search,omitempty"          jsonschema:"Search by group name"`
 	MinAccessLevel       int                  `json:"min_access_level,omitempty" jsonschema:"Filter by minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
-	Relation             []string             `json:"relation,omitempty"            jsonschema:"Filter by group relation to the project (e.g. direct, inherited)"`
+	Relation             []string             `json:"relation,omitempty"            jsonschema:"Filter by group relation to the project: a group invited to it directly, or inherited from a group above it"`
 	WithCustomAttributes *bool                `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response (admin only)"`
 	toolutil.PaginationInput
 }

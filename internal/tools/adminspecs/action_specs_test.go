@@ -536,6 +536,11 @@ func TestActionSpecs_InputSchemaOverrides_ConstrainTheServedInputSchema(t *testi
 	broadcastThemes := []string{"indigo", "light-indigo", "blue", "light-blue", "green", "light-green", "red", "light-red", "dark", "light"}
 	bulkImportStatuses := []string{"created", "started", "finished", "timeout", "failed", "canceled"}
 	customAttributeTypes := []string{"user", "group", "project"}
+	databases := []string{"main", "ci", "sec", "pm", "mr_diff", "geo", "embedding"}
+	plans := []string{
+		"default", "free", "bronze", "silver", "premium", "gold", "ultimate",
+		"ultimate_trial", "ultimate_trial_paid_customer", "premium_trial", "opensource",
+	}
 
 	tests := []struct {
 		action      string
@@ -558,10 +563,28 @@ func TestActionSpecs_InputSchemaOverrides_ConstrainTheServedInputSchema(t *testi
 		{action: "feature_set", path: "key", wantEnum: []string{"percentage_of_actors", "percentage_of_time"}},
 		{action: "import_github", path: "timeout_strategy", wantEnum: []string{"optimistic", "pessimistic"}},
 		{action: "import_bitbucket_server", path: "timeout_strategy", wantEnum: []string{"optimistic", "pessimistic"}},
-		// No enum on purpose: the database names and project paths below are
-		// instance data, not a fixed vocabulary, so the override rewrites the
-		// description the struct tag read a value list into and stops there.
-		{action: "db_migration_mark", path: "database", description: "Database the migration belongs to. Defaults to main."},
+		{action: "offline_export_list", path: "status", wantEnum: []string{"created", "started", "finished", "failed", "canceled"}},
+		{action: "offline_import_list", path: "status", wantEnum: bulkImportStatuses},
+		{action: "plan_limits_get", path: "plan_name", wantEnum: plans},
+		{action: "plan_limits_change", path: "plan_name", wantEnum: plans},
+		{action: "system_hook_add", path: "branch_filter_strategy", wantEnum: []string{"wildcard", "regex", "all_branches"}},
+		{action: "system_hook_edit", path: "branch_filter_strategy", wantEnum: []string{"wildcard", "regex", "all_branches"}},
+		// The databases GitLab's code knows, which every instance takes.
+		{action: "db_migration_mark", path: "database", wantEnum: databases},
+		{action: "db_migration_pending_list", path: "database", wantEnum: databases},
+		{action: "batched_background_migration_list", path: "database", wantEnum: databases},
+		{action: "batched_background_migration_get", path: "database", wantEnum: databases},
+		{action: "batched_background_migration_pause", path: "database", wantEnum: databases},
+		{action: "batched_background_migration_resume", path: "database", wantEnum: databases},
+		{action: "batched_background_operation_list", path: "database", wantEnum: databases},
+		{action: "batched_background_operation_get", path: "database", wantEnum: databases},
+		{action: "batched_background_operation_stop", path: "database", wantEnum: databases},
+		{action: "batched_background_operation_restart", path: "database", wantEnum: databases},
+		{action: "db_dictionary_table_list", path: "database_name", wantEnum: databases},
+		{action: "db_dictionary_table_get", path: "database_name", wantEnum: []string{"main", "ci"}},
+		// No enum on purpose: a project path is instance data, not a fixed
+		// vocabulary, so the override rewrites the description the struct tag
+		// read a value list into and stops there.
 		{action: "feature_set", path: "project", description: "Project path such as gitlab-org/gitlab-foss. Separate several paths with commas."},
 		{action: "terraform_state_unlock", path: "name", description: "Terraform state name. Use params.name for values such as production or eval-unlock-123. Do not use id."},
 		// A format rather than a set: the source instance's URL, inside the
@@ -639,6 +662,14 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	want := []string{
 		"active_context_dead_queue_replay",
 		"active_context_namespace_update",
+		"batched_background_migration_get",
+		"batched_background_migration_list",
+		"batched_background_migration_pause",
+		"batched_background_migration_resume",
+		"batched_background_operation_get",
+		"batched_background_operation_list",
+		"batched_background_operation_restart",
+		"batched_background_operation_stop",
 		"broadcast_message_create",
 		"broadcast_message_update",
 		"bulk_import_entity_list",
@@ -651,8 +682,10 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"custom_attr_set",
 		"data_management_checksum_all",
 		"data_management_list",
+		"db_dictionary_table_get",
 		"db_dictionary_table_list",
 		"db_migration_mark",
+		"db_migration_pending_list",
 		"elasticsearch_namespace_rollback",
 		"elasticsearch_namespace_rollout",
 		"feature_set",
@@ -660,6 +693,12 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"import_bitbucket_server",
 		"import_github",
 		"namespace_compute_minutes_create",
+		"offline_export_list",
+		"offline_import_list",
+		"plan_limits_change",
+		"plan_limits_get",
+		"system_hook_add",
+		"system_hook_edit",
 		"terraform_state_protection_rule_create",
 		"terraform_state_protection_rule_update",
 		"terraform_state_unlock",

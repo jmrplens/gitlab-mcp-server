@@ -49,10 +49,10 @@ const (
 	// parameter documents, against the membership-wide AccessLevelValue.
 	protectedBranchLevels      = "doc/api/protected_branches.md#valid-access-levels lists 0 (No access, push and merge only), 30, 40 and 60 (GitLab Self-Managed only); AccessLevelValue is the membership-wide set, and the other levels are not protection levels"
 	groupProtectedBranchLevels = "doc/api/group_protected_branches.md#valid-access-levels lists 0, 30, 40 and 60; the other AccessLevelValue constants are membership roles, not protection levels"
-	// featureAccessLevelPublic: AccessControlValue carries public for the one
-	// feature whose visibility can exceed the project's.
-	featureAccessLevelPublic   = "doc/api/projects.md documents each feature access level as disabled, private or enabled; public is documented for pages_access_level alone, which offers it"
-	groupWikiAccessLevelPublic = "doc/api/groups.md documents wiki_access_level as disabled, private or enabled; public is the AccessControlValue constant only project Pages uses" //nolint:gosec // a documentation citation, not a credential
+	// featureAccessLevelPublic: AccessControlValue carries public for the
+	// two features whose visibility can exceed the project's.
+	featureAccessLevelPublic   = "lib/api/helpers/projects_helpers.rb declares the feature access level with values disabled, private and enabled at v19.7.0-ee; public is a value of pages_access_level and package_registry_access_level alone, which offer it"
+	groupWikiAccessLevelPublic = "doc/api/groups.md documents wiki_access_level as disabled, private or enabled; public is the AccessControlValue constant only a project's Pages and package registry take" //nolint:gosec // a documentation citation, not a credential
 	// deploymentCreated: a deployment is read in that state, never put in it.
 	deploymentCreated = "doc/api/deployments.md documents the status a deployment is created with or updated to as running, success, failed or canceled; created is a state a deployment is read in (and the list filter offers it)"
 	// The SDK gaps below last until client-go declares the constant.
@@ -277,8 +277,9 @@ func buildAcceptedEnumGaps() map[string]string {
 
 // projectFeatureAccessLevels lists the project feature visibility parameters
 // that doc/api/projects.md documents as disabled, private or enabled, on both
-// the create and the update input. pages_access_level is deliberately absent:
-// it is the one feature documented with public, and it offers it.
+// the create and the update input. pages_access_level and
+// package_registry_access_level are deliberately absent: they are the two
+// features that take public, and offer it.
 var projectFeatureAccessLevels = []string{
 	"analytics_access_level",
 	"builds_access_level",
@@ -292,7 +293,6 @@ var projectFeatureAccessLevels = []string{
 	"model_experiments_access_level",
 	"model_registry_access_level",
 	"monitor_access_level",
-	"package_registry_access_level",
 	"releases_access_level",
 	"repository_access_level",
 	"requirements_access_level",

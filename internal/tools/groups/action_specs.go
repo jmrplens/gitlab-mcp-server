@@ -550,6 +550,11 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 			options.InputSchemaOverrides,
 			toolutil.SchemaEnumOverride("order_by", "name", "path", "id", "similarity"),
 		)
+	case "gitlab_group_invited_list":
+		options.InputSchemaOverrides = append(
+			options.InputSchemaOverrides,
+			toolutil.SchemaItemsEnumOverride("relation", "direct", "inherited"),
+		)
 	case "gitlab_group_create":
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides, groupCreateUpdateEnumOverrides(false)...)
 	case "gitlab_group_update":

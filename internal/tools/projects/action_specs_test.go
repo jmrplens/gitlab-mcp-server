@@ -370,6 +370,39 @@ func TestActionSpecs_ProjectCreate_KeepsItsValueSetsBesideTheNameOrPathRule(t *t
 	}
 }
 
+// TestActionSpecs_ClosedInputs_PublishTheirValues holds the inputs GitLab
+// closes to the values it takes: each feature's access level on the two
+// creates and the update, with public on the package registry and on Pages
+// alone, a hook's branch filter strategy, a rule's one report type and the
+// relation of an invited group. A hook event's status stays open, since GitLab
+// reads its codes from the Rack release it runs.
+func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), true) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	want := map[string][]string{
+		"hook_add.branch_filter_strategy":          {"wildcard", "regex", "all_branches"},
+		"hook_edit.branch_filter_strategy":         {"wildcard", "regex", "all_branches"},
+		"approval_rule_create.report_type":         {"code_coverage"},
+		"approval_setting_rule_create.report_type": {"code_coverage"},
+		"list_invited_groups.relation":             {"direct", "inherited"},
+		"hook_event_list.status":                   nil,
+	}
+	for _, action := range []string{"create", "create_for_user", "update"} {
+		for _, feature := range []string{
+			"analytics", "builds", "container_registry", "environments", "feature_flags", "forking",
+			"infrastructure", "issues", "merge_requests", "model_experiments", "model_registry", "monitor",
+			"releases", "repository", "requirements", "security_and_compliance", "snippets", "wiki",
+		} {
+			want[action+"."+feature+"_access_level"] = []string{"disabled", "private", "enabled"}
+		}
+		want[action+".package_registry_access_level"] = []string{"disabled", "private", "enabled", "public"}
+		want[action+".pages_access_level"] = []string{"disabled", "private", "enabled", "public"}
+	}
+	testutil.AssertInputEnums(t, schemas, want)
+}
+
 // TestActionSpecs_NoGenericMetadata enforces the 1:1 R-META requirement that
 // every projects action exposes purpose-specific Usage, natural-language
 // aliases beyond the canonical/tool name, RelatedActions cross-links, and a

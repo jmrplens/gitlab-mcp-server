@@ -868,7 +868,7 @@ var projectContributedOrderByOverride = toolutil.SchemaPropertyOverride("order_b
 // projectSettingsEnumOverrides are the input-schema enum constraints shared by
 // project create and update operations for fixed-value CI/CD and merge settings
 // parameters whose valid set is enumerated in the GitLab API documentation.
-var projectSettingsEnumOverrides = []toolutil.InputSchemaOverride{
+var projectSettingsEnumOverrides = append(projectAccessLevelOverrides(), []toolutil.InputSchemaOverride{
 	toolutil.SchemaPropertyOverride("merge_method", map[string]any{
 		"enum":        []any{"merge", "rebase_merge", "ff"},
 		"description": "Merge method: merge (default merge commit), rebase_merge (rebase then merge commit), or ff (fast-forward, no merge commit).",
@@ -895,6 +895,36 @@ var projectSettingsEnumOverrides = []toolutil.InputSchemaOverride{
 		"enum":        []any{"unordered", "oldest_first", "newest_first", "newest_ready_first"},
 		"description": "Default process mode for resource groups: unordered (run in parallel), oldest_first, newest_first, or newest_ready_first.",
 	}),
+}...)
+
+// projectFeatureAccessLevels are the feature visibility parameters the
+// create, the create for a user and the update share. GitLab takes
+// ProjectFeature's disabled, private and enabled for each
+// (lib/api/helpers/projects_helpers.rb at 19.7.0-ee), and public beside them
+// for the two in [projectPublicAccessLevels].
+var projectFeatureAccessLevels = []string{
+	"analytics_access_level", "builds_access_level", "container_registry_access_level",
+	"environments_access_level", "feature_flags_access_level", "forking_access_level",
+	"infrastructure_access_level", "issues_access_level", "merge_requests_access_level",
+	"model_experiments_access_level", "model_registry_access_level", "monitor_access_level",
+	"releases_access_level", "repository_access_level", "requirements_access_level",
+	"security_and_compliance_access_level", "snippets_access_level", "wiki_access_level",
+}
+
+// projectPublicAccessLevels are the two features a project can open to
+// anyone, beyond its own visibility.
+var projectPublicAccessLevels = []string{"package_registry_access_level", "pages_access_level"}
+
+// projectAccessLevelOverrides returns the enums of the two lists above.
+func projectAccessLevelOverrides() []toolutil.InputSchemaOverride {
+	overrides := make([]toolutil.InputSchemaOverride, 0, len(projectFeatureAccessLevels)+len(projectPublicAccessLevels))
+	for _, field := range projectFeatureAccessLevels {
+		overrides = append(overrides, toolutil.SchemaEnumOverride(field, "disabled", "private", "enabled"))
+	}
+	for _, field := range projectPublicAccessLevels {
+		overrides = append(overrides, toolutil.SchemaEnumOverride(field, "disabled", "private", "enabled", "public"))
+	}
+	return overrides
 }
 
 // projectUpdateEnumOverrides extends the shared settings enums with the
@@ -930,6 +960,15 @@ var projectHookTestEventOverride = toolutil.SchemaEnumOverride("event",
 // among them even though GitLab reserves it for policy-created rules.
 var projectApprovalRuleTypeOverride = toolutil.SchemaEnumOverride("rule_type", "any_approver", "regular", "report_approver")
 
+// projectReportTypeOverride pins report_type to the one report GitLab takes
+// on a report_approver rule since at least 17.11
+// (ee/lib/api/helpers/project_approval_rules_helpers.rb).
+var projectReportTypeOverride = toolutil.SchemaEnumOverride("report_type", "code_coverage")
+
+// projectBranchFilterOverride pins how a webhook reads its branch filter to
+// WebHook.branch_filter_strategies.
+var projectBranchFilterOverride = toolutil.SchemaEnumOverride("branch_filter_strategy", "wildcard", "regex", "all_branches")
+
 // projectActionSchemaOverrides maps individual project tool names to their
 // additional input-schema enum overrides. decorateProjectSchemaOverrides
 // appends these onto any overrides already set by projectOptionsForAction so
@@ -939,7 +978,11 @@ var projectActionSchemaOverrides = map[string][]toolutil.InputSchemaOverride{
 	"gitlab_project_update":                projectUpdateEnumOverrides,
 	"gitlab_project_create_for_user":       projectSettingsEnumOverrides,
 	"gitlab_project_hook_test":             {projectHookTestEventOverride},
-	"gitlab_project_approval_rule_create":  {projectApprovalRuleTypeOverride},
+	"gitlab_project_hook_add":              {projectBranchFilterOverride},
+	"gitlab_project_hook_edit":             {projectBranchFilterOverride},
+	"gitlab_project_list_invited_groups":   {toolutil.SchemaItemsEnumOverride("relation", "direct", "inherited")},
+	"gitlab_project_approval_rule_create":  {projectApprovalRuleTypeOverride, projectReportTypeOverride},
+	toolApprovalSettingRuleCreate:          {projectReportTypeOverride},
 	"gitlab_project_list_forks":            {projectListOrderByOverride},
 	"gitlab_project_list_user_projects":    {projectListOrderByOverride},
 	"gitlab_project_list_user_contributed": {projectContributedOrderByOverride},
