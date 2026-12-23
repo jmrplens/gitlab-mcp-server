@@ -902,8 +902,9 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // models from v3.44.0, and the application settings'
 // search_rate_limit_allowlist_raw, which UpdateSettingsOptions models from
 // the same release, is answered by the declaration of the settings route's
-// map input. Still unmodeled are the system hooks' url_variables and
-// custom_headers, which the admin table declares upstream; every
+// map input. The system hooks' url_variables and custom_headers, which no
+// option struct models, are sent ahead of client-go: covered, and held in the
+// report's waits until client-go models them. Still unmodeled are every
 // issues_statistics route's and the group epic list's not[author_id], which
 // lots L06 and L12 of issue 1599 declare upstream under the not container; a
 // release read's include_html_description, which
@@ -933,7 +934,11 @@ func TestRun_Repository_ReportsTheParamsClientGoV3440CannotSendOrNoInputOffers(t
 	for _, tc := range witnessCases() {
 		t.Run(tc.route+" "+tc.param, func(t *testing.T) {
 			finding, found := reported[tc.route+" "+tc.param]
-			if tc.class == witnessCovered {
+			waits := slices.ContainsFunc(report.Waits, func(wait Wait) bool { return wait.Route == tc.route && wait.Param == tc.param })
+			if waits != (tc.class == witnessAwaited) {
+				t.Errorf("%s %s stands among the waits: %t, want class %s", tc.route, tc.param, waits, tc.class)
+			}
+			if tc.class == witnessCovered || tc.class == witnessAwaited {
 				if found {
 					t.Errorf("%s %s = %+v, want it covered by a recorded request", tc.route, tc.param, finding)
 				}
@@ -1061,13 +1066,19 @@ func notOfferedOnV3300() (offered, declared []routeParam) {
 }
 
 // witnessCase is one param the witness test expects reported, with its class
-// and, when a declaration answers it, its category, or covered.
+// and, when a declaration answers it, its category, or covered or awaited.
 type witnessCase struct{ route, param, class, category string }
 
-// witnessCovered is the class of a witness case the scope reports nothing
-// for: a recorded request carries the param, so it is covered rather than a
-// finding.
-const witnessCovered = "covered"
+const (
+	// witnessCovered is the class of a witness case the scope reports nothing
+	// for: a recorded request carries the param, so it is covered rather than
+	// a finding.
+	witnessCovered = "covered"
+	// witnessAwaited is the class of one covered the same way by a request
+	// that carries it ahead of client-go, so it stands among the report's
+	// waits as well.
+	witnessAwaited = "awaited"
+)
 
 // witnessCases are the params the witness test expects on v3.56.1, with the
 // request inventory generated at that pin.
@@ -1113,7 +1124,7 @@ func witnessCases() []witnessCase {
 		cases = append(cases, want{route, "source_project_id", ClassUnmodeled, categoryUpstream})
 	}
 	for _, route := range []string{"POST /hooks", "PUT /hooks/:hook_id"} {
-		cases = append(cases, want{route, "url_variables", ClassUnmodeled, categoryUpstream}, want{route, "custom_headers", ClassUnmodeled, categoryUpstream})
+		cases = append(cases, want{route, "url_variables", witnessAwaited, ""}, want{route, "custom_headers", witnessAwaited, ""})
 	}
 	for _, route := range []string{"POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id", "POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
 		cases = append(cases, want{route, "url_variables", witnessCovered, ""})

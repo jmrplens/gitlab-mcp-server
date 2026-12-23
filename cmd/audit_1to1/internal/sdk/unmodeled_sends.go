@@ -19,11 +19,12 @@ import (
 // The reasons a call of toolutil.SendUnmodeledParams cannot be read, which
 // R-PARAM reports instead of judging a wait it cannot place.
 const (
-	problemNotHanded   = "its option is not an argument of a client-go service method, so nothing says which request carries it"
-	problemComputedKey = "a key is not a constant"
-	problemOutside     = "the params come from outside the function"
-	problemHandedOn    = "the params are handed to another function, which may add to them"
-	problemUnreadable  = "the params are built in a way the walk does not read"
+	problemNotHanded     = "its option is not an argument of a client-go service method, so nothing says which request carries it"
+	problemComputedKey   = "a key is not a constant"
+	problemOutside       = "the params come from outside the function"
+	problemHandedOn      = "the params are handed to another function, which may add to them"
+	problemKeptElsewhere = "the params are kept under another name as well, which may add to them"
+	problemUnreadable    = "the params are built in a way the walk does not read"
 )
 
 // UnmodeledSend is one call of toolutil.SendUnmodeledParams: the params a
@@ -87,8 +88,9 @@ func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, 
 		if !isToolutilFunc(calledObject(info, call), sendUnmodeledName) {
 			return true
 		}
-		reader := paramsReader{info: info, byObject: byObject, keys: map[string]bool{}, problems: map[string]bool{}, seen: map[types.Object]bool{}}
+		reader := newParamsReader(info, byObject)
 		reader.read(call.Args[0], 0, fn.body)
+		reader.finish()
 		if methodOf[call] == "" {
 			reader.problems[problemNotHanded] = true
 		}
@@ -114,6 +116,19 @@ type paramsReader struct {
 	// seen are the variables and functions already read, which ends a
 	// function that calls itself.
 	seen map[types.Object]bool
+	// uses are the places that name a variable read, and accounted the ones
+	// that give its map no other name.
+	uses      []*ast.Ident
+	accounted map[*ast.Ident]bool
+}
+
+// newParamsReader returns a reader that has met nothing yet.
+func newParamsReader(info *types.Info, byObject map[types.Object]funcBody) *paramsReader {
+	return &paramsReader{
+		info: info, byObject: byObject,
+		keys: map[string]bool{}, problems: map[string]bool{},
+		seen: map[types.Object]bool{}, accounted: map[*ast.Ident]bool{},
+	}
 }
 
 // read adds the keys of the value expr has in body, the result at index when
@@ -128,6 +143,7 @@ func (r *paramsReader) read(expr ast.Expr, index int, body *ast.BlockStmt) {
 			r.addKey(pair.Key)
 		}
 	case *ast.Ident:
+		r.account(typed)
 		if r.info.Types[typed].IsNil() {
 			return
 		}
@@ -174,8 +190,9 @@ func (r *paramsReader) readReturns(callee funcBody, index int) {
 
 // readVariable adds what body writes into variable: each value it is
 // assigned whole and each key assigned into it. A variable body never
-// declares comes from its caller, and one handed to another function may gain
-// keys there, so each is a problem.
+// declares comes from its caller, one handed to another function may gain
+// keys there, and one kept under another name may gain them through it, so
+// each is a problem.
 func (r *paramsReader) readVariable(variable *types.Var, body *ast.BlockStmt) {
 	declared := false
 	ast.Inspect(body, func(node ast.Node) bool {
@@ -187,8 +204,19 @@ func (r *paramsReader) readVariable(variable *types.Var, body *ast.BlockStmt) {
 				}
 				if assignedVar(r.info, target) == variable {
 					declared = true
+					r.account(target)
 					r.readAssigned(typed.Rhs, i, body)
 				}
+			}
+		case *ast.IndexExpr:
+			r.account(typed.X)
+		case *ast.RangeStmt:
+			r.account(typed.X)
+		case *ast.BinaryExpr:
+			r.account(typed.X, typed.Y)
+		case *ast.Ident:
+			if identVar(r.info, typed) == variable {
+				r.uses = append(r.uses, typed)
 			}
 		case *ast.ValueSpec:
 			for i, name := range typed.Names {
@@ -221,16 +249,45 @@ func (r *paramsReader) readAssigned(values []ast.Expr, i int, body *ast.BlockStm
 	r.read(values[0], i, body)
 }
 
-// readHandedOn reports a call that is handed variable whole, but for a
-// builtin and for the send itself.
+// readHandedOn reports a call that is handed variable whole, but for the send
+// itself and for a builtin, which adds no key. An append keeps the map in the
+// list it answers, so it accounts for nothing and [paramsReader.finish]
+// reports it.
 func (r *paramsReader) readHandedOn(call *ast.CallExpr, variable *types.Var) {
 	callee := calledObject(r.info, call)
-	if _, builtin := callee.(*types.Builtin); builtin || isToolutilFunc(callee, sendUnmodeledName) {
+	builtin, isBuiltin := callee.(*types.Builtin)
+	if isBuiltin && builtin.Name() == "append" {
+		return
+	}
+	r.account(call.Args...)
+	if isBuiltin || isToolutilFunc(callee, sendUnmodeledName) {
 		return
 	}
 	for _, arg := range call.Args {
 		if assignedVar(r.info, arg) == variable {
 			r.problems[problemHandedOn] = true
+		}
+	}
+}
+
+// account marks the places among exprs that name a variable and nothing more
+// as ones that give its map no other name.
+func (r *paramsReader) account(exprs ...ast.Expr) {
+	for _, expr := range exprs {
+		if ident, isIdent := ast.Unparen(expr).(*ast.Ident); isIdent {
+			r.accounted[ident] = true
+		}
+	}
+}
+
+// finish reports a variable read that is also used where nothing accounts for
+// it: assigned to a variable the reader does not follow, or kept in a struct,
+// a list or a pointer. It runs once everything is read, since the place that
+// hands one variable to another is accounted for when the other is read.
+func (r *paramsReader) finish() {
+	for _, use := range r.uses {
+		if !r.accounted[use] {
+			r.problems[problemKeptElsewhere] = true
 		}
 	}
 }

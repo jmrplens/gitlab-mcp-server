@@ -158,6 +158,54 @@ func NamedResult(c *gl.Client) error {
 
 type holder struct{ params toolutil.UnmodeledParams }
 
+func Aliased(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	alias := params
+	alias["invented"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func Kept(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	kept := holder{params: params}
+	kept.params["invented"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func Appended(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	list := append([]toolutil.UnmodeledParams{}, params)
+	list[0]["invented"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func Renamed(c *gl.Client) error {
+	params := toolutil.UnmodeledParams{"known": 1}
+	sent := params
+	sent["added"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(sent))
+	return err
+}
+
+func Consulted(c *gl.Client) error {
+	var params toolutil.UnmodeledParams
+	if params == nil {
+		params = toolutil.UnmodeledParams{"known": 1}
+	}
+	count := len(params)
+	for range params {
+		count++
+	}
+	if params["known"] != nil {
+		params["counted"] = count
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
 func Field(c *gl.Client, h holder) error {
 	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(h.params))
 	return err
@@ -179,10 +227,12 @@ func Held(c *gl.Client) error {
 // the walk of toolutil.SendUnmodeledParams on a package of one function per
 // way the params are built. A literal in place, one a method or a function of
 // the package returns, a variable with the keys assigned into it, a declared
-// one, the value of a call that returns another before or after it and a
-// function that calls itself are each read into the client-go method and the
-// sorted keys; nil adds nothing. A computed key, params the caller hands in, params
-// handed to another function, a named result, a field, a conversion and an
+// one, one sent under a second name, one compared, measured, ranged over and
+// indexed on the way, the value of a call that returns another before or after
+// it and a function that calls itself are each read into the client-go method
+// and the sorted keys; nil adds nothing. A computed key, params the caller
+// hands in, params handed to another function, params kept under another name,
+// in a struct or in a list, a named result, a field, a conversion and an
 // option kept in a variable are each a problem, with the keys that could be
 // read beside it, so no send passes as one of nothing.
 func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing.T) {
@@ -194,8 +244,11 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 	}
 	const archive = "Widgets.ArchiveWidget"
 	want := []UnmodeledSend{
+		{Site: "senders.Aliased", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "senders.Appended", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
 		{Site: "senders.Checked", Method: archive, Params: []string{"checked"}},
 		{Site: "senders.Computed", Method: archive, Params: []string{"known"}, Problem: problemComputedKey},
+		{Site: "senders.Consulted", Method: archive, Params: []string{"counted", "known"}},
 		{Site: "senders.Converted", Method: archive, Problem: problemUnreadable},
 		{Site: "senders.Counted", Method: archive, Params: []string{"counted"}},
 		{Site: "senders.Declared", Method: archive, Params: []string{"extra"}},
@@ -203,12 +256,14 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 		{Site: "senders.Field", Method: archive, Problem: problemUnreadable},
 		{Site: "senders.HandedOn", Method: archive, Params: []string{"known"}, Problem: problemHandedOn},
 		{Site: "senders.Held", Params: []string{"known"}, Problem: problemNotHanded},
+		{Site: "senders.Kept", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
 		{Site: "senders.Literal", Method: "Widgets.UpdateWidget", Params: []string{"color", "not[shape]"}},
 		{Site: "senders.Looped", Method: archive, Params: []string{"looped"}},
 		{Site: "senders.Method", Method: "Widgets.ListWidgets", Params: []string{"color", "shape"}},
 		{Site: "senders.NamedResult", Method: archive, Problem: problemUnreadable},
 		{Site: "senders.Nothing", Method: archive},
 		{Site: "senders.Outside", Method: archive, Params: []string{"added"}, Problem: problemOutside},
+		{Site: "senders.Renamed", Method: archive, Params: []string{"added", "known"}},
 		{Site: "senders.Variable", Method: archive, Params: []string{"color", "shape", "weight"}},
 	}
 	if len(read.Unmodeled) != len(want) {
