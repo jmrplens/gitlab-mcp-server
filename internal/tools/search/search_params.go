@@ -6,11 +6,14 @@ package search
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/hashicorp/go-retryablehttp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // maxContextLines is the most context lines a code search can ask GitLab for
@@ -53,6 +56,71 @@ const (
 // API when regex is left out (search_mode, ee/lib/search/zoekt/search_results.rb):
 // a literal "(" in the query is answered with Zoekt's "error parsing regexp".
 const regexpParseHint = "exact code search reads the query as a regular expression unless regex=false is sent: send regex=false to search for the text as written, or escape the characters a regular expression gives a meaning to"
+
+// The fields GitLab sorts a scope's results by, of the two its documentation
+// names (doc/api/search.md, at v19.7.0-ee). The search routes declare neither
+// order_by nor sort: search_param_keys (lib/api/helpers/search_helpers.rb)
+// copies both from the request as sent, and a pair Search::SortOptions does not
+// know, or a field the scope is not sorted by, falls back to the default order
+// with no error. Basic search applies the pair to issues and merge requests
+// alone (Gitlab::SearchResults#apply_sort), and advanced search to projects and
+// users as well (Search::Elastic::Sorts::Base), by created_at. No backend
+// sorts any other scope this package searches, so none offers an order.
+const (
+	orderByCreatedAt = "created_at"
+	orderByTitle     = "title"
+)
+
+// The two directions a search's results are sorted in.
+const (
+	sortAscending  = "asc"
+	sortDescending = "desc"
+)
+
+// titledOrderFields are the fields an issue or merge request search is sorted
+// by, and createdOrderFields those of a project or user search.
+var (
+	titledOrderFields  = []string{orderByCreatedAt, orderByTitle}
+	createdOrderFields = []string{orderByCreatedAt}
+)
+
+// resultOrder is the order a search asks its results in. The zero value asks
+// for none, and GitLab answers in its default order.
+type resultOrder struct {
+	orderBy, sort string
+}
+
+// apply puts the order on opts, whose list options carry both parameters into
+// the query. It refuses what GitLab would ignore without a word: one of the
+// two sent without the other, a field that is not one of fields, or a
+// direction that is neither, any of which would answer results in the default
+// order to a caller who asked for another.
+func (o resultOrder) apply(operation string, fields []string, opts *gl.SearchOptions) error {
+	if o == (resultOrder{}) {
+		return nil
+	}
+	if o.orderBy == "" || o.sort == "" {
+		return fmt.Errorf("%s: order_by and sort go together: GitLab ignores either one sent without the other and answers in its default order", operation)
+	}
+	if !slices.Contains(fields, o.orderBy) {
+		return fmt.Errorf("%s: invalid order_by %q: use %s", operation, o.orderBy, strings.Join(fields, " or "))
+	}
+	if o.sort != sortAscending && o.sort != sortDescending {
+		return fmt.Errorf("%s: invalid sort %q: use asc or desc", operation, o.sort)
+	}
+	opts.OrderBy = o.orderBy
+	opts.Sort = o.sort
+	return nil
+}
+
+// orderOverrides publishes the fields a search is sorted by and the two
+// directions, the values [resultOrder.apply] refuses any other by.
+func orderOverrides(fields []string) []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("order_by", fields...),
+		toolutil.SchemaEnumOverride("sort", sortAscending, sortDescending),
+	}
+}
 
 // validateCodeSearchParams refuses a num_context_lines outside the range
 // GitLab accepts, before any request: GitLab Enterprise would refuse it as an

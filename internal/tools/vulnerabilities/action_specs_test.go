@@ -181,6 +181,32 @@ func TestActionSpecs_DismissalReasonEnum(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_StateChanges_PublishTheLongestComment verifies that the four
+// state changes publish the comment's ceiling in their input schema, the one
+// the handler refuses a longer comment by, and that no other vulnerability
+// action publishes one.
+func TestActionSpecs_StateChanges_PublishTheLongestComment(t *testing.T) {
+	client := testutil.NewTestClient(t, http.NotFoundHandler())
+	changes := []string{actionVulnDismiss, actionVulnConfirm, actionVulnResolve, actionVulnRevert}
+	for _, spec := range ActionSpecs(client) {
+		t.Run(spec.Name, func(t *testing.T) {
+			var got any
+			for _, override := range spec.InputSchemaOverrides {
+				if override.PropertyPath == "comment" {
+					got = override.Values["maxLength"]
+				}
+			}
+			var want any
+			if slices.Contains(changes, "vulnerability."+spec.Name) {
+				want = maxCommentRunes
+			}
+			if got != want {
+				t.Errorf("comment maxLength = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
 // TestDecorateVulnerabilityMeta_UnknownToolIsNoOp verifies that decorating an
 // individual tool with no metadata entry leaves the generic options untouched.
 func TestDecorateVulnerabilityMeta_UnknownToolIsNoOp(t *testing.T) {

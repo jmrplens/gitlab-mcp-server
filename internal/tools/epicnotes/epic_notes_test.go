@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -970,6 +971,41 @@ func TestCreate_SendsTheResolvedEpicAndTheBody(t *testing.T) {
 		CreateInput{FullPath: testFullPath, IID: 5, Body: "New comment"})
 	if err != nil {
 		t.Fatalf("Create() error = %v, want nil", err)
+	}
+}
+
+// TestCreate_Internal_IsSentAsTheCallerSetIt verifies that the createNote
+// mutation carries internal with the value the caller gave, false included,
+// and that the note's own flag reaches the output: GitLab posts an ordinary
+// note, with no error, for a caller who may not mark one internal, so the
+// answer is where the caller learns it.
+func TestCreate_Internal_IsSentAsTheCallerSetIt(t *testing.T) {
+	for name, internal := range map[string]bool{"internal": true, "ordinary": false} {
+		t.Run(name, func(t *testing.T) {
+			created := strings.Replace(gqlCreateNoteData, `"system": false`, `"system": false, "internal": `+strconv.FormatBool(internal), 1)
+			handler := graphqlMux(map[string]http.HandlerFunc{
+				"workItem(iid": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondGraphQL(w, http.StatusOK, gqlWorkItemGIDData)
+				},
+				"createNote": func(w http.ResponseWriter, r *http.Request) {
+					assertGraphQLVariables(t, r, "Create()", map[string]any{
+						"noteableId": "gid://gitlab/WorkItem/1",
+						"body":       "New comment",
+						"internal":   internal,
+					})
+					testutil.RespondGraphQL(w, http.StatusOK, created)
+				},
+			})
+
+			out, err := Create(t.Context(), testutil.NewTestClient(t, handler),
+				CreateInput{FullPath: testFullPath, IID: 5, Body: "New comment", Internal: &internal})
+			if err != nil {
+				t.Fatalf("Create() error = %v, want nil", err)
+			}
+			if out.Internal != internal {
+				t.Errorf("Create() Internal = %v, want %v", out.Internal, internal)
+			}
+		})
 	}
 }
 

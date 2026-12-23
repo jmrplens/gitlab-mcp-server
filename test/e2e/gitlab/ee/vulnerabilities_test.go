@@ -405,6 +405,16 @@ func assertVulnerabilityState(e *harness.Env, action harness.ActionID, out vulne
 	}
 }
 
+// assertStateComment fails unless a state mutation answered with the comment
+// it was sent, which GitLab reads back from the state transition it has just
+// recorded.
+func assertStateComment(e *harness.Env, action harness.ActionID, out vulnerabilities.MutationOutput, want string) {
+	e.T.Helper()
+	if out.Vulnerability.StateComment != want {
+		e.T.Errorf("%s answered the state comment %q, want %q", action, out.Vulnerability.StateComment, want)
+	}
+}
+
 // TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState builds the
 // report once and, on every surface, reads it back through the listing, the
 // pipeline's security summary and the findings listing, then walks one of
@@ -456,13 +466,20 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 		got := harness.Do[vulnerabilities.GetOutput](s, actionVulnerabilityGet, map[string]any{"id": own.ID})
 		assertReadVulnerability(e, got.Vulnerability, own.ID)
 
-		confirmed := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityConfirm, map[string]any{"id": own.ID})
+		// Each of the three moves carries a comment of its own, which GitLab
+		// records on the state transition it writes and answers as the state
+		// comment, so a comment dropped on the way reads as the previous move's.
+		confirmed := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityConfirm, map[string]any{"id": own.ID, "comment": "e2e confirmation"})
 		assertVulnerabilityState(e, actionVulnerabilityConfirm, confirmed, own.ID, stateConfirmed)
+		assertStateComment(e, actionVulnerabilityConfirm, confirmed, "e2e confirmation")
 		assertRecordedBy(e, actionVulnerabilityConfirm, confirmed.Vulnerability.ConfirmedBy)
-		resolved := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityResolve, map[string]any{"id": own.ID})
+		resolved := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityResolve, map[string]any{"id": own.ID, "comment": "e2e resolution"})
 		assertVulnerabilityState(e, actionVulnerabilityResolve, resolved, own.ID, stateResolved)
+		assertStateComment(e, actionVulnerabilityResolve, resolved, "e2e resolution")
 		assertRecordedBy(e, actionVulnerabilityResolve, resolved.Vulnerability.ResolvedBy)
-		assertVulnerabilityState(e, actionVulnerabilityRevert, harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityRevert, map[string]any{"id": own.ID}), own.ID, stateDetected)
+		reverted := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityRevert, map[string]any{"id": own.ID, "comment": "e2e reversal"})
+		assertVulnerabilityState(e, actionVulnerabilityRevert, reverted, own.ID, stateDetected)
+		assertStateComment(e, actionVulnerabilityRevert, reverted, "e2e reversal")
 		dismissed := harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityDismiss, map[string]any{
 			"id": own.ID, "comment": e2eDismissalComment, "dismissal_reason": "USED_IN_TESTS",
 		})

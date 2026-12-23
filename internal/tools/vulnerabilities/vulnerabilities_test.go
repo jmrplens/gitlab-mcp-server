@@ -8,6 +8,7 @@ package vulnerabilities
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -1364,6 +1365,93 @@ func TestRevert_EmptyID(t *testing.T) {
 	_, err := Revert(context.Background(), client, RevertInput{})
 	if err == nil {
 		t.Fatal("expected error for empty id, got nil")
+	}
+}
+
+// stateChange is one of the four state mutations as a test drives it: the
+// mutation its document selects and the handler that sends it.
+type stateChange struct {
+	mutation string
+	run      func(ctx context.Context, client *gitlabclient.Client, id, comment string) (MutationOutput, error)
+}
+
+// stateChanges returns the four state mutations by the name of their action.
+func stateChanges() map[string]stateChange {
+	return map[string]stateChange{
+		"dismiss": {"vulnerabilityDismiss", func(ctx context.Context, client *gitlabclient.Client, id, comment string) (MutationOutput, error) {
+			return Dismiss(ctx, client, DismissInput{ID: id, Comment: comment})
+		}},
+		"confirm": {"vulnerabilityConfirm", func(ctx context.Context, client *gitlabclient.Client, id, comment string) (MutationOutput, error) {
+			return Confirm(ctx, client, ConfirmInput{ID: id, Comment: comment})
+		}},
+		"resolve": {"vulnerabilityResolve", func(ctx context.Context, client *gitlabclient.Client, id, comment string) (MutationOutput, error) {
+			return Resolve(ctx, client, ResolveInput{ID: id, Comment: comment})
+		}},
+		"revert": {"vulnerabilityRevertToDetected", func(ctx context.Context, client *gitlabclient.Client, id, comment string) (MutationOutput, error) {
+			return Revert(ctx, client, RevertInput{ID: id, Comment: comment})
+		}},
+	}
+}
+
+// TestStateChange_Comment_IsSentOnlyWhenGiven verifies that each of the four
+// state mutations sends the caller's comment, at the very length GitLab still
+// takes as well, and sends no comment variable at all when the caller gave
+// none, so that GitLab does not record an empty string as the reason.
+func TestStateChange_Comment_IsSentOnlyWhenGiven(t *testing.T) {
+	comments := map[string]string{
+		"a comment":                  "Reproduced on staging",
+		"the longest comment":        strings.Repeat("é", maxCommentRunes),
+		"no comment":                 "",
+		"a comment of a space alone": " ",
+	}
+	for action, change := range stateChanges() {
+		for name, comment := range comments {
+			t.Run(action+"/"+name, func(t *testing.T) {
+				want := map[string]any{"id": "gid://gitlab/Vulnerability/42"}
+				if comment != "" {
+					want["comment"] = comment
+				}
+				client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+					change.mutation: respondToVariables(t, change.mutation, want),
+				}))
+				if _, err := change.run(t.Context(), client, "gid://gitlab/Vulnerability/42", comment); err != nil {
+					t.Fatalf("%s error = %v", action, err)
+				}
+			})
+		}
+	}
+}
+
+// respondToVariables answers a state mutation with the sample vulnerability,
+// after holding the variables it was sent to exactly want.
+func respondToVariables(t *testing.T, mutation string, want map[string]any) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		vars, err := testutil.ParseGraphQLVariables(r)
+		if err != nil || !reflect.DeepEqual(vars, want) {
+			t.Errorf("variables have the keys %v (error %v), want exactly %v with the caller's own values", slices.Sorted(maps.Keys(vars)), err, slices.Sorted(maps.Keys(want)))
+		}
+		testutil.RespondGraphQL(w, http.StatusOK, `{"`+mutation+`": {"vulnerability": `+sampleMutationVuln+`, "errors": []}}`)
+	}
+}
+
+// TestStateChange_CommentTooLong_IsRefusedBeforeAnyRequest verifies that a
+// comment one character over what GitLab stores is refused by each of the four
+// state mutations, naming its length and the limit, with nothing sent: the
+// length is counted in characters, as GitLab counts it, and not in bytes.
+func TestStateChange_CommentTooLong_IsRefusedBeforeAnyRequest(t *testing.T) {
+	for action, change := range stateChanges() {
+		t.Run(action, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				t.Error("a request was sent for a comment GitLab refuses")
+				w.WriteHeader(http.StatusInternalServerError)
+			}))
+			_, err := change.run(t.Context(), client, "gid://gitlab/Vulnerability/42", strings.Repeat("é", maxCommentRunes+1))
+			want := action + "_vulnerability: comment is 50001 characters long, and GitLab takes at most 50000"
+			if err == nil || err.Error() != want {
+				t.Errorf("%s error = %v, want %q", action, err, want)
+			}
+		})
 	}
 }
 

@@ -245,6 +245,14 @@ func TestFormatSemanticCodeMarkdown(t *testing.T) {
 			t.Errorf("an answer without confidence prints one:\n%s", md)
 		}
 	})
+	t.Run("range of the most lines shown", func(t *testing.T) {
+		whole := SemanticCodeOutput{Results: []SemanticCodeResult{{Path: "big.go", SnippetRanges: []SemanticSnippetRange{
+			{StartLine: 1, EndLine: maxSemanticRangeLines, Content: strings.Repeat("line\n", maxSemanticRangeLines)},
+		}}}}
+		if md := FormatSemanticCodeMarkdown(whole); strings.Contains(md, "longer than") || strings.Count(md, "line\n") != maxSemanticRangeLines {
+			t.Errorf("a range of exactly %d lines is not shown whole:\n%s", maxSemanticRangeLines, md)
+		}
+	})
 	t.Run("empty", func(t *testing.T) {
 		if md := FormatSemanticCodeMarkdown(SemanticCodeOutput{Confidence: "unknown"}); md != toolutil.EmptyMessage("semantic code matches") {
 			t.Errorf("markdown = %q, want the empty-list sentence", md)

@@ -54,6 +54,12 @@ const (
 	// query instead, where the argument it fills takes it; the REST request
 	// beside the query only resolves what the query needs.
 	categoryGraphQLArgument = "graphql-argument"
+	// categoryReadUndeclared is an ordering field no route the action sends
+	// declares and GitLab reads all the same, from the raw params of the
+	// request. The live record holds what a route declares, so it cannot name
+	// such a param and nothing that reads it can report one nobody sends.
+	// The declaration goes stale once a route the action sends declares it.
+	categoryReadUndeclared = "read-undeclared"
 )
 
 // declaredRequiredness holds every field whose requiredness the schema keeps
@@ -91,6 +97,10 @@ func declaredRequiredness() map[declarationKey]declaration {
 		reasonConanV1Revision = "the Conan v1 file routes take the recipe and package revisions in their path " +
 			"(lib/api/conan/v1/project_packages.rb and instance_packages.rb); a v1 remote stores every file under " +
 			"revision 0, so packageformats.revisionOrDefault sends 0 when the caller gives none, as the schema says"
+		reasonSearchOrder = "lib/api/helpers/search_helpers.rb:32 copies order_by and sort from the request beside the " +
+			"declared params of the three search routes, none of which declares them, and doc/api/search.md documents both; " +
+			"lib/gitlab/search_results.rb:191 orders issues and merge requests by the two together, and advanced search " +
+			"projects and users by created_at as well, at v19.7.0-ee"
 		// actionTerraformStateLock keys the six lock info declarations below.
 		actionTerraformStateLock = "admin.terraform_state_lock"
 	)
@@ -218,6 +228,16 @@ func declaredRequiredness() map[declarationKey]declaration {
 				"severity_desc, severity_asc, detected_desc or detected_asc (ee/app/graphql/types/vulnerability_sort_enum.rb:8), " +
 				"the values the schema publishes",
 		},
+
+		// Ordering GitLab reads on a route that does not declare it.
+		{action: "search.issues", field: "order_by"}:         {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.issues", field: "sort"}:             {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.merge_requests", field: "order_by"}: {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.merge_requests", field: "sort"}:     {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.projects", field: "order_by"}:       {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.projects", field: "sort"}:           {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.users", field: "order_by"}:          {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
+		{action: "search.users", field: "sort"}:              {DirectionNoRouteDeclares, categoryReadUndeclared, reasonSearchOrder},
 	}
 }
 

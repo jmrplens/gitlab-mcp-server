@@ -235,6 +235,12 @@ type vulnerabilityActionMetaEntry struct {
 // GitLab API docs: https://docs.gitlab.com/api/graphql/reference/#vulnerabilitydismissalreason
 var dismissalReasonValues = []string{"ACCEPTABLE_RISK", "FALSE_POSITIVE", "MITIGATING_CONTROL", "NOT_APPLICABLE", "USED_IN_TESTS"}
 
+// commentLengthOverride publishes the longest comment the four state changes
+// take, which [stateChangeVars] refuses a longer one by.
+func commentLengthOverride() toolutil.InputSchemaOverride {
+	return toolutil.SchemaPropertyOverride("comment", map[string]any{"maxLength": maxCommentRunes})
+}
+
 // vulnerabilitySortValues is the VulnerabilitySort GraphQL enum. Without it the
 // canonical "sort" enum shared by the REST endpoints (asc, desc) is injected
 // instead, and the server itself then refuses the only four values GitLab
@@ -267,25 +273,28 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		aliases:     []string{"dismiss vulnerability", "mark vulnerability false positive", "ignore vulnerability"},
 		related:     []string{actionVulnGet, actionVulnConfirm, actionVulnResolve, actionVulnRevert},
 		description: "Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerability with its new dismissed state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",
-		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("dismissal_reason", dismissalReasonValues...)},
+		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("dismissal_reason", dismissalReasonValues...), commentLengthOverride()},
 	},
 	"gitlab_confirm_vulnerability": {
-		usage:       "Confirm a vulnerability as a genuine finding that needs remediation. Use during triage to move a detected vulnerability to the confirmed state.",
+		usage:       "Confirm a vulnerability as a genuine finding that needs remediation. Use during triage to move a detected vulnerability to the confirmed state. comment records why on the state change.",
 		aliases:     []string{"confirm vulnerability", "mark vulnerability confirmed", "accept vulnerability as real"},
 		related:     []string{actionVulnGet, actionVulnDismiss, actionVulnResolve, actionVulnRevert},
-		description: "Confirm a vulnerability as a real finding. Returns: the updated vulnerability with its new confirmed state and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+		description: "Confirm a vulnerability as a real finding, with an optional comment on the state change. Returns: the updated vulnerability with its new confirmed state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+		overrides:   []toolutil.InputSchemaOverride{commentLengthOverride()},
 	},
 	"gitlab_resolve_vulnerability": {
-		usage:       "Resolve a vulnerability once it has been fixed. Use after remediation to mark the finding as resolved.",
+		usage:       "Resolve a vulnerability once it has been fixed. Use after remediation to mark the finding as resolved. comment records how it was fixed on the state change.",
 		aliases:     []string{"resolve vulnerability", "mark vulnerability fixed", "close vulnerability"},
 		related:     []string{actionVulnGet, actionVulnConfirm, actionVulnRevert, actionVulnDismiss},
-		description: "Resolve a vulnerability after it is fixed. Returns: the updated vulnerability with its new resolved state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",
+		description: "Resolve a vulnerability after it is fixed, with an optional comment on the state change. Returns: the updated vulnerability with its new resolved state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",
+		overrides:   []toolutil.InputSchemaOverride{commentLengthOverride()},
 	},
 	"gitlab_revert_vulnerability": {
-		usage:       "Revert a vulnerability to its prior detected state, undoing a previous dismiss, confirm, or resolve. Use to re-open a finding for triage.",
+		usage:       "Revert a vulnerability to its prior detected state, undoing a previous dismiss, confirm, or resolve. Use to re-open a finding for triage. comment records why on the state change.",
 		aliases:     []string{"revert vulnerability", "reopen vulnerability", "undo vulnerability triage"},
 		related:     []string{actionVulnGet, actionVulnDismiss, actionVulnConfirm, actionVulnResolve},
-		description: "Revert a vulnerability back to the detected state. Returns: the updated vulnerability with its restored detected state. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+		description: "Revert a vulnerability back to the detected state, with an optional comment on the state change. Returns: the updated vulnerability with its restored detected state and state comment. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+		overrides:   []toolutil.InputSchemaOverride{commentLengthOverride()},
 	},
 	"gitlab_vulnerability_severity_count": {
 		usage:       "Return a project's vulnerability counts grouped by severity. Use for a quick risk summary before listing individual findings.",

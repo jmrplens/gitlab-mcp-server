@@ -63,9 +63,12 @@
 // R-INPUT leaves the ordering fields of client-go's ListOptions to this rule
 // and to R-PARAM, which reports one a route declares and no input offers. A
 // field kept because GitLab reads it elsewhere is answered by a declaration
-// citing where, as the two sent as a GraphQL variable beside the REST request
-// that resolves the project are. An action that sends no REST request at all
-// is not judged, its ordering included.
+// citing where: the two sent as a GraphQL variable beside the REST request
+// that resolves the project, and the pair of the four search actions, which
+// the three search routes read from the raw params of the request without
+// declaring them. The live record cannot name a param of that second kind, so
+// this table is where the audit knows it from. An action that sends no REST
+// request at all is not judged, its ordering included.
 //
 // # What it gates
 //

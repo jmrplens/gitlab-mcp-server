@@ -272,6 +272,13 @@ func TestEpicNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		if created.QuickActionsStatus != nil {
 			e.T.Errorf("epic_note_create answered a body without a quick action with the status %+v, want none", *created.QuickActionsStatus)
 		}
+		if created.Internal {
+			e.T.Error("epic_note_create answered an internal note for a call that asked for none")
+		}
+		hidden := harness.Do[epicnotes.Output](s, actionEpicNoteCreate, withParams(params, map[string]any{"body": "internal " + body, "internal": true}))
+		if hidden.ID == 0 || !hidden.Internal {
+			e.T.Errorf("epic_note_create with internal answered %+v, want an internal note", hidden)
+		}
 		note := withParams(params, map[string]any{"note_id": created.ID})
 
 		listed := harness.Do[epicnotes.ListOutput](s, actionEpicNoteList, params)
@@ -403,6 +410,17 @@ func TestEpicDiscussions_Lifecycle_ThreadAndReply(t *testing.T) {
 		after := harness.Do[epicdiscussions.Output](s, actionEpicDiscussionGet, thread)
 		if containsID(discussionNoteIDs(after.Notes), reply.ID) {
 			e.T.Errorf("the thread still holds the reply %d after its delete", reply.ID)
+		}
+
+		// GitLab gives a reply the internal flag of its thread, which is why
+		// the reply action offers none of its own.
+		hidden := harness.Do[epicdiscussions.Output](s, actionEpicDiscussionCreate, withParams(params, map[string]any{"body": "internal thread from " + string(surface), "internal": true}))
+		if hidden.ID == "" || len(hidden.Notes) != 1 || !hidden.Notes[0].Internal {
+			e.T.Fatalf("epic_discussion_create with internal answered %+v, want a thread opened by an internal note", hidden)
+		}
+		answer := harness.Do[epicdiscussions.NoteOutput](s, actionEpicDiscussionAddNote, withParams(params, map[string]any{"discussion_id": hidden.ID, "body": "reply"}))
+		if !answer.Internal || reply.Internal {
+			e.T.Errorf("a reply to an internal thread is internal = %v and one to an ordinary thread %v, want true and false", answer.Internal, reply.Internal)
 		}
 	})
 }

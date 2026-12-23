@@ -93,8 +93,8 @@ query($fullPath: ID!, $iid: String!, $first: Int, $after: String) {
 // mutationCreateNote opens a thread, so it alone also selects the discussion
 // GitLab opened for the note.
 const mutationCreateNote = `
-mutation($noteableId: NoteableID!, $body: String!) {
-  createNote(input: { noteableId: $noteableId, body: $body }) {
+mutation($noteableId: NoteableID!, $body: String!, $internal: Boolean) {
+  createNote(input: { noteableId: $noteableId, body: $body, internal: $internal }) {
     note {` + noteFields + `
       discussion {
         id
@@ -106,6 +106,10 @@ mutation($noteableId: NoteableID!, $body: String!) {
 }
 `
 
+// mutationCreateNoteReply declares no internal, although CreateNoteInput takes
+// one: GitLab gives a reply the internal flag of its thread whatever the
+// request says (Notes::BuildService#new_note, app/services/notes/build_service.rb),
+// so an internal argument here would be accepted and change nothing.
 const mutationCreateNoteReply = `
 mutation($noteableId: NoteableID!, $body: String!, $discussionId: DiscussionID!) {
   createNote(input: { noteableId: $noteableId, body: $body, discussionId: $discussionId }) {
@@ -360,6 +364,7 @@ type CreateInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the group (e.g. my-group),required"`
 	IID      int64  `json:"epic_iid"       jsonschema:"Epic IID within the group,required"`
 	Body     string `json:"body"      jsonschema:"Discussion body (Markdown supported),required"`
+	Internal *bool  `json:"internal,omitempty" jsonschema:"Open the thread internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. Every reply takes the thread's flag. GitLab opens an ordinary thread, with no error, for a caller without such a role, so check internal on the note in the answer. The flag cannot be changed later"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -593,16 +598,20 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, err
 	}
 
+	vars := map[string]any{
+		"noteableId": workItemGID,
+		"body":       toolutil.NormalizeText(input.Body),
+	}
+	if input.Internal != nil {
+		vars["internal"] = *input.Internal
+	}
 	created, err := toolutil.ExecGraphQLNoteMutation[gqlCreatedNoteNode](ctx, client.GL().GraphQL, toolutil.GraphQLNoteMutation{
 		Op:         "epicDiscussionCreate",
 		Hint:       "body is rendered as GitLab Flavored Markdown; max 1MB; check Premium/Ultimate license; createNote mutation may fail if the work item is locked or confidential without permission",
 		PayloadKey: "createNote",
 		Query:      mutationCreateNote,
-		Variables: map[string]any{
-			"noteableId": workItemGID,
-			"body":       toolutil.NormalizeText(input.Body),
-		},
-		Authority: client.Authority(),
+		Variables:  vars,
+		Authority:  client.Authority(),
 	})
 	if err != nil {
 		return Output{}, err
