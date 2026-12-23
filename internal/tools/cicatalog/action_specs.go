@@ -166,6 +166,17 @@ var (
 		"CREATED_ASC", "CREATED_DESC",
 		"USAGE_COUNT_ASC", "USAGE_COUNT_DESC",
 	}
+	// catalogVerificationLevels is CiCatalogResourceVerificationLevel, for the
+	// level to keep and the level to leave out.
+	catalogVerificationLevels = []string{
+		"GITLAB_MAINTAINED", "GITLAB_PARTNER_MAINTAINED",
+		"VERIFIED_CREATOR_MAINTAINED", "VERIFIED_CREATOR_SELF_MANAGED",
+		"UNVERIFIED",
+	}
+	// catalogAccessLevels is the AccessLevelEnum members a project membership
+	// can have. NO_ACCESS and MINIMAL_ACCESS would filter nothing and ADMIN is
+	// no role of a project, so they are not offered.
+	catalogAccessLevels = []string{"GUEST", "PLANNER", "REPORTER", "SECURITY_MANAGER", "DEVELOPER", "MAINTAINER", "OWNER"}
 )
 
 // catalogActionMeta maps each individual CI/CD Catalog tool to its
@@ -174,20 +185,23 @@ var (
 // domains so dynamic find resolves catalog intents unambiguously.
 var catalogActionMeta = map[string]catalogActionMetaEntry{
 	"gitlab_list_catalog_resources": {
-		usage:       "Browse the CI/CD Catalog of published component projects. Use search to match by name or description, scope to limit to your namespaces (NAMESPACES) or the whole instance (ALL), and sort by name, latest release, or star count when the prompt asks for reusable pipeline components or templates to include.",
+		usage:       "Browse the CI/CD Catalog of published component projects. Use search to match by name or description, scope to limit to your namespaces (NAMESPACES) or the whole instance (ALL), topics, verification_level or group_ids to narrow it to a topic, to resources GitLab or a partner maintains or to the projects of a group, and sort by name, latest release, or star count when the prompt asks for reusable pipeline components or templates to include.",
 		aliases:     []string{"browse ci/cd catalog", "list cicd components", "search component catalog", "find reusable pipeline components", "list catalog resources"},
 		related:     []string{actionCatalogGet, actionTemplateLint, "pipeline.create"},
-		description: "List published CI/CD Catalog resources (component projects) with optional search, scope, and sort. Returns: catalog resources with id, name, full path, description, icon, latest version and release date, star count, starrers path, 30-day usage count, archived flag, topics, verification and visibility levels, web path, and keyset pagination metadata. See also: gitlab_get_catalog_resource, gitlab_ci_lint, gitlab_pipeline_create.",
+		description: "List published CI/CD Catalog resources (component projects) with optional search, scope, sort, topic, verification level, role and group filters. Returns: catalog resources with id, name, full path, description, icon, latest version and release date, star count, starrers path, 30-day usage count, archived flag, topics, verification and visibility levels, web path, and keyset pagination metadata. See also: gitlab_get_catalog_resource, gitlab_ci_lint, gitlab_pipeline_create.",
 		overrides: []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("scope", catalogScopeValues...),
 			toolutil.SchemaEnumOverride("sort", catalogSortValues...),
+			toolutil.SchemaEnumOverride("verification_level", catalogVerificationLevels...),
+			toolutil.SchemaEnumOverride("exclude_verification_level", catalogVerificationLevels...),
+			toolutil.SchemaEnumOverride("min_access_level", catalogAccessLevels...),
 		},
 	},
 	"gitlab_get_catalog_resource": {
-		usage:       "Fetch one CI/CD Catalog resource by its GID or by the full_path of the hosting project. Use after browsing the catalog when the prompt names a specific component project and you need its components, input parameters, README, and released versions to wire an include into a pipeline.",
+		usage:       "Fetch one CI/CD Catalog resource by its GID or by the full_path of the hosting project. Use after browsing the catalog when the prompt names a specific component project and you need its components, input parameters, README, and released versions to wire an include into a pipeline. Name a version to read that release's components and README instead of the latest one's, or search the version numbers with version_search to find one older than the last ten.",
 		aliases:     []string{"get catalog resource", "show cicd component details", "inspect catalog component inputs", "fetch component project versions"},
 		related:     []string{actionCatalogList, actionTemplateLint, "project.get"},
-		description: "Get a single CI/CD Catalog resource by GID or full path. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
+		description: "Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
 	},
 	"gitlab_ci_catalog_publish": {
 		usage: "Publish an existing release of a component project as a version of the CI/CD Catalog, by the release's tag (a semantic version such as 1.0.0). " +

@@ -36,7 +36,9 @@ type ResourceItem struct {
 // ResourceDetail extends ResourceItem with version and component information.
 // The README is the latest version's, in its Markdown source and as GitLab
 // renders it: GitLab resolves a version's README for one version per request,
-// so the older versions listed here carry none.
+// so the older versions listed here carry none. A call that names a version
+// reads that one instead: it is the only one listed, the components and the
+// README are its own, and no latest version is named.
 type ResourceDetail struct {
 	ResourceItem
 	Readme     string          `json:"readme,omitempty"`
@@ -135,10 +137,10 @@ type InputRule struct {
 // is an experiment and not yet selected is still left out.
 //
 // Both select the same fields of a catalog resource itself, written out in
-// each rather than joined from a shared fragment, because a constant
-// expression has no statement a test can cover and the mutation gate reports
-// every + in one as not covered. TestQueries_SelectTheSameResourceFields
-// holds the two lists equal instead.
+// the listing's selection and in the get rather than joined from a shared
+// fragment, because a constant expression has no statement a test can cover
+// and the mutation gate reports every + in one as not covered.
+// TestQueries_SelectTheSameResourceFields holds the two lists equal instead.
 
 // queryListResources reads each resource and the name of its latest version,
 // which is all a listing publishes of it. It used to select that version's
@@ -146,17 +148,26 @@ type InputRule struct {
 // measured on gitlab.com on 2026-09-26, a page of twenty resources was 3 MB
 // and twenty seconds that way and is 13 KB and seven seconds this way, with
 // the same latest versions.
+//
+// It names the filters GitLab has had since the 18.1 the selection needs. A
+// newer one is on a document of its own in filters.go.
 const queryListResources = `
-query($search: String, $scope: CiCatalogResourceScope, $sort: CiCatalogResourceSort, $first: Int, $after: String, $last: Int, $before: String) {
+query($search: String, $scope: CiCatalogResourceScope, $sort: CiCatalogResourceSort, $topics: [String!], $verificationLevel: CiCatalogResourceVerificationLevel, $first: Int, $after: String, $last: Int, $before: String) {
   ciCatalogResources(
     search: $search
     scope: $scope
     sort: $sort
+    topics: $topics
+    verificationLevel: $verificationLevel
     first: $first
     after: $after
     last: $last
     before: $before
-  ) {
+  ) {` + listResourcesSelection
+
+// listResourcesSelection is what every listing document reads, from the
+// connection's opening brace to the end of the operation.
+const listResourcesSelection = `
     nodes {
       id
       name
@@ -194,9 +205,18 @@ query($search: String, $scope: CiCatalogResourceScope, $sort: CiCatalogResourceS
 // answers the rest with an error, so the README cannot be asked of the ten.
 // Measured on gitlab.com on 2026-09-26 the document scores 83 against the
 // complexity limit of 200 GitLab allows an anonymous caller.
+//
+// Both connections take the version's name, which GitLab reads as no filter
+// when the variable is absent, so a call naming one is answered with that
+// version alone in each and its README with it.
 const queryGetResource = `
-query($id: CiCatalogResourceID, $fullPath: ID) {
-  ciCatalogResource(id: $id, fullPath: $fullPath) {
+query($id: CiCatalogResourceID, $fullPath: ID, $version: String) {
+  ciCatalogResource(id: $id, fullPath: $fullPath) {` + getResourceFields + `
+    versions(first: 10, name: $version) {` + getVersionSelection + `
+    latestVersion: versions(first: 1, name: $version) {` + getReadmeSelection
+
+// getResourceFields is what the get documents select of the resource itself.
+const getResourceFields = `
     id
     name
     description
@@ -210,8 +230,11 @@ query($id: CiCatalogResourceID, $fullPath: ID) {
     topics
     verificationLevel
     visibilityLevel
-    latestReleasedAt
-    versions(first: 10) {
+    latestReleasedAt`
+
+// getVersionSelection is what the get documents select of each version, to the
+// end of the connection.
+const getVersionSelection = `
       nodes {
         id
         name
@@ -260,8 +283,11 @@ query($id: CiCatalogResourceID, $fullPath: ID) {
           }
         }
       }
-    }
-    latestVersion: versions(first: 1) {
+    }`
+
+// getReadmeSelection is what the get documents read under the alias, to the
+// end of the document.
+const getReadmeSelection = `
       nodes {
         readme
         readmeHtml
@@ -616,9 +642,14 @@ func inputToItem(inp gqlInput) InputItem {
 
 // ListInput is the input for listing CI/CD Catalog resources.
 type ListInput struct {
-	Search string `json:"search,omitempty" jsonschema:"Search resources by name or description"`
-	Scope  string `json:"scope,omitempty" jsonschema:"Filter scope: ALL (default) or NAMESPACES"`
-	Sort   string `json:"sort,omitempty" jsonschema:"Sort order: NAME_ASC (default), NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC"`
+	Search                   string   `json:"search,omitempty" jsonschema:"Search resources by name or description. GitLab needs at least three characters and answers a shorter term with no resources"`
+	Scope                    string   `json:"scope,omitempty" jsonschema:"Filter scope: ALL (default) or NAMESPACES, which keeps the resources of the namespaces the token's user belongs to"`
+	Sort                     string   `json:"sort,omitempty" jsonschema:"Sort order: STAR_COUNT_DESC (default), STAR_COUNT_ASC, NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC"`
+	Topics                   []string `json:"topics,omitempty" jsonschema:"Project topic names, spelled as the project carries them. A resource matching any one of them is returned"`
+	VerificationLevel        string   `json:"verification_level,omitempty" jsonschema:"Only resources of this verification level"`
+	ExcludeVerificationLevel string   `json:"exclude_verification_level,omitempty" jsonschema:"Leave out resources of this verification level, keeping those that carry no level. GitLab 19.7 and later"`
+	MinAccessLevel           string   `json:"min_access_level,omitempty" jsonschema:"Only resources whose project the token's user has at least this role on. Needs scope NAMESPACES, outside of which GitLab ignores it. GitLab 18.8 and later"`
+	GroupIDs                 []int64  `json:"group_ids,omitempty" jsonschema:"Numeric IDs of groups. Only resources whose project sits directly in one of them are returned, those of a subgroup not included, so name each subgroup. GitLab 19.0 and later"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -630,20 +661,26 @@ type ListOutput struct {
 	Pagination  toolutil.GraphQLPaginationOutput `json:"pagination"`
 }
 
-// List retrieves CI/CD Catalog resources via the GitLab GraphQL API.
+// List retrieves CI/CD Catalog resources via the GitLab GraphQL API, through
+// the oldest document that names every filter the input sets.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
-	vars, err := input.Variables(queryListResources)
+	switch {
+	case input.ExcludeVerificationLevel != "":
+		return listWith(ctx, client, queryListResourcesExcluding, input)
+	case len(input.GroupIDs) > 0:
+		return listWith(ctx, client, queryListResourcesByGroup, input)
+	case input.MinAccessLevel != "":
+		return listWith(ctx, client, queryListResourcesByAccess, input)
+	default:
+		return listWith(ctx, client, queryListResources, input)
+	}
+}
+
+// listWith sends one listing document with the variables the input sets.
+func listWith(ctx context.Context, client *gitlabclient.Client, document string, input ListInput) (ListOutput, error) {
+	vars, err := input.listVariables(document)
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("list_catalog_resources: %w", err)
-	}
-	if input.Search != "" {
-		vars["search"] = input.Search
-	}
-	if input.Scope != "" {
-		vars["scope"] = input.Scope
-	}
-	if input.Sort != "" {
-		vars["sort"] = input.Sort
 	}
 
 	var resp struct {
@@ -654,12 +691,12 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     queryListResources,
+		Query:     document,
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithHint("list_catalog_resources", err,
-			"the CI/CD Catalog requires GitLab 16.7+; scope must be one of {ALL, NAMESPACES}; sort one of {NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC}")
+			"the listing requires GitLab 18.1+, min_access_level 18.8+, group_ids 19.0+ and exclude_verification_level 19.7+; scope must be one of {ALL, NAMESPACES}; sort one of {NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC}")
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors
@@ -692,6 +729,10 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 type GetInput struct {
 	ID       string `json:"id,omitempty" jsonschema:"Catalog resource GID (e.g. gid://gitlab/Ci::CatalogResource/1). Give exactly one of id or full_path. Sending both is refused."`
 	FullPath string `json:"full_path,omitempty" jsonschema:"Full path of the project hosting the resource (e.g. my-group/my-components). Give exactly one of id or full_path. Sending both is refused."`
+	Version  string `json:"version,omitempty" jsonschema:"Name of one published version, which is its release tag (e.g. 1.0.0). versions then holds that version alone, and components and readme are its own. Omit it for the last ten versions with the latest one's components and readme"`
+	// VersionSearch finds versions the last ten may not hold. GitLab reads the
+	// exact name before it and drops it, so Get refuses the two together.
+	VersionSearch string `json:"version_search,omitempty" jsonschema:"Part of a version number (e.g. 1.2). versions then holds up to ten versions whose number contains it, and components and readme are the first one's. Use it to find a version older than the last ten. Cannot be combined with version. GitLab 18.11 and later"`
 }
 
 // GetOutput is the output for getting a single CI/CD Catalog resource.
@@ -715,13 +756,29 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	if input.ID != "" && input.FullPath != "" {
 		return GetOutput{}, errors.New("get_catalog_resource: give exactly one of id or full_path, not both. GitLab refuses a query carrying both")
 	}
+	if input.Version != "" && input.VersionSearch != "" {
+		return GetOutput{}, errors.New("get_catalog_resource: give version for one exact version or version_search for the ones containing a number, not both. GitLab reads version and ignores the search")
+	}
 
 	vars := make(map[string]any)
+	if input.VersionSearch != "" {
+		vars["versionSearch"] = input.VersionSearch
+		return getWith(ctx, client, queryGetResourceSearching, input, vars)
+	}
+	return getWith(ctx, client, queryGetResource, input, vars)
+}
+
+// getWith sends one get document for the resource the input names, with vars
+// holding what the caller of it already set.
+func getWith(ctx context.Context, client *gitlabclient.Client, document string, input GetInput, vars map[string]any) (GetOutput, error) {
 	if input.ID != "" {
 		vars["id"] = input.ID
 	}
 	if input.FullPath != "" {
 		vars["fullPath"] = input.FullPath
+	}
+	if input.Version != "" {
+		vars["version"] = input.Version
 	}
 
 	var resp struct {
@@ -736,7 +793,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	}
 
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     queryGetResource,
+		Query:     document,
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
@@ -756,5 +813,21 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 			lookup, actionReleaseCreate, actionCatalogPublish, actionCatalogList)
 	}
 
-	return GetOutput{Resource: nodeToResourceDetail(*resp.Data.CiCatalogResource)}, nil
+	detail := nodeToResourceDetail(*resp.Data.CiCatalogResource)
+	if input.Version != "" {
+		if len(detail.Versions) == 0 {
+			return GetOutput{}, fmt.Errorf("get_catalog_resource: %q has no version %q the credential may read. Suggestion: a version is named by its release tag, so omit version to read the last ten and take a name from there",
+				detail.FullPath, input.Version)
+		}
+	}
+	if input.VersionSearch != "" && len(detail.Versions) == 0 {
+		return GetOutput{}, fmt.Errorf("get_catalog_resource: %q has no version whose number contains %q. Suggestion: the search reads the number alone, without a leading v, so send a shorter part of it, or omit version_search to read the last ten",
+			detail.FullPath, input.VersionSearch)
+	}
+	if input.Version != "" || input.VersionSearch != "" {
+		// The versions read are the ones asked for, which says nothing of what
+		// the latest is.
+		detail.LatestVersionName = ""
+	}
+	return GetOutput{Resource: detail}, nil
 }

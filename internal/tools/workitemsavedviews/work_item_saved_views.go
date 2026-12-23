@@ -59,7 +59,10 @@ const (
 	subscribeServerErrorHint = "GitLab answered a server error before recording the subscription, which on GitLab 19.4 is what every subscribe made with a token meets: nothing changed, and the view can be followed from the web interface instead"
 )
 
-// Item is one work item saved view. It mirrors [gl.WorkItemSavedView].
+// Item is one work item saved view. It mirrors [gl.WorkItemSavedView] and adds
+// what the two reads select that client-go does not: the share URL, the update
+// time and the author, and on the get the warnings about the filters. The four
+// writes are client-go's documents and answer without them.
 type Item struct {
 	ID              int64  `json:"id"                         jsonschema:"Numeric ID of the saved view"`
 	GID             string `json:"gid,omitempty"              jsonschema:"GraphQL global ID of the saved view"`
@@ -70,6 +73,26 @@ type Item struct {
 	Filters         any    `json:"filters,omitempty"          jsonschema:"Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"`
 	Sort            string `json:"sort,omitempty"             jsonschema:"Sort order the view applies"`
 	DisplaySettings any    `json:"display_settings,omitempty" jsonschema:"Display settings the consuming UI renders the view with"`
+
+	FilterWarnings []FilterWarning `json:"filter_warnings,omitempty" jsonschema:"What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is"`
+	ShareURL       string          `json:"share_url,omitempty"       jsonschema:"Address that opens the view and subscribes whoever follows it. Only on get and list"`
+	UpdatedAt      string          `json:"updated_at,omitempty"      jsonschema:"When the view last changed. Only on get and list"`
+	Author         *Author         `json:"author,omitempty"          jsonschema:"User who wrote the view. Only on get and list, and absent when GitLab does not show the user"`
+}
+
+// Author is the user who wrote a saved view.
+type Author struct {
+	ID       int64  `json:"id"`
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	WebURL   string `json:"web_url"`
+}
+
+// FilterWarning is what GitLab warns of in one filter of a view, such as a
+// label or a user that is gone.
+type FilterWarning struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
 }
 
 // toItem converts an SDK saved view into the MCP output shape, decoding the two
@@ -120,7 +143,10 @@ type GetOutput struct {
 
 // ListInput selects a page of the saved views under a namespace.
 type ListInput struct {
-	NamespacePath string `json:"namespace_path" jsonschema:"Full path of the group or project whose saved views to list,required"`
+	NamespacePath  string `json:"namespace_path" jsonschema:"Full path of the group or project whose saved views to list,required"`
+	Search         string `json:"search,omitempty" jsonschema:"Only views whose name or description matches this text"`
+	SubscribedOnly bool   `json:"subscribed_only,omitempty" jsonschema:"Only the views the token's user is subscribed to"`
+	Sort           string `json:"sort,omitempty" jsonschema:"Order of the views: ID (default, newest first), NAME_ASC, or RELATIVE_POSITION, the order the user arranged the followed views in, which needs subscribed_only"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -192,20 +218,20 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		return GetOutput{}, err
 	}
 	if input.SavedViewID <= 0 {
-		return GetOutput{}, toolutil.ErrRequiredInt64("get_work_item_saved_view", "saved_view_id")
+		return GetOutput{}, toolutil.ErrRequiredInt64(operationGet, "saved_view_id")
 	}
 
-	view, _, err := client.GL().WorkItemSavedViews.GetWorkItemSavedView(namespacePath, input.SavedViewID, gl.WithContext(ctx))
+	view, err := getView(ctx, client, namespacePath, input.SavedViewID)
 	if err != nil {
-		return GetOutput{}, wrapLookupErr("get_work_item_saved_view", err)
+		return GetOutput{}, err
 	}
-	return GetOutput{NamespacePath: namespacePath, SavedView: toItem(view)}, nil
+	return GetOutput{NamespacePath: namespacePath, SavedView: view}, nil
 }
 
 // List returns a page of the saved views under a namespace.
 //
 // Filters are absent from every entry: GitLab resolves that field at most once
-// per GraphQL request, so the SDK's list query does not ask for it. Reading a
+// per GraphQL request, so the list's document does not ask for it. Reading a
 // view's filters means calling Get on it.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
@@ -215,56 +241,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err != nil {
 		return ListOutput{}, err
 	}
-
-	// The direction is resolved by the shared helper rather than here, so that
-	// this domain and the ones querying GraphQL directly answer a backward
-	// request the same way. The SDK ignores Last whenever First is set, so a
-	// request that named both would silently page forward.
-	cursor, err := input.Resolve()
-	if err != nil {
-		return ListOutput{}, fmt.Errorf("list_work_item_saved_views: %w", err)
-	}
-	opts := &gl.ListWorkItemSavedViewsOptions{}
-	if cursor.After != "" {
-		opts.After = new(cursor.After)
-	}
-	if cursor.Before != "" {
-		opts.Before = new(cursor.Before)
-	}
-	if cursor.First != nil {
-		opts.First = new(int64(*cursor.First))
-	}
-	if cursor.Last != nil {
-		opts.Last = new(int64(*cursor.Last))
-	}
-
-	views, resp, err := client.GL().WorkItemSavedViews.ListWorkItemSavedViews(namespacePath, opts, gl.WithContext(ctx))
-	if err != nil {
-		return ListOutput{}, wrapLookupErr("list_work_item_saved_views", err)
-	}
-
-	out := ListOutput{NamespacePath: namespacePath, SavedViews: make([]Item, 0, len(views))}
-	for _, view := range views {
-		out.SavedViews = append(out.SavedViews, toItem(view))
-	}
-	out.Pagination = pagination(resp)
-	return out, nil
-}
-
-// pagination reads the cursor metadata client-go hangs off a list's response.
-// client-go sets it on every list it answers, so the guard is for an answer
-// that reaches here without it rather than for one that does today, and a
-// test drives it directly.
-func pagination(resp *gl.Response) toolutil.GraphQLPaginationOutput {
-	if resp == nil || resp.PageInfo == nil {
-		return toolutil.GraphQLPaginationOutput{}
-	}
-	return toolutil.GraphQLPaginationOutput{
-		HasNextPage:     resp.PageInfo.HasNextPage,
-		HasPreviousPage: resp.PageInfo.HasPreviousPage,
-		EndCursor:       resp.PageInfo.EndCursor,
-		StartCursor:     resp.PageInfo.StartCursor,
-	}
+	return listViews(ctx, client, namespacePath, input)
 }
 
 // Create creates a saved view under a namespace.

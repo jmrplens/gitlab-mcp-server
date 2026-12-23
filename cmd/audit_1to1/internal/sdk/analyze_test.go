@@ -717,6 +717,14 @@ func TestBuildReport_Repository_ReplacesThatAnswerNothing_FailTheGate(t *testing
 		"TerraformStates.List":      "terraformstates.listPage: " + reason,
 		"TerraformStates.Lst":       "terraformstates.listPage: " + reason,
 	}
+	for operation, committed := range original {
+		if planted[operation].Reason == reason {
+			continue
+		}
+		for _, method := range committed.Replaces {
+			handed[method] = operation + ": " + committed.Reason
+		}
+	}
 	if got := CoveredGraphQLMethods(); !reflect.DeepEqual(got, handed) {
 		t.Errorf("CoveredGraphQLMethods =\n%v\nwant\n%v, no method of a service other than its operation's", got, handed)
 	}

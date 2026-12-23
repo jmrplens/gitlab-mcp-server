@@ -2351,6 +2351,9 @@ var presenceBeside = map[string]map[string]any{
 	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
 	// A to-do is named to mark it as done, never to add one.
 	"*.current_user_todos.todo_id": {"current_user_todos": map[string]any{"action": "MARK_AS_DONE", "todo_id": 7}},
+	// GitLab reads the role in the scope of the caller's own namespaces alone,
+	// and the handler refuses it in any other.
+	"ci_catalog.list.min_access_level": {"scope": "NAMESPACES"},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},

@@ -254,6 +254,16 @@ var graphqlDecisions = map[string]decision{
 		Replaces: []string{"TerraformStates.List"},
 	},
 
+	// KEEP: the wrapper's list takes no search, sort or subscribed filter, and
+	// neither read selects the author, the last change, the share URL or the
+	// filter warnings. The waits entry for workitemsavedviews.readSavedViews
+	// names each, and the handlers go back to the wrapper when it has them.
+	"workitemsavedviews.readSavedViews": {
+		Decision: decisionKeep,
+		Reason:   "ListWorkItemSavedViewsOptions carries the four paging arguments alone, and WorkItemSavedView has no author, updatedAt, shareUrl or filterWarnings; the handler's two documents take search, sort and subscribedOnly and select the four, and retire when client-go does both",
+		Replaces: []string{"WorkItemSavedViews.ListWorkItemSavedViews", "WorkItemSavedViews.GetWorkItemSavedView"},
+	},
+
 	// KEEP: the wrapper has no method for this one operation. Every other work
 	// item action goes through WorkItems; the change of type is a mutation of
 	// its own, and it retires when client-go models workItemConvert.

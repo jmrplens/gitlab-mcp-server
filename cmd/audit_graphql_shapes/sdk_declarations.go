@@ -230,14 +230,6 @@ func declaredSDKShapes() []sdkShapeDeclaration {
 				"connectionGQL, whose PageInfo the document does not select. The method pages the users and hands on " +
 				"achievement.UniqueUsers.PageInfo, the inner connection's, so the outer one is never read.",
 		},
-		{
-			Method: "WorkItemSavedViewsService.ListWorkItemSavedViews", Path: "data.namespace.savedViews.nodes[].filters",
-			Category: categoryResolvedOncePerRequest,
-			Reason: "GitLab resolves a saved view's filters for one view per request (FieldCallCount, limit 1, in " +
-				"app/graphql/types/work_items/saved_views/saved_view_type.rb), so the list leaves them out and client-go " +
-				"documents Filters as always empty on a listed view, to be read with GetWorkItemSavedView. Our list " +
-				"publishes no filters and its card tells the caller to read them by ID for the same reason.",
-		},
 	}, securityShapes(), workItemShapes("WorkItemsService.GetWorkItem", "data.namespace.workItem"),
 		workItemShapes("WorkItemsService.CreateWorkItem", "data.workItemCreate.workItem"),
 		workItemShapes("WorkItemsService.UpdateWorkItem", "data.workItemUpdate.workItem"))

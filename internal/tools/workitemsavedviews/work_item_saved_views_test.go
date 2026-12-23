@@ -18,8 +18,6 @@ import (
 	"strings"
 	"testing"
 
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -1026,24 +1024,6 @@ func TestHints_NameTheListingByItsCanonicalID(t *testing.T) {
 				t.Errorf("hint %q does not name %s", hint, actionList)
 			}
 		})
-	}
-}
-
-// TestPagination_ResponseWithoutPageInfo_IsNoPage verifies the guard of the
-// listing's cursor reader: a response client-go hung no page information on,
-// or none at all, reads as an empty page rather than panicking, and one that
-// carries it is copied whole.
-func TestPagination_ResponseWithoutPageInfo_IsNoPage(t *testing.T) {
-	if got := pagination(nil); got != (toolutil.GraphQLPaginationOutput{}) {
-		t.Errorf("pagination(nil) = %+v, want no page", got)
-	}
-	if got := pagination(&gl.Response{}); got != (toolutil.GraphQLPaginationOutput{}) {
-		t.Errorf("pagination(no page info) = %+v, want no page", got)
-	}
-	info := &gl.PageInfo{HasNextPage: true, HasPreviousPage: true, EndCursor: "end", StartCursor: "start"}
-	want := toolutil.GraphQLPaginationOutput{HasNextPage: true, HasPreviousPage: true, EndCursor: "end", StartCursor: "start"}
-	if got := pagination(&gl.Response{PageInfo: info}); got != want {
-		t.Errorf("pagination(page info) = %+v, want %+v", got, want)
 	}
 }
 

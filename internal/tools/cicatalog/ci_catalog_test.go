@@ -1365,6 +1365,8 @@ func TestFormatGetMarkdown_WithComponents(t *testing.T) {
 				Name:     "go-pipeline",
 				FullPath: "my-group/go-pipeline",
 				WebPath:  "/explore/catalog/my-group/go-pipeline",
+
+				LatestVersionName: "2.1.0",
 			},
 			Components: []ComponentItem{
 				{
@@ -1386,6 +1388,7 @@ func TestFormatGetMarkdown_WithComponents(t *testing.T) {
 		"- **ID**: `gid://gitlab/Ci::CatalogResource/1`\n" +
 		"- **Full Path**: `my-group/go-pipeline`\n" +
 		"- **Web Path**: `/explore/catalog/my-group/go-pipeline`\n" +
+		"- **Latest Version**: 2.1.0\n" +
 		"\n### Components (Latest Version)\n\n" +
 		"#### build\n\n" +
 		"- **Description**: Build binary\n" +
@@ -1963,6 +1966,9 @@ func TestActionSpecs_ListCarriesTheCatalogEnums(t *testing.T) {
 		want := []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("scope", catalogScopeValues...),
 			toolutil.SchemaEnumOverride("sort", catalogSortValues...),
+			toolutil.SchemaEnumOverride("verification_level", catalogVerificationLevels...),
+			toolutil.SchemaEnumOverride("exclude_verification_level", catalogVerificationLevels...),
+			toolutil.SchemaEnumOverride("min_access_level", catalogAccessLevels...),
 		}
 		if !reflect.DeepEqual(spec.InputSchemaOverrides, want) {
 			t.Errorf("InputSchemaOverrides = %+v, want %+v", spec.InputSchemaOverrides, want)

@@ -1443,6 +1443,15 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Unseen:   []string{"workitemsavedviews.readSavedViews"},
+		Predicates: slices.Concat(
+			lacksKeys("ListWorkItemSavedViewsOptions", "Search", "Sort", "SubscribedOnly"),
+			lacksKeys("WorkItemSavedView", "author", "updatedAt", "shareUrl", "filterWarnings"),
+		),
+		Reason: "client-go's saved view list takes the four paging arguments alone and its saved view has no author, last change, share URL or filter warnings, so issue.work_item_saved_view_list and issue.work_item_saved_view_get send documents of their own",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"clusteragents.sendURLConfig"},
 		Predicates: []Predicate{
 			NoMethodFor{Route: "GET /projects/:/cluster_agents/:/url_configurations"},
