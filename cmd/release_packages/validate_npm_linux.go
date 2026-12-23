@@ -125,16 +125,16 @@ func serverUnder(ancestor int, exe string) int {
 }
 
 // until polls cond every interval until it holds or deadline passes, and
-// reports the time it took or false.
-func until(cond func() bool, deadline, interval time.Duration) (time.Duration, bool) {
+// reports whether it held.
+func until(cond func() bool, deadline, interval time.Duration) bool {
 	start := time.Now()
 	for time.Since(start) < deadline {
 		if cond() {
-			return time.Since(start), true
+			return true
 		}
 		time.Sleep(interval)
 	}
-	return 0, false
+	return false
 }
 
 // freePort is a loopback port nothing listens on now.
@@ -223,7 +223,7 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 			<-exited
 		}
 	}()
-	_, ready := until(func() bool {
+	ready := until(func() bool {
 		if server == 0 {
 			server = serverUnder(npx.Process.Pid, exe)
 		}
@@ -238,8 +238,12 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 		return
 	}
 	_, launcher, _ = procStat(server)
+	// Timed from before the signal, so a stall right after it cannot report
+	// less time than the server really took to end.
+	signaled := time.Now()
 	_ = npx.Process.Signal(syscall.SIGTERM)
-	took, gone := until(func() bool { return !alive(server) }, npmStopDeadline, 100*time.Millisecond)
+	gone := until(func() bool { return !alive(server) }, npmStopDeadline, 100*time.Millisecond)
+	took := time.Since(signaled)
 	if !gone {
 		state, _, _ := procStat(server)
 		n.failf("%s: the server outlived a SIGTERM to npx by %s (pid %d, state %s)", label, npmStopDeadline, server, state)

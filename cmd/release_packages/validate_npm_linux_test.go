@@ -52,12 +52,14 @@ func init() {
 		return
 	}
 	runtime.LockOSThread()
+	// Read before the server can answer: the stop check signals npx once it
+	// has, and a parent read after that could already be the adopter's.
+	parent := os.Getppid()
 	if addr := httpAddr(os.Args); addr != "" {
 		go fakeHTTPServer(addr)
 	} else {
 		go fakeServer("ok", os.Stdin, os.Stdout)
 	}
-	parent := os.Getppid()
 	for os.Getppid() == parent {
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -235,7 +237,7 @@ func TestAlive_ExitedChildAwaitingReap_ReadsAsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := child.Process.Pid
-	_, zombie := until(func() bool {
+	zombie := until(func() bool {
 		state, _, _ := procStat(pid)
 		return state == "Z"
 	}, 10*time.Second, 10*time.Millisecond)
