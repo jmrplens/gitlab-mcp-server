@@ -149,7 +149,7 @@ func TestHasExplicitConfirm(t *testing.T) {
 func TestConfirmDestructiveAction_YOLOMode(t *testing.T) {
 	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
 
-	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, nil, testConfirmPrompt)
+	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, ActionRoute{}, nil, testConfirmPrompt)
 	if guardErr != nil {
 		t.Fatalf("unexpected protocol error: %v", guardErr)
 	}
@@ -163,7 +163,7 @@ func TestConfirmDestructiveAction_YOLOMode(t *testing.T) {
 // parameters contain confirm:true.
 func TestConfirmDestructiveAction_ExplicitConfirm(t *testing.T) {
 	params := map[string]any{"confirm": true}
-	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, params, testConfirmPrompt)
+	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, ActionRoute{}, params, testConfirmPrompt)
 	if guardErr != nil {
 		t.Fatalf("unexpected protocol error: %v", guardErr)
 	}
@@ -177,7 +177,7 @@ func TestConfirmDestructiveAction_ExplicitConfirm(t *testing.T) {
 // (elicitation unsupported): the action must not proceed, and the error
 // result must tell the caller how to confirm explicitly.
 func TestConfirmDestructiveAction_NoElicitation(t *testing.T) {
-	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, nil, testConfirmPrompt)
+	result, guardErr := ConfirmDestructiveAction(context.Background(), nil, ActionRoute{}, nil, testConfirmPrompt)
 	if guardErr != nil {
 		t.Fatalf("unexpected protocol error: %v", guardErr)
 	}
@@ -194,7 +194,7 @@ func TestConfirmDestructiveAction_NoElicitation(t *testing.T) {
 // requests fail closed when the client does not support elicitation.
 func TestConfirmDestructiveAction_RequestWithoutElicitation(t *testing.T) {
 	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "delete_project"}}
-	result, guardErr := ConfirmDestructiveAction(context.Background(), req, nil, testConfirmPrompt)
+	result, guardErr := ConfirmDestructiveAction(context.Background(), req, ActionRoute{}, nil, testConfirmPrompt)
 	if guardErr != nil {
 		t.Fatalf("unexpected protocol error: %v", guardErr)
 	}
@@ -205,6 +205,48 @@ func TestConfirmDestructiveAction_RequestWithoutElicitation(t *testing.T) {
 		t.Errorf("result.IsError = false, want true")
 	}
 	assertConfirmGuardText(t, result)
+}
+
+// destructiveEffectInput is the input of the route the effect tests build.
+type destructiveEffectInput struct {
+	ID   int64 `json:"id" jsonschema:"ID,required"`
+	Hard bool  `json:"hard,omitempty" jsonschema:"Hard"`
+}
+
+// TestConfirmDestructiveAction_WithoutElicitation_NamesTheDestructiveEffect
+// verifies the refusal of a call nobody can be asked about carries what the
+// route says that call destroys, between the prompt and the way to confirm,
+// and that it is the text it always was for a call with no such effect, for
+// arguments that do not decode, which the handler refuses whatever is
+// confirmed, and for a route that declares none.
+func TestConfirmDestructiveAction_WithoutElicitation_NamesTheDestructiveEffect(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "false")
+	const tail = " The connected client cannot prompt for confirmation. Re-send with confirm=true only after the user explicitly approves this operation."
+	declared := ActionRoute{}.WithDestructiveEffect(DestructiveEffectOf(func(input destructiveEffectInput) (i18n.Message, bool) {
+		return i18n.New(i18n.ConfirmTargetProject, i18n.N("id", input.ID)), input.Hard
+	}))
+	tests := []struct {
+		name   string
+		route  ActionRoute
+		params map[string]any
+		want   string
+	}{
+		{name: "an effect", route: declared, params: map[string]any{"id": "7", "hard": true}, want: testConfirmPromptEnglish + " project 7" + tail},
+		{name: "no effect", route: declared, params: map[string]any{"id": 7}, want: testConfirmPromptEnglish + tail},
+		{name: "arguments that do not decode", route: declared, params: map[string]any{"id": "seven", "hard": true}, want: testConfirmPromptEnglish + tail},
+		{name: "a route that declares none", params: map[string]any{"id": 7, "hard": true}, want: testConfirmPromptEnglish + tail},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := ConfirmDestructiveAction(t.Context(), nil, tt.route, tt.params, testConfirmPrompt)
+			if err != nil || result == nil || !result.IsError {
+				t.Fatalf("ConfirmDestructiveAction() = %+v, %v, want a refusal", result, err)
+			}
+			if got := result.Content[0].(*mcp.TextContent).Text; !strings.Contains(got, tt.want) {
+				t.Errorf("refusal =\n%q\nwant it to carry\n%q", got, tt.want)
+			}
+		})
+	}
 }
 
 // confirmGuardServer builds an in-memory server with two destructive-guarded
@@ -221,7 +263,7 @@ func confirmGuardServer(t *testing.T, asked chan<- string) *mcp.ClientSession {
 	}
 	server.AddTool(&mcp.Tool{Name: "guarded", Description: "guarded", InputSchema: schema},
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			result, err := ConfirmDestructiveAction(ctx, req, nil, testConfirmPrompt)
+			result, err := ConfirmDestructiveAction(ctx, req, ActionRoute{}, nil, testConfirmPrompt)
 			if err != nil {
 				return nil, err
 			}
@@ -233,7 +275,7 @@ func confirmGuardServer(t *testing.T, asked chan<- string) *mcp.ClientSession {
 	server.AddTool(&mcp.Tool{Name: "corrupt", Description: "corrupt", InputSchema: schema},
 		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			req.Params.RequestState = "{not json"
-			result, err := ConfirmDestructiveAction(ctx, req, nil, testConfirmPrompt)
+			result, err := ConfirmDestructiveAction(ctx, req, ActionRoute{}, nil, testConfirmPrompt)
 			if err != nil {
 				return nil, err
 			}
@@ -640,7 +682,7 @@ func TestConfirmAction_MalformedAnswerIsNotAUserDecision(t *testing.T) {
 				},
 			}
 
-			result, guardErr := ConfirmDestructiveAction(context.Background(), req, nil, testConfirmPrompt)
+			result, guardErr := ConfirmDestructiveAction(context.Background(), req, ActionRoute{}, nil, testConfirmPrompt)
 			if guardErr != nil {
 				t.Fatalf("unexpected protocol error: %v", guardErr)
 			}
@@ -760,7 +802,7 @@ func TestConfirmDestructiveAction_ProtocolFaultsAreJSONRPCErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := &mcp.CallToolRequest{Session: &mcp.ServerSession{}, Params: tt.params}
 
-			result, err := ConfirmDestructiveAction(context.Background(), req, nil, testConfirmPrompt)
+			result, err := ConfirmDestructiveAction(context.Background(), req, ActionRoute{}, nil, testConfirmPrompt)
 
 			if !tt.wantRPCError {
 				if err != nil {

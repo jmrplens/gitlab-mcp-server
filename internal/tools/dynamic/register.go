@@ -961,7 +961,11 @@ func (r *Registry) Execute(ctx context.Context, req *mcp.CallToolRequest, input 
 		// the default surface, so leaving it out meant the most common
 		// needs_confirmation refusals never reached the refusal metric at all.
 		toolutil.LogToolRefusal(ctx, req, executeCallName(entry.ID), toolutil.RefusalNeedsConfirmation)
-		return toolutil.ErrorResult(fmt.Sprintf("gitlab_execute_action: action %q is destructive. Re-send with confirm=true only after the user explicitly approves this operation.", entry.ID)), nil, nil
+		// This surface asks nobody, and the confirm=true asked for here also
+		// answers a question the handler would raise for some arguments, so
+		// what such a call destroys is named now or never.
+		return toolutil.ErrorResult(fmt.Sprintf("gitlab_execute_action: action %q is destructive.%s Re-send with confirm=true only after the user explicitly approves this operation.",
+			entry.ID, entry.Route.DestructiveEffectSentence(params))), nil, nil
 	}
 
 	handler := r.handlers[entry.Tool]

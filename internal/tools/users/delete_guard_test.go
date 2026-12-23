@@ -42,6 +42,33 @@ func TestDelete_HardDelete_IsRefusedUntilItIsApproved(t *testing.T) {
 	}
 }
 
+// TestDelete_RouteEffect_IsTheHandlersOwnQuestion verifies that the route of
+// user.delete carries the hard delete's question as its destructive effect,
+// word for word, with the arguments read as the handler reads them, and that
+// a deletion without the flag has no effect to name. The dispatchers put that
+// text in the refusal of a call nobody has confirmed, and confirm=true then
+// answers the handler's question unasked.
+func TestDelete_RouteEffect_IsTheHandlersOwnQuestion(t *testing.T) {
+	route := userSpecsByTool(t, ActionSpecs(newUserActionSpecClient(t)))["gitlab_delete_user"].Route
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{name: "true", params: map[string]any{"user_id": 42, "hard_delete": true}, want: " " + hardDeleteQuestion},
+		{name: "true with the id as text", params: map[string]any{"user_id": "42", "hard_delete": true}, want: " " + hardDeleteQuestion},
+		{name: "false", params: map[string]any{"user_id": 42, "hard_delete": false}},
+		{name: "omitted", params: map[string]any{"user_id": 42}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := route.DestructiveEffectSentence(tt.params); got != tt.want {
+				t.Errorf("DestructiveEffectSentence() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestDelete_EachMode_SendsWhatTheCallNames drives the three forms of the
 // flag with confirmation switched off, so what is held is the request: an
 // omitted flag sends nothing, which is the call this action always made, and
@@ -129,7 +156,8 @@ func TestDelete_ThroughADispatcher_AsksOnceForTheAccountAndAgainForTheRest(t *te
 				asked = append(asked, message)
 				return &mcp.ElicitResult{Action: "accept", Content: map[string]any{"confirmed": confirmed}}, nil
 			}
-			session := userDispatcherSession(t, toolutil.ActionMap{"delete": toolutil.DestructiveAction(client, Delete)}, answer)
+			route := userSpecsByTool(t, ActionSpecs(client))["gitlab_delete_user"].Route
+			session := userDispatcherSession(t, toolutil.ActionMap{"delete": route}, answer)
 
 			result, err := session.CallTool(t.Context(), &mcp.CallToolParams{
 				Name: "gitlab_user", Arguments: map[string]any{"action": "delete", "params": tt.params},

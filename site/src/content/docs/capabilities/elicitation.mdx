@@ -221,7 +221,7 @@ Elicitation is also used for **confirmation prompts** before destructive operati
 
 A client that cannot elicit is refused with a message asking it to send the call again with `confirm: true` only after the user approves, and nothing reaches GitLab. On a `2026-07-28` session the question travels as one multi-round-trip input request.
 
-The default dynamic surface never asks: `gitlab_execute_action` refuses an action classified destructive unless the call carries `confirm: true` or `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips the confirmation, as step 1 does on the other two surfaces. Only the guards that depend on the arguments elicit there too. [Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions) lists which actions count as destructive and describes each guard.
+The default dynamic surface never asks: `gitlab_execute_action` refuses an action classified destructive unless the call carries `confirm: true` or `GITLAB_MCP_YOLO_MODE` (or `AUTOPILOT`) skips the confirmation, as step 1 does on the other two surfaces. Only the guards that depend on the arguments elicit there too, and one of them does not: the second question of a `user.delete` that sends `hard_delete` belongs to an action already classified destructive, so there, as with a client that cannot elicit, the refusal states what the question would have asked, and `confirm: true` answers both. [Destructive actions](/gitlab-mcp-server/operations/security/#destructive-actions) lists which actions count as destructive and describes each guard.
 
 ## How is the input kept safe?
 

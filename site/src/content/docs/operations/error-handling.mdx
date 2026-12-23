@@ -270,7 +270,7 @@ On every surface a destructive call proceeds on the first of these that holds:
 2. The call carries `"confirm": true` (inside `params` on the meta surface, at the top level of the arguments on the dynamic one).
 3. On the meta and individual surfaces, the client supports elicitation and the user approves the prompt, `Confirm gitlab_branch/delete? This action may be irreversible.` On protocol 2026-07-28 the question travels as an input request the client answers by sending the call again ([Elicitation](/gitlab-mcp-server/capabilities/elicitation/)).
 
-Otherwise it **fails closed** and nothing reaches GitLab: `Confirm gitlab_branch/delete? This action may be irreversible. The connected client cannot prompt for confirmation. Re-send with confirm=true only after the user explicitly approves this operation.`
+Otherwise it **fails closed** and nothing reaches GitLab: `Confirm gitlab_branch/delete? This action may be irreversible. The connected client cannot prompt for confirmation. Re-send with confirm=true only after the user explicitly approves this operation.` For a `user.delete` that sends `hard_delete`, this refusal and the dynamic surface's also say what the flag deletes ([Security](/gitlab-mcp-server/operations/security/)).
 
 When the user is asked, every answer but an approval returns an error result, since the action produced nothing:
 

@@ -29,6 +29,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dynamic"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -2245,6 +2246,92 @@ func TestDestructiveCall_UnservableEnumOutsideTheSet_IsRefusedBeforeConfirmation
 			}
 			if ran.Load() {
 				t.Error("the route ran, want neither call to reach it")
+			}
+		})
+	}
+}
+
+// TestDestructiveCall_HardDeleteNobodyIsAskedAbout_RefusalNamesWhatItDestroys
+// drives user.delete over the served catalog with a client that cannot
+// elicit, on the three surfaces. The refusal is then all a person is shown
+// before confirm=true answers every question the action has, so one that names
+// the action alone would have them approve the deletion of an account without
+// being told that hard_delete takes the user's contributions and the groups
+// they alone own with it. A deletion without the flag destroys neither, and
+// its refusal says neither. No call here reaches GitLab.
+func TestDestructiveCall_HardDeleteNobodyIsAskedAbout_RefusalNamesWhatItDestroys(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "false")
+	const (
+		effect = "Delete user 42 together with everything they contributed? GitLab deletes their personal projects, issues, merge requests," +
+			" comments and other contributions, and every group they alone own with the projects in it. No call brings any of it back."
+		resend        = " Re-send with confirm=true only after the user explicitly approves this operation."
+		cannotPrompt  = " The connected client cannot prompt for confirmation."
+		dynamicOpens  = `gitlab_execute_action: action "user.delete" is destructive.`
+		metaOpens     = "Confirm gitlab_user/delete? This action may be irreversible."
+		individualAsk = "Confirm gitlab_delete_user? This action may be irreversible."
+	)
+	surfaces := []struct {
+		name    string
+		session func(*testing.T) *mcp.ClientSession
+		tool    string
+		args    func(params map[string]any) map[string]any
+		opens   string
+		closes  string
+	}{
+		{
+			name: "dynamic", tool: "gitlab_execute_action", opens: dynamicOpens, closes: resend,
+			session: func(t *testing.T) *mcp.ClientSession {
+				t.Helper()
+				return newDynamicMCPSession(t, testutil.ForbiddenHandler(t))
+			},
+			args: func(params map[string]any) map[string]any {
+				return map[string]any{"action": "user.delete", "params": params}
+			},
+		},
+		{
+			name: "meta", tool: "gitlab_user", opens: metaOpens, closes: cannotPrompt + resend,
+			session: func(t *testing.T) *mcp.ClientSession {
+				t.Helper()
+				return newMetaMCPSession(t, testutil.ForbiddenHandler(t), false)
+			},
+			args: func(params map[string]any) map[string]any {
+				return map[string]any{"action": "delete", "params": params}
+			},
+		},
+		{
+			name: "individual", tool: "gitlab_delete_user", opens: individualAsk, closes: cannotPrompt + resend,
+			session: func(t *testing.T) *mcp.ClientSession {
+				t.Helper()
+				return newMCPSession(t, testutil.ForbiddenHandler(t), false)
+			},
+			args: func(params map[string]any) map[string]any { return params },
+		},
+	}
+	calls := []struct {
+		name   string
+		params map[string]any
+		says   string
+	}{
+		{name: "hard_delete true", params: map[string]any{"user_id": 42, "hard_delete": true}, says: " " + effect},
+		{name: "hard_delete false", params: map[string]any{"user_id": 42, "hard_delete": false}},
+		{name: "hard_delete omitted", params: map[string]any{"user_id": 42}},
+	}
+	for _, surface := range surfaces {
+		t.Run(surface.name, func(t *testing.T) {
+			session := surface.session(t)
+			for _, call := range calls {
+				t.Run(call.name, func(t *testing.T) {
+					result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: surface.tool, Arguments: surface.args(call.params)})
+					if err != nil {
+						t.Fatalf("CallTool() error = %v", err)
+					}
+					if !result.IsError {
+						t.Fatal("the call was not refused")
+					}
+					if got, want := extractText(t, result), surface.opens+call.says+surface.closes; !strings.Contains(got, want) {
+						t.Errorf("refusal =\n%q\nwant it to carry\n%q", got, want)
+					}
+				})
 			}
 		})
 	}

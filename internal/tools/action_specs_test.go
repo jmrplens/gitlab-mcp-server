@@ -1591,6 +1591,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.modify.avatar":                                       clearNotStored(reasonAvatarUpload),
 	"user.modify.email":                                        clearRequired("a user has a primary email"),
 	"user.modify.extern_uid":                                   clearNotStored("links an external identity, an operation rather than a stored value"),
+	"user.modify.group_id_for_saml":                            clearNotStored("names the group whose SAML provider the identity in provider and extern_uid belongs to, an operation rather than a stored value, and is refused without both"),
 	"user.modify.name":                                         clearRequired("a user has a name"),
 	"user.modify.password":                                     clearNotStored("a secret GitLab only ever replaces"),
 	"user.modify.provider":                                     clearNotStored("links an external identity, an operation rather than a stored value"),

@@ -544,7 +544,7 @@ The tag's value says what of the field is secret:
   `secret`, `jwt`, `dsn`...) or spelling (`api_key`, `private_key`,
   `service_account_json`, `license_key`, `user_key`, `connection_string`...),
   or ends in `webhook`, and its last word does not make it a fact about one
-  (`_id`, `_at`, `_enabled`, `_name`...). Text, an object or an array under
+  (`_id`, `_at`, `_deadline`, `_enabled`, `_name`...). Text, an object or an array under
   such a name is redacted, a number only when the name ends in the
   credential (`password` but not `minimum_password_length`), and a switch
   never. A few words count only as the last one (`webhook`, `pass`, `pin`,

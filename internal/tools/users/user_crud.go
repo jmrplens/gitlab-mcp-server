@@ -267,7 +267,7 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 		return DeleteOutput{}, err
 	}
 
-	if err := confirmHardDelete(ctx, input.UserID, input.HardDelete); err != nil {
+	if err := confirmHardDelete(ctx, input); err != nil {
 		return DeleteOutput{}, err
 	}
 

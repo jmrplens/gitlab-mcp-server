@@ -66,7 +66,7 @@ func surfaceToolHandler(toolName string, route ActionRoute, formatResult FormatR
 			// Quoted as the %q verb this replaced quoted it, so the English
 			// question is the one asked before it became a catalog message.
 			prompt := i18n.New(i18n.ConfirmDestructiveStandalone, i18n.S("tool", strconv.Quote(toolName)))
-			guard, guardErr := ConfirmDestructiveAction(ctx, req, input, prompt)
+			guard, guardErr := ConfirmDestructiveAction(ctx, req, route, input, prompt)
 			if guardErr != nil {
 				LogToolCallAll(ctx, req, toolName, start, nil, guardErr)
 				return nil, nil, guardErr

@@ -81,7 +81,9 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_modify_user — update an existing user's profile fields.
 		userUpdateSpec("modify", toolutil.RouteAction(client, Modify), "gitlab_modify_user"),
 		// gitlab_delete_user — delete a user account (destructive, admin-only).
-		userDeleteSpec("delete", toolutil.DestructiveAction(client, Delete), "gitlab_delete_user"),
+		// The refusal of an unconfirmed hard delete names what it destroys.
+		userDeleteSpec("delete", toolutil.DestructiveAction(client, Delete).
+			WithDestructiveEffect(toolutil.DestructiveEffectOf(hardDeleteEffect)), "gitlab_delete_user"),
 		// gitlab_list_ssh_keys_for_user: list SSH keys for a specific user, by ID or username.
 		userReadSpec("ssh_keys_for_user", toolutil.RouteAction(client, ListSSHKeysForUser), "gitlab_list_ssh_keys_for_user"),
 		// gitlab_get_ssh_key — fetch the current user's SSH key by ID.

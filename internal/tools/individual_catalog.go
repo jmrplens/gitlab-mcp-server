@@ -397,7 +397,7 @@ func individualCatalogHandler(toolName string, action actioncatalog.Action, form
 				return refused, nil, nil
 			}
 			prompt := i18n.New(i18n.ConfirmDestructiveIndividual, i18n.S("tool", toolName))
-			guard, guardErr := toolutil.ConfirmDestructiveAction(ctx, req, input, prompt)
+			guard, guardErr := toolutil.ConfirmDestructiveAction(ctx, req, action.Route, input, prompt)
 			if guardErr != nil {
 				return nil, nil, guardErr
 			}
