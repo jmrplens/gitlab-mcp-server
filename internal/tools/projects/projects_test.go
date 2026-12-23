@@ -10544,6 +10544,8 @@ func distinctScalarFixture(types ...reflect.Type) map[string]any {
 				fixture[key] = key
 			case ft.Kind() == reflect.Int || ft.Kind() == reflect.Int64:
 				fixture[key] = n*100 + 1
+			case ft.Kind() == reflect.Float64:
+				fixture[key] = float64(n) + 0.5
 			case ft.Kind() == reflect.Slice && ft.Elem().Kind() == reflect.String:
 				fixture[key] = []string{key + "-1", key + "-2"}
 			}

@@ -63,6 +63,20 @@ func containsKey(keys []string, want string) bool {
 	return slices.Contains(keys, want)
 }
 
+// assertDeliveryLoggingRead holds a hook added with log_successful_deliveries
+// true and log_failed_deliveries false to both. Each is the opposite of what
+// a new hook gets when it is left out, so the answer tells whether GitLab
+// read them. An instance before 19.7 ignores them and answers neither.
+func assertDeliveryLoggingRead(e *harness.Env, logged toolutil.HookDeliveryLogging) {
+	e.T.Helper()
+	if !e.GitLabAtLeast(19, 7) {
+		return
+	}
+	if logged.LogSuccessfulDeliveries == nil || !*logged.LogSuccessfulDeliveries || logged.LogFailedDeliveries == nil || *logged.LogFailedDeliveries {
+		e.T.Errorf("hook_add answered the delivery logging %+v, want successes on and failures off", logged)
+	}
+}
+
 // TestProjectHooks_Lifecycle_HeadersVariablesAndDelivery adds a webhook to
 // a project of each surface's own, lists and reads it, edits its URL and
 // events, sets and deletes a custom header, sets and deletes a URL
@@ -83,13 +97,12 @@ func TestProjectHooks_Lifecycle_HeadersVariablesAndDelivery(t *testing.T) {
 
 		added := harness.Do[projects.HookOutput](s, actionProjectHookAdd, withParams(params, map[string]any{
 			"url": receiver, "push_events": true, "token": "e2e-hook-secret", "name": name, "description": "added by the e2e suite",
+			"log_successful_deliveries": true, "log_failed_deliveries": false,
 		}))
 		if added.ID == 0 || added.URL != receiver || !added.PushEvents || added.Name != name {
 			e.T.Fatalf("hook_add answered %+v, want a push hook named %q at %s with an ID", added, name, receiver)
 		}
-		if e.GitLabAtLeast(19, 7) && (added.LogSuccessfulDeliveries == nil || added.LogFailedDeliveries == nil) {
-			e.T.Errorf("hook_add answered no delivery logging on a 19.7 instance: %+v", added.HookDeliveryLogging)
-		}
+		assertDeliveryLoggingRead(e, added.HookDeliveryLogging)
 		hook := withParams(params, map[string]any{"hook_id": added.ID})
 
 		listed := harness.Do[projects.ListHooksOutput](s, actionProjectHookList, params)

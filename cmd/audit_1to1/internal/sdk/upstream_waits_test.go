@@ -1739,8 +1739,8 @@ func TestRun_Repository_HoldsEveryKeyARawRequestCarriesBesideClientGo(t *testing
 	t.Run("project hook callers", func(t *testing.T) {
 		callers := bySite["raw-request projects.doProjectRequest"].Callers
 		for _, want := range []witnessCaller{
-			{Site: "projects.AddHook", Verb: "POST", Options: "*gitlab.AddProjectHookOptions"},
-			{Site: "projects.EditHook", Verb: "PUT", Options: "*gitlab.EditProjectHookOptions"},
+			{Site: "projects.ListHooks", Verb: "GET", Options: "*gitlab.ListProjectHooksOptions"},
+			{Site: "projects.GetHook", Verb: "GET"},
 		} {
 			t.Run(want.Site, func(t *testing.T) {
 				if !slices.Contains(callers, want) {

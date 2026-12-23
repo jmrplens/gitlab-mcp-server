@@ -210,7 +210,7 @@ func TestProjectState_StarAndArchive_RoundTrip(t *testing.T) {
 			e.T.Errorf("unarchive answered %+v, want project %d active again", unarchived, project.ID)
 		}
 
-		housekeeping := harness.Do[toolutil.VoidOutput](s, actionProjectStartHousekeeping, params)
+		housekeeping := harness.Do[toolutil.VoidOutput](s, actionProjectStartHousekeeping, withParams(params, map[string]any{"task": "prune"}))
 		if housekeeping.Status != voidStatusSuccess {
 			e.T.Errorf("start_housekeeping answered %+v, want a %s status", housekeeping, voidStatusSuccess)
 		}

@@ -957,7 +957,8 @@ var projectHookTestEventOverride = toolutil.SchemaEnumOverride("event",
 
 // projectApprovalRuleTypeOverride pins rule_type to the values the approval
 // rules API documents for POST /projects/:id/approval_rules. report_approver is
-// among them even though GitLab reserves it for policy-created rules.
+// the type of a code coverage rule, the one a caller creates, and of the rules
+// GitLab creates from a policy.
 var projectApprovalRuleTypeOverride = toolutil.SchemaEnumOverride("rule_type", "any_approver", "regular", "report_approver")
 
 // projectReportTypeOverride pins report_type to the one report GitLab takes
@@ -996,6 +997,7 @@ var projectActionSchemaOverrides = map[string][]toolutil.InputSchemaOverride{
 // inline order_by/sort overrides on the list action) so both coexist without
 // conflict.
 func decorateProjectSchemaOverrides(options *toolutil.ActionSpecOptions, individualTool string) {
+	options.InputSchemaOverrides = append(options.InputSchemaOverrides, unmodeledParamOverrides(individualTool)...)
 	overrides, ok := projectActionSchemaOverrides[individualTool]
 	if !ok {
 		return

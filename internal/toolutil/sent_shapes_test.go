@@ -1127,9 +1127,9 @@ func TestCapturedSplitReaders_ReadOneObjectEach(t *testing.T) {
 			x, e := CapturedHookDeliveryLogging(c)
 			return x.LogSuccessfulDeliveries != nil && !*x.LogSuccessfulDeliveries && x.LogFailedDeliveries != nil && *x.LogFailedDeliveries, e
 		}},
-		{"project approval rule", `{"coverage_minimum_threshold":80}`, func(c *gitlabclient.ResponseCapture) (bool, error) {
+		{"project approval rule", `{"coverage_minimum_threshold":80.5}`, func(c *gitlabclient.ResponseCapture) (bool, error) {
 			x, e := CapturedProjectApprovalRule(c)
-			return x.CoverageMinimumThreshold != nil && *x.CoverageMinimumThreshold == 80, e
+			return x.CoverageMinimumThreshold != nil && *x.CoverageMinimumThreshold == 80.5, e
 		}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -1192,9 +1192,9 @@ func TestCapturedSplitListReaders_ReadAndHoldTheCount(t *testing.T) {
 			x, e := CapturedHooksDeliveryLogging(c, n)
 			return len(x) == 1 && logsOnlyFailedDeliveries(x[0]), e
 		}},
-		{"project approval rules", `[{"coverage_minimum_threshold":90}]`, func(c *gitlabclient.ResponseCapture, n int) (bool, error) {
+		{"project approval rules", `[{"coverage_minimum_threshold":90.25}]`, func(c *gitlabclient.ResponseCapture, n int) (bool, error) {
 			x, e := CapturedProjectApprovalRules(c, n)
-			return len(x) == 1 && x[0].CoverageMinimumThreshold != nil && *x[0].CoverageMinimumThreshold == 90, e
+			return len(x) == 1 && x[0].CoverageMinimumThreshold != nil && *x[0].CoverageMinimumThreshold == 90.25, e
 		}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {

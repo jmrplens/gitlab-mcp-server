@@ -915,13 +915,13 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // does not model, declared as one the create does not apply. The four duo
 // flags a create drops are declared.
 //
-// The custom header keys of a project hook are carried by the struct its raw
-// request sends: on the add, whose recorded body carries custom_headers,
-// they are covered only because the walk of AddProjectHookOptions models
-// them, and on the edit, whose recorded body does not, the container stands
-// for them with the struct EditProjectHookOptions modeling it. The add's
-// duo_flow_callback_enabled, which no option struct models, is reported
-// with AddProjectHookOptions as the struct its raw request sends.
+// The custom header keys of a project hook are carried by the option structs
+// client-go's add and edit take, and covered by the recorded custom_headers.
+// The delivery settings of a project and a group hook, which none of those
+// structs models, are sent ahead of client-go like the system hooks' two
+// params. A request a handler builds itself is read through the struct it
+// sends as well: the remote project import reports the override_params keys
+// GitLab drops with ImportFileOptions as their struct.
 func TestRun_Repository_ReportsTheParamsClientGoV3440CannotSendOrNoInputOffers(t *testing.T) {
 	report := repositoryReport(t)
 	reported := map[string]Finding{}
@@ -950,6 +950,12 @@ func TestRun_Repository_ReportsTheParamsClientGoV3440CannotSendOrNoInputOffers(t
 		})
 	}
 	checkProjectHookHeaders(t, reported)
+	t.Run("a raw request is read through the struct it sends", func(t *testing.T) {
+		const dropped = "POST /projects/remote-import override_params[duo_sast_fp_detection_enabled]"
+		if finding := reported[dropped]; !slices.Contains(finding.OptionTypes, "ImportFileOptions") {
+			t.Errorf("%s option types = %v, want the ImportFileOptions the raw request sends", dropped, finding.OptionTypes)
+		}
+	})
 }
 
 // TestRun_Repository_OffersOrDeclaresTheParamsNoInputOfferedOnV3300 holds
@@ -1128,6 +1134,9 @@ func witnessCases() []witnessCase {
 	}
 	for _, route := range []string{"POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id", "POST /groups/:id/hooks", "PUT /groups/:id/hooks/:hook_id"} {
 		cases = append(cases, want{route, "url_variables", witnessCovered, ""})
+		for _, param := range []string{"duo_flow_callback_enabled", "log_failed_deliveries", "log_successful_deliveries"} {
+			cases = append(cases, want{route, param, witnessAwaited, ""})
+		}
 	}
 	for _, route := range []string{"GET /issues_statistics", "GET /groups/:id/issues_statistics", "GET /projects/:id/issues_statistics"} {
 		cases = append(cases, want{route, "not[author_id]", witnessAwaited, ""})
@@ -1149,19 +1158,11 @@ func witnessCases() []witnessCase {
 }
 
 // checkProjectHookHeaders holds the custom header keys of a project hook to
-// the struct its raw request sends: covered on the add, read through
-// AddProjectHookOptions, and covered on the edit as well, since the tests of
-// the webhook guard record an edit that carries custom_headers, which
-// EditProjectHookOptions models.
+// being covered: AddProjectHookOptions and EditProjectHookOptions model them,
+// and the tests record an add and an edit that carry custom_headers.
 func checkProjectHookHeaders(t *testing.T, reported map[string]Finding) {
 	t.Helper()
-	const hookAdd, hookEdit = "POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id"
-	t.Run(hookAdd+" is read through AddProjectHookOptions", func(t *testing.T) {
-		if finding := reported[hookAdd+" duo_flow_callback_enabled"]; !slices.Contains(finding.OptionTypes, "AddProjectHookOptions") {
-			t.Errorf("%s duo_flow_callback_enabled option types = %v, want the AddProjectHookOptions the raw request sends", hookAdd, finding.OptionTypes)
-		}
-	})
-	for _, route := range []string{hookAdd, hookEdit} {
+	for _, route := range []string{"POST /projects/:id/hooks", "PUT /projects/:id/hooks/:hook_id"} {
 		for _, param := range []string{"custom_headers", "custom_headers[key]", "custom_headers[value]"} {
 			t.Run(route+" "+param+" is covered", func(t *testing.T) {
 				if finding, found := reported[route+" "+param]; found {
