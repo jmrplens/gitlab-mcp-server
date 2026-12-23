@@ -473,7 +473,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less. Returns: size, content, and a truncated flag set when the artifact was larger and no content came back. See also: gitlab_job_download_single_artifact, gitlab_job_keep_artifacts, gitlab_job_get."
 	case "gitlab_job_download_artifacts":
-		options.Usage = "Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones."
+		options.Usage = "Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones (GitLab 18.10 or later)."
 		options.Aliases = []string{"download latest artifacts", "get artifacts for ref", "fetch ref artifacts"}
 		options.RelatedActions = []string{actionJobArtifacts, actionJobDownloadSingle, actionJobGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -505,7 +505,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 	case "gitlab_job_artifacts_tree":
 		decorateArtifactsTree(&options)
 	case "gitlab_job_download_single_artifact_by_ref":
-		options.Usage = "Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones."
+		options.Usage = "Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones (GitLab 18.10 or later)."
 		options.Aliases = []string{"download single artifact by ref", "get artifact file for ref", "fetch ref artifact path"}
 		options.RelatedActions = []string{actionJobDownloadArtfct, actionJobDownloadSingle, actionJobGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

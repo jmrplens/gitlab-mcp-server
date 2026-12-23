@@ -195,6 +195,39 @@ func TestActionSpecs_DownloadArtifacts_JobNamesTheActionThatTakesAJobID(t *testi
 	}
 }
 
+// TestActionSpecs_SearchRecentPipelines_NamesTheReleasesThatRefuseIt verifies
+// that both reads by ref say which GitLab takes the wider search. The releases
+// that shipped it behind a feature flag answer 404 to it, which reads as a
+// missing artifact, and the single file route got it two releases later than
+// the archive.
+func TestActionSpecs_SearchRecentPipelines_NamesTheReleasesThatRefuseIt(t *testing.T) {
+	specs := newJobsRouteSpecs(t)
+	for tool, refused := range map[string]string{
+		"gitlab_job_download_artifacts":              "18.7 to 18.9 answer 404",
+		"gitlab_job_download_single_artifact_by_ref": "18.9 answers 404",
+	} {
+		t.Run(tool, func(t *testing.T) {
+			spec := specs[tool]
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			search, _ := properties["search_recent_successful_pipelines"].(map[string]any)
+			description, _ := search["description"].(string)
+			assertTextContains(t, "description", description,
+				"Needs GitLab 18.10 or later", refused, "ci_search_recent_successful_pipelines", "an older one ignores it")
+			assertTextContains(t, "usage", spec.Usage, "GitLab 18.10 or later")
+		})
+	}
+}
+
+// assertTextContains fails for each wanted part a served text lacks.
+func assertTextContains(t *testing.T, name, text string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(text, want) {
+			t.Errorf("%s = %q, want it to say %q", name, text, want)
+		}
+	}
+}
+
 // TestActionSpecs_Artifacts_RouteSendsFileType verifies the canonical route
 // decodes file_type from the caller's arguments and puts it on the request, so
 // the schema a model reads and the query GitLab receives name the same value.
