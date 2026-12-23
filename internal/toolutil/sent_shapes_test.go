@@ -586,6 +586,33 @@ func tailReaderCases() []capturedReaderCase {
 				return len(e) == 1 && e[0].Locked && e[0].PublicEmail == "pub@example.com"
 			},
 		},
+		{
+			name: "group token",
+			read: first(func(c *gitlabclient.ResponseCapture, n int) (any, error) { return CapturedGroupTokens(c, n) }),
+			body: `[{"id":1,"granular":true,"granular_scopes":[{"access":"user"}]}]`,
+			want: func(v any) bool {
+				e, _ := v.([]GroupTokenExtra)
+				return len(e) == 1 && e[0].Granular && len(e[0].GranularScopes) == 1
+			},
+		},
+		{
+			name: "integration",
+			read: func(c *gitlabclient.ResponseCapture) (any, error) { return CapturedIntegration(c) },
+			body: `{"id":1,"filter":{"branch":"main"}}`,
+			want: func(v any) bool {
+				e, _ := v.(IntegrationExtra)
+				return e.Filter["branch"] == "main"
+			},
+		},
+		{
+			name: "pages settings",
+			read: func(c *gitlabclient.ResponseCapture) (any, error) { return CapturedPagesSettings(c) },
+			body: `{"url":"https://example/p","pages_primary_domain":"https://pages.example"}`,
+			want: func(v any) bool {
+				e, _ := v.(PagesSettingsExtra)
+				return e.PagesPrimaryDomain == "https://pages.example"
+			},
+		},
 	}
 }
 
@@ -670,6 +697,10 @@ func TestCapturedTailListReaders_HoldTheCountToTheSDKs(t *testing.T) {
 		}},
 		{"feature definitions", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
 			x, e := CapturedFeatureDefinitions(c, n)
+			return len(x), e
+		}},
+		{"integrations", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
+			x, e := CapturedIntegrations(c, n)
 			return len(x), e
 		}},
 		{"features", func(c *gitlabclient.ResponseCapture, n int) (int, error) {
