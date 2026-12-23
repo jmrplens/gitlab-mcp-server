@@ -163,7 +163,6 @@ func TestWriteInputs_WhatGitLabDropsOrKeeps_IsDescribed(t *testing.T) {
 	}{
 		{"development.merge_request_ids", nested(create, "development", "merge_request_ids"), "ignores an ID it does not know"},
 		{"vulnerability_id", schemaProperty(t, create, "vulnerability_id"), "leaves the item created"},
-		{"dates_fixed", schemaProperty(t, create, "dates_fixed"), "17.6 on a creation"},
 		{"current_user_todos.todo_id", nested(update, "current_user_todos", "todo_id"), "changes nothing, with no error"},
 	}
 	for _, tc := range cases {

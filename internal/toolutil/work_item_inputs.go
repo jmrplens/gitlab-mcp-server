@@ -21,9 +21,13 @@ import (
 //
 // GitLab saves neither for a caller who may not set the metadata of the item
 // and answers the write as a success, so each description says so.
+//
+// An input that arrived by GitLab 18.9 names no release, here and beside it:
+// both mutations answer with the WorkItem.features that release added, so an
+// older GitLab refuses the write whatever it carries.
 type WorkItemContentInputs struct {
-	CustomFields []WorkItemCustomFieldValue `json:"custom_fields,omitempty" tier:"premium" jsonschema:"Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.10 or later"`
-	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.5 or later, and 17.6 on a creation"`
+	CustomFields []WorkItemCustomFieldValue `json:"custom_fields,omitempty" tier:"premium" jsonschema:"Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata"`
+	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata"`
 }
 
 // WorkItemCustomFieldValue is the value of one custom field. An empty one,
@@ -32,7 +36,7 @@ type WorkItemCustomFieldValue struct {
 	CustomFieldID     int64             `json:"custom_field_id" jsonschema:"Numeric ID of the custom field,required"`
 	TextValue         *string           `json:"text_value,omitempty" jsonschema:"Value of a text field. An empty string removes it"`
 	NumberValue       Nullable[float64] `json:"number_value,omitzero" jsonschema:"Value of a number field, 0 included. Pass null to remove it"`
-	DateValue         *string           `json:"date_value,omitempty" jsonschema:"Value of a date field (YYYY-MM-DD). An empty string removes it. Needs GitLab 18.4 or later"`
+	DateValue         *string           `json:"date_value,omitempty" jsonschema:"Value of a date field (YYYY-MM-DD). An empty string removes it"`
 	SelectedOptionIDs []int64           `json:"selected_option_ids,omitempty" jsonschema:"Numeric IDs of the options to select in a select field. Replaces the current selection, and an empty array [] removes it"`
 }
 

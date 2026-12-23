@@ -25,8 +25,8 @@ type CreateWidgetInputs struct {
 	toolutil.WorkItemContentInputs
 	TriageInputs
 	Development          *DevelopmentInput          `json:"development,omitempty" jsonschema:"Merge requests to link to the new work item. Needs GitLab 19.2 or later"`
-	DiscussionsToResolve *DiscussionsToResolveInput `json:"discussions_to_resolve,omitempty" jsonschema:"Threads of a merge request to resolve in favor of the new work item, which records them. Needs GitLab 17.8 or later"`
-	VulnerabilityID      int64                      `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so. Needs GitLab 17.9 or later"`
+	DiscussionsToResolve *DiscussionsToResolveInput `json:"discussions_to_resolve,omitempty" jsonschema:"Threads of a merge request to resolve in favor of the new work item, which records them"`
+	VulnerabilityID      int64                      `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so"`
 }
 
 // UpdateWidgetInputs are the inputs of an update client-go has no field for.
@@ -35,9 +35,9 @@ type UpdateWidgetInputs struct {
 	toolutil.WorkItemActivityInputs
 	TriageInputs
 	Confidential             *bool          `json:"confidential,omitempty" jsonschema:"Whether the work item is confidential. Ignored without an error when the token's user may not edit the item's metadata"`
-	CRMContactsOperationMode string         `json:"crm_contacts_operation_mode,omitempty" jsonschema:"What crm_contact_ids does to the current contacts: REPLACE (the default), APPEND to add the ones named or REMOVE to take them away. Refused without crm_contact_ids. Needs GitLab 17.3 or later"`
+	CRMContactsOperationMode string         `json:"crm_contacts_operation_mode,omitempty" jsonschema:"What crm_contact_ids does to the current contacts: REPLACE (the default), APPEND to add the ones named or REMOVE to take them away. Refused without crm_contact_ids"`
 	Progress                 *ProgressInput `json:"progress,omitempty" tier:"ultimate" jsonschema:"Progress of an objective or a key result. Ignored without an error when the token's user may not edit the item's metadata"`
-	VerificationStatus       string         `json:"verification_status,omitempty" tier:"ultimate" jsonschema:"Verification status of a requirement: PASSED or FAILED. Ignored without an error when the token's user may not record a test report. Needs GitLab 17.10 or later"`
+	VerificationStatus       string         `json:"verification_status,omitempty" tier:"ultimate" jsonschema:"Verification status of a requirement: PASSED or FAILED. Ignored without an error when the token's user may not record a test report"`
 }
 
 // TriageInputs are the inputs of the plan and the urgency of a work item,
