@@ -20,8 +20,8 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,624 |
-| Unit test functions                                   | 24,439 |
+| Total test functions                                  | 26,628 |
+| Unit test functions                                   | 24,443 |
 | E2E test functions                                    |  2,185 |
 | cmd test functions                                    |  6,493 |
 | Test files (internal/)                                |    988 |
@@ -39,7 +39,7 @@
 | -------------------------------------- | -----: | ----: |
 | `TestFunc_Scenario` (2-part)           | 14,516 | 54.5% |
 | `TestFunc` (no underscore)             |    961 |  3.6% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,147 | 41.9% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,151 | 41.9% |
 
 ## Test Distribution
 
@@ -49,10 +49,10 @@
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
 | Core packages           |          4,556 |        290 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            474 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,916 |        681 | domain-specific GitLab tool handlers                                                            |
+| Tool sub-packages (205) |         12,920 |        681 | domain-specific GitLab tool handlers                                                            |
 | E2E integration         |          2,185 |        546 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
 | cmd packages            |          6,493 |        558 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,624** |  **2,092** |                                                                                                 |
+| **Total**               |     **26,628** |  **2,092** |                                                                                                 |
 
 ### Core Packages
 
@@ -100,20 +100,20 @@
 
 | Sub-package       | Tests | Coverage | Tools |
 | ----------------- | ----: | -------: | ----: |
-| projects          |   580 |    99.9% |    68 |
+| projects          |   581 |    99.9% |    68 |
 | mergerequests     |   393 |    99.3% |    37 |
 | groups            |   377 |    99.8% |    44 |
 | users             |   358 |    99.6% |    63 |
 | issues            |   334 |    99.3% |    27 |
 | dynamic           |   329 |    99.9% |     2 |
-| jobs              |   220 |    99.7% |    18 |
+| jobs              |   221 |    99.7% |    18 |
 | search            |   200 |   100.0% |    13 |
 | pipelines         |   194 |   100.0% |    14 |
 | packages          |   190 |    99.5% |    12 |
 | orbit             |   185 |    97.7% |     3 |
 | commits           |   168 |    99.7% |    15 |
 | workitems         |   160 |   100.0% |     7 |
-| runners           |   151 |    99.8% |    22 |
+| runners           |   152 |    99.8% |    22 |
 | vulnerabilities   |   144 |    98.1% |    28 |
 | resourceevents    |   141 |    99.0% |    20 |
 | awardemoji        |   139 |    99.2% |    32 |
@@ -121,7 +121,7 @@
 | branches          |   125 |    99.5% |    13 |
 | containerregistry |   124 |   100.0% |    16 |
 | accesstokens      |   123 |    99.7% |    20 |
-| mrapprovals       |   120 |    99.3% |    10 |
+| mrapprovals       |   121 |    99.3% |    10 |
 | repository        |   118 |    99.1% |    16 |
 | pipelineschedules |   117 |    99.7% |    12 |
 | groupmembers      |   116 |    99.1% |    17 |
@@ -241,7 +241,7 @@
 | issues                   |        334 |          8 |    99.3% |        27 |
 | issuestatistics          |         55 |          2 |   100.0% |         3 |
 | iterationdata            |         12 |          1 |   100.0% |         0 |
-| jobs                     |        220 |         10 |    99.7% |        18 |
+| jobs                     |        221 |         10 |    99.7% |        18 |
 | jobtokenscope            |         46 |          2 |   100.0% |         8 |
 | keys                     |         37 |          3 |   100.0% |         2 |
 | labeldata                |         17 |          1 |   100.0% |         0 |
@@ -256,7 +256,7 @@
 | metadata                 |         11 |          1 |   100.0% |         1 |
 | milestones               |        103 |          2 |   100.0% |         9 |
 | modelregistry            |         26 |          4 |    99.1% |         2 |
-| mrapprovals              |        120 |          5 |    99.3% |        10 |
+| mrapprovals              |        121 |          5 |    99.3% |        10 |
 | mrapprovalsettings       |         14 |          4 |   100.0% |         4 |
 | mrchanges                |         55 |          2 |   100.0% |         4 |
 | mrcontextcommits         |         39 |          3 |   100.0% |         3 |
@@ -280,7 +280,7 @@
 | projectimportexport      |         72 |          3 |    98.8% |        13 |
 | projectiterations        |         24 |          3 |   100.0% |         1 |
 | projectmirrors           |         76 |          2 |   100.0% |         7 |
-| projects                 |        580 |         16 |    99.9% |        68 |
+| projects                 |        581 |         16 |    99.9% |        68 |
 | projectserviceaccounts   |         29 |          2 |   100.0% |         9 |
 | projectstatistics        |         12 |          2 |   100.0% |         1 |
 | projectstoragemoves      |         29 |          2 |   100.0% |         6 |
@@ -297,7 +297,7 @@
 | runnercontrollers        |         38 |          2 |   100.0% |         5 |
 | runnercontrollerscopes   |         40 |          2 |   100.0% |         5 |
 | runnercontrollertokens   |         47 |          2 |   100.0% |         5 |
-| runners                  |        151 |          3 |    99.8% |        22 |
+| runners                  |        152 |          3 |    99.8% |        22 |
 | search                   |        200 |          7 |   100.0% |        13 |
 | searchadmin              |         11 |          2 |   100.0% |         7 |
 | secretsmanager           |          8 |          2 |    95.7% |         2 |
@@ -338,7 +338,7 @@
 | workitems                |        160 |          7 |   100.0% |         7 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,916** |    **681** |          | **1,636** |
+| **Total**                | **12,920** |    **681** |          | **1,636** |
 
 </details>
 
