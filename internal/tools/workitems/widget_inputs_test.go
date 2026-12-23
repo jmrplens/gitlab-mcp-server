@@ -81,12 +81,18 @@ func TestCreate_UnmodeledInputs_ReachTheWire(t *testing.T) {
 // TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists verifies what a
 // caller is told when a creation that names a vulnerability fails. GitLab
 // saves the item before it links the two, so a link it refuses leaves an item
-// behind that a second call would duplicate.
+// behind that a second call would duplicate. The link is blamed only when the
+// mutation reports it, not for an error about a field of the answer.
 func TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists(t *testing.T) {
 	const (
-		unlinked = `{"data":{"workItemCreate":{"workItem":{"id":"gid://gitlab/WorkItem/10","iid":"7","workItemType":{"name":"Issue"},"state":"OPEN","title":"T","webUrl":"https://gitlab.example.com/ns/proj/-/work_items/7"},"errors":["Issue has already been linked"]}}}`
-		refused  = `{"data":{"workItemCreate":{"workItem":null,"errors":["Title is too long"]}}}`
-		crashed  = `{"errors":[{"message":"Internal server error"}]}`
+		item       = `{"id":"gid://gitlab/WorkItem/10","iid":"7","workItemType":{"name":"Issue"},"state":"OPEN","title":"T","webUrl":"https://gitlab.example.com/ns/proj/-/work_items/7"}`
+		linkErrors = `["Issue has already been linked"]`
+		fieldError = `"errors":[{"message":"a field could not be resolved","path":["workItemCreate","workItem","features"]}]`
+		unlinked   = `{"data":{"workItemCreate":{"workItem":` + item + `,"errors":` + linkErrors + `}}}`
+		partial    = `{"data":{"workItemCreate":{"workItem":` + item + `,"errors":[]}},` + fieldError + `}`
+		both       = `{"data":{"workItemCreate":{"workItem":` + item + `,"errors":` + linkErrors + `}},` + fieldError + `}`
+		refused    = `{"data":{"workItemCreate":{"workItem":null,"errors":["Title is too long"]}}}`
+		crashed    = `{"errors":[{"message":"Internal server error"}]}`
 	)
 	cases := []struct {
 		name            string
@@ -99,6 +105,16 @@ func TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists(t *testing.T) {
 		{
 			"created and not linked", 5, http.StatusOK, unlinked,
 			[]string{"Issue has already been linked", "IID 7", "https://gitlab.example.com/ns/proj/-/work_items/7", "Do not create it again", "vulnerability.issue_link_create"},
+			"may exist",
+		},
+		{
+			"created with an error about something else", 5, http.StatusOK, partial,
+			[]string{"a field could not be resolved", "IID 7", "https://gitlab.example.com/ns/proj/-/work_items/7", "Do not create it again", "issue.work_item_get"},
+			"vulnerability",
+		},
+		{
+			"created, not linked and with an error about something else", 5, http.StatusOK, both,
+			[]string{"a field could not be resolved", "Issue has already been linked", "IID 7", "Do not create it again", "vulnerability.issue_link_create"},
 			"may exist",
 		},
 		{"not created", 5, http.StatusOK, refused, []string{"Title is too long"}, "vulnerability"},
@@ -147,6 +163,7 @@ func TestWriteInputs_WhatGitLabDropsOrKeeps_IsDescribed(t *testing.T) {
 	}{
 		{"development.merge_request_ids", nested(create, "development", "merge_request_ids"), "ignores an ID it does not know"},
 		{"vulnerability_id", schemaProperty(t, create, "vulnerability_id"), "leaves the item created"},
+		{"dates_fixed", schemaProperty(t, create, "dates_fixed"), "17.6 on a creation"},
 		{"current_user_todos.todo_id", nested(update, "current_user_todos", "todo_id"), "changes nothing, with no error"},
 	}
 	for _, tc := range cases {

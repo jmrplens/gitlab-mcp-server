@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -104,6 +105,11 @@ func contactsToSend(mode string, contacts []int64) []int64 {
 // the error, and a user who may not link one with a server error that leaves
 // the item out (VulnerabilityIssueLinks::CreateService raises), so a caller
 // told only of the failure would create the item twice.
+//
+// The errors of the mutation are the link's once there is an item, since the
+// ones of the creation come without it. An error beside the data is about a
+// field of the answer instead, so it says nothing of the link, and client-go
+// reports it in place of the mutation's when GitLab answers both.
 func unlinkedCreation(capture *gitlabclient.ResponseCapture, err error) error {
 	var answer struct {
 		Data struct {
@@ -112,6 +118,7 @@ func unlinkedCreation(capture *gitlabclient.ResponseCapture, err error) error {
 					IID    string `json:"iid"`
 					WebURL string `json:"webUrl"`
 				} `json:"workItem"`
+				Errors []string `json:"errors"`
 			} `json:"workItemCreate"`
 		} `json:"data"`
 	}
@@ -119,10 +126,13 @@ func unlinkedCreation(capture *gitlabclient.ResponseCapture, err error) error {
 	// gets is the one client-go made of it.
 	if decodeErr := capture.Decode(&answer); decodeErr == nil && answer.Data.WorkItemCreate.WorkItem != nil {
 		created := answer.Data.WorkItemCreate.WorkItem
-		return toolutil.WrapErrWithHint("create_work_item", err, fmt.Sprintf(
-			"the work item was created with IID %s (%s), and only its link to the vulnerability failed. Do not create it again: solve what GitLab says and link it with vulnerability.issue_link_create",
-			created.IID, created.WebURL,
-		))
+		hint := fmt.Sprintf("the work item was created with IID %s (%s), and GitLab answered an error beside it. Do not create it again: read it with "+
+			actionWorkItemGet, created.IID, created.WebURL)
+		if refusals := answer.Data.WorkItemCreate.Errors; len(refusals) > 0 {
+			hint = fmt.Sprintf("the work item was created with IID %s (%s), and its link to the vulnerability failed: %s. Do not create it again: solve that and link it with vulnerability.issue_link_create",
+				created.IID, created.WebURL, strings.Join(refusals, "; "))
+		}
+		return toolutil.WrapErrWithHint("create_work_item", err, hint)
 	}
 	if toolutil.IsHTTPStatus(err, http.StatusInternalServerError) {
 		return toolutil.WrapErrWithHint("create_work_item", err,
