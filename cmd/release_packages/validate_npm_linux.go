@@ -317,7 +317,12 @@ func (r *stopRun) start(npxPath, project string) (*exec.Cmd, <-chan struct{}, er
 	npx := exec.CommandContext(context.Background(), npxPath, r.args...) //#nosec G204 -- npx over the package this validator installed
 	npx.Dir = project
 	npx.Env = append(os.Environ(), "GITLAB_URL=https://gitlab.com", "GITLAB_TOKEN=glpat-validate-invalid")
-	npx.Stdin, npx.Stdout, npx.Stderr = r.stdin, out, errFile
+	npx.Stdout, npx.Stderr = out, errFile
+	// Set only when there is one: a nil *os.File in the interface is not the
+	// nil exec opens the null device for, and starts npx with no stdin at all.
+	if r.stdin != nil {
+		npx.Stdin = r.stdin
+	}
 	err = startCmd(npx)
 	_, _ = out.Close(), errFile.Close()
 	if err != nil {

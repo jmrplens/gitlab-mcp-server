@@ -293,6 +293,31 @@ func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 	}
 }
 
+// TestStopRun_Start_OverHTTP_GivesNpxAStdin verifies that npx starts with a
+// stdin of its own in HTTP mode, where the check has none to give it: an
+// empty one, as a supervisor gives, rather than descriptor 0 closed, which
+// the first file or socket the server opened would then take.
+func TestStopRun_Start_OverHTTP_GivesNpxAStdin(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	n := &npmValidation{validation: newValidation("validate-npm", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr), work: t.TempDir()}
+	run, err := n.prepareStop("http")
+	if err != nil {
+		t.Fatal(err)
+	}
+	npx := filepath.Join(t.TempDir(), "npx")
+	writeScript(t, npx, "readlink /proc/$$/fd/0 || echo closed\n")
+	_, exited, err := run.start(npx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-exited
+	if printed, readErr := os.ReadFile(run.outPath); readErr != nil || string(printed) != "/dev/null\n" {
+		t.Errorf("npx started with stdin %q (%v), want /dev/null", printed, readErr)
+	}
+}
+
 // TestProcStat_ReadsTheRunningProcess covers the /proc readers over this
 // process: its state and parent, and none for a process that is not there.
 func TestProcStat_ReadsTheRunningProcess(t *testing.T) {
