@@ -2807,12 +2807,12 @@ var actionUXMetadataByID = map[string]actionUXMetadata{
 		RelatedActions: []string{"project.archive", "project.delete", "project.update"},
 	},
 	"vulnerability.severity_count": {
-		Usage:          "Returns counts of vulnerabilities grouped by severity (critical, high, medium, low, info, unknown) for one project_path. Use this when the prompt asks for a count or summary, not for the individual vulnerability records (use vulnerability.list for that).",
-		RelatedActions: []string{"vulnerability.list", "vulnerability.pipeline_security_summary"},
+		Usage:          "Returns counts of vulnerabilities grouped by severity (critical, high, medium, low, info, unknown) for one project_path, narrowed by the filters vulnerability.list takes. Use this when the prompt asks for a count or summary, not for the individual vulnerability records (use vulnerability.list for that), and vulnerability.group_severity_count for a whole group.",
+		RelatedActions: []string{"vulnerability.list", "vulnerability.group_severity_count", "vulnerability.pipeline_security_summary"},
 	},
 	"vulnerability.list": {
-		Usage:          "Lists vulnerability records for a project_path with optional filters (severity, state, scanner, report_type). Pagination is GraphQL-based: pass first/after, not per_page. Use vulnerability.severity_count when only a count is needed.",
-		RelatedActions: []string{"vulnerability.severity_count", "vulnerability.get", "vulnerability.dismiss"},
+		Usage:          "Lists vulnerability records for a project_path with optional filters (severity, state, scanner, report_type, identifier_name and more). Pagination is GraphQL-based: pass first/after, not per_page. Use vulnerability.severity_count when only a count is needed, and vulnerability.group_list for a whole group.",
+		RelatedActions: []string{"vulnerability.severity_count", "vulnerability.group_list", "vulnerability.get", "vulnerability.dismiss"},
 	},
 	"group.epic_list": {
 		Usage:          "Lists epics for a group full_path via the Work Items GraphQL API. Pagination uses first/after. Do not pass per_page. Use group.epic_get when a specific epic_iid is known.",

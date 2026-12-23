@@ -1162,6 +1162,9 @@ const (
 	// Premium/Ultimate). See cmd/audit_edition_tier.
 	expectedBaseDynamicCatalogActions = 1156
 	// expectedEnterpriseDynamicCatalogActions identifies the expected enterprise dynamic catalog actions constant used by this package.
+	// 1629 = 1625 + vulnerability.group_list, vulnerability.instance_list,
+	// vulnerability.group_severity_count and
+	// vulnerability.instance_severity_count (Ultimate). The
 	// 1625 = 1617 + the five Free actions of GitLab 19.7 the base count names,
 	// admin.import_restore_github_updates and
 	// project.dependency_firewall_evaluate_cache (Premium) and
@@ -1296,9 +1299,10 @@ const (
 	// 1069 + 7 work item saved view actions (get/list/create/update/
 	// delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedEnterpriseDynamicCatalogActions = 1625
+	expectedEnterpriseDynamicCatalogActions = 1629
 	// expectedGitLabComEnterpriseCatalogActions identifies the expected GitLab com enterprise catalog actions constant used by this package.
-	// 1651 = 1642 + the eight the enterprise count names and
+	// 1655 = 1651 + the four vulnerability actions the enterprise count names.
+	// The 1651 = 1642 + the eight the enterprise count names and
 	// user.delete_phone_number (GitLabDotComOnly, GitLab 19.7). The
 	// 1642 = 1641 + issue.work_item_convert (Free). The
 	// 1641 = 1640 + group.organization_user_get (Free, GitLab 19.7). The
@@ -1360,7 +1364,7 @@ const (
 	// + 12 achievement actions (Free, client-go v2.64.0), and the 1083 was
 	// 1075 + 7 work item saved view actions (Free, client-go v2.62.0)
 	// + 1 Dependency Firewall package evaluation (Premium).
-	expectedGitLabComEnterpriseCatalogActions = 1651
+	expectedGitLabComEnterpriseCatalogActions = 1655
 )
 
 // TestActionCatalog_BaselineCountsDoNotRegress covers ActionCatalog with table-driven subtests for baseline counts do not regress.

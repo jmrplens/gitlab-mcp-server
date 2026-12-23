@@ -1475,15 +1475,17 @@
 			"category": "security",
 			"title": { "en": "Vulnerabilities", "es": "Vulnerabilidades" },
 			"description": {
-				"en": "List, read and triage a project's vulnerabilities, count them by severity and summarize a pipeline's security reports, through GitLab's GraphQL API.",
-				"es": "Lista, lee y clasifica las vulnerabilidades de un proyecto, cuéntalas por gravedad y resume los informes de seguridad de un pipeline, a través de la API GraphQL de GitLab."
+				"en": "List, count and read the vulnerabilities of a project, a group or your Security Dashboard, triage them and summarize a pipeline's security reports, through GitLab's GraphQL API.",
+				"es": "Lista, cuenta y lee las vulnerabilidades de un proyecto, un grupo o tu panel de seguridad, clasifícalas y resume los informes de seguridad de un pipeline, a través de la API GraphQL de GitLab."
 			},
 			"overview": {
 				"en": [
-					"Vulnerabilities are the records GitLab keeps of what its security scanners found, tracked across pipelines. These actions list a project's vulnerabilities with filters, read one, triage it (confirm, dismiss, resolve, or revert it to detected), count a project's vulnerabilities by severity, and summarize the security reports of one pipeline. What a single pipeline's scanners reported is on [Security findings](/gitlab-mcp-server/reference/tools/security-finding/)."
+					"Vulnerabilities are the records GitLab keeps of what its security scanners found, tracked across pipelines. These actions list vulnerabilities with filters, read one, triage it (confirm, dismiss, resolve, or revert it to detected), count them by severity, and summarize the security reports of one pipeline. What a single pipeline's scanners reported is on [Security findings](/gitlab-mcp-server/reference/tools/security-finding/).",
+					"A list and a count answer for one project, for a group with every project below it, or for the instance Security Dashboard, which holds only the projects you added to it. All of them take the same basic filters. The ones whose description says they need advanced search work on a project and a group, and only where GitLab's advanced vulnerability management is on; GitLab refuses the request elsewhere."
 				],
 				"es": [
-					"Las vulnerabilidades son los registros que GitLab mantiene de lo que encontraron sus analizadores de seguridad, con seguimiento entre pipelines. Estas acciones listan las vulnerabilidades de un proyecto con filtros, leen una, la clasifican (confirmarla, descartarla, resolverla o devolverla a detectada), cuentan las vulnerabilidades de un proyecto por gravedad y resumen los informes de seguridad de un pipeline. Lo que notificaron los analizadores de un solo pipeline está en [Hallazgos de seguridad](/gitlab-mcp-server/es/reference/tools/security-finding/)."
+					"Las vulnerabilidades son los registros que GitLab mantiene de lo que encontraron sus analizadores de seguridad, con seguimiento entre pipelines. Estas acciones listan vulnerabilidades con filtros, leen una, la clasifican (confirmarla, descartarla, resolverla o devolverla a detectada), las cuentan por gravedad y resumen los informes de seguridad de un pipeline. Lo que notificaron los analizadores de un solo pipeline está en [Hallazgos de seguridad](/gitlab-mcp-server/es/reference/tools/security-finding/).",
+					"Una lista y un recuento responden por un proyecto, por un grupo con todos los proyectos que contiene, o por el panel de seguridad de la instancia, que solo tiene los proyectos que añadiste. Todos aceptan los mismos filtros básicos. Los que en su descripción dicen que necesitan la búsqueda avanzada funcionan en un proyecto y en un grupo, y solo donde está activa la gestión avanzada de vulnerabilidades de GitLab; en otro caso GitLab rechaza la petición."
 				]
 			},
 			"questions": {
@@ -1491,12 +1493,14 @@
 					"List the critical vulnerabilities of project 42",
 					"Dismiss vulnerability 42 as a false positive",
 					"How many vulnerabilities does project 42 have by severity?",
+					"Which projects of my-group are affected by CVE-2026-1234?",
 					"Which scanners ran in pipeline 123?"
 				],
 				"es": [
 					"Lista las vulnerabilidades críticas del proyecto 42",
 					"Descarta la vulnerabilidad 42 como falso positivo",
 					"¿Cuántas vulnerabilidades tiene el proyecto 42 por gravedad?",
+					"¿A qué proyectos de my-group afecta CVE-2026-1234?",
 					"¿Qué analizadores se ejecutaron en el pipeline 123?"
 				]
 			}

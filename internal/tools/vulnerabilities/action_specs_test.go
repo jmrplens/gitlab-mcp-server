@@ -94,10 +94,11 @@ func TestActionSpecs_Metadata(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	specs := ActionSpecs(client)
-	// The eight GraphQL actions, the nineteen REST ones R-ROUTE's fifth
+	// The eight GraphQL actions, the list and the count over a group and over
+	// the instance Security Dashboard, the nineteen REST ones R-ROUTE's fifth
 	// wave added (issue 1617) and the creation from a finding.
-	if len(specs) != 28 {
-		t.Fatalf("len(ActionSpecs) = %d, want 28", len(specs))
+	if len(specs) != 32 {
+		t.Fatalf("len(ActionSpecs) = %d, want 32", len(specs))
 	}
 	for _, spec := range specs {
 		if spec.OwnerPackage != "vulnerabilities" || spec.IndividualTool.Name == "" {
@@ -155,7 +156,8 @@ func assertDiscoveryMetadata(t *testing.T, spec toolutil.ActionSpec) {
 
 // TestActionSpecs_DismissalReasonEnum verifies that dismiss constrains
 // dismissal_reason to the VulnerabilityDismissalReason enum, and that no other
-// vulnerability action carries a dismissal_reason override.
+// vulnerability action takes one reason: the lists and counts filter by a
+// list of them, whose items TestFilterEnums_HeldToThePinnedSchema covers.
 func TestActionSpecs_DismissalReasonEnum(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -166,7 +168,7 @@ func TestActionSpecs_DismissalReasonEnum(t *testing.T) {
 		t.Run(spec.IndividualTool.Name, func(t *testing.T) {
 			has := false
 			for _, override := range spec.InputSchemaOverrides {
-				if override.PropertyPath != "dismissal_reason" {
+				if override.PropertyPath != "dismissal_reason" || override.Items {
 					continue
 				}
 				has = true

@@ -35,6 +35,7 @@ const sampleFindingNode = `{
   "severity": "HIGH",
   "reportType": "SAST",
   "scanner": {
+    "id": "gid://gitlab/Vulnerabilities::Scanner/9",
     "name": "Semgrep",
     "vendor": "GitLab",
     "externalId": "semgrep-sast"
@@ -122,7 +123,7 @@ func assertSampleSecurityFinding(t *testing.T, finding FindingItem) {
 		Title:       "Potential XSS in template",
 		Severity:    "HIGH",
 		ReportType:  "SAST",
-		Scanner:     &ScannerItem{Name: "Semgrep", Vendor: "GitLab", ExternalID: "semgrep-sast"},
+		Scanner:     &ScannerItem{ID: "gid://gitlab/Vulnerabilities::Scanner/9", Name: "Semgrep", Vendor: "GitLab", ExternalID: "semgrep-sast"},
 		Description: "User input is rendered without escaping.",
 		Solution:    "Use textContent instead of innerHTML.",
 		Identifiers: []IdentifierItem{
@@ -1421,6 +1422,23 @@ func assertPartialPage(t *testing.T, tc partialPageCase, items int, card func() 
 	partial := strings.Contains(text, "GitLab answered this page in part")
 	if partial != (tc.wantHint != "") || !strings.Contains(text, tc.wantHint) {
 		t.Errorf("the card says it was answered in part: %t, want %t naming %q:\n%s", partial, tc.wantHint != "", tc.wantHint, text)
+	}
+}
+
+// TestQueryListFindings_LargestPage_StaysWithinWhatGitLabAllows holds the
+// findings list to the 250 GitLab refuses an authenticated query beyond, at
+// the largest page this server asks for. The figure is pinned rather than
+// bounded: GitLab.com measured the document at 201 and scanner.id adds one to
+// each node and so two to the page, so a selection that moves the figure has
+// to be measured again.
+func TestQueryListFindings_LargestPage_StaysWithinWhatGitLabAllows(t *testing.T) {
+	const want = 203
+	got, err := testutil.GitLabQueryComplexity(queryListFindings, map[string]any{"projectPath": "g/p", "pipelineIID": "1", "first": 100})
+	if err != nil {
+		t.Fatalf("GitLabQueryComplexity() error = %v", err)
+	}
+	if got != want || got > testutil.GitLabAuthenticatedMaxComplexity {
+		t.Errorf("a page of 100 costs %d, want the %d measured, within the %d GitLab allows", got, want, testutil.GitLabAuthenticatedMaxComplexity)
 	}
 }
 

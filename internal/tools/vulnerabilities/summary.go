@@ -5,6 +5,7 @@ package vulnerabilities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -15,17 +16,26 @@ import (
 
 // GraphQL queries for severity counts and pipeline security summary.
 
-const querySeverityCount = `
-query($projectPath: ID!) {
-  project(fullPath: $projectPath) {
-    vulnerabilitySeveritiesCount {
+// severityCountSelection is what a count by severity is read with on every
+// scope, decoded into [gqlSeverityCount].
+const severityCountSelection = `
       critical
       high
       medium
       low
       info
       unknown
-    }
+`
+
+const querySeverityCount = `
+query(
+  $projectPath: ID!
+  $capped: Boolean` + filterVariables + advancedFilterVariables + `
+) {
+  project(fullPath: $projectPath) {
+    vulnerabilitySeveritiesCount(
+      capped: $capped` + filterArguments + advancedFilterArguments + `
+    ) {` + severityCountSelection + `}
   }
 }
 `
@@ -135,9 +145,12 @@ type gqlSecurityReportSummary struct {
 	ClusterImageScanning *gqlScannerSummary `json:"clusterImageScanning"`
 }
 
-// gqlSeverityCountProject wraps the severity count inside a project.
-type gqlSeverityCountProject struct {
-	VulnerabilitySeveritiesCount gqlSeverityCount `json:"vulnerabilitySeveritiesCount"`
+// gqlSeverityCountOwner wraps the severity count inside what it was counted
+// for. The count is a pointer because GitLab answers a filter it refuses with
+// the count null and the reason in the top-level errors, which a value
+// decoded as six zeros.
+type gqlSeverityCountOwner struct {
+	VulnerabilitySeveritiesCount *gqlSeverityCount `json:"vulnerabilitySeveritiesCount"`
 }
 
 // gqlSecurityPipeline wraps the security report summary inside a pipeline.
@@ -155,6 +168,14 @@ type gqlSecurityProject struct {
 // SeverityCountInput is the input for retrieving vulnerability severity counts.
 type SeverityCountInput struct {
 	ProjectPath string `json:"project_path" jsonschema:"Full path of the project (e.g. my-group/my-project),required"`
+	CappedInput
+	FilterInput
+	AdvancedFilterInput
+}
+
+// CappedInput lets a count stop early.
+type CappedInput struct {
+	Capped *bool `json:"capped,omitempty" jsonschema:"Stop counting each severity at 1001, which answers a large project or group faster: 1001 then means more than 1000. GitLab ignores it beside a filter that needs advanced search"`
 }
 
 // SeverityCountOutput contains vulnerability counts grouped by severity level.
@@ -175,25 +196,42 @@ func SeverityCount(ctx context.Context, client *gitlabclient.Client, input Sever
 		return SeverityCountOutput{}, toolutil.ErrRequiredString("vulnerability_severity_count", "project_path")
 	}
 
+	vars := map[string]any{"projectPath": input.ProjectPath}
+	setFlag(vars, "capped", input.Capped)
+	if err := errors.Join(input.FilterInput.variables(vars), input.AdvancedFilterInput.variables(vars)); err != nil {
+		return SeverityCountOutput{}, fmt.Errorf("vulnerability_severity_count: %w", err)
+	}
+
 	var resp struct {
 		Data struct {
-			Project *gqlSeverityCountProject `json:"project"`
+			Project *gqlSeverityCountOwner `json:"project"`
 		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     querySeverityCount,
-		Variables: map[string]any{"projectPath": input.ProjectPath},
+		Query:     toolutil.TrimGraphQLDocument(querySeverityCount, vars),
+		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
 		return SeverityCountOutput{}, toolutil.WrapErrWithHint("vulnerability_severity_count", err, "verify the project fullPath is correct and your token has access to security features")
 	}
+	return severityCounts("vulnerability_severity_count", fmt.Sprintf("project %q", input.ProjectPath), resp.Data.Project, resp.Errors)
+}
 
-	if resp.Data.Project == nil {
-		return SeverityCountOutput{}, fmt.Errorf("vulnerability_severity_count: project %q not found", input.ProjectPath)
+// severityCounts reads the count GitLab answered for subject, whose owner is
+// nil when GitLab did not find it, and the errors beside it.
+func severityCounts(op, subject string, owner *gqlSeverityCountOwner, responseErrors []toolutil.GraphQLError) (SeverityCountOutput, error) {
+	if owner == nil || owner.VulnerabilitySeveritiesCount == nil {
+		if err := filterRefusal(op, responseErrors); err != nil {
+			return SeverityCountOutput{}, err
+		}
+		if owner == nil {
+			return SeverityCountOutput{}, fmt.Errorf("%s: %s not found", op, subject)
+		}
+		return SeverityCountOutput{}, fmt.Errorf("%s: GitLab answered the counts of %s as null with no error, so they are unknown rather than zero", op, subject)
 	}
-
-	c := resp.Data.Project.VulnerabilitySeveritiesCount
+	c := owner.VulnerabilitySeveritiesCount
 	return SeverityCountOutput{
 		Critical: c.Critical,
 		High:     c.High,
