@@ -8,9 +8,11 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -110,6 +112,27 @@ func TestMeasureBundle_AnArchiveThatCannotBeRead_IsAnError(t *testing.T) {
 				t.Errorf("measureBundle(%s) measured it", path)
 			}
 		})
+	}
+}
+
+// TestMeasureBundle_ADirectoryEntry_IsNoFile verifies that an archive's
+// directory entries, which some packers write, are not counted among the
+// files its unpacked size is the sum of.
+func TestMeasureBundle_ADirectoryEntry_IsNoFile(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	data := buildZip(t, func(archive *zip.Writer) error {
+		if _, err := archive.Create("server/"); err != nil {
+			return err
+		}
+		w, err := archive.Create("server/run")
+		return put(w, err, "four")
+	})
+	writeFile(t, dir, "a.mcpb", data)
+	sizes, err := measureBundle(filepath.Join(dir, "a.mcpb"))
+	if err != nil || sizes.archive != int64(len(data)) || !slices.Equal(sizes.entries, []entrySize{{name: "server/run", size: 4}}) {
+		t.Errorf("measureBundle = %+v, %v; want %d bytes holding the one file of 4", sizes, err, len(data))
 	}
 }
 

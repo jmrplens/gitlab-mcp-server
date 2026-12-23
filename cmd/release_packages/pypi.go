@@ -200,7 +200,8 @@ func runPypi(root string, args []string, stdout, stderr io.Writer) int {
 	if !flags.parse(args, stderr, true) {
 		return 2
 	}
-	b := &packageBuild{root: root, binaries: flags.binaries, allowUnverified: flags.allowUnverified, stdout: stdout, stderr: stderr, wheels: true}
+	b := newPackageBuild(root, flags, stdout, stderr)
+	b.wheels = true
 	if err := b.buildPypi(flags.version, flags.out); err != nil {
 		if !errors.Is(err, errRefused) {
 			_ = b.refuse("%v", err)
@@ -243,7 +244,7 @@ func (b *packageBuild) buildPypi(version, out string) error {
 			digests = append(digests, jsonMember{key: p.key, value: jsonText(in.binaryDigests[p.key])})
 		}
 	}
-	if writeErr := writeFileMode(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
+	if writeErr := b.write(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
 		return writeErr
 	}
 	for _, name := range built {

@@ -41,7 +41,7 @@ func runNpm(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: --binaries <dir> is required (or pass --sync-only)\n", flags.set.Name())
 		return 2
 	}
-	b := &packageBuild{root: root, binaries: flags.binaries, allowUnverified: flags.allowUnverified, stdout: stdout, stderr: stderr}
+	b := newPackageBuild(root, flags, stdout, stderr)
 	if !plainVersion.MatchString(flags.version) {
 		_ = b.refuse("--version must be semver, got %s", flags.version)
 		return 1
@@ -178,27 +178,28 @@ func (b *packageBuild) buildNpm(version, out string) error {
 			{"README.md", []byte(npmPlatformReadme(p)), 0o644},
 		}
 		for _, f := range files {
-			if writeErr := writeFileMode(filepath.Join(dir, f.name), f.data, f.mode); writeErr != nil {
+			if writeErr := b.write(filepath.Join(dir, f.name), f.data, f.mode); writeErr != nil {
 				return writeErr
 			}
 		}
 		dirs = append(dirs, path.Join(shown, p.npmKey))
 		digests = append(digests, jsonMember{key: p.npmKey, value: jsonText(in.binaryDigests[p.key])})
 	}
-	if writeErr := writeFileMode(launcher, launcherData, 0o644); writeErr != nil {
-		return writeErr
-	}
 	mainDir := localPath(b.root, npmMainDir)
-	if writeErr := writeFileMode(filepath.Join(mainDir, licensePath), license, 0o644); writeErr != nil {
-		return writeErr
-	}
-	if writeErr := writeFileMode(filepath.Join(mainDir, noticesName), in.notices, 0o644); writeErr != nil {
-		return writeErr
-	}
-	// Beside the package directories, never inside one, so it cannot be
-	// published.
-	if writeErr := writeFileMode(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
-		return writeErr
+	for _, f := range []struct {
+		file string
+		data []byte
+	}{
+		{launcher, launcherData},
+		{filepath.Join(mainDir, licensePath), license},
+		{filepath.Join(mainDir, noticesName), in.notices},
+		// Beside the package directories, never inside one, so it cannot be
+		// published.
+		{filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest)},
+	} {
+		if writeErr := b.write(f.file, f.data, 0o644); writeErr != nil {
+			return writeErr
+		}
 	}
 	// The platform packages must be on the registry before the launcher that
 	// lists them, or an install racing the publish resolves optional

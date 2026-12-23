@@ -54,6 +54,20 @@ type stampBundle struct {
 type stamp struct {
 	root, version, digest string
 	stdout, stderr        io.Writer
+	// readBundle reads a bundle and replace writes a manifest, fields so a
+	// test can stand in for a file that cannot be read and a disk that fills
+	// part way through a run.
+	readBundle func(file string) ([]byte, error)
+	replace    func(file string, data []byte) error
+}
+
+// newStamp returns the run that stamps the tree at root with version, and
+// with the image digest when there is one.
+func newStamp(root, version, digest string, stdout, stderr io.Writer) *stamp {
+	return &stamp{
+		root: root, version: version, digest: digest, stdout: stdout, stderr: stderr,
+		readBundle: os.ReadFile, replace: replaceFile,
+	}
 }
 
 // sayf writes one line of progress.
@@ -85,8 +99,7 @@ func runStamp(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: stamp takes <checksums-file> <version> [mcpb-files] [oci-digest]\n%s", toolName, usage)
 		return 2
 	}
-	s := &stamp{root: root, version: args[1], digest: optional(args, 3, ""), stdout: stdout, stderr: stderr}
-	return s.run(args[0], optional(args, 2, ""))
+	return newStamp(root, args[1], optional(args, 3, ""), stdout, stderr).run(args[0], optional(args, 2, ""))
 }
 
 // run stamps the manifests in the script's order, writing server.json after
@@ -106,7 +119,7 @@ func (s *stamp) run(checksums, mcpbFiles string) int {
 	if !isRegularFile(serverFile) {
 		return s.errorf("%s not found in current directory", stampServerJSON)
 	}
-	server, err := readJSONFile(serverFile)
+	server, err := readJSONFile(s.root, stampServerJSON)
 	if err != nil {
 		return s.errorf("%v", err)
 	}
@@ -124,13 +137,13 @@ func (s *stamp) run(checksums, mcpbFiles string) int {
 		if code := step(server); code != 0 {
 			return code
 		}
-		if err = replaceFile(serverFile, server.pretty()); err != nil {
+		if err = s.replace(serverFile, server.pretty()); err != nil {
 			return s.errorf("%v", err)
 		}
 	}
 	updated := s.setHashes(server, sums)
 	updated += s.declareBundles(server, bundles, mcpbFiles != "")
-	if err = replaceFile(serverFile, server.pretty()); err != nil {
+	if err = s.replace(serverFile, server.pretty()); err != nil {
 		return s.errorf("%v", err)
 	}
 	s.sayf("Updated %d of %d package entries", updated, len(server.field("packages").items))
@@ -171,15 +184,20 @@ func isRegularFile(name string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// readJSONFile reads a manifest.
-func readJSONFile(file string) (*jsonValue, error) {
-	data, err := os.ReadFile(file) //#nosec G304 -- a manifest of the repository
+// readJSONFile reads the manifest at rel below root. One that is not an object
+// is refused: it has no member to stamp, so writing it back would change
+// nothing and report it stamped.
+func readJSONFile(root, rel string) (*jsonValue, error) {
+	data, err := os.ReadFile(localPath(root, rel)) //#nosec G304 -- a manifest of the repository
 	if err != nil {
 		return nil, err
 	}
 	doc, err := parseJSON(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be read as JSON: %w", filepath.Base(file), err)
+		return nil, fmt.Errorf("%s could not be read as JSON: %w", rel, err)
+	}
+	if doc.kind != jsonObject {
+		return nil, fmt.Errorf("%s is not a JSON object", rel)
 	}
 	return doc, nil
 }
@@ -198,7 +216,7 @@ func (s *stamp) readBundles(list string) ([]stampBundle, error) {
 			return nil, errRefused
 		}
 		name := filepath.Base(file)
-		data, err := os.ReadFile(localPath(s.root, file)) //#nosec G304,G703 -- a bundle the release built
+		data, err := s.readBundle(localPath(s.root, file))
 		if err != nil {
 			s.errorf("mcpb bundle %s cannot be read: %v", file, err)
 			return nil, errRefused
@@ -414,20 +432,16 @@ func (s *stamp) setHashes(server *jsonValue, sums releaseassets.Checksums) int {
 			}
 		}
 		if matched {
-			s.sayf("SHA256 for %s: %s...", filename, firstRunes(hash, 16))
+			s.sayHash(filename, hash)
 			updated++
 		}
 	}
 	return updated
 }
 
-// firstRunes is the first n characters of s, as the shell's ${s:0:n}.
-func firstRunes(s string, n int) string {
-	if runes := []rune(s); len(runes) > n {
-		return string(runes[:n])
-	}
-	return s
-}
+// sayHash writes the line of an asset that took its hash, the first 16
+// characters of the 64 a SHA-256 has.
+func (s *stamp) sayHash(name, hash string) { s.sayf("SHA256 for %s: %.16s...", name, hash) }
 
 // declareBundles is step 4b: server.json ends up with one mcpb entry per
 // bundle given, each a copy of the first mcpb entry it held with the
@@ -455,7 +469,7 @@ func (s *stamp) declareBundles(server *jsonValue, bundles []stampBundle, given b
 	}
 	packages.items = declared
 	for _, b := range bundles {
-		s.sayf("SHA256 for %s: %s...", b.name, firstRunes(b.sha, 16))
+		s.sayHash(b.name, b.sha)
 	}
 	return len(bundles)
 }
@@ -469,12 +483,12 @@ func (s *stamp) stampOthers() int {
 			s.sayf("NOTE: %s not found, skipping %s update", manifest[0], manifest[1])
 			continue
 		}
-		doc, err := readJSONFile(file)
+		doc, err := readJSONFile(s.root, manifest[0])
 		if err != nil {
 			return s.errorf("%v", err)
 		}
 		doc.set("version", jsonText(s.version))
-		if err = replaceFile(file, doc.pretty()); err != nil {
+		if err = s.replace(file, doc.pretty()); err != nil {
 			return s.errorf("%v", err)
 		}
 		s.sayf("%s version set to %s", manifest[0], s.version)

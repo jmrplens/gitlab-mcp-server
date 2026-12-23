@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"unicode/utf16"
 )
@@ -87,7 +86,7 @@ func xmlEscape(s string) string {
 // nugetNuspec renders a nuspec with the metadata nuget.org displays and
 // validates. nuget.org refuses a package whose license is an expression
 // unless the deprecated <licenseUrl> also points at that expression's page.
-func nugetNuspec(id, version, description string, packageTypes []string, readme, icon bool) []byte {
+func nugetNuspec(id, version, description string, packageTypes []string, icon bool) []byte {
 	var out strings.Builder
 	out.WriteString(`<?xml version="1.0" encoding="utf-8"?>` + "\n")
 	fmt.Fprintf(&out, "<package xmlns=%q>\n  <metadata>\n", nugetNuspecNS)
@@ -97,9 +96,7 @@ func nugetNuspec(id, version, description string, packageTypes []string, readme,
 	out.WriteString("    <licenseUrl>" + nugetLicenseURL + "</licenseUrl>\n")
 	out.WriteString("    <projectUrl>https://docs.jmrp.io/gitlab-mcp-server/</projectUrl>\n")
 	out.WriteString(`    <repository type="git" url="https://github.com/jmrplens/gitlab-mcp-server" />` + "\n")
-	if readme {
-		out.WriteString("    <readme>README.md</readme>\n")
-	}
+	out.WriteString("    <readme>README.md</readme>\n")
 	if icon {
 		out.WriteString("    <icon>icon.png</icon>\n")
 	}
@@ -263,7 +260,7 @@ func nugetRIDEntries(version string, p releasePlatform, binary, license, notices
 	return []packageEntry{
 		{name: "[Content_Types].xml", data: []byte(nugetContentTypes)},
 		{name: "_rels/.rels", data: []byte(nugetRels(id))},
-		{name: id + ".nuspec", data: nugetNuspec(id, version, nugetRIDDescription(p.rid), []string{"DotnetToolRidPackage"}, true, false)},
+		{name: id + ".nuspec", data: nugetNuspec(id, version, nugetRIDDescription(p.rid), []string{"DotnetToolRidPackage"}, false)},
 		{name: "tools/any/" + p.rid + "/DotnetToolSettings.xml", data: nugetRIDSettings(p.binary())},
 		{name: "tools/any/" + p.rid + "/" + p.binary(), data: binary, executable: true},
 		{name: "README.md", data: []byte(nugetRIDReadme(p.rid))},
@@ -277,7 +274,7 @@ func nugetPointerEntries(version string, readme, icon, serverDoc, license, notic
 	entries := []packageEntry{
 		{name: "[Content_Types].xml", data: []byte(nugetContentTypes)},
 		{name: "_rels/.rels", data: []byte(nugetRels(nugetID))},
-		{name: nugetID + ".nuspec", data: nugetNuspec(nugetID, version, nugetPointerDescription, []string{"DotnetTool", "McpServer"}, true, icon != nil)},
+		{name: nugetID + ".nuspec", data: nugetNuspec(nugetID, version, nugetPointerDescription, []string{"DotnetTool", "McpServer"}, icon != nil)},
 		{name: "tools/" + nugetToolFramework + "/any/DotnetToolSettings.xml", data: nugetPointerSettings()},
 		{name: ".mcp/server.json", data: serverDoc},
 		{name: "README.md", data: readme},
@@ -295,7 +292,7 @@ func runNuget(root string, args []string, stdout, stderr io.Writer) int {
 	if !flags.parse(args, stderr, true) {
 		return 2
 	}
-	b := &packageBuild{root: root, binaries: flags.binaries, allowUnverified: flags.allowUnverified, stdout: stdout, stderr: stderr}
+	b := newPackageBuild(root, flags, stdout, stderr)
 	if err := b.buildNuget(flags.version, flags.out); err != nil {
 		if !errors.Is(err, errRefused) {
 			_ = b.refuse("%v", err)
@@ -342,29 +339,30 @@ func (b *packageBuild) buildNuget(version, out string) error {
 	if writeErr := freshDir(outDir); writeErr != nil {
 		return writeErr
 	}
-	var built []string
+	type nupkg struct {
+		name    string
+		entries []packageEntry
+	}
+	var packages []nupkg
 	var digests []jsonMember
 	for _, p := range releasePlatforms {
-		name := nugetPackageName(nugetID+"."+p.rid, version)
-		if writeErr := writePackageZip(filepath.Join(outDir, name), nugetRIDEntries(version, p, in.binaries[p.key], license, in.notices)); writeErr != nil {
-			return writeErr
-		}
-		built = append(built, name)
+		packages = append(packages, nupkg{nugetPackageName(nugetID+"."+p.rid, version), nugetRIDEntries(version, p, in.binaries[p.key], license, in.notices)})
 		if in.verified {
 			digests = append(digests, jsonMember{key: p.key, value: jsonText(in.binaryDigests[p.key])})
 		}
 	}
-	name := nugetPackageName(nugetID, version)
-	if writeErr := writePackageZip(filepath.Join(outDir, name), nugetPointerEntries(version, readme, icon, serverDoc, license, in.notices)); writeErr != nil {
+	packages = append(packages, nupkg{nugetPackageName(nugetID, version), nugetPointerEntries(version, readme, icon, serverDoc, license, in.notices)})
+	for _, pkg := range packages {
+		if writeErr := writePackageZip(filepath.Join(outDir, pkg.name), pkg.entries); writeErr != nil {
+			return writeErr
+		}
+	}
+	if writeErr := b.write(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
 		return writeErr
 	}
-	built = append(built, name)
-	if writeErr := writeFileMode(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
-		return writeErr
+	for _, pkg := range packages {
+		fmt.Fprintf(b.stdout, "built %s\n", path.Join(filepath.ToSlash(out), pkg.name))
 	}
-	for _, name := range built {
-		fmt.Fprintf(b.stdout, "built %s\n", path.Join(filepath.ToSlash(out), name))
-	}
-	fmt.Fprintf(b.stdout, "%s nuget: %s packages for version %s\n", toolName, strconv.Itoa(len(built)), version)
+	fmt.Fprintf(b.stdout, "%s nuget: %d packages for version %s\n", toolName, len(packages), version)
 	return nil
 }

@@ -31,6 +31,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -551,6 +552,199 @@ func TestBuilders_AnOutputPathThatIsAFile_IsRefusedAndKept(t *testing.T) {
 			}
 			if data, err := os.ReadFile(filepath.Join(root, "out")); err != nil || string(data) != "not a directory" {
 				t.Errorf("the file --out named was not kept: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+// TestBuilders_ARebuild_LeavesNothingOfTheVersionBefore verifies that a build
+// into the directory of an earlier one empties it first: a package of the
+// earlier version, or any other file, would be uploaded beside the new ones.
+func TestBuilders_ARebuild_LeavesNothingOfTheVersionBefore(t *testing.T) {
+	t.Parallel()
+
+	outputs := map[string]string{"npm": npmPackageDir + "/" + linuxArm64, "pypi": pypiOutDir, "nuget": nugetOutDir}
+	for _, tool := range builderTools {
+		t.Run(tool, func(t *testing.T) {
+			t.Parallel()
+
+			root := releaseTree(t)
+			fresh := filepath.Join(root, filepath.FromSlash(outputs[tool]))
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.7")
+			want := snapshotTree(t, fresh)
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.6")
+			writeFile(t, fresh, "left/over.txt", []byte("from an earlier build"))
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.7")
+			if got := snapshotTree(t, fresh); !maps.EqualFunc(want, got, sameTreeFile) {
+				t.Errorf("a rebuild holds %q, want the %q a first build holds", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+			}
+		})
+	}
+}
+
+// builderTools are the three subcommands that build packages.
+var builderTools = []string{"npm", "pypi", "nuget"}
+
+// TestBuilders_AnInputTheyCannotUse_PackagesNothing verifies that every file
+// a builder reads is read before it writes any package: one that is missing,
+// malformed or not a file refuses the run with the path named, prints no
+// publish instruction and leaves the tree as it was.
+func TestBuilders_AnInputTheyCannotUse_PackagesNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		tools []string
+		// path is removed, and written again with content when there is
+		// any, or made a directory.
+		path, content string
+		dir           bool
+		want          string
+	}{
+		{name: "the notices are a directory", tools: builderTools, path: "dist/" + noticesName, dir: true, want: noticesName},
+		{name: "a binary is a directory", tools: builderTools, path: "dist/gitlab-mcp-server-darwin-arm64", dir: true, want: "gitlab-mcp-server-darwin-arm64"},
+		{name: "no wheel README", tools: []string{"pypi"}, path: pypiReadme, want: pypiReadme + " could not be read: "},
+		{name: "no package README", tools: []string{"nuget"}, path: nugetReadme, want: nugetReadme + " could not be read: "},
+		{name: "no server.json", tools: []string{"nuget"}, path: "server.json", want: "server.json could not be read: "},
+		{name: "a server.json that is not JSON", tools: []string{"nuget"}, path: "server.json", content: "{", want: "server.json could not be read as JSON: "},
+	} {
+		for _, tool := range tc.tools {
+			t.Run(tool+" "+tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				root := releaseTree(t)
+				if err := os.Remove(filepath.Join(root, filepath.FromSlash(tc.path))); err != nil {
+					t.Fatal(err)
+				}
+				switch {
+				case tc.dir:
+					writeFile(t, root, tc.path+"/kept", []byte("kept"))
+				case tc.content != "":
+					writeFile(t, root, tc.path, []byte(tc.content))
+				}
+				before := snapshotTree(t, root)
+				var stdout, stderr bytes.Buffer
+				code := runIn(root, []string{tool, "--binaries", "dist", "--version", "9.8.7"}, &stdout, &stderr, noEnv)
+				if code != 1 || !strings.HasPrefix(stderr.String(), toolName+": ") || !strings.Contains(stderr.String(), tc.want) || stdout.Len() != 0 {
+					t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and a refusal naming %q", code, stdout.String(), stderr.String(), tc.want)
+				}
+				if after := snapshotTree(t, root); !maps.EqualFunc(before, after, sameTreeFile) {
+					t.Errorf("a refused run changed the tree: %d files before, %d after", len(before), len(after))
+				}
+			})
+		}
+	}
+}
+
+// TestBuilders_AnOutputTheyCannotWrite_IsReported covers the output
+// directory a run cannot clear or fill: a name no filesystem takes for the
+// directory itself, a version that makes a package's file name one, and an
+// npm platform directory that is a file, which is kept.
+func TestBuilders_AnOutputTheyCannotWrite_IsReported(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("x", 300)
+	for _, tc := range []struct {
+		name, want string
+		args       []string
+	}{
+		{name: "npm over a platform directory that is a file", args: []string{"npm", "--version", "9.8.7"}, want: "linux-arm64 is not a directory, so it is not replaced by one"},
+		{name: "pypi into a directory of an impossible name", args: []string{"pypi", "--version", "9.8.7", "--out", long}, want: long},
+		{name: "nuget into a directory of an impossible name", args: []string{"nuget", "--version", "9.8.7", "--out", long}, want: long},
+		{name: "pypi with a version no file name holds", args: []string{"pypi", "--version", "9.8.7-" + long}, want: ".whl"},
+		{name: "nuget with a version no file name holds", args: []string{"nuget", "--version", "9.8.7-" + long}, want: ".nupkg"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := releaseTree(t)
+			writeFile(t, root, npmPackageDir+"/"+linuxArm64, []byte("not a directory"))
+			var stdout, stderr bytes.Buffer
+			code := runIn(root, append(tc.args, "--binaries", "dist"), &stdout, &stderr, noEnv)
+			if code != 1 || !strings.HasPrefix(stderr.String(), toolName+": ") || !strings.Contains(stderr.String(), tc.want) || stdout.Len() != 0 {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and the path named %q", code, stdout.String(), stderr.String(), tc.want)
+			}
+			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(npmPackageDir), linuxArm64)); err != nil || string(data) != "not a directory" {
+				t.Errorf("the file in the way was not kept: %q, %v", data, err)
+			}
+		})
+	}
+}
+
+// TestBuilders_AWriteThatFails_EndsTheRunUnrecorded verifies that a file
+// that cannot be written, a disk that fills part way through a build, ends
+// it there with the error, prints no publish instruction and leaves no
+// verified-binaries record, which is what the validators refuse a set
+// without.
+func TestBuilders_AWriteThatFails_EndsTheRunUnrecorded(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		tool, file string
+		build      func(b *packageBuild) error
+	}{
+		{tool: "npm", file: "npm/packages/linux-x64/gitlab-mcp-server", build: func(b *packageBuild) error { return b.buildNpm("9.8.7", npmPackageDir) }},
+		{tool: "npm", file: "npm/packages/win32-arm64/README.md", build: func(b *packageBuild) error { return b.buildNpm("9.8.7", npmPackageDir) }},
+		{tool: "npm", file: npmMainDir + "/package.json", build: func(b *packageBuild) error { return b.buildNpm("9.8.7", npmPackageDir) }},
+		{tool: "npm", file: npmMainDir + "/LICENSE", build: func(b *packageBuild) error { return b.buildNpm("9.8.7", npmPackageDir) }},
+		{tool: "npm", file: npmPackageDir + "/" + verifiedManifest, build: func(b *packageBuild) error { return b.buildNpm("9.8.7", npmPackageDir) }},
+		{tool: "pypi", file: pypiOutDir + "/" + verifiedManifest, build: func(b *packageBuild) error { return b.buildPypi("9.8.7", pypiOutDir) }},
+		{tool: "nuget", file: nugetOutDir + "/" + verifiedManifest, build: func(b *packageBuild) error { return b.buildNuget("9.8.7", nugetOutDir) }},
+	} {
+		t.Run(tc.tool+" "+tc.file, func(t *testing.T) {
+			t.Parallel()
+
+			root := releaseTree(t)
+			var stdout, stderr bytes.Buffer
+			b := newPackageBuild(root, &builderFlags{binaries: "dist"}, &stdout, &stderr)
+			full := filepath.Join(root, filepath.FromSlash(tc.file))
+			var last string
+			b.write = func(file string, data []byte, mode os.FileMode) error {
+				if last = file; file == full {
+					return errDiskFull
+				}
+				return writeFileMode(file, data, mode)
+			}
+			if err := tc.build(b); !errors.Is(err, errDiskFull) {
+				t.Errorf("the build returned %v, want the write's error", err)
+			}
+			if last != full {
+				t.Errorf("the build went on to write %s", last)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("a build that failed printed %q", stdout.String())
+			}
+			for file := range snapshotTree(t, root) {
+				if strings.HasSuffix(file, "/"+verifiedManifest) {
+					t.Errorf("a build that failed recorded what it verified in %s", file)
+				}
+			}
+		})
+	}
+}
+
+// TestWriteRawEntries_AWriteThatFails_IsReturned covers each place the
+// archive of a wheel or a NuGet package can fail to be written. The archive
+// writer buffers, so a write reaches the file only once the buffer fills: a
+// header longer than it, an entry's bytes past it, and otherwise the end of
+// the archive.
+func TestWriteRawEntries_AWriteThatFails_IsReturned(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		limit   int
+		entries []packageEntry
+	}{
+		{name: "a header longer than the buffer", entries: []packageEntry{{name: strings.Repeat("n", 8192), data: []byte("x")}}},
+		{name: "the entry's bytes", limit: 64, entries: []packageEntry{{name: "a", data: incompressible(1 << 16)}}},
+		{name: "the end of the archive", entries: []packageEntry{{name: "a", data: []byte("x")}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if err := writeRawEntries(&failingWriter{limit: tc.limit}, tc.entries); !errors.Is(err, errDiskFull) {
+				t.Errorf("writeRawEntries = %v, want the write's error", err)
 			}
 		})
 	}

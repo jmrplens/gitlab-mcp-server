@@ -45,6 +45,53 @@ func TestParseImageReference_Identifiers_SplitAsTheScriptSplitThem(t *testing.T)
 	}
 }
 
+// TestRegistryFor_EachSpellingOfAHost_NamesItsRegistry covers the hosts an
+// identifier can name: the three spellings of Docker Hub, ghcr.io, and one
+// the check asks nothing of.
+func TestRegistryFor_EachSpellingOfAHost_NamesItsRegistry(t *testing.T) {
+	t.Parallel()
+
+	for host, api := range map[string]string{
+		"docker.io": "https://registry-1.docker.io", "index.docker.io": "https://registry-1.docker.io", "registry-1.docker.io": "https://registry-1.docker.io",
+		"ghcr.io": "https://ghcr.io", "quay.io": "",
+	} {
+		t.Run(host, func(t *testing.T) {
+			t.Parallel()
+
+			if registry, known := registryFor(host); registry.api != api || known != (api != "") {
+				t.Errorf("registryFor(%s) = %q, %t; want %q", host, registry.api, known, api)
+			}
+		})
+	}
+}
+
+// TestCheckImage_APinnedDigest_IsHeldToItsTag covers references carrying a
+// digest: one with no tag beside it is checked by the digest alone, and one
+// whose tag the registry does not answer for fails.
+func TestCheckImage_APinnedDigest_IsHeldToItsTag(t *testing.T) {
+	t.Parallel()
+
+	digest := "sha256:" + strings.Repeat("a", 64)
+	for _, tc := range []struct{ name, reference, stdout, stderr string }{
+		{name: "no tag", reference: "@" + digest, stdout: "  OK: digest resolves, tag agrees, ownership label matches, "},
+		{name: "a tag that does not resolve", reference: ":1@" + digest, stderr: "  FAIL: tag 1 does not resolve in the registry"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			key, token := tokenRoute("a/b", `{"token":"t"}`)
+			got := runCheck(t, ociJSON(`{"registryType":"oci","identifier":"ghcr.io/a/b`+tc.reference+`"}`), map[string]route{
+				key: token,
+				"GET https://ghcr.io/v2/a/b/manifests/" + digest: {Body: `{"config":{"digest":"sha256:c"}}`},
+				"GET https://ghcr.io/v2/a/b/blobs/sha256:c":      {Body: `{"config":{"Labels":{"io.modelcontextprotocol.server.name":"io.github.jmrplens/gitlab-mcp-server"},"Cmd":["--transport","stdio"]}}`},
+			}, nil, nil)
+			if (got.code != 0) != (tc.stderr != "") || !strings.Contains(got.stdout, tc.stdout) || !strings.Contains(got.stderr, tc.stderr) {
+				t.Errorf("exit %d, stdout %q, stderr %q; want %q and %q", got.code, got.stdout, got.stderr, tc.stdout, tc.stderr)
+			}
+		})
+	}
+}
+
 // ociJSON is a server.json declaring the given packages under the server's
 // own name.
 func ociJSON(packages ...string) string {
@@ -92,6 +139,14 @@ func TestCheckImage_RegistriesThatAnswerOddly_FailThePackage(t *testing.T) {
 			repo: "a/index",
 			routes: map[string]route{
 				"GET https://ghcr.io/v2/a/index/manifests/1": {Body: "not json"},
+			},
+			stderr: []string{"  FAIL: single: the image manifest declares no config digest"},
+		},
+		{
+			name: "a config digest spelled null",
+			repo: "a/null",
+			routes: map[string]route{
+				"GET https://ghcr.io/v2/a/null/manifests/1": {Body: `{"config":{"digest":"null"}}`},
 			},
 			stderr: []string{"  FAIL: single: the image manifest declares no config digest"},
 		},

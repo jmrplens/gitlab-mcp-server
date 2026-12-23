@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -125,6 +126,49 @@ func TestMain_HandsTheExitCodeToTheProcess(t *testing.T) {
 	main()
 	if code != 2 {
 		t.Errorf("main exited %d with no subcommand, want 2", code)
+	}
+}
+
+// TestWritePlatformManifests_WhatItCannotReadOrWrite_IsReported covers a
+// committed manifest that is not JSON, which writes no directory, and a
+// platform directory whose name a file holds, which ends the run on that
+// platform with the file kept.
+func TestWritePlatformManifests_WhatItCannotReadOrWrite_IsReported(t *testing.T) {
+	t.Parallel()
+
+	committed, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(manifestPath)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, manifest, want string
+		left                 []string
+	}{
+		{name: "a manifest that is not JSON", manifest: "{", want: manifestPath + " could not be read as JSON: ", left: []string{"out/linux"}},
+		{name: "a file where a directory goes", manifest: string(committed), want: "linux", left: []string{"out/darwin/icon.png", "out/darwin/manifest.json", "out/linux", "out/win32/icon.png", "out/win32/manifest.json"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			writeFile(t, root, manifestPath, []byte(tc.manifest))
+			writeFile(t, root, iconPath, []byte("icon"))
+			writeFile(t, root, "out/linux", []byte("kept"))
+			var stdout, stderr bytes.Buffer
+			code := runIn(root, []string{"mcpb-manifests", "out"}, &stdout, &stderr, noEnv)
+			if code != 1 || !strings.HasPrefix(stderr.String(), toolName+": ") || !strings.Contains(stderr.String(), tc.want) || strings.Contains(stdout.String(), "linux manifest: ") {
+				t.Errorf("exit %d, stdout %q, stderr %q; want 1, no linux manifest said and an error naming %q", code, stdout.String(), stderr.String(), tc.want)
+			}
+			after := snapshotTree(t, filepath.Join(root, "out"))
+			var left []string
+			for file := range after {
+				left = append(left, "out/"+file)
+			}
+			slices.Sort(left)
+			if !slices.Equal(left, tc.left) || string(after["linux"].data) != "kept" {
+				t.Errorf("the run left %q with out/linux holding %q, want %q and the file kept", left, after["linux"].data, tc.left)
+			}
+		})
 	}
 }
 
