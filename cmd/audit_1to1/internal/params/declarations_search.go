@@ -15,8 +15,8 @@ func searchDeclarations() []paramDeclaration {
 			"on each of the three updates: new_release and change_reviewer_merge_request among EMAIL_EVENTS " +
 			"(app/models/notification_setting.rb), approver on the account-wide and a project's update and the three " +
 			"service_account_*_pipeline events on all three (EE::NotificationSetting::EMAIL_EVENTS_MAPPING, which the " +
-			"account-wide update takes whole, ee/app/models/ee/notification_setting.rb, at v19.6.1-ee), and client-go's NotificationSettingsOptions models " +
-			"none of them (issue 1598), so no input of the notification updates can send it"
+			"account-wide update takes whole, ee/app/models/ee/notification_setting.rb, at v19.7.0-ee), and client-go's " +
+			"NotificationSettingsOptions models none of them (issue 1598)"
 		reasonSearchCommon = "lib/api/search.rb declares state, confidential and type (params_common) on the three search " +
 			"routes, include_archived (param_archived_filter) on the global and group ones, and ee/lib/ee/api/search.rb " +
 			"fields on the three and exclude_forks on the global and group ones, at v19.6.1-ee; client-go's SearchOptions " +
@@ -38,9 +38,10 @@ func searchDeclarations() []paramDeclaration {
 	}
 	serviceAccountEvents := []string{"service_account_failed_pipeline", "service_account_fixed_pipeline", "service_account_success_pipeline"}
 	sharedEvents := append([]string{"change_reviewer_merge_request", "new_release"}, serviceAccountEvents...)
-	add("PUT /notification_settings", categoryUpstream, reasonNotificationEvents, append([]string{"approver"}, sharedEvents...)...)
-	add("PUT /projects/:id/notification_settings", categoryUpstream, reasonNotificationEvents, append([]string{"approver"}, sharedEvents...)...)
-	add("PUT /groups/:id/notification_settings", categoryUpstream, reasonNotificationEvents, sharedEvents...)
+	withApprover := append([]string{"approver"}, sharedEvents...)
+	declared = append(declared, awaiting("PUT /notification_settings", reasonNotificationEvents, withApprover...)...)
+	declared = append(declared, awaiting("PUT /projects/:id/notification_settings", reasonNotificationEvents, withApprover...)...)
+	declared = append(declared, awaiting("PUT /groups/:id/notification_settings", reasonNotificationEvents, sharedEvents...)...)
 	add("GET /search", categoryUpstream, reasonSearchCommon, "confidential", "exclude_forks", "fields", "include_archived", "state", "type")
 	add("GET /groups/:id/(-/)search", categoryUpstream, reasonSearchCommon, "confidential", "exclude_forks", "fields", "include_archived", "state", "type")
 	add("GET /projects/:id/(-/)search", categoryUpstream, reasonSearchCommon, "confidential", "fields", "state", "type")

@@ -6,10 +6,11 @@
 // notifications_test.go covers the run user's notification settings: the
 // global level read and changed, and the per-project and per-group levels
 // read on fresh objects, where GitLab reports them as following the global
-// one, and then set. The settings belong to the account every session runs
-// on, so the test holds the current-user lock and restores the global level
-// it found. Even the reads hold it: GitLab materializes the setting row on
-// first access.
+// one, and then set, and the events of the custom level. The settings belong
+// to the account every session runs on, so each test holds the current-user
+// lock, and the one that changes the global level restores the one it found.
+// Even the reads hold it: GitLab materializes the setting row on first
+// access.
 
 package common
 
@@ -35,6 +36,9 @@ const (
 	// notificationLevelParticipating is the level the global setting is
 	// changed to, unless it already is, in which case watch is.
 	notificationLevelParticipating = "participating"
+	// notificationLevelCustom is the only level at which GitLab answers with
+	// the events, one by one.
+	notificationLevelCustom = "custom"
 )
 
 // TestNotifications_GlobalProjectAndGroup_ReadAndUpdate reads and changes
@@ -87,6 +91,50 @@ func TestNotifications_GlobalProjectAndGroup_ReadAndUpdate(t *testing.T) {
 			e.T.Errorf("notification_group_update answered level %q, want %q", watchedGroup.Level, notificationLevelWatch)
 		}
 	})
+}
+
+// TestNotifications_CustomLevel_TakesTheEventsClientGoDoesNotModel sets a
+// project and a group of each surface's own to the custom level with two
+// events this server sends beside client-go's options, one on and one off,
+// and finds both in the answer and in the read after it. An event left out
+// stays absent, since GitLab answers it null.
+func TestNotifications_CustomLevel_TakesTheEventsClientGoDoesNotModel(t *testing.T) {
+	e := harness.New(t, harness.Locks(harness.LockCurrentUserState))
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("notif-custom"))
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("notif-custom"))
+		scopes := []struct {
+			name        string
+			read, write harness.ActionID
+			object      map[string]any
+		}{
+			{name: "project", read: actionUserNotificationProjectGet, write: actionUserNotificationProjectUpdate, object: map[string]any{"project_id": project.IDParam()}},
+			{name: "group", read: actionUserNotificationGroupGet, write: actionUserNotificationGroupUpdate, object: map[string]any{"group_id": group.IDParam()}},
+		}
+		for _, scope := range scopes {
+			e.Run(scope.name, func(e *harness.Env) {
+				s := e.On(surface)
+				updated := harness.Do[notifications.Output](s, scope.write, withParams(scope.object, map[string]any{
+					"level": notificationLevelCustom, "new_release": true, "change_reviewer_merge_request": false,
+				}))
+				assertCustomEvents(e, scope.write, updated)
+				assertCustomEvents(e, scope.read, harness.Do[notifications.Output](s, scope.read, scope.object))
+			})
+		}
+	})
+}
+
+// assertCustomEvents holds one answer to the custom level with a new release
+// on and a change of reviewers off.
+func assertCustomEvents(e *harness.Env, action harness.ActionID, out notifications.Output) {
+	e.T.Helper()
+	if out.Level != notificationLevelCustom || out.Events == nil {
+		e.T.Fatalf("%s answered level %q with events %+v, want the custom level with its events", action, out.Level, out.Events)
+	}
+	release, reviewers := out.Events.NewRelease, out.Events.ChangeReviewerMergeRequest
+	if release == nil || !*release || reviewers == nil || *reviewers {
+		e.T.Errorf("%s answered events %+v, want new_release on and change_reviewer_merge_request off", action, out.Events)
+	}
 }
 
 // restoreGlobalNotificationLevel reads the run user's global level through

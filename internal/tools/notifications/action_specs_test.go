@@ -140,6 +140,30 @@ func TestActionSpecs_Level_PublishesTheScopesOwnListEverywhere(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_Usage_NamesTheEmailOnlyWhereTheInputTakesIt asserts that an
+// update's Usage sentence tells a model to pass notification_email when, and
+// only when, the action's input schema has it. The project and group sentences
+// named it after both inputs had dropped it (issue 1306), so a model that
+// followed one was refused.
+func TestActionSpecs_Usage_NamesTheEmailOnlyWhereTheInputTakesIt(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("building the specs should reach no GitLab")
+	}))
+
+	for _, spec := range ActionSpecs(client) {
+		if !strings.HasSuffix(spec.Name, "_update") {
+			continue
+		}
+		t.Run(spec.Name, func(t *testing.T) {
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			_, takesEmail := properties["notification_email"]
+			if named := strings.Contains(spec.Usage, "notification_email"); named != takesEmail {
+				t.Errorf("Usage names notification_email = %t and the schema has it = %t:\n%s", named, takesEmail, spec.Usage)
+			}
+		})
+	}
+}
+
 // enumStrings returns the enum a published property carries, refusing anything
 // that is not a list of strings.
 func enumStrings(t *testing.T, property map[string]any) []string {

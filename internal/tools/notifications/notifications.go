@@ -32,7 +32,7 @@ type GetGroupInput struct {
 
 // eventFields holds the notification event boolean flags all three update
 // inputs share. new_epic, which a project's settings do not take, is
-// [epicEvent].
+// [epicEvent], and approver, which a group's do not, is [approverEvent].
 //
 // The Level description names no values on purpose: the account-wide settings
 // accept one level fewer than a project's or a group's, and one embedded struct
@@ -59,6 +59,33 @@ type eventFields struct {
 	ReopenIssue               *bool  `json:"reopen_issue,omitempty" jsonschema:"Notify on issue reopen"`
 	ReopenMergeRequest        *bool  `json:"reopen_merge_request,omitempty" jsonschema:"Notify on MR reopen"`
 	SuccessPipeline           *bool  `json:"success_pipeline,omitempty" jsonschema:"Notify on pipeline success"`
+
+	ChangeReviewerMergeRequest    *bool `json:"change_reviewer_merge_request,omitempty" jsonschema:"Notify when the reviewers of an MR change"`
+	NewRelease                    *bool `json:"new_release,omitempty" jsonschema:"Notify on new release"`
+	ServiceAccountFailedPipeline  *bool `json:"service_account_failed_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
+	ServiceAccountFixedPipeline   *bool `json:"service_account_fixed_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
+	ServiceAccountSuccessPipeline *bool `json:"service_account_success_pipeline,omitempty" jsonschema:"Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
+}
+
+// unmodeled are the shared events client-go's NotificationSettingsOptions has
+// no field for.
+func (e eventFields) unmodeled() toolutil.UnmodeledParams {
+	return toolutil.UnmodeledParams{
+		"change_reviewer_merge_request":    e.ChangeReviewerMergeRequest,
+		"new_release":                      e.NewRelease,
+		"service_account_failed_pipeline":  e.ServiceAccountFailedPipeline,
+		"service_account_fixed_pipeline":   e.ServiceAccountFixedPipeline,
+		"service_account_success_pipeline": e.ServiceAccountSuccessPipeline,
+	}
+}
+
+// approverEvent holds the one event flag the account-wide and a project's
+// settings take and a group's do not (EE::NotificationSetting::
+// EMAIL_EVENTS_MAPPING, ee/app/models/ee/notification_setting.rb:7-17, at
+// v19.7.0-ee). An Enterprise Edition build stores it on every tier, so it
+// carries no tier.
+type approverEvent struct {
+	Approver *bool `json:"approver,omitempty" jsonschema:"Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it"`
 }
 
 // epicEvent holds the one event flag the account-wide and the group settings
@@ -86,12 +113,14 @@ type UpdateGlobalInput struct {
 	NotificationEmail *string `json:"notification_email,omitempty" jsonschema:"Email address for notifications. Pass an empty string to remove it, so notifications go to the primary email, which GitLab then reports here. Omit the field to leave it untouched"`
 	eventFields
 	epicEvent
+	approverEvent
 }
 
 // UpdateProjectInput is the input for updating project notification settings.
 type UpdateProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	eventFields
+	approverEvent
 }
 
 // UpdateGroupInput is the input for updating group notification settings.
@@ -131,6 +160,22 @@ type EventOutput struct {
 	ReopenIssue               bool `json:"reopen_issue"`
 	ReopenMergeRequest        bool `json:"reopen_merge_request"`
 	SuccessPipeline           bool `json:"success_pipeline"`
+	unmodeledEvents
+}
+
+// unmodeledEvents are the events GitLab sends that client-go's
+// NotificationEvents has no field for, read off the captured response
+// (ADR-0021). GitLab sends each as true, false or null, the last for an event
+// nobody has set, and which of them an answer carries depends on the scope
+// and on the build, so one that is null or absent is left out rather than
+// published as off.
+type unmodeledEvents struct {
+	Approver                      *bool `json:"approver,omitempty"`
+	ChangeReviewerMergeRequest    *bool `json:"change_reviewer_merge_request,omitempty"`
+	NewRelease                    *bool `json:"new_release,omitempty"`
+	ServiceAccountFailedPipeline  *bool `json:"service_account_failed_pipeline,omitempty"`
+	ServiceAccountFixedPipeline   *bool `json:"service_account_fixed_pipeline,omitempty"`
+	ServiceAccountSuccessPipeline *bool `json:"service_account_success_pipeline,omitempty"`
 }
 
 // Handlers.
@@ -139,12 +184,13 @@ type EventOutput struct {
 // notification settings via the GitLab Notification settings API
 // (GET /notification_settings).
 func GetGlobalSettings(ctx context.Context, client *gitlabclient.Client, _ GetGlobalInput) (Output, error) {
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	settings, _, err := client.GL().NotificationSettings.GetGlobalSettings(gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_global_get", err, http.StatusUnauthorized,
 			"verify token has read_user scope")
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_global_get", settings, capture)
 }
 
 // GetSettingsForProject retrieves the authenticated user's notification
@@ -154,12 +200,13 @@ func GetSettingsForProject(ctx context.Context, client *gitlabclient.Client, inp
 	if input.ProjectID == "" {
 		return Output{}, toolutil.WrapErrWithMessage("notification_project_get", toolutil.ErrFieldRequired("project_id"))
 	}
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	settings, _, err := client.GL().NotificationSettings.GetSettingsForProject(string(input.ProjectID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_project_get", err, http.StatusNotFound,
 			"verify project_id and that you are a member of the project")
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_project_get", settings, capture)
 }
 
 // GetSettingsForGroup retrieves the authenticated user's notification
@@ -169,12 +216,13 @@ func GetSettingsForGroup(ctx context.Context, client *gitlabclient.Client, input
 	if input.GroupID == "" {
 		return Output{}, toolutil.WrapErrWithMessage("notification_group_get", toolutil.ErrFieldRequired("group_id"))
 	}
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
 	settings, _, err := client.GL().NotificationSettings.GetSettingsForGroup(string(input.GroupID), gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_group_get", err, http.StatusNotFound,
 			"verify group_id and that you are a member of the group")
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_group_get", settings, capture)
 }
 
 // UpdateGlobalSettings updates the authenticated user's global
@@ -187,12 +235,16 @@ func UpdateGlobalSettings(ctx context.Context, client *gitlabclient.Client, inpu
 	}
 	opts.NewEpic = input.NewEpic
 	opts.NotificationEmail = input.NotificationEmail
-	settings, _, err := client.GL().NotificationSettings.UpdateGlobalSettings(opts, gl.WithContext(ctx))
+	params := input.unmodeled()
+	params["approver"] = input.Approver
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
+	settings, _, err := client.GL().NotificationSettings.UpdateGlobalSettings(opts,
+		gl.WithContext(ctx), toolutil.SendUnmodeledParams(params))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_global_update", err, http.StatusBadRequest,
 			levelHint(globalLevels))
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_global_update", settings, capture)
 }
 
 // UpdateSettingsForProject updates the authenticated user's
@@ -206,12 +258,16 @@ func UpdateSettingsForProject(ctx context.Context, client *gitlabclient.Client, 
 	if err != nil {
 		return Output{}, err
 	}
-	settings, _, err := client.GL().NotificationSettings.UpdateSettingsForProject(string(input.ProjectID), opts, gl.WithContext(ctx))
+	params := input.unmodeled()
+	params["approver"] = input.Approver
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
+	settings, _, err := client.GL().NotificationSettings.UpdateSettingsForProject(string(input.ProjectID), opts,
+		gl.WithContext(ctx), toolutil.SendUnmodeledParams(params))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_project_update", err, http.StatusBadRequest,
 			levelHint(scopedLevels)+"; verify project_id")
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_project_update", settings, capture)
 }
 
 // UpdateSettingsForGroup updates the authenticated user's notification
@@ -226,12 +282,14 @@ func UpdateSettingsForGroup(ctx context.Context, client *gitlabclient.Client, in
 		return Output{}, err
 	}
 	opts.NewEpic = input.NewEpic
-	settings, _, err := client.GL().NotificationSettings.UpdateSettingsForGroup(string(input.GroupID), opts, gl.WithContext(ctx))
+	ctx, capture := gitlabclient.WithResponseCapture(ctx)
+	settings, _, err := client.GL().NotificationSettings.UpdateSettingsForGroup(string(input.GroupID), opts,
+		gl.WithContext(ctx), toolutil.SendUnmodeledParams(input.unmodeled()))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("notification_group_update", err, http.StatusBadRequest,
 			levelHint(scopedLevels)+"; verify group_id")
 	}
-	return toOutput(settings), nil
+	return toOutput("notification_group_update", settings, capture)
 }
 
 // Helpers.
@@ -281,7 +339,8 @@ func levelHint(levels []string) string {
 
 // buildUpdateOpts assembles a [gl.NotificationSettingsOptions] from
 // the shared [eventFields], translating the Level string via
-// [levelMap] and copying every shared event flag onto the options; the two
+// [levelMap] and copying every shared event flag client-go models onto the
+// options; the ones it does not are [eventFields.unmodeled], and the two
 // handlers whose scope takes [epicEvent] copy new_epic themselves. levels
 // names the values the caller's scope accepts, and a Level outside them is
 // refused here.
@@ -323,10 +382,21 @@ func buildUpdateOpts(e eventFields, levels []string) (*gl.NotificationSettingsOp
 
 // Converters.
 
+// settingsExtra is what a settings answer carries that client-go does not
+// decode.
+type settingsExtra struct {
+	Events unmodeledEvents `json:"events"`
+}
+
 // toOutput converts a [gl.NotificationSettings] response into the
 // package's [Output] shape, flattening the optional [EventOutput]
-// sub-struct.
-func toOutput(s *gl.NotificationSettings) Output {
+// sub-struct, with the events client-go does not model read off the same
+// response. An answer that cannot be read fails op.
+func toOutput(op string, s *gl.NotificationSettings, capture *gitlabclient.ResponseCapture) (Output, error) {
+	var extra settingsExtra
+	if err := capture.Decode(&extra); err != nil {
+		return Output{}, toolutil.WrapErr(op, err)
+	}
 	out := Output{
 		Level:             s.Level.String(),
 		NotificationEmail: s.NotificationEmail,
@@ -351,7 +421,8 @@ func toOutput(s *gl.NotificationSettings) Output {
 			ReopenIssue:               s.Events.ReopenIssue,
 			ReopenMergeRequest:        s.Events.ReopenMergeRequest,
 			SuccessPipeline:           s.Events.SuccessPipeline,
+			unmodeledEvents:           extra.Events,
 		}
 	}
-	return out
+	return out, nil
 }

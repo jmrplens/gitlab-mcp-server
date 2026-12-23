@@ -41,7 +41,8 @@ func FormatMarkdownString(out Output) string {
 
 // writeEventRows writes one row per event flag. Every flag is written whatever
 // its value: false is the answer "this event does not notify you", not an
-// absence.
+// absence. The ones of [unmodeledEvents] tell the two apart, so one GitLab
+// left unset writes no row.
 func writeEventRows(c *toolutil.Card, events EventOutput) {
 	c.Bool("Close Issue", events.CloseIssue)
 	c.Bool("Close MR", events.CloseMergeRequest)
@@ -61,6 +62,12 @@ func writeEventRows(c *toolutil.Card, events EventOutput) {
 	c.Bool("Reopen Issue", events.ReopenIssue)
 	c.Bool("Reopen MR", events.ReopenMergeRequest)
 	c.Bool("Success Pipeline", events.SuccessPipeline)
+	c.BoolPtr("Approver", events.Approver)
+	c.BoolPtr("Change MR Reviewer", events.ChangeReviewerMergeRequest)
+	c.BoolPtr("New Release", events.NewRelease)
+	c.BoolPtr("Service Account Failed Pipeline", events.ServiceAccountFailedPipeline)
+	c.BoolPtr("Service Account Fixed Pipeline", events.ServiceAccountFixedPipeline)
+	c.BoolPtr("Service Account Success Pipeline", events.ServiceAccountSuccessPipeline)
 }
 
 func init() {
