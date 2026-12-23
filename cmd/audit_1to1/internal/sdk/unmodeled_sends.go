@@ -145,60 +145,75 @@ func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, 
 			return true
 		}
 		called[calledIdent(call)] = true
-		reader := newParamsReader(info, byObject)
-		reader.read(call.Args[0], 0, fn)
+		read := &paramsRead{info: info, byObject: byObject, keys: map[string]bool{}, problems: map[string]bool{}, results: map[resultOf]bool{}}
+		reader := read.reader(fn, sentHere)
+		reader.read(call.Args[0], 0)
 		reader.finish()
 		if methodOf[call] == "" {
-			reader.problems[problemNotHanded] = true
+			read.problems[problemNotHanded] = true
 		}
 		sends = append(sends, UnmodeledSend{
 			Site: site, Method: methodOf[call],
-			Params:  slices.Sorted(maps.Keys(reader.keys)),
-			Problem: strings.Join(slices.Sorted(maps.Keys(reader.problems)), "; "),
+			Params:  slices.Sorted(maps.Keys(read.keys)),
+			Problem: strings.Join(slices.Sorted(maps.Keys(read.problems)), "; "),
 		})
 		return true
 	})
 	return sends
 }
 
-// paramsReader reads the keys an UnmodeledParams value can hold: the keys of
-// a literal, the ones assigned into a variable, and those of what a function
-// of the same package returns. Whatever else it meets is a problem, so a key
-// it cannot see is reported rather than missed.
-type paramsReader struct {
+// paramsRead is what reading the params of one send has come to, whichever
+// functions of the package they are built in.
+type paramsRead struct {
 	info     *types.Info
 	byObject map[types.Object]funcBody
 	keys     map[string]bool
 	problems map[string]bool
-	// seen are the variables and the results of functions already read, which
-	// ends a function that calls itself.
-	seen map[source]bool
+	// results are the results of functions already read, which ends a function
+	// that calls itself.
+	results map[resultOf]bool
+}
+
+// resultOf is one result of a function, whose other results are read on their
+// own.
+type resultOf struct {
+	function types.Object
+	index    int
+}
+
+// sentHere is the result asked of the function that makes the send: none,
+// since the send takes the params from inside it.
+const sentHere = -1
+
+// paramsReader reads the keys an UnmodeledParams value can hold in one
+// function: the keys of a literal, the ones assigned into a variable, and
+// those of what a function of the same package returns, which a reader of its
+// own reads. Whatever else it meets is a problem, so a key it cannot see is
+// reported rather than missed.
+type paramsReader struct {
+	*paramsRead
+	fn funcBody
+	// asked is the place of the result a call of fn is read for, or sentHere.
+	// The map read leaves a called function there and nowhere else, or the
+	// caller holds it under a second name this reading says nothing of.
+	asked int
+	// variables are the ones already read.
+	variables map[*types.Var]bool
 	// uses are the places that name a variable read, and accounted the ones
 	// that give its map no other name.
 	uses      []*ast.Ident
 	accounted map[*ast.Ident]bool
 }
 
-// source is one place params are read from: a variable, or one result of a
-// function, whose other results are places of their own.
-type source struct {
-	object types.Object
-	// result is the place of the result, and zero for a variable.
-	result int
+// reader returns a reader of fn that has met no variable yet and adds what it
+// finds to p.
+func (p *paramsRead) reader(fn funcBody, asked int) *paramsReader {
+	return &paramsReader{paramsRead: p, fn: fn, asked: asked, variables: map[*types.Var]bool{}, accounted: map[*ast.Ident]bool{}}
 }
 
-// newParamsReader returns a reader that has met nothing yet.
-func newParamsReader(info *types.Info, byObject map[types.Object]funcBody) *paramsReader {
-	return &paramsReader{
-		info: info, byObject: byObject,
-		keys: map[string]bool{}, problems: map[string]bool{},
-		seen: map[source]bool{}, accounted: map[*ast.Ident]bool{},
-	}
-}
-
-// read adds the keys of the value expr has in fn, the result at index when
-// expr is a call that returns several.
-func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
+// read adds the keys of the value expr has, the result at index when expr is
+// a call that returns several.
+func (r *paramsReader) read(expr ast.Expr, index int) {
 	switch typed := ast.Unparen(expr).(type) {
 	case *ast.CompositeLit:
 		for _, elt := range typed.Elts {
@@ -212,62 +227,57 @@ func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
 		if r.info.Types[typed].IsNil() {
 			return
 		}
-		if variable := identVar(r.info, typed); r.first(source{object: variable}) {
-			r.readVariable(variable, fn)
-		}
+		r.readVariable(identVar(r.info, typed))
 	case *ast.CallExpr:
 		callee, isLocal := r.byObject[calledObject(r.info, typed)]
 		if !isLocal {
 			r.problems[problemUnreadable] = true
 			return
 		}
-		if r.first(source{object: callee.object, result: index}) {
-			r.readReturns(callee, index)
+		from := resultOf{function: callee.object, index: index}
+		if r.results[from] {
+			return
 		}
+		r.results[from] = true
+		called := r.reader(callee, index)
+		called.readVariable(callee.signature.Results().At(index))
+		called.finish()
 	default:
 		r.problems[problemUnreadable] = true
 	}
 }
 
-// first reports whether from is met for the first time, and remembers it.
-func (r *paramsReader) first(from source) bool {
-	met := r.seen[from]
-	r.seen[from] = true
-	return !met
-}
-
-// readReturns adds the keys of the value callee returns at index, whichever
-// return it leaves by. The result's own variable is read as well: a bare
-// return answers what the body wrote into it, and a deferred function can add
-// to it after any return. A result with no name is written nowhere.
-func (r *paramsReader) readReturns(callee funcBody, index int) {
-	if result := callee.signature.Results().At(index); r.first(source{object: result}) {
-		r.readVariable(result, callee)
-	}
-	ast.Inspect(callee.body, func(node ast.Node) bool {
+// readReturns adds the keys of the value the function returns at index,
+// whichever return it leaves by.
+func (r *paramsReader) readReturns(index int) {
+	ast.Inspect(r.fn.body, func(node ast.Node) bool {
 		switch typed := node.(type) {
 		case *ast.FuncLit:
 			return false
 		case *ast.ReturnStmt:
-			r.readAssigned(typed.Results, index, callee)
+			r.readAssigned(typed.Results, index)
 		}
 		return true
 	})
 }
 
-// readVariable adds what fn writes into variable: each value it is assigned
-// whole and each key assigned into it. One handed to another function may gain
-// keys there, and one kept under another name may gain them through it, so
-// each is a problem. What the variable holds besides is for
-// [paramsReader.readOrigin] to say.
-func (r *paramsReader) readVariable(variable *types.Var, fn funcBody) {
+// readVariable adds what the function writes into variable, the first time it
+// is met: each value it is assigned whole and each key assigned into it. One
+// handed to another function may gain keys there, and one kept under another
+// name may gain them through it, so each is a problem. What the variable holds
+// besides is for [paramsReader.readOrigin] to say.
+func (r *paramsReader) readVariable(variable *types.Var) {
+	if r.variables[variable] {
+		return
+	}
+	r.variables[variable] = true
 	declared := false
-	ast.Inspect(fn.body, func(node ast.Node) bool {
+	ast.Inspect(r.fn.body, func(node ast.Node) bool {
 		switch typed := node.(type) {
 		case *ast.AssignStmt:
 			for i, target := range typed.Lhs {
 				if r.readTarget(target, variable) {
-					r.readAssigned(typed.Rhs, i, fn)
+					r.readAssigned(typed.Rhs, i)
 				}
 			}
 		case *ast.IndexExpr:
@@ -289,7 +299,7 @@ func (r *paramsReader) readVariable(variable *types.Var, fn funcBody) {
 		case *ast.ValueSpec:
 			for i, name := range typed.Names {
 				if r.info.Defs[name] == variable {
-					r.readAssigned(typed.Values, i, fn)
+					r.readAssigned(typed.Values, i)
 				}
 			}
 		case *ast.CallExpr:
@@ -297,31 +307,34 @@ func (r *paramsReader) readVariable(variable *types.Var, fn funcBody) {
 		}
 		return true
 	})
-	r.readOrigin(variable, fn, declared)
+	r.readOrigin(variable, declared)
 }
 
-// readOrigin adds what variable can hold that no assignment in fn says, which
-// is decided by what declares it and not by an assignment beside it: a
-// parameter, a closure's as well, and a variable of the package hold what a
-// caller or the rest of the package put there. A result of fn holds what each
-// return hands it, and a closure's result the same of returns the walk does
-// not follow. A local variable holds nothing else, but for the one a type
-// switch binds, which no identifier declares.
-func (r *paramsReader) readOrigin(variable *types.Var, fn funcBody, declared bool) {
+// readOrigin adds what variable can hold that no assignment in the function
+// says, which is decided by what declares it and not by an assignment beside
+// it: a parameter, a closure's as well, and a variable of the package hold
+// what a caller or the rest of the package put there. A result of the function
+// holds what each return hands it, and a closure's result the same of returns
+// the walk does not follow. A result other than the one a call is read for
+// hands the caller the same map a second time, where it can gain keys this
+// call says nothing of. A local variable holds nothing else, but for the one a
+// type switch binds, which no identifier declares.
+func (r *paramsReader) readOrigin(variable *types.Var, declared bool) {
 	switch variable.Kind() {
 	case types.LocalVar:
 		if !declared {
 			r.problems[problemUnreadable] = true
 		}
 	case types.ResultVar:
-		index := slices.Index(slices.Collect(fn.signature.Results().Variables()), variable)
+		index := slices.Index(slices.Collect(r.fn.signature.Results().Variables()), variable)
 		if index < 0 {
 			r.problems[problemUnreadable] = true
 			return
 		}
-		if r.first(source{object: fn.object, result: index}) {
-			r.readReturns(fn, index)
+		if r.asked != sentHere && r.asked != index {
+			r.problems[problemKeptElsewhere] = true
 		}
+		r.readReturns(index)
 	default:
 		r.problems[problemOutside] = true
 	}
@@ -341,17 +354,17 @@ func (r *paramsReader) readTarget(target ast.Expr, variable *types.Var) (assigne
 }
 
 // readAssigned adds the keys of the value at place i of an assignment or a
-// return in fn: the value written there, a result of the one call that fills
-// every place, or, with no values, nothing.
-func (r *paramsReader) readAssigned(values []ast.Expr, i int, fn funcBody) {
+// return: the value written there, a result of the one call that fills every
+// place, or, with no values, nothing.
+func (r *paramsReader) readAssigned(values []ast.Expr, i int) {
 	if len(values) == 0 {
 		return
 	}
 	if i < len(values) {
-		r.read(values[i], 0, fn)
+		r.read(values[i], 0)
 		return
 	}
-	r.read(values[0], i, fn)
+	r.read(values[0], i)
 }
 
 // readHandedOn reports a call that is handed variable whole, but for the send

@@ -563,6 +563,127 @@ func TestReadToolRequests_AHelperWithTwoResults_IsReadAtEach(t *testing.T) {
 	})
 }
 
+// sharedTool is a tool package whose helpers answer one map at two places, so
+// the caller can write a key through the result it does not send: with named
+// results and a bare return, with the same results spelled out, by returning
+// one of them at both places, with results that have no name, and by calling
+// itself. The last helper keeps its map at one place, under a second name of
+// its own.
+const sharedTool = `package twins
+
+import (
+	gl "example.com/fixture/gitlab.com/gitlab-org/api/client-go/v3"
+	"example.com/fixture/internal/toolutil"
+)
+
+func bare() (params, other toolutil.UnmodeledParams) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	other = params
+	return
+}
+
+func Bare(c *gl.Client) error {
+	kept, params := bare()
+	kept["hidden"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func explicit() (params, other toolutil.UnmodeledParams) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	other = params
+	return params, other
+}
+
+func Explicit(c *gl.Client) error {
+	kept, params := explicit()
+	kept["hidden"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func repeated() (params, other toolutil.UnmodeledParams) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	return params, params
+}
+
+func Repeated(c *gl.Client) error {
+	kept, params := repeated()
+	kept["hidden"] = 2
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func unnamed() (toolutil.UnmodeledParams, toolutil.UnmodeledParams) {
+	params := toolutil.UnmodeledParams{"known": 1}
+	return params, params
+}
+
+func Unnamed(c *gl.Client, again bool) error {
+	params, _ := unnamed()
+	if again {
+		kept, second := unnamed()
+		kept["hidden"] = 2
+		params = second
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func Again(c *gl.Client, n int) (params, other toolutil.UnmodeledParams) {
+	if n > 0 {
+		kept, sent := Again(c, n-1)
+		kept["hidden"] = 2
+		_, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(sent))
+	}
+	params = toolutil.UnmodeledParams{"known": 1}
+	other = params
+	return
+}
+
+func single() (params toolutil.UnmodeledParams, err error) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	built := params
+	built["added"] = 2
+	return built, nil
+}
+
+func Single(c *gl.Client) error {
+	params, err := single()
+	if err != nil {
+		return err
+	}
+	_, err = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+`
+
+// TestReadToolRequests_AMapTwoResultsShare_IsReported verifies that a map a
+// helper answers at two places is kept under another name, whichever way the
+// helper writes it there. The caller can add a key through the result that is
+// not sent, which no read of the other sees, so it is reported even when the
+// caller sends both places of one call and one of the next, and when the helper
+// is the function that sends. A map a helper names twice and answers once is
+// read whole.
+func TestReadToolRequests_AMapTwoResultsShare_IsReported(t *testing.T) {
+	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/twins/twins.go": sharedTool})
+
+	read, err := ReadToolRequests(fixture.root)
+	if err != nil {
+		t.Fatalf("ReadToolRequests: %v", err)
+	}
+	const archive = "Widgets.ArchiveWidget"
+	known := []string{"known"}
+	assertSends(t, read.Unmodeled, []UnmodeledSend{
+		{Site: "twins.Again", Method: archive, Params: known, Problem: problemKeptElsewhere},
+		{Site: "twins.Bare", Method: archive, Params: known, Problem: problemKeptElsewhere},
+		{Site: "twins.Explicit", Method: archive, Params: known, Problem: problemKeptElsewhere},
+		{Site: "twins.Repeated", Method: archive, Params: known, Problem: problemKeptElsewhere},
+		{Site: "twins.Single", Method: archive, Params: []string{"added", "known"}},
+		{Site: "twins.Unnamed", Method: archive, Params: known, Problem: problemKeptElsewhere},
+	})
+}
+
 // namedTool is a tool package that reaches toolutil.SendUnmodeledParams by
 // something other than a call of it in a function: each way the function
 // value can be handed about, and a call in a literal nested inside a package
