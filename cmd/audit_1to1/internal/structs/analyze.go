@@ -386,9 +386,9 @@ var docOmittedFields = &declarationTable{name: "docOmittedFields", entries: map[
 	// never carries it, so the field was the zero value on every call.
 	"runners.DetailsOutput.token": docRunnerDetailsGET,
 	// epics: gl.WorkItem is the struct of every work item type, and an Epic
-	// carries neither the STATUS nor the ITERATION widget, so both keys were
-	// null on every epic response. parent is exposed flattened, as the
-	// parent_iid and parent_path pair the widget carries.
+	// does not carry the ITERATION widget, so iteration_id was null on every
+	// epic response. parent is exposed flattened, as the parent_iid and
+	// parent_path pair the widget carries.
 	//
 	// The REST epic's own omissions (user_notes_count and url, which gl.Epic
 	// declares and no epic endpoint sends) are not declared here: no converter
