@@ -4325,6 +4325,45 @@ func TestHoldRequestDeadlines_WriterWithoutDeadlines_PassesTheRequestOnAsItCame(
 	}
 }
 
+// writeDeadlineRecorder is a response writer that takes both deadlines and
+// keeps the last write deadline it was given.
+type writeDeadlineRecorder struct {
+	http.ResponseWriter
+	write time.Time
+}
+
+// SetReadDeadline succeeds.
+func (w *writeDeadlineRecorder) SetReadDeadline(time.Time) error { return nil }
+
+// SetWriteDeadline keeps the deadline and succeeds.
+func (w *writeDeadlineRecorder) SetWriteDeadline(deadline time.Time) error {
+	w.write = deadline
+	return nil
+}
+
+// TestHoldRequestDeadlines_AResponseController_ReachesTheConnection holds that
+// a handler further in can set the connection's deadlines through the writer it
+// is handed, which is how a response that commits to an event stream takes off
+// the write deadline its own first write started: without it that stream would
+// end one write deadline after it opened.
+func TestHoldRequestDeadlines_AResponseController_ReachesTheConnection(t *testing.T) {
+	t.Parallel()
+	connection := &writeDeadlineRecorder{ResponseWriter: httptest.NewRecorder()}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/mcp", http.NoBody)
+	holdRequestDeadlines(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		if connection.write.IsZero() {
+			t.Error("the response started with no write deadline, want one from its first write")
+		}
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
+			t.Errorf("SetWriteDeadline through the held writer = %v, want it to reach the connection", err)
+		}
+	})).ServeHTTP(connection, req)
+	if !connection.write.IsZero() {
+		t.Errorf("the connection's write deadline = %s, want none after the handler took it off", connection.write)
+	}
+}
+
 // openStatefulSession initializes a session of a --stateless=false
 // deployment at baseURL through client and announces it initialized. It
 // returns the session's ID and a func that ends the session, to be called

@@ -1059,6 +1059,43 @@ func TestScanFile_LiteralReachedTwice_IsAuditedOnce(t *testing.T) {
 	}
 }
 
+// TestMain_TheCommandLine_DecidesTheExitCode verifies that main reads the
+// flags, hands run what follows them, and hands the process its verdict, which
+// is all make and CI read of it. An unknown flag ends in 2 and a request for
+// help in 0, as the flag package ends a command that lets it.
+func TestMain_TheCommandLine_DecidesTheExitCode(t *testing.T) {
+	previousExit, previousArgs := osExit, os.Args
+	t.Cleanup(func() { osExit, os.Args = previousExit, previousArgs })
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a_test.go"), []byte(dirtyFixture), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workList := filepath.Join(t.TempDir(), "worklist.json")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want int
+	}{
+		{name: "a site and no check", args: []string{"-json", workList, root}, want: 0},
+		{name: "a site checked", args: []string{"-check", root}, want: 1},
+		{name: "an unknown flag", args: []string{"-no-such-flag", root}, want: 2},
+		{name: "help", args: []string{"-h"}, want: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := -1
+			osExit = func(code int) { got = code }
+			os.Args = append([]string{"audit_test_goroutines"}, tc.args...)
+			main()
+			if got != tc.want {
+				t.Errorf("main() exited %d, want %d", got, tc.want)
+			}
+		})
+	}
+	if data, err := os.ReadFile(workList); err != nil || !strings.Contains(string(data), "a_test.go") {
+		t.Errorf("the work list -json names holds %q (%v), want the site's file", data, err)
+	}
+}
+
 // TestRun_DefaultDirectories_ScansModuleTrees verifies that with no
 // directories the command scans cmd, internal and test relative to the working
 // directory, reporting paths relative to it.

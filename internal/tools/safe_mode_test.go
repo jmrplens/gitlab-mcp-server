@@ -565,6 +565,20 @@ func TestSafeModeRoutes_MapsWhatTheWrapperCanWrap(t *testing.T) {
 	}
 }
 
+// TestSafeModeRoutes_IndividualWithoutACatalog_MapsTheStandaloneToolsAlone
+// verifies that a server built with no catalog still redacts the previews of
+// the utilities registered beside it, rather than failing on the absent one.
+func TestSafeModeRoutes_IndividualWithoutACatalog_MapsTheStandaloneToolsAlone(t *testing.T) {
+	got := routeInputTypes(SafeModeRoutes(config.ToolSurfaceIndividual, nil))
+	want := map[string]reflect.Type{}
+	for _, spec := range StandaloneSurfaceToolSpecs(UnboundClient(false)) {
+		want[spec.Name] = spec.Route.InputType
+	}
+	if len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Errorf("SafeModeRoutes(individual, nil) maps %v, want the standalone tools alone: %v", got, want)
+	}
+}
+
 // routeInputTypes returns the input type of each route of routes, by tool
 // name, which is what the preview redacts by.
 func routeInputTypes(routes map[string]toolutil.ActionRoute) map[string]reflect.Type {

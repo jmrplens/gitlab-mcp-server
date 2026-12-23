@@ -20,6 +20,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/docgen"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/mcpsurface"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 )
 
 const (
@@ -220,9 +221,9 @@ func generate(current []byte) (out []byte, counts string, err error) {
 	encoder := json.NewEncoder(&buf)
 	encoder.SetEscapeHTML(false)
 	encoder.SetIndent("", "  ")
-	if err = encoder.Encode(m); err != nil {
-		return nil, "", fmt.Errorf("encode %s: %w", manifestFileName, err)
-	}
+	// What it encodes was decoded from JSON a few lines up or listed by an
+	// in-memory server, and the buffer takes every write, so it cannot fail.
+	cmdutil.MustDo(encoder.Encode(m))
 	return buf.Bytes(), fmt.Sprintf("%d tools, %d prompts, %d resources",
 		len(m.Tools), len(m.Prompts), len(m.Resources)), nil
 }

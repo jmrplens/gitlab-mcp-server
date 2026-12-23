@@ -106,40 +106,23 @@ func TestRender_RefusesAnActionTheCatalogDoesNotHave(t *testing.T) {
 	}
 }
 
-// TestRun_NamesTheStageThatFailed covers the two failures above the write: a
-// catalog that cannot be read and a corpus the catalog cannot account for.
-// Each reports what it was doing, because a generator that printed only the
-// underlying error would leave a reader guessing which half of the join broke.
-func TestRun_NamesTheStageThatFailed(t *testing.T) {
-	tests := []struct {
-		name   string
-		reader func() (catalogFacts, error)
-		want   string
-	}{
-		{
-			name:   "the catalog cannot be read",
-			reader: func() (catalogFacts, error) { return catalogFacts{}, os.ErrPermission },
-			want:   "read the action catalog",
-		},
-		{
-			name: "the catalog does not hold what the corpus names",
-			reader: func() (catalogFacts, error) {
-				return catalogFacts{actions: map[string]catalogAction{}, domains: map[string]int{}}, nil
-			},
-			want: "render the ledger",
-		},
+// TestRun_ACorpusTheCatalogCannotAccountFor_NamesTheStage covers the failure
+// above the write. It reports what it was doing, because a generator that
+// printed only the underlying error would leave a reader guessing which half of
+// the join broke, and it writes no ledger.
+func TestRun_ACorpusTheCatalogCannotAccountFor_NamesTheStage(t *testing.T) {
+	original := readCatalogFacts
+	t.Cleanup(func() { readCatalogFacts = original })
+	readCatalogFacts = func() catalogFacts {
+		return catalogFacts{actions: map[string]catalogAction{}, domains: map[string]int{}}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			original := readCatalogFacts
-			readCatalogFacts = tc.reader
-			defer func() { readCatalogFacts = original }()
 
-			err := run(t.TempDir(), defaultOutputPath, false)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("run() error = %v, want one naming %q", err, tc.want)
-			}
-		})
+	root := t.TempDir()
+	if err := run(root, defaultOutputPath, false); err == nil || !strings.Contains(err.Error(), "render the ledger: ") {
+		t.Errorf("run() error = %v, want one naming the render", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, defaultOutputPath)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Stat of the ledger = %v, want none written", err)
 	}
 }
 
@@ -355,18 +338,10 @@ func TestMain_HandsTheExitCodeToTheSeam(t *testing.T) {
 // catalog at Ultimate: a Premium and an Ultimate action are in it, and so is
 // the MCP group's status action, which the base catalog leaves out. It also
 // holds the two strings of a catalogAction apart, both of them names, by
-// asserting each action's domain and tier separately.
-//
-// The error readCatalog returns is reachable from no test, because the catalog
-// is assembled from the groups compiled into this binary and cannot fail to
-// build, which is why the condition gate reports its guard evaluated one way
-// only. The property that makes it unreachable is asserted here rather than
-// the guard being deleted, which would discard a returned error.
+// asserting each action's domain and tier separately. Returning at all is part
+// of it: readCatalog panics on a catalog that does not build.
 func TestReadCatalog_BuildsTheUltimateCatalogWithTheMCPGroup(t *testing.T) {
-	facts, err := readCatalog()
-	if err != nil {
-		t.Fatalf("readCatalog() error = %v, want the catalog this binary carries", err)
-	}
+	facts := readCatalog()
 
 	tests := []struct {
 		action string
@@ -542,11 +517,7 @@ func devNull(t *testing.T) *os.File {
 // on a run that never reads the committed artifact.
 func renderedLedger(t *testing.T) string {
 	t.Helper()
-	catalog, err := readCatalog()
-	if err != nil {
-		t.Fatalf("reading the catalog: %v", err)
-	}
-	page, err := render(catalog)
+	page, err := render(readCatalog())
 	if err != nil {
 		t.Fatalf("rendering the ledger: %v", err)
 	}

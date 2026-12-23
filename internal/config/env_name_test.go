@@ -308,6 +308,28 @@ func TestRetiredEnvUses_SplitsByWhatIgnoringOneWouldCost(t *testing.T) {
 	}
 }
 
+// TestRetiredEnvUses_ARemovedSettingWithNoOldSpelling_IsReportedOnce holds a
+// removed setting that carried the prefix from its first day to one warning,
+// for the one name it ever had. None is in [removedSettings] yet, so the test
+// lends it one.
+func TestRetiredEnvUses_ARemovedSettingWithNoOldSpelling_IsReportedOnce(t *testing.T) {
+	previous := removedSettings
+	t.Cleanup(func() { removedSettings = previous })
+	removedSettings = []RemovedSetting{{Name: "SHORT_LIVED", Flag: "short-lived", RemovedIn: "9.9.0", Why: "nothing reads it; remove it"}}
+	for _, name := range hadOldSpelling {
+		absentForTest(t, RetiredEnvName(name))
+	}
+	t.Setenv(EnvPrefix+"SHORT_LIVED", "on")
+
+	refuse, warn := RetiredEnvUses()
+	if len(refuse) != 0 {
+		t.Errorf("RetiredEnvUses() refuse = %q, want none", refuse)
+	}
+	if want := []string{EnvPrefix + "SHORT_LIVED is no longer read (removed in 9.9.0): nothing reads it; remove it"}; !slices.Equal(warn, want) {
+		t.Errorf("RetiredEnvUses() warn = %q, want %q", warn, want)
+	}
+}
+
 // TestHadOldSpelling_HoldsTheSettings300ReadAndNoOthers pins the settings an
 // old spelling is looked for under to the twenty-eight 3.0.0 read, every one
 // of them still a setting this server defines or one it removed since. The

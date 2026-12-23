@@ -860,6 +860,25 @@ func TestRecord_AllowUnanswered_CarriesOrListsWhatGitLabRefused(t *testing.T) {
 	}
 }
 
+// TestRecord_AllowUnanswered_AFailureThatIsNoRefusal_StopsTheRecording holds
+// -allow-unanswered to what GitLab refused the account: a call that failed for
+// another reason, a 500 here, is neither carried nor listed as unrecorded, and
+// nothing is written.
+func TestRecord_AllowUnanswered_AFailureThatIsNoRefusal_StopsTheRecording(t *testing.T) {
+	answers := orbitAnswers()
+	answers[keyStatus] = fakeAnswer{status: 500, contentType: "application/json", body: `{"message":"500"}`}
+	dir := t.TempDir()
+	cfg := testRun(dir, &fakeGitLab{answers: answers})
+	cfg.allowUnanswered = true
+	status, _, errOut := runCapture(cfg)
+	if want := "orbit.status (default) failed, so its answer cannot be recorded"; status != 1 || !strings.Contains(errOut, want) {
+		t.Errorf("status = %d, stderr = %q, want 1 and %q", status, errOut, want)
+	}
+	if _, err := os.Stat(orbitrecord.Path(dir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a recording that failed wrote the record: %v", err)
+	}
+}
+
 // TestCarryOrSkip_CarriesOnlyTheSameRequest verifies what an earlier record
 // can give a refused call: its answer when it sent the same request, keeping
 // the day it was carried from if it was itself carried, and nothing when the
@@ -1118,6 +1137,36 @@ func TestMain_HandsTheStatusToTheProcess(t *testing.T) {
 	main()
 	if status != 1 {
 		t.Errorf("main exit = %d, want 1 for a missing record", status)
+	}
+}
+
+// TestMain_ADotenvThatCannotBeRead_StopsBeforeRunning verifies that a .env that
+// is there and cannot be read ends the command with the usage status and the
+// file named. Going on would record with no token, or with one from elsewhere,
+// and the -check it is given here would exit 1 for the missing record.
+func TestMain_ADotenvThatCannotBeRead_StopsBeforeRunning(t *testing.T) {
+	previousExit, previousArgs, previousErr := osExit, os.Args, os.Stderr
+	t.Cleanup(func() { osExit, os.Args, os.Stderr = previousExit, previousArgs, previousErr })
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, dotenvFile), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = said.Close() }()
+	os.Stderr = said
+	var statuses []int
+	osExit = func(code int) { statuses = append(statuses, code) }
+	os.Args = []string{"gen_orbit_record", "-check", "-dir", dir}
+	main()
+	if !slices.Equal(statuses, []int{2}) {
+		t.Errorf("main exits = %v, want 2 once", statuses)
+	}
+	if text, readErr := os.ReadFile(said.Name()); readErr != nil || !strings.Contains(string(text), dotenvFile) {
+		t.Errorf("stderr = %q (%v), want %s named", text, readErr, dotenvFile)
 	}
 }
 

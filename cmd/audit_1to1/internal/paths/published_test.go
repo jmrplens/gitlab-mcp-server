@@ -282,6 +282,48 @@ type MergeRequestOutput struct {
 	}
 }
 
+// TestPublishedTypes_SharedStructsEmbeddingEachOther_AreWalkedOnce verifies
+// that two unexported shared structs that embed each other, which Go allows
+// through pointers, are each read once on the way to the exported shape one of
+// them embeds: the walk ends, and names that shape a single time.
+func TestPublishedTypes_SharedStructsEmbeddingEachOther_AreWalkedOnce(t *testing.T) {
+	root := writePackage(t, "sample", `package sample
+
+import "example.com/toolutil"
+
+type RingOutput = toolutil.RingOutput
+`)
+	writeShared(t, root, `package toolutil
+
+type BaseOutput struct {
+	ID int64 `+"`json:\"id\"`"+`
+}
+
+type left struct {
+	*right
+	BaseOutput
+}
+
+type right struct {
+	*left
+}
+
+type RingOutput struct {
+	right
+	Name string `+"`json:\"name\"`"+`
+}
+`)
+	for _, published := range publishedTypes(root) {
+		if published.Name == "RingOutput" {
+			if want := []string{"toolutil.BaseOutput"}; !slices.Equal(published.Embeds, want) {
+				t.Errorf("RingOutput embeds %q, want %q", published.Embeds, want)
+			}
+			return
+		}
+	}
+	t.Error("publishedTypes() names no RingOutput")
+}
+
 // TestPublishedTypes_ASharedShapeEmbeddingAnother_NamesTheInnerShapeOnEveryPath
 // verifies that a shared shape embedded inside another shared shape is named
 // as an embed however the domain package reaches it.

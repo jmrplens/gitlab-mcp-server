@@ -87,17 +87,14 @@ func runMain(args []string, stderr io.Writer) int {
 }
 
 // readCatalogFacts is the one reader of the catalog, held in a variable so a
-// test can make it fail. What a failure here produces is a sentence naming the
-// stage rather than a ledger with holes in it, and that is worth a test.
+// test can answer with a catalog the corpus does not fit. What that produces is
+// a sentence naming the stage rather than a ledger with holes in it, and that
+// is worth a test.
 var readCatalogFacts = readCatalog
 
 // run renders the ledger and either writes it or compares it.
 func run(root, outputPath string, check bool) error {
-	catalog, err := readCatalogFacts()
-	if err != nil {
-		return fmt.Errorf("read the action catalog: %w", err)
-	}
-	ledger, err := render(catalog)
+	ledger, err := render(readCatalogFacts())
 	if err != nil {
 		return fmt.Errorf("render the ledger: %w", err)
 	}
@@ -122,15 +119,14 @@ type catalogFacts struct {
 
 // readCatalog builds the catalog at Ultimate, with the MCP diagnostics group
 // in, which is the catalog the corpus is checked against and the widest one
-// any instance serves.
-func readCatalog() (catalogFacts, error) {
-	built, err := gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{
+// any instance serves. It is assembled from the groups compiled into this
+// binary, which cannot fail to build, so it panics through [cmdutil.Must]
+// rather than hand its callers an error none of them could see.
+func readCatalog() catalogFacts {
+	built := cmdutil.Must(gitlabtools.SharedBaseCatalog(false, gitlabtools.ActionCatalogOptions{
 		Tier:       edition.Ultimate,
 		IncludeMCP: true,
-	})
-	if err != nil {
-		return catalogFacts{}, err
-	}
+	}))
 	facts := catalogFacts{
 		actions: make(map[string]catalogAction, built.CountActions()),
 		domains: map[string]int{},
@@ -142,7 +138,7 @@ func readCatalog() (catalogFacts, error) {
 		}
 		facts.domains[action.Domain]++
 	}
-	return facts, nil
+	return facts
 }
 
 // namedBy indexes what the corpus names, and which cases name it.

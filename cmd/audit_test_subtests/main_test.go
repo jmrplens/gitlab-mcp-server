@@ -1169,6 +1169,32 @@ func writeDefaultTrees(t *testing.T, root string) {
 	}
 }
 
+// TestMain_ExitsWithTheCodeRunDecides verifies that main hands run the command
+// line and the process its verdict, which is all make and CI read of it.
+func TestMain_ExitsWithTheCodeRunDecides(t *testing.T) {
+	previousExit, previousArgs := osExit, os.Args
+	t.Cleanup(func() { osExit, os.Args = previousExit, previousArgs })
+	root := t.TempDir()
+	writeFile(t, root, "a_test.go", fixtureSource)
+	for name, tc := range map[string]struct {
+		args []string
+		want int
+	}{
+		"a site and no check": {args: []string{root}, want: 0},
+		"a site checked":      {args: []string{"-check", root}, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := -1
+			osExit = func(code int) { got = code }
+			os.Args = append([]string{"audit_test_subtests"}, tc.args...)
+			main()
+			if got != tc.want {
+				t.Errorf("main() exited %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRun_NoDirectories_ScansTheModuleDefaults verifies that with no
 // directory argument the sweep covers ./cmd, ./internal and ./test relative
 // to the working directory, which is how the Makefile invokes it.
@@ -1272,6 +1298,53 @@ func TestScan_DeclaredAndBubbled_KeepsTheTwoListsApart(t *testing.T) {
 	}
 	if report.Summary.Sequential != 2 || report.Summary.Synctest != 1 {
 		t.Errorf("summary = %+v, want 2 sequential and 1 synctest", report.Summary)
+	}
+}
+
+// TestFixFile_DeclaredAndBubbled_AreLeftAsWritten verifies that -fix rewrites
+// neither a loop declared sequential nor one inside a synctest bubble, though
+// each has the shape it rewrites: a subtest would let the steps be run apart,
+// and panics in the bubble.
+func TestFixFile_DeclaredAndBubbled_AreLeftAsWritten(t *testing.T) {
+	path := writeFixture(t, fixtureDeclared)
+	if n, err := fixFile(path); n != 0 || err != nil {
+		t.Errorf("fixFile() = %d, %v, want nothing rewritten", n, err)
+	}
+	if src, err := os.ReadFile(path); err != nil || string(src) != fixtureDeclared {
+		t.Errorf("the file reads (%v):\n%s\nwant it as it was", err, src)
+	}
+}
+
+// TestScan_SynctestRun_IsABubbleToo verifies that a loop inside synctest.Run,
+// the older spelling of synctest.Test, is filed as a bubble's, and that one
+// inside another function of the package is not.
+func TestScan_SynctestRun_IsABubbleToo(t *testing.T) {
+	path := writeFixture(t, `package fixture
+
+import (
+	"testing"
+	"testing/synctest"
+)
+
+func TestBubble(t *testing.T) {
+	synctest.Run(func() {
+		for _, s := range []string{"a", "b"} {
+			t.Error(s)
+		}
+	})
+	synctest.Other(func() {
+		for _, s := range []string{"c", "d"} {
+			t.Error(s)
+		}
+	})
+}
+`)
+	report, err := scan([]string{filepath.Dir(path)})
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if len(report.Synctest) != 1 || report.Synctest[0].Line != 10 || len(report.Findings) != 1 || report.Findings[0].Line != 15 {
+		t.Errorf("synctest = %+v, findings = %+v, want the loops at lines 10 and 15", report.Synctest, report.Findings)
 	}
 }
 

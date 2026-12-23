@@ -81,8 +81,12 @@ var (
 	writeSource   = os.WriteFile
 )
 
+// osExit is os.Exit behind a variable, so a test can observe the exit code main
+// hands the process.
+var osExit = os.Exit
+
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	osExit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 // run parses the command line, performs the sweep and returns the process
@@ -608,7 +612,9 @@ func fixFile(path string) (int, error) {
 	var edits []edit
 	count := 0
 	for _, s := range scanFile(fset, path, file) {
-		if s.sequential || s.synctest || s.compliant || !fixable(s.finding.Fix) {
+		// classify names a fix for a finding alone, so a loop that is declared,
+		// bubbled or compliant is never fixable.
+		if !fixable(s.finding.Fix) {
 			continue
 		}
 		count++

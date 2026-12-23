@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -58,12 +59,29 @@ var errorNames = map[string]bool{"Error": true, "Errorf": true}
 // made to refuse, and the branch would otherwise go untested.
 var marshalReport = json.MarshalIndent
 
-func main() {
-	jsonPath := flag.String("json", "", "write the JSON work list to this path")
-	check := flag.Bool("check", false, "exit non-zero when any abort (Fatal/FailNow) site exists; errorf sites stay advisory")
-	flag.Parse()
+// osExit is os.Exit behind a variable, so a test can observe the exit code main
+// hands the process.
+var osExit = os.Exit
 
-	os.Exit(run(flag.Args(), *jsonPath, *check, os.Stdout, os.Stderr))
+func main() {
+	osExit(runMain(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// runMain parses args, the command line without the program's name, and returns
+// the process exit code: what [run] decides, 2 for a flag it does not know and
+// 0 for -h, as the flag package's own exits would be.
+func runMain(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("audit_test_goroutines", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	jsonPath := flags.String("json", "", "write the JSON work list to this path")
+	check := flags.Bool("check", false, "exit non-zero when any abort (Fatal/FailNow) site exists; errorf sites stay advisory")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	return run(flags.Args(), *jsonPath, *check, stdout, stderr)
 }
 
 // run scans dirs (the module's cmd, internal and test trees when empty),

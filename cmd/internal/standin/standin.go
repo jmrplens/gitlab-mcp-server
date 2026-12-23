@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 )
 
 // specSuffix names the file beside a stand-in that holds its Spec.
@@ -44,37 +46,55 @@ type Spec struct {
 	Env map[string]string `json:"env,omitempty"`
 }
 
+// executable is os.Executable, a variable so a test can answer for a system
+// that cannot name the running binary, or names one that is gone.
+var executable = os.Executable
+
 // Path is the file a stand-in of name in dir is written to: name with the
 // extension Windows starts a program by, and name alone elsewhere.
 func Path(dir, name string) string {
-	if runtime.GOOS == "windows" && !strings.EqualFold(filepath.Ext(name), ".exe") {
+	return filepath.Join(dir, fileName(runtime.GOOS, name))
+}
+
+// fileName is the file the system goos starts the program name by.
+func fileName(goos, name string) string {
+	if goos == "windows" && !strings.EqualFold(filepath.Ext(name), ".exe") {
 		name += ".exe"
 	}
-	return filepath.Join(dir, name)
+	return name
+}
+
+// programName is the name the program in file is started by on the system
+// goos, which is what fileName was given for it.
+func programName(goos, file string) string {
+	if goos == "windows" {
+		file = strings.TrimSuffix(file, filepath.Ext(file))
+	}
+	return file
 }
 
 // Write makes a stand-in of name in dir that plays spec: a copy of the
 // running test binary with spec beside it. It returns the stand-in's path
 // and fails the test when either file cannot be written.
-func Write(t *testing.T, dir, name string, spec Spec) string {
-	t.Helper()
-	self, err := os.Executable()
+func Write(tb testing.TB, dir, name string, spec Spec) string {
+	tb.Helper()
+	self, err := executable()
 	if err != nil {
-		t.Fatalf("finding the test binary: %v", err)
+		tb.Fatalf("finding the test binary: %v", err)
 	}
 	data, err := os.ReadFile(self) //#nosec G304 -- the running test binary
 	if err != nil {
-		t.Fatalf("reading the test binary: %v", err)
+		tb.Fatalf("reading the test binary: %v", err)
 	}
 	path := Path(dir, name)
 	if err = os.MkdirAll(dir, 0o750); err != nil {
-		t.Fatalf("creating %s: %v", dir, err)
+		tb.Fatalf("creating %s: %v", dir, err)
 	}
 	if err = os.WriteFile(path, data, 0o700); err != nil { //#nosec G306,G703 -- an executable the test must start, in a directory the test named
-		t.Fatalf("writing the stand-in %s: %v", path, err)
+		tb.Fatalf("writing the stand-in %s: %v", path, err)
 	}
 	if err = WriteSpec(path, spec); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return path
 }
@@ -82,11 +102,9 @@ func Write(t *testing.T, dir, name string, spec Spec) string {
 // WriteSpec writes spec beside binary, for a caller that copies the test
 // binary to binary itself.
 func WriteSpec(binary string, spec Spec) error {
-	data, err := json.Marshal(spec)
-	if err != nil {
-		return fmt.Errorf("encoding the stand-in spec of %s: %w", binary, err)
-	}
-	if err = os.WriteFile(binary+specSuffix, data, 0o600); err != nil { //#nosec G703 -- beside a stand-in the test wrote into its own directory
+	// A Spec holds strings, an integer and maps of strings, all of which encode.
+	data := cmdutil.Must(json.Marshal(spec))
+	if err := os.WriteFile(binary+specSuffix, data, 0o600); err != nil { //#nosec G703 -- beside a stand-in the test wrote into its own directory
 		return fmt.Errorf("writing the stand-in spec of %s: %w", binary, err)
 	}
 	return nil
@@ -97,7 +115,7 @@ func WriteSpec(binary string, spec Spec) error {
 // that cannot be read ends the process with status 125, which no Spec
 // names, so a broken stand-in is not read as the tool's own answer.
 func Load() (Spec, bool) {
-	self, err := os.Executable()
+	self, err := executable()
 	if err != nil {
 		return Spec{}, false
 	}
@@ -136,15 +154,11 @@ func Main() {
 // Name is the name the running stand-in was written under: its file name,
 // without the .exe Path adds on Windows.
 func Name() string {
-	self, err := os.Executable()
+	self, err := executable()
 	if err != nil {
 		return ""
 	}
-	name := filepath.Base(self)
-	if runtime.GOOS == "windows" {
-		name = strings.TrimSuffix(name, filepath.Ext(name))
-	}
-	return name
+	return programName(runtime.GOOS, filepath.Base(self))
 }
 
 // Play does what s says for a stand-in named name given args, and returns

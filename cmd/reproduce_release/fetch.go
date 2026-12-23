@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -84,7 +85,7 @@ func emptyFetchDir(dest string) error {
 // is held to checksums.txt later, when it is read. The repository is REPO,
 // then GITHUB_REPOSITORY, then this one; gh reads its own credentials.
 func fetchRelease(ctx context.Context, tag, dest string, getenv func(string) string, stderr io.Writer) error {
-	repo := firstNonEmpty(getenv("REPO"), getenv("GITHUB_REPOSITORY"), defaultRepository)
+	repo := cmp.Or(getenv("REPO"), getenv("GITHUB_REPOSITORY"), defaultRepository)
 	if err := emptyFetchDir(dest); err != nil {
 		return err
 	}
@@ -125,14 +126,4 @@ func fetchRelease(ctx context.Context, tag, dest string, getenv func(string) str
 		return fmt.Errorf("%s: %w (a release before 3.2.0 published none, and is not covered)", tag, err)
 	}
 	return nil
-}
-
-// firstNonEmpty returns the first of values that is not empty, or "".
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }

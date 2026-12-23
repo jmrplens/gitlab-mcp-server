@@ -1129,6 +1129,8 @@ func TestFaultyLine_BlamesTheLineTheSettingStartsOn(t *testing.T) {
 		{"a quote that never ends, above others", "A=1\nB=\"2\nC='3'\nD=4\n", 2},
 		{"a fault above many lines", "not a setting\n" + strings.Repeat("B=1\n", 16000), 1},
 		{"a quote that never ends, above many others", "A=\"1\n" + strings.Repeat("B='1'\n", 10000), 0},
+		{"a fault in the longest file searched", "no setting\n" + strings.Repeat("#", maxDotenvBytes-len("no setting\n")), 1},
+		{"a fault in a file one byte longer", "no setting\n" + strings.Repeat("#", maxDotenvBytes-len("no setting\n")+1), 0},
 	}
 
 	for _, tt := range tests {

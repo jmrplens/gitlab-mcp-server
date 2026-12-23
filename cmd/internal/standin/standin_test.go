@@ -20,10 +20,20 @@ import (
 // prints instead of playing its Spec: how the tests read back what Load set.
 const echoEnv = "STANDIN_TEST_ECHO"
 
+// startedEnv marks a process [runStandIn] started, which must be a stand-in.
+const startedEnv = "STANDIN_TEST_STARTED"
+
 // TestMain plays a stand-in when this test binary was started as one, and
-// runs the tests otherwise.
+// runs the tests otherwise. A stand-in that Load does not know for one fails
+// instead: running the tests there would start another, and that one another,
+// without end.
 func TestMain(m *testing.M) {
-	if spec, ok := Load(); ok {
+	spec, ok := Load()
+	if !ok && os.Getenv(startedEnv) != "" {
+		fmt.Fprintln(os.Stderr, "Load does not know this stand-in for one")
+		os.Exit(125)
+	}
+	if ok {
 		if name := os.Getenv(echoEnv); name != "" {
 			fmt.Print(os.Getenv(name))
 			os.Exit(0)
@@ -38,6 +48,7 @@ func TestMain(m *testing.M) {
 func runStandIn(t *testing.T, path, stdin string, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), path, args...) //#nosec G204 -- a stand-in this test wrote
+	cmd.Env = append(os.Environ(), startedEnv+"=1")
 	cmd.Stdin = strings.NewReader(stdin)
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -111,19 +122,140 @@ func TestWrite_Env_IsSetBeforeTheStandInRuns(t *testing.T) {
 }
 
 // TestPath_NamesTheFileTheSystemStartsAProgramBy verifies the .exe that
-// Windows starts a program by, added once and only there.
+// Windows starts a program by, added once and only there, and that it comes off
+// again for the name the program answers to, there alone: elsewhere a name's
+// extension is part of it. Path and Name are held to the system this runs on.
 func TestPath_NamesTheFileTheSystemStartsAProgramBy(t *testing.T) {
-	want := filepath.Join("dir", "tool")
-	if runtime.GOOS == "windows" {
-		want += ".exe"
+	for _, tc := range []struct{ name, goos, program, file, named string }{
+		{name: "Windows adds it", goos: "windows", program: "tool", file: "tool.exe", named: "tool"},
+		{name: "Windows adds it once", goos: "windows", program: "tool.EXE", file: "tool.EXE", named: "tool"},
+		{name: "Windows adds it to another extension", goos: "windows", program: "tool.sh", file: "tool.sh.exe", named: "tool.sh"},
+		{name: "Linux adds nothing", goos: "linux", program: "tool", file: "tool", named: "tool"},
+		{name: "Linux keeps an extension", goos: "linux", program: "tool.sh", file: "tool.sh", named: "tool.sh"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := fileName(tc.goos, tc.program)
+			if file != tc.file {
+				t.Errorf("fileName(%s, %s) = %q, want %q", tc.goos, tc.program, file, tc.file)
+			}
+			if named := programName(tc.goos, tc.file); named != tc.named {
+				t.Errorf("programName(%s, %s) = %q, want %q", tc.goos, tc.file, named, tc.named)
+			}
+		})
 	}
-	if got := Path("dir", "tool"); got != want {
-		t.Errorf("Path(dir, tool) = %q, want %q", got, want)
+	path := Path("dir", "tool")
+	if want := filepath.Join("dir", fileName(runtime.GOOS, "tool")); path != want {
+		t.Errorf("Path(dir, tool) = %q, want %q", path, want)
 	}
-	if runtime.GOOS == "windows" {
-		if got := Path("dir", "tool.exe"); got != want {
-			t.Errorf("Path(dir, tool.exe) = %q, want %q", got, want)
+	answerExecutable(t, path, nil)
+	if got := Name(); got != "tool" {
+		t.Errorf("Name() of the program at %s = %q, want tool", path, got)
+	}
+}
+
+// answerExecutable makes the running binary path, or unknown when err is not
+// nil, until the test ends.
+func answerExecutable(t *testing.T, path string, err error) {
+	t.Helper()
+	previous := executable
+	t.Cleanup(func() { executable = previous })
+	executable = func() (string, error) { return path, err }
+}
+
+// abortedTest is a testing.TB that keeps the message its Fatal or Fatalf was
+// given and ends the goroutine, as a real one does.
+type abortedTest struct {
+	testing.TB
+	said string
+}
+
+// Helper marks nothing, since nothing reports a line of it.
+func (*abortedTest) Helper() {}
+
+// Fatal keeps args and ends the goroutine.
+func (a *abortedTest) Fatal(args ...any) {
+	a.said = fmt.Sprint(args...)
+	runtime.Goexit()
+}
+
+// Fatalf keeps the message and ends the goroutine.
+func (a *abortedTest) Fatalf(format string, args ...any) {
+	a.said = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+// TestWrite_AStandInThatCannotBeMade_FailsTheTestSayingWhich verifies that each
+// step of writing a stand-in ends the test when it fails, naming the step and
+// the file: a caller that went on would run whatever the PATH holds next under
+// the stand-in's name, the real tool among them.
+func TestWrite_AStandInThatCannotBeMade_FailsTheTestSayingWhich(t *testing.T) {
+	base := t.TempDir()
+	self := filepath.Join(base, "self")
+	if err := os.WriteFile(self, []byte("the test binary"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// sequential: setup steps building the directories two cases below find in their way
+	for _, taken := range []string{Path(filepath.Join(base, "binary"), "tool"), Path(filepath.Join(base, "spec"), "tool") + specSuffix} {
+		if err := os.MkdirAll(taken, 0o750); err != nil {
+			t.Fatal(err)
 		}
+	}
+	for _, tc := range []struct {
+		name string
+		self string
+		err  error
+		dir  string
+		says []string
+	}{
+		{name: "the binary has no name", err: errors.New("no /proc"), dir: base, says: []string{"finding the test binary: no /proc"}},
+		{name: "the binary is gone", self: filepath.Join(base, "gone"), dir: base, says: []string{"reading the test binary: ", "gone"}},
+		{name: "a file holds the directory's name", self: self, dir: self, says: []string{"creating " + self + ": "}},
+		{name: "a directory holds the stand-in's name", self: self, dir: filepath.Join(base, "binary"), says: []string{"writing the stand-in " + Path(filepath.Join(base, "binary"), "tool")}},
+		{name: "a directory holds the spec's name", self: self, dir: filepath.Join(base, "spec"), says: []string{"writing the stand-in spec of " + Path(filepath.Join(base, "spec"), "tool")}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			answerExecutable(t, tc.self, tc.err)
+			var aborted abortedTest
+			returned := false
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				Write(&aborted, tc.dir, "tool", Spec{})
+				returned = true
+			}()
+			<-done
+			if returned {
+				t.Error("Write returned a stand-in it could not make, want the test ended")
+			}
+			for _, part := range tc.says {
+				if !strings.Contains(aborted.said, part) {
+					t.Errorf("Write ended the test with %q, want it to say %q", aborted.said, part)
+				}
+			}
+		})
+	}
+}
+
+// TestLoad_ABinaryThatCannotBeNamed_IsNoStandIn verifies that a process whose
+// own path the system cannot tell is taken for the tests it holds, not for a
+// stand-in, and has no name to play one under.
+func TestLoad_ABinaryThatCannotBeNamed_IsNoStandIn(t *testing.T) {
+	answerExecutable(t, "", errors.New("no /proc"))
+	if spec, ok := Load(); ok {
+		t.Errorf("Load() = %+v, true; want no stand-in", spec)
+	}
+	if name := Name(); name != "" {
+		t.Errorf("Name() = %q, want none", name)
+	}
+}
+
+// TestLoad_AVariableThatCannotBeSet_EndsTheStandInWith125 verifies that a
+// stand-in handed a variable no environment can hold ends with the status no
+// Spec names and says which, rather than playing a part it was not given.
+func TestLoad_AVariableThatCannotBeSet_EndsTheStandInWith125(t *testing.T) {
+	path := Write(t, t.TempDir(), "tool", Spec{Stdout: "never", Env: map[string]string{"NOT=A_NAME": "x"}})
+	if stdout, stderr, code := runStandIn(t, path, ""); code != 125 || stdout != "" || !strings.Contains(stderr, "setting NOT=A_NAME: ") {
+		t.Errorf("the stand-in printed %q and %q and exited %d, want nothing, the variable named and 125", stdout, stderr, code)
 	}
 }
 
