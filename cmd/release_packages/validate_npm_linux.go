@@ -29,6 +29,10 @@ const (
 	npmStartDeadline = 30 * time.Second
 )
 
+// procDir is where the kernel describes each running process, one directory
+// per process ID.
+const procDir = "/proc"
+
 // stopUnderNpx starts the installed package the way a client configured
 // with npx starts it, twice, in stdio mode with its stdin held open and with
 // --http on a loopback port, sends SIGTERM to the npx process alone, as a
@@ -54,7 +58,7 @@ func (n *npmValidation) stopUnderNpx(project string, host releasePlatform) {
 // may hold spaces and parentheses itself, so the fields are read after the
 // last closing one.
 func procStat(pid int) (state string, ppid int, ok bool) {
-	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat") //#nosec G304 -- a process's stat file
+	data, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "stat")) //#nosec G304 -- a process's stat file
 	if err != nil {
 		return "", 0, false
 	}
@@ -70,16 +74,31 @@ func procStat(pid int) (state string, ppid int, ok bool) {
 // alive is false for a process that is gone and for one that has exited and
 // waits only to be reaped, which is all an orphan may be left as in a
 // container whose first process does not reap.
+//
+// The zombie state alone does not say the process has exited. /proc/PID/stat
+// shows the state of the process's first thread, which reads Z as soon as
+// that thread has exited, while the others may still be exiting; the
+// descriptors they share, a listening socket among them, are closed only by
+// the last one, after it has torn down the address space. So a zombie whose
+// task directory still lists another thread is alive: a thread leaves that
+// directory only once it has finished exiting, its descriptors released.
 func alive(pid int) bool {
 	state, _, ok := procStat(pid)
-	return ok && state != "Z"
+	if !ok {
+		return false
+	}
+	if state != "Z" {
+		return true
+	}
+	threads, err := os.ReadDir(filepath.Join(procDir, strconv.Itoa(pid), "task"))
+	return err == nil && len(threads) > 1
 }
 
 // serverUnder finds the process running exe whose chain of parents reaches
 // ancestor, or 0. Matching on the executable is what tells the binary this
 // project installed from one npx might have fetched from the registry.
 func serverUnder(ancestor int, exe string) int {
-	entries, err := os.ReadDir("/proc")
+	entries, err := os.ReadDir(procDir)
 	if err != nil {
 		return 0
 	}
@@ -88,7 +107,7 @@ func serverUnder(ancestor int, exe string) int {
 		if atoiErr != nil {
 			continue
 		}
-		if target, linkErr := os.Readlink("/proc/" + entry.Name() + "/exe"); linkErr != nil || target != exe {
+		if target, linkErr := os.Readlink(filepath.Join(procDir, entry.Name(), "exe")); linkErr != nil || target != exe {
 			continue
 		}
 		for at, hops := pid, 0; at > 1 && hops < 16; hops++ {
@@ -106,16 +125,16 @@ func serverUnder(ancestor int, exe string) int {
 }
 
 // until polls cond every interval until it holds or deadline passes, and
-// reports the time it took or false.
-func until(cond func() bool, deadline, interval time.Duration) (time.Duration, bool) {
+// reports whether it held.
+func until(cond func() bool, deadline, interval time.Duration) bool {
 	start := time.Now()
 	for time.Since(start) < deadline {
 		if cond() {
-			return time.Since(start), true
+			return true
 		}
 		time.Sleep(interval)
 	}
-	return 0, false
+	return false
 }
 
 // freePort is a loopback port nothing listens on now.
@@ -204,7 +223,7 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 			<-exited
 		}
 	}()
-	_, ready := until(func() bool {
+	ready := until(func() bool {
 		if server == 0 {
 			server = serverUnder(npx.Process.Pid, exe)
 		}
@@ -219,8 +238,12 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 		return
 	}
 	_, launcher, _ = procStat(server)
+	// Timed from before the signal, so a stall right after it cannot report
+	// less time than the server really took to end.
+	signaled := time.Now()
 	_ = npx.Process.Signal(syscall.SIGTERM)
-	took, gone := until(func() bool { return !alive(server) }, npmStopDeadline, 100*time.Millisecond)
+	gone := until(func() bool { return !alive(server) }, npmStopDeadline, 100*time.Millisecond)
+	took := time.Since(signaled)
 	if !gone {
 		state, _, _ := procStat(server)
 		n.failf("%s: the server outlived a SIGTERM to npx by %s (pid %d, state %s)", label, npmStopDeadline, server, state)

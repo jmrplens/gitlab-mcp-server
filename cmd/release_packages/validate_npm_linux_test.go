@@ -14,13 +14,62 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
+
+// lingeringServerEnv makes this test binary a stand-in server whose first
+// thread exits before the rest of it. Once its parent changes, the thread
+// the process started with exits alone, and /proc/PID/stat, which shows that
+// thread's state, reads Z; another thread keeps the descriptors every thread
+// shares, the listening socket among them, for lingerFor, and then the whole
+// process exits. Any multithreaded process passes through that state on its
+// way out, for as long as its last thread takes to finish: the descriptors
+// are closed only when the last thread exits, after it has torn down the
+// address space, which for a binary built with -race carries the detector's
+// shadow memory. The stand-in holds that moment open long enough to look at.
+const lingeringServerEnv = "RELEASE_PACKAGES_LINGERING_SERVER"
+
+// lingerFor is how long the lingering stand-in outlives its first thread.
+const lingerFor = time.Second
+
+// init turns this test binary into the lingering stand-in when the
+// environment asks for it. It runs before any test, and in that process it
+// never returns: the main goroutine runs on the process's first thread while
+// the package initializes, which is the thread that has to exit first.
+func init() {
+	if os.Getenv(lingeringServerEnv) == "" {
+		return
+	}
+	runtime.LockOSThread()
+	// Read before the server can answer: the stop check signals npx once it
+	// has, and a parent read after that could already be the adopter's.
+	parent := os.Getppid()
+	if addr := httpAddr(os.Args); addr != "" {
+		go fakeHTTPServer(addr)
+	} else {
+		go fakeServer("ok", os.Stdin, os.Stdout)
+	}
+	for os.Getppid() == parent {
+		time.Sleep(50 * time.Millisecond)
+	}
+	go func() {
+		time.Sleep(lingerFor)
+		os.Exit(0)
+	}()
+	// exit(2), not the exit_group(2) of os.Exit: this thread ends alone.
+	_, _, _ = syscall.Syscall(syscall.SYS_EXIT, 0, 0, 0)
+}
 
 // writeScript writes an executable shell script, for the stand-in npm and
 // npx these Linux cases need: npm runs the launcher through sh -c, which
@@ -120,6 +169,89 @@ func TestValidateNpm_StopUnderNpx_AServerThatOutlivesNpxIsAProblem(t *testing.T)
 	n.stopUnderNpx(project, host)
 	wantProblem(t, v.problems, "stop (stdio): the server outlived a SIGTERM to npx")
 	wantProblem(t, v.problems, "stop (http): the server outlived a SIGTERM to npx")
+}
+
+// stopTook matches the line the stop check prints for a transport that
+// passed, with the time the server took to end.
+var stopTook = regexp.MustCompile(`stop \((\w+)\): SIGTERM to npx ended the server in (\S+)`)
+
+// TestValidateNpm_StopUnderNpx_WaitsForTheLastThreadOfTheServer covers a
+// server whose first thread is already a zombie while another thread still
+// holds its port. The stop check took the zombie state for the end of the
+// process and dialed the port while it was still open, which the race job
+// saw on 2026-12-07 and 2026-12-22. It must wait for the last thread, so it
+// passes in both transports, and the time it reports is not shorter than the
+// stand-in's last thread lived.
+func TestValidateNpm_StopUnderNpx_WaitsForTheLastThreadOfTheServer(t *testing.T) {
+	t.Parallel()
+
+	host, ok := hostPlatform()
+	if !ok {
+		t.Skip("no release platform for this host")
+	}
+	project, work := t.TempDir(), t.TempDir()
+	server := filepath.Join(project, "node_modules", npmScope, "gitlab-mcp-server-"+host.npmKey, binaryName)
+	copyExecutable(t, server)
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-npm", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+	v.npx = filepath.Join(work, "npx")
+	writeScript(t, v.npx, lingeringServerEnv+"=1 \""+server+"\" \"$@\"\nexit $?\n")
+	n := &npmValidation{validation: v, work: work}
+	n.stopUnderNpx(project, host)
+	if len(v.problems) != 0 {
+		t.Errorf("problems %q, want none", v.problems)
+	}
+	reported := map[string]time.Duration{}
+	for _, match := range stopTook.FindAllStringSubmatch(stdout.String(), -1) {
+		took, err := time.ParseDuration(match[2])
+		if err != nil {
+			t.Errorf("stop (%s) reported the time %q: %v", match[1], match[2], err)
+			continue
+		}
+		reported[match[1]] = took
+	}
+	for _, mode := range []string{"stdio", "http"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+
+			took, found := reported[mode]
+			if !found {
+				t.Fatalf("stdout %q, want a time for stop (%s)", stdout.String(), mode)
+			}
+			if took < lingerFor {
+				t.Errorf("stop (%s) ended the server in %s, before its last thread did (%s after its first)", mode, took, lingerFor)
+			}
+		})
+	}
+}
+
+// TestAlive_ExitedChildAwaitingReap_ReadsAsGone covers a process that has
+// exited as a whole and waits only to be reaped, which is all an orphan may
+// be left as in a container whose first process does not reap: its one
+// thread is a zombie and nothing of it runs.
+func TestAlive_ExitedChildAwaitingReap_ReadsAsGone(t *testing.T) {
+	t.Parallel()
+
+	child := exec.CommandContext(context.Background(), "/bin/sh", "-c", "exit 0")
+	if err := startCmd(child); err != nil {
+		t.Fatal(err)
+	}
+	pid := child.Process.Pid
+	zombie := until(func() bool {
+		state, _, _ := procStat(pid)
+		return state == "Z"
+	}, 10*time.Second, 10*time.Millisecond)
+	if !zombie {
+		t.Errorf("process %d never became a zombie", pid)
+	} else if alive(pid) {
+		t.Errorf("alive(%d) = true for a process that exited and was not reaped", pid)
+	}
+	if err := child.Wait(); err != nil {
+		t.Errorf("the child exited with %v", err)
+	}
+	if alive(pid) {
+		t.Errorf("alive(%d) = true after the process was reaped", pid)
+	}
 }
 
 // TestValidateNpm_Install_ReportsWhatGoesWrong covers an install that
