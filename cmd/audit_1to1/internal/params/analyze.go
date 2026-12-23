@@ -10,7 +10,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vektah/gqlparser/v2/ast"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/required"
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/routes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdk"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdkoptions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
@@ -18,6 +21,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/actionrequests"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/apilive"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/requestinventory"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 )
 
 // The classes of a finding, each naming who can send the param first.
@@ -63,6 +67,9 @@ type Report struct {
 	// body Workhorse writes to a file for a request that carries no
 	// multipart form (see [markWorkhorseBodies]).
 	WorkhorseBodies []string `json:"workhorse_bodies,omitempty"`
+	// OverGraphQL holds the params of the routes no action sends and one does
+	// the work of over GraphQL to the inputs of that action.
+	OverGraphQL CoverReport `json:"over_graphql"`
 }
 
 // Finding is one param of one route nothing recorded sends.
@@ -124,6 +131,9 @@ type Summary struct {
 	Declared          int `json:"declared"`
 	Stale             int `json:"stale_declarations"`
 	UnreadRequests    int `json:"unread_requests"`
+	// GraphQLNotOffered counts the params of a route an action answers over
+	// GraphQL that no input offers and no declaration answers.
+	GraphQLNotOffered int `json:"graphql_not_offered"`
 }
 
 // clean reports whether the gate passes: no declaration that answers nothing,
@@ -133,9 +143,11 @@ type Summary struct {
 // offers it or by a declaration of why none should, and an offered_unrecorded
 // one by nothing but a recorded request that carries it, so each class left
 // unanswered is a param of a reached route this tree has not accounted for
-// (issue 1599).
+// (issue 1599). A param of a route an action answers over GraphQL is held to
+// the same: an input offers it or a declaration says why none does.
 func (s *Summary) clean() bool {
-	return s.Stale == 0 && s.Unmodeled == 0 && s.NotOffered == 0 && s.OfferedUnrecorded == 0 && s.Unjudged == 0
+	return s.Stale == 0 && s.Unmodeled == 0 && s.NotOffered == 0 && s.OfferedUnrecorded == 0 && s.Unjudged == 0 &&
+		s.GraphQLNotOffered == 0
 }
 
 // Options is what a run of this scope needs beyond the tree.
@@ -161,6 +173,11 @@ var (
 	readOptions   = sdkoptions.Read
 	declarations  = paramDeclarations
 	aliases       = required.FieldAliases
+	// graphqlCovers, releaseSchema and coverTable are what the params of a
+	// route an action answers over GraphQL are judged by.
+	graphqlCovers = routes.GraphQLCovers
+	releaseSchema = graphqlschema.ReleaseSchema
+	coverTable    = coverDeclarations
 )
 
 // Run builds the report for the repository at root and returns it as indented
@@ -199,7 +216,18 @@ func buildReport(root string, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("walk the raw requests: %w", err)
 	}
+	covers, err := graphqlCovers(root)
+	if err != nil {
+		return Report{}, fmt.Errorf("classify the routes: %w", err)
+	}
+	schema, err := releaseSchema()
+	if err != nil {
+		return Report{}, fmt.Errorf("read the GraphQL schema: %w", err)
+	}
 	report := judgeAll(judgeInput{
+		covers:       covers,
+		schema:       schema,
+		covered:      coverTable(),
 		record:       record,
 		live:         live,
 		inventory:    inventory.Requests,
@@ -213,6 +241,7 @@ func buildReport(root string, opts Options) (Report, error) {
 	report.Inventory = requestinventory.Path
 	if opts.GapsOnly {
 		report.Declared = nil
+		report.OverGraphQL.Declared = nil
 		report.Unread = nil
 		report.WorkhorseBodies = nil
 	}
@@ -248,14 +277,20 @@ type judgeInput struct {
 	aliases      map[string]map[string]string
 	sources      sources
 	declarations []paramDeclaration
+	// covers are the routes an action answers over GraphQL, schema the
+	// release's GraphQL schema, and covered the declarations on the covers'
+	// params.
+	covers  []routes.Cover
+	schema  *ast.Schema
+	covered []coverDeclaration
 }
 
 // judgeAll judges every route the request record names and assembles the
 // report.
 func judgeAll(in judgeInput) Report {
 	report := Report{SchemaVersion: shared.SchemaVersion, Findings: []Finding{}, Stale: []string{}}
-	routes := routesByName(in.live.Routes)
-	uses, unread := collectUses(in.record, routes, in.sources)
+	byName := routesByName(in.live.Routes)
+	uses, unread := collectUses(in.record, byName, in.sources)
 	recorded := recordedByRoute(in.inventory, apilive.NewRouteIndex(in.live.Routes))
 	report.Unread = unread
 	report.Summary.Routes = len(uses)
@@ -289,7 +324,12 @@ func judgeAll(in judgeInput) Report {
 		finding.Category, finding.Reason = declaration.Category, declaration.Reason
 		report.Declared = append(report.Declared, finding)
 	}
-	report.Stale = staleDeclarations(in.declarations, used)
+	covers, coverProblems := judgeCovers(coverInput{
+		covers: in.covers, routes: byName, schemas: in.schemas, aliases: in.aliases, schema: in.schema, declarations: in.covered,
+	})
+	report.OverGraphQL = covers
+	report.Stale = append(staleDeclarations(in.declarations, used), coverProblems...)
+	report.Summary.GraphQLNotOffered = covers.Summary.NotOffered
 	report.Summary.Declared = len(report.Declared)
 	report.Summary.Stale = len(report.Stale)
 	return report
@@ -311,10 +351,10 @@ func (s *Summary) count(class string) {
 
 // routesByName indexes the record's routes by the name the request record
 // spells them with.
-func routesByName(routes []apilive.Route) map[string]*apilive.Route {
-	byName := make(map[string]*apilive.Route, len(routes))
-	for index := range routes {
-		byName[apilive.RouteName(&routes[index])] = &routes[index]
+func routesByName(mounted []apilive.Route) map[string]*apilive.Route {
+	byName := make(map[string]*apilive.Route, len(mounted))
+	for index := range mounted {
+		byName[apilive.RouteName(&mounted[index])] = &mounted[index]
 	}
 	return byName
 }

@@ -513,7 +513,9 @@ func TestRun_AnalyzerFailures_AreNamedByStream(t *testing.T) {
 				t.Cleanup(func() { paramsRun = original })
 				paramsRun = func(string, params.Options) ([]byte, bool, error) { return []byte("{}\n"), false, nil }
 			},
-			wantErr: "params of a reached route no recorded request carries and no declaration answers, or declarations that answer nothing", wantReport: true,
+			wantErr: "params of a reached route no recorded request carries, or of a route answered over GraphQL no input offers, " +
+				"that no declaration answers, or declarations that answer nothing",
+			wantReport: true,
 		},
 		{
 			name: "params_scope_fails", scope: scopeParams,

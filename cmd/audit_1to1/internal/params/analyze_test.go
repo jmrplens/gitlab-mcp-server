@@ -13,6 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vektah/gqlparser/v2/ast"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/routes"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdk"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/sdkoptions"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/waits"
@@ -266,8 +269,15 @@ func useFixtures(t *testing.T, modelsMergedAfter bool) {
 		readOptions   func(string) sdkoptions.SDK
 		declarations  func() []paramDeclaration
 		aliases       func() map[string]map[string]string
-	}{readRecord, readLive, readInventory, inputSchemas, rawRequests, readOptions, declarations, aliases}
+		covers        func(string) ([]routes.Cover, error)
+		schema        func() (*ast.Schema, error)
+		coverTable    func() []coverDeclaration
+	}{
+		readRecord, readLive, readInventory, inputSchemas, rawRequests, readOptions, declarations, aliases,
+		graphqlCovers, releaseSchema, coverTable,
+	}
 	t.Cleanup(func() {
+		graphqlCovers, releaseSchema, coverTable = originals.covers, originals.schema, originals.coverTable
 		readRecord, readLive, readInventory = originals.readRecord, originals.readLive, originals.readInventory
 		inputSchemas, rawRequests, readOptions = originals.inputSchemas, originals.rawRequests, originals.readOptions
 		declarations, aliases = originals.declarations, originals.aliases
@@ -281,6 +291,8 @@ func useFixtures(t *testing.T, modelsMergedAfter bool) {
 	aliases = func() map[string]map[string]string {
 		return map[string]map[string]string{"widget.create": {"name": "title"}}
 	}
+	graphqlCovers = func(string) ([]routes.Cover, error) { return nil, nil }
+	coverTable = func() []coverDeclaration { return nil }
 }
 
 // decode reads a report back.
@@ -718,7 +730,7 @@ func TestRun_AParamAnInputCouldOfferAndNoneDoes_FailsTheGate(t *testing.T) {
 }
 
 // TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredFindingOfAnyClass
-// holds the gate's verdict to each of its five conditions alone, one class or
+// holds the gate's verdict to each of its six conditions alone, one class or
 // the stale declarations per case, and to the counts it does not gate on.
 func TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredFindingOfAnyClass(t *testing.T) {
 	cases := []struct {
@@ -733,6 +745,7 @@ func TestSummary_Clean_FailsOnAStaleDeclarationOrAnUndeclaredFindingOfAnyClass(t
 		{"a not_offered finding", Summary{NotOffered: 1}, false},
 		{"an offered_unrecorded finding", Summary{OfferedUnrecorded: 1}, false},
 		{"an unjudged finding", Summary{Unjudged: 1}, false},
+		{"a param of a route answered over GraphQL", Summary{GraphQLNotOffered: 1}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -768,6 +781,12 @@ func TestRun_AnInputThatCannotBeRead_StopsTheRunNamingIt(t *testing.T) {
 		{name: "raw requests", arrange: func(*testing.T) {
 			rawRequests = func(string) ([]sdk.RawRequest, string, error) { return nil, "", boom }
 		}, wantErr: "walk the raw requests: boom"},
+		{name: "routes over GraphQL", arrange: func(*testing.T) {
+			graphqlCovers = func(string) ([]routes.Cover, error) { return nil, boom }
+		}, wantErr: "classify the routes: boom"},
+		{name: "GraphQL schema", arrange: func(*testing.T) {
+			releaseSchema = func() (*ast.Schema, error) { return nil, boom }
+		}, wantErr: "read the GraphQL schema: boom"},
 		{name: "marshal", arrange: func(t *testing.T) {
 			t.Helper()
 			original := marshalIndent
@@ -832,6 +851,9 @@ func repositoryReport(t *testing.T) Report {
 		var findings []string
 		for _, finding := range report.Findings {
 			findings = append(findings, finding.Route+" "+finding.Param+" "+finding.Class)
+		}
+		for _, finding := range report.OverGraphQL.Findings {
+			findings = append(findings, finding.Route+" "+finding.Param+" offered by no input of "+strings.Join(finding.Actions, ", "))
 		}
 		t.Fatalf("findings no declaration answers: %v; stale param declarations: %v", findings, report.Stale)
 	}
