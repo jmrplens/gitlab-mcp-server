@@ -16,9 +16,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hashicorp/go-retryablehttp"
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
@@ -512,9 +509,7 @@ func TestOrganization_EndedContext_IsRefusedBeforeAnyRequest(t *testing.T) {
 // create, the restore, a user read and a request whose answer is not read)
 // to the error client-go reports when it cannot build one. Each path is
 // formatted from integers or an escaped segment and each body is a plain
-// struct, so no input makes the build fail; a default request option of the
-// client can, since client-go applies those to every request it builds and
-// stops at the first that refuses.
+// struct, so no input makes the build fail.
 func TestOrganization_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -544,24 +539,8 @@ func TestOrganization_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-			errRefused := errors.New("request option refused")
-			var method, path string
-			refuse := func(req *retryablehttp.Request) error {
-				method, path = req.Method, req.URL.EscapedPath()
-				return errRefused
-			}
-			if err := gl.WithRequestOptions(refuse)(client.GL()); err != nil {
-				t.Fatalf("installing the refusing request option: %v", err)
-			}
-
-			err := tt.call(t.Context(), client)
-			if !errors.Is(err, errRefused) {
-				t.Fatalf("error = %v, want it to wrap %v", err, errRefused)
-			}
-			if method != tt.wantMethod || path != tt.wantPath {
-				t.Errorf("request built = %s %s, want %s %s", method, path, tt.wantMethod, tt.wantPath)
-			}
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.wantMethod, tt.wantPath)
 		})
 	}
 }

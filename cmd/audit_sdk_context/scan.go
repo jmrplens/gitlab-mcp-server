@@ -29,6 +29,13 @@ const clientGoPath = "gitlab.com/gitlab-org/api/client-go/v3"
 // it as surely as a builder's does.
 const retryablePath = "github.com/hashicorp/go-retryablehttp"
 
+// clientDefaults is the client-go function that takes request options and
+// builds no request: it returns the client option that hands them to every
+// request the client builds later. There is no caller whose context it could
+// pass, and each of those requests is judged where it is built, so it is
+// reported only for a context that never ends, where the walk can trace one.
+const clientDefaults = "WithRequestOptions"
+
 // The reasons a call is reported, one per way the context fails to arrive.
 const (
 	// reasonMissing is a call none of whose request options carries a
@@ -225,11 +232,14 @@ func (s *scanner) judge(info *types.Info, facts *facts, call *ast.CallExpr) stri
 	if signature == nil {
 		return ""
 	}
-	s.calls++
 	seen := outcomeMissing
 	for _, option := range options {
 		seen |= facts.outcomeOf(info, option)
 	}
+	if isClientGoFunc(info, call.Fun, clientDefaults) && !seen.has(outcomeDetached) {
+		return ""
+	}
+	s.calls++
 	switch {
 	case seen.has(outcomeDetached):
 		return reasonDetached

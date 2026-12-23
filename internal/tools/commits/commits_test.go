@@ -19,7 +19,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/go-retryablehttp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -1114,29 +1113,6 @@ func TestGetGPGSignature_Success(t *testing.T) {
 	}
 }
 
-// TestGetGPGSignature_RequestError verifies the signature lookup reports a
-// request it could not build rather than sending nothing and answering an
-// empty signature. client-go's NewRequest has no input it refuses for the
-// fixed GET and an escaped path, so the refusal is planted through the seam,
-// and the mock fails the test if anything reaches it.
-func TestGetGPGSignature_RequestError(t *testing.T) {
-	original := newRequest
-	t.Cleanup(func() { newRequest = original })
-	refused := errors.New("request refused")
-	newRequest = func(*gl.Client, string, string, any, []gl.RequestOptionFunc) (*retryablehttp.Request, error) {
-		return nil, refused
-	}
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request %s %s: the refused request was sent", r.Method, r.URL.Path)
-		http.NotFound(w, r)
-	}))
-
-	_, err := GetGPGSignature(context.Background(), client, GPGSignatureInput{ProjectID: "42", SHA: testSHA})
-	if !errors.Is(err, refused) || !strings.Contains(err.Error(), "getGPGSignature") {
-		t.Fatalf("GetGPGSignature() error = %v, want the refused request under getGPGSignature", err)
-	}
-}
-
 // TestGetGPGSignature_PGPSuperset verifies that GetGPGSignature surfaces the
 // documented-but-not-in-SDK superset fields (signature_type, commit_source) for a
 // PGP-signed commit via the raw REST fetch.
@@ -1623,23 +1599,17 @@ func TestGetGPGSignature_APIError(t *testing.T) {
 	}
 }
 
-// TestGetGPGSignature_RequestNotBuilt verifies that GetGPGSignature returns
-// the error client-go reports when it cannot build the signature request,
-// and sends nothing. Both path segments are escaped before the path is
-// joined, so the path itself cannot make the request fail; a default request
-// option of the client can, since client-go applies those to every request
-// it builds and stops at the first that refuses.
-func TestGetGPGSignature_RequestNotBuilt(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	errRefused := errors.New("request option refused")
-	refuse := func(*retryablehttp.Request) error { return errRefused }
-	if err := gl.WithRequestOptions(refuse)(client.GL()); err != nil {
-		t.Fatalf("installing the refusing request option: %v", err)
-	}
-
-	_, err := GetGPGSignature(context.Background(), client, GPGSignatureInput{ProjectID: "42", SHA: testSHA})
-	if !errors.Is(err, errRefused) {
-		t.Fatalf("GetGPGSignature() error = %v, want it to wrap %v", err, errRefused)
+// TestGetGPGSignature_RequestNotBuilt_ReturnsTheErrorAndSendsNothing verifies
+// that GetGPGSignature returns the error client-go reports when it cannot
+// build the signature request, under its own operation, rather than sending
+// nothing and answering an empty signature. Both path segments are escaped
+// before the path is joined, so no input makes the request fail.
+func TestGetGPGSignature_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetGPGSignature(t.Context(), client, GPGSignatureInput{ProjectID: "42", SHA: testSHA})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/42/repository/commits/"+testSHA+"/signature")
+	if err != nil && !strings.Contains(err.Error(), "getGPGSignature") {
+		t.Errorf("error = %v, want it reported under getGPGSignature", err)
 	}
 }
 

@@ -392,6 +392,31 @@ func TestPageNotes_CancelledContext_SendsNothing(t *testing.T) {
 	}
 }
 
+// TestPageNotes_RequestNotBuilt_ReturnsTheErrorAndSendsNothing holds each
+// action to the error client-go reports when it cannot build the request,
+// under the operation the caller asked for, and to sending nothing after it.
+// The path is formatted from an escaped project and two integers and the
+// bodies are plain structs, so no input makes the build fail.
+func TestPageNotes_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	calls := pageNoteCalls()
+	for name, want := range map[string]struct{ op, method, path string }{
+		"list":   {"wikiNoteList", http.MethodGet, pathPageNotes},
+		"get":    {"wikiNoteGet", http.MethodGet, pathPageNote},
+		"create": {"wikiNoteCreate", http.MethodPost, pathPageNotes},
+		"update": {"wikiNoteUpdate", http.MethodPut, pathPageNote},
+		"delete": {"wikiNoteDelete", http.MethodDelete, pathPageNote},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, refused := testutil.NewRefusingClient(t)
+			err := calls[name](t.Context(), client)
+			refused.AssertOnly(t, err, want.method, want.path)
+			if err != nil && !strings.HasPrefix(err.Error(), want.op+": ") {
+				t.Errorf("error = %v, want it reported under %s", err, want.op)
+			}
+		})
+	}
+}
+
 // TestPageNotes_UndecodableAnswer_IsAnError holds the reads of a body the
 // note shape cannot hold to an error rather than an empty note.
 func TestPageNotes_UndecodableAnswer_IsAnError(t *testing.T) {

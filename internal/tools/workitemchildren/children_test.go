@@ -20,9 +20,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hashicorp/go-retryablehttp"
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
-
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemrest"
@@ -411,22 +408,16 @@ func TestList_CredentialInPageToken_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// TestReorder_RequestError_IsReportedAndSendsNothing holds a reorder whose
-// request could not be built to that error under its operation. client-go's
-// NewRequest has no input it refuses for the fixed PUT, so the refusal is
-// planted through the seam, and the mock fails the test if anything reaches
-// it.
-func TestReorder_RequestError_IsReportedAndSendsNothing(t *testing.T) {
-	original := newRequest
-	t.Cleanup(func() { newRequest = original })
-	refused := errors.New("request refused")
-	newRequest = func(*gl.Client, string, string, any, []gl.RequestOptionFunc) (*retryablehttp.Request, error) {
-		return nil, refused
-	}
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+// TestReorder_RequestNotBuilt_IsReportedAndSendsNothing holds a reorder whose
+// request could not be built to that error under its operation. For a path of
+// escaped segments and a body of two integers, no input makes the request
+// fail.
+func TestReorder_RequestNotBuilt_IsReportedAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
 	_, err := ReorderProject(t.Context(), client, ProjectReorderInput{ProjectWorkItem: project, ChildID: 1, MoveBeforeID: 2})
-	if !errors.Is(err, refused) || !strings.Contains(err.Error(), opReorder) {
-		t.Errorf("error = %v, want the refused request under %s", err, opReorder)
+	refused.AssertOnly(t, err, http.MethodPut, "/api/v4/projects/g%2Fp/-/work_items/2/children/1")
+	if err != nil && !strings.Contains(err.Error(), opReorder) {
+		t.Errorf("error = %v, want it reported under %s", err, opReorder)
 	}
 }
 

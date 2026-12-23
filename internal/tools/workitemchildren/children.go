@@ -338,15 +338,10 @@ func list(ctx context.Context, client *gitlabclient.Client, path string, filter 
 	return out, nil
 }
 
-// newRequest builds the reorder's request. It is a test seam: for the fixed
-// PUT, a path gl.PathEscape built and a body of two integers, client-go's
-// NewRequest has no input it can refuse.
-var newRequest = (*gl.Client).NewRequest
-
 // reorder sends the PUT that moves a child and decodes the child GitLab
 // answers with.
 func reorder(ctx context.Context, client *gitlabclient.Client, path string, body reorderBody) (Output, error) {
-	req, err := newRequest(client.GL(), http.MethodPut, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodPut, path, body, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return Output{}, toolutil.WrapErr(opReorder, err)
 	}

@@ -315,7 +315,8 @@ func (s bodyScan) workarounds(fn funcBody, site string) []workaround {
 
 // rawRequest describes a call of one of client-go's request constructors,
 // made on a Client or through a package variable that holds the method
-// expression (commits.newRequest), and reports false for any other call.
+// expression (groupcredentials.newInventoryRequest), and reports false for any
+// other call.
 func (s bodyScan) rawRequest(call *ast.CallExpr) (workaround, bool) {
 	constructor, offset := s.rawConstructor(call)
 	if constructor == nil {

@@ -1126,11 +1126,6 @@ type gpgSignatureAPI struct {
 	X509Certificate    *X509CertificateOutput `json:"x509_certificate"`
 }
 
-// newRequest builds the signature lookup's request. It is a test seam: for the
-// fixed GET and a path gl.PathEscape built, client-go's NewRequest has no input
-// it can refuse.
-var newRequest = (*gl.Client).NewRequest
-
 // rawGetGPGSignature issues a raw REST GET against the commit signature path,
 // decoding the full documented response (including the SDK-missing signature_type,
 // commit_source, key, and x509_certificate fields) into a [gpgSignatureAPI]. The
@@ -1138,7 +1133,7 @@ var newRequest = (*gl.Client).NewRequest
 func rawGetGPGSignature(ctx context.Context, client *gitlabclient.Client, projectID toolutil.StringOrInt, sha string) (*gpgSignatureAPI, *gl.Response, error) {
 	path := fmt.Sprintf("projects/%s/repository/commits/%s/signature",
 		gl.PathEscape(string(projectID)), gl.PathEscape(sha))
-	req, err := newRequest(client.GL(), http.MethodGet, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
+	req, err := client.GL().NewRequest(http.MethodGet, path, nil, []gl.RequestOptionFunc{gl.WithContext(ctx)})
 	if err != nil {
 		return nil, nil, err
 	}
