@@ -449,6 +449,36 @@ func TestStamp_ABundleItCannotRead_IsNamedOnStderr(t *testing.T) {
 	}
 }
 
+// TestStamp_AManifestThatIsNotAnObject_IsRefusedNotReported verifies that a
+// manifest holding valid JSON other than an object ends the run on an ERROR
+// line naming it and is left as it was. It has no member to set, so stamping
+// it would change nothing and report the version as set.
+func TestStamp_AManifestThatIsNotAnObject_IsRefusedNotReported(t *testing.T) {
+	t.Parallel()
+
+	record := readStampRecord(t)
+	run := record.Stamps[0]
+	for _, path := range []string{stampServerJSON, "plugin.json", "mcpb/manifest.json", npmMainDir + "/" + npmManifest} {
+		t.Run(path, func(t *testing.T) {
+			t.Parallel()
+
+			root, _ := layOutStampTree(t, record, run)
+			writeTree(t, root, map[string][]byte{path: []byte("[]\n")})
+			var stdout, stderr bytes.Buffer
+			code := runIn(root, append([]string{"stamp"}, run.Args...), &stdout, &stderr, noEnv)
+			if want := "ERROR: " + path + " is not a JSON object\n"; code != 1 || stderr.String() != want {
+				t.Errorf("exit %d, stderr %q; want 1 and %q", code, stderr.String(), want)
+			}
+			if strings.Contains(stdout.String(), "\n"+path+" version set to") {
+				t.Errorf("stdout reports %s stamped:\n%s", path, stdout.String())
+			}
+			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))); err != nil || string(data) != "[]\n" {
+				t.Errorf("%s holds %q (%v), want it as it was", path, data, err)
+			}
+		})
+	}
+}
+
 // TestStamp_RefusesACommandLineItCannotUse holds the argument count to the
 // script's: two to four positionals, and a usage error otherwise.
 func TestStamp_RefusesACommandLineItCannotUse(t *testing.T) {

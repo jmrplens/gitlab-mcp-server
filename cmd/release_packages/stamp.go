@@ -106,7 +106,7 @@ func (s *stamp) run(checksums, mcpbFiles string) int {
 	if !isRegularFile(serverFile) {
 		return s.errorf("%s not found in current directory", stampServerJSON)
 	}
-	server, err := readJSONFile(serverFile)
+	server, err := readJSONFile(s.root, stampServerJSON)
 	if err != nil {
 		return s.errorf("%v", err)
 	}
@@ -171,15 +171,20 @@ func isRegularFile(name string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// readJSONFile reads a manifest.
-func readJSONFile(file string) (*jsonValue, error) {
-	data, err := os.ReadFile(file) //#nosec G304 -- a manifest of the repository
+// readJSONFile reads the manifest at rel below root. One that is not an object
+// is refused: it has no member to stamp, so writing it back would change
+// nothing and report it stamped.
+func readJSONFile(root, rel string) (*jsonValue, error) {
+	data, err := os.ReadFile(localPath(root, rel)) //#nosec G304 -- a manifest of the repository
 	if err != nil {
 		return nil, err
 	}
 	doc, err := parseJSON(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be read as JSON: %w", filepath.Base(file), err)
+		return nil, fmt.Errorf("%s could not be read as JSON: %w", rel, err)
+	}
+	if doc.kind != jsonObject {
+		return nil, fmt.Errorf("%s is not a JSON object", rel)
 	}
 	return doc, nil
 }
@@ -469,7 +474,7 @@ func (s *stamp) stampOthers() int {
 			s.sayf("NOTE: %s not found, skipping %s update", manifest[0], manifest[1])
 			continue
 		}
-		doc, err := readJSONFile(file)
+		doc, err := readJSONFile(s.root, manifest[0])
 		if err != nil {
 			return s.errorf("%v", err)
 		}
