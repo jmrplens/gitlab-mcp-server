@@ -62,11 +62,11 @@ type CreateInput struct {
 	AssigneeIDs []int64  `json:"assignee_ids,omitempty" jsonschema:"User IDs to assign"`
 	ReviewerIDs []int64  `json:"reviewer_ids,omitempty" jsonschema:"User IDs to add as reviewers"`
 	Labels      []string `json:"labels,omitempty" jsonschema:"Label names to apply"`
-	// AddLabels and RemoveLabels are applied to the labels the new merge
-	// request ends with, which without Labels are the ones GitLab copies from
-	// the issue its branch is named after.
-	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels, or beside the ones GitLab copies from the issue the source branch is named after when labels is left out"`
-	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new merge request, whether labels, add_labels or the issue the source branch is named after brings them"`
+	// Issuable::Callbacks::Labels adds AddLabels to Labels and then takes
+	// RemoveLabels off. A quick action of the description hands it the same
+	// two changes by ID, and it reads no title where it has an ID.
+	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels, or alone. GitLab ignores it when a /label quick action of the description adds a label"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new merge request, whether labels, add_labels or a /label quick action of the description brings them. GitLab ignores it when an /unlabel quick action of the description names a label"`
 	MilestoneID  int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate with the merge request. Mutually exclusive with milestone"`
 	Milestone    string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the merge request without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
 
@@ -84,7 +84,7 @@ type CreateInput struct {
 
 	// Approvals of the new merge request, which GitLab applies and leaves
 	// out of its documentation.
-	ApprovalRulesAttributes []NewApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"One entry with the approvals the merge request needs from any eligible member. GitLab then copies none of the project's approval rules to the merge request, so omit it to keep them. It is ignored when the caller may not change the merge request's approvers. To name who approves, create the merge request and use merge_request.approval_rule_create"`
+	ApprovalRulesAttributes []NewApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"One entry with the approvals the merge request needs from any eligible member. GitLab then copies none of the project's approval rules that apply to the target branch, so omit it to keep them. It is ignored when the caller may not change the merge request's approvers. To name who approves, create the merge request and use merge_request.approval_rule_create"`
 
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -513,8 +513,8 @@ type UpdateInput struct {
 	StateEvent         string               `json:"state_event,omitempty"         jsonschema:"State transition (close, reopen)"`
 	LockVersion        *int64               `json:"lock_version,omitempty"        jsonschema:"The lock_version merge_request.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before"`
 
-	ApprovalsBeforeMerge    *int64              `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before the merge request can be merged, 0 for none. GitLab ignores it when the caller may not change the merge request's approvers. Deprecated: use merge_request.approval_rule_update"`
-	ApprovalRulesAttributes []ApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"Approvals to ask of the merge request's own rules, by rule ID. Use it only for the rule of type any_approver: GitLab turns a rule with named approvers into that type and renames it All Members. For those use merge_request.approval_rule_update. GitLab ignores it when the caller may not change the merge request's approvers, and an entry that names a code owner or a security policy rule"`
+	ApprovalsBeforeMerge    *int64              `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before the merge request can be merged, 0 for none. Send another field beside it, such as title: an update that changes only the approvals is refused. GitLab ignores it when the caller may not change the merge request's approvers. Deprecated: use merge_request.approval_rule_update"`
+	ApprovalRulesAttributes []ApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"Approvals to ask of the merge request's own rules, by rule ID. Send another field beside it, such as title: an update that changes only the approvals is refused. Use it only for the rule of type any_approver: GitLab turns a rule with named approvers into that type and renames it All Members. For those use merge_request.approval_rule_update. GitLab ignores it when the caller may not change the merge request's approvers, and an entry that names a code owner or a security policy rule"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -1046,6 +1046,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 	if countErr := checkApprovalRuleCounts("mrUpdate", input.ApprovalRulesAttributes); countErr != nil {
 		return Output{}, countErr
+	}
+	if aloneErr := checkApprovalsNotAlone(input, opts, nulls); aloneErr != nil {
+		return Output{}, aloneErr
 	}
 	if askErr := confirmAssigneesCleared(ctx, client, input); askErr != nil {
 		return Output{}, askErr

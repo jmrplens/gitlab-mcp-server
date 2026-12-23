@@ -69,7 +69,8 @@ func TestMRApprovalRules_GetSettingsAndLegacyWrite(t *testing.T) {
 // TestMRApprovalCounts_AskedForByCreateAndUpdate opens a merge request that
 // asks for one approval from anybody, on a fresh project of each surface,
 // finds that as the merge request's one rule, and asks for two of the same
-// rule through the merge request's own update.
+// rule through the merge request's own update, beside the new title GitLab
+// needs to accept it.
 func TestMRApprovalCounts_AskedForByCreateAndUpdate(t *testing.T) {
 	e := harness.New(t)
 
@@ -90,10 +91,11 @@ func TestMRApprovalCounts_AskedForByCreateAndUpdate(t *testing.T) {
 		}
 
 		updated := harness.Do[mergerequests.Output](s, actionMRUpdate, withParams(params, map[string]any{
+			"title":                     "apprcount fixture, asking for two",
 			"approval_rules_attributes": []map[string]any{{"id": rules.Rules[0].ID, "approvals_required": 2}},
 		}))
-		if updated.IID != opened.IID {
-			e.T.Errorf("update answered !%d, want !%d", updated.IID, opened.IID)
+		if updated.IID != opened.IID || updated.Title != "apprcount fixture, asking for two" {
+			e.T.Errorf("update answered !%d titled %q, want !%d with the new title", updated.IID, updated.Title, opened.IID)
 		}
 		read := harness.Do[mrapprovals.RuleOutput](s, actionMRApprovalRuleGet, withParams(params, map[string]any{"approval_rule_id": rules.Rules[0].ID}))
 		if read.ApprovalsRequired != 2 {

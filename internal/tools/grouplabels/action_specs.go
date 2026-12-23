@@ -123,7 +123,7 @@ var groupLabelActionMeta = map[string]groupLabelActionMetaEntry{
 		description: "List labels in a group with filtering and pagination. Returns: matching labels with color, text color, description, subscription state, the issue and merge request counts when with_counts is true, and pagination metadata. See also: gitlab_group_label_get, gitlab_group_label_create, gitlab_group_get.",
 	},
 	"gitlab_group_label_get": {
-		usage:       "Get one group label by its numeric ID or name. Use after a list result or when the prompt names a concrete group label. The groups above are searched too, include_descendant_groups adds the ones below, and only_group_labels false the labels of their projects.",
+		usage:       "Get one group label by its numeric ID or name. Use after a list result or when the prompt names a concrete group label. The groups above are searched too, include_descendant_groups adds the ones below, and only_group_labels false adds project labels, except those of projects in the groups above.",
 		aliases:     []string{"get group label", "show group label details", "fetch group label"},
 		related:     []string{actionGroupLabelList, actionGroupLabelUpdate, actionGroupLabelDelete},
 		description: "Get a single group label by ID or name. Returns: the label with color, text color, description, and subscription state. GitLab sends a label's usage counts only to group.group_label_list with with_counts. See also: gitlab_group_label_list, gitlab_group_label_update, gitlab_group_label_delete.",

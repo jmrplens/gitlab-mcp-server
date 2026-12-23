@@ -7926,7 +7926,6 @@ func TestUpdate_OptionalFields_ReachTheBody(t *testing.T) {
 		// client-go's *time.Time cannot send, so it goes out as null.
 		{"merge_after empty removes the schedule", UpdateInput{MergeAfter: new("")}, map[string]string{"merge_after": "null"}},
 		{"lock_version zero is a version", UpdateInput{LockVersion: new(int64(0))}, map[string]string{"lock_version": "0"}},
-		{"approvals_before_merge zero asks for none", UpdateInput{ApprovalsBeforeMerge: new(int64(0))}, map[string]string{"approvals_before_merge": "0"}},
 		{"nothing set", UpdateInput{}, map[string]string{}},
 	}
 	for _, tt := range tests {

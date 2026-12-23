@@ -34,7 +34,7 @@ type GetInput struct {
 
 	IncludeAncestorGroups   *bool `json:"include_ancestor_groups,omitempty"   jsonschema:"Also find a label of the groups above this one (default true)"`
 	IncludeDescendantGroups *bool `json:"include_descendant_groups,omitempty" jsonschema:"Also find a label of the groups below this one (default false)"`
-	OnlyGroupLabels         *bool `json:"only_group_labels,omitempty"         jsonschema:"Look among group labels alone (default true). false also finds a label of the projects in the groups searched"`
+	OnlyGroupLabels         *bool `json:"only_group_labels,omitempty"         jsonschema:"Look among group labels alone (default true). false also finds a label of this group's projects, and of the projects of the groups below with include_descendant_groups"`
 }
 
 // CreateInput defines parameters for creating a group label.
