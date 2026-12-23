@@ -23,7 +23,7 @@ import (
 // and answers the write as a success, so each description says so.
 type WorkItemContentInputs struct {
 	CustomFields []WorkItemCustomFieldValue `json:"custom_fields,omitempty" tier:"premium" jsonschema:"Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.10 or later"`
-	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Needs GitLab 17.5 or later"`
+	DatesFixed   *bool                      `json:"dates_fixed,omitempty" tier:"premium" jsonschema:"true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 17.5 or later"`
 }
 
 // WorkItemCustomFieldValue is the value of one custom field. An empty one,
@@ -40,14 +40,15 @@ type WorkItemCustomFieldValue struct {
 // token's user does on the item, and its time tracking.
 //
 // GitLab runs each of them for a caller it allows and leaves it out for any
-// other without saying so, which the descriptions carry.
+// other without saying so, which the descriptions carry. The to-dos are the
+// exception: whoever reads the item may change their own on it.
 type WorkItemActivityInputs struct {
 	AwardEmoji       *WorkItemAwardEmoji `json:"award_emoji,omitempty" jsonschema:"Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react"`
 	CurrentUserTodos *WorkItemTodoChange `json:"current_user_todos,omitempty" jsonschema:"Adds a to-do on the item for the token's user, or marks the user's to-dos on it as done"`
 	DiscussionLocked *bool               `json:"discussion_locked,omitempty" jsonschema:"true limits comments to project or group members, false opens them again. Ignored without an error when the token's user may not edit the item's metadata"`
 	Subscribed       *bool               `json:"subscribed,omitempty" jsonschema:"Whether the token's user gets notifications of the item. Ignored without an error when the user may not subscribe"`
-	TimeEstimate     *string             `json:"time_estimate,omitempty" jsonschema:"Estimate in GitLab's human format, e.g. 1h 30m. Replaces the current one, and an empty string removes it. A plain number is read as seconds"`
-	Timelog          *WorkItemTimelog    `json:"timelog,omitempty" jsonschema:"Time spent to add to what is already logged"`
+	TimeEstimate     *string             `json:"time_estimate,omitempty" jsonschema:"Estimate in GitLab's human format, e.g. 1h 30m. Replaces the current one, and an empty string removes it. A plain number is read as seconds. Ignored without an error when the token's user may not edit the item's metadata"`
+	Timelog          *WorkItemTimelog    `json:"timelog,omitempty" jsonschema:"Time spent to add to what is already logged. Ignored without an error when the token's user may not edit the item's metadata"`
 }
 
 // WorkItemAwardEmoji is one change of the caller's reactions.

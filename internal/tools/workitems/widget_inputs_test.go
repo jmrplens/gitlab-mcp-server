@@ -204,6 +204,22 @@ func TestUpdate_ContactsReplacedWithNone_StillAsks(t *testing.T) {
 	}
 }
 
+// TestUpdateInputs_GuardedByThePermissionOnMetadata_SaySo holds the inputs
+// GitLab saves only for a user who may set the metadata of the item to that
+// permission. The author of an item with no role in the project may edit its
+// title and not these, and the update is answered as a success either way.
+func TestUpdateInputs_GuardedByThePermissionOnMetadata_SaySo(t *testing.T) {
+	props := workItemToolProperties(t, "gitlab_update_work_item")
+	const want = "Ignored without an error when the token's user may not edit the item's metadata"
+	for _, name := range []string{"confidential", "custom_fields", "dates_fixed", "discussion_locked", "progress", "severity", "time_estimate", "timelog"} {
+		t.Run(name, func(t *testing.T) {
+			if description, _ := schemaProperty(t, props, name)["description"].(string); !strings.Contains(description, want) {
+				t.Errorf("%s is described as %q, want it to say %q", name, description, want)
+			}
+		})
+	}
+}
+
 // TestWriteOverrides_ConstrainEachClosedList verifies every input GitLab reads
 // from a closed list or within bounds is published with them.
 func TestWriteOverrides_ConstrainEachClosedList(t *testing.T) {

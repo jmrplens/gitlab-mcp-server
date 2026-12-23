@@ -135,6 +135,19 @@ func TestWrites_IncompleteInputs_AreRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+// TestUpdateInput_Confidential_SaysWhenGitLabIgnoresIt holds the description to
+// what GitLab does for the author of an epic with no role in its group: it
+// saves the title and drops the confidentiality, answering a success.
+func TestUpdateInput_Confidential_SaysWhenGitLabIgnoresIt(t *testing.T) {
+	field, ok := reflect.TypeFor[UpdateInput]().FieldByName("Confidential")
+	if !ok {
+		t.Fatal("UpdateInput has no Confidential")
+	}
+	if description := field.Tag.Get("jsonschema"); !strings.Contains(description, "Ignored without an error when") {
+		t.Errorf("confidential is described as %q, want it to say when GitLab ignores it", description)
+	}
+}
+
 // TestEpicUpdateEnumOverrides_ConstrainTheActivityInputs verifies the closed
 // lists of the shared inputs are published on the epic update.
 func TestEpicUpdateEnumOverrides_ConstrainTheActivityInputs(t *testing.T) {

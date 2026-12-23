@@ -30,9 +30,9 @@ type UpdateWidgetInputs struct {
 	toolutil.WorkItemContentInputs
 	toolutil.WorkItemActivityInputs
 	TriageInputs
-	Confidential             *bool          `json:"confidential,omitempty" jsonschema:"Whether the work item is confidential"`
+	Confidential             *bool          `json:"confidential,omitempty" jsonschema:"Whether the work item is confidential. Ignored without an error when the token's user may not edit the item's metadata"`
 	CRMContactsOperationMode string         `json:"crm_contacts_operation_mode,omitempty" jsonschema:"What crm_contact_ids does to the current contacts: REPLACE (the default), APPEND to add the ones named or REMOVE to take them away. Refused without crm_contact_ids. Needs GitLab 17.3 or later"`
-	Progress                 *ProgressInput `json:"progress,omitempty" tier:"ultimate" jsonschema:"Progress of an objective or a key result. Ignored without an error when the token's user may not edit the item"`
+	Progress                 *ProgressInput `json:"progress,omitempty" tier:"ultimate" jsonschema:"Progress of an objective or a key result. Ignored without an error when the token's user may not edit the item's metadata"`
 	VerificationStatus       string         `json:"verification_status,omitempty" tier:"ultimate" jsonschema:"Verification status of a requirement: PASSED or FAILED. Ignored without an error when the token's user may not record a test report. Needs GitLab 17.10 or later"`
 }
 
@@ -40,7 +40,7 @@ type UpdateWidgetInputs struct {
 // which a creation and an update both take and an epic has no widget for.
 type TriageInputs struct {
 	AgentPlan        *AgentPlan `json:"agent_plan,omitempty" tier:"premium" jsonschema:"Plan an agent wrote for an issue or a task, and how ready it is to be carried out. Ignored without an error when the token's user may not edit it. Needs GitLab 19.0 or later"`
-	Severity         string     `json:"severity,omitempty" jsonschema:"Severity of an incident: CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN. Ignored without an error when the token's user may not edit the item. Needs GitLab 19.6 or later"`
+	Severity         string     `json:"severity,omitempty" jsonschema:"Severity of an incident: CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 19.6 or later"`
 	EscalationStatus string     `json:"escalation_status,omitempty" jsonschema:"Escalation status of an incident: TRIGGERED, ACKNOWLEDGED, RESOLVED or IGNORED. Ignored without an error when the token's user may not change it. Needs GitLab 19.7 or later"`
 }
 

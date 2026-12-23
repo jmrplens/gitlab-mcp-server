@@ -623,7 +623,7 @@ type UpdateInput struct {
 	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab leaves the epic's status as it was with no error. Needs GitLab 19.7 or later"`
 	StatusName        string `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
 	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version group.epic_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
-	Confidential      *bool  `json:"confidential,omitempty" jsonschema:"Whether the epic is confidential"`
+	Confidential      *bool  `json:"confidential,omitempty" jsonschema:"Whether the epic is confidential. Ignored without an error when the token's user may not edit the item's metadata"`
 	toolutil.WorkItemContentInputs
 	toolutil.WorkItemActivityInputs
 	// Confirm is declared so the input schema advertises the reserved confirm

@@ -30,6 +30,26 @@ func workItemParams(t *testing.T, content WorkItemContentInputs, activity WorkIt
 	return params
 }
 
+// TestWorkItemInputs_EachInputGitLabDrops_SaysSo holds every input a creation
+// or an update adds to the sentence a caller needs: GitLab leaves out the ones
+// the token's user may not set and answers the write as a success. The to-dos
+// are the exception, since whoever reads an item may have one on it, so a new
+// input is either described that way or added here.
+func TestWorkItemInputs_EachInputGitLabDrops_SaysSo(t *testing.T) {
+	for _, inputs := range []reflect.Type{reflect.TypeFor[WorkItemContentInputs](), reflect.TypeFor[WorkItemActivityInputs]()} {
+		for field := range inputs.Fields() {
+			name := jsonFieldName(field)
+			t.Run(name, func(t *testing.T) {
+				description := field.Tag.Get("jsonschema")
+				says, dropped := strings.Contains(description, "Ignored without an error when"), name != "current_user_todos"
+				if says != dropped {
+					t.Errorf("%s is described as %q, want it to say when GitLab ignores it: %t", name, description, dropped)
+				}
+			})
+		}
+	}
+}
+
 // TestSendWorkItemInput_EachInput_ReachesItsWidget sends each shared input in
 // an update of its own and reads the widget out of the mutation, which the
 // mock validates against GitLab's schema.
