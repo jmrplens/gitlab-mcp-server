@@ -970,7 +970,10 @@ func TestWithSharedShapes_TheSharedPackage_IsAddedOnlyWithItsSource(t *testing.T
 // detailed status and the user as the shared shapes, the source as a string).
 // The bump to v3.38.1, whose gl.Pipeline carries archived (v3.36.0), turned
 // this pair into the missing field it predicted, which PipelineOutput now
-// publishes.
+// publishes. The one key it leaves out on purpose is name: gl.Pipeline
+// decodes it, and only API::Entities::Ci::PipelineWithMetadata sends it,
+// which no key PipelineOutput is published under is rendered with (issue
+// 1603), so the pair reports it missing and nothing else.
 func TestBuildReport_Repository_ReportsTheConvertersOfTheSharedShapes(t *testing.T) {
 	toolutil := findPackage(t, cachedBuildReport(t, false), "toolutil")
 	if toolutil.OutputPairs == 0 {
@@ -982,8 +985,12 @@ func TestBuildReport_Repository_ReportsTheConvertersOfTheSharedShapes(t *testing
 		t.Fatal("no gap for toolutil.PipelineOutput, want its pair with gl.Pipeline reported with the keys whose types differ")
 	}
 	pipeline := toolutil.Gaps[index]
-	if len(pipeline.MissingFields) > 0 || len(pipeline.ExtraFields) > 0 {
-		t.Errorf("PipelineOutput against gl.Pipeline = missing %+v, extra %+v; want the two to carry the same keys in v3.56.1", pipeline.MissingFields, pipeline.ExtraFields)
+	missing := make([]string, 0, len(pipeline.MissingFields))
+	for _, field := range pipeline.MissingFields {
+		missing = append(missing, field.Tag)
+	}
+	if !slices.Equal(missing, []string{"name"}) || len(pipeline.ExtraFields) > 0 {
+		t.Errorf("PipelineOutput against gl.Pipeline = missing %+v, extra %+v; want name alone missing in v3.56.1", pipeline.MissingFields, pipeline.ExtraFields)
 	}
 	mismatched := make([]string, 0, len(pipeline.TypeMismatches))
 	for _, mismatch := range pipeline.TypeMismatches {
@@ -1199,9 +1206,14 @@ func TestBuildReport_AuditedPairFloors(t *testing.T) {
 	// lib/api/entities/issue_link.rb renders: the epic, epic author, _links,
 	// label_details and iteration mirrors went with the keys only they filled,
 	// and their converters with them. Converter detection did not change.
+	//
+	// branches 4 → 3 when a branch's commit became the keys
+	// ::API::Entities::Commit renders (issue 1603): its last_pipeline mirror
+	// went with the CommitDetail keys only it filled, and its converter with
+	// it.
 	outputFloors := map[string]int{
 		"boards":              8,
-		"branches":            4,
+		"branches":            3,
 		"commits":             6,
 		"enterpriseusers":     2,
 		"groupboards":         7,

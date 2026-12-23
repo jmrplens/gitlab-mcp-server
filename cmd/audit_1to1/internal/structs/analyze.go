@@ -296,11 +296,11 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 	//
 	// environments — nested objects of the "Retrieve an environment" response
 	// (doc/api/environments.md#retrieve-an-environment).
-	"environments.ClusterAgentOutput":     docEnvRetrieve,
-	"environments.DeploymentOutput":       docEnvRetrieve,
-	"environments.DeployableUserOutput":   docEnvRetrieve,
-	"environments.DeployableCommitOutput": docEnvRetrieve,
-	"environments.DeployableRunnerOutput": docEnvRetrieve,
+	"environments.DeploymentOutput":            docEnvRetrieve,
+	"environments.DeploymentEnvironmentOutput": docEnvRetrieve,
+	"environments.DeployableUserOutput":        docEnvRetrieve,
+	"environments.DeployableCommitOutput":      docEnvRetrieve,
+	"environments.DeployableRunnerOutput":      docEnvRetrieve,
 
 	// jobs — nested objects of the job response (doc/api/jobs.md#get-a-single-job).
 	"jobs.CommitObject":       docJobsSingle,
@@ -310,7 +310,6 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 
 	// boards — nested objects of the board / board-list responses (doc/api/boards.md).
 	"boards.ProjectOutput":   docBoards,
-	"boards.MilestoneOutput": docBoards,
 	"boards.BasicUserOutput": docBoards,
 	"boards.LabelOutput":     docBoards,
 
@@ -322,8 +321,7 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 	"deployments.DeployableRunnerOutput": docDeployments,
 
 	// pipelineschedules — nested objects of the schedule response (doc/api/pipeline_schedules.md).
-	"pipelineschedules.OwnerOutput":        docPipelineSched,
-	"pipelineschedules.LastPipelineOutput": docPipelineSched,
+	"pipelineschedules.OwnerOutput": docPipelineSched,
 
 	// mrapprovals — nested user/group reference objects of the approval-rule /
 	// approval-state responses (doc/api/merge_request_approvals.md).
@@ -343,9 +341,8 @@ var curatedRefSubsets = &declarationTable{name: "curatedRefSubsets", entries: ma
 	// The board's assignee is not among them: it is read off the captured
 	// answer straight into its documented shape, so no converter pairs it with
 	// a client-go struct (docAddedFields below).
-	"groupboards.GroupRefOutput":  docGroupBoards,
-	"groupboards.MilestoneOutput": docGroupBoards,
-	"groupboards.LabelOutput":     docGroupBoards,
+	"groupboards.GroupRefOutput": docGroupBoards,
+	"groupboards.LabelOutput":    docGroupBoards,
 
 	// groupepicboards — nested refs of the epic-board responses (doc/api/group_epic_boards.md).
 	"groupepicboards.GroupRefOutput":  docGroupEpicBoards,
@@ -476,7 +473,7 @@ var docAddedFields = &declarationTable{name: "docAddedFields", entries: withMemb
 	// The three counts API::Entities::User sends on a job's or a bridge's user
 	// to a caller who may read the profile, which gl.User does not model; read
 	// beside it by the jobAPI decode and off the captured answer
-	// (toolutil.JobMeasures).
+	// (toolutil.JobExtra).
 	"jobs.UserObject.followers":   docJobsSingle,
 	"jobs.UserObject.following":   docJobsSingle,
 	"jobs.UserObject.is_followed": docJobsSingle,

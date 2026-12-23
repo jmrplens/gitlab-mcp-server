@@ -49,14 +49,19 @@ func eventUserOutput(u *gl.BasicUser) *EventUserOutput {
 	}
 }
 
-// LabelEventLabelOutput mirrors gl.LabelEventLabel (the compact label object on
-// a resource label event).
+// LabelEventLabelOutput is the label a resource label event added or removed,
+// which lib/api/entities/resource_label_event.rb renders with LabelBasic:
+// every key of it. gl.LabelEventLabel carries neither description_html nor
+// archived, which the handler reads off the captured answer
+// ([toolutil.FillEmbeddedLabels]).
 type LabelEventLabelOutput struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Color       string `json:"color"`
-	TextColor   string `json:"text_color"`
-	Description string `json:"description"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	Color           string `json:"color"`
+	TextColor       string `json:"text_color"`
+	Description     string `json:"description"`
+	DescriptionHTML string `json:"description_html,omitempty"`
+	Archived        bool   `json:"archived"`
 }
 
 // labelEventLabelOutput converts gl.LabelEventLabel to its output shape.

@@ -74,16 +74,16 @@ type MergeRequestOutput struct {
 // nested objects for the merge_request, user, and pipeline sub-objects.
 type Output struct {
 	toolutil.HintableOutput
-	ID           int64                     `json:"id"`
-	MergeRequest MergeRequestOutput        `json:"merge_request"`
-	User         *toolutil.BasicUserOutput `json:"user,omitempty"`
-	Pipeline     *toolutil.PipelineOutput  `json:"pipeline,omitempty"`
-	TargetBranch string                    `json:"target_branch"`
-	Status       string                    `json:"status"`
-	Duration     *int64                    `json:"duration,omitempty"`
-	CreatedAt    string                    `json:"created_at,omitempty"`
-	UpdatedAt    string                    `json:"updated_at,omitempty"`
-	MergedAt     string                    `json:"merged_at,omitempty"`
+	ID           int64                        `json:"id"`
+	MergeRequest MergeRequestOutput           `json:"merge_request"`
+	User         *toolutil.BasicUserOutput    `json:"user,omitempty"`
+	Pipeline     *toolutil.PipelineInfoOutput `json:"pipeline,omitempty"`
+	TargetBranch string                       `json:"target_branch"`
+	Status       string                       `json:"status"`
+	Duration     *int64                       `json:"duration,omitempty"`
+	CreatedAt    string                       `json:"created_at,omitempty"`
+	UpdatedAt    string                       `json:"updated_at,omitempty"`
+	MergedAt     string                       `json:"merged_at,omitempty"`
 }
 
 // ListOutput wraps a list of merge train entries.
@@ -93,13 +93,36 @@ type ListOutput struct {
 	Pagination toolutil.PaginationOutput `json:"pagination"`
 }
 
-// trainMeasures is how long a car and its pipeline took, as GitLab sends
-// them: null for a car whose train has not run, which client-go's MergeTrain
-// and Pipeline decode as int64 and so read as 0. Read from the captured
-// response (ADR-0021).
+// trainMeasures is how long a car took, as GitLab sends it: null for a car
+// whose train has not run, which client-go's MergeTrain decodes as int64 and
+// so reads as 0. Read from the captured response (ADR-0021). The car's
+// pipeline carries no duration to read, since it is rendered with
+// API::Entities::Ci::PipelineBasic.
 type trainMeasures struct {
-	Duration *int64                     `json:"duration"`
-	Pipeline *toolutil.PipelineMeasures `json:"pipeline"`
+	Duration *int64 `json:"duration"`
+}
+
+// pipelineBasicOutput converts the car's pipeline into the keys
+// ee/lib/api/entities/merge_trains/car.rb renders it with,
+// API::Entities::Ci::PipelineBasic, returning nil when the car has none.
+// client-go decodes it into the full gl.Pipeline, whose other fields GitLab
+// never sends here, so they are left out rather than published empty.
+func pipelineBasicOutput(p *gl.Pipeline) *toolutil.PipelineInfoOutput {
+	if p == nil {
+		return nil
+	}
+	return &toolutil.PipelineInfoOutput{
+		ID:        p.ID,
+		IID:       p.IID,
+		ProjectID: p.ProjectID,
+		Status:    p.Status,
+		Source:    string(p.Source),
+		Ref:       p.Ref,
+		SHA:       p.SHA,
+		WebURL:    p.WebURL,
+		UpdatedAt: toolutil.FormatTimePtr(p.UpdatedAt),
+		CreatedAt: toolutil.FormatTimePtr(p.CreatedAt),
+	}
 }
 
 // capturedOutput converts one car client-go decoded with the measures the
@@ -129,9 +152,9 @@ func capturedTrains(op string, captured *gitlabclient.ResponseCapture, decoded i
 }
 
 // toOutput converts a [gl.MergeTrain] into the package's [Output], mirroring
-// the embedded merge request, user, and pipeline sub-objects as full nested
+// the embedded merge request, user, and pipeline sub-objects as nested
 // shapes and writing every timestamp in the wire form via [toolutil.RFC3339Ptr].
-// The car's duration and its pipeline's come from measures, what GitLab sent.
+// The car's duration comes from measures, what GitLab sent.
 func toOutput(mt *gl.MergeTrain, measures trainMeasures) Output {
 	if mt == nil {
 		return Output{}
@@ -139,7 +162,7 @@ func toOutput(mt *gl.MergeTrain, measures trainMeasures) Output {
 	out := Output{
 		ID:           mt.ID,
 		User:         toolutil.NewBasicUserOutput(mt.User),
-		Pipeline:     toolutil.NewPipelineOutput(mt.Pipeline, measures.Pipeline),
+		Pipeline:     pipelineBasicOutput(mt.Pipeline),
 		TargetBranch: mt.TargetBranch,
 		Status:       mt.Status,
 		Duration:     measures.Duration,

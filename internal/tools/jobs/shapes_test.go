@@ -21,7 +21,7 @@ func TestObjectConverters_NilAndEmpty(t *testing.T) {
 	if commitObject(nil) != nil {
 		t.Error("commitObject(nil) != nil")
 	}
-	if pipelineObject(gl.JobPipeline{}) != nil {
+	if pipelineObject(gl.JobPipeline{}, &toolutil.JobPipelineExtra{IID: 1}) != nil {
 		t.Error("pipelineObject(zero) != nil")
 	}
 	if pipelineInfoObject(nil) != nil {
@@ -39,7 +39,7 @@ func TestObjectConverters_NilAndEmpty(t *testing.T) {
 	if artifactsFileObject(gl.JobArtifactsFile{}) != nil {
 		t.Error("artifactsFileObject(zero) != nil")
 	}
-	if userObject(nil, &toolutil.UserExtra{}) != nil {
+	if userObject(nil, &toolutil.UserCounts{}) != nil {
 		t.Error("userObject(nil) != nil")
 	}
 	if projectObject(nil) != nil {
@@ -50,40 +50,80 @@ func TestObjectConverters_NilAndEmpty(t *testing.T) {
 	}
 }
 
-// TestCommitObject_DocumentedFields verifies that commitObject surfaces the
-// documented `commit` sub-object fields (id, short_id, title, author_name,
-// author_email, created_at, message) and that fields not documented for the
-// job `commit` shape are not retained on the trimmed output type.
-func TestCommitObject_DocumentedFields(t *testing.T) {
-	now := time.Now()
+// TestCommitObject_PublishesEveryKeyOfTheCommitEntity verifies that
+// commitObject publishes every key ::API::Entities::Commit sends on a job's
+// commit, each from the gl.Commit field of its own name. Each value is
+// distinct, the three instants included, so a swap of two fields shows.
+func TestCommitObject_PublishesEveryKeyOfTheCommitEntity(t *testing.T) {
+	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	authored := time.Date(2026, 1, 1, 1, 1, 1, 0, time.UTC)
+	committed := time.Date(2026, 1, 3, 3, 3, 3, 0, time.UTC)
 	out := commitObject(&gl.Commit{
-		ID:          "deadbeef",
-		ShortID:     "dead",
-		Title:       "fix",
-		AuthorName:  "Ada",
-		AuthorEmail: "ada@example.com",
-		CreatedAt:   &now,
-		Message:     "fix things",
-		// Fields below are not part of the documented job `commit` shape and
-		// must not appear on the trimmed CommitObject.
-		CommitterName: "Ada",
-		ProjectID:     7,
-		WebURL:        "https://gitlab.example.com/commit",
+		ID:               "deadbeef",
+		ShortID:          "dead",
+		CreatedAt:        &created,
+		ParentIDs:        []string{"cafe"},
+		Title:            "fix",
+		Message:          "fix things",
+		AuthorName:       "Ada",
+		AuthorEmail:      "ada@example.com",
+		AuthoredDate:     &authored,
+		CommitterName:    "Grace",
+		CommitterEmail:   "grace@example.com",
+		CommittedDate:    &committed,
+		Trailers:         map[string]string{"Signed-off-by": "Ada"},
+		ExtendedTrailers: map[string][]string{"Signed-off-by": {"Ada"}},
+		WebURL:           "https://gitlab.example.com/commit",
+		// ProjectID is not a key of the entity a job renders its commit with.
+		ProjectID: 7,
 	})
 	if out == nil {
 		t.Fatal("commitObject returned nil for populated commit")
 	}
-	if out.ID != "deadbeef" || out.ShortID != "dead" || out.Title != "fix" {
-		t.Errorf("identity fields = %+v, want deadbeef/dead/fix", out)
+	if out.ID != "deadbeef" || out.ShortID != "dead" || out.Title != "fix" || out.Message != "fix things" {
+		t.Errorf("identity fields = %+v, want deadbeef/dead/fix/fix things", out)
 	}
-	if out.AuthorName != "Ada" || out.AuthorEmail != "ada@example.com" {
-		t.Errorf("author fields = %+v, want Ada/ada@example.com", out)
+	if out.AuthorName != "Ada" || out.AuthorEmail != "ada@example.com" || out.AuthoredDate != "2026-01-01T01:01:01Z" {
+		t.Errorf("author fields = %q %q %q, want Ada, ada@example.com, 2026-01-01T01:01:01Z", out.AuthorName, out.AuthorEmail, out.AuthoredDate)
 	}
-	if out.Message != "fix things" {
-		t.Errorf("Message = %q, want %q", out.Message, "fix things")
+	if out.CommitterName != "Grace" || out.CommitterEmail != "grace@example.com" || out.CommittedDate != "2026-01-03T03:03:03Z" {
+		t.Errorf("committer fields = %q %q %q, want Grace, grace@example.com, 2026-01-03T03:03:03Z", out.CommitterName, out.CommitterEmail, out.CommittedDate)
 	}
-	if out.CreatedAt == "" {
-		t.Error("expected created_at to be formatted")
+	if out.CreatedAt != "2026-01-02T03:04:05Z" {
+		t.Errorf("CreatedAt = %q, want 2026-01-02T03:04:05Z", out.CreatedAt)
+	}
+	if len(out.ParentIDs) != 1 || out.ParentIDs[0] != "cafe" {
+		t.Errorf("ParentIDs = %v, want [cafe]", out.ParentIDs)
+	}
+	if out.Trailers["Signed-off-by"] != "Ada" || len(out.ExtendedTrailers["Signed-off-by"]) != 1 {
+		t.Errorf("trailers = %v / %v, want the Signed-off-by trailer in both", out.Trailers, out.ExtendedTrailers)
+	}
+	if out.WebURL != "https://gitlab.example.com/commit" {
+		t.Errorf("WebURL = %q, want the commit's URL", out.WebURL)
+	}
+}
+
+// TestPipelineObject_ReadsThePipelineBasicKeysFromTheExtra verifies that
+// pipelineObject takes the keys gl.JobPipeline models from it and the rest of
+// PipelineBasic from the extra the capture held, and leaves those empty for a
+// job whose answer carried no extra.
+func TestPipelineObject_ReadsThePipelineBasicKeysFromTheExtra(t *testing.T) {
+	created := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	updated := time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC)
+	p := gl.JobPipeline{ID: 9, ProjectID: 3, Ref: "main", Sha: "abc", Status: "success"}
+	out := pipelineObject(p, &toolutil.JobPipelineExtra{
+		IID: 4, Source: "push", CreatedAt: &created, UpdatedAt: &updated, WebURL: "https://gitlab.example.com/p/9",
+	})
+	want := PipelineObject{
+		ID: 9, IID: 4, ProjectID: 3, SHA: "abc", Ref: "main", Status: "success", Source: "push",
+		CreatedAt: "2026-02-01T00:00:00Z", UpdatedAt: "2026-02-02T00:00:00Z", WebURL: "https://gitlab.example.com/p/9",
+	}
+	if out == nil || *out != want {
+		t.Errorf("pipelineObject() = %+v, want %+v", out, want)
+	}
+	bare := pipelineObject(p, nil)
+	if bare == nil || *bare != (PipelineObject{ID: 9, ProjectID: 3, SHA: "abc", Ref: "main", Status: "success"}) {
+		t.Errorf("pipelineObject(nil extra) = %+v, want the five keys gl.JobPipeline models", bare)
 	}
 }
 
@@ -163,12 +203,23 @@ func TestArtifactsFileObject_FullFields(t *testing.T) {
 	}
 }
 
-// TestProjectObject_DocumentedField verifies projectObject surfaces the single
-// documented `project` sub-object field (ci_job_token_scope_enabled).
-func TestProjectObject_DocumentedField(t *testing.T) {
-	out := projectObject(&gl.Project{ID: 1, Name: "demo", CIJobTokenScopeEnabled: true})
-	if out == nil || !out.CIJobTokenScopeEnabled {
-		t.Errorf("projectObject = %+v, want ci_job_token_scope_enabled true", out)
+// TestProjectObject_PublishesTheBlockAndTheProjectIdentity verifies
+// projectObject publishes the key of a job's one-key project block and the
+// keys ProjectIdentity sends on a runner's jobs, each from its own field.
+func TestProjectObject_PublishesTheBlockAndTheProjectIdentity(t *testing.T) {
+	created := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	out := projectObject(&gl.Project{
+		ID: 1, Description: "a demo", Name: "demo", NameWithNamespace: "Group / demo",
+		Path: "demo-path", PathWithNamespace: "group/demo-path", CreatedAt: &created,
+		CIJobTokenScopeEnabled: true,
+	})
+	want := ProjectObject{
+		ID: 1, Description: "a demo", Name: "demo", NameWithNamespace: "Group / demo",
+		Path: "demo-path", PathWithNamespace: "group/demo-path", CreatedAt: "2026-03-01T00:00:00Z",
+		CIJobTokenScopeEnabled: true,
+	}
+	if out == nil || *out != want {
+		t.Errorf("projectObject = %+v, want %+v", out, want)
 	}
 }
 
@@ -186,7 +237,7 @@ func TestUserObject_DocumentedFields(t *testing.T) {
 		Twitter: "tw", Discord: "dc", WebsiteURL: "site", Github: "gh",
 		JobTitle: "jt", Pronouns: "they", Organization: "org",
 		WorkInformation: "wi", LocalTime: "10:00 AM",
-	}, &toolutil.UserExtra{Followers: &followers, Following: &following, IsFollowed: &followed})
+	}, &toolutil.UserCounts{Followers: &followers, Following: &following, IsFollowed: &followed})
 	if out == nil {
 		t.Fatal("userObject returned nil")
 	}
@@ -207,7 +258,7 @@ func TestUserObject_DocumentedFields(t *testing.T) {
 // TestUserObject_NoExtra_LeavesTheCountsUnset verifies a user whose answer
 // carried no counts, or a nil extra, publishes none rather than zero.
 func TestUserObject_NoExtra_LeavesTheCountsUnset(t *testing.T) {
-	for name, extra := range map[string]*toolutil.UserExtra{"nil extra": nil, "empty extra": {}} {
+	for name, extra := range map[string]*toolutil.UserCounts{"nil extra": nil, "empty extra": {}} {
 		t.Run(name, func(t *testing.T) {
 			out := userObject(&gl.User{ID: 2}, extra)
 			if out.Followers != nil || out.Following != nil || out.IsFollowed != nil {

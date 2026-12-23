@@ -174,12 +174,21 @@ func approvedCount(approvals []toolutil.DeploymentApprovalOutput) int {
 // is approved or rejected, and every one of them leads to its environment and
 // to the merge requests it shipped.
 func deploymentHints(d Output) []string {
-	hints := make([]string, 0, 3)
+	hints := make([]string, 0, 4)
 	if d.PendingApprovalCount > 0 {
 		hints = append(hints, toolutil.HintAction(actionDeploymentApprove, "approve or reject this blocked deployment"))
 	}
-	hints = append(hints, toolutil.HintAction(actionDeploymentMRs, "list the merge requests this deployment shipped"))
-	return append(hints, toolutil.HintAction(actionEnvironmentGet, "see the environment it deployed to"))
+	hints = append(hints,
+		toolutil.HintAction(actionDeploymentMRs, "list the merge requests this deployment shipped"),
+		toolutil.HintAction(actionEnvironmentGet, "see the environment it deployed to"))
+	// The deployable keeps what says which job ran the deployment (the audit
+	// declares the rest of the job as left to job.get), so the step names the
+	// job's ID to pass.
+	if d.Deployable != nil && d.Deployable.ID > 0 {
+		hints = append(hints, toolutil.HintAction(actionJobGet,
+			"read the job behind this deployment in full, passing job_id "+strconv.FormatInt(d.Deployable.ID, 10)+" and this project's project_id"))
+	}
+	return hints
 }
 
 // FormatListMarkdown renders a page of a project's deployments as a Markdown

@@ -322,73 +322,16 @@ func groupOutputs(groups []*gl.Group) []*GroupOutput {
 	return out
 }
 
-// ProtectedBranchOutput mirrors the identifying fields of gl.ProtectedBranch as
-// embedded in a project approval rule's protected_branches list.
-type ProtectedBranchOutput struct {
-	ID                        int64  `json:"id"`
-	Name                      string `json:"name"`
-	AllowForcePush            bool   `json:"allow_force_push"`
-	CodeOwnerApprovalRequired bool   `json:"code_owner_approval_required"`
-}
-
-// protectedBranchOutputs converts a slice of gl.ProtectedBranch, skipping nil
-// elements and returning nil for an empty or all-nil slice.
-func protectedBranchOutputs(branches []*gl.ProtectedBranch) []*ProtectedBranchOutput {
-	if len(branches) == 0 {
-		return nil
-	}
-	out := make([]*ProtectedBranchOutput, 0, len(branches))
-	for _, b := range branches {
-		if b == nil {
-			continue
-		}
-		out = append(out, &ProtectedBranchOutput{
-			ID: b.ID, Name: b.Name, AllowForcePush: b.AllowForcePush,
-			CodeOwnerApprovalRequired: b.CodeOwnerApprovalRequired,
-		})
-	}
-	return out
-}
-
-// ProjectApprovalRuleOutput mirrors gl.ProjectApprovalRule, the project-level
-// approval rule referenced as the source_rule of a merge-request approval rule.
-//
-// The documented examples in doc/api/merge_request_approvals.md always render
-// source_rule as null, so the doc provides no reference sub-field shape to trim
-// against. This SDK-modeled superset is retained additively (version drift →
-// keep) so instances that populate source_rule do not lose data. Its nested
-// user lists reuse the documented reference subset BasicUserOutput and its
-// groups reuse the documented reference subset GroupOutput.
-type ProjectApprovalRuleOutput struct {
-	ID                            int64                    `json:"id"`
-	Name                          string                   `json:"name"`
-	RuleType                      string                   `json:"rule_type,omitempty"`
-	ReportType                    string                   `json:"report_type,omitempty"`
-	EligibleApprovers             []*BasicUserOutput       `json:"eligible_approvers,omitempty"`
-	ApprovalsRequired             int64                    `json:"approvals_required"`
-	Users                         []*BasicUserOutput       `json:"users,omitempty"`
-	Groups                        []*GroupOutput           `json:"groups,omitempty"`
-	ContainsHiddenGroups          bool                     `json:"contains_hidden_groups"`
-	ProtectedBranches             []*ProtectedBranchOutput `json:"protected_branches,omitempty"`
-	AppliesToAllProtectedBranches bool                     `json:"applies_to_all_protected_branches"`
-}
-
-// projectApprovalRuleOutput converts a single gl.ProjectApprovalRule to its
-// output shape, returning nil when the SDK value is nil.
-func projectApprovalRuleOutput(r *gl.ProjectApprovalRule) *ProjectApprovalRuleOutput {
+// sourceRuleOutput converts the project rule a merge request rule was copied
+// from into the one key API::Entities::MergeRequestApprovalRule::SourceRule
+// renders (ee/lib/api/entities/merge_request_approval_rule.rb), returning nil
+// when the rule has none. gl.ProjectApprovalRule models the whole project
+// rule, whose other fields GitLab never sends under source_rule.
+func sourceRuleOutput(r *gl.ProjectApprovalRule) *SettingSourceRuleOutput {
 	if r == nil {
 		return nil
 	}
-	return &ProjectApprovalRuleOutput{
-		ID: r.ID, Name: r.Name, RuleType: r.RuleType, ReportType: r.ReportType,
-		EligibleApprovers:             basicUserOutputs(r.EligibleApprovers),
-		ApprovalsRequired:             r.ApprovalsRequired,
-		Users:                         basicUserOutputs(r.Users),
-		Groups:                        groupOutputs(r.Groups),
-		ContainsHiddenGroups:          r.ContainsHiddenGroups,
-		ProtectedBranches:             protectedBranchOutputs(r.ProtectedBranches),
-		AppliesToAllProtectedBranches: r.AppliesToAllProtectedBranches,
-	}
+	return &SettingSourceRuleOutput{ApprovalsRequired: r.ApprovalsRequired}
 }
 
 // mergeRequestApprovalRuleAPI is the raw-fetch superset of
@@ -403,7 +346,7 @@ func projectApprovalRuleOutput(r *gl.ProjectApprovalRule) *ProjectApprovalRuleOu
 // (false) with no error, and the omitempty tag on RuleOutput.Overridden keeps
 // it out of the rendered JSON. The nested objects reuse the SDK sub-object
 // types so the documented-reference-subset converters (basicUserOutputs,
-// groupOutputs, projectApprovalRuleOutput) apply uniformly.
+// groupOutputs, sourceRuleOutput) apply uniformly.
 type mergeRequestApprovalRuleAPI struct {
 	ID                   int64                   `json:"id"`
 	Name                 string                  `json:"name"`

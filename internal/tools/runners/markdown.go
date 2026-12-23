@@ -111,11 +111,20 @@ func FormatDetailsMarkdown(out DetailsOutput) string {
 	c.Time("Token Expires", out.TokenExpiresAt)
 	writeProjects(c, out.Projects)
 	writeGroups(c, out.Groups)
-	c.End(
+	hints := []string{
 		toolutil.HintAction(actionRunnerUpdate, "change this runner's settings, paused state included"),
 		toolutil.HintAction(actionRunnerJobs, "list the jobs it has run"),
 		toolutil.HintAction(actionRunnerListManagers, "see the machines running it"),
-	)
+	}
+	// The project rows keep what tells the projects apart (the audit declares
+	// the rest of each as left to project.get), so the step carries the ID of
+	// the first one as the example to pass.
+	if len(out.Projects) > 0 {
+		hints = append(hints, toolutil.HintAction(actionProjectGet,
+			"read one of the projects this runner serves in full, passing its ID as project_id (for example "+
+				strconv.FormatInt(out.Projects[0].ID, 10)+")"))
+	}
+	c.End(hints...)
 	return b.String()
 }
 

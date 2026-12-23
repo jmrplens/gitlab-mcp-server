@@ -1874,6 +1874,99 @@ func TestFormatRuleMarkdown_Full(t *testing.T) {
 	}
 }
 
+// TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet verifies the next step
+// a merge request approval rule's card and listing add for the approver
+// groups the rules embed, whose rows keep only what names the group: it names
+// group.get with the first group that carries an ID, across the rules of a
+// listing, and a group without an ID gives no such step.
+func TestApprovalRuleMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	const groupHint = "- Use action 'group.get' to read one of the approver groups in full, passing its ID as group_id (for example 77)\n"
+	t.Run("card", func(t *testing.T) {
+		r := RuleOutput{ID: 3, Name: "Basic", RuleType: "regular", Groups: []*GroupOutput{nil, {Name: "noid"}, {ID: 77, FullPath: "acme/leads"}}}
+		want := "## Approval Rule: Basic\n\n" +
+			"- **ID**: 3\n" +
+			"- **Type**: regular\n" +
+			"- **Approvals Required**: 0\n" +
+			"- **Overridden**: ❌\n" +
+			"- **Groups**: noid, acme/leads\n" + ruleHints + groupHint
+		if got := FormatRuleMarkdown(r); got != want {
+			t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+		}
+	})
+	t.Run("listing", func(t *testing.T) {
+		out := RulesOutput{Rules: []RuleOutput{
+			{ID: 1, Name: "A", RuleType: "regular"},
+			{ID: 2, Name: "B", RuleType: "regular", Groups: []*GroupOutput{{ID: 77}}},
+		}}
+		want := "## MR Approval Rules (2)\n\n" + rulesTableHead +
+			"| 1 | A | regular | 0 |  |\n" +
+			"| 2 | B | regular | 0 |  |\n" + rulesHints + groupHint
+		if got := FormatRulesMarkdown(out); got != want {
+			t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+		}
+	})
+}
+
+// TestApprovalStateAndSettingsMarkdown_ApproverGroups_NameGroupGet verifies
+// that the approval state and the approval settings of a merge request, whose
+// rules embed the same compact group rows the approval rules do, close with
+// the same next step: group.get with the first group that carries an ID, found
+// past a rule with no group, a null entry and a group without an ID, and no
+// such step when no group of any rule carries one.
+func TestApprovalStateAndSettingsMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	const (
+		groupHint     = "- Use action 'group.get' to read one of the approver groups in full, passing its ID as group_id (for example 77)\n"
+		settingsHints = "\n---\n💡 **Next steps:**\n" +
+			"- Use action 'merge_request.approval_rule_get' to read one of these rules in full\n" +
+			"- Use action 'merge_request.approve' to approve this merge request\n"
+	)
+	identified := []*GroupOutput{nil, {Name: "noid"}, {ID: 77, FullPath: "acme/leads"}, {ID: 78, FullPath: "acme/qa"}}
+	unidentified := []*GroupOutput{nil, {Name: "noid"}}
+	for _, tc := range []struct {
+		name   string
+		groups []*GroupOutput
+		hint   string
+	}{
+		{name: "a group with an ID", groups: identified, hint: groupHint},
+		{name: "no group with an ID", groups: unidentified, hint: ""},
+	} {
+		t.Run("state/"+tc.name, func(t *testing.T) {
+			got := FormatStateMarkdown(StateOutput{Rules: []StateRuleOutput{
+				{ID: 1, Name: "A", RuleType: "regular"},
+				{ID: 2, Name: "B", RuleType: "regular", Groups: tc.groups},
+			}})
+			want := "## MR Approval State\n\n" +
+				"- **Rules overwritten**: ❌\n" +
+				"- **Rules**: 2\n\n" +
+				"### Rules\n\n" +
+				"| ID | Name | Type | Required | Approved | Approved By |\n" +
+				"| --- | --- | --- | --- | --- | --- |\n" +
+				"| 1 | A | regular | 0 | ❌ |  |\n" +
+				"| 2 | B | regular | 0 | ❌ |  |\n" + stateHints + tc.hint
+			if got != want {
+				t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+			}
+		})
+		t.Run("settings/"+tc.name, func(t *testing.T) {
+			got := FormatMRSettingsMarkdown(MRSettingsOutput{Rules: []SettingRuleOutput{
+				{ID: 1, Name: "A", RuleType: "regular"},
+				{ID: 2, Name: "B", RuleType: "regular", Groups: tc.groups},
+			}})
+			want := "## MR Approval Settings\n\n" +
+				"- **Rules overwritten**: ❌\n" +
+				"- **Rules**: 2\n\n" +
+				"### Rules\n\n" +
+				"| ID | Name | Type | Required | Approved | Code Owner | Approved By | Commented By |\n" +
+				"| --- | --- | --- | --- | --- | --- | --- | --- |\n" +
+				"| 1 | A | regular | 0 | ❌ | ❌ |  |  |\n" +
+				"| 2 | B | regular | 0 | ❌ | ❌ |  |  |\n" + settingsHints + tc.hint
+			if got != want {
+				t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+			}
+		})
+	}
+}
+
 // TestFormatRuleMarkdown_Minimal verifies that a rule GitLab sent nothing
 // optional for shows no label with nothing after it.
 func TestFormatRuleMarkdown_Minimal(t *testing.T) {
@@ -2212,7 +2305,7 @@ func TestRawStateRuleToOutput_NilNested(t *testing.T) {
 
 // TestRawStateRuleToOutput_NestedSubsets verifies the state converter projects nested
 // objects through the documented-reference-subset converters (BasicUserOutput,
-// GroupOutput, ProjectApprovalRuleOutput).
+// GroupOutput, SettingSourceRuleOutput).
 func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 	out := rawStateRuleToOutput(&mergeRequestApprovalRuleAPI{
 		ID:                1,
@@ -2220,7 +2313,7 @@ func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 		EligibleApprovers: []*gl.BasicUser{{Name: "Eli"}},
 		Users:             []*gl.BasicUser{{Name: "Usr"}},
 		Groups:            []*gl.Group{{Name: "Grp"}},
-		SourceRule:        &gl.ProjectApprovalRule{ID: 9, Name: "src"},
+		SourceRule:        &gl.ProjectApprovalRule{ID: 9, Name: "src", ApprovalsRequired: 4},
 	})
 	if len(out.ApprovedBy) != 1 || out.ApprovedBy[0].Name != "Ann" {
 		t.Errorf("ApprovedBy = %+v", out.ApprovedBy)
@@ -2234,8 +2327,8 @@ func TestRawStateRuleToOutput_NestedSubsets(t *testing.T) {
 	if len(out.Groups) != 1 || out.Groups[0].Name != "Grp" {
 		t.Errorf("Groups = %+v", out.Groups)
 	}
-	if out.SourceRule == nil || out.SourceRule.ID != 9 || out.SourceRule.Name != "src" {
-		t.Errorf("SourceRule = %+v", out.SourceRule)
+	if out.SourceRule == nil || out.SourceRule.ApprovalsRequired != 4 {
+		t.Errorf("SourceRule = %+v, want the source rule's required approvals", out.SourceRule)
 	}
 }
 

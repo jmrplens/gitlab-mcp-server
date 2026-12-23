@@ -56,8 +56,8 @@ func assetLinkOption(l AssetLinkInput) *gl.ReleaseAssetLinkOptions {
 // subset and is intentionally omitted).
 
 // CommitOutput — the canonical commit shape for project releases lives in
-// toolutil.CommitOutput. The project-release endpoint does not expose web_url
-// on the embedded commit object, so the base type is used directly.
+// toolutil.CommitOutput, every key of the Entities::Commit the release entity
+// renders its commit with, so the base type is used directly.
 
 // releaseAuthorOutput wraps toolutil.NewAuthorOutputFromBasicUser for the
 // release author. Kept as a package-local helper so the call site reads

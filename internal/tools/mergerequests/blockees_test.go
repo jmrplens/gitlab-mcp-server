@@ -271,3 +271,57 @@ func TestDependencies_EmbeddedUsers_ArePublishedWhole(t *testing.T) {
 		}},
 	})
 }
+
+// TestDependencies_ForkCollaborationKeys_AreReadFromTheCapture pins that
+// allow_collaboration and allow_maintainer_to_push, which MergeRequestBasic
+// sends only for a merge request from a fork and client-go's
+// BlockingMergeRequest does not model, reach each end of a dependency that
+// carries them, and stay absent on an end that does not.
+func TestDependencies_ForkCollaborationKeys_AreReadFromTheCapture(t *testing.T) {
+	const dependency = `{"id":5,"project_id":42,` +
+		`"blocking_merge_request":{"id":700,"iid":7,"allow_collaboration":true,"allow_maintainer_to_push":true},` +
+		`"blocked_merge_request":{"id":900,"iid":9,"allow_collaboration":false,"allow_maintainer_to_push":false}}`
+	const sameProject = `{"id":6,"project_id":42,"blocking_merge_request":{"id":701,"iid":8},"blocked_merge_request":{"id":901,"iid":10}}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case dependencyPath:
+			testutil.RespondJSON(w, http.StatusOK, dependency)
+		case blockeesPath:
+			testutil.RespondJSON(w, http.StatusOK, "["+dependency+","+sameProject+"]")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	isBool := func(got *bool, want bool) bool { return got != nil && *got == want }
+	assertFork := func(t *testing.T, d DependencyOutput) {
+		t.Helper()
+		blocking, blocked := d.BlockingMergeRequest, d.BlockedMergeRequest
+		if !isBool(blocking.AllowCollaboration, true) || !isBool(blocking.AllowMaintainerToPush, true) {
+			t.Errorf("blocking = %+v, want both fork keys true", blocking)
+		}
+		if blocked == nil || !isBool(blocked.AllowCollaboration, false) || !isBool(blocked.AllowMaintainerToPush, false) {
+			t.Errorf("blocked = %+v, want both fork keys false", blocked)
+		}
+	}
+	t.Run("get", func(t *testing.T) {
+		out, err := GetDependency(t.Context(), client, GetDependencyInput{ProjectID: "42", MRIID: 7, BlockID: 5})
+		if err != nil {
+			t.Fatalf("GetDependency() error = %v", err)
+		}
+		assertFork(t, out)
+	})
+	t.Run("list", func(t *testing.T) {
+		out, err := ListBlockees(t.Context(), client, BlockeesInput{ProjectID: "42", MRIID: 7})
+		if err != nil {
+			t.Fatalf("ListBlockees() error = %v", err)
+		}
+		if len(out.Blockees) != 2 {
+			t.Fatalf("blockees = %d, want 2", len(out.Blockees))
+		}
+		assertFork(t, out.Blockees[0])
+		other := out.Blockees[1]
+		if other.BlockingMergeRequest.AllowCollaboration != nil || other.BlockedMergeRequest.AllowMaintainerToPush != nil {
+			t.Errorf("same-project dependency = %+v, want no fork keys", other)
+		}
+	})
+}

@@ -84,6 +84,64 @@ func TestSettingsFormatters_RenderWhatTheyWereGiven(t *testing.T) {
 	}
 }
 
+// TestApprovalSettingsMarkdown_ApproverGroups_NameGroupGet verifies the next
+// step the approval settings of a project and one of their rules add for the
+// approver groups the rules embed, the same compact rows an approval rule
+// embeds: group.get with the first group that carries an ID, found past a rule
+// with no group, a null entry and a group without an ID, and no such step when
+// no group of any rule carries one.
+func TestApprovalSettingsMarkdown_ApproverGroups_NameGroupGet(t *testing.T) {
+	const (
+		settingsHints = "\n---\n💡 **Next steps:**\n" +
+			"- Use action 'project.approval_setting_rule_create' to add a rule\n"
+		ruleHints = "\n---\n💡 **Next steps:**\n" +
+			"- Use action 'project.approval_setting_get' to read every rule of the project\n"
+	)
+	for _, tc := range []struct {
+		name   string
+		groups []*ApprovalGroupOutput
+		names  string
+		hint   string
+	}{
+		{
+			name:   "a group with an ID",
+			groups: []*ApprovalGroupOutput{nil, {Name: "unnamed"}, {ID: 31, Name: "sec"}, {ID: 32, Name: "qa"}},
+			names:  "unnamed, sec, qa",
+			hint:   strings.Replace(approverGroupHint, "%s", "31", 1),
+		},
+		{name: "no group with an ID", groups: []*ApprovalGroupOutput{nil, {Name: "unnamed"}}, names: "unnamed"},
+	} {
+		rule := ApprovalSettingRuleOutput{ID: 7, Name: "Security", RuleType: "regular", ApprovalsRequired: 2, Groups: tc.groups}
+		t.Run("settings/"+tc.name, func(t *testing.T) {
+			got := FormatApprovalSettingsMarkdown(ApprovalSettingsOutput{Rules: []ApprovalSettingRuleOutput{
+				{ID: 6, Name: "Any", RuleType: "any_approver", ApprovalsRequired: 1}, rule,
+			}})
+			want := "## Approval Settings\n\n" +
+				"- **Fallback approvals required**: 0\n\n" +
+				"### Rules\n\n" +
+				"| ID | Name | Type | Approvals | All Protected | Users | Groups |\n" +
+				"| --- | --- | --- | --- | --- | --- | --- |\n" +
+				"| 6 | Any | any_approver | 1 | ❌ |  |  |\n" +
+				"| 7 | Security | regular | 2 | ❌ |  | " + tc.names + " |\n" + settingsHints + tc.hint
+			if got != want {
+				t.Errorf("FormatApprovalSettingsMarkdown()\n got: %q\nwant: %q", got, want)
+			}
+		})
+		t.Run("rule/"+tc.name, func(t *testing.T) {
+			got := FormatApprovalSettingRuleMarkdown(rule)
+			want := "## Approval Rule: Security\n\n" +
+				"- **ID**: 7\n" +
+				"- **Approvals Required**: 2\n" +
+				"- **Rule Type**: regular\n" +
+				"- **Applies to all protected branches**: ❌\n" +
+				"- **Groups**: " + tc.names + "\n" + ruleHints + tc.hint
+			if got != want {
+				t.Errorf("FormatApprovalSettingRuleMarkdown()\n got: %q\nwant: %q", got, want)
+			}
+		})
+	}
+}
+
 // TestFormatMemberImportMarkdown_ListsMembersInOrder holds the reasons to
 // username order, so the same answer renders the same text.
 func TestFormatMemberImportMarkdown_ListsMembersInOrder(t *testing.T) {

@@ -124,14 +124,19 @@ func NewMilestoneIssueStatsOutput(s *gl.ReleaseMilestoneIssueStats) *MilestoneIs
 	return &MilestoneIssueStatsOutput{Total: s.Total, Closed: s.Closed}
 }
 
-// MilestoneOutput mirrors gl.ReleaseMilestone (the milestone object
-// surfaced on the release's milestones array). Timestamps are surfaced
-// as RFC 3339 strings via toolutil.FormatTimePtr / FormatISOTimePtr.
+// MilestoneOutput is a milestone on a release's milestones array, which
+// lib/api/entities/release.rb renders with MilestoneWithStats: the keys
+// gl.ReleaseMilestone models, and the group_id of a group milestone and the
+// expired flag, which it does not and [FillEmbeddedMilestones] reads off the
+// captured response. Timestamps are surfaced as RFC 3339 strings via
+// toolutil.FormatTimePtr / FormatISOTimePtr.
 type MilestoneOutput struct {
 	ID          int64                      `json:"id,omitempty"`
 	IID         int64                      `json:"iid,omitempty"`
 	ProjectID   int64                      `json:"project_id,omitempty"`
+	GroupID     int64                      `json:"group_id,omitempty"`
 	Title       string                     `json:"title"`
+	Expired     bool                       `json:"expired"`
 	Description string                     `json:"description,omitempty"`
 	State       string                     `json:"state,omitempty"`
 	WebURL      string                     `json:"web_url,omitempty"`
@@ -239,28 +244,27 @@ func NewAuthorOutputFromBasicUser(u gl.BasicUser) AuthorOutput {
 	}
 }
 
-// CommitOutput is the documented reference subset of the commit object
-// surfaced on a release (per doc/api/releases/_index.md). The documented
-// release commit JSON surfaces id, short_id, title, created_at, parent_ids,
-// message, author_name, author_email, authored_date, committer_name,
-// committer_email, committed_date. SDK-only commit fields (stats, status,
-// project_id, web_url) are not part of the documented project-release commit
-// subset and are intentionally omitted from this base type. The group-releases
-// endpoint adds web_url; consumers that need it embed this type and add the
-// extra field.
+// CommitOutput is the commit a release points at, which
+// lib/api/entities/release.rb renders with Entities::Commit: every key that
+// entity sends, as the branch's commit publishes them. gl.Commit's stats,
+// status, project_id and last_pipeline are not keys of that entity and are
+// left out.
 type CommitOutput struct {
-	ID             string   `json:"id"`
-	ShortID        string   `json:"short_id"`
-	Title          string   `json:"title"`
-	AuthorName     string   `json:"author_name"`
-	AuthorEmail    string   `json:"author_email"`
-	AuthoredDate   string   `json:"authored_date,omitempty"`
-	CommitterName  string   `json:"committer_name"`
-	CommitterEmail string   `json:"committer_email"`
-	CommittedDate  string   `json:"committed_date,omitempty"`
-	CreatedAt      string   `json:"created_at,omitempty"`
-	Message        string   `json:"message"`
-	ParentIDs      []string `json:"parent_ids,omitempty"`
+	ID               string              `json:"id"`
+	ShortID          string              `json:"short_id"`
+	Title            string              `json:"title"`
+	AuthorName       string              `json:"author_name"`
+	AuthorEmail      string              `json:"author_email"`
+	AuthoredDate     string              `json:"authored_date,omitempty"`
+	CommitterName    string              `json:"committer_name"`
+	CommitterEmail   string              `json:"committer_email"`
+	CommittedDate    string              `json:"committed_date,omitempty"`
+	CreatedAt        string              `json:"created_at,omitempty"`
+	Message          string              `json:"message"`
+	ParentIDs        []string            `json:"parent_ids,omitempty"`
+	WebURL           string              `json:"web_url,omitempty"`
+	Trailers         map[string]string   `json:"trailers,omitempty"`
+	ExtendedTrailers map[string][]string `json:"extended_trailers,omitempty"`
 }
 
 // NewCommitOutput converts a gl.Commit into the canonical-key commit object,
@@ -273,12 +277,15 @@ func NewCommitOutput(c gl.Commit) *CommitOutput {
 	return &CommitOutput{
 		ID: c.ID, ShortID: c.ShortID, Title: c.Title,
 		AuthorName: c.AuthorName, AuthorEmail: c.AuthorEmail,
-		AuthoredDate:   FormatTimePtr(c.AuthoredDate),
-		CommitterName:  c.CommitterName,
-		CommitterEmail: c.CommitterEmail,
-		CommittedDate:  FormatTimePtr(c.CommittedDate),
-		CreatedAt:      FormatTimePtr(c.CreatedAt),
-		Message:        c.Message,
-		ParentIDs:      c.ParentIDs,
+		AuthoredDate:     FormatTimePtr(c.AuthoredDate),
+		CommitterName:    c.CommitterName,
+		CommitterEmail:   c.CommitterEmail,
+		CommittedDate:    FormatTimePtr(c.CommittedDate),
+		CreatedAt:        FormatTimePtr(c.CreatedAt),
+		Message:          c.Message,
+		ParentIDs:        c.ParentIDs,
+		WebURL:           c.WebURL,
+		Trailers:         c.Trailers,
+		ExtendedTrailers: c.ExtendedTrailers,
 	}
 }

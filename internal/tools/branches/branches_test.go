@@ -1972,8 +1972,10 @@ func TestActionSpecs_BranchGetRouteNotFound(t *testing.T) {
 // ---------------------------------------------------------------------------.
 
 // TestBranchGet_FullCommitMirror verifies that a branch's embedded commit object
-// is surfaced in full (id, dates, stats, last_pipeline, trailers, status) on the
-// canonical commit key rather than a flattened commit_id scalar.
+// is surfaced in full (id, dates, trailers) on the canonical commit key rather
+// than a flattened commit_id scalar, and that the CommitDetail keys
+// Entities::Commit never renders (status, project_id, stats, last_pipeline)
+// are not published even when a body carries them.
 //
 // The fixture gives every field a value of its own, the two timestamps that
 // used to share one instant included, so that the converter's assignments can
@@ -2029,15 +2031,11 @@ func assertFullCommitMirror(t *testing.T, c *CommitOutput) {
 		"committed_date":  {c.CommittedDate, "2024-01-02T10:00:00Z"},
 		"created_at":      {c.CreatedAt, "2024-01-03T11:30:00Z"},
 		"web_url":         {c.WebURL, "https://gl/-/commit/abc123"},
-		"status":          {c.Status, "success"},
 	}
 	for field, v := range wantStr {
 		if v.got != v.want {
 			t.Errorf("commit %s = %q, want %q", field, v.got, v.want)
 		}
-	}
-	if c.ProjectID != 42 {
-		t.Errorf("commit project_id = %d, want 42", c.ProjectID)
 	}
 	if got, want := toolutil.FormatTime(c.CommittedDate), "2 Jan 2024 10:00 UTC"; got != want {
 		t.Errorf("the display helper reads the committed date as %q, want %q", got, want)
@@ -2051,23 +2049,28 @@ func assertFullCommitMirror(t *testing.T, c *CommitOutput) {
 	if len(c.ExtendedTrailers) != 1 || !slices.Equal(c.ExtendedTrailers["Reviewed-by"], []string{"Bob", "Carol"}) {
 		t.Errorf("commit extended_trailers = %v, want Reviewed-by from Bob and from Carol", c.ExtendedTrailers)
 	}
-	assertCommitStats(t, c.Stats)
-	assertCommitLastPipeline(t, c.LastPipeline)
+	assertNoCommitDetailKeys(t, c)
 }
 
-// assertCommitStats asserts the mirrored gl.CommitStats sub-object.
-func assertCommitStats(t *testing.T, s *CommitStatsOutput) {
+// assertNoCommitDetailKeys asserts that the commit a branch embeds publishes
+// none of the keys only Entities::CommitDetail renders, since
+// lib/api/entities/branch.rb exposes the commit with Entities::Commit.
+func assertNoCommitDetailKeys(t *testing.T, c *CommitOutput) {
 	t.Helper()
-	if s == nil || s.Total != 7 || s.Additions != 5 || s.Deletions != 2 {
-		t.Errorf("commit stats = %+v", s)
+	data, err := json.Marshal(c)
+	if err != nil {
+		t.Fatalf("marshal commit: %v", err)
 	}
-}
-
-// assertCommitLastPipeline asserts the mirrored gl.PipelineInfo sub-object.
-func assertCommitLastPipeline(t *testing.T, p *LastPipelineOutput) {
-	t.Helper()
-	if p == nil || p.ID != 9 || p.Status != "success" || p.CreatedAt == "" || p.UpdatedAt == "" {
-		t.Errorf("commit last_pipeline = %+v", p)
+	var keys map[string]json.RawMessage
+	if err = json.Unmarshal(data, &keys); err != nil {
+		t.Fatalf("unmarshal commit: %v", err)
+	}
+	for _, key := range []string{"status", "project_id", "stats", "last_pipeline"} {
+		t.Run(key, func(t *testing.T) {
+			if _, ok := keys[key]; ok {
+				t.Errorf("commit publishes %q, which no branch route sends", key)
+			}
+		})
 	}
 }
 
@@ -2271,9 +2274,6 @@ func TestProtectedList_Search_SendsNoOrdering(t *testing.T) {
 // TestShapeConverters_NilAndEmpty exercises nil/empty fast paths of the shape
 // converters that the request flows do not otherwise reach.
 func TestShapeConverters_NilAndEmpty(t *testing.T) {
-	if pipelineInfoToOutput(nil) != nil {
-		t.Error("pipelineInfoToOutput(nil) should be nil")
-	}
 	if commitToOutput(nil) != nil {
 		t.Error("commitToOutput(nil) should be nil")
 	}

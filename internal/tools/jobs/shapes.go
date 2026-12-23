@@ -21,20 +21,26 @@ import (
 // as local types rather than imported from sibling packages to preserve the
 // zero-import-cycle constraint (C-IMPORTS).
 
-// CommitObject mirrors the `commit` object embedded on a job, holding the
-// fields the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `commit`):
-// id, short_id, title, author_name, author_email, created_at, message.
+// CommitObject is the `commit` embedded on a job or a bridge, published whole:
+// lib/api/entities/ci/job_basic.rb renders it with ::API::Entities::Commit,
+// and the shape carries every key that entity sends, all of which gl.Commit
+// models.
 type CommitObject struct {
-	ID          string `json:"id"`
-	ShortID     string `json:"short_id"`
-	Title       string `json:"title"`
-	AuthorName  string `json:"author_name"`
-	AuthorEmail string `json:"author_email,omitempty"`
-	CreatedAt   string `json:"created_at,omitempty"`
-	Message     string `json:"message,omitempty"`
+	ID               string              `json:"id"`
+	ShortID          string              `json:"short_id"`
+	CreatedAt        string              `json:"created_at,omitempty"`
+	ParentIDs        []string            `json:"parent_ids,omitempty"`
+	Title            string              `json:"title"`
+	Message          string              `json:"message,omitempty"`
+	AuthorName       string              `json:"author_name"`
+	AuthorEmail      string              `json:"author_email,omitempty"`
+	AuthoredDate     string              `json:"authored_date,omitempty"`
+	CommitterName    string              `json:"committer_name,omitempty"`
+	CommitterEmail   string              `json:"committer_email,omitempty"`
+	CommittedDate    string              `json:"committed_date,omitempty"`
+	Trailers         map[string]string   `json:"trailers,omitempty"`
+	ExtendedTrailers map[string][]string `json:"extended_trailers,omitempty"`
+	WebURL           string              `json:"web_url,omitempty"`
 }
 
 // commitObject converts a gl.Commit to its output shape, returning nil when the
@@ -44,53 +50,74 @@ func commitObject(c *gl.Commit) *CommitObject {
 		return nil
 	}
 	return &CommitObject{
-		ID:          c.ID,
-		ShortID:     c.ShortID,
-		Title:       c.Title,
-		AuthorName:  c.AuthorName,
-		AuthorEmail: c.AuthorEmail,
-		CreatedAt:   toolutil.FormatTimePtr(c.CreatedAt),
-		Message:     c.Message,
+		ID:               c.ID,
+		ShortID:          c.ShortID,
+		CreatedAt:        toolutil.FormatTimePtr(c.CreatedAt),
+		ParentIDs:        c.ParentIDs,
+		Title:            c.Title,
+		Message:          c.Message,
+		AuthorName:       c.AuthorName,
+		AuthorEmail:      c.AuthorEmail,
+		AuthoredDate:     toolutil.FormatTimePtr(c.AuthoredDate),
+		CommitterName:    c.CommitterName,
+		CommitterEmail:   c.CommitterEmail,
+		CommittedDate:    toolutil.FormatTimePtr(c.CommittedDate),
+		Trailers:         c.Trailers,
+		ExtendedTrailers: c.ExtendedTrailers,
+		WebURL:           c.WebURL,
 	}
 }
 
-// PipelineObject mirrors gl.JobPipeline (the compact pipeline object embedded on
-// a job's `pipeline` key).
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `pipeline`):
-// id, project_id, ref, sha, status (full 1:1 with the documented shape).
+// PipelineObject is the `pipeline` embedded on a job, published whole:
+// lib/api/entities/ci/job_basic.rb renders it with
+// ::API::Entities::Ci::PipelineBasic. gl.JobPipeline decodes the id,
+// project_id, ref, sha and status, and the rest of the entity is read from
+// the captured answer (ADR-0021, toolutil.JobPipelineExtra).
 type PipelineObject struct {
 	ID        int64  `json:"id"`
+	IID       int64  `json:"iid,omitempty"`
 	ProjectID int64  `json:"project_id"`
-	Ref       string `json:"ref"`
 	SHA       string `json:"sha"`
+	Ref       string `json:"ref"`
 	Status    string `json:"status"`
+	Source    string `json:"source,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+	WebURL    string `json:"web_url,omitempty"`
 }
 
-// pipelineObject converts a gl.JobPipeline value to its output shape, returning
-// nil when the pipeline is empty (zero-valued).
-func pipelineObject(p gl.JobPipeline) *PipelineObject {
+// pipelineObject converts a gl.JobPipeline value, with the keys its captured
+// answer carried beside it, to its output shape, returning nil when the
+// pipeline is empty (zero-valued). A nil extra is a job whose answer carried
+// none of them.
+func pipelineObject(p gl.JobPipeline, extra *toolutil.JobPipelineExtra) *PipelineObject {
 	if p == (gl.JobPipeline{}) {
 		return nil
 	}
-	return &PipelineObject{
+	out := &PipelineObject{
 		ID: p.ID, ProjectID: p.ProjectID, Ref: p.Ref, SHA: p.Sha, Status: p.Status,
 	}
+	if extra != nil {
+		out.IID = extra.IID
+		out.Source = extra.Source
+		out.CreatedAt = toolutil.FormatTimePtr(extra.CreatedAt)
+		out.UpdatedAt = toolutil.FormatTimePtr(extra.UpdatedAt)
+		out.WebURL = extra.WebURL
+	}
+	return out
 }
 
-// PipelineInfoObject mirrors the compact pipeline object embedded on a bridge's
-// `pipeline` and `downstream_pipeline` keys, holding the fields the Jobs API
-// documents for those sub-objects.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#list-pipeline-trigger-jobs — `pipeline`
-// and `downstream_pipeline`): id, project_id, ref, sha, status, created_at,
-// updated_at, web_url. (`project_id` appears on the `pipeline` shape only.)
+// PipelineInfoObject is the compact pipeline embedded on a bridge's `pipeline`
+// and `downstream_pipeline` keys, which GitLab renders with
+// lib/api/entities/ci/pipeline_basic.rb: every key of it (id, iid,
+// project_id, sha, ref, status, source, created_at, updated_at, web_url).
+// pipeline.get returns the whole pipeline.
 type PipelineInfoObject struct {
 	ID        int64  `json:"id"`
+	IID       int64  `json:"iid,omitempty"`
 	ProjectID int64  `json:"project_id,omitempty"`
 	Status    string `json:"status"`
+	Source    string `json:"source,omitempty"`
 	Ref       string `json:"ref"`
 	SHA       string `json:"sha"`
 	WebURL    string `json:"web_url"`
@@ -105,7 +132,7 @@ func pipelineInfoObject(p *gl.PipelineInfo) *PipelineInfoObject {
 		return nil
 	}
 	return &PipelineInfoObject{
-		ID: p.ID, ProjectID: p.ProjectID, Status: p.Status,
+		ID: p.ID, IID: p.IID, ProjectID: p.ProjectID, Status: p.Status, Source: p.Source,
 		Ref: p.Ref, SHA: p.SHA, WebURL: p.WebURL,
 		UpdatedAt: toolutil.FormatTimePtr(p.UpdatedAt), CreatedAt: toolutil.FormatTimePtr(p.CreatedAt),
 	}
@@ -121,28 +148,27 @@ func pipelineInfoValueObject(p gl.PipelineInfo) *PipelineInfoObject {
 	return pipelineInfoObject(&p)
 }
 
-// RunnerObject mirrors the `runner` object embedded on a job, holding the full
-// field set the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `runner`):
-// id, description, ip_address, active, paused, is_shared, runner_type, name,
-// online, status. The ip_address, paused, runner_type, online, and status
-// fields are not exposed by gl.JobRunner, so the GET-single-job and list-jobs
-// handlers fetch them via a raw REST call into a superset struct (see
-// [runnerAPI]); the SDK-backed paths (Bridge, mutating actions) surface only the
-// fields gl.JobRunner carries.
+// RunnerObject is the `runner` embedded on a job, which GitLab renders with
+// lib/api/entities/ci/runner.rb: every key of it. created_by is sent only to
+// a caller who may read the runner's creator, so it is absent otherwise.
+// gl.JobRunner carries only id, description, active, is_shared and name, so
+// the GET-single-job and list-jobs handlers decode the rest from a raw REST
+// call into a superset struct (see [runnerAPI]); the SDK-backed paths
+// (Bridge, mutating actions) surface only the fields gl.JobRunner carries.
 type RunnerObject struct {
-	ID          int64  `json:"id"`
-	Description string `json:"description"`
-	IPAddress   string `json:"ip_address,omitempty"`
-	Active      bool   `json:"active"`
-	Paused      bool   `json:"paused"`
-	IsShared    bool   `json:"is_shared"`
-	RunnerType  string `json:"runner_type,omitempty"`
-	Name        string `json:"name"`
-	Online      bool   `json:"online"`
-	Status      string `json:"status,omitempty"`
+	ID                 int64                     `json:"id"`
+	Description        string                    `json:"description"`
+	IPAddress          string                    `json:"ip_address,omitempty"`
+	Active             bool                      `json:"active"`
+	Paused             bool                      `json:"paused"`
+	IsShared           bool                      `json:"is_shared"`
+	RunnerType         string                    `json:"runner_type,omitempty"`
+	Name               string                    `json:"name"`
+	Online             bool                      `json:"online"`
+	CreatedBy          *toolutil.BasicUserOutput `json:"created_by,omitempty"`
+	CreatedAt          string                    `json:"created_at,omitempty"`
+	Status             string                    `json:"status,omitempty"`
+	JobExecutionStatus string                    `json:"job_execution_status,omitempty"`
 }
 
 // runnerObject converts a gl.JobRunner value to its output shape, returning nil
@@ -158,25 +184,22 @@ func runnerObject(r gl.JobRunner) *RunnerObject {
 	}
 }
 
-// RunnerManagerObject mirrors the `runner_manager` object embedded on a job,
-// holding the field set the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `runner_manager`):
-// id, system_id, version, revision, platform, architecture, created_at,
-// contacted_at, ip_address, status. gl.Job does not carry this object, so it is
-// surfaced only on the raw-fetch (GET-single-job and list-jobs) paths.
+// RunnerManagerObject is the `runner_manager` embedded on a job, which GitLab
+// renders with lib/api/entities/ci/runner_manager.rb: every key of it.
+// gl.Job does not carry this object, so it is surfaced only on the raw-fetch
+// (GET-single-job and list-jobs) paths.
 type RunnerManagerObject struct {
-	ID           int64  `json:"id"`
-	SystemID     string `json:"system_id,omitempty"`
-	Version      string `json:"version,omitempty"`
-	Revision     string `json:"revision,omitempty"`
-	Platform     string `json:"platform,omitempty"`
-	Architecture string `json:"architecture,omitempty"`
-	CreatedAt    string `json:"created_at,omitempty"`
-	ContactedAt  string `json:"contacted_at,omitempty"`
-	IPAddress    string `json:"ip_address,omitempty"`
-	Status       string `json:"status,omitempty"`
+	ID                 int64  `json:"id"`
+	SystemID           string `json:"system_id,omitempty"`
+	Version            string `json:"version,omitempty"`
+	Revision           string `json:"revision,omitempty"`
+	Platform           string `json:"platform,omitempty"`
+	Architecture       string `json:"architecture,omitempty"`
+	CreatedAt          string `json:"created_at,omitempty"`
+	ContactedAt        string `json:"contacted_at,omitempty"`
+	IPAddress          string `json:"ip_address,omitempty"`
+	Status             string `json:"status,omitempty"`
+	JobExecutionStatus string `json:"job_execution_status,omitempty"`
 }
 
 // ArtifactObject mirrors gl.JobArtifact (one entry of a job's `artifacts`
@@ -225,7 +248,7 @@ func artifactsFileObject(f gl.JobArtifactsFile) *ArtifactsFileObject {
 // client-go's User decodes all of them but the three counts, which are read
 // from the captured response (ADR-0021) and are sent only to a caller who may
 // read the profile, so each is a pointer: absent is not zero (see
-// toolutil.UserExtra). avatar_path and custom_attributes, which the entity
+// toolutil.UserCounts). avatar_path and custom_attributes, which the entity
 // sends only under presenter options no job route passes, are not published.
 type UserObject struct {
 	ID              int64  `json:"id"`
@@ -258,7 +281,7 @@ type UserObject struct {
 // userObject converts a *gl.User to its output shape, with the counts extra
 // read off the captured answer, returning nil when the SDK value is nil. A
 // nil extra is a job whose answer carried no counts for its user.
-func userObject(u *gl.User, extra *toolutil.UserExtra) *UserObject {
+func userObject(u *gl.User, extra *toolutil.UserCounts) *UserObject {
 	if u == nil {
 		return nil
 	}
@@ -291,14 +314,22 @@ func userObject(u *gl.User, extra *toolutil.UserExtra) *UserObject {
 	return out
 }
 
-// ProjectObject mirrors the `project` object embedded on a job, holding the
-// field the Jobs API documents for that sub-object.
-//
-// Documented reference subset per doc/api/jobs.md
-// (https://docs.gitlab.com/api/jobs/#get-a-single-job — `project`):
-// ci_job_token_scope_enabled.
+// ProjectObject is the `project` embedded on a job. Every job route but one
+// renders the one-key block of lib/api/entities/ci/job_basic.rb, whether the
+// job token may reach outside the project; GET /runners/:id/jobs presents
+// lib/api/entities/ci/job_basic_with_project.rb, which renders the project
+// with ::API::Entities::ProjectIdentity instead. The shape carries the keys
+// of both, all of which gl.Project models, and the identity keys are absent
+// on the routes that send only the block.
 type ProjectObject struct {
-	CIJobTokenScopeEnabled bool `json:"ci_job_token_scope_enabled"`
+	ID                     int64  `json:"id,omitempty"`
+	Description            string `json:"description,omitempty"`
+	Name                   string `json:"name,omitempty"`
+	NameWithNamespace      string `json:"name_with_namespace,omitempty"`
+	Path                   string `json:"path,omitempty"`
+	PathWithNamespace      string `json:"path_with_namespace,omitempty"`
+	CreatedAt              string `json:"created_at,omitempty"`
+	CIJobTokenScopeEnabled bool   `json:"ci_job_token_scope_enabled"`
 }
 
 // bridgeProjectObject converts what the capture read under a bridge's project
@@ -318,6 +349,13 @@ func projectObject(p *gl.Project) *ProjectObject {
 		return nil
 	}
 	return &ProjectObject{
+		ID:                     p.ID,
+		Description:            p.Description,
+		Name:                   p.Name,
+		NameWithNamespace:      p.NameWithNamespace,
+		Path:                   p.Path,
+		PathWithNamespace:      p.PathWithNamespace,
+		CreatedAt:              toolutil.FormatTimePtr(p.CreatedAt),
 		CIJobTokenScopeEnabled: p.CIJobTokenScopeEnabled,
 	}
 }
@@ -357,42 +395,55 @@ type jobAPI struct {
 	Duration       *float64          `json:"duration"`
 	QueuedDuration *float64          `json:"queued_duration"`
 	Coverage       *float64          `json:"coverage"`
+	Pipeline       *jobPipelineAPI   `json:"pipeline"`
 }
 
 // jobUserAPI is the user of a raw-fetch job: gl.User for every key it
-// models, and the counts toolutil.UserExtra reads beside it.
+// models, and the counts toolutil.UserCounts reads beside it.
 type jobUserAPI struct {
 	gl.User
-	toolutil.UserExtra
+	toolutil.UserCounts
 }
 
-// runnerAPI mirrors the documented `runner` object including the fields
-// gl.JobRunner does not carry.
+// jobPipelineAPI is the pipeline of a raw-fetch job, which shadows gl.Job's
+// the way the user does: gl.JobPipeline for every key it models, and the rest
+// of the PipelineBasic toolutil.JobPipelineExtra reads beside it.
+type jobPipelineAPI struct {
+	gl.JobPipeline
+	toolutil.JobPipelineExtra
+}
+
+// runnerAPI mirrors the `runner` object including the fields gl.JobRunner
+// does not carry.
 type runnerAPI struct {
-	ID          int64  `json:"id"`
-	Description string `json:"description"`
-	IPAddress   string `json:"ip_address"`
-	Active      bool   `json:"active"`
-	Paused      bool   `json:"paused"`
-	IsShared    bool   `json:"is_shared"`
-	RunnerType  string `json:"runner_type"`
-	Name        string `json:"name"`
-	Online      bool   `json:"online"`
-	Status      string `json:"status"`
+	ID                 int64                     `json:"id"`
+	Description        string                    `json:"description"`
+	IPAddress          string                    `json:"ip_address"`
+	Active             bool                      `json:"active"`
+	Paused             bool                      `json:"paused"`
+	IsShared           bool                      `json:"is_shared"`
+	RunnerType         string                    `json:"runner_type"`
+	Name               string                    `json:"name"`
+	Online             bool                      `json:"online"`
+	CreatedBy          *toolutil.BasicUserOutput `json:"created_by"`
+	CreatedAt          string                    `json:"created_at"`
+	Status             string                    `json:"status"`
+	JobExecutionStatus string                    `json:"job_execution_status"`
 }
 
-// runnerManagerAPI mirrors the documented `runner_manager` object.
+// runnerManagerAPI mirrors the `runner_manager` object.
 type runnerManagerAPI struct {
-	ID           int64  `json:"id"`
-	SystemID     string `json:"system_id"`
-	Version      string `json:"version"`
-	Revision     string `json:"revision"`
-	Platform     string `json:"platform"`
-	Architecture string `json:"architecture"`
-	CreatedAt    string `json:"created_at"`
-	ContactedAt  string `json:"contacted_at"`
-	IPAddress    string `json:"ip_address"`
-	Status       string `json:"status"`
+	ID                 int64  `json:"id"`
+	SystemID           string `json:"system_id"`
+	Version            string `json:"version"`
+	Revision           string `json:"revision"`
+	Platform           string `json:"platform"`
+	Architecture       string `json:"architecture"`
+	CreatedAt          string `json:"created_at"`
+	ContactedAt        string `json:"contacted_at"`
+	IPAddress          string `json:"ip_address"`
+	Status             string `json:"status"`
+	JobExecutionStatus string `json:"job_execution_status"`
 }
 
 // runnerAPIObject converts a raw-fetch runner into the output shape, returning
@@ -402,16 +453,19 @@ func runnerAPIObject(r *runnerAPI) *RunnerObject {
 		return nil
 	}
 	return &RunnerObject{
-		ID:          r.ID,
-		Description: r.Description,
-		IPAddress:   r.IPAddress,
-		Active:      r.Active,
-		Paused:      r.Paused,
-		IsShared:    r.IsShared,
-		RunnerType:  r.RunnerType,
-		Name:        r.Name,
-		Online:      r.Online,
-		Status:      r.Status,
+		ID:                 r.ID,
+		Description:        r.Description,
+		IPAddress:          r.IPAddress,
+		Active:             r.Active,
+		Paused:             r.Paused,
+		IsShared:           r.IsShared,
+		RunnerType:         r.RunnerType,
+		Name:               r.Name,
+		Online:             r.Online,
+		CreatedBy:          r.CreatedBy,
+		CreatedAt:          r.CreatedAt,
+		Status:             r.Status,
+		JobExecutionStatus: r.JobExecutionStatus,
 	}
 }
 
@@ -422,30 +476,37 @@ func runnerManagerObject(r *runnerManagerAPI) *RunnerManagerObject {
 		return nil
 	}
 	return &RunnerManagerObject{
-		ID:           r.ID,
-		SystemID:     r.SystemID,
-		Version:      r.Version,
-		Revision:     r.Revision,
-		Platform:     r.Platform,
-		Architecture: r.Architecture,
-		CreatedAt:    r.CreatedAt,
-		ContactedAt:  r.ContactedAt,
-		IPAddress:    r.IPAddress,
-		Status:       r.Status,
+		ID:                 r.ID,
+		SystemID:           r.SystemID,
+		Version:            r.Version,
+		Revision:           r.Revision,
+		Platform:           r.Platform,
+		Architecture:       r.Architecture,
+		CreatedAt:          r.CreatedAt,
+		ContactedAt:        r.ContactedAt,
+		IPAddress:          r.IPAddress,
+		Status:             r.Status,
+		JobExecutionStatus: r.JobExecutionStatus,
 	}
 }
 
 // toOutputAPI maps a raw-fetch [jobAPI] into the package [Output]. It reuses
 // [ToOutput] for the SDK-modeled fields, then overlays the fields only the raw
 // response carries (archived, runner_manager, the runner extras, and the
-// user with its counts, which shadows gl.Job's in the decode).
+// user with its counts and the pipeline with its PipelineBasic keys, which
+// shadow gl.Job's in the decode).
 func toOutputAPI(j *jobAPI) Output {
-	out := ToOutput(&j.Job, toolutil.JobMeasures{Duration: j.Duration, QueuedDuration: j.QueuedDuration, Coverage: j.Coverage})
+	extra := toolutil.JobExtra{Duration: j.Duration, QueuedDuration: j.QueuedDuration, Coverage: j.Coverage}
+	if j.Pipeline != nil {
+		j.Job.Pipeline = j.Pipeline.JobPipeline
+		extra.Pipeline = &j.Pipeline.JobPipelineExtra
+	}
+	out := ToOutput(&j.Job, extra)
 	out.Archived = j.Archived
 	out.Runner = runnerAPIObject(j.Runner)
 	out.RunnerManager = runnerManagerObject(j.RunnerManager)
 	if j.User != nil {
-		out.User = userObject(&j.User.User, &j.User.UserExtra)
+		out.User = userObject(&j.User.User, &j.User.UserCounts)
 	}
 	return out
 }

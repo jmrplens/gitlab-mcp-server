@@ -89,9 +89,13 @@ func TestToSAMLUserOutput_AllFields(t *testing.T) {
 		WorkInformation: "Org", Followers: &followers, Following: &following,
 		IsFollowed: &followed,
 	}
+	// The SAML provider is read at the identity's own position in the answer,
+	// so the nil element ahead of it shifts nothing.
 	extra := toolutil.UserExtra{
 		Followers: &followers, Following: &following, IsFollowed: &followed,
+		Identities: []toolutil.IdentityExtra{{}, {SAMLProviderID: new(int64(5))}},
 	}
+	want.Identities[0].SAMLProviderID = new(int64(5))
 	if out := toSAMLUserOutput(u, extra); !reflect.DeepEqual(out, want) {
 		t.Errorf("toSAMLUserOutput mismatch:\n got %+v\nwant %+v", out, want)
 	}

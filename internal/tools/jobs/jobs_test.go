@@ -690,27 +690,7 @@ func TestJobHandlers_UserCounts_AreReadOffTheAnswer(t *testing.T) {
 				}
 				testutil.RespondJSON(w, http.StatusOK, fixture)
 			}))
-			ctx := context.Background()
-			for label, call := range map[string]func() (any, error){
-				"get": func() (any, error) { return Get(ctx, client, GetInput{ProjectID: "42", JobID: 100}) },
-				"list": func() (any, error) {
-					out, err := List(ctx, client, ListInput{ProjectID: "42", PipelineID: 10})
-					return firstJob(out), err
-				},
-				"list_project": func() (any, error) {
-					out, err := ListProject(ctx, client, ListProjectInput{ProjectID: "42"})
-					return firstJob(out), err
-				},
-				"cancel": func() (any, error) { return Cancel(ctx, client, CancelInput{ProjectID: "42", JobID: 100}) },
-				"retry":  func() (any, error) { return Retry(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
-				"erase":  func() (any, error) { return Erase(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
-				"keep":   func() (any, error) { return KeepArtifacts(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
-				"play":   func() (any, error) { return Play(ctx, client, PlayInput{ProjectID: "42", JobID: 100}) },
-				"wait": func() (any, error) {
-					out, err := Wait(ctx, nil, client, WaitInput{ProjectID: "42", JobID: 100, IntervalSeconds: 5, TimeoutSeconds: 30})
-					return out.Job, err
-				},
-			} {
+			for label, call := range jobHandlerCalls(context.Background(), client) {
 				t.Run(label, func(t *testing.T) {
 					out, err := call()
 					if err != nil {
@@ -718,6 +698,72 @@ func TestJobHandlers_UserCounts_AreReadOffTheAnswer(t *testing.T) {
 					}
 					assertUserCounts(t, label, fixture, out)
 				})
+			}
+		})
+	}
+}
+
+// jobHandlerCalls names every handler that presents a job and calls it for job
+// 100 of project 42. The get and the two lists decode the answer themselves;
+// the others go through client-go and read what it leaves out off the capture.
+func jobHandlerCalls(ctx context.Context, client *gitlabclient.Client) map[string]func() (Output, error) {
+	action := ActionInput{ProjectID: "42", JobID: 100}
+	return map[string]func() (Output, error){
+		"get": func() (Output, error) { return Get(ctx, client, GetInput{ProjectID: "42", JobID: 100}) },
+		"list": func() (Output, error) {
+			out, err := List(ctx, client, ListInput{ProjectID: "42", PipelineID: 10})
+			return firstJob(out), err
+		},
+		"list_project": func() (Output, error) {
+			out, err := ListProject(ctx, client, ListProjectInput{ProjectID: "42"})
+			return firstJob(out), err
+		},
+		"cancel": func() (Output, error) { return Cancel(ctx, client, CancelInput{ProjectID: "42", JobID: 100}) },
+		"retry":  func() (Output, error) { return Retry(ctx, client, action) },
+		"erase":  func() (Output, error) { return Erase(ctx, client, action) },
+		"keep":   func() (Output, error) { return KeepArtifacts(ctx, client, action) },
+		"play":   func() (Output, error) { return Play(ctx, client, PlayInput{ProjectID: "42", JobID: 100}) },
+		"wait": func() (Output, error) {
+			out, err := Wait(ctx, nil, client, WaitInput{ProjectID: "42", JobID: 100, IntervalSeconds: 5, TimeoutSeconds: 30})
+			return out.Job, err
+		},
+	}
+}
+
+// TestJobHandlers_Pipeline_IsPublishedWhole verifies that every handler
+// presenting a job publishes each key of the PipelineBasic GitLab renders the
+// job's pipeline with, from the answer to its request. The two decodes join
+// the pipeline differently and each can lose half of it: the raw one shadows
+// gl.Job's pipeline and has to restore the five keys gl.JobPipeline models
+// beside the five it does not, and the SDK one reads those last five off the
+// capture. Every value is distinct, and none equals the job's own key of the
+// same name.
+func TestJobHandlers_Pipeline_IsPublishedWhole(t *testing.T) {
+	const fixture = `{"id":100,"name":"deploy","status":"success","ref":"job-ref",
+		"created_at":"2026-03-01T10:00:00Z","web_url":"https://gitlab.example.com/g/p/-/jobs/100",
+		"pipeline":{"id":901,"iid":37,"project_id":4242,"sha":"0f1e2d3c","ref":"release/1.0","status":"running",
+			"source":"merge_request_event","created_at":"2026-02-27T07:00:00Z","updated_at":"2026-02-28T08:30:00Z",
+			"web_url":"https://gitlab.example.com/g/p/-/pipelines/901"}}`
+	want := PipelineObject{
+		ID: 901, IID: 37, ProjectID: 4242, SHA: "0f1e2d3c", Ref: "release/1.0", Status: "running",
+		Source: "merge_request_event", CreatedAt: "2026-02-27T07:00:00Z", UpdatedAt: "2026-02-28T08:30:00Z",
+		WebURL: "https://gitlab.example.com/g/p/-/pipelines/901",
+	}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/jobs") {
+			testutil.RespondJSON(w, http.StatusOK, "["+fixture+"]")
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, fixture)
+	}))
+	for label, call := range jobHandlerCalls(context.Background(), client) {
+		t.Run(label, func(t *testing.T) {
+			out, err := call()
+			if err != nil {
+				t.Fatalf("%s error: %v", label, err)
+			}
+			if out.Pipeline == nil || *out.Pipeline != want {
+				t.Errorf("%s: pipeline = %+v, want %+v", label, out.Pipeline, want)
 			}
 		})
 	}
@@ -822,7 +868,18 @@ const jobDistinctJSON = `{
 		"created_at":"2026-02-28T18:30:00Z",
 		"message":"Fix the build\n\nLonger body."
 	},
-	"pipeline":{"id":901,"project_id":4242,"ref":"release/1.0","sha":"0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c","status":"running"},
+	"pipeline":{
+		"id":901,
+		"iid":37,
+		"project_id":4242,
+		"ref":"release/1.0",
+		"sha":"0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+		"status":"running",
+		"source":"merge_request_event",
+		"created_at":"2026-02-27T07:00:00Z",
+		"updated_at":"2026-02-28T08:30:00Z",
+		"web_url":"https://gitlab.example.com/g/p/-/pipelines/901"
+	},
 	"project":{"ci_job_token_scope_enabled":true},
 	"runner":{
 		"id":32,
@@ -834,7 +891,10 @@ const jobDistinctJSON = `{
 		"runner_type":"instance_type",
 		"name":"gitlab-runner",
 		"online":false,
-		"status":"offline"
+		"created_by":{"id":9,"username":"admin","name":"Admin","state":"active","locked":false,"avatar_url":"https://gitlab.example.com/a.png","web_url":"https://gitlab.example.com/admin"},
+		"created_at":"2024-04-30T08:00:00Z",
+		"status":"offline",
+		"job_execution_status":"idle"
 	},
 	"runner_manager":{
 		"id":11,
@@ -846,7 +906,8 @@ const jobDistinctJSON = `{
 		"created_at":"2024-05-01T10:12:02.507Z",
 		"contacted_at":"2024-05-07T06:30:09.355Z",
 		"ip_address":"127.0.0.1",
-		"status":"online"
+		"status":"online",
+		"job_execution_status":"active"
 	},
 	"user":{
 		"id":5,
@@ -889,17 +950,27 @@ func jobDistinctOutput() Output {
 			AuthorName: "Ada Lovelace", AuthorEmail: "ada@example.com",
 			CreatedAt: "2026-02-28T18:30:00Z", Message: "Fix the build\n\nLonger body.",
 		},
-		Pipeline: &PipelineObject{ID: 901, ProjectID: 4242, Ref: "release/1.0", SHA: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c", Status: "running"},
-		Project:  &ProjectObject{CIJobTokenScopeEnabled: true},
+		Pipeline: &PipelineObject{
+			ID: 901, IID: 37, ProjectID: 4242, Ref: "release/1.0", SHA: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c",
+			Status: "running", Source: "merge_request_event",
+			CreatedAt: "2026-02-27T07:00:00Z", UpdatedAt: "2026-02-28T08:30:00Z",
+			WebURL: "https://gitlab.example.com/g/p/-/pipelines/901",
+		},
+		Project: &ProjectObject{CIJobTokenScopeEnabled: true},
 		Runner: &RunnerObject{
 			ID: 32, Description: "shared-runner", IPAddress: "10.0.0.7", Active: true,
 			RunnerType: "instance_type", Name: "gitlab-runner", Status: "offline",
+			CreatedBy: &toolutil.BasicUserOutput{
+				ID: 9, Username: "admin", Name: "Admin", State: "active",
+				AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/admin",
+			},
+			CreatedAt: "2024-04-30T08:00:00Z", JobExecutionStatus: "idle",
 		},
 		RunnerManager: &RunnerManagerObject{
 			ID: 11, SystemID: "s_89e5e9956577", Version: "16.11.1", Revision: "535ced5f",
 			Platform: "linux", Architecture: "amd64",
 			CreatedAt: "2024-05-01T10:12:02.507Z", ContactedAt: "2024-05-07T06:30:09.355Z",
-			IPAddress: "127.0.0.1", Status: "online",
+			IPAddress: "127.0.0.1", Status: "online", JobExecutionStatus: "active",
 		},
 		User: &UserObject{
 			ID: 5, Name: "Grace Hopper", Username: "grace", State: "active",
@@ -1400,7 +1471,7 @@ const bridgeDistinctJSON = `{
 		"created_at":"2026-03-02T09:00:00Z","message":"Add the child pipeline\n"
 	},
 	"pipeline":{
-		"id":902,"project_id":4242,"status":"pending","ref":"main",
+		"id":902,"iid":72,"project_id":4242,"status":"pending","source":"push","ref":"main",
 		"sha":"9876543210fedcba9876543210fedcba98765432",
 		"web_url":"https://gitlab.example.com/g/p/-/pipelines/902",
 		"updated_at":"2026-03-02T10:03:00Z","created_at":"2026-03-02T09:59:00Z"
@@ -1409,7 +1480,7 @@ const bridgeDistinctJSON = `{
 		"avatar_url":"https://gitlab.example.com/uploads/user/avatar/6/linus.png",
 		"web_url":"https://gitlab.example.com/linus"},
 	"downstream_pipeline":{
-		"id":903,"project_id":4343,"status":"created","ref":"child",
+		"id":903,"iid":73,"project_id":4343,"status":"created","source":"parent_pipeline","ref":"child",
 		"sha":"1357913579135791357913579135791357913579",
 		"web_url":"https://gitlab.example.com/g/child/-/pipelines/903",
 		"updated_at":"2026-03-02T10:04:00Z","created_at":"2026-03-02T10:01:30Z"
@@ -1460,7 +1531,7 @@ var wantDistinctBridge = BridgeOutput{
 		CreatedAt: "2026-03-02T09:00:00Z", Message: "Add the child pipeline\n",
 	},
 	Pipeline: &PipelineInfoObject{
-		ID: 902, ProjectID: 4242, Status: "pending", Ref: "main",
+		ID: 902, IID: 72, ProjectID: 4242, Status: "pending", Source: "push", Ref: "main",
 		SHA:       "9876543210fedcba9876543210fedcba98765432",
 		WebURL:    "https://gitlab.example.com/g/p/-/pipelines/902",
 		UpdatedAt: "2026-03-02T10:03:00Z", CreatedAt: "2026-03-02T09:59:00Z",
@@ -1471,7 +1542,7 @@ var wantDistinctBridge = BridgeOutput{
 		WebURL:    "https://gitlab.example.com/linus",
 	},
 	DownstreamPipeline: &PipelineInfoObject{
-		ID: 903, ProjectID: 4343, Status: "created", Ref: "child",
+		ID: 903, IID: 73, ProjectID: 4343, Status: "created", Source: "parent_pipeline", Ref: "child",
 		SHA:       "1357913579135791357913579135791357913579",
 		WebURL:    "https://gitlab.example.com/g/child/-/pipelines/903",
 		UpdatedAt: "2026-03-02T10:04:00Z", CreatedAt: "2026-03-02T10:01:30Z",

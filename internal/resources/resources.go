@@ -141,7 +141,7 @@ func capturedJobResource(j *gl.Job, captured *gitlabclient.ResponseCapture) (Job
 	if err != nil {
 		return JobResourceOutput{}, err
 	}
-	return jobResourceOutput(j, measures), nil
+	return jobResourceOutput(j, measures.JobMeasures), nil
 }
 
 // jobResourceOutput converts a job client-go decoded with the duration its
@@ -850,7 +850,7 @@ func marshalJobResources(jobs []*gl.Job, resp *gl.Response, captured *gitlabclie
 	}
 	out := make([]JobResourceOutput, len(jobs))
 	for i, j := range jobs {
-		out[i] = jobResourceOutput(j, measures[i])
+		out[i] = jobResourceOutput(j, measures[i].JobMeasures)
 	}
 	return marshalResourceList(out, pageOf(len(out), resp))
 }

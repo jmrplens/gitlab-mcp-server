@@ -55,8 +55,8 @@ func TestShapeConverters_NilInputs(t *testing.T) {
 	if approvalGroupsOutput(nil) != nil {
 		t.Error("approvalGroupsOutput(nil) != nil")
 	}
-	if protectedBranchRefsOutput(nil) != nil {
-		t.Error("protectedBranchRefsOutput(nil) != nil")
+	if protectedBranchRefsWithInheritance(nil, nil) != nil {
+		t.Error("protectedBranchRefsWithInheritance(nil, nil) != nil")
 	}
 	if approverUsersOutput(nil) != nil {
 		t.Error("approverUsersOutput(nil) != nil")
@@ -81,8 +81,8 @@ func TestShapeConverters_NilElements(t *testing.T) {
 	if got := approvalGroupsOutput([]*gl.Group{nil}); got != nil {
 		t.Errorf("approvalGroupsOutput all-nil = %v, want nil", got)
 	}
-	if got := protectedBranchRefsOutput([]*gl.ProtectedBranch{nil}); got != nil {
-		t.Errorf("protectedBranchRefsOutput all-nil = %v, want nil", got)
+	if got := protectedBranchRefsWithInheritance([]*gl.ProtectedBranch{nil}, nil); got != nil {
+		t.Errorf("protectedBranchRefsWithInheritance all-nil = %v, want nil", got)
 	}
 	if got := approverUsersOutput([]*gl.MergeRequestApproverUser{nil}); got != nil {
 		t.Errorf("approverUsersOutput all-nil = %v, want nil", got)
@@ -163,9 +163,30 @@ func TestShapeConverters_Collections(t *testing.T) {
 		approvalGroupsOutput([]*gl.Group{nil, {ID: 2, Name: "g", Path: "p", FullName: "fn", FullPath: "fp", Visibility: gl.PrivateVisibility, AvatarURL: "a", WebURL: "w"}}),
 		[]*ApprovalGroupOutput{{ID: 2, Name: "g", Path: "p", FullName: "fn", FullPath: "fp", Visibility: "private", AvatarURL: "a", WebURL: "w"}})
 
-	checkEqual(t, "protectedBranchRefsOutput",
-		protectedBranchRefsOutput([]*gl.ProtectedBranch{nil, {ID: 3, Name: "main"}}),
-		[]*ProtectedBranchRefOutput{{ID: 3, Name: "main"}})
+	// The flag at position 0 belongs to the null entry, so the branch at
+	// position 1 takes the one beside it.
+	inherited := true
+	checkEqual(t, "protectedBranchRefsWithInheritance",
+		protectedBranchRefsWithInheritance([]*gl.ProtectedBranch{nil, {
+			ID: 3, Name: "main",
+			PushAccessLevels: []*gl.BranchAccessDescription{
+				nil,
+				{ID: 11, AccessLevel: gl.MaintainerPermissions, AccessLevelDescription: "Maintainers", DeployKeyID: 5},
+			},
+			MergeAccessLevels:         []*gl.BranchAccessDescription{{ID: 12, AccessLevel: gl.DeveloperPermissions, AccessLevelDescription: "Developers", UserID: 6}},
+			UnprotectAccessLevels:     []*gl.BranchAccessDescription{{ID: 13, AccessLevel: gl.MaintainerPermissions, AccessLevelDescription: "Custom", GroupID: 7, MemberRoleID: 8}},
+			AllowForcePush:            true,
+			CodeOwnerApprovalRequired: true,
+		}}, []toolutil.ProtectedBranchInheritance{{}, {Inherited: &inherited}}),
+		[]*ProtectedBranchRefOutput{{
+			ID: 3, Name: "main",
+			PushAccessLevels:          []ProtectedBranchAccessRefOutput{{ID: 11, AccessLevel: 40, AccessLevelDescription: "Maintainers", DeployKeyID: 5}},
+			MergeAccessLevels:         []ProtectedBranchAccessRefOutput{{ID: 12, AccessLevel: 30, AccessLevelDescription: "Developers", UserID: 6}},
+			UnprotectAccessLevels:     []ProtectedBranchAccessRefOutput{{ID: 13, AccessLevel: 40, AccessLevelDescription: "Custom", GroupID: 7, MemberRoleID: 8}},
+			AllowForcePush:            true,
+			CodeOwnerApprovalRequired: true,
+			Inherited:                 &inherited,
+		}})
 
 	// The SDK value carries ApprovedAt and the output does not: the project
 	// approvers array is the merge request's struct reused, and only the merge

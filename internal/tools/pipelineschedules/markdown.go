@@ -68,7 +68,7 @@ func variableKeySummary(variables []VariableObject) string {
 
 // inputNameSummary names the pipeline inputs a schedule carries, without their
 // values, which are typed like the variables and shown on the same terms.
-func inputNameSummary(inputs []InputObject) string {
+func inputNameSummary(inputs []ScheduleInputOutput) string {
 	if len(inputs) == 0 {
 		return ""
 	}

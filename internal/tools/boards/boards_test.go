@@ -197,6 +197,45 @@ func TestGetBoard_Success(t *testing.T) {
 	}
 }
 
+// TestGetBoard_EmbeddedObjects_CarryEveryKeyGitLabSends verifies the board's
+// milestone and labels publish every key their entities send: client-go
+// models the milestone's expired and group_id and the label's text_color,
+// description_html and archived across its two label types, and what neither
+// type carries is read off the captured answer by the object's ID.
+func TestGetBoard_EmbeddedObjects_CarryEveryKeyGitLabSends(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc(pathBoard1, func(w http.ResponseWriter, r *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{
+			"id": 1, "name": "Development",
+			"milestone": {"id": 5, "iid": 2, "group_id": 7, "title": "v1.0", "expired": true},
+			"labels": [{"id": 30, "name": "bug", "color": "#f00", "text_color": "#fff", "description": "A *bug*", "description_html": "<p>A <em>bug</em></p>", "archived": true}],
+			"lists": [{"id": 100, "label": {"id": 20, "name": "To Do", "color": "#0f0", "description_html": "<p>todo</p>", "archived": true}, "position": 0}]
+		}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	out, err := GetBoard(context.Background(), client, GetBoardInput{ProjectID: toolutil.StringOrInt("10"), BoardID: 1})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if out.Milestone == nil || !out.Milestone.Expired || out.Milestone.GroupID != 7 || out.Milestone.ProjectID != 0 {
+		t.Errorf("milestone = %+v, want expired, group_id 7 and no project_id", out.Milestone)
+	}
+	want := toolutil.BoardLabelDetailsOutput{
+		ID: 30, Name: "bug", Color: "#f00", TextColor: "#fff", Description: "A *bug*",
+		DescriptionHTML: "<p>A <em>bug</em></p>", Archived: true,
+	}
+	if len(out.Labels) != 1 || *out.Labels[0] != want {
+		t.Errorf("labels = %+v, want [%+v]", out.Labels, want)
+	}
+	if len(out.Lists) != 1 || out.Lists[0].Label == nil {
+		t.Fatalf("lists = %+v, want one list with a label", out.Lists)
+	}
+	if got := out.Lists[0].Label; got.DescriptionHTML != "<p>todo</p>" || !got.Archived {
+		t.Errorf("list label = %+v, want the description_html and archived GitLab sent", got)
+	}
+}
+
 // TestGetBoard_Weight_IsWhatGitLabScopedItTo verifies a project board's
 // weight scope keeps its two meanings: a board with no weight scope (GitLab
 // sends null) publishes none and its card has no weight row, and a board
@@ -1707,7 +1746,11 @@ func TestActionSpecs_BoardGetRoute(t *testing.T) {
 const fullBoardJSON = `{
 	"id": 7,
 	"name": "Full",
-	"project": {"id": 10, "name": "project-name", "name_with_namespace": "Group / project-name", "path": "project-path", "path_with_namespace": "g/project-path", "http_url_to_repo": "https://gl/g/p.git", "ssh_url_to_repo": "git@gl:g/p.git", "web_url": "https://gl/g/p", "readme_url": "https://gl/g/p/-/blob/main/README.md", "avatar_url": "https://gl/uploads/project-avatar.png", "created_at": "2021-01-01T00:00:00Z", "last_activity_at": "2021-03-04T00:00:00Z", "default_branch": "main", "tag_list": ["tag-one"], "topics": ["topic-one"], "star_count": 11, "forks_count": 12},
+	"project": {"id": 10, "name": "project-name", "name_with_namespace": "Group / project-name", "path": "project-path", "path_with_namespace": "g/project-path", "http_url_to_repo": "https://gl/g/p.git", "ssh_url_to_repo": "git@gl:g/p.git", "web_url": "https://gl/g/p", "readme_url": "https://gl/g/p/-/blob/main/README.md", "avatar_url": "https://gl/uploads/project-avatar.png", "created_at": "2021-01-01T00:00:00Z", "last_activity_at": "2021-03-04T00:00:00Z", "default_branch": "main", "tag_list": ["tag-one"], "topics": ["topic-one"], "star_count": 11, "forks_count": 12,
+		"description": "the project", "license_url": "https://gl/g/p/-/blob/main/LICENSE", "visibility": "internal", "repository_storage": "default",
+		"license": {"key": "mit", "name": "MIT License", "nickname": "MIT", "html_url": "https://choosealicense.com/licenses/mit/", "source_url": "https://opensource.org/licenses/MIT"},
+		"namespace": {"id": 30, "name": "Group", "path": "g", "kind": "group", "full_path": "g", "web_url": "https://gl/groups/g"},
+		"custom_attributes": [{"key": "team", "value": "platform"}]},
 	"milestone": {"id": 5, "iid": 2, "project_id": 10, "title": "v1.0", "description": "first release", "state": "active", "web_url": "https://gl/g/p/-/milestones/2", "start_date": "2021-01-01", "due_date": "2021-02-01", "created_at": "2021-01-03T00:00:00Z", "updated_at": "2021-01-04T00:00:00Z"},
 	"assignee": {"id": 3, "username": "alice", "name": "Alice", "state": "active", "web_url": "https://gl/alice"},
 	"weight": 2,
@@ -1776,6 +1819,18 @@ func assertFullBoardProject(t *testing.T, p *ProjectOutput) {
 		StarCount:         11,
 		ForksCount:        12,
 		LastActivityAt:    "2021-03-04T00:00:00Z",
+		Description:       "the project",
+		LicenseURL:        "https://gl/g/p/-/blob/main/LICENSE",
+		License: &ProjectLicenseOutput{
+			Key: "mit", Name: "MIT License", Nickname: "MIT",
+			HTMLURL: "https://choosealicense.com/licenses/mit/", SourceURL: "https://opensource.org/licenses/MIT",
+		},
+		Visibility: "internal",
+		Namespace: &toolutil.NamespaceBasicOutput{
+			ID: 30, Name: "Group", Path: "g", Kind: "group", FullPath: "g", WebURL: "https://gl/groups/g",
+		},
+		CustomAttributes:  []toolutil.CustomAttributeOutput{{Key: "team", Value: "platform"}},
+		RepositoryStorage: "default",
 	}
 	if !reflect.DeepEqual(*p, want) {
 		t.Errorf("project = %+v, want %+v", *p, want)

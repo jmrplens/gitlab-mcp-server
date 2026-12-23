@@ -1026,12 +1026,12 @@ var witnessPairs = map[string]string{
 }
 
 // witnessReadIn is where, beside the tool packages, the witness expects the
-// walk to read a pairing of a shared struct: the measures of a job in the job
+// walk to read a pairing of a shared struct: the extra of a job in the job
 // resources, and the extra of a protected branch in the audit prompt's
 // scorecard (issue 1601). Each names the package prefix one of the struct's
 // sites carries.
 var witnessReadIn = map[string]string{
-	"toolutil.JobMeasures":          "resources.",
+	"toolutil.JobExtra":             "resources.",
 	"toolutil.ProtectedBranchExtra": "prompts.",
 }
 
@@ -1056,8 +1056,6 @@ var witnessDeclared = map[string]string{
 	"invites.invitationResponse.expires_at":                                   "kept-for-value 1",
 	"dorametrics.capturedMetric.value":                                        "kept-for-null 1",
 	"mergetrains.trainMeasures.duration":                                      "kept-for-null 1",
-	"mergetrains.trainMeasures.pipeline.duration":                             "kept-for-null 1",
-	"mergetrains.trainMeasures.pipeline.queued_duration":                      "kept-for-null 1",
 	"resourceevents.capturedWeight.weight":                                    "kept-for-null 1",
 	"toolutil.BoardExtra.weight":                                              "kept-for-null 1",
 	"toolutil.GroupBoardExtra.weight":                                         "kept-for-null 1",
@@ -1070,9 +1068,9 @@ var witnessDeclared = map[string]string{
 	"toolutil.BridgeExtra.coverage":                                           "kept-for-null 1",
 	"toolutil.BridgeExtra.duration":                                           "kept-for-null 1",
 	"toolutil.BridgeExtra.queued_duration":                                    "kept-for-null 1",
-	"toolutil.JobMeasures.coverage":                                           "kept-for-null 1",
-	"toolutil.JobMeasures.duration":                                           "kept-for-null 1",
-	"toolutil.JobMeasures.queued_duration":                                    "kept-for-null 1",
+	"toolutil.JobExtra.coverage":                                              "kept-for-null 1",
+	"toolutil.JobExtra.duration":                                              "kept-for-null 1",
+	"toolutil.JobExtra.queued_duration":                                       "kept-for-null 1",
 	"toolutil.MergeRequestExtra.head_pipeline.duration":                       "kept-for-null 1",
 	"toolutil.MergeRequestExtra.head_pipeline.queued_duration":                "kept-for-null 1",
 	"toolutil.NamespaceExtra.additional_purchased_storage_size":               "kept-for-null 1",

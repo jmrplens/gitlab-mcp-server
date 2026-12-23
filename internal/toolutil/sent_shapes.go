@@ -310,26 +310,48 @@ type PipelineExtra struct {
 //
 // User is what the job's user carries that client-go's User does not model:
 // lib/api/entities/ci/job.rb and ci/bridge.rb render the user with
-// API::Entities::User, which sends the three counts [UserExtra] holds to a
+// API::Entities::User, which sends the three counts [UserCounts] holds to a
 // caller who may read the profile. It is nil for a job GitLab rendered with
 // no user.
 type JobMeasures struct {
-	Duration       *float64   `json:"duration"`
-	QueuedDuration *float64   `json:"queued_duration"`
-	Coverage       *float64   `json:"coverage"`
-	User           *UserExtra `json:"user"`
+	Duration       *float64    `json:"duration"`
+	QueuedDuration *float64    `json:"queued_duration"`
+	Coverage       *float64    `json:"coverage"`
+	User           *UserCounts `json:"user"`
 }
 
-// CapturedJob reads a job's measures off the captured answer to a request
-// that returned one job.
-func CapturedJob(capture *gitlabclient.ResponseCapture) (JobMeasures, error) {
-	return capturedOne[JobMeasures](capture)
+// JobExtra is what a job sends that client-go's Job does not carry: its
+// measures, and the keys of its pipeline gl.JobPipeline leaves out.
+// lib/api/entities/ci/job_basic.rb renders the pipeline with
+// ::API::Entities::Ci::PipelineBasic, and gl.JobPipeline decodes its id,
+// project_id, ref, sha and status alone. A bridge reads [BridgeExtra]
+// instead, since client-go decodes a bridge's pipeline whole.
+type JobExtra struct {
+	JobMeasures
+	Pipeline *JobPipelineExtra `json:"pipeline"`
+}
+
+// JobPipelineExtra is the rest of the PipelineBasic a job's pipeline is
+// rendered with, which gl.JobPipeline does not model. It reads none of the
+// keys gl.JobPipeline does model, so nothing is read twice.
+type JobPipelineExtra struct {
+	IID       int64      `json:"iid"`
+	Source    string     `json:"source"`
+	CreatedAt *time.Time `json:"created_at"`
+	UpdatedAt *time.Time `json:"updated_at"`
+	WebURL    string     `json:"web_url"`
+}
+
+// CapturedJob reads what a job sends beside client-go's decode off the
+// captured answer to a request that returned one job.
+func CapturedJob(capture *gitlabclient.ResponseCapture) (JobExtra, error) {
+	return capturedOne[JobExtra](capture)
 }
 
 // CapturedJobs reads the same off a list answer, one per job in order, the
 // count held to what the SDK decoded.
-func CapturedJobs(capture *gitlabclient.ResponseCapture, decoded int) ([]JobMeasures, error) {
-	return capturedList[JobMeasures](capture, decoded, "jobs")
+func CapturedJobs(capture *gitlabclient.ResponseCapture, decoded int) ([]JobExtra, error) {
+	return capturedList[JobExtra](capture, decoded, "jobs")
 }
 
 // CapturedPipeline reads, off the captured answer to a request for one
@@ -678,6 +700,49 @@ func CapturedResourceMilestoneEvents(capture *gitlabclient.ResponseCapture, deco
 	return capturedList[ResourceMilestoneEventExtra](capture, decoded, "resource milestone events")
 }
 
+// EventExtra is what lib/api/entities/event.rb sends on an event that
+// client-go's ContributionEvent and ProjectEvent do not carry: the ref_count
+// of a push's payload (lib/api/entities/push_event_payload.rb), and the keys
+// of a note event's note (Entities::Note) client-go's Note does not model.
+type EventExtra struct {
+	PushData *EventPushDataExtra `json:"push_data"`
+	Note     *EventNoteExtra     `json:"note"`
+}
+
+// EventNoteExtra is what a note event's note sends that client-go's Note does
+// not model: the import origin, the quick action changes and the
+// suggestions. It reads none of the keys client-go does model, so nothing is
+// read twice.
+type EventNoteExtra struct {
+	Imported        bool               `json:"imported"`
+	ImportedFrom    string             `json:"imported_from"`
+	CommandsChanges map[string]any     `json:"commands_changes"`
+	Suggestions     []SuggestionOutput `json:"suggestions"`
+}
+
+// EventPushDataExtra is the key of a push payload client-go's push data
+// structs leave out. RefCount is the number of refs a push of several of them
+// at once touched, and GitLab sends it null for a push of one ref, which the
+// pointer keeps apart from a count.
+type EventPushDataExtra struct {
+	RefCount *int64 `json:"ref_count"`
+}
+
+// PushRefCount is the ref_count the event's push payload carried, nil when it
+// carried none or sent it null.
+func (e EventExtra) PushRefCount() *int64 {
+	if e.PushData == nil {
+		return nil
+	}
+	return e.PushData.RefCount
+}
+
+// CapturedEvents reads them off a list of events, one extra per event in
+// order, the count held to what the SDK decoded.
+func CapturedEvents(capture *gitlabclient.ResponseCapture, decoded int) ([]EventExtra, error) {
+	return capturedList[EventExtra](capture, decoded, "events")
+}
+
 // NamespaceBasicOutput mirrors lib/api/entities/namespace_basic.rb, the group
 // object GitLab renders on a todo raised in a group rather than a project,
 // which client-go decodes into a ProjectNamespace.
@@ -690,6 +755,25 @@ type NamespaceBasicOutput struct {
 	ParentID  int64  `json:"parent_id,omitempty"`
 	AvatarURL string `json:"avatar_url,omitempty"`
 	WebURL    string `json:"web_url,omitempty"`
+}
+
+// NamespaceBasicFrom converts the group a to-do raised in a group carries,
+// the NamespaceBasic entity client-go decodes into a [gl.ProjectNamespace],
+// and returns nil for a to-do raised in a project, which carries none.
+func NamespaceBasicFrom(g *gl.ProjectNamespace) *NamespaceBasicOutput {
+	if g == nil {
+		return nil
+	}
+	return &NamespaceBasicOutput{
+		ID:        g.ID,
+		Name:      g.Name,
+		Path:      g.Path,
+		Kind:      g.Kind,
+		FullPath:  g.FullPath,
+		ParentID:  g.ParentID,
+		AvatarURL: g.AvatarURL,
+		WebURL:    g.WebURL,
+	}
 }
 
 // TodoExtra is what GitLab's todo entity sends that client-go's Todo does not
@@ -1218,11 +1302,40 @@ func CapturedMergeRequests(capture *gitlabclient.ResponseCapture, decoded int) (
 // nothing. The seven profile keys that entity exposes under no condition
 // (commit_email, discord, github, local_time, preferred_language, pronouns and
 // work_information) are fields of User since client-go v3.47.0, and the
-// handlers read them from it.
+// handlers read them from it. UserPublic also sends the user's identities,
+// each with the SAML provider client-go's UserIdentity does not model.
 type UserExtra struct {
+	UserCounts
+	Identities []IdentityExtra `json:"identities"`
+}
+
+// UserCounts is the part of [UserExtra] that lib/api/entities/user.rb itself
+// sends: the three counts, gated as described there. It is all a user embedded
+// with API::Entities::User carries beyond client-go's User, which is how a job
+// or a bridge renders its user, since that entity sends no identities.
+type UserCounts struct {
 	Followers  *int64 `json:"followers"`
 	Following  *int64 `json:"following"`
 	IsFollowed *bool  `json:"is_followed"`
+}
+
+// IdentityExtra is the key of one of a user's identities that client-go's
+// UserIdentity does not model: the SAML provider ee/lib/ee/api/entities/identity.rb
+// adds on an EE instance, which a group_saml identity names and any other
+// sends null.
+type IdentityExtra struct {
+	SAMLProviderID *int64 `json:"saml_provider_id"`
+}
+
+// IdentitySAMLProviderID is the SAML provider of the user's identity at index
+// i of the identities GitLab sent, nil when there is no such identity or it
+// names none. The index is the one of the decoded slice, before a converter
+// skips an element client-go decoded as nil.
+func (e UserExtra) IdentitySAMLProviderID(i int) *int64 {
+	if i < 0 || i >= len(e.Identities) {
+		return nil
+	}
+	return e.Identities[i].SAMLProviderID
 }
 
 // CapturedUser reads, off the captured answer to a request for one user, the
@@ -1657,6 +1770,18 @@ func CapturedGroupHooks(capture *gitlabclient.ResponseCapture, decoded int) ([]G
 // "not a coverage rule" rather than a threshold of zero.
 type ProjectApprovalRuleExtra struct {
 	CoverageMinimumThreshold *int64 `json:"coverage_minimum_threshold"`
+	// ProtectedBranches carries the one key of each protected branch the rule
+	// names that gl.ProtectedBranch does not model, in the order GitLab sent
+	// the branches, which is the order client-go decodes them in.
+	ProtectedBranches []ProtectedBranchInheritance `json:"protected_branches"`
+}
+
+// ProtectedBranchInheritance is the key of lib/api/entities/protected_branch.rb
+// gl.ProtectedBranch does not model, inherited, which says whether a group
+// rather than the project protects the branch. A branch GitLab sent no
+// inherited key for, or a null entry, keeps it nil.
+type ProtectedBranchInheritance struct {
+	Inherited *bool `json:"inherited"`
 }
 
 // CapturedProjectApprovalRule reads that key off the answer to a request for

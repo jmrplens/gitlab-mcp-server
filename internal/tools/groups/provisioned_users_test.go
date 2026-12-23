@@ -143,7 +143,7 @@ func TestListProvisionedUsers_NotFound(t *testing.T) {
 // TestProvisionedUserToOutput_NilSliceElements verifies nil-element skipping in
 // the nested identity slices and nil created_by handling.
 func TestProvisionedUserToOutput_NilSliceElements(t *testing.T) {
-	if got := provisionedUserIdentities(nil); got != nil {
+	if got := provisionedUserIdentities(nil, toolutil.UserExtra{}); got != nil {
 		t.Fatalf("identities(nil) = %#v, want nil", got)
 	}
 	if got := provisionedUserSCIMIdentities(nil); got != nil {
@@ -337,7 +337,7 @@ func TestListProvisionedUsers_PublishesEachFieldGitLabSent(t *testing.T) {
 		`"theme_id":2,"last_activity_on":"2026-03-04","color_scheme_id":3,"avatar_url":"https://gl.example.com/uploads/7.png",`+
 		`"projects_limit":50,"current_sign_in_at":"2026-04-05T06:07:08Z",`+
 		`"last_sign_in_at":"2026-04-04T06:07:08Z","confirmed_at":"2026-02-04T04:05:06Z",`+
-		`"note":"a note","identities":[{"provider":"group_saml","extern_uid":"uid-7"}],`+
+		`"note":"a note","identities":[{"provider":"group_saml","extern_uid":"uid-7","saml_provider_id":5}],`+
 		`"scim_identities":[{"extern_uid":"scim-7","group_id":42,"active":true}],`+
 		`"shared_runners_minutes_limit":1500,"extra_shared_runners_minutes_limit":250,`+
 		`"custom_attributes":[{"key":"dept","value":"eng"}],"namespace_id":9,`+
@@ -356,7 +356,7 @@ func TestListProvisionedUsers_PublishesEachFieldGitLabSent(t *testing.T) {
 		CurrentSignInAt: "2026-04-05T06:07:08Z",
 		LastSignInAt:    "2026-04-04T06:07:08Z", ConfirmedAt: "2026-02-04T04:05:06Z",
 		Note:                      "a note",
-		Identities:                []ProvisionedUserIdentity{{Provider: "group_saml", ExternUID: "uid-7"}},
+		Identities:                []ProvisionedUserIdentity{{Provider: "group_saml", ExternUID: "uid-7", SAMLProviderID: new(int64(5))}},
 		SCIMIdentities:            []ProvisionedUserSCIMIdentity{{ExternUID: "scim-7", GroupID: 42, Active: true}},
 		SharedRunnersMinutesLimit: 1500, ExtraSharedRunnersMinutesLimit: 250,
 		CustomAttributes: []ProvisionedUserCustomAttribute{{Key: "dept", Value: "eng"}},

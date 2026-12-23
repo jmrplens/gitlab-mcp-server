@@ -54,6 +54,9 @@ const (
 	// actionJobGet belongs to another group, and is named here because a
 	// runner's job list cross-links to it.
 	actionJobGet = "job.get"
+	// actionProjectGet belongs to another group too: it returns whole a
+	// project the runner's details embed as a compact row.
+	actionProjectGet = "project.get"
 
 	actionRunnerList              = "runner.list"
 	actionRunnerListAll           = "runner.list_all"

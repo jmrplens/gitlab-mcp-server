@@ -114,11 +114,17 @@ type Output struct {
 	PagesPrimaryDomain    string             `json:"pages_primary_domain"`
 }
 
-// CertificateOutput represents a Pages domain certificate.
+// CertificateOutput represents a Pages domain certificate, the four keys
+// lib/api/entities/pages_domain_certificate.rb renders. Its expiry time is not
+// one of them, so gl.PagesDomainCertificate's Expiration is left out rather
+// than published empty. GitLab sends an expiry only as the
+// certificate_expiration object of lib/api/entities/pages_domain_basic.rb,
+// the instance-wide listing, which sends no certificate; the project routes
+// render lib/api/entities/pages_domain.rb, which sends the certificate and no
+// expiry.
 type CertificateOutput struct {
 	Subject         string `json:"subject"`
 	Expired         bool   `json:"expired"`
-	Expiration      string `json:"expiration,omitempty"`
 	Certificate     string `json:"certificate,omitempty"`
 	CertificateText string `json:"certificate_text,omitempty"`
 }
@@ -491,7 +497,6 @@ func toDomainOutput(d *gl.PagesDomain, extra toolutil.PagesDomainExtra) DomainOu
 		},
 	}
 	out.EnabledUntil = toolutil.RFC3339Ptr(d.EnabledUntil)
-	out.Certificate.Expiration = toolutil.RFC3339Ptr(d.Certificate.Expiration)
 	return out
 }
 

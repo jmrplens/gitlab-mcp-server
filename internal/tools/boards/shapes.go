@@ -17,37 +17,56 @@ import (
 // This file covers the issue-board sub-objects surfaced on the canonical json
 // keys: project, milestone, assignee, label, iteration, and label details.
 
-// ProjectOutput is a documented reference subset per doc/api/boards.md.
-// The boards API embeds a project reference on the board's `project` key that
-// contains only the fields the documented response examples list (identity,
-// repo URLs, and the extended fields shown in the update example) — not the
-// full gl.Project payload.
+// ProjectOutput is the project a board embeds, published whole:
+// lib/api/entities/board.rb renders it with
+// ::API::Entities::BasicProjectDetails, and the shape carries every key that
+// entity sends, all of which gl.Project models. The license is sent only when
+// the request asked for it, custom_attributes only with
+// with_custom_attributes and repository_storage only to an administrator, so
+// each is absent otherwise.
 type ProjectOutput struct {
-	ID                int64    `json:"id"`
-	Name              string   `json:"name,omitempty"`
-	NameWithNamespace string   `json:"name_with_namespace,omitempty"`
-	Path              string   `json:"path,omitempty"`
-	PathWithNamespace string   `json:"path_with_namespace,omitempty"`
-	HTTPURLToRepo     string   `json:"http_url_to_repo,omitempty"`
-	WebURL            string   `json:"web_url,omitempty"`
-	CreatedAt         string   `json:"created_at,omitempty"`
-	DefaultBranch     string   `json:"default_branch,omitempty"`
-	TagList           []string `json:"tag_list,omitempty"`
-	Topics            []string `json:"topics,omitempty"`
-	SSHURLToRepo      string   `json:"ssh_url_to_repo,omitempty"`
-	ReadmeURL         string   `json:"readme_url,omitempty"`
-	AvatarURL         string   `json:"avatar_url,omitempty"`
-	StarCount         int64    `json:"star_count,omitempty"`
-	ForksCount        int64    `json:"forks_count,omitempty"`
-	LastActivityAt    string   `json:"last_activity_at,omitempty"`
+	ID                int64                            `json:"id"`
+	Description       string                           `json:"description,omitempty"`
+	Name              string                           `json:"name,omitempty"`
+	NameWithNamespace string                           `json:"name_with_namespace,omitempty"`
+	Path              string                           `json:"path,omitempty"`
+	PathWithNamespace string                           `json:"path_with_namespace,omitempty"`
+	HTTPURLToRepo     string                           `json:"http_url_to_repo,omitempty"`
+	WebURL            string                           `json:"web_url,omitempty"`
+	CreatedAt         string                           `json:"created_at,omitempty"`
+	DefaultBranch     string                           `json:"default_branch,omitempty"`
+	TagList           []string                         `json:"tag_list,omitempty"`
+	Topics            []string                         `json:"topics,omitempty"`
+	SSHURLToRepo      string                           `json:"ssh_url_to_repo,omitempty"`
+	ReadmeURL         string                           `json:"readme_url,omitempty"`
+	AvatarURL         string                           `json:"avatar_url,omitempty"`
+	StarCount         int64                            `json:"star_count,omitempty"`
+	ForksCount        int64                            `json:"forks_count,omitempty"`
+	LastActivityAt    string                           `json:"last_activity_at,omitempty"`
+	LicenseURL        string                           `json:"license_url,omitempty"`
+	License           *ProjectLicenseOutput            `json:"license,omitempty"`
+	Visibility        string                           `json:"visibility,omitempty"`
+	Namespace         *toolutil.NamespaceBasicOutput   `json:"namespace,omitempty"`
+	CustomAttributes  []toolutil.CustomAttributeOutput `json:"custom_attributes,omitempty"`
+	RepositoryStorage string                           `json:"repository_storage,omitempty"`
+}
+
+// ProjectLicenseOutput is the license of a board's project, which
+// BasicProjectDetails renders with ::API::Entities::LicenseBasic.
+type ProjectLicenseOutput struct {
+	Key       string `json:"key"`
+	Name      string `json:"name"`
+	Nickname  string `json:"nickname,omitempty"`
+	HTMLURL   string `json:"html_url,omitempty"`
+	SourceURL string `json:"source_url,omitempty"`
 }
 
 func projectOutput(p *gl.Project) *ProjectOutput {
 	if p == nil {
 		return nil
 	}
-	return &ProjectOutput{
-		ID: p.ID, Name: p.Name, NameWithNamespace: p.NameWithNamespace,
+	out := &ProjectOutput{
+		ID: p.ID, Description: p.Description, Name: p.Name, NameWithNamespace: p.NameWithNamespace,
 		Path: p.Path, PathWithNamespace: p.PathWithNamespace,
 		HTTPURLToRepo: p.HTTPURLToRepo, WebURL: p.WebURL,
 		CreatedAt: toolutil.FormatTimePtr(p.CreatedAt), DefaultBranch: p.DefaultBranch,
@@ -55,20 +74,31 @@ func projectOutput(p *gl.Project) *ProjectOutput {
 		TagList: p.TagList, Topics: p.Topics, SSHURLToRepo: p.SSHURLToRepo,
 		ReadmeURL: p.ReadmeURL, AvatarURL: p.AvatarURL,
 		StarCount: p.StarCount, ForksCount: p.ForksCount,
-		LastActivityAt: toolutil.FormatTimePtr(p.LastActivityAt),
+		LastActivityAt:    toolutil.FormatTimePtr(p.LastActivityAt),
+		LicenseURL:        p.LicenseURL,
+		Visibility:        string(p.Visibility),
+		Namespace:         toolutil.NamespaceBasicFrom(p.Namespace),
+		CustomAttributes:  toolutil.NewCustomAttributeOutputs(p.CustomAttributes),
+		RepositoryStorage: p.RepositoryStorage,
 	}
+	if l := p.License; l != nil {
+		out.License = &ProjectLicenseOutput{Key: l.Key, Name: l.Name, Nickname: l.Nickname, HTMLURL: l.HTMLURL, SourceURL: l.SourceURL}
+	}
+	return out
 }
 
-// MilestoneOutput is a documented reference subset per doc/api/boards.md.
-// The board/list `milestone` object surfaces only the fields the documented
-// update-board response lists (id, iid, project_id, title, description, state,
-// timestamps, dates, web_url); gl.Milestone's group_id and expired are not part
-// of the documented board milestone shape.
+// MilestoneOutput is a board's or a list's `milestone`, which GitLab renders
+// with ::API::Entities::Milestone: every key of it. The entity sends the
+// project_id of a project milestone and the group_id of a group one, and a
+// project board can be scoped to either, so the one the milestone does not
+// carry is omitted.
 type MilestoneOutput struct {
 	ID          int64  `json:"id"`
 	IID         int64  `json:"iid"`
-	ProjectID   int64  `json:"project_id"`
+	ProjectID   int64  `json:"project_id,omitempty"`
+	GroupID     int64  `json:"group_id,omitempty"`
 	Title       string `json:"title"`
+	Expired     bool   `json:"expired"`
 	Description string `json:"description"`
 	State       string `json:"state"`
 	WebURL      string `json:"web_url"`
@@ -83,8 +113,9 @@ func milestoneOutput(m *gl.Milestone) *MilestoneOutput {
 		return nil
 	}
 	return &MilestoneOutput{
-		ID: m.ID, IID: m.IID, ProjectID: m.ProjectID,
-		Title: m.Title, Description: m.Description, State: m.State, WebURL: m.WebURL,
+		ID: m.ID, IID: m.IID, ProjectID: m.ProjectID, GroupID: m.GroupID,
+		Title: m.Title, Expired: m.Expired != nil && *m.Expired,
+		Description: m.Description, State: m.State, WebURL: m.WebURL,
 		StartDate: toolutil.FormatISOTimePtr(m.StartDate), DueDate: toolutil.FormatISOTimePtr(m.DueDate),
 		CreatedAt: toolutil.FormatTimePtr(m.CreatedAt), UpdatedAt: toolutil.FormatTimePtr(m.UpdatedAt),
 	}
@@ -103,14 +134,12 @@ type BasicUserOutput = toolutil.BoardUserOutput
 // compact gl.BoardListAssignee struct. Canonical shape shared via toolutil.
 type BoardListAssigneeOutput = toolutil.BoardListAssigneeOutput
 
-// LabelOutput is a documented reference subset per doc/api/boards.md.
-// Every documented board-list response shows the list's `label` object with
-// only name, color, and description. Canonical shape shared via toolutil.
+// LabelOutput is a board list's `label`, every key of the LabelBasic entity it
+// is rendered with. Canonical shape shared via toolutil.
 type LabelOutput = toolutil.BoardLabelOutput
 
-// LabelDetailsOutput is a documented reference subset per doc/api/boards.md.
-// The board's `labels[]` entries in the documented update-board response show
-// only id, name, color, and description. Canonical shape shared via toolutil.
+// LabelDetailsOutput is a board's `labels[]` entry, every key of the
+// LabelBasic entity it is rendered with. Canonical shape shared via toolutil.
 type LabelDetailsOutput = toolutil.BoardLabelDetailsOutput
 
 // IterationOutput is a documented reference subset per doc/api/boards.md.

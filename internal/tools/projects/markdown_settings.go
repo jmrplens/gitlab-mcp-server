@@ -24,11 +24,13 @@ func FormatApprovalSettingsMarkdown(out ApprovalSettingsOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Approval Settings")
 	c.Int("Fallback approvals required", out.FallbackApprovalsRequired)
+	var groups []*ApprovalGroupOutput
 	if len(out.Rules) == 0 {
 		c.Note("The project has no approval rule.")
 	} else {
 		t := c.Table("Rules", "ID", "Name", "Type", "Approvals", "All Protected", "Users", "Groups")
 		for _, r := range out.Rules {
+			groups = append(groups, r.Groups...)
 			t.Row(
 				strconv.FormatInt(r.ID, 10),
 				toolutil.EscapeMdTableCell(r.Name),
@@ -40,7 +42,9 @@ func FormatApprovalSettingsMarkdown(out ApprovalSettingsOutput) string {
 			)
 		}
 	}
-	c.End(toolutil.HintAction("project.approval_setting_rule_create", "add a rule"))
+	c.End(append([]string{
+		toolutil.HintAction("project.approval_setting_rule_create", "add a rule"),
+	}, approverGroupHints(groups)...)...)
 	return b.String()
 }
 
@@ -58,7 +62,9 @@ func FormatApprovalSettingRuleMarkdown(out ApprovalSettingRuleOutput) string {
 	c.Field("Approvers", strings.Join(userNames(out.Approvers), ", "))
 	c.Field("Scanners", strings.Join(out.Scanners, ", "))
 	c.Field("Severity levels", strings.Join(out.SeverityLevels, ", "))
-	c.End(toolutil.HintAction(actionApprovalSettingGet, "read every rule of the project"))
+	c.End(append([]string{
+		toolutil.HintAction(actionApprovalSettingGet, "read every rule of the project"),
+	}, approverGroupHints(out.Groups)...)...)
 	return b.String()
 }
 

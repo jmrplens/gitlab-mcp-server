@@ -85,7 +85,9 @@ func TestCILintProject_Success(t *testing.T) {
 				"errors":[],
 				"warnings":["warning1"],
 				"merged_yaml":"stages:\n  - build",
-				"includes":[{"type":"local","location":".gitlab-ci.yml","context_project":"my/project"}]
+				"includes":[{"type":"local","location":".gitlab-ci.yml","blob":"https://gl/my/project/-/blob/abc/.gitlab-ci.yml",
+					"raw":"https://gl/my/project/-/raw/abc/.gitlab-ci.yml","extra":{"rules":"exists"},
+					"context_project":"my/project","context_sha":"abc"}]
 			}`)
 			return
 		}
@@ -108,7 +110,12 @@ func TestCILintProject_Success(t *testing.T) {
 		t.Errorf("merged_yaml = %q, unexpected", out.MergedYaml)
 	}
 	if len(out.Includes) != 1 || out.Includes[0].Type != "local" {
-		t.Errorf("includes = %v, want 1 local include", out.Includes)
+		t.Fatalf("includes = %v, want 1 local include", out.Includes)
+	}
+	inc := out.Includes[0]
+	if inc.Blob != "https://gl/my/project/-/blob/abc/.gitlab-ci.yml" || inc.Raw != "https://gl/my/project/-/raw/abc/.gitlab-ci.yml" ||
+		inc.ContextSHA != "abc" || inc.Extra["rules"] != "exists" {
+		t.Errorf("include = %#v, want blob, raw, extra and context_sha carried over", inc)
 	}
 }
 

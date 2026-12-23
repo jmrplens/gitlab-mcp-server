@@ -108,5 +108,6 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	listed := ListOutput{Releases: out, Pagination: toolutil.PaginationFromResponse(resp)}
 	toolutil.FillEmbeddedUsers(captured, &listed)
+	toolutil.FillEmbeddedMilestones(captured, &listed)
 	return listed, nil
 }

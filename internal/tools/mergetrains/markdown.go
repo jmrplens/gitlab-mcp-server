@@ -51,7 +51,7 @@ func mergeRequestCell(mr MergeRequestOutput) string {
 // with the status glyph and the status word GitLab sent. The status is what a
 // reader of a merge train wants first — a car sits in the train until its
 // pipeline finishes — and the card used to print the bare ID.
-func pipelineCell(p *toolutil.PipelineOutput) string {
+func pipelineCell(p *toolutil.PipelineInfoOutput) string {
 	if p == nil || p.ID <= 0 {
 		return ""
 	}

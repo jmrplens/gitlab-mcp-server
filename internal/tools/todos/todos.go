@@ -88,7 +88,7 @@ func toOutput(t *gl.Todo, extra todoExtra) Output {
 		Body:       t.Body,
 		State:      t.State,
 		UpdatedAt:  toolutil.FormatTimePtr(t.UpdatedAt),
-		Group:      namespaceBasicOut(t.Group),
+		Group:      toolutil.NamespaceBasicFrom(t.Group),
 	}
 	if t.CreatedAt != nil {
 		out.CreatedAt = t.CreatedAt.Format("2006-01-02T15:04:05Z07:00")
@@ -126,25 +126,6 @@ func capturedTodos(capture *gitlabclient.ResponseCapture, decoded int) ([]todoEx
 		return nil, fmt.Errorf("the captured answer holds %d to-dos and the SDK decoded %d", len(extras), decoded)
 	}
 	return extras, nil
-}
-
-// namespaceBasicOut converts the group a to-do raised in a group carries, the
-// NamespaceBasic entity client-go decodes into a [gl.ProjectNamespace], and
-// returns nil for a to-do raised in a project, which carries none.
-func namespaceBasicOut(g *gl.ProjectNamespace) *toolutil.NamespaceBasicOutput {
-	if g == nil {
-		return nil
-	}
-	return &toolutil.NamespaceBasicOutput{
-		ID:        g.ID,
-		Name:      g.Name,
-		Path:      g.Path,
-		Kind:      g.Kind,
-		FullPath:  g.FullPath,
-		ParentID:  g.ParentID,
-		AvatarURL: g.AvatarURL,
-		WebURL:    g.WebURL,
-	}
 }
 
 // List retrieves to-do items for the authenticated user with optional filters.

@@ -329,7 +329,12 @@ func GetEntity(ctx context.Context, client *gitlabclient.Client, input GetEntity
 	return toEntitySummary(e), nil
 }
 
-// EntityFailure describes a single failed import record for a migration entity.
+// EntityFailure describes a single failed import record for a migration
+// entity: the six keys lib/api/entities/bulk_imports/entity_failure.rb
+// renders, on the failures route and under an entity's failures alike.
+// gl.BulkImportEntityFailure also models step, created_at, pipeline_class and
+// pipeline_step, which no route sends, so they are left out rather than
+// published empty.
 type EntityFailure struct {
 	Relation           string `json:"relation"`
 	ExceptionMessage   string `json:"exception_message"`
@@ -337,10 +342,6 @@ type EntityFailure struct {
 	CorrelationIDValue string `json:"correlation_id_value"`
 	SourceURL          string `json:"source_url"`
 	SourceTitle        string `json:"source_title"`
-	Step               string `json:"step"`
-	CreatedAt          string `json:"created_at"`
-	PipelineClass      string `json:"pipeline_class"`
-	PipelineStep       string `json:"pipeline_step"`
 }
 
 // ListEntityFailuresInput defines parameters for listing failures of a migration entity.
@@ -389,10 +390,6 @@ func toEntityFailure(f *gl.BulkImportEntityFailure) EntityFailure {
 		CorrelationIDValue: f.CorrelationIDValue,
 		SourceURL:          f.SourceURL,
 		SourceTitle:        f.SourceTitle,
-		Step:               f.Step,
-		CreatedAt:          f.CreatedAt.Format(time.RFC3339),
-		PipelineClass:      f.PipelineClass,
-		PipelineStep:       f.PipelineStep,
 	}
 }
 

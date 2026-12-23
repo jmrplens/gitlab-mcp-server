@@ -51,15 +51,17 @@ func projectUserOutput(u *gitlab.ProjectUser) *UserOutput {
 	}
 }
 
-// EnvironmentOutput is the documented reference subset of the deployment's
-// environment object (sourced from gl.Environment). The API documents only
-// id, name, and external_url on the deployment environment; the SDK's
-// remaining scalars and back-references are intentionally not surfaced.
-// Documented reference subset per doc/api/deployments.md.
+// EnvironmentOutput is the deployment's environment, which GitLab renders
+// with lib/api/entities/environment_basic.rb: every key of it (id, name,
+// slug, external_url, created_at, updated_at). gl.Environment carries more,
+// which the entity does not send and which environment.get returns.
 type EnvironmentOutput struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
+	Slug        string `json:"slug,omitempty"`
 	ExternalURL string `json:"external_url,omitempty"`
+	CreatedAt   string `json:"created_at,omitempty"`
+	UpdatedAt   string `json:"updated_at,omitempty"`
 }
 
 func environmentOutput(e *gitlab.Environment) *EnvironmentOutput {
@@ -69,7 +71,10 @@ func environmentOutput(e *gitlab.Environment) *EnvironmentOutput {
 	return &EnvironmentOutput{
 		ID:          e.ID,
 		Name:        e.Name,
+		Slug:        e.Slug,
 		ExternalURL: e.ExternalURL,
+		CreatedAt:   toolutil.FormatTimePtr(e.CreatedAt),
+		UpdatedAt:   toolutil.FormatTimePtr(e.UpdatedAt),
 	}
 }
 

@@ -48,7 +48,11 @@ type UserOutput struct {
 	WebURL      string `json:"web_url,omitempty"`
 }
 
-// ContributionEventPushDataOutput mirrors gitlab.ContributionEventPushData.
+// ContributionEventPushDataOutput mirrors gitlab.ContributionEventPushData,
+// with the ref_count lib/api/entities/push_event_payload.rb sends that it
+// leaves out, read from the captured response (ADR-0021). GitLab sends the
+// count for a push of several refs at once and null for a push of one, which
+// is omitted.
 type ContributionEventPushDataOutput struct {
 	CommitCount int64  `json:"commit_count"`
 	Action      string `json:"action,omitempty"`
@@ -57,6 +61,7 @@ type ContributionEventPushDataOutput struct {
 	CommitTo    string `json:"commit_to,omitempty"`
 	Ref         string `json:"ref,omitempty"`
 	CommitTitle string `json:"commit_title,omitempty"`
+	RefCount    *int64 `json:"ref_count,omitempty"`
 }
 
 // NoteAuthorOutput mirrors gitlab.NoteAuthor / gitlab.NoteResolvedBy.
@@ -97,19 +102,18 @@ type NotePositionOutput struct {
 	LineRange    *LineRangeOutput `json:"line_range,omitempty"`
 }
 
-// NoteOutput mirrors gitlab.Note as embedded on a ContributionEvent.
+// NoteOutput is the note embedded on a ContributionEvent, which
+// lib/api/entities/event.rb renders with ::API::Entities::Note. That entity
+// sends no attachment, title, file_name or expires_at, so gl.Note's fields for
+// them are left out rather than published empty.
 type NoteOutput struct {
 	ID           int64               `json:"id"`
 	Type         string              `json:"type,omitempty"`
 	Body         string              `json:"body,omitempty"`
-	Attachment   string              `json:"attachment,omitempty"`
-	Title        string              `json:"title,omitempty"`
-	FileName     string              `json:"file_name,omitempty"`
 	Author       *NoteAuthorOutput   `json:"author,omitempty"`
 	System       bool                `json:"system"`
 	CreatedAt    string              `json:"created_at,omitempty"`
 	UpdatedAt    string              `json:"updated_at,omitempty"`
-	ExpiresAt    string              `json:"expires_at,omitempty"`
 	CommitID     string              `json:"commit_id,omitempty"`
 	Position     *NotePositionOutput `json:"position,omitempty"`
 	NoteableID   int64               `json:"noteable_id,omitempty"`
@@ -122,6 +126,13 @@ type NoteOutput struct {
 	ResolvedBy   *NoteAuthorOutput   `json:"resolved_by,omitempty"`
 	Internal     bool                `json:"internal"`
 	Confidential bool                `json:"confidential"`
+	// Imported, ImportedFrom, CommandsChanges and Suggestions are keys of
+	// Entities::Note client-go's Note does not model, read from the captured
+	// answer ([FillContributionCapturedKeys]).
+	Imported        bool                        `json:"imported"`
+	ImportedFrom    string                      `json:"imported_from,omitempty"`
+	CommandsChanges map[string]any              `json:"commands_changes,omitempty"`
+	Suggestions     []toolutil.SuggestionOutput `json:"suggestions,omitempty"`
 }
 
 // ContributionEventOutput mirrors gitlab.ContributionEvent.
@@ -208,6 +219,9 @@ func ListCurrentUserContributionEvents(ctx context.Context, client *gitlabclient
 	for _, e := range events {
 		out.Events = append(out.Events, ToContributionEventOutput(e))
 	}
+	if err = FillContributionCapturedKeys(captured, out.Events); err != nil {
+		return ListContributionEventsOutput{}, toolutil.WrapErr("user_contribution_event_list", err)
+	}
 	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
 	EnrichContributionEventURLs(ctx, client, out.Events)
@@ -284,9 +298,6 @@ func toNoteOutput(n *gl.Note) *NoteOutput {
 		ID:           n.ID,
 		Type:         string(n.Type),
 		Body:         n.Body,
-		Attachment:   n.Attachment,
-		Title:        n.Title,
-		FileName:     n.FileName,
 		Author:       noteAuthorOutput(n.Author.ID, n.Author.Username, n.Author.Email, n.Author.Name, n.Author.State, n.Author.AvatarURL, n.Author.WebURL),
 		System:       n.System,
 		CommitID:     n.CommitID,
@@ -306,9 +317,6 @@ func toNoteOutput(n *gl.Note) *NoteOutput {
 	}
 	if n.UpdatedAt != nil {
 		out.UpdatedAt = n.UpdatedAt.Format(time.RFC3339)
-	}
-	if n.ExpiresAt != nil {
-		out.ExpiresAt = n.ExpiresAt.Format(time.RFC3339)
 	}
 	if n.ResolvedAt != nil {
 		out.ResolvedAt = n.ResolvedAt.Format(time.RFC3339)
@@ -377,21 +385,114 @@ type ListProjectEventsInput struct {
 
 // Output types.
 
-// ProjectEventNoteOutput mirrors gitlab.ProjectEventNote.
+// ProjectEventNoteOutput is the note embedded on a project event, rendered
+// with ::API::Entities::Note like a contribution event's, and published whole
+// as [NoteOutput] is; gl.ProjectEventNote's attachment is not a key that
+// entity sends, so it is left out. The keys from Type down to Suggestions are
+// keys gl.ProjectEventNote does not model, read from the captured answer
+// ([projectEventNoteExtra]).
 type ProjectEventNoteOutput struct {
-	ID           int64             `json:"id"`
-	Body         string            `json:"body,omitempty"`
-	Attachment   string            `json:"attachment,omitempty"`
-	Author       *NoteAuthorOutput `json:"author,omitempty"`
-	CreatedAt    string            `json:"created_at,omitempty"`
-	System       bool              `json:"system"`
-	NoteableID   int64             `json:"noteable_id,omitempty"`
-	NoteableType string            `json:"noteable_type,omitempty"`
-	Internal     bool              `json:"internal"`
-	NoteableIID  int64             `json:"noteable_iid,omitempty"`
+	ID              int64                       `json:"id"`
+	Type            string                      `json:"type,omitempty"`
+	Body            string                      `json:"body,omitempty"`
+	Author          *NoteAuthorOutput           `json:"author,omitempty"`
+	CreatedAt       string                      `json:"created_at,omitempty"`
+	UpdatedAt       string                      `json:"updated_at,omitempty"`
+	System          bool                        `json:"system"`
+	NoteableID      int64                       `json:"noteable_id,omitempty"`
+	NoteableType    string                      `json:"noteable_type,omitempty"`
+	ProjectID       int64                       `json:"project_id,omitempty"`
+	CommitID        string                      `json:"commit_id,omitempty"`
+	Position        *NotePositionOutput         `json:"position,omitempty"`
+	Resolvable      bool                        `json:"resolvable"`
+	Resolved        bool                        `json:"resolved"`
+	ResolvedAt      string                      `json:"resolved_at,omitempty"`
+	ResolvedBy      *NoteAuthorOutput           `json:"resolved_by,omitempty"`
+	Confidential    bool                        `json:"confidential"`
+	Imported        bool                        `json:"imported"`
+	ImportedFrom    string                      `json:"imported_from,omitempty"`
+	CommandsChanges map[string]any              `json:"commands_changes,omitempty"`
+	Suggestions     []toolutil.SuggestionOutput `json:"suggestions,omitempty"`
+	Internal        bool                        `json:"internal"`
+	NoteableIID     int64                       `json:"noteable_iid,omitempty"`
 }
 
-// ProjectEventPushDataOutput mirrors gitlab.ProjectEventPushData.
+// projectEventExtra is what a project event sends that gl.ProjectEvent does
+// not carry: the ref_count of its push payload and the keys of its note
+// gl.ProjectEventNote leaves out.
+type projectEventExtra struct {
+	PushData *toolutil.EventPushDataExtra `json:"push_data"`
+	Note     *projectEventNoteExtra       `json:"note"`
+}
+
+// projectEventNoteExtra is the rest of the Entities::Note a project event's
+// note is rendered with: the keys a contribution event's note reads from the
+// capture as well ([toolutil.EventNoteExtra]), and the ones gl.Note models
+// and gl.ProjectEventNote does not. It reads none of the keys
+// gl.ProjectEventNote models, so nothing is read twice.
+type projectEventNoteExtra struct {
+	toolutil.EventNoteExtra
+	Type         string             `json:"type"`
+	UpdatedAt    *time.Time         `json:"updated_at"`
+	ProjectID    int64              `json:"project_id"`
+	CommitID     string             `json:"commit_id"`
+	Position     *gl.NotePosition   `json:"position"`
+	Resolvable   bool               `json:"resolvable"`
+	Resolved     bool               `json:"resolved"`
+	ResolvedAt   *time.Time         `json:"resolved_at"`
+	ResolvedBy   *gl.NoteResolvedBy `json:"resolved_by"`
+	Confidential bool               `json:"confidential"`
+}
+
+// fillProjectEventCapturedKeys sets what client-go does not model on each
+// project event from the captured answer to the listing they were converted
+// from, one event per element in order: the ref_count of a push payload and
+// the keys of a note gl.ProjectEventNote leaves out. A capture whose count of
+// events differs from the converted one is an error.
+func fillProjectEventCapturedKeys(captured *gitlabclient.ResponseCapture, events []ProjectEventOutput) error {
+	var extras []projectEventExtra
+	if err := captured.Decode(&extras); err != nil {
+		return err
+	}
+	if len(extras) != len(events) {
+		return fmt.Errorf("the captured answer holds %d events and the SDK decoded %d", len(extras), len(events))
+	}
+	for i := range events {
+		if events[i].PushData != nil && extras[i].PushData != nil {
+			events[i].PushData.RefCount = extras[i].PushData.RefCount
+		}
+		fillProjectEventNote(events[i].Note, extras[i].Note)
+	}
+	return nil
+}
+
+// fillProjectEventNote sets on a project event's note what the capture held
+// beside client-go's decode.
+func fillProjectEventNote(note *ProjectEventNoteOutput, extra *projectEventNoteExtra) {
+	if note == nil || extra == nil {
+		return
+	}
+	note.Type = extra.Type
+	note.UpdatedAt = toolutil.FormatTimePtr(extra.UpdatedAt)
+	note.ProjectID = extra.ProjectID
+	note.CommitID = extra.CommitID
+	note.Position = toNotePositionOutput(extra.Position)
+	note.Resolvable = extra.Resolvable
+	note.Resolved = extra.Resolved
+	note.ResolvedAt = toolutil.FormatTimePtr(extra.ResolvedAt)
+	if r := extra.ResolvedBy; r != nil {
+		note.ResolvedBy = noteAuthorOutput(r.ID, r.Username, r.Email, r.Name, r.State, r.AvatarURL, r.WebURL)
+	}
+	note.Confidential = extra.Confidential
+	note.Imported = extra.Imported
+	note.ImportedFrom = extra.ImportedFrom
+	note.CommandsChanges = extra.CommandsChanges
+	note.Suggestions = extra.Suggestions
+}
+
+// ProjectEventPushDataOutput mirrors gitlab.ProjectEventPushData, with the
+// ref_count it leaves out read from the captured response, as
+// [ContributionEventPushDataOutput] does.
 type ProjectEventPushDataOutput struct {
 	CommitCount int64  `json:"commit_count"`
 	Action      string `json:"action,omitempty"`
@@ -400,6 +501,7 @@ type ProjectEventPushDataOutput struct {
 	CommitTo    string `json:"commit_to,omitempty"`
 	Ref         string `json:"ref,omitempty"`
 	CommitTitle string `json:"commit_title,omitempty"`
+	RefCount    *int64 `json:"ref_count,omitempty"`
 }
 
 // ProjectEventOutput mirrors gitlab.ProjectEvent.
@@ -466,6 +568,9 @@ func ListProjectEvents(ctx context.Context, client *gitlabclient.Client, input L
 	for _, e := range events {
 		out.Events = append(out.Events, toProjectEventOutput(e))
 	}
+	if err = fillProjectEventCapturedKeys(captured, out.Events); err != nil {
+		return ListProjectEventsOutput{}, toolutil.WrapErr("project_event_list", err)
+	}
 	toolutil.FillEmbeddedUsers(captured, &out.Events)
 
 	enrichProjectEventURLs(ctx, client, out.Events)
@@ -500,14 +605,13 @@ func toProjectEventOutput(e *gl.ProjectEvent) ProjectEventOutput {
 
 // toProjectEventNoteOutput mirrors a non-empty ProjectEventNote.
 func toProjectEventNoteOutput(n gl.ProjectEventNote) *ProjectEventNoteOutput {
-	if n.ID == 0 && n.Body == "" && n.Attachment == "" && n.Author == (gl.ProjectEventNoteAuthor{}) &&
+	if n.ID == 0 && n.Body == "" && n.Author == (gl.ProjectEventNoteAuthor{}) &&
 		n.CreatedAt == nil && !n.System && n.NoteableID == 0 && n.NoteableType == "" && !n.Internal && n.NoteableIID == 0 {
 		return nil
 	}
 	out := &ProjectEventNoteOutput{
 		ID:           n.ID,
 		Body:         n.Body,
-		Attachment:   n.Attachment,
 		Author:       toProjectEventNoteAuthorOutput(n.Author),
 		System:       n.System,
 		NoteableID:   n.NoteableID,
@@ -582,6 +686,31 @@ func formatAuthor(username string) string {
 		return ""
 	}
 	return "@" + username
+}
+
+// FillContributionCapturedKeys sets what client-go does not model on each
+// event from the captured answer to the listing they were converted from, one
+// event per element in order, for either contribution listing
+// ([ToContributionEventOutput]): the ref_count of a push payload, and the
+// import origin, quick action changes and suggestions of a note event's note.
+// A capture whose count of events differs from the converted one is an error.
+func FillContributionCapturedKeys(captured *gitlabclient.ResponseCapture, events []ContributionEventOutput) error {
+	extras, err := toolutil.CapturedEvents(captured, len(events))
+	if err != nil {
+		return err
+	}
+	for i := range events {
+		if events[i].PushData != nil {
+			events[i].PushData.RefCount = extras[i].PushRefCount()
+		}
+		if note, extra := events[i].Note, extras[i].Note; note != nil && extra != nil {
+			note.Imported = extra.Imported
+			note.ImportedFrom = extra.ImportedFrom
+			note.CommandsChanges = extra.CommandsChanges
+			note.Suggestions = extra.Suggestions
+		}
+	}
+	return nil
 }
 
 // EnrichContributionEventURLs resolves project web URLs and sets TargetURL on

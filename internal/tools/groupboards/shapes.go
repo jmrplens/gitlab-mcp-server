@@ -37,16 +37,17 @@ func groupRefOutput(g *gl.Group) *GroupRefOutput {
 	return &GroupRefOutput{ID: g.ID, Name: g.Name, WebURL: g.WebURL}
 }
 
-// MilestoneOutput is a documented reference subset per doc/api/group_boards.md.
-// The board/list `milestone` object surfaces only the fields the documented
-// update-board and create-list responses list (id, iid, group_id, title,
-// description, state, timestamps, dates, web_url); gl.Milestone's project_id and
-// expired are not part of the documented group-board milestone shape.
+// MilestoneOutput is a group board's or a list's `milestone`, which GitLab
+// renders with ::API::Entities::Milestone: every key of it. The entity sends
+// the group_id of a group milestone and the project_id of a project one, so
+// the one the milestone does not carry is omitted.
 type MilestoneOutput struct {
 	ID          int64  `json:"id"`
 	IID         int64  `json:"iid"`
-	GroupID     int64  `json:"group_id"`
+	GroupID     int64  `json:"group_id,omitempty"`
+	ProjectID   int64  `json:"project_id,omitempty"`
 	Title       string `json:"title"`
+	Expired     bool   `json:"expired"`
 	Description string `json:"description"`
 	State       string `json:"state"`
 	WebURL      string `json:"web_url"`
@@ -61,8 +62,9 @@ func milestoneOutput(m *gl.Milestone) *MilestoneOutput {
 		return nil
 	}
 	return &MilestoneOutput{
-		ID: m.ID, IID: m.IID, GroupID: m.GroupID,
-		Title: m.Title, Description: m.Description, State: m.State, WebURL: m.WebURL,
+		ID: m.ID, IID: m.IID, GroupID: m.GroupID, ProjectID: m.ProjectID,
+		Title: m.Title, Expired: m.Expired != nil && *m.Expired,
+		Description: m.Description, State: m.State, WebURL: m.WebURL,
 		StartDate: toolutil.FormatISOTimePtr(m.StartDate), DueDate: toolutil.FormatISOTimePtr(m.DueDate),
 		CreatedAt: toolutil.FormatTimePtr(m.CreatedAt), UpdatedAt: toolutil.FormatTimePtr(m.UpdatedAt),
 	}
@@ -75,14 +77,13 @@ func milestoneOutput(m *gl.Milestone) *MilestoneOutput {
 // shared via toolutil.
 type BasicUserOutput = toolutil.BoardUserOutput
 
-// LabelDetailsOutput is a documented reference subset per
-// doc/api/group_boards.md. The board's `labels[]` entries in the documented
-// update-board response show only id, name, color, and description. Canonical
-// shape shared via toolutil.
+// LabelDetailsOutput is a group board's `labels[]` entry, every key of the
+// LabelBasic entity it is rendered with. Canonical shape shared via toolutil.
 type LabelDetailsOutput = toolutil.BoardLabelDetailsOutput
 
 // groupLabelOutputs converts a slice of gl.GroupLabel (a defined type aliasing
-// gl.Label) to the documented board label subset, skipping nil elements.
+// gl.Label) to the board label shape, skipping nil elements. gl.Label carries
+// no description_html, which the handler reads off the captured answer.
 func groupLabelOutputs(labels []*gl.GroupLabel) []*LabelDetailsOutput {
 	if len(labels) == 0 {
 		return nil
@@ -93,7 +94,8 @@ func groupLabelOutputs(labels []*gl.GroupLabel) []*LabelDetailsOutput {
 			continue
 		}
 		out = append(out, &LabelDetailsOutput{
-			ID: l.ID, Name: l.Name, Color: l.Color, Description: l.Description,
+			ID: l.ID, Name: l.Name, Color: l.Color, TextColor: l.TextColor,
+			Description: l.Description, Archived: l.Archived,
 		})
 	}
 	return out
@@ -105,10 +107,8 @@ func groupLabelOutputs(labels []*gl.GroupLabel) []*LabelDetailsOutput {
 // compact gl.BoardListAssignee struct. Canonical shape shared via toolutil.
 type BoardListAssigneeOutput = toolutil.BoardListAssigneeOutput
 
-// LabelOutput is a documented reference subset per doc/api/group_boards.md.
-// Every documented board-list response shows the list's `label` object with
-// only name, color, and description (no id). Canonical shape shared via
-// toolutil.
+// LabelOutput is a group board list's `label`, every key of the LabelBasic
+// entity it is rendered with. Canonical shape shared via toolutil.
 type LabelOutput = toolutil.BoardLabelOutput
 
 // IterationOutput is a documented reference subset per doc/api/group_boards.md.

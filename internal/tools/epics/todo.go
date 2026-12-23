@@ -37,19 +37,20 @@ type TodoInput struct {
 // names and none of the to-do's own keys, which GitLab did not send.
 type TodoOutput struct {
 	toolutil.HintableOutput
-	AlreadyPending bool                      `json:"already_pending"`
-	FullPath       string                    `json:"full_path"`
-	EpicIID        int64                     `json:"epic_iid"`
-	ID             int64                     `json:"id,omitempty"`
-	ActionName     string                    `json:"action_name,omitempty"`
-	TargetType     string                    `json:"target_type,omitempty"`
-	TargetTitle    string                    `json:"target_title,omitempty"`
-	TargetURL      string                    `json:"target_url,omitempty"`
-	Author         *toolutil.UserBasicOutput `json:"author,omitempty"`
-	Body           string                    `json:"body,omitempty"`
-	State          string                    `json:"state,omitempty"`
-	CreatedAt      string                    `json:"created_at,omitempty"`
-	UpdatedAt      string                    `json:"updated_at,omitempty"`
+	AlreadyPending bool                           `json:"already_pending"`
+	FullPath       string                         `json:"full_path"`
+	EpicIID        int64                          `json:"epic_iid"`
+	ID             int64                          `json:"id,omitempty"`
+	ActionName     string                         `json:"action_name,omitempty"`
+	TargetType     string                         `json:"target_type,omitempty"`
+	TargetTitle    string                         `json:"target_title,omitempty"`
+	TargetURL      string                         `json:"target_url,omitempty"`
+	Group          *toolutil.NamespaceBasicOutput `json:"group,omitempty"`
+	Author         *toolutil.UserBasicOutput      `json:"author,omitempty"`
+	Body           string                         `json:"body,omitempty"`
+	State          string                         `json:"state,omitempty"`
+	CreatedAt      string                         `json:"created_at,omitempty"`
+	UpdatedAt      string                         `json:"updated_at,omitempty"`
 }
 
 // CreateTodo raises a to-do for the caller on an epic, through POST
@@ -83,6 +84,7 @@ func CreateTodo(ctx context.Context, client *gitlabclient.Client, input TodoInpu
 		ActionName: string(todo.ActionName),
 		TargetType: string(todo.TargetType),
 		TargetURL:  todo.TargetURL,
+		Group:      toolutil.NamespaceBasicFrom(todo.Group),
 		Author:     toolutil.UserBasicFrom(todo.Author, extra.Author),
 		Body:       todo.Body,
 		State:      todo.State,

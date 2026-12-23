@@ -20,7 +20,9 @@ func TestCreateTodo_Success_DecodesTheTodo(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v4/groups/my%2Fgroup/epics/2/todo", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusCreated, `{"id":31,"action_name":"marked","target_type":"Epic","target_url":"https://gitlab.example.com/groups/my/group/-/epics/2",`+
-			`"target":{"title":"Roadmap"},"author":{"id":1,"username":"alice"},"body":"Roadmap","state":"pending","created_at":"2026-01-02T03:04:05Z"}`)
+			`"target":{"title":"Roadmap"},"group":{"id":9,"name":"Group","path":"group","kind":"group","full_path":"my/group","parent_id":8,`+
+			`"web_url":"https://gitlab.example.com/groups/my/group"},`+
+			`"author":{"id":1,"username":"alice"},"body":"Roadmap","state":"pending","created_at":"2026-01-02T03:04:05Z"}`)
 	})
 	client := testutil.NewTestClient(t, mux)
 	out, err := CreateTodo(t.Context(), client, TodoInput{FullPath: "my/group", IID: 2})
@@ -30,9 +32,12 @@ func TestCreateTodo_Success_DecodesTheTodo(t *testing.T) {
 	if out.AlreadyPending || out.ID != 31 || out.State != "pending" || out.TargetTitle != "Roadmap" || out.Author == nil || out.Author.Username != "alice" {
 		t.Fatalf("CreateTodo() = %+v, want the pending to-do 31", out)
 	}
+	if out.Group == nil || out.Group.ID != 9 || out.Group.FullPath != "my/group" || out.Group.Kind != "group" || out.Group.ParentID != 8 {
+		t.Errorf("CreateTodo().Group = %+v, want the group GitLab sent", out.Group)
+	}
 	md := FormatTodoMarkdown(out)
-	if !strings.Contains(md, "To-do 31") || !strings.Contains(md, "&2 Roadmap") || !strings.Contains(md, "user.todo_list") {
-		t.Errorf("Markdown = %s, want the to-do, its epic and the list hint", md)
+	if !strings.Contains(md, "To-do 31") || !strings.Contains(md, "&2 Roadmap") || !strings.Contains(md, "user.todo_list") || !strings.Contains(md, "my/group") {
+		t.Errorf("Markdown = %s, want the to-do, its epic, its group and the list hint", md)
 	}
 }
 

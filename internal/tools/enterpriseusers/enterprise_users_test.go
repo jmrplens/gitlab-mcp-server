@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -368,7 +369,7 @@ func TestToOutput_FullUser(t *testing.T) {
 				"current_sign_in_at":"2026-06-02T08:00:00Z","current_sign_in_ip":"10.0.0.1",
 				"last_sign_in_at":"2026-05-01T08:00:00Z","last_sign_in_ip":"10.0.0.2",
 				"confirmed_at":"2026-01-02T00:00:00Z","two_factor_enabled":true,"note":"vip",
-				"identities":[{"provider":"ldap","extern_uid":"ext-1"}],
+				"identities":[{"provider":"ldap","extern_uid":"ext-1","saml_provider_id":null},{"provider":"group_saml","extern_uid":"saml-1","saml_provider_id":5}],
 				"scim_identities":[{"extern_uid":"scim-1","group_id":42,"active":true}],
 				"external":true,"private_profile":true,
 				"shared_runners_minutes_limit":500,"extra_shared_runners_minutes_limit":100,
@@ -427,8 +428,14 @@ func TestToOutput_FullUser(t *testing.T) {
 		})
 	}
 
-	if len(out.Identities) != 1 || out.Identities[0].Provider != "ldap" || out.Identities[0].ExternUID != "ext-1" {
-		t.Errorf("identities mismatch: %+v", out.Identities)
+	// The ldap identity names no SAML provider and the group_saml one names
+	// its own, read off the captured answer at its position.
+	wantIdentities := []IdentityOutput{
+		{Provider: "ldap", ExternUID: "ext-1"},
+		{Provider: "group_saml", ExternUID: "saml-1", SAMLProviderID: new(int64(5))},
+	}
+	if !reflect.DeepEqual(out.Identities, wantIdentities) {
+		t.Errorf("identities = %+v, want %+v", out.Identities, wantIdentities)
 	}
 	if len(out.SCIMIdentities) != 1 || out.SCIMIdentities[0].ExternUID != "scim-1" || out.SCIMIdentities[0].GroupID != 42 || !out.SCIMIdentities[0].Active {
 		t.Errorf("scim_identities mismatch: %+v", out.SCIMIdentities)
@@ -472,10 +479,10 @@ func assertNoKeyUserPublicNeverSends(t *testing.T, out Output) {
 // converters return nil for empty input and skip nil slice elements, and that
 // toBasicUserOutput returns nil for a nil created_by with no created_at.
 func TestToOutput_NestedConvertersSkipNilAndEmpty(t *testing.T) {
-	if got := toIdentityOutputs(nil); got != nil {
+	if got := toIdentityOutputs(nil, toolutil.UserExtra{}); got != nil {
 		t.Errorf("toIdentityOutputs(nil) = %v, want nil", got)
 	}
-	if got := toIdentityOutputs([]*gl.UserIdentity{nil}); got != nil {
+	if got := toIdentityOutputs([]*gl.UserIdentity{nil}, toolutil.UserExtra{}); got != nil {
 		t.Errorf("toIdentityOutputs([nil]) = %v, want nil", got)
 	}
 	if got := toSCIMIdentityOutputs([]*gl.SCIMIdentity{nil}); got != nil {

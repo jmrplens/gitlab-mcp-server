@@ -127,7 +127,7 @@ var captureDeclarations = slices.Concat(nullCaptures, presenceCaptures, valueCap
 const (
 	capturedMergeTrainMeasures = "mergetrains.trainMeasures"
 	capturedBridgeExtra        = "toolutil.BridgeExtra"
-	capturedJobMeasures        = "toolutil.JobMeasures"
+	capturedJobExtra           = "toolutil.JobExtra"
 	capturedKeyExtra           = "keys.keyExtra"
 	capturedMergeRequestExtra  = "toolutil.MergeRequestExtra"
 	capturedNamespaceExtra     = "toolutil.NamespaceExtra"
@@ -157,8 +157,6 @@ var nullCaptures = []captureDeclaration{
 	nullCapture("dorametrics.capturedMetric", "value", "GitLab sends null for a data point with no rows, which client-go decodes as 0, the best score a lead time can have",
 		waits.FieldKind{Type: "DORAMetric", Field: "Value", Kind: "float64"}),
 	nullCapture(capturedMergeTrainMeasures, "duration", measureReason, waits.FieldKind{Type: "MergeTrain", Field: "Duration", Kind: "int64"}),
-	nullCapture(capturedMergeTrainMeasures, "pipeline.duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),
-	nullCapture(capturedMergeTrainMeasures, "pipeline.queued_duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture("resourceevents.capturedWeight", "weight", "GitLab sends null for an event that took the weight away, which client-go decodes as a weight of 0",
 		waits.FieldKind{Type: "WeightEvent", Field: "Weight", Kind: "int64"}),
 	nullCapture("toolutil.BoardExtra", "weight", "GitLab sends null for a board with no weight scope, which client-go decodes as a board scoped to weight 0",
@@ -177,9 +175,9 @@ var nullCaptures = []captureDeclaration{
 		waits.FieldKind{Type: "Bridge", Field: "Duration", Kind: "float64"}, waits.FieldKind{Type: "TriggerJob", Field: "Duration", Kind: "float64"}),
 	nullCapture(capturedBridgeExtra, "queued_duration", measureReason,
 		waits.FieldKind{Type: "Bridge", Field: "QueuedDuration", Kind: "float64"}, waits.FieldKind{Type: "TriggerJob", Field: "QueuedDuration", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "coverage", measureReason, waits.FieldKind{Type: "Job", Field: "Coverage", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "duration", measureReason, waits.FieldKind{Type: "Job", Field: "Duration", Kind: "float64"}),
-	nullCapture(capturedJobMeasures, "queued_duration", measureReason, waits.FieldKind{Type: "Job", Field: "QueuedDuration", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "coverage", measureReason, waits.FieldKind{Type: "Job", Field: "Coverage", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "duration", measureReason, waits.FieldKind{Type: "Job", Field: "Duration", Kind: "float64"}),
+	nullCapture(capturedJobExtra, "queued_duration", measureReason, waits.FieldKind{Type: "Job", Field: "QueuedDuration", Kind: "float64"}),
 	nullCapture(capturedMergeRequestExtra, "head_pipeline.duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "Duration", Kind: "int64"}),
 	nullCapture(capturedMergeRequestExtra, "head_pipeline.queued_duration", measureReason, waits.FieldKind{Type: "Pipeline", Field: "QueuedDuration", Kind: "int64"}),
 	nullCapture(capturedNamespaceExtra, "additional_purchased_storage_size", namespaceLimitReason,

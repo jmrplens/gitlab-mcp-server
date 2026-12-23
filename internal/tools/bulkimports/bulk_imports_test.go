@@ -616,7 +616,7 @@ func TestListEntityFailures_OK(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v4/bulk_imports/4/entities/88/failures", func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, `[
-			{"relation":"label","exception_class":"StandardError","exception_message":"boom","correlation_id_value":"abc","source_url":"https://src/path","pipeline_class":"Pipe","pipeline_step":"step1"}
+			{"relation":"label","exception_class":"StandardError","exception_message":"boom","correlation_id_value":"abc","source_url":"https://src/path","source_title":"Label one"}
 		]`)
 	})
 	client := testutil.NewTestClient(t, mux)
@@ -750,9 +750,9 @@ func TestFormatEntityFailuresMarkdown(t *testing.T) {
 	}
 
 	assertBulkImportMarkdown(t, FormatEntityFailuresMarkdown(out), "## Bulk Import Failures (import #1, entity #2) (1)\n\n"+
-		"| Relation | Step | Pipeline | Class | Message | Source | Created |\n"+
-		"| --- | --- | --- | --- | --- | --- | --- |\n"+
-		"| labels |  |  | Boom | x |  |  |\n"+
+		"| Relation | Class | Message | Source |\n"+
+		"| --- | --- | --- | --- |\n"+
+		"| labels | Boom | x |  |\n"+
 		"\n---\n\U0001F4A1 **Next steps:**\n"+
 		"- "+toolutil.HintPreserveLinks+"\n"+
 		"- Use action 'admin.bulk_import_entity_get' to read the entity these failures belong to\n")

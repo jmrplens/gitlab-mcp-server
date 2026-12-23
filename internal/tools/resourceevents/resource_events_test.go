@@ -40,7 +40,7 @@ func TestListIssueLabelEvents_Success_DetailedFields(t *testing.T) {
 			return
 		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, `[
-			{"id":10,"action":"add","created_at":"2026-01-15T10:00:00Z","resource_type":"Issue","resource_id":1,"user":{"id":5,"username":"alice"},"label":{"id":100,"name":"bug","color":"#ff0000","text_color":"#ffffff"}}
+			{"id":10,"action":"add","created_at":"2026-01-15T10:00:00Z","resource_type":"Issue","resource_id":1,"user":{"id":5,"username":"alice"},"label":{"id":100,"name":"bug","color":"#ff0000","text_color":"#ffffff","description":"A *bug*","description_html":"<p>A <em>bug</em></p>","archived":true}}
 		]`, testutil.PaginationHeaders{Page: "1", PerPage: "20", Total: "1", TotalPages: "1"})
 	}))
 
@@ -55,7 +55,12 @@ func TestListIssueLabelEvents_Success_DetailedFields(t *testing.T) {
 		t.Errorf("got action %q, want %q", out.Events[0].Action, "add")
 	}
 	if out.Events[0].Label == nil || out.Events[0].Label.Name != "bug" {
-		t.Errorf("got label %v, want name %q", out.Events[0].Label, "bug")
+		t.Fatalf("got label %v, want name %q", out.Events[0].Label, "bug")
+	}
+	// gl.LabelEventLabel carries neither key, so both are read off the
+	// captured answer by the label's ID.
+	if out.Events[0].Label.DescriptionHTML != "<p>A <em>bug</em></p>" || !out.Events[0].Label.Archived {
+		t.Errorf("got label %+v, want the description_html and archived GitLab sent", out.Events[0].Label)
 	}
 	if out.Events[0].User == nil || out.Events[0].User.Username != "alice" {
 		t.Errorf("got user %v, want username %q", out.Events[0].User, "alice")

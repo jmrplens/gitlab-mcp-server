@@ -184,16 +184,13 @@ func FormatEntityFailuresMarkdown(out ListEntityFailuresOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, fmt.Sprintf("Bulk Import Failures (import #%d, entity #%d)", out.BulkImportID, out.EntityID), len(out.Failures), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("Relation", "Step", "Pipeline", "Class", "Message", "Source", "Created"))
+	b.WriteString(toolutil.MarkdownTableHeader("Relation", "Class", "Message", "Source"))
 	for _, f := range out.Failures {
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(f.Relation),
-			toolutil.EscapeMdTableCell(f.Step),
-			toolutil.EscapeMdTableCell(f.PipelineClass),
 			toolutil.EscapeMdTableCell(f.ExceptionClass),
 			toolutil.EscapeMdTableCell(f.ExceptionMessage),
 			toolutil.MdTitleLink(f.SourceURL, f.SourceURL),
-			toolutil.FormatTime(f.CreatedAt),
 		))
 	}
 	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, true,

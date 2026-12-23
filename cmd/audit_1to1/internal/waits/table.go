@@ -21,11 +21,13 @@ var epicKeysUnmodeled = []string{
 }
 
 // jobKeysUnmodeled are the keys a job answers with that client-go's Job, and
-// the JobRunner and User it holds, do not model, which jobs.jobAPI decodes
-// beside it.
+// the JobPipeline, JobRunner and User it holds, do not model, which
+// jobs.jobAPI decodes beside it.
 var jobKeysUnmodeled = []string{
 	"archived", "runner_manager",
+	"pipeline.iid", "pipeline.source", "pipeline.created_at", "pipeline.updated_at", "pipeline.web_url",
 	"runner.ip_address", "runner.paused", "runner.runner_type", "runner.online", "runner.status",
+	"runner.created_at", "runner.created_by", "runner.job_execution_status",
 	"user.followers", "user.following", "user.is_followed",
 }
 
@@ -326,7 +328,7 @@ var upstreamWaits = []Entry{
 		Sites:      []string{"jobs.rawListJobs", "jobs.rawGetJob"},
 		Replaces:   []string{"Jobs.ListProjectJobs"},
 		Predicates: slices.Concat(lacksKeys("Job", jobKeysUnmodeled...), fieldKinds("Job", "float64", jobMeasures...)),
-		Reason:     "Job models neither archived nor runner_manager, its JobRunner none of ip_address, paused, runner_type, online and status, its User none of the user's followers, following and is_followed, and it types the three measures float64, which read a null as 0, so the job lists and reads decode into jobs.jobAPI",
+		Reason:     "Job models neither archived nor runner_manager, its JobPipeline none of iid, source, created_at, updated_at and web_url, its JobRunner none of ip_address, paused, runner_type, online, status, created_at, created_by and job_execution_status, its User none of the user's followers, following and is_followed, and it types the three measures float64, which read a null as 0, so the job lists and reads decode into jobs.jobAPI",
 	},
 	{
 		Category: CategoryUpstream,

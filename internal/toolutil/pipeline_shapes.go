@@ -144,7 +144,10 @@ func NewPipelineDetailedStatusOutput(s *gl.DetailedStatus) *PipelineDetailedStat
 // returned by head_pipeline, merge_train.pipeline, deployment.merge_request
 // .head_pipeline, etc.). It surfaces every field of the SDK struct that
 // the documented GitLab API returns (1:1 audit policy) plus the nested
-// user and detailed_status sub-objects on their canonical keys.
+// user and detailed_status sub-objects on their canonical keys. A
+// pipeline's name is not one of them: only
+// API::Entities::Ci::PipelineWithMetadata renders it, and none of the keys
+// this type is published under is rendered with that entity.
 type PipelineOutput struct {
 	ID             int64                         `json:"id"`
 	IID            int64                         `json:"iid"`
@@ -152,7 +155,6 @@ type PipelineOutput struct {
 	Status         string                        `json:"status"`
 	Source         string                        `json:"source"`
 	Ref            string                        `json:"ref"`
-	Name           string                        `json:"name"`
 	SHA            string                        `json:"sha"`
 	BeforeSHA      string                        `json:"before_sha"`
 	Tag            bool                          `json:"tag"`
@@ -194,7 +196,6 @@ func NewPipelineOutput(p *gl.Pipeline, measures *PipelineMeasures) *PipelineOutp
 		Status:         p.Status,
 		Source:         string(p.Source),
 		Ref:            p.Ref,
-		Name:           p.Name,
 		SHA:            p.SHA,
 		BeforeSHA:      p.BeforeSHA,
 		Tag:            p.Tag,

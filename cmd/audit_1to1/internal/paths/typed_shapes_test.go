@@ -1275,22 +1275,26 @@ func TestShapeCheck_ANestedOptionDeclaration_IsHeldToItsEvidence(t *testing.T) {
 // neither half was reported. On v3.30.0 archived was reported unsurfaced, a key
 // client-go did not model; gl.Pipeline carries it from v3.36.0, and since the
 // v3.38.1 pin PipelineOutput publishes it, so the comparison reports it no
-// more while name stays reported. It reads the record and the typed packages
-// and not the request inventory, so it does not wait on a regeneration.
+// more. Since issue 1603 PipelineOutput leaves name out as well, so neither
+// half is reported now, and the run is required to have compared nested types
+// and reported some other nested finding, so that the silence is the
+// comparison's verdict rather than a comparison that did not run. It reads the
+// record and the typed packages and not the request inventory, so it does not
+// wait on a regeneration.
 func TestTypedShapeCheck_Repository_HoldsTheHeadPipelineToThePipelineEntity(t *testing.T) {
 	root := repoRoot(t)
 
 	check := shapeCheck(root, nil, publishedTypes(root)).Typed
 
-	if !check.Ran {
-		t.Fatal("the type grain did not run on the repository")
+	if !check.Ran || check.NestedCompared == 0 || len(check.NestedUnsurfaced) == 0 {
+		t.Fatalf("the type grain compared %d nested types and reported %d nested unsurfaced keys, want it run one level down", check.NestedCompared, len(check.NestedUnsurfaced))
 	}
 	for _, pkg := range []string{mergeRequestsPkg, toolsDir + "/deploymentmergerequests"} {
 		t.Run(shortPackage(pkg), func(t *testing.T) {
-			if !slices.ContainsFunc(check.Nested, func(finding UnpublishedField) bool {
+			if index := slices.IndexFunc(check.Nested, func(finding UnpublishedField) bool {
 				return finding.Package == pkg && finding.Type == "toolutil.PipelineOutput" && finding.Under == "head_pipeline" && finding.Field == "name"
-			}) {
-				t.Errorf("no nested finding for %s head_pipeline.name, want toolutil.PipelineOutput's name reported unpublished", pkg)
+			}); index >= 0 {
+				t.Errorf("head_pipeline.name = %+v, want it left out of toolutil.PipelineOutput and reported no more", check.Nested[index])
 			}
 			if index := slices.IndexFunc(check.NestedUnsurfaced, func(finding UnsurfacedField) bool {
 				return finding.Package == pkg && finding.Type == "toolutil.PipelineOutput" && finding.Under == "head_pipeline" && finding.Field == "archived"

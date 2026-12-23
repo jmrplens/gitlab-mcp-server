@@ -242,9 +242,13 @@ func TestReleaseGet_SuccessEnrichedFields(t *testing.T) {
 				"tag_name":"v1.2.0","name":"Release v1.2.0","description":"Notes",
 				"created_at":"2026-03-02T10:00:00Z","released_at":"2026-03-02T10:00:00Z",
 				"author":{"username":"releaser"},
-				"commit":{"id":"abc123def456"},
+				"commit":{"id":"abc123def456","web_url":"https://gl.example/p/-/commit/abc123def456",
+					"trailers":{"Signed-off-by":"r <r@x>"},"extended_trailers":{"Signed-off-by":["r <r@x>"]}},
 				"upcoming_release":true,
-				"milestones":[{"title":"v1.0"},{"title":"v1.1"}]
+				"milestones":[
+					{"id":5,"iid":1,"project_id":42,"title":"v1.0","expired":true},
+					{"id":6,"iid":2,"group_id":7,"title":"v1.1","expired":false}
+				]
 			}`)
 			return
 		}
@@ -265,7 +269,19 @@ func TestReleaseGet_SuccessEnrichedFields(t *testing.T) {
 		t.Error("out.UpcomingRelease = false, want true")
 	}
 	if len(out.Milestones) != 2 || out.Milestones[0].Title != "v1.0" || out.Milestones[1].Title != "v1.1" {
-		t.Errorf("out.Milestones = %+v, want titles [v1.0 v1.1]", out.Milestones)
+		t.Fatalf("out.Milestones = %+v, want titles [v1.0 v1.1]", out.Milestones)
+	}
+	// expired and group_id are keys client-go's ReleaseMilestone does not
+	// model, read off the captured answer by milestone ID.
+	if !out.Milestones[0].Expired || out.Milestones[1].Expired {
+		t.Errorf("milestones expired = %v, %v, want true, false", out.Milestones[0].Expired, out.Milestones[1].Expired)
+	}
+	if out.Milestones[0].GroupID != 0 || out.Milestones[1].GroupID != 7 {
+		t.Errorf("milestones group_id = %d, %d, want 0, 7", out.Milestones[0].GroupID, out.Milestones[1].GroupID)
+	}
+	if out.Commit.WebURL != "https://gl.example/p/-/commit/abc123def456" ||
+		out.Commit.Trailers["Signed-off-by"] != "r <r@x>" || len(out.Commit.ExtendedTrailers["Signed-off-by"]) != 1 {
+		t.Errorf("out.Commit = %+v, want its web_url and trailers", out.Commit)
 	}
 }
 
@@ -1746,10 +1762,11 @@ func mustParseDay(t *testing.T, s string) time.Time {
 // TestToOutput_DocumentedSubset_OmitsUndocumentedCommitAndAuthorFields verifies
 // that the trimmed nested reference subsets stay aligned with
 // doc/api/releases/_index.md across SDK version drift: even when client-go
-// populates commit fields (stats, status, project_id, web_url) and an author
-// created_at that are NOT part of the documented release commit/author objects,
-// the serialized MCP output must not surface those keys. This is the
-// version-tolerance guard for the doc-grounded output reconcile.
+// populates commit fields (stats, status, project_id) and an author created_at
+// that ::API::Entities::Commit and the release author do not send, the
+// serialized MCP output must not surface those keys, while the commit's
+// web_url, which the entity sends, is kept. This is the version-tolerance
+// guard for the doc-grounded output reconcile.
 func TestToOutput_DocumentedSubset_OmitsUndocumentedCommitAndAuthorFields(t *testing.T) {
 	created := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	status := gl.BuildStateValue("success")
@@ -1777,14 +1794,14 @@ func TestToOutput_DocumentedSubset_OmitsUndocumentedCommitAndAuthorFields(t *tes
 		t.Fatalf("marshal commit: %v", err)
 	}
 	commitJSON := string(commitData)
-	for _, undocumented := range []string{`"stats"`, `"status"`, `"project_id"`, `"web_url"`} {
+	for _, undocumented := range []string{`"stats"`, `"status"`, `"project_id"`} {
 		t.Run(undocumented, func(t *testing.T) {
 			if strings.Contains(commitJSON, undocumented) {
 				t.Errorf("serialized commit must omit undocumented field %s; got %s", undocumented, commitJSON)
 			}
 		})
 	}
-	for _, documented := range []string{`"id"`, `"short_id"`, `"title"`} {
+	for _, documented := range []string{`"id"`, `"short_id"`, `"title"`, `"web_url"`} {
 		t.Run(documented, func(t *testing.T) {
 			if !strings.Contains(commitJSON, documented) {
 				t.Errorf("serialized commit must keep documented field %s; got %s", documented, commitJSON)

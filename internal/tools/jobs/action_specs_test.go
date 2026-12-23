@@ -220,7 +220,7 @@ func TestToOutput_OptionalFields(t *testing.T) {
 			ID: "abc123def456",
 		},
 	}
-	out := ToOutput(job, toolutil.JobMeasures{})
+	out := ToOutput(job, toolutil.JobExtra{})
 
 	if out.ArtifactsExpireAt == "" {
 		t.Error("expected ArtifactsExpireAt to be set")

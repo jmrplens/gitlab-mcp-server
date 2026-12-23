@@ -385,8 +385,8 @@ const fullReleaseJSON = `[{
 	"commit_path":"/group/proj/-/commit/abc",
 	"tag_path":"/group/proj/-/tags/v3.0.0",
 	"author":{"id":7,"username":"rel","name":"Releaser","state":"active","avatar_url":"https://a","web_url":"https://u","created_at":"2025-12-01T00:00:00Z"},
-	"commit":{"id":"abcdef","short_id":"abc","title":"t","author_name":"an","author_email":"ae","authored_date":"2026-01-01T01:00:00Z","committer_name":"cn","committer_email":"ce","committed_date":"2026-01-01T02:00:00Z","created_at":"2026-01-01T03:00:00Z","message":"m","parent_ids":["p1"],"project_id":9,"web_url":"https://c","status":"success","stats":{"additions":1,"deletions":2,"total":3}},
-	"milestones":[{"id":1,"iid":2,"project_id":3,"title":"M1","description":"d","state":"active","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","due_date":"2026-02-01","start_date":"2026-01-15","web_url":"https://m","issue_stats":{"total":5,"closed":3}},null],
+	"commit":{"id":"abcdef","short_id":"abc","title":"t","author_name":"an","author_email":"ae","authored_date":"2026-01-01T01:00:00Z","committer_name":"cn","committer_email":"ce","committed_date":"2026-01-01T02:00:00Z","created_at":"2026-01-01T03:00:00Z","message":"m","parent_ids":["p1"],"project_id":9,"web_url":"https://c","status":"success","stats":{"additions":1,"deletions":2,"total":3},"trailers":{"Signed-off-by":"cn <ce>"},"extended_trailers":{"Signed-off-by":["cn <ce>"]}},
+	"milestones":[{"id":1,"iid":2,"project_id":3,"group_id":null,"title":"M1","description":"d","state":"active","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-02T00:00:00Z","due_date":"2026-02-01","start_date":"2026-01-15","expired":true,"web_url":"https://m","issue_stats":{"total":5,"closed":3}},null],
 	"evidences":[{"sha":"sha1","filepath":"/ev","collected_at":"2026-01-01T00:00:00Z"},null],
 	"assets":{"count":2,"evidence_file_path":"/evfile","sources":[{"format":"zip","url":"https://z"}],"links":[{"id":11,"name":"bin","url":"https://l","direct_asset_url":"https://d","external":true,"link_type":"package"},null]},
 	"_links":{"self":"https://git.example.com/g/p/-/releases/v3.0.0","edit_url":"https://e/edit","closed_issues_url":"https://ci","closed_merge_requests_url":"https://cmr","merged_merge_requests_url":"https://mmr","opened_issues_url":"https://oi","opened_merge_requests_url":"https://omr"}
@@ -457,23 +457,21 @@ func assertFullCommit(t *testing.T, c *CommitOutput) {
 		t.Fatal("Commit should be populated")
 	}
 	// The fixture server sends extra commit fields (project_id, status, stats)
-	// that are not part of the documented group-release commit subset; the
-	// trimmed CommitOutput must ignore them (version tolerance) while mapping the
-	// documented fields including web_url.
-	if c.WebURL != "https://c" {
-		t.Errorf("Commit.WebURL = %q, want the commit page URL", c.WebURL)
-	}
-	// shapes.go says every base field is promoted from the shared commit shape,
-	// which nothing here held. The fixture gives each its own value, the three
-	// timestamps an hour apart, so a field read from the wrong one is visible.
+	// that Entities::Commit never sends; the shared CommitOutput must ignore
+	// them (version tolerance) while mapping every key the entity does. The
+	// fixture gives each its own value, the three timestamps an hour apart, so
+	// a field read from the wrong one is visible.
 	want := toolutil.CommitOutput{
 		ID: "abcdef", ShortID: "abc", Title: "t",
 		AuthorName: "an", AuthorEmail: "ae", AuthoredDate: "2026-01-01T01:00:00Z",
 		CommitterName: "cn", CommitterEmail: "ce", CommittedDate: "2026-01-01T02:00:00Z",
 		CreatedAt: "2026-01-01T03:00:00Z", Message: "m", ParentIDs: []string{"p1"},
+		WebURL:           "https://c",
+		Trailers:         map[string]string{"Signed-off-by": "cn <ce>"},
+		ExtendedTrailers: map[string][]string{"Signed-off-by": {"cn <ce>"}},
 	}
-	if !reflect.DeepEqual(c.CommitOutput, want) {
-		t.Errorf("Commit base fields = %+v, want %+v", c.CommitOutput, want)
+	if !reflect.DeepEqual(*c, want) {
+		t.Errorf("Commit = %+v, want %+v", *c, want)
 	}
 }
 
@@ -502,6 +500,15 @@ func assertFullMilestones(t *testing.T, ms []*toolutil.MilestoneOutput) {
 	}
 	if m.IssueStats == nil || m.IssueStats.Total != 5 || m.IssueStats.Closed != 3 {
 		t.Errorf("Milestone.IssueStats not mapped: %+v", m.IssueStats)
+	}
+	// client-go's ReleaseMilestone carries no expired flag, so it is read off
+	// the captured answer, and the null group_id of a project milestone stays
+	// omitted.
+	if !m.Expired {
+		t.Error("Milestone.Expired = false, want the expired flag GitLab sent")
+	}
+	if m.GroupID != 0 {
+		t.Errorf("Milestone.GroupID = %d, want 0 for the null GitLab sent", m.GroupID)
 	}
 }
 

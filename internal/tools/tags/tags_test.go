@@ -277,7 +277,8 @@ func TestTagGet_Success(t *testing.T) {
 				"commit":{
 					"id":"abc123","short_id":"abc123d","title":"Release v1.0.0",
 					"author_name":"Test","committed_date":"2026-03-01T10:00:00Z",
-					"web_url":"https://gitlab.example.com/-/commit/abc123"
+					"web_url":"https://gitlab.example.com/-/commit/abc123",
+					"trailers":{"Changelog":"fixed"},"extended_trailers":{"Changelog":["fixed"]}
 				},
 				"protected":false
 			}`)
@@ -298,6 +299,12 @@ func TestTagGet_Success(t *testing.T) {
 	}
 	if out.Message != testReleaseName {
 		t.Errorf("out.Message = %q, want %q", out.Message, testReleaseName)
+	}
+	// Entities::Commit sends the commit's page and its trailers, which the
+	// tag's commit publishes as the branch's does.
+	if out.Commit == nil || out.Commit.WebURL != "https://gitlab.example.com/-/commit/abc123" ||
+		out.Commit.Trailers["Changelog"] != "fixed" || len(out.Commit.ExtendedTrailers["Changelog"]) != 1 {
+		t.Errorf("out.Commit = %+v, want its web_url and trailers", out.Commit)
 	}
 }
 

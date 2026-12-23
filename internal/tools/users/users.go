@@ -96,11 +96,15 @@ type Output struct {
 	ProvisionedByProjectID      *int64 `json:"provisioned_by_project_id,omitempty"`
 }
 
-// IdentityOutput mirrors gl.UserIdentity, a provider/extern_uid pair linking a
-// user to an external authentication source.
+// IdentityOutput is one identity linking a user to an external authentication
+// source, as API::Entities::Identity renders it: the provider, the user's ID
+// there, and, on an EE instance, the SAML provider of a group_saml identity,
+// which client-go's UserIdentity does not model and is read from the captured
+// response.
 type IdentityOutput struct {
-	Provider  string `json:"provider"`
-	ExternUID string `json:"extern_uid"`
+	Provider       string `json:"provider"`
+	ExternUID      string `json:"extern_uid"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty" tier:"premium"`
 }
 
 // SCIMIdentityOutput represents a SCIM identity associated with a user.
@@ -527,6 +531,9 @@ func ListContributionEvents(ctx context.Context, client *gitlabclient.Client, in
 	for _, e := range contributions {
 		out = append(out, events.ToContributionEventOutput(e))
 	}
+	if err = events.FillContributionCapturedKeys(captured, out); err != nil {
+		return ContributionEventsOutput{}, toolutil.WrapErr("list_contribution_events", err)
+	}
 	toolutil.FillEmbeddedUsers(captured, &out)
 
 	events.EnrichContributionEventURLs(ctx, client, out)
@@ -626,7 +633,7 @@ func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 		SharedRunnersMinutesLimit:      u.SharedRunnersMinutesLimit,
 		ExtraSharedRunnersMinutesLimit: u.ExtraSharedRunnersMinutesLimit,
 		NamespaceID:                    u.NamespaceID,
-		Identities:                     toIdentityOutputs(u.Identities),
+		Identities:                     toIdentityOutputs(u.Identities, extra.UserExtra),
 		SCIMIdentities:                 toSCIMIdentityOutputs(u.SCIMIdentities),
 		CustomAttributes:               toCustomAttributeOutputs(u.CustomAttributes),
 		CreatedBy:                      toBasicUserOutput(u.CreatedBy),
@@ -673,16 +680,22 @@ func toOutput(u *gl.User, extra toolutil.InstanceUserExtra) Output {
 	return out
 }
 
-func toIdentityOutputs(identities []*gl.UserIdentity) []IdentityOutput {
+// toIdentityOutputs converts the user's identities, each with the SAML
+// provider extra read off the captured answer at the same position.
+func toIdentityOutputs(identities []*gl.UserIdentity, extra toolutil.UserExtra) []IdentityOutput {
 	if len(identities) == 0 {
 		return nil
 	}
 	out := make([]IdentityOutput, 0, len(identities))
-	for _, id := range identities {
+	for i, id := range identities {
 		if id == nil {
 			continue
 		}
-		out = append(out, IdentityOutput{Provider: id.Provider, ExternUID: id.ExternUID})
+		out = append(out, IdentityOutput{
+			Provider:       id.Provider,
+			ExternUID:      id.ExternUID,
+			SAMLProviderID: extra.IdentitySAMLProviderID(i),
+		})
 	}
 	if len(out) == 0 {
 		return nil

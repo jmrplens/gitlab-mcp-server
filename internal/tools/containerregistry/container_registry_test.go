@@ -579,7 +579,7 @@ func TestConvertRepository_AllFields(t *testing.T) {
 		TagsCount:              5,
 		Size:                   4096,
 		DeleteAPIPath:          "/api/v4/registry/repositories/1",
-		Tags:                   []TagOutput{{Name: "v1.0", Path: "g/p/img:v1.0", Location: "loc:v1.0", TotalSize: 2048}},
+		Tags:                   []TagListItem{{Name: "v1.0", Path: "g/p/img:v1.0", Location: "loc:v1.0"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("convertRepository() =\n%#v\nwant:\n%#v", got, want)
@@ -1851,10 +1851,37 @@ func TestGetRepository_PublishesEveryFieldGitLabSent(t *testing.T) {
 		TagsCount:              3,
 		Size:                   65536,
 		DeleteAPIPath:          "/api/v4/projects/42/registry/repositories/100",
-		Tags:                   []TagOutput{covTagOutput()},
+		Tags: []TagListItem{{
+			Name: "v1.0", Path: "group/project/cov-img:v1.0",
+			Location: "registry.example.com/group/project/cov-img:v1.0",
+		}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("GetRepository() =\n%#v\nwant:\n%#v", got, want)
+	}
+}
+
+// TestGetRepository_NullTag_IsSkipped verifies that a null entry in a
+// repository's tags array, which client-go decodes as a nil tag, is left out
+// of the published list rather than dereferenced, and the tags beside it are
+// kept.
+func TestGetRepository_NullTag_IsSkipped(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/registry/repositories/100", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `{"id":100,"name":"cov-img","tags":[null,`+covTagJSON+`]}`)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	got, err := GetRepository(context.Background(), client, GetRepositoryInput{RepositoryID: 100, Tags: true})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	want := []TagListItem{{
+		Name: "v1.0", Path: "group/project/cov-img:v1.0",
+		Location: "registry.example.com/group/project/cov-img:v1.0",
+	}}
+	if !reflect.DeepEqual(got.Tags, want) {
+		t.Errorf("tags = %#v, want only the non-null tag %#v", got.Tags, want)
 	}
 }
 

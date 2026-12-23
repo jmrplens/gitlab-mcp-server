@@ -311,6 +311,9 @@ func FormatTodoMarkdown(out TodoOutput) string {
 	}
 	card := toolutil.NewCard(&b, "To-do "+strconv.FormatInt(out.ID, 10))
 	card.Link("Epic", fmt.Sprintf("&%d %s", out.EpicIID, out.TargetTitle), out.TargetURL)
+	if out.Group != nil {
+		card.Field("Group", out.Group.FullPath)
+	}
 	card.Field("Action", out.ActionName)
 	card.Field("State", out.State)
 	if out.Author != nil {

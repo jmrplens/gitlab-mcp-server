@@ -450,13 +450,15 @@ func TestDeclaredUnsurfaced_NamesWhatTheTreeHolds(t *testing.T) {
 		categoryReadForItsOwnUse:          true,
 		categoryMintedForViewer:           true,
 		categoryAssociationNeverPreloaded: true,
+		categoryRESTRouteOfAGraphQLShape:  true,
 	}
 	for _, declaration := range declaredUnsurfaced {
 		t.Run(declaration.key(), func(t *testing.T) {
+			dir, name := declaredTypeLocation(declaration.Package, declaration.Type)
 			if _, statErr := os.Stat(filepath.Join(root, declaration.Package)); statErr != nil {
 				t.Errorf("package %s: %v", declaration.Package, statErr)
-			} else if declaration.Type != "" && !packageTypeNames(t, filepath.Join(root, declaration.Package))[declaration.Type] {
-				t.Errorf("package %s declares no type %s", declaration.Package, declaration.Type)
+			} else if declaration.Type != "" && !packageTypeNames(t, filepath.Join(root, dir))[name] {
+				t.Errorf("package %s declares no type %s", dir, name)
 			}
 			if _, held := doc.Entities[declaration.Entity]; !held {
 				t.Errorf("entity %s is not in the live record", declaration.Entity)

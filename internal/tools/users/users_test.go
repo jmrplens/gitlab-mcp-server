@@ -1003,6 +1003,21 @@ func TestListContributionEvents_APIError(t *testing.T) {
 	}
 }
 
+// TestListContributionEvents_UndecodableCapture_IsAnError verifies an answer
+// client-go decodes and the captured read of the keys it does not model
+// cannot (a ref_count that is no number) is refused with the operation's
+// name, rather than published with the keys silently left out.
+func TestListContributionEvents_UndecodableCapture_IsAnError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"project_id":5,"action_name":"pushed to","push_data":{"commit_count":1,"ref_count":"three"}}]`)
+	}))
+
+	_, err := ListContributionEvents(t.Context(), client, ListContributionEventsInput{UserID: "7"})
+	if err == nil || !strings.Contains(err.Error(), "list_contribution_events") {
+		t.Fatalf("ListContributionEvents() error = %v, want the undecodable answer refused as list_contribution_events", err)
+	}
+}
+
 // Associations Count.
 
 // TestGetAssociationsCount_Success verifies GetAssociationsCount when success.
@@ -1672,7 +1687,7 @@ func TestListContributionEvents_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 				"target_title":"target title","created_at":"2026-03-15T09:00:00Z",
 				"author_id":9,"author_username":"ann","imported":true,"imported_from":"github",
 				"author":{"id":9,"username":"ann","name":"Ann","state":"active"},
-				"push_data":{"commit_count":2,"action":"pushed","ref_type":"branch","ref":"main","commit_title":"Fix it"},
+				"push_data":{"commit_count":2,"action":"pushed","ref_type":"branch","ref":"main","commit_title":"Fix it","ref_count":3},
 				"wiki_page":{"format":"markdown","slug":"home","title":"Home","wiki_page_meta_id":4}
 			}]`)
 		case "/api/v4/projects/5":
@@ -1708,7 +1723,7 @@ func TestListContributionEvents_EveryFieldIsReadFromItsOwnKey(t *testing.T) {
 		ImportedFrom:   "github",
 		Author:         &events.UserOutput{ID: 9, Username: "ann", Name: "Ann", State: "active"},
 		PushData: &events.ContributionEventPushDataOutput{
-			CommitCount: 2, Action: "pushed", RefType: "branch", Ref: "main", CommitTitle: "Fix it",
+			CommitCount: 2, Action: "pushed", RefType: "branch", Ref: "main", CommitTitle: "Fix it", RefCount: new(int64(3)),
 		},
 		WikiPage: &events.WikiPageOutput{Format: "markdown", Slug: "home", Title: "Home", WikiPageMetaID: 4},
 	}
@@ -2388,7 +2403,7 @@ const fullUserJSON = `{
 	"projects_limit":50,"can_create_project":true,"can_create_group":true,"can_create_organization":true,
 	"note":"admin note","using_license_seat":true,"theme_id":2,"color_scheme_id":3,
 	"shared_runners_minutes_limit":100,"extra_shared_runners_minutes_limit":200,"namespace_id":7,
-	"identities":[{"provider":"ldap","extern_uid":"u1"}],
+	"identities":[{"provider":"ldap","extern_uid":"u1","saml_provider_id":5}],
 	"scim_identities":[{"extern_uid":"s1","group_id":9,"active":true}],
 	"custom_attributes":[{"key":"team","value":"core"}],
 	"created_by":{"id":1,"username":"root","name":"Root","state":"active","created_at":"2025-01-01T00:00:00Z"}
@@ -2468,8 +2483,9 @@ func assertFullUserScalars(t *testing.T, out Output) {
 // assertFullUserSubObjects verifies the nested sub-objects toOutput maps.
 func assertFullUserSubObjects(t *testing.T, out Output) {
 	t.Helper()
-	if len(out.Identities) != 1 || out.Identities[0].ExternUID != "u1" {
-		t.Errorf("identities = %+v", out.Identities)
+	if len(out.Identities) != 1 || out.Identities[0].ExternUID != "u1" ||
+		out.Identities[0].SAMLProviderID == nil || *out.Identities[0].SAMLProviderID != 5 {
+		t.Errorf("identities = %+v, want u1 with the SAML provider 5 read off the capture", out.Identities)
 	}
 	if len(out.SCIMIdentities) != 1 || out.SCIMIdentities[0].GroupID != 9 {
 		t.Errorf("scim identities = %+v", out.SCIMIdentities)
@@ -2488,10 +2504,10 @@ func TestToOutput_NilAndEmptySubObjects(t *testing.T) {
 	if got := toOutput(nil, toolutil.InstanceUserExtra{}); got.ID != 0 {
 		t.Errorf("toOutput(nil) = %+v, want zero", got)
 	}
-	if got := toIdentityOutputs([]*gl.UserIdentity{}); got != nil {
+	if got := toIdentityOutputs([]*gl.UserIdentity{}, toolutil.UserExtra{}); got != nil {
 		t.Errorf("toIdentityOutputs(empty) = %+v, want nil", got)
 	}
-	if got := toIdentityOutputs([]*gl.UserIdentity{nil}); got != nil {
+	if got := toIdentityOutputs([]*gl.UserIdentity{nil}, toolutil.UserExtra{}); got != nil {
 		t.Errorf("toIdentityOutputs([nil]) = %+v, want nil", got)
 	}
 	if got := toCustomAttributeOutputs([]*gl.CustomAttribute{}); got != nil {

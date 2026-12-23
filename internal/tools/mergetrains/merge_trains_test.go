@@ -240,7 +240,7 @@ func wantPopulatedMergeTrain() Output {
 			WebURL:      "https://gitlab.example.com/-/merge_requests/5",
 		},
 		User:         &toolutil.BasicUserOutput{ID: 7, Username: "admin"},
-		Pipeline:     &toolutil.PipelineOutput{ID: 200},
+		Pipeline:     &toolutil.PipelineInfoOutput{ID: 200},
 		TargetBranch: "main",
 		Status:       "merged",
 		Duration:     new(int64(120)),
@@ -909,13 +909,10 @@ func assertJSONBody(t *testing.T, body []byte, want map[string]any) {
 }
 
 // TestToOutput_FullPipeline verifies a populated pipeline reaches the output as
-// a nested object rather than as an id: its scalars, its user, its five
-// timestamps, and the detailed status with its illustration image.
-//
-// It samples those fields rather than asserting the whole pipeline, because the
-// conversion is [toolutil.NewPipelineOutput]'s and is held field by field
-// there; what this test is about is that [toOutput] reaches for it at all. The
-// comment used to say "mirrored in full", which the body never checked.
+// a nested object carrying the keys API::Entities::Ci::PipelineBasic renders,
+// each read from its own SDK field, and none of the gl.Pipeline fields that
+// entity never sends (user, the durations, the detailed status and the rest),
+// even when the SDK value holds them.
 func TestToOutput_FullPipeline(t *testing.T) {
 	created := mustParseTime(t, "2026-01-15T10:00:00Z")
 	mt := &gl.MergeTrain{
@@ -940,30 +937,16 @@ func TestToOutput_FullPipeline(t *testing.T) {
 	if out.User == nil || out.User.AvatarURL != "a" {
 		t.Fatalf("user = %+v, want full BasicUser", out.User)
 	}
-	if out.Pipeline == nil {
-		t.Fatal("pipeline is nil, want populated")
+	want := toolutil.PipelineInfoOutput{
+		ID: 200, IID: 3, ProjectID: 42, Status: "success", Source: "push", Ref: "main",
+		SHA: "deadbeef", WebURL: "https://gl/pipe/200",
+		UpdatedAt: "2026-01-15T10:00:00Z", CreatedAt: "2026-01-15T10:00:00Z",
 	}
-	assertFullPipeline(t, out.Pipeline)
-}
-
-// assertFullPipeline verifies the sampled fields of a populated pipeline: six
-// scalars, the user, the five timestamps and the detailed status.
-func assertFullPipeline(t *testing.T, p *toolutil.PipelineOutput) {
-	t.Helper()
-	switch {
-	case p.ID != 200, p.IID != 3, p.Source != "push", p.SHA != "deadbeef", p.Coverage != "90", p.WebURL != "https://gl/pipe/200":
-		t.Errorf("pipeline scalars = %+v", p)
+	if out.Pipeline == nil || *out.Pipeline != want {
+		t.Fatalf("pipeline = %+v, want %+v", out.Pipeline, want)
 	}
-	if p.User == nil || p.User.Username != "admin" {
-		t.Errorf("pipeline.user = %+v, want admin", p.User)
-	}
-	switch {
-	case p.StartedAt == "", p.FinishedAt == "", p.CommittedAt == "", p.UpdatedAt == "", p.CreatedAt == "":
-		t.Errorf("pipeline timestamps missing = %+v", p)
-	}
-	ds := p.DetailedStatus
-	if ds == nil || ds.Label != "passed" || ds.Illustration == nil || ds.Illustration.Image != "img.png" {
-		t.Errorf("pipeline.detailed_status = %+v", ds)
+	if pipelineBasicOutput(nil) != nil {
+		t.Error("pipelineBasicOutput(nil) should be nil")
 	}
 }
 
@@ -1084,7 +1067,7 @@ func TestFormatListMarkdown(t *testing.T) {
 						TargetBranch: "main",
 						Status:       "merged",
 						User:         &toolutil.BasicUserOutput{ID: 1, Username: "admin"},
-						Pipeline:     &toolutil.PipelineOutput{ID: 200, Status: "success", WebURL: "https://gitlab.example.com/-/pipelines/200"},
+						Pipeline:     &toolutil.PipelineInfoOutput{ID: 200, Status: "success", WebURL: "https://gitlab.example.com/-/pipelines/200"},
 						Duration:     new(int64(120)),
 						MergeRequest: MergeRequestOutput{IID: 5, Title: "Fix bug", WebURL: "https://gitlab.example.com/-/merge_requests/5"},
 					},
@@ -1148,7 +1131,7 @@ func TestFormatOutputMarkdown(t *testing.T) {
 				TargetBranch: "main",
 				Status:       "merged",
 				User:         &toolutil.BasicUserOutput{ID: 1, Username: "admin"},
-				Pipeline:     &toolutil.PipelineOutput{ID: 200, Status: "success", WebURL: "https://gitlab.example.com/-/pipelines/200"},
+				Pipeline:     &toolutil.PipelineInfoOutput{ID: 200, Status: "success", WebURL: "https://gitlab.example.com/-/pipelines/200"},
 				Duration:     new(int64(120)),
 				CreatedAt:    "2026-01-15T10:00:00Z",
 				UpdatedAt:    "2026-01-16T10:00:00Z",
@@ -1259,7 +1242,7 @@ func TestFormatOutputMarkdown(t *testing.T) {
 				TargetBranch: "main",
 				Status:       "idle",
 				MergeRequest: MergeRequestOutput{IID: 8, Title: "Retry"},
-				Pipeline:     &toolutil.PipelineOutput{Status: "created"},
+				Pipeline:     &toolutil.PipelineInfoOutput{Status: "created"},
 			},
 			want: "## Merge Train #7\n\n" +
 				"- **ID**: 7\n" +
@@ -1277,7 +1260,7 @@ func TestFormatOutputMarkdown(t *testing.T) {
 				TargetBranch: "main",
 				Status:       "idle",
 				MergeRequest: MergeRequestOutput{IID: 9, Title: "Ship"},
-				Pipeline:     &toolutil.PipelineOutput{ID: 300, WebURL: "https://gitlab.example.com/-/pipelines/300"},
+				Pipeline:     &toolutil.PipelineInfoOutput{ID: 300, WebURL: "https://gitlab.example.com/-/pipelines/300"},
 			},
 			want: "## Merge Train #8\n\n" +
 				"- **ID**: 8\n" +

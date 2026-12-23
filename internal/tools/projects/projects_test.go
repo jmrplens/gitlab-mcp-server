@@ -3579,6 +3579,25 @@ func TestFormatMarkdown_Minimal(t *testing.T) {
 	}
 }
 
+// TestFormatMarkdown_Fork_NamesProjectGetForItsParent pins the step a fork's
+// card adds for the compact parent row it embeds: project.get with the
+// parent's ID, after the steps every project card carries.
+func TestFormatMarkdown_Fork_NamesProjectGetForItsParent(t *testing.T) {
+	md := FormatMarkdown(Output{
+		ID: 1, Name: "fork", Visibility: testPublic,
+		ForkedFromProject: &ForkParentOutput{ID: 7, PathWithNamespace: "upstream/proj"},
+	})
+	want := "## Project: fork\n\n" +
+		"- **ID**: 1\n" +
+		"- **Visibility**: public\n" +
+		"- **Forked From**: upstream/proj\n\n" +
+		projectCardHints +
+		"- Use action 'project.get' to read the project this one was forked from in full, passing project_id 7\n"
+	if md != want {
+		t.Errorf("FormatMarkdown()\n got: %q\nwant: %q", md, want)
+	}
+}
+
 // TestFormatDeleteMarkdown covers FormatDeleteMarkdown with table-driven
 // subtests, each comparing the whole card.
 func TestFormatDeleteMarkdown(t *testing.T) {

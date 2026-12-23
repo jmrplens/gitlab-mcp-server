@@ -2599,10 +2599,34 @@ type DependencyOutput struct {
 	ProjectID           int64                       `json:"project_id"`
 }
 
-// dependencyExtra is what the dependency entity sends beside the blocking
-// merge request that the SDK's struct leaves behind.
+// dependencyExtra is what the dependency entity sends that the SDK's struct
+// leaves behind: the blocked merge request, and the fork collaboration keys
+// of both ends.
 type dependencyExtra struct {
-	BlockedMergeRequest *gl.BlockingMergeRequest `json:"blocked_merge_request"`
+	BlockingMergeRequest forkCollaborationExtra    `json:"blocking_merge_request"`
+	BlockedMergeRequest  *blockedMergeRequestExtra `json:"blocked_merge_request"`
+}
+
+// blockedMergeRequestExtra is the blocked end of a dependency: the
+// MergeRequestBasic gl.BlockingMergeRequest decodes, and the fork keys it
+// does not.
+type blockedMergeRequestExtra struct {
+	gl.BlockingMergeRequest
+	forkCollaborationExtra
+}
+
+// forkCollaborationExtra is the pair of keys MergeRequestBasic sends only for
+// a merge request from a fork, which gl.BlockingMergeRequest does not model.
+type forkCollaborationExtra struct {
+	AllowCollaboration    *bool `json:"allow_collaboration"`
+	AllowMaintainerToPush *bool `json:"allow_maintainer_to_push"`
+}
+
+// withForkCollaboration sets the fork keys of extra on mr.
+func withForkCollaboration(mr *BlockingMergeRequestOutput, extra forkCollaborationExtra) *BlockingMergeRequestOutput {
+	mr.AllowCollaboration = extra.AllowCollaboration
+	mr.AllowMaintainerToPush = extra.AllowMaintainerToPush
+	return mr
 }
 
 // capturedDependencies reads one extra per dependency off a captured list
@@ -2636,10 +2660,10 @@ func dependencyToOutput(d *gl.MergeRequestDependency, extra dependencyExtra) Dep
 	out := DependencyOutput{
 		ID:                   d.ID,
 		ProjectID:            d.ProjectID,
-		BlockingMergeRequest: blockingMergeRequestOutput(d.BlockingMergeRequest),
+		BlockingMergeRequest: withForkCollaboration(blockingMergeRequestOutput(d.BlockingMergeRequest), extra.BlockingMergeRequest),
 	}
-	if extra.BlockedMergeRequest != nil {
-		out.BlockedMergeRequest = blockingMergeRequestOutput(*extra.BlockedMergeRequest)
+	if blocked := extra.BlockedMergeRequest; blocked != nil {
+		out.BlockedMergeRequest = withForkCollaboration(blockingMergeRequestOutput(blocked.BlockingMergeRequest), blocked.forkCollaborationExtra)
 	}
 	return out
 }

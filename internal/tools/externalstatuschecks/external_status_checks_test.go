@@ -589,7 +589,7 @@ func TestToProjectStatusCheckOutput_Conversion(t *testing.T) {
 			{ID: 100, ProjectID: 1, Name: "main", CodeOwnerApprovalRequired: true},
 		},
 	}
-	out := toProjectStatusCheckOutput(check)
+	out := toProjectStatusCheckOutput(check, statusCheckExtra{})
 	if out.ID != 42 || out.Name != "Scan" || out.ProjectID != 1 {
 		t.Errorf("unexpected output: %+v", out)
 	}
@@ -612,9 +612,141 @@ func TestToProjectStatusCheckOutput_NoBranches(t *testing.T) {
 		ID:   1,
 		Name: "No Branches",
 	}
-	out := toProjectStatusCheckOutput(check)
+	out := toProjectStatusCheckOutput(check, statusCheckExtra{})
 	if len(out.ProtectedBranches) != 0 {
 		t.Errorf("expected 0 branches, got %d", len(out.ProtectedBranches))
+	}
+}
+
+// statusCheckWithWholeBranch is a project status check whose one protected
+// branch carries every key ::API::Entities::ProtectedBranch sends, the ones
+// gl.StatusCheckProtectedBranch does not model included.
+const statusCheckWithWholeBranch = `{"id":7,"name":"Scan","project_id":1,"external_url":"https://scan.example.com","hmac":false,
+"protected_branches":[{"id":100,"name":"main","code_owner_approval_required":true,"allow_force_push":true,"inherited":false,
+"push_access_levels":[{"id":11,"access_level":40,"access_level_description":"Maintainers","deploy_key_id":3,"user_id":null,"group_id":null}],
+"merge_access_levels":[{"id":12,"access_level":30,"access_level_description":"Developers + Maintainers","user_id":null,"group_id":null,"member_role_id":9,"member_role_name":"Reviewer"}],
+"unprotect_access_levels":[{"id":13,"access_level":40,"access_level_description":"Maintainers","user_id":5,"group_id":null}]}]}`
+
+// assertWholeBranch holds the one branch of statusCheckWithWholeBranch to
+// every key the capture adds beside the ones client-go decodes.
+func assertWholeBranch(t *testing.T, out ProjectStatusCheckOutput) {
+	t.Helper()
+	if len(out.ProtectedBranches) != 1 {
+		t.Fatalf("ProtectedBranches = %d, want 1", len(out.ProtectedBranches))
+	}
+	b := out.ProtectedBranches[0]
+	if b.ID != 100 || b.Name != "main" || !b.CodeOwnerApprovalRequired || !b.AllowForcePush {
+		t.Errorf("branch = %+v, want id 100, main, code owner approval and force push", b)
+	}
+	if b.Inherited == nil || *b.Inherited {
+		t.Errorf("Inherited = %v, want false", b.Inherited)
+	}
+	if len(b.PushAccessLevels) != 1 || b.PushAccessLevels[0].DeployKeyID != 3 || b.PushAccessLevels[0].AccessLevel != 40 {
+		t.Errorf("PushAccessLevels = %+v, want one maintainer level with deploy key 3", b.PushAccessLevels)
+	}
+	if len(b.MergeAccessLevels) != 1 || b.MergeAccessLevels[0].MemberRoleID != 9 || b.MergeAccessLevels[0].MemberRoleName != "Reviewer" {
+		t.Errorf("MergeAccessLevels = %+v, want one level with member role 9 Reviewer", b.MergeAccessLevels)
+	}
+	if len(b.UnprotectAccessLevels) != 1 || b.UnprotectAccessLevels[0].UserID != 5 {
+		t.Errorf("UnprotectAccessLevels = %+v, want one level for user 5", b.UnprotectAccessLevels)
+	}
+}
+
+// TestProjectStatusChecks_ProtectedBranch_PublishesWhatTheCaptureCarries
+// holds the list, the create and the update to the access levels, the force
+// push flag and the inherited flag of each protected branch, which GitLab
+// sends and client-go does not model.
+func TestProjectStatusChecks_ProtectedBranch_PublishesWhatTheCaptureCarries(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/projects/1/external_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, "["+statusCheckWithWholeBranch+"]")
+	})
+	mux.HandleFunc("POST /api/v4/projects/1/external_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, statusCheckWithWholeBranch)
+	})
+	mux.HandleFunc("PUT /api/v4/projects/1/external_status_checks/7", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, statusCheckWithWholeBranch)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	t.Run("list", func(t *testing.T) {
+		out, err := ListProjectExternalStatusChecks(t.Context(), client, ListProjectInput{ProjectID: "1"})
+		if err != nil {
+			t.Fatalf("ListProjectExternalStatusChecks() error = %v", err)
+		}
+		if len(out.Items) != 1 {
+			t.Fatalf("Items = %d, want 1", len(out.Items))
+		}
+		assertWholeBranch(t, out.Items[0])
+	})
+	t.Run("create", func(t *testing.T) {
+		out, err := CreateProjectExternalStatusCheck(t.Context(), client, CreateProjectInput{
+			ProjectID: "1", Name: "Scan", ExternalURL: "https://scan.example.com",
+		})
+		if err != nil {
+			t.Fatalf("CreateProjectExternalStatusCheck() error = %v", err)
+		}
+		assertWholeBranch(t, out)
+	})
+	t.Run("update", func(t *testing.T) {
+		out, err := UpdateProjectExternalStatusCheck(t.Context(), client, UpdateProjectInput{
+			ProjectID: "1", CheckID: 7, Name: "Scan",
+		})
+		if err != nil {
+			t.Fatalf("UpdateProjectExternalStatusCheck() error = %v", err)
+		}
+		assertWholeBranch(t, out)
+	})
+}
+
+// TestProjectStatusChecks_CapturedAnswerUnreadable_ReturnsError holds the
+// list and the create to an answer client-go decodes and the capture reader
+// cannot hold: a protected branch whose allow_force_push is not a boolean.
+func TestProjectStatusChecks_CapturedAnswerUnreadable_ReturnsError(t *testing.T) {
+	const bad = `{"id":7,"name":"Scan","project_id":1,"protected_branches":[{"id":100,"name":"main","allow_force_push":"yes"}]}`
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/projects/1/external_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, "["+bad+"]")
+	})
+	mux.HandleFunc("POST /api/v4/projects/1/external_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusCreated, bad)
+	})
+	client := testutil.NewTestClient(t, mux)
+
+	t.Run("list", func(t *testing.T) {
+		if _, err := ListProjectExternalStatusChecks(t.Context(), client, ListProjectInput{ProjectID: "1"}); err == nil {
+			t.Fatal("ListProjectExternalStatusChecks() error = nil, want the capture's decode error")
+		}
+	})
+	t.Run("create", func(t *testing.T) {
+		_, err := CreateProjectExternalStatusCheck(t.Context(), client, CreateProjectInput{
+			ProjectID: "1", Name: "Scan", ExternalURL: "https://scan.example.com",
+		})
+		if err == nil {
+			t.Fatal("CreateProjectExternalStatusCheck() error = nil, want the capture's decode error")
+		}
+	})
+}
+
+// TestProjectStatusChecks_CaptureLengthDiffers_ReturnsError holds the list to
+// a captured answer whose length is not the one client-go decoded, which
+// happens only when the two read different bodies.
+func TestProjectStatusChecks_CaptureLengthDiffers_ReturnsError(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v4/projects/1/external_status_checks", func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"name":"a"},{"id":2,"name":"b"}]`)
+	})
+	client := testutil.NewTestClient(t, mux)
+	_, err := listProjectStatusChecks(t.Context(), "1", "op", "hint",
+		func(projectID string, opts ...gl.RequestOptionFunc) ([]*gl.ProjectStatusCheck, *gl.Response, error) {
+			checks, resp, err := client.GL().ExternalStatusChecks.ListProjectExternalStatusChecks(projectID, nil, opts...)
+			if len(checks) > 1 {
+				checks = checks[:1]
+			}
+			return checks, resp, err
+		})
+	if err == nil || !strings.Contains(err.Error(), "holds 2 status checks and the SDK decoded 1") {
+		t.Fatalf("listProjectStatusChecks() error = %v, want a length mismatch", err)
 	}
 }
 

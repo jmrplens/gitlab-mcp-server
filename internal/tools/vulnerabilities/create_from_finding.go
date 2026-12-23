@@ -45,9 +45,11 @@ type CreatedFindingOutput struct {
 // CreateFromFindingOutput is the vulnerability created, as GitLab's
 // API::Entities::Vulnerability exposes it. The fields GitLab answers null on
 // every vulnerability since it retired them (start_date, due_date,
-// last_edited_at and the editor and updater IDs) are left out. The
-// confirmation's author and instant are read from the captured response
-// (ADR-0021), since client-go's ProjectVulnerability models neither.
+// last_edited_at and the editor and updater IDs) are left out, and so is the
+// confidence client-go's ProjectVulnerability still models, which the entity
+// does not expose at all. The confirmation's author and instant are read from
+// the captured response (ADR-0021), since client-go's ProjectVulnerability
+// models neither.
 type CreateFromFindingOutput struct {
 	toolutil.HintableOutput
 	ID                      int64                 `json:"id"`
@@ -55,7 +57,6 @@ type CreateFromFindingOutput struct {
 	Description             string                `json:"description,omitempty"`
 	State                   string                `json:"state"`
 	Severity                string                `json:"severity,omitempty"`
-	Confidence              string                `json:"confidence,omitempty"`
 	ReportType              string                `json:"report_type,omitempty"`
 	ProjectID               int64                 `json:"project_id,omitempty"`
 	ProjectPath             string                `json:"project_path,omitempty"`
@@ -133,7 +134,6 @@ func createdVulnerabilityOutput(v *gl.ProjectVulnerability) CreateFromFindingOut
 		Description:             v.Description,
 		State:                   v.State,
 		Severity:                v.Severity,
-		Confidence:              v.Confidence,
 		ReportType:              v.ReportType,
 		ProjectDefaultBranch:    v.ProjectDefaultBranch,
 		ResolvedOnDefaultBranch: v.ResolvedOnDefaultBranch,

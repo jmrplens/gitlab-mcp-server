@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -1102,5 +1104,117 @@ func TestFormatScheduleAllMarkdown(t *testing.T) {
 		"- Use action 'storage_move.retrieve_all_snippet' to watch the scheduled moves progress\n"
 	if md != want {
 		t.Errorf("schedule-all card:\n got %q\nwant %q", md, want)
+	}
+}
+
+// storageMoveWithAuthorJSON is a move whose snippet carries the author
+// ::API::Entities::BasicSnippet sends and gl.RepositorySnippet does not model.
+const storageMoveWithAuthorJSON = `{
+	"id": 1, "state": "finished", "source_storage_name": "default", "destination_storage_name": "storage2",
+	"snippet": {
+		"id": 55, "title": "my-snippet", "project_id": 9,
+		"author": {"id": 7, "username": "ada", "name": "Ada", "state": "active", "locked": false,
+			"avatar_url": "https://gitlab.example.com/a.png", "web_url": "https://gitlab.example.com/ada"}
+	}
+}`
+
+// TestStorageMoves_SnippetAuthor_IsReadFromTheCapture holds every route that
+// answers with a move to the author of its snippet, which only the captured
+// answer carries.
+func TestStorageMoves_SnippetAuthor_IsReadFromTheCapture(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && (r.URL.Path == "/api/v4/snippet_repository_storage_moves" ||
+			r.URL.Path == "/api/v4/snippets/55/repository_storage_moves"):
+			testutil.RespondJSON(w, http.StatusOK, `[`+storageMoveWithAuthorJSON+`]`)
+		case r.Method == http.MethodGet:
+			testutil.RespondJSON(w, http.StatusOK, storageMoveWithAuthorJSON)
+		case r.Method == http.MethodPost:
+			testutil.RespondJSON(w, http.StatusCreated, storageMoveWithAuthorJSON)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	wantAuthor := toolutil.UserBasicOutput{
+		ID: 7, Username: "ada", Name: "Ada", State: "active",
+		AvatarURL: "https://gitlab.example.com/a.png", WebURL: "https://gitlab.example.com/ada",
+	}
+	check := func(t *testing.T, out Output) {
+		t.Helper()
+		if out.Snippet == nil || out.Snippet.Author == nil || *out.Snippet.Author != wantAuthor {
+			t.Errorf("snippet = %+v, want author %+v", out.Snippet, wantAuthor)
+		}
+	}
+	ctx := context.Background()
+	t.Run("retrieve_all", func(t *testing.T) {
+		out, err := RetrieveAll(ctx, client, ListInput{})
+		if err != nil || len(out.Moves) != 1 {
+			t.Fatalf("RetrieveAll() = %+v, %v; want one move", out, err)
+		}
+		check(t, out.Moves[0])
+	})
+	t.Run("retrieve_for_snippet", func(t *testing.T) {
+		out, err := RetrieveForSnippet(ctx, client, ListForSnippetInput{SnippetID: 55})
+		if err != nil || len(out.Moves) != 1 {
+			t.Fatalf("RetrieveForSnippet() = %+v, %v; want one move", out, err)
+		}
+		check(t, out.Moves[0])
+	})
+	t.Run("get", func(t *testing.T) {
+		out, err := Get(ctx, client, IDInput{ID: 1})
+		if err != nil {
+			t.Fatalf("Get() error = %v", err)
+		}
+		check(t, out)
+	})
+	t.Run("get_for_snippet", func(t *testing.T) {
+		out, err := GetForSnippet(ctx, client, SnippetMoveInput{SnippetID: 55, ID: 1})
+		if err != nil {
+			t.Fatalf("GetForSnippet() error = %v", err)
+		}
+		check(t, out)
+	})
+	t.Run("schedule", func(t *testing.T) {
+		out, err := Schedule(ctx, client, ScheduleInput{SnippetID: 55})
+		if err != nil {
+			t.Fatalf("Schedule() error = %v", err)
+		}
+		check(t, out)
+	})
+}
+
+// TestStorageMoves_CapturedAnswerUnreadable_ReturnsError holds a single move
+// and a page of moves to an answer client-go decodes and the capture reader
+// cannot hold: a snippet author that is not an object.
+func TestStorageMoves_CapturedAnswerUnreadable_ReturnsError(t *testing.T) {
+	const bad = `{"id": 1, "state": "finished", "snippet": {"id": 55, "title": "s", "author": "ada"}}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v4/snippet_repository_storage_moves" {
+			testutil.RespondJSON(w, http.StatusOK, `[`+bad+`]`)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, bad)
+	}))
+	if _, err := Get(context.Background(), client, IDInput{ID: 1}); err == nil {
+		t.Error("Get() error = nil, want the capture's decode error")
+	}
+	if _, err := RetrieveAll(context.Background(), client, ListInput{}); err == nil {
+		t.Error("RetrieveAll() error = nil, want the capture's decode error")
+	}
+}
+
+// TestCapturedMoves_LengthDiffers_ReturnsError holds the page reader to a
+// capture whose count is not the one client-go decoded.
+func TestCapturedMoves_LengthDiffers_ReturnsError(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `[`+storageMoveJSON+`,`+storageMoveJSON+`]`)
+	}))
+	ctx, captured := gitlabclient.WithResponseCapture(context.Background())
+	moves, _, err := client.GL().SnippetRepositoryStorageMove.RetrieveAllStorageMoves(gl.RetrieveAllSnippetStorageMovesOptions{}, gl.WithContext(ctx))
+	if err != nil {
+		t.Fatalf("RetrieveAllStorageMoves() error = %v", err)
+	}
+	if _, err = capturedMoves("op", moves[:1], captured); err == nil || !strings.Contains(err.Error(), "holds 2 storage moves") {
+		t.Fatalf("capturedMoves() error = %v, want a length mismatch", err)
 	}
 }

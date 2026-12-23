@@ -145,11 +145,14 @@ type Output struct {
 	IsFollowed        *bool  `json:"is_followed,omitempty"`
 }
 
-// IdentityOutput mirrors gl.UserIdentity, a provider/extern_uid pair linking a
-// user to an external authentication source.
+// IdentityOutput is one identity linking a user to an external authentication
+// source, as API::Entities::Identity renders it: the provider, the user's ID
+// there, and the SAML provider of a group_saml identity, which client-go's
+// UserIdentity does not model and is read from the captured response.
 type IdentityOutput struct {
-	Provider  string `json:"provider"`
-	ExternUID string `json:"extern_uid"`
+	Provider       string `json:"provider"`
+	ExternUID      string `json:"extern_uid"`
+	SAMLProviderID *int64 `json:"saml_provider_id,omitempty"`
 }
 
 // SCIMIdentityOutput mirrors gl.SCIMIdentity, a SCIM provisioning identity for
@@ -214,7 +217,7 @@ func toOutput(u *gl.User, extra toolutil.UserExtra) Output {
 		UsingLicenseSeat:               u.UsingLicenseSeat,
 		NamespaceID:                    u.NamespaceID,
 		Locked:                         u.Locked,
-		Identities:                     toIdentityOutputs(u.Identities),
+		Identities:                     toIdentityOutputs(u.Identities, extra),
 		SCIMIdentities:                 toSCIMIdentityOutputs(u.SCIMIdentities),
 		CustomAttributes:               toCustomAttributeOutputs(u.CustomAttributes),
 		CreatedBy:                      toBasicUserOutput(u.CreatedBy),
@@ -247,16 +250,22 @@ func toOutput(u *gl.User, extra toolutil.UserExtra) Output {
 	return o
 }
 
-func toIdentityOutputs(identities []*gl.UserIdentity) []IdentityOutput {
+// toIdentityOutputs converts the user's identities, each with the SAML
+// provider extra read off the captured answer at the same position.
+func toIdentityOutputs(identities []*gl.UserIdentity, extra toolutil.UserExtra) []IdentityOutput {
 	if len(identities) == 0 {
 		return nil
 	}
 	out := make([]IdentityOutput, 0, len(identities))
-	for _, id := range identities {
+	for i, id := range identities {
 		if id == nil {
 			continue
 		}
-		out = append(out, IdentityOutput{Provider: id.Provider, ExternUID: id.ExternUID})
+		out = append(out, IdentityOutput{
+			Provider:       id.Provider,
+			ExternUID:      id.ExternUID,
+			SAMLProviderID: extra.IdentitySAMLProviderID(i),
+		})
 	}
 	if len(out) == 0 {
 		return nil

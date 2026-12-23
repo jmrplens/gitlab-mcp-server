@@ -44,11 +44,16 @@ type ContentInput struct {
 	Ref         string               `json:"ref" jsonschema:"Branch or tag to use for CI includes resolution"`
 }
 
-// Include represents an include block found in the CI configuration.
+// Include represents an include block found in the CI configuration, with
+// every key lib/api/entities/ci/lint/result/include.rb sends.
 type Include struct {
-	Type           string `json:"type"`
-	Location       string `json:"location"`
-	ContextProject string `json:"context_project,omitempty"`
+	Type           string         `json:"type"`
+	Location       string         `json:"location"`
+	Blob           string         `json:"blob,omitempty"`
+	Raw            string         `json:"raw,omitempty"`
+	Extra          map[string]any `json:"extra,omitempty"`
+	ContextProject string         `json:"context_project,omitempty"`
+	ContextSHA     string         `json:"context_sha,omitempty"`
 }
 
 // Output represents the result of a CI lint operation: what
@@ -77,7 +82,11 @@ func toOutput(r *gitlab.ProjectLintResult, jobs []toolutil.LintJobOutput) Output
 		includes = append(includes, Include{
 			Type:           inc.Type,
 			Location:       inc.Location,
+			Blob:           inc.Blob,
+			Raw:            inc.Raw,
+			Extra:          inc.Extra,
 			ContextProject: inc.ContextProject,
+			ContextSHA:     inc.ContextSHA,
 		})
 	}
 	return Output{
