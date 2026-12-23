@@ -10,13 +10,9 @@ package integrations
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/hashicorp/go-retryablehttp"
-	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -88,27 +84,21 @@ func TestIntegrationPath_AwkwardSlug_StaysOneSegment(t *testing.T) {
 // the slug in one segment each, and that a request client-go refuses to build
 // is returned as the handler's error.
 //
-// The request is refused by a client-wide request option, which client-go runs
-// inside NewRequest, after the URL is built and before anything is sent. That
-// is what lets an awkward slug be asserted per handler: the option reads the
-// escaped path and refuses, so no request reaches the mock (ForbiddenHandler
-// fails the test if one does) and nothing is written into the request
-// inventory, whose endpoint check would read such a slug as an endpoint GitLab
-// does not have. A handler that went back to building its path without
-// escaping the slug fails here, not only integrationPath. The expected suffixes
-// are written out rather than computed with integrationPath, so the handler is
-// held to the escaping and not merely to calling the helper.
-//
-// The refusal is also the one input that reaches the error branch after each
-// NewRequest call for a request with no body: a path that gl.PathEscape built
-// always decodes, so that branch is entered only when a request option fails.
+// [testutil.NewRefusingClient] refuses the request after its URL is built and
+// before anything is sent. That is what lets an awkward slug be asserted per
+// handler: nothing is written into the request inventory, whose endpoint check
+// would read such a slug as an endpoint GitLab does not have. A handler that
+// went back to building its path without escaping the slug fails here, not only
+// integrationPath. The expected paths are written out rather than computed with
+// integrationPath, so the handler is held to the escaping and not merely to
+// calling the helper.
 func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *testing.T) {
 	const (
 		awkwardGroup   = "100% my group/sub.group"
 		awkwardProject = "my group/my.project"
 		awkwardSlug    = "../users/1 %"
-		groupSuffix    = "/groups/100%25%20my%20group%2Fsub%2Egroup/integrations/%2E%2E%2Fusers%2F1%20%25"
-		projectSuffix  = "/projects/my%20group%2Fmy%2Eproject/integrations/%2E%2E%2Fusers%2F1%20%25"
+		groupPath      = "/api/v4/groups/100%25%20my%20group%2Fsub%2Egroup/integrations/%2E%2E%2Fusers%2F1%20%25"
+		projectPath    = "/api/v4/projects/my%20group%2Fmy%2Eproject/integrations/%2E%2E%2Fusers%2F1%20%25"
 	)
 	config := map[string]any{"webhook": testWebhook}
 
@@ -116,7 +106,7 @@ func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *
 		name       string
 		call       func(ctx context.Context, client *gitlabclient.Client) error
 		wantMethod string
-		wantSuffix string
+		wantPath   string
 	}{
 		{
 			name: "group get",
@@ -125,7 +115,7 @@ func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *
 				return err
 			},
 			wantMethod: http.MethodGet,
-			wantSuffix: groupSuffix,
+			wantPath:   groupPath,
 		},
 		{
 			name: "group set",
@@ -134,7 +124,7 @@ func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *
 				return err
 			},
 			wantMethod: http.MethodPut,
-			wantSuffix: groupSuffix,
+			wantPath:   groupPath,
 		},
 		{
 			name: "group delete",
@@ -142,7 +132,7 @@ func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *
 				return DeleteGroupIntegration(ctx, client, DeleteGroupIntegrationInput{GroupID: awkwardGroup, Slug: awkwardSlug})
 			},
 			wantMethod: http.MethodDelete,
-			wantSuffix: groupSuffix,
+			wantPath:   groupPath,
 		},
 		{
 			name: "project set",
@@ -151,33 +141,14 @@ func TestIntegrationRequests_RefusedBeforeSending_CarryEachValueInOneSegment(t *
 				return err
 			},
 			wantMethod: http.MethodPut,
-			wantSuffix: projectSuffix,
+			wantPath:   projectPath,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-			errRefused := errors.New("request refused before sending")
-			var method, escapedPath string
-			refuse := func(req *retryablehttp.Request) error {
-				method, escapedPath = req.Method, req.URL.EscapedPath()
-				return errRefused
-			}
-			if err := gl.WithRequestOptions(refuse)(client.GL()); err != nil {
-				t.Fatalf("installing the refusing request option: %v", err)
-			}
-
-			err := tt.call(t.Context(), client)
-			if !errors.Is(err, errRefused) {
-				t.Fatalf("error = %v, want it to wrap %v", err, errRefused)
-			}
-			if method != tt.wantMethod {
-				t.Errorf("request method = %q, want %q", method, tt.wantMethod)
-			}
-			if !strings.HasSuffix(escapedPath, tt.wantSuffix) {
-				t.Errorf("request path = %q, want it to end in %q", escapedPath, tt.wantSuffix)
-			}
+			client, refused := testutil.NewRefusingClient(t)
+			refused.AssertOnly(t, tt.call(t.Context(), client), tt.wantMethod, tt.wantPath)
 		})
 	}
 }

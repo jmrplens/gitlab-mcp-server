@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -100,6 +101,8 @@ func TestAssertNoteCommandsOnly_PassesTheAnswerAndRefusesANote(t *testing.T) {
 		{name: "a flag set", out: published(`{"system":false,"internal":true,"confidential":false,"imported":false,` + commandsOnlyFields + `}`), markdown: commandsOnlyCard},
 		{name: "a next step", out: published(`{"next_steps":["read the issue"],` + note + `}`), markdown: commandsOnlyCard},
 		{name: "a note card", out: published(`{` + note + `}`), markdown: "## Issue Note #0\n"},
+		{name: "a card that leaves out what the commands did", out: published(`{` + note + `}`), markdown: strings.ReplaceAll(commandsOnlyCard, "Added ~bug label.", "")},
+		{name: "a card that names note #0 beside what the commands did", out: published(`{` + note + `}`), markdown: commandsOnlyCard + "\nNote #0\n"},
 		{name: "a create naming a deleted note", out: published(`{` + note + `,"deleted_note_id":100}`), markdown: commandsOnlyCard},
 		{name: "a create card that does not say no note was kept", out: published(`{` + note + `}`), markdown: editedCard},
 		{name: "an edit that names no deleted note", out: published(`{` + note + `}`), markdown: editedCard, deleted: 100},

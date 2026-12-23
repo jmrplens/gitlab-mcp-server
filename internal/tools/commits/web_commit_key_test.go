@@ -87,6 +87,18 @@ func TestGetWebCommitPublicKey_CarriesTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestGetWebCommitPublicKey_RequestNotBuilt_ReturnsTheErrorAndSendsNothing
+// holds the read to the error client-go reports when it cannot build the
+// request, under its own operation, rather than answering an empty key.
+func TestGetWebCommitPublicKey_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetWebCommitPublicKey(t.Context(), client, WebCommitPublicKeyInput{})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/web_commits/public_key")
+	if err != nil && !strings.HasPrefix(err.Error(), opWebCommitPublicKey+": ") {
+		t.Errorf("error = %v, want it reported under %s", err, opWebCommitPublicKey)
+	}
+}
+
 // TestFormatWebCommitPublicKeyMarkdown asserts the card carries the key as a
 // code span and points at the commit signature read.
 func TestFormatWebCommitPublicKeyMarkdown(t *testing.T) {

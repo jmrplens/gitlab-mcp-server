@@ -519,9 +519,10 @@ func pass(document string) string {
 // learn, each the way a domain of this tree writes it:
 //
 //   - a test seam holding a function literal (the group boards'
-//     newRawRequest), a method expression (commits' newRequest) and a
-//     dispatch table of literals (the integrations' getters), all
-//     package-level variables a handler reaches only by naming them;
+//     newRawRequest), a method expression (the group credentials'
+//     newInventoryRequest) and a dispatch table of literals (the
+//     integrations' getters), all package-level variables a handler reaches
+//     only by naming them;
 //   - a route helper that wraps the delete it is handed in a literal of its
 //     own (awardEmojiDeleteRoute), called twice with two deletes;
 //   - two lists declaring one set of action names, told apart only by the

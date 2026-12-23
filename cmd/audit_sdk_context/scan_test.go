@@ -677,6 +677,54 @@ func Generic[F func(...gl.RequestOptionFunc) error](call F) error {
 	}
 }
 
+// TestScan_DefaultsOfAClient_AreNotARequest: gl.WithRequestOptions takes
+// request options and returns a client option, so it has no context to pass and
+// is not counted. A context that never ends is still reported among them,
+// written there or held in a variable, and so are the requests of the client it
+// configures, and a function of the same name that is not client-go's. One a
+// function builds is not seen, which is a stated limit.
+func TestScan_DefaultsOfAClient_AreNotARequest(t *testing.T) {
+	report := scanBody(t, `
+func Configure(c *gl.Client) error {
+	return gl.WithRequestOptions(gl.WithHeader("X", "y"))(c)
+}
+
+func Detach(c *gl.Client) error {
+	return gl.WithRequestOptions(gl.WithContext(context.Background()))(c)
+}
+
+func Held(c *gl.Client) error {
+	options := []gl.RequestOptionFunc{gl.WithContext(context.Background())}
+	return gl.WithRequestOptions(options...)(c)
+}
+
+func built() gl.RequestOptionFunc { return gl.WithContext(context.Background()) }
+
+func Hidden(c *gl.Client) error {
+	return gl.WithRequestOptions(built())(c)
+}
+
+func Get(c *gl.Client) {
+	_ = Configure(c)
+	_, _, _ = c.Projects.GetProject(1, nil)
+}
+
+func WithRequestOptions(options ...gl.RequestOptionFunc) {}
+
+func Own() {
+	WithRequestOptions()
+}
+`)
+	assertFindings(t, report,
+		"Detach: gl.WithRequestOptions "+reasonDetached,
+		"Held: gl.WithRequestOptions "+reasonDetached,
+		"Get: c.Projects.GetProject "+reasonMissing,
+		"Own: WithRequestOptions "+reasonMissing)
+	if report.Summary.Calls != 4 {
+		t.Errorf("calls = %d, want the 4 reported and neither Configure's nor Hidden's", report.Summary.Calls)
+	}
+}
+
 // TestScan_ACallHandedAnotherCallsResults_IsReported: `f(g())` has no
 // argument per parameter to read, so the options cannot be seen and the call
 // is reported rather than passed.

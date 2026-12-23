@@ -44,3 +44,17 @@ func TestFormatMarkdown_MovedChild_ShowsItsIdentity(t *testing.T) {
 	got := FormatMarkdown(Output{ID: 101, IID: 5, GlobalID: "gid://gitlab/WorkItem/101", Title: "First # task", WorkItemType: &WorkItemTypeOutput{Name: "Task"}})
 	assertContainsAll(t, got, "Child Work Item:", "101", "gid://gitlab/WorkItem/101", "Task", actionWorkItemGet)
 }
+
+// TestFormatMarkdown_ChildWithoutAType_LeavesTheTypeOut verifies that a child
+// GitLab sends no type of renders on the card without the field and in the
+// list with an empty cell, which keeps the columns of the row.
+func TestFormatMarkdown_ChildWithoutAType_LeavesTheTypeOut(t *testing.T) {
+	child := Output{ID: 101, IID: 5, Title: "First", State: "opened"}
+	if got := FormatMarkdown(child); !strings.Contains(got, "101") || strings.Contains(got, "Type") {
+		t.Errorf("card = %q, want the child with no type", got)
+	}
+	want := toolutil.MarkdownTableRow("101", "5", "First", "opened", "")
+	if got := FormatListMarkdown(ListOutput{Children: []Output{child}}); !strings.Contains(got, want) {
+		t.Errorf("list = %q, want the row %q", got, want)
+	}
+}

@@ -33,7 +33,7 @@ You are a Go Test Expert specializing in writing, analyzing, improving, and vali
 - Deep comparison with `reflect.DeepEqual` or field-by-field assertions (`go-cmp` is not a dependency of this project)
 - GitLab API response mocking (status codes, JSON payloads, pagination headers)
 - MCP tool handler testing (input validation, output assertions, error paths)
-- The shared helpers in `internal/testutil`: `NewTestClient(tb, handler)`, `RespondJSON`, `RespondJSONWithPagination` with `PaginationHeaders`, `AssertRequestMethod` / `AssertRequestPath` / `AssertQueryParam`, `ForbiddenHandler`, `CancelledCtx`, `CaptureSlog`
+- The shared helpers in `internal/testutil`: `NewTestClient(tb, handler)`, `RespondJSON`, `RespondJSONWithPagination` with `PaginationHeaders`, `AssertRequestMethod` / `AssertRequestPath` / `AssertQueryParam`, `ForbiddenHandler`, `NewRefusingClient` (the error branch after `NewRequest`, with no seam in the handler), `CancelledCtx`, `CaptureSlog`
 
 ## Mandatory: Test Documentation
 

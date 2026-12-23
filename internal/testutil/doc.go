@@ -21,6 +21,9 @@
 //     to following it through the next_page_token its first page publishes.
 //   - Request assertions: [AssertRequestMethod], [AssertRequestPath], and
 //     [AssertQueryParam] validate inbound HTTP calls in mock handlers.
+//   - Requests that cannot be built: [NewRefusingClient] returns a client
+//     client-go builds no request for, and the record of the ones it was asked
+//     for, which is how the error branch after NewRequest is reached.
 //   - Context and logging: [CancelledCtx] returns a pre-cancelled context;
 //     [CaptureSlog] captures [log/slog] output to a buffer for assertions.
 //   - Progress: [ProgressMessages] runs a handler with a request that asks

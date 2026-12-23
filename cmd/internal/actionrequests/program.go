@@ -247,10 +247,10 @@ func (p *Program) indexFunctions(pkg *packages.Package) {
 // this tree writes: a test seam holding a function literal
 // (`var newDownloadRequest = func(...)` in the packages), a dispatch table of
 // literals selected by a key (`integrationGetters`), and a method expression
-// (`var newRequest = (*gl.Client).NewRequest` in commits). A body that names
-// the variable reaches whatever its initializer names, which is what the
-// stand-in records; a table is reached whole, because which entry runs is
-// decided by the caller's input. The stand-in has no body of its own to
+// (`var newInventoryRequest = (*gl.Client).NewRequest` in groupcredentials). A
+// body that names the variable reaches whatever its initializer names, which is
+// what the stand-in records; a table is reached whole, because which entry runs
+// is decided by the caller's input. The stand-in has no body of its own to
 // resolve a return in, so its declaration carries none.
 func (p *Program) indexInitializers(pkg *packages.Package) {
 	for _, file := range pkg.Syntax {

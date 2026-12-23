@@ -111,6 +111,18 @@ func TestGetSequence_CarriesTheCallersContext(t *testing.T) {
 	}
 }
 
+// TestGetSequence_RequestNotBuilt_ReturnsTheErrorAndSendsNothing holds
+// GetSequence to the error client-go reports when it cannot build the request,
+// under its own operation, rather than answering a count of zero.
+func TestGetSequence_RequestNotBuilt_ReturnsTheErrorAndSendsNothing(t *testing.T) {
+	client, refused := testutil.NewRefusingClient(t)
+	_, err := GetSequence(t.Context(), client, SequenceInput{ProjectID: "group/app", SHA: "feat/x"})
+	refused.AssertOnly(t, err, http.MethodGet, "/api/v4/projects/group%2Fapp/repository/commits/feat%2Fx/sequence")
+	if err != nil && !strings.HasPrefix(err.Error(), opSequence+": ") {
+		t.Errorf("error = %v, want it reported under %s", err, opSequence)
+	}
+}
+
 // TestFormatSequenceMarkdown asserts the card names the commit, escaped as a
 // heading, the count and the parent mode, and points at the commit read.
 func TestFormatSequenceMarkdown(t *testing.T) {

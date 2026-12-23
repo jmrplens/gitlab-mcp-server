@@ -63,6 +63,15 @@
 // context is usually derived from context.Background() by a timeout before it
 // is used.
 //
+// gl.WithRequestOptions takes request options and builds no request: it
+// returns the client option that hands them to every request the client builds
+// later, each judged where it is built. It is reported only when one of them,
+// written in the call or held in a variable it hands over, is gl.WithContext
+// of a context that never ends. One the walk cannot trace, built by a function
+// for instance, is not seen, and costs no request its context: client-go
+// applies these options before the request's own, so the caller's context
+// replaces it, and a request that passes none is reported itself.
+//
 // None of these rules reads control flow. A variable counts as carrying the
 // context if any assignment of it does, a parameter counts as forwarded even
 // where the function reassigns it before the call, and a rebinding counts

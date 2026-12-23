@@ -46,7 +46,8 @@
 //   - A package-level variable's initializer is indexed as a function of its
 //     own, so a test seam holding a literal (the packages' newDownloadRequest),
 //     a dispatch table of literals (the integrations' getters) and a method
-//     expression (commits' newRequest) are reached by the bodies that name them.
+//     expression (the group credentials' newInventoryRequest) are reached by the
+//     bodies that name them.
 //
 // Every indexed body records the GraphQL documents it names (by text, since
 // what a document asks for is each reader's question), whether it reaches the
