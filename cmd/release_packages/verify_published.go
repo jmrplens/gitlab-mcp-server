@@ -174,7 +174,7 @@ func (v *verifyPublished) fetch(rawURL string, wait allowance) ([]byte, error) {
 		if err == nil {
 			return body, nil
 		}
-		if wait == nil || !wait.wait() {
+		if !wait.wait() {
 			return nil, &fetchError{attempts: attempt, cause: err}
 		}
 		v.sayf("  .. %s: %v; retrying (attempt %d)", rawURL, err, attempt+1)
@@ -724,7 +724,7 @@ func (v *verifyPublished) checkPypiProvenance(served map[string]string) {
 		var others []string
 		for _, bundle := range bundles {
 			others = append(others, describePublisher(bundle.publisher))
-			if slices.IndexFunc(pypiPublisher, func(field [2]string) bool { return bundle.publisher[field[0]] != field[1] }) < 0 {
+			if ourPublisher(bundle) {
 				ours = append(ours, bundle.statements...)
 			}
 		}
@@ -941,6 +941,9 @@ func nugetUnsigned(blob []byte) ([]byte, error) {
 	if offset != cdOffset+cdSize {
 		return nil, errors.New("the central directory is not the size its end record says")
 	}
+	if offset > eocd {
+		return nil, fmt.Errorf("the central directory ends at offset %d, past the start of its end record", offset)
+	}
 	var signatures []record
 	for _, r := range records {
 		if r.name == ".signature.p7s" {
@@ -954,6 +957,9 @@ func nugetUnsigned(blob []byte) ([]byte, error) {
 		return nil, errors.New("more than one .signature.p7s entry")
 	}
 	signature := signatures[0]
+	if signature.localsAt >= cdOffset {
+		return nil, fmt.Errorf(".signature.p7s names a local entry at offset %d, which is past the entries", signature.localsAt)
+	}
 	if slices.ContainsFunc(records, func(r record) bool { return r.localsAt > signature.localsAt }) {
 		return nil, errors.New(".signature.p7s is not the last local entry")
 	}
