@@ -18,6 +18,7 @@ package common
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -91,6 +92,10 @@ func TestAccessTokens_Project_Lifecycle_ThroughSelfRotation(t *testing.T) {
 		if !containsID(accessTokenIDs(listed.Tokens), created.ID) {
 			e.T.Errorf("the tokens of project %d do not hold %d: %+v", project.ID, created.ID, listed.Tokens)
 		}
+		found := harness.Do[accesstokens.ListOutput](s, actionAccessTokenProjectList, withParams(scope, map[string]any{"search": name, "revoked": false}))
+		if ids := accessTokenIDs(found.Tokens); !slices.Equal(ids, []int64{created.ID}) {
+			e.T.Errorf("the live tokens of project %d named %q are %v, want %d alone", project.ID, name, ids, created.ID)
+		}
 
 		rotated := harness.Do[accesstokens.Output](s, actionAccessTokenProjectRotate, withParams(scope, map[string]any{"token_id": created.ID, "expires_at": accessTokenExpiry()}))
 		if rotated.ID == 0 || rotated.ID == created.ID || rotated.Token == "" {
@@ -111,6 +116,10 @@ func TestAccessTokens_Project_Lifecycle_ThroughSelfRotation(t *testing.T) {
 		active := harness.Do[accesstokens.ListOutput](s, actionAccessTokenProjectList, withParams(scope, map[string]any{"state": tokenStateActive}))
 		if containsID(accessTokenIDs(active.Tokens), selfRotated.ID) {
 			e.T.Errorf("token %d is still listed as active after its revocation", selfRotated.ID)
+		}
+		revoked := harness.Do[accesstokens.ListOutput](s, actionAccessTokenProjectList, withParams(scope, map[string]any{"revoked": true}))
+		if !containsID(accessTokenIDs(revoked.Tokens), selfRotated.ID) {
+			e.T.Errorf("the revoked tokens of project %d do not hold %d: %v", project.ID, selfRotated.ID, accessTokenIDs(revoked.Tokens))
 		}
 	})
 }

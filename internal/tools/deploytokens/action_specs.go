@@ -154,15 +154,15 @@ type deployTokenActionMetaEntry struct {
 // (deployTokenOptions / deployTokenDescription).
 var deployTokenActionMeta = map[string]deployTokenActionMetaEntry{
 	"deploy_token_list_all": {
-		usage:   "List ALL deploy tokens across the whole GitLab instance in one call (admin only). Use this instead of deploy_token_list_project or deploy_token_list_group when you need every instance-wide token, not just those owned by a single project or group.",
+		usage:   "List ALL deploy tokens across the whole GitLab instance in one call (admin only). Use this instead of deploy_token_list_project or deploy_token_list_group when you need every instance-wide token, not just those owned by a single project or group. Set active to leave out revoked and expired tokens, and page and per_page to walk a long list.",
 		aliases: []string{"list all deploy tokens", "instance deploy tokens", "audit deploy tokens instance-wide", "enumerate every deploy token"},
 	},
 	"deploy_token_list_project": {
-		usage:   "List the deploy tokens owned by one project. Use this to inventory a project's registry/repository deploy credentials before creating or revoking one.",
+		usage:   "List the deploy tokens owned by one project. Use this to inventory a project's registry/repository deploy credentials before creating or revoking one. Set active to leave out revoked and expired tokens.",
 		aliases: []string{"list project deploy tokens", "show deploy tokens for project", "project deploy credentials"},
 	},
 	"deploy_token_list_group": {
-		usage:   "List the deploy tokens owned by one group. Use this to inventory a group's shared deploy credentials across its projects.",
+		usage:   "List the deploy tokens owned by one group. Use this to inventory a group's shared deploy credentials across its projects. Set active to leave out revoked and expired tokens.",
 		aliases: []string{"list group deploy tokens", "show deploy tokens for group", "group deploy credentials"},
 	},
 	"deploy_token_get_project": {

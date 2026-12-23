@@ -17,6 +17,7 @@ import (
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -506,6 +507,80 @@ func TestDelete_MissingSAMLGroupName(t *testing.T) {
 	err := Delete(context.Background(), client, DeleteInput{GroupID: "mygroup"})
 	if err == nil {
 		t.Fatal("Delete() expected error for missing saml_group_name, got nil")
+	}
+}
+
+// TestLinkByName_Provider_IsSentAsGiven verifies that the read and the
+// deletion of one link send the provider that tells it from another of the same
+// name: the name of a provider, the empty string that selects the link with no
+// provider, and nothing at all when the caller names none, which is what
+// GitLab decides the ambiguity by.
+func TestLinkByName_Provider_IsSentAsGiven(t *testing.T) {
+	calls := []struct {
+		name string
+		call func(client *gitlabclient.Client, provider *string) error
+	}{
+		{name: "get", call: func(client *gitlabclient.Client, provider *string) error {
+			_, err := Get(t.Context(), client, GetInput{GroupID: "mygroup", SAMLGroupName: "saml-devs", Provider: provider})
+			return err
+		}},
+		{name: "delete", call: func(client *gitlabclient.Client, provider *string) error {
+			return Delete(t.Context(), client, DeleteInput{GroupID: "mygroup", SAMLGroupName: "saml-devs", Provider: provider})
+		}},
+	}
+	providers := []struct {
+		name     string
+		provider *string
+		want     string
+		wantSent bool
+	}{
+		{name: "named", provider: new("saml_okta"), want: "saml_okta", wantSent: true},
+		{name: "empty", provider: new(""), want: "", wantSent: true},
+		{name: "left out", provider: nil, want: "", wantSent: false},
+	}
+	for _, call := range calls {
+		for _, provider := range providers {
+			t.Run(call.name+" with the provider "+provider.name, func(t *testing.T) {
+				client, sent := testutil.RecordQueries(t, `{"name":"saml-devs","access_level":30}`)
+				if err := call.call(client, provider.provider); err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if got := sent.Path(); got != pathGroupSAMLOne {
+					t.Errorf("path = %q, want %q", got, pathGroupSAMLOne)
+				}
+				got, isSent := sent.Param("provider")
+				if got != provider.want || isSent != provider.wantSent {
+					t.Errorf("provider = %q (sent %t), want %q (sent %t)", got, isSent, provider.want, provider.wantSent)
+				}
+			})
+		}
+	}
+}
+
+// TestLinkByName_SeveralOfOneName_NamesTheProvider verifies that the 422
+// GitLab answers when several links share the name reaches the caller with what
+// settles it, and without the license and SSO causes of the other refusals.
+func TestLinkByName_SeveralOfOneName_NamesTheProvider(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusUnprocessableEntity,
+			`{"message":"Multiple group links found with the same name. Please specify a provider parameter to disambiguate."}`)
+	}))
+	_, getErr := Get(t.Context(), client, GetInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
+	deleteErr := Delete(t.Context(), client, DeleteInput{GroupID: "mygroup", SAMLGroupName: "saml-devs"})
+	for name, err := range map[string]error{"get": getErr, "delete": deleteErr} {
+		t.Run(name, func(t *testing.T) {
+			if err == nil {
+				t.Fatal("error = nil, want the 422")
+			}
+			for _, want := range []string{"set provider", "group.saml_link_list", "empty string"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to contain %q", err, want)
+				}
+			}
+			if strings.Contains(err.Error(), "SSO configured") {
+				t.Errorf("error = %q, want no word of the configuration the 422 says nothing about", err)
+			}
+		})
 	}
 }
 

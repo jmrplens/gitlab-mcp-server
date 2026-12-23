@@ -22,6 +22,7 @@ type ListInput struct {
 	Query        string               `json:"query,omitempty" jsonschema:"Filter members by name or username"`
 	UserIDs      []int                `json:"user_ids,omitempty" jsonschema:"Filter the results to only the listed user IDs"`
 	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" jsonschema:"Include seat usage information (is_using_seat) for each member"`
+	State        string               `json:"state,omitempty" tier:"premium" jsonschema:"Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both"`
 	toolutil.PaginationInput
 }
 
@@ -169,7 +170,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	opts.UserIDs = &ids
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	members, resp, err := client.GL().ProjectMembers.ListAllProjectMembers(string(input.ProjectID), opts, gl.WithContext(ctx))
+	members, resp, err := client.GL().ProjectMembers.ListAllProjectMembers(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"state": input.State}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("projectMembersList", err, http.StatusNotFound,
 			"verify project_id with project.get; lists direct + inherited members from parent groups")
@@ -208,6 +210,7 @@ type AddInput struct {
 	AccessLevel  int                  `json:"access_level"            jsonschema:"Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty"    jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID (Ultimate)"`
+	InviteSource string               `json:"invite_source,omitempty" jsonschema:"Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership"`
 }
 
 // EditInput defines parameters for editing a project member.
@@ -223,6 +226,12 @@ type EditInput struct {
 type DeleteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	UserID    int64                `json:"user_id"    jsonschema:"User ID of the member to remove,required"`
+	// SkipSubresources is named for what it does on a group. Of the member of
+	// a project it keeps the invitations alone
+	// (app/services/members/destroy_service.rb,
+	// delete_project_invitations_by).
+	SkipSubresources  bool `json:"skip_subresources,omitempty"  jsonschema:"Set true to keep the invitations to this project the member sent and nobody accepted yet, which GitLab deletes with the membership otherwise. A project has no subgroups for it to skip"`
+	UnassignIssuables bool `json:"unassign_issuables,omitempty" jsonschema:"Set true to also unassign the member from every issue and merge request of the project, which GitLab does in the background"`
 }
 
 // ---------------------------------------------------------------------------
@@ -317,7 +326,8 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	m, _, err := client.GL().ProjectMembers.AddProjectMember(string(input.ProjectID), opts, gl.WithContext(ctx))
+	m, _, err := client.GL().ProjectMembers.AddProjectMember(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"invite_source": input.InviteSource}))
 	if err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusConflict):
@@ -407,7 +417,11 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 		return toolutil.ErrRequiredInt64("memberDelete", "user_id")
 	}
 
-	_, err := client.GL().ProjectMembers.DeleteProjectMember(string(input.ProjectID), input.UserID, gl.WithContext(ctx))
+	_, err := client.GL().ProjectMembers.DeleteProjectMember(string(input.ProjectID), input.UserID, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"skip_subresources":  input.SkipSubresources,
+			"unassign_issuables": input.UnassignIssuables,
+		}))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("memberDelete", err, http.StatusForbidden,
 			"requires Maintainer role; you cannot remove members whose access level equals or exceeds yours; the last Owner of a project cannot be removed")

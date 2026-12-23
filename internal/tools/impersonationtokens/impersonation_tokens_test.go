@@ -629,6 +629,73 @@ func TestList_Sort_SendsNoOrderBy(t *testing.T) {
 	}
 }
 
+// TestList_Filters_SendEachUnderItsOwnName verifies that List sends every
+// filter of its route client-go's options do not carry, revoked false
+// included, and that a list asking for none of them sends none.
+func TestList_Filters_SendEachUnderItsOwnName(t *testing.T) {
+	filters := map[string]string{
+		"search":           "deploy",
+		"revoked":          "false",
+		"created_after":    "2026-01-01",
+		"created_before":   "2026-12-31",
+		"expires_after":    "2027-01-01",
+		"expires_before":   "2027-12-31",
+		"last_used_after":  "2026-06-01",
+		"last_used_before": "2026-06-30",
+	}
+	client, sent := testutil.RecordQueries(t, `[]`)
+	_, err := List(t.Context(), client, ListInput{
+		UserID:         42,
+		State:          "active",
+		Search:         "deploy",
+		Revoked:        new(false),
+		CreatedAfter:   "2026-01-01",
+		CreatedBefore:  "2026-12-31",
+		ExpiresAfter:   "2027-01-01",
+		ExpiresBefore:  "2027-12-31",
+		LastUsedAfter:  "2026-06-01",
+		LastUsedBefore: "2026-06-30",
+	})
+	if err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if got := sent.Path(); got != pathListTokens {
+		t.Errorf("path = %q, want %q", got, pathListTokens)
+	}
+	for param, want := range filters {
+		t.Run(param, func(t *testing.T) {
+			if got, _ := sent.Param(param); got != want {
+				t.Errorf("%s = %q, want %q", param, got, want)
+			}
+		})
+	}
+	if got, _ := sent.Param("state"); got != "active" {
+		t.Errorf("state = %q, want active beside the filters client-go does not model", got)
+	}
+
+	plain, none := testutil.RecordQueries(t, `[]`)
+	if _, err = List(t.Context(), plain, ListInput{UserID: 42}); err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	for param := range filters {
+		t.Run(param, func(t *testing.T) {
+			if got, isSent := none.Param(param); isSent {
+				t.Errorf("%s = %q was sent, and the caller gave none", param, got)
+			}
+		})
+	}
+}
+
+// TestList_InvalidDate_IsRefusedByItsOwnName verifies that a date that does
+// not parse refuses the list, naming the filter, before any request.
+func TestList_InvalidDate_IsRefusedByItsOwnName(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := List(t.Context(), client, ListInput{UserID: 42, ExpiresBefore: "soon"})
+	if err == nil || !strings.Contains(err.Error(), "expires_before must be a date") {
+		t.Fatalf("List() error = %v, want the refusal of expires_before", err)
+	}
+}
+
 // TestList_APIError verifies that List returns a wrapped error when the GitLab
 // API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.

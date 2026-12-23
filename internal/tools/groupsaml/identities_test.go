@@ -18,6 +18,7 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // identityBody is one API::Entities::IdentityDetail.
@@ -205,13 +206,16 @@ func TestIdentity_CarriesTheCallersContext(t *testing.T) {
 func TestFormatIdentityMarkdown(t *testing.T) {
 	active := true
 	card := FormatIdentityMarkdown(IdentityOutput{ExternUID: "jdoe|x", UserID: 7, Active: &active})
-	table := FormatIdentityListMarkdown(IdentityListOutput{Identities: []IdentityOutput{{ExternUID: "jdoe|x", UserID: 7}}})
+	table := FormatIdentityListMarkdown(IdentityListOutput{Identities: []IdentityOutput{
+		{ExternUID: "jdoe|x", UserID: 7},
+		{ExternUID: "asmith", UserID: 8, Active: &active},
+	}})
 	for name, check := range map[string]struct {
 		text string
 		want []string
 	}{
 		"card":  {card, []string{"SAML Identity", "jdoe|x", "group.saml_identity_update"}},
-		"table": {table, []string{"SAML Identities", "jdoe", "group.saml_identity_get"}},
+		"table": {table, []string{"SAML Identities", "jdoe", "| 7 | - |", "| 8 | " + toolutil.BoolEmoji(true) + " |", "group.saml_identity_get"}},
 		"empty": {FormatIdentityListMarkdown(IdentityListOutput{}), []string{"No SAML identities"}},
 	} {
 		t.Run(name, func(t *testing.T) {

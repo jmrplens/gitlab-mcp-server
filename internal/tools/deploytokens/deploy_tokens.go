@@ -70,17 +70,22 @@ func toOutput(t *gl.DeployToken) Output {
 // ---------------------------------------------------------------------------.
 
 // ListAllInput represents parameters for listing all instance deploy tokens.
-type ListAllInput struct{}
+type ListAllInput struct {
+	Active bool `json:"active,omitempty" jsonschema:"Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token"`
+	toolutil.PaginationInput
+}
 
 // ListProjectInput represents parameters for listing project deploy tokens.
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	Active    bool                 `json:"active,omitempty" jsonschema:"Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token"`
 	toolutil.PaginationInput
 }
 
 // ListGroupInput represents parameters for listing group deploy tokens.
 type ListGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
+	Active  bool                 `json:"active,omitempty" jsonschema:"Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token"`
 	toolutil.PaginationInput
 }
 
@@ -143,9 +148,16 @@ type DeleteGroupInput struct {
 // Handlers
 // ---------------------------------------------------------------------------.
 
-// ListAll lists all instance-level deploy tokens.
-func ListAll(ctx context.Context, client *gitlabclient.Client, _ ListAllInput) (ListOutput, error) {
-	tokens, resp, err := client.GL().DeployTokens.ListAllDeployTokens(gl.WithContext(ctx))
+// ListAll lists the deploy tokens of the whole instance. client-go's method
+// takes no options, so the filter and the page GitLab reads on the route go as
+// params it does not model.
+func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (ListOutput, error) {
+	tokens, resp, err := client.GL().DeployTokens.ListAllDeployTokens(gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"active":   input.Active,
+			"page":     input.Page,
+			"per_page": input.PerPage,
+		}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("deploy_token_list_all", err, http.StatusForbidden,
 			"listing all instance-level deploy tokens requires admin token")
@@ -180,7 +192,8 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	opts := &gl.ListProjectDeployTokensOptions{}
 	applyListPage(&opts.ListOptions, input.PaginationInput)
 
-	tokens, resp, err := client.GL().DeployTokens.ListProjectDeployTokens(string(input.ProjectID), opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().DeployTokens.ListProjectDeployTokens(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"active": input.Active}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("deploy_token_list_project", err, http.StatusForbidden,
 			"listing project deploy tokens requires Maintainer role; verify project_id with project.get")
@@ -198,7 +211,8 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 	opts := &gl.ListGroupDeployTokensOptions{}
 	applyListPage(&opts.ListOptions, input.PaginationInput)
 
-	tokens, resp, err := client.GL().DeployTokens.ListGroupDeployTokens(string(input.GroupID), opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().DeployTokens.ListGroupDeployTokens(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"active": input.Active}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("deploy_token_list_group", err, http.StatusForbidden,
 			"listing group deploy tokens requires Owner role; verify group_id with group.get")

@@ -35,9 +35,11 @@ type ListPATsInput struct {
 	State          string               `json:"state,omitempty"           jsonschema:"Filter by token state: all, active or inactive. Omitted, GitLab lists every state"`
 	Revoked        *bool                `json:"revoked,omitempty"         jsonschema:"Filter by revoked status"`
 	CreatedAfter   string               `json:"created_after,omitempty"   jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created on or before this date (YYYY-MM-DD)"`
+	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	ExpiresAfter   string               `json:"expires_after,omitempty"   jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
+	ExpiresBefore  string               `json:"expires_before,omitempty"  jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
 	Sort           string               `json:"sort,omitempty"            jsonschema:"Order of the tokens: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc"`
 	toolutil.PaginationInput
 }
@@ -46,7 +48,7 @@ type ListPATsInput struct {
 type ListSSHKeysInput struct {
 	GroupID       toolutil.StringOrInt `json:"group_id"                 jsonschema:"Group ID or URL-encoded path,required"`
 	CreatedAfter  string               `json:"created_after,omitempty"  jsonschema:"Return keys created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return keys created on or before this date (YYYY-MM-DD)"`
+	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return keys created before this date (YYYY-MM-DD)"`
 	ExpiresAfter  string               `json:"expires_after,omitempty"  jsonschema:"Return keys expiring on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore string               `json:"expires_before,omitempty" jsonschema:"Return keys expiring on or before this date (YYYY-MM-DD)"`
 	toolutil.PaginationInput
@@ -171,6 +173,9 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	if in.Revoked != nil {
 		opts.Revoked = in.Revoked
 	}
+	// client-go's options hold every date filter of the route but the two on
+	// the expiry.
+	var expiresAfter, expiresBefore *gl.ISOTime
 	// A filter that does not parse refuses the call: the parser before this
 	// dropped it and the inventory answered unfiltered (issue 1308).
 	if err := toolutil.ParseDateInputs(
@@ -178,11 +183,14 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 		toolutil.DateInput{Field: "created_before", Value: in.CreatedBefore, Dest: &opts.CreatedBefore},
 		toolutil.DateInput{Field: "last_used_after", Value: in.LastUsedAfter, Dest: &opts.LastUsedAfter},
 		toolutil.DateInput{Field: "last_used_before", Value: in.LastUsedBefore, Dest: &opts.LastUsedBefore},
+		toolutil.DateInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &expiresAfter},
+		toolutil.DateInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &expiresBefore},
 	); err != nil {
 		return PATListOutput{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	tokens, resp, err := client.GL().GroupCredentials.ListGroupPersonalAccessTokens(in.GroupID.String(), opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().GroupCredentials.ListGroupPersonalAccessTokens(in.GroupID.String(), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"expires_after": expiresAfter, "expires_before": expiresBefore}))
 	if err != nil {
 		return PATListOutput{}, wrapInventoryErr("list group PATs", err, groupCredentialInventoryHint)
 	}

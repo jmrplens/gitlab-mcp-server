@@ -1659,6 +1659,12 @@ func TestMemberAdd_SendsTheIdentityAndOptionsItWasGiven(t *testing.T) {
 			name:    "member_role_id is carried when set",
 			input:   AddInput{ProjectID: testProjectID, UserID: 10, AccessLevel: 30, MemberRoleID: 5},
 			present: map[string]any{fieldMemberRoleID: float64(5)},
+			absent:  []string{"invite_source"},
+		},
+		{
+			name:    "invite_source is carried when set",
+			input:   AddInput{ProjectID: testProjectID, UserID: 10, AccessLevel: 30, InviteSource: "onboarding"},
+			present: map[string]any{testFieldUserID: float64(10), "invite_source": "onboarding"},
 		},
 	}
 
@@ -1670,6 +1676,59 @@ func TestMemberAdd_SendsTheIdentityAndOptionsItWasGiven(t *testing.T) {
 				t.Fatalf("Add() unexpected error: %v", err)
 			}
 			assertMemberRequestBody(t, body, tt.present, tt.absent)
+		})
+	}
+}
+
+// TestDelete_OptionsOfTheRemoval_ReachTheQueryOnlyWhenAskedFor verifies that
+// the two options of a removal, which client-go models on the group route
+// alone, are sent when the caller sets them and never otherwise: a plain
+// removal takes the member's pending invitations with it and leaves their
+// issues assigned, as GitLab does by default.
+func TestDelete_OptionsOfTheRemoval_ReachTheQueryOnlyWhenAskedFor(t *testing.T) {
+	const skip, unassign = "skip_subresources", "unassign_issuables"
+	tests := []struct {
+		name  string
+		input DeleteInput
+		// want holds the options sent; one absent from it must not be.
+		want map[string]string
+	}{
+		{name: "neither", input: DeleteInput{ProjectID: testProjectID, UserID: 10}},
+		{name: "keep the invitations", input: DeleteInput{ProjectID: testProjectID, UserID: 10, SkipSubresources: true}, want: map[string]string{skip: "true"}},
+		{name: "unassign", input: DeleteInput{ProjectID: testProjectID, UserID: 10, UnassignIssuables: true}, want: map[string]string{unassign: "true"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, sent := testutil.RecordQueries(t, ``)
+			if err := Delete(t.Context(), client, tt.input); err != nil {
+				t.Fatalf("Delete() unexpected error: %v", err)
+			}
+			if got := sent.Path(); got != pathProjectMember10 {
+				t.Errorf("path = %q, want %q", got, pathProjectMember10)
+			}
+			for _, option := range []string{skip, unassign} {
+				want, wantSent := tt.want[option]
+				if got, isSent := sent.Param(option); got != want || isSent != wantSent {
+					t.Errorf("%s = %q (sent %t), want %q (sent %t)", option, got, isSent, want, wantSent)
+				}
+			}
+		})
+	}
+}
+
+// TestList_State_IsSentWhenGiven verifies that the membership state filter,
+// which client-go's options do not carry, reaches the query of the listing
+// with the inherited members, and that a listing of every state sends none.
+func TestList_State_IsSentWhenGiven(t *testing.T) {
+	for _, state := range []string{"awaiting", ""} {
+		t.Run("state "+state, func(t *testing.T) {
+			client, sent := testutil.RecordQueries(t, `[]`)
+			if _, err := List(t.Context(), client, ListInput{ProjectID: testProjectID, State: state}); err != nil {
+				t.Fatalf("List() unexpected error: %v", err)
+			}
+			if got, isSent := sent.Param("state"); got != state || isSent != (state != "") {
+				t.Errorf("state = %q (sent %t), want %q", got, isSent, state)
+			}
 		})
 	}
 }

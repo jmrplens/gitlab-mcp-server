@@ -17,10 +17,10 @@ import (
 // pointer, so that a role these routes answer with and the role a membership
 // nests are held to one list of permissions.
 //
-// These stay off [Permissions], which is the create-input fragment as well as
-// part of the output: `gl.CreateMemberRoleOptions` accepts the same 20 the
-// struct models, so putting them there would advertise request parameters the
-// SDK cannot send.
+// These stay off [Permissions], which is a fragment of the create inputs as
+// well as part of the output: it holds the 20 `gl.CreateMemberRoleOptions`
+// carries, and [Output] already publishes the rest from here. The ones a
+// create accepts are on [UnmodeledPermissions], which only the inputs embed.
 type roleExtra = toolutil.MemberRoleExtra
 
 // capturedRole reads the permissions client-go's MemberRole does not model off

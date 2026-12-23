@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -101,6 +103,15 @@ func TestListDirect_Refusals(t *testing.T) {
 			t.Fatalf("error = %v, want the hint naming project.members", err)
 		}
 	})
+	t.Run("an answer the capture cannot read", func(t *testing.T) {
+		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `[{"id":7,"username":"alice","membership_state":3}]`)
+		}))
+		out, err := ListDirect(t.Context(), client, DirectListInput{ProjectID: "42"})
+		if err == nil || !strings.Contains(err.Error(), "membership_state") {
+			t.Fatalf("ListDirect() = %+v, %v; want an error naming membership_state", out, err)
+		}
+	})
 	t.Run("cancelled before the request", func(t *testing.T) {
 		var hits atomic.Int32
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -116,6 +127,38 @@ func TestListDirect_Refusals(t *testing.T) {
 			t.Errorf("%d requests sent, want none", hits.Load())
 		}
 	})
+}
+
+// TestListDirect_SkipUsers_IsSentAsAList verifies that the users to leave out
+// reach GitLab as the list its route declares, beside the filters client-go
+// models, and that a listing leaving nobody out sends no key for them.
+func TestListDirect_SkipUsers_IsSentAsAList(t *testing.T) {
+	tests := []struct {
+		name  string
+		input DirectListInput
+		want  []string
+	}{
+		{name: "two users", input: DirectListInput{ProjectID: "42", Query: "ali", SkipUsers: []int64{7, 9}}, want: []string{"7", "9"}},
+		{name: "nobody", input: DirectListInput{ProjectID: "42", Query: "ali"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var query url.Values
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query = r.URL.Query()
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := ListDirect(t.Context(), client, tt.input); err != nil {
+				t.Fatalf("ListDirect() unexpected error: %v", err)
+			}
+			if got := query["skip_users[]"]; !slices.Equal(got, tt.want) {
+				t.Errorf("skip_users[] = %v, want %v", got, tt.want)
+			}
+			if got := query.Get("query"); got != "ali" {
+				t.Errorf("query = %q, want ali beside it", got)
+			}
+		})
+	}
 }
 
 // TestListDirect_CarriesTheCallersContext holds the request to the handler's

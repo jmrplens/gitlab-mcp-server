@@ -50,6 +50,7 @@ type CreateInstanceInput struct {
 	BaseAccessLevel int    `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
+	UnmodeledPermissions
 }
 
 // CreateGroupInput holds parameters for creating a group member role.
@@ -59,6 +60,7 @@ type CreateGroupInput struct {
 	BaseAccessLevel int                  `json:"base_access_level" jsonschema:"Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level,required"`
 	Description     string               `json:"description,omitempty" jsonschema:"Description of the custom role"`
 	Permissions
+	UnmodeledPermissions
 }
 
 // DeleteInstanceInput holds parameters for deleting an instance member role.
@@ -95,6 +97,42 @@ type Permissions struct {
 	RemoveGroup                *bool `json:"remove_group,omitempty"                  jsonschema:"Allow remove group"`
 	RemoveProject              *bool `json:"remove_project,omitempty"                jsonschema:"Allow remove project"`
 }
+
+// UnmodeledPermissions are the permissions a create accepts and
+// gl.CreateMemberRoleOptions does not carry. They are apart from
+// [Permissions] because [Output] embeds that one beside
+// [toolutil.MemberRoleExtra], which publishes these names already.
+//
+// The three on vulnerabilities each require read_vulnerability
+// (ee/config/custom_abilities), which GitLab refuses the role without unless
+// the base access level already includes it.
+type UnmodeledPermissions struct {
+	DismissVulnerability                *bool `json:"dismiss_vulnerability,omitempty"                   jsonschema:"Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later"`
+	UpdateVulnerabilitySeverity         *bool `json:"update_vulnerability_severity,omitempty"           jsonschema:"Allow changing the severity of vulnerabilities. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later"`
+	UpdateVulnerabilityStatus           *bool `json:"update_vulnerability_status,omitempty"             jsonschema:"Allow confirming, resolving and reverting vulnerabilities to Needs triage, but not dismissing them, which is dismiss_vulnerability. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later"`
+	ReadContainerRegistryProtectionRule *bool `json:"read_container_registry_protection_rule,omitempty" jsonschema:"Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later"`
+	ReadPackageProtectionRule           *bool `json:"read_package_protection_rule,omitempty"            jsonschema:"Allow read-only access to a project's package protection rules. GitLab 19.7 or later"`
+}
+
+// params returns the permissions the caller gave, keyed as the routes declare
+// them.
+func (p UnmodeledPermissions) params() toolutil.UnmodeledParams {
+	return toolutil.UnmodeledParams{
+		"dismiss_vulnerability":                   p.DismissVulnerability,
+		"update_vulnerability_severity":           p.UpdateVulnerabilitySeverity,
+		"update_vulnerability_status":             p.UpdateVulnerabilityStatus,
+		"read_container_registry_protection_rule": p.ReadContainerRegistryProtectionRule,
+		"read_package_protection_rule":            p.ReadPackageProtectionRule,
+	}
+}
+
+// missingRequirement is how MemberRole words the refusal of a permission that
+// needs another one the role does not have
+// (ee/app/models/members/member_role.rb, validate_requirements).
+const (
+	missingRequirement     = "has to be enabled in order to enable"
+	missingRequirementHint = "a permission of this role needs another one: set the one GitLab names first to true as well (dismiss_vulnerability, update_vulnerability_severity and update_vulnerability_status need read_vulnerability), or leave out the one that needs it"
+)
 
 // Output represents a member role.
 //
@@ -348,8 +386,12 @@ func CreateInstance(ctx context.Context, client *gitlabclient.Client, in CreateI
 	}
 	opts := buildCreateOpts(in)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	role, _, err := client.GL().MemberRolesService.CreateInstanceMemberRole(opts, gl.WithContext(ctx))
+	role, _, err := client.GL().MemberRolesService.CreateInstanceMemberRole(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(in.params()))
 	if err != nil {
+		if toolutil.ContainsAny(err, missingRequirement) {
+			return Output{}, toolutil.WrapErrWithHint("create instance member role", err, missingRequirementHint)
+		}
 		return Output{}, toolutil.WrapErrWithStatusHint("create instance member role", err, http.StatusBadRequest,
 			"requires admin + self-managed Ultimate; base_access_level must be one of "+toolutil.CustomRoleBaseAccessLevels.Choices()+"; name must be unique; permissions are a list of valid permission strings")
 	}
@@ -376,8 +418,12 @@ func CreateGroup(ctx context.Context, client *gitlabclient.Client, in CreateGrou
 		Permissions:     in.Permissions,
 	})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	role, _, err := client.GL().MemberRolesService.CreateMemberRole(in.GroupID.String(), opts, gl.WithContext(ctx))
+	role, _, err := client.GL().MemberRolesService.CreateMemberRole(in.GroupID.String(), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(in.params()))
 	if err != nil {
+		if toolutil.ContainsAny(err, missingRequirement) {
+			return Output{}, toolutil.WrapErrWithHint(opCreateGroupMemberRole, err, missingRequirementHint)
+		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return Output{}, toolutil.WrapErrWithHint(opCreateGroupMemberRole, err, groupMemberRoleSelfManagedHint)
 		}

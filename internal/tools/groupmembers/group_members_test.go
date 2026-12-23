@@ -284,6 +284,36 @@ func TestAddMember_MemberRoleID(t *testing.T) {
 	}
 }
 
+// TestAddMember_InviteSource_IsSentOnlyWhenGiven verifies that the label
+// GitLab tracks an addition under, which client-go's options do not carry,
+// reaches the body beside the ones they do, and that an addition naming none
+// sends no key: GitLab fails a request whose label is the empty string.
+func TestAddMember_InviteSource_IsSentOnlyWhenGiven(t *testing.T) {
+	for _, source := range []string{"onboarding", ""} {
+		t.Run("source "+source, func(t *testing.T) {
+			var body map[string]any
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				testutil.AssertRequestMethod(t, r, http.MethodPost)
+				testutil.AssertRequestPath(t, r, "/api/v4/groups/5/members")
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode body: %v", err)
+				}
+				testutil.RespondJSON(w, http.StatusCreated, `{"id":20,"username":"u","name":"U","state":"active","access_level":30}`)
+			}))
+			if _, err := AddMember(t.Context(), client, AddInput{GroupID: "5", UserID: 20, AccessLevel: 30, InviteSource: source}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if body["user_id"] != float64(20) {
+				t.Errorf("user_id = %v, want 20 beside the label", body["user_id"])
+			}
+			got, isSent := body["invite_source"]
+			if isSent != (source != "") || (isSent && got != source) {
+				t.Errorf("invite_source = %v (sent %t), want %q", got, isSent, source)
+			}
+		})
+	}
+}
+
 // TestEditMember_MemberRoleID verifies that a non-zero member_role_id is sent
 // in the EditGroupMember request body.
 func TestEditMember_MemberRoleID(t *testing.T) {

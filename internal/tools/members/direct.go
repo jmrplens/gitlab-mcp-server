@@ -24,6 +24,7 @@ type DirectListInput struct {
 	ProjectID    toolutil.StringOrInt `json:"project_id"               jsonschema:"Project ID or URL-encoded path,required"`
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name, email or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the results to only the listed user IDs"`
+	SkipUsers    []int64              `json:"skip_users,omitempty"     jsonschema:"Leave these user IDs out of the results. GitLab Community Edition ignores it"`
 	ShowSeatInfo bool                 `json:"show_seat_info,omitempty" jsonschema:"Include seat usage information (is_using_seat) for each member"`
 	toolutil.PaginationInput
 }
@@ -51,7 +52,8 @@ func ListDirect(ctx context.Context, client *gitlabclient.Client, input DirectLi
 		opts.UserIDs = &input.UserIDs
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	members, resp, err := client.GL().ProjectMembers.ListProjectMembers(string(input.ProjectID), opts, gl.WithContext(ctx))
+	members, resp, err := client.GL().ProjectMembers.ListProjectMembers(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_users": input.SkipUsers}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(opDirectList, err, http.StatusNotFound,
 			"verify project_id with project.get; this lists the project's own members, and project.members adds the ones inherited from parent groups")
