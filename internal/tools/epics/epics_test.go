@@ -7,9 +7,12 @@ package epics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -177,7 +180,7 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		query := r.URL.Query()
 		for _, key := range []string{
 			"state", "search", "labels", "sort", "order_by", "author_id",
-			"author_username", "confidential",
+			"author_username", "confidential", "not[author_id]",
 			"my_reaction_emoji", "created_after", "created_before",
 			"updated_after", "updated_before", "with_labels_details",
 			"include_ancestor_groups", "include_descendant_groups", "per_page",
@@ -198,6 +201,7 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		State:              "opened",
 		Search:             "planning",
 		AuthorID:           &authorID,
+		NotAuthorID:        new(int64(8)),
 		AuthorUsername:     "alice",
 		Confidential:       &include,
 		LabelName:          []string{"urgent"},
@@ -1802,6 +1806,11 @@ func TestList_WorkItemsOnlyFilters_RouteToTheWorkItemsPath(t *testing.T) {
 		{"weight", func(in *ListInput) { in.Weight = "5" }},
 		{"weight_wildcard_id", func(in *ListInput) { in.WeightWildcardID = "NONE" }},
 		{"subscribed", func(in *ListInput) { in.Subscribed = "EXPLICITLY_SUBSCRIBED" }},
+		{"not_parent_ids", func(in *ListInput) { in.NotParentIDs = []string{"gid://gitlab/WorkItem/9"} }},
+		{"parent_wildcard_id", func(in *ListInput) { in.ParentWildcardID = "ANY" }},
+		{"include_descendant_work_items", func(in *ListInput) { in.IncludeDescendantWorkItems = new(false) }},
+		{"a filter both lists share", func(in *ListInput) { in.OrLabelNames = []string{"bug"} }},
+		{"two excluded authors", func(in *ListInput) { in.NotAuthorUsername = []string{"alice", "bob"} }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1822,6 +1831,107 @@ func TestList_WorkItemsOnlyFilters_RouteToTheWorkItemsPath(t *testing.T) {
 	}
 }
 
+// TestList_RESTPath_SendsTheExclusions verifies what the REST endpoint can
+// exclude leaves the listing there, page parameters included, and is sent in
+// the not hash GitLab reads.
+func TestList_RESTPath_SendsTheExclusions(t *testing.T) {
+	var query url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	input := ListInput{
+		FullPath:          testFullPath,
+		NotAuthorUsername: []string{"alice"},
+		NotLabelName:      []string{"bug", "wontfix"},
+		Page:              2,
+	}
+	if _, err := List(t.Context(), client, input); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for name, want := range map[string]string{"not[author_username]": "alice", "not[labels]": "bug,wontfix", "page": "2"} {
+		t.Run(name, func(t *testing.T) {
+			if got := query.Get(name); got != want {
+				t.Errorf("%s = %q, want %q", name, got, want)
+			}
+		})
+	}
+}
+
+// TestList_UnmodeledFilters_ReachTheWire verifies the filters client-go has
+// no field for go out on the document it builds, beside the one that keeps
+// the list to epics.
+func TestList_UnmodeledFilters_ReachTheWire(t *testing.T) {
+	var body struct {
+		Variables map[string]any `json:"variables"`
+	}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode GraphQL request: %v", err)
+		}
+		testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
+	}))
+	input := ListInput{
+		FullPath: testFullPath, ParentIDs: []string{"gid://gitlab/WorkItem/9"}, IncludeDescendantWorkItems: new(true),
+		NotParentIDs:      []string{"gid://gitlab/WorkItem/8"},
+		NotAuthorUsername: []string{"alice"},
+		OrLabelNames:      []string{"a", "b"},
+		Timeframe:         &toolutil.WorkItemTimeframe{Start: "2026-01-01", End: "2026-06-30"},
+	}
+	if _, err := List(t.Context(), client, input); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for name, want := range map[string]any{
+		"types":                      []any{"EPIC"},
+		"parentIds":                  []any{"gid://gitlab/WorkItem/9"},
+		"includeDescendantWorkItems": true,
+		"not":                        map[string]any{"parentIds": []any{"gid://gitlab/WorkItem/8"}, "authorUsername": []any{"alice"}},
+		"or":                         map[string]any{"labelNames": []any{"a", "b"}},
+		"timeframe":                  map[string]any{"start": "2026-01-01", "end": "2026-06-30"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := body.Variables[name]; !reflect.DeepEqual(got, want) {
+				t.Errorf("variable %s = %#v, want %#v", name, got, want)
+			}
+		})
+	}
+}
+
+// TestList_UnmodeledFilters_RefusedBeforeTheRequest verifies a filter only
+// one of the two APIs takes and a pair GitLab takes one of are refused in
+// words that name the inputs, with nothing sent.
+func TestList_UnmodeledFilters_RefusedBeforeTheRequest(t *testing.T) {
+	cases := []struct {
+		name  string
+		apply func(*ListInput)
+		want  string
+	}{
+		{"not_author_id beside a Work Items filter", func(in *ListInput) {
+			in.NotAuthorID, in.OrLabelNames = new(int64(7)), []string{"bug"}
+		}, "not_author_id cannot be combined with or_label_names"},
+		{"an author excluded twice", func(in *ListInput) {
+			in.NotAuthorID, in.NotAuthorUsername = new(int64(7)), []string{"alice"}
+		}, "not_author_id and not_author_username cannot be sent together"},
+		{"parent_ids beside parent_wildcard_id", func(in *ListInput) {
+			in.ParentIDs, in.ParentWildcardID = []string{"gid://gitlab/WorkItem/9"}, "ANY"
+		}, "parent_ids and parent_wildcard_id cannot be sent together"},
+		{"a date twice", func(in *ListInput) {
+			in.CreatedAfter = "2026-01-01"
+			in.RelativeDateFilters = &toolutil.WorkItemRelativeDates{CreatedAfter: &toolutil.WorkItemRelativeDate{Unit: "DAY"}}
+		}, "created_after and relative_date_filters.created_after cannot be sent together"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			input := ListInput{FullPath: testFullPath}
+			tc.apply(&input)
+			if _, err := List(t.Context(), client, input); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error = %v, want a refusal that says %q", err, tc.want)
+			}
+		})
+	}
+}
+
 // TestList_RESTOnlyFilters_StayOnTheRESTPath verifies that a request naming
 // only what the REST epics endpoint accepts is still served by it, so the
 // routing added for the Work Items filters does not move existing callers.
@@ -1835,6 +1945,7 @@ func TestList_RESTOnlyFilters_StayOnTheRESTPath(t *testing.T) {
 	}{
 		{"no filters at all", func(*ListInput) {}},
 		{"author_id", func(in *ListInput) { in.AuthorID = &authorID }},
+		{"not_author_id", func(in *ListInput) { in.NotAuthorID = &authorID }},
 		{"author_username", func(in *ListInput) { in.AuthorUsername = "alice" }},
 		{"confidential", func(in *ListInput) { in.Confidential = &yes }},
 		{"order_by", func(in *ListInput) { in.OrderBy = "created_at" }},

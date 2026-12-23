@@ -352,10 +352,10 @@ func TestCoverDeclarations_EveryRow_IsWrittenForOneParamOfOneRoute(t *testing.T)
 
 // TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL pins what
 // the check was written for on the repository's own tree: the comment of the
-// three vulnerability state changes and the internal of a new epic note, the
-// gaps nothing reported, are offered, so neither a finding nor a declaration
-// names them, and the gaps still open are declared as such, by the argument
-// that carries each.
+// three vulnerability state changes, the internal of a new epic note and the
+// filters of the work item list, the gaps nothing reported, are offered, so
+// neither a finding nor a declaration names them, and the gaps still open are
+// declared as such, by the argument that carries each.
 func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.T) {
 	report := repositoryReport(t)
 	declared := map[string]CoverFinding{}
@@ -365,6 +365,7 @@ func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.
 	for _, offered := range []string{
 		"POST /vulnerabilities/:id/confirm comment", "POST /vulnerabilities/:id/resolve comment", "POST /vulnerabilities/:id/revert comment",
 		"POST /groups/:id/epics/:noteable_id/notes internal",
+		"GET /projects/:id/-/work_items custom_field[custom_field_id]", "GET /groups/:id/-/work_items not[label_name]",
 	} {
 		t.Run(offered, func(t *testing.T) {
 			if finding, held := declared[offered]; held {
@@ -373,8 +374,6 @@ func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.
 		})
 	}
 	for param, argument := range map[string]string{
-		"GET /projects/:id/-/work_items custom_field[custom_field_id]":                      "Namespace.workItems(customField)",
-		"GET /groups/:id/-/work_items not[label_name]":                                      "Namespace.workItems(not)",
 		"PATCH /namespaces/:id/-/work_items/:work_item_iid features[progress][start_value]": "WorkItemUpdateInput.progressWidget",
 	} {
 		t.Run(param, func(t *testing.T) {

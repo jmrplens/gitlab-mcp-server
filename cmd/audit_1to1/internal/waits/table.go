@@ -126,9 +126,9 @@ var upstreamWaits = []Entry{
 			lacksKeys("Epic", epicKeysUnmodeled...),
 			lacksKeys("Epic", "author.locked", "author.public_email"),
 			[]Predicate{FieldKind{Type: "Epic", Field: "Labels", Kind: "[]string"}},
-			lacksKeys("ListGroupEpicsOptions", "author_username", "confidential"),
+			lacksKeys("ListGroupEpicsOptions", "author_username", "confidential", "not[author_id]", "not[author_username]", "not[labels]"),
 		),
-		Reason: "epics.rawListEpics issues raw GETs for groups/:id/epics and .../:epic_iid/epics: the wrapper's Epic type omits twelve documented response fields, its EpicAuthor the locked and public_email the author carries, and it types labels []string, so the documented with_labels_details parameter makes the response undecodable; its ListGroupEpicsOptions models neither the author_username nor the confidential filter the route declares, which the listing sends beside it. The other four epic actions take the Work Items GraphQL API, which the interface's own upstream doc comment directs to",
+		Reason: "epics.rawListEpics issues raw GETs for groups/:id/epics and .../:epic_iid/epics: the wrapper's Epic type omits twelve documented response fields, its EpicAuthor the locked and public_email the author carries, and it types labels []string, so the documented with_labels_details parameter makes the response undecodable; its ListGroupEpicsOptions models none of the author_username, confidential and not filters the route declares, which the listing sends beside it. The other four epic actions take the Work Items GraphQL API, which the interface's own upstream doc comment directs to",
 	},
 	{
 		Category: CategoryUpstream,
@@ -179,6 +179,14 @@ var upstreamWaits = []Entry{
 		Sites:      []string{"dorametrics.rawDeploymentFrequency"},
 		Predicates: []Predicate{NoMethodFor{Route: "GET /projects/:/analytics/deployment_frequency"}},
 		Reason:     "client-go has no method for GET /projects/:id/analytics/deployment_frequency, the deployment frequency of one named environment, so dora_metrics.deployment_frequency sends it through a GET of the handler's own",
+	},
+	{
+		Category: CategoryUpstream,
+		Sites:    []string{"toolutil.SendWorkItemFilters"},
+		Predicates: lacksKeys("ListWorkItemsOptions",
+			"CustomField", "ExcludeGroupWorkItems", "ExcludeProjects", "IncludeArchived", "IncludeDescendantWorkItems", "Not", "Or",
+			"ParentWildcardID", "ProgressWidget", "RelativeDateFilters", "Status", "Timeframe", "VerificationStatusWidget", "WorkItemTypeIDs"),
+		Reason: "ListWorkItemsOptions has no field for fourteen arguments of Namespace.workItems, so issue.work_item_list and group.epic_list declare each one a call gives as a variable of the document client-go built, through a request option",
 	},
 	{
 		Category: CategoryUpstream,

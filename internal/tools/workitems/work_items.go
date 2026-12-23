@@ -294,6 +294,7 @@ type ListInput struct {
 	// item is included or excluded by it. Naming a subset makes a listing
 	// smaller and cheaper; naming none asks for the per-tier default set.
 	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets"`
+	FilterInputs
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -310,7 +311,8 @@ const errHintWorkItemsFullPath = "verify full_path with project.list or group.li
 //
 // Every filter [gl.ListWorkItemsOptions] accepts is exposed, and client-go
 // declares a GraphQL variable and passes an argument for each one it finds
-// set, so nothing here needs a document of its own.
+// set, so nothing here needs a document of its own. The filters it has no
+// field for are added to that document by [filterOption].
 //
 // The cursor arrives already resolved, so exactly one of first and last
 // reaches GitLab: the cursor picks the direction and the count only sizes the
@@ -534,8 +536,12 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, fmt.Errorf("list_work_items: %w", err)
 	}
 	opts.ReturnedFields = listReturnedFields(client, input)
+	filters, err := filterOption(input)
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("list_work_items: %w", err)
+	}
 
-	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx))
+	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx), filters)
 	if err != nil {
 		// A query-level failure arrives as GraphQLResponseError with HTTP 200,
 		// so the status-keyed hint would never fire for it.

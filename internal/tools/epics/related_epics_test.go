@@ -16,6 +16,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-retryablehttp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
@@ -255,10 +258,10 @@ func TestRelatedEpics_GitLabRefusals(t *testing.T) {
 	}
 }
 
-// TestRelatedEpics_CarriesTheCallersContext holds every REST action of this
-// file and of the to-do to sending its request with the caller's context.
-func TestRelatedEpics_CarriesTheCallersContext(t *testing.T) {
-	calls := map[string]func(context.Context, *gitlabclient.Client) error{
+// relatedEpicCalls is one valid call of each REST action of this file and of
+// the to-do.
+func relatedEpicCalls() map[string]func(context.Context, *gitlabclient.Client) error {
+	return map[string]func(context.Context, *gitlabclient.Client) error{
 		"list": func(ctx context.Context, c *gitlabclient.Client) error {
 			_, err := ListRelated(ctx, c, RelatedListInput{FullPath: "g", IID: 1})
 			return err
@@ -280,7 +283,41 @@ func TestRelatedEpics_CarriesTheCallersContext(t *testing.T) {
 			return err
 		},
 	}
-	for name, call := range calls {
+}
+
+// TestRelatedEpics_RequestNotBuilt_ReturnsTheError verifies each action
+// returns the error client-go reports when it cannot build the request, and
+// sends nothing. A default request option of the client is what fails here:
+// the paths are joined from escaped segments and always parse.
+func TestRelatedEpics_RequestNotBuilt_ReturnsTheError(t *testing.T) {
+	errRefused := errors.New("request option refused")
+	refuse := func(*retryablehttp.Request) error { return errRefused }
+	for name, call := range relatedEpicCalls() {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := gl.WithRequestOptions(refuse)(client.GL()); err != nil {
+				t.Fatalf("installing the refusing request option: %v", err)
+			}
+			if err := call(t.Context(), client); !errors.Is(err, errRefused) {
+				t.Errorf("error = %v, want it to wrap %v", err, errRefused)
+			}
+		})
+	}
+}
+
+// TestRelatedEpicLinkItem_MissingEnd_LeavesItOut verifies a link GitLab
+// answers without one of its epics keeps the other and carries nil for it.
+func TestRelatedEpicLinkItem_MissingEnd_LeavesItOut(t *testing.T) {
+	item := relatedEpicLinkItem(&relatedEpicLinkAPI{ID: 11, SourceEpic: &epicAPI{IID: 1}})
+	if item.TargetEpic != nil || item.SourceEpic == nil || item.SourceEpic.IID != 1 {
+		t.Errorf("item = %+v, want the source epic alone", item)
+	}
+}
+
+// TestRelatedEpics_CarriesTheCallersContext holds every REST action of this
+// file and of the to-do to sending its request with the caller's context.
+func TestRelatedEpics_CarriesTheCallersContext(t *testing.T) {
+	for name, call := range relatedEpicCalls() {
 		t.Run(name, func(t *testing.T) {
 			ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
 				testutil.RespondJSON(w, http.StatusOK, `{}`)

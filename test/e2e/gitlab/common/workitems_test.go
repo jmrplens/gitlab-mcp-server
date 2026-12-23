@@ -313,6 +313,57 @@ func workItemRemovalsOnCommunity(e *harness.Env, surface harness.Surface, projec
 	})
 }
 
+// labeledItems is a project with two issues, the first of them labeled.
+type labeledItems struct {
+	project          fixture.Project
+	label            fixture.Label
+	labeled, labless fixture.Issue
+}
+
+// TestWorkItems_List_FiltersClientGoHasNoFieldFor lists a project of two
+// issues through the filters this server adds to the document client-go
+// builds, on every surface: excluding a label, asking for any of several,
+// asking for items with no parent and counting dates from today. The list
+// selects nothing licensed, so it runs whole on Community Edition too.
+func TestWorkItems_List_FiltersClientGoHasNoFieldFor(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) labeledItems {
+		project := fixture.NewProject(e, fixture.WithNamePrefix("workitemfilters"))
+		items := labeledItems{
+			project: project, label: fixture.NewLabel(e, project, "filtered"),
+			labeled: fixture.NewIssue(e, project, e.Name("labeled")), labless: fixture.NewIssue(e, project, e.Name("labless")),
+		}
+		labelIssue(e, project, items.labeled, []string{items.label.Name})
+		return items
+	}, func(e *harness.Env, surface harness.Surface, items labeledItems) {
+		s := e.On(surface)
+		both := []int64{items.labeled.IID, items.labless.IID}
+		yesterday := map[string]any{"amount": int64(-1), "unit": "DAY"}
+		// sequential: one session asks one list after another, and each answer is named in its own failure.
+		for _, asked := range []struct {
+			filter map[string]any
+			want   []int64
+		}{
+			{map[string]any{"not_label_name": []string{items.label.Name}}, []int64{items.labless.IID}},
+			{map[string]any{"or_label_names": []string{items.label.Name, "no such label"}}, []int64{items.labeled.IID}},
+			{map[string]any{"parent_wildcard_id": "NONE"}, both},
+			{map[string]any{"relative_date_filters": map[string]any{"created_after": yesterday}}, both},
+			{map[string]any{"relative_date_filters": map[string]any{"created_before": yesterday}}, nil},
+		} {
+			listed := harness.Do[workitems.ListOutput](s, actionWorkItemList, withParams(map[string]any{"full_path": items.project.Path}, asked.filter))
+			var got []int64
+			for _, item := range listed.WorkItems {
+				got = append(got, item.IID)
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, asked.want) {
+				e.T.Errorf("work_item_list with %v answered %v, want %v", asked.filter, got, asked.want)
+			}
+		}
+	})
+}
+
 // assertWorkItemListed lists the project's work items by title and fails the
 // test when the one with the given iid is not among them.
 func assertWorkItemListed(e *harness.Env, s *harness.Session, params map[string]any, title string, iid int64) {

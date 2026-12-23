@@ -285,6 +285,12 @@ type ListInput struct {
 	WithLabelsDetails   *bool    `json:"with_labels_details,omitempty" jsonschema:"If true, return more details (name, color, description) for each label in the labels field. Accepted by the REST epics endpoint only, so it is dropped when another filter routes the request through the Work Items API"`
 	IncludeAncestors    *bool    `json:"include_ancestors,omitempty" jsonschema:"Include epics from ancestor groups"`
 	IncludeDescendants  *bool    `json:"include_descendants,omitempty" jsonschema:"Include epics from descendant groups"`
+
+	NotAuthorID                *int64   `json:"not_author_id,omitempty" jsonschema:"Exclude epics created by the user with this ID. Refused beside not_author_username, and beside a filter only the Work Items API answers, which takes not_author_username alone"`
+	NotParentIDs               []string `json:"not_parent_ids,omitempty" tier:"ultimate" jsonschema:"Exclude epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form. Needs GitLab 18.3 or later"`
+	ParentWildcardID           string   `json:"parent_wildcard_id,omitempty" tier:"ultimate" jsonschema:"Filter by whether an epic has a parent epic: ANY or NONE. Refused beside parent_ids. Needs GitLab 18.5 or later"`
+	IncludeDescendantWorkItems *bool    `json:"include_descendant_work_items,omitempty" tier:"ultimate" jsonschema:"With parent_ids, match the epics at every level below each parent instead of its direct children only. Needs GitLab 18.3 or later"`
+	toolutil.WorkItemFilterInputs
 	toolutil.GraphQLCursorPaginationInput
 	toolutil.PaginationInput
 }
@@ -351,6 +357,15 @@ func namesWorkItemsIdentity(in ListInput) string {
 	if len(in.ParentIDs) > 0 {
 		return "parent_ids"
 	}
+	if len(in.NotParentIDs) > 0 {
+		return "not_parent_ids"
+	}
+	if in.ParentWildcardID != "" {
+		return "parent_wildcard_id"
+	}
+	if in.IncludeDescendantWorkItems != nil {
+		return "include_descendant_work_items"
+	}
 	return ""
 }
 
@@ -390,7 +405,33 @@ func namesWorkItemsAttribute(in ListInput) string {
 	if in.Subscribed != "" {
 		return "subscribed"
 	}
-	return ""
+	// The REST endpoint excludes labels and one author too, so neither moves
+	// a listing off it.
+	filters := in.WorkItemFilterInputs
+	filters.NotLabelName = nil
+	if len(filters.NotAuthorUsername) == 1 {
+		filters.NotAuthorUsername = nil
+	}
+	return filters.FirstGiven()
+}
+
+// validateNegatedAuthor refuses not_author_id beside not_author_username,
+// which the REST endpoint answers with 400, and beside a filter the Work Items
+// query answers, which excludes an author by username alone. Dropping it, as
+// author_id is dropped there, would answer with the very epics the caller
+// asked to leave out.
+func validateNegatedAuthor(in ListInput) error {
+	if in.NotAuthorID == nil {
+		return nil
+	}
+	if len(in.NotAuthorUsername) > 0 {
+		return errors.New("epicList: not_author_id and not_author_username cannot be sent together. Send one of them")
+	}
+	if reason := workItemsPathReason(in); reason != "" {
+		return fmt.Errorf("epicList: not_author_id cannot be combined with %s, which is answered by the Work Items API. "+
+			"Send not_author_username instead", reason)
+	}
+	return nil
 }
 
 // validateListPagination refuses an offset page request that the Work Items
@@ -941,14 +982,17 @@ func applyOutputDates(out *Output, e *epicAPI) {
 }
 
 // epicListOptions is the query of a REST epic listing: what client-go's
-// ListGroupEpicsOptions writes, and the author_username and confidential
+// ListGroupEpicsOptions writes, and the author_username, confidential and not
 // filters ee/lib/api/epics.rb declares on the same route, which the struct
-// does not model. The query encoder flattens the embedded struct, so the
-// three are one query.
+// does not model. The query encoder flattens the embedded struct, so they are
+// one query.
 type epicListOptions struct {
 	gl.ListGroupEpicsOptions
-	AuthorUsername *string `url:"author_username,omitempty" json:"author_username,omitempty"`
-	Confidential   *bool   `url:"confidential,omitempty" json:"confidential,omitempty"`
+	AuthorUsername    *string          `url:"author_username,omitempty" json:"author_username,omitempty"`
+	Confidential      *bool            `url:"confidential,omitempty" json:"confidential,omitempty"`
+	NotAuthorID       *int64           `url:"not[author_id],omitempty" json:"not[author_id],omitempty"`
+	NotAuthorUsername *string          `url:"not[author_username],omitempty" json:"not[author_username],omitempty"`
+	NotLabels         *gl.LabelOptions `url:"not[labels],omitempty" json:"not[labels],omitempty"`
 }
 
 // buildEpicListOptions maps a ListInput onto the REST listing's query,
@@ -974,6 +1018,15 @@ func buildEpicListOptions(input ListInput) (*epicListOptions, error) {
 	}
 	if input.Confidential != nil {
 		opts.Confidential = input.Confidential
+	}
+	opts.NotAuthorID = input.NotAuthorID
+	// A list of several authors goes to the Work Items query instead, see
+	// namesWorkItemsAttribute.
+	for _, username := range input.NotAuthorUsername {
+		opts.NotAuthorUsername = &username
+	}
+	if len(input.NotLabelName) > 0 {
+		opts.NotLabels = new(gl.LabelOptions(input.NotLabelName))
 	}
 	if len(input.LabelName) > 0 {
 		labels := gl.LabelOptions(input.LabelName)
@@ -1023,6 +1076,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err := validateListPagination(input); err != nil {
 		return ListOutput{}, err
 	}
+	if err := validateNegatedAuthor(input); err != nil {
+		return ListOutput{}, err
+	}
 	if usesWorkItemsPath(input) {
 		return listWithWorkItems(ctx, client, input)
 	}
@@ -1057,7 +1113,11 @@ func listWithWorkItems(ctx context.Context, client *gitlabclient.Client, input L
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("epicList: %w", err)
 	}
-	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx))
+	filters, err := workItemsFilterOption(input)
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("epicList: %w", err)
+	}
+	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx), filters)
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("epicList", err, http.StatusNotFound,
 			errHintEpicListPath)
@@ -1110,6 +1170,32 @@ func buildWorkItemsListOptions(input ListInput, cursor toolutil.GraphQLCursor) (
 		return nil, err
 	}
 	return opts, nil
+}
+
+// workItemsFilterOption is the request option that sends the filters
+// client-go's ListWorkItemsOptions has no field for, nil when the caller gave
+// none of them.
+func workItemsFilterOption(input ListInput) (gl.RequestOptionFunc, error) {
+	filters, err := input.Params(map[string]string{
+		"closed_after": input.ClosedAfter, "closed_before": input.ClosedBefore,
+		"created_after": input.CreatedAfter, "created_before": input.CreatedBefore,
+		"due_after": input.DueAfter, "due_before": input.DueBefore,
+		"updated_after": input.UpdatedAfter, "updated_before": input.UpdatedBefore,
+	})
+	if err != nil {
+		return nil, err
+	}
+	parents := toolutil.WorkItemParentFilters{
+		ParentIDs:                  input.ParentIDs,
+		NotParentIDs:               input.NotParentIDs,
+		ParentWildcardID:           input.ParentWildcardID,
+		IncludeDescendantWorkItems: input.IncludeDescendantWorkItems,
+	}
+	err = parents.AddTo(filters)
+	if err != nil {
+		return nil, err
+	}
+	return toolutil.SendWorkItemFilters(filters), nil
 }
 
 // applyWorkItemsCursor puts the resolved page request on the options.

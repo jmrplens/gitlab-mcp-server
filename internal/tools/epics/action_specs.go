@@ -144,7 +144,8 @@ func epicDeleteSpec(name string, route toolutil.ActionRoute, individualTool stri
 // schema says date-time for all eight rather than let the four new ones read
 // as free text beside four siblings that do not.
 func epicListEnumOverrides() []toolutil.InputSchemaOverride {
-	return []toolutil.InputSchemaOverride{
+	return append(toolutil.WorkItemFilterOverrides(),
+		toolutil.SchemaEnumOverride("parent_wildcard_id", "ANY", "NONE"),
 		toolutil.SchemaPropertyOverride("state", map[string]any{
 			"enum": []any{"opened", "closed", "all"},
 		}),
@@ -165,7 +166,7 @@ func epicListEnumOverrides() []toolutil.InputSchemaOverride {
 		toolutil.SchemaFormatOverride("closed_before", formatDateTime),
 		toolutil.SchemaFormatOverride("due_after", formatDateTime),
 		toolutil.SchemaFormatOverride("due_before", formatDateTime),
-	}
+	)
 }
 
 // epicCreateEnumOverrides constrains health_status and the nested
@@ -231,7 +232,7 @@ func epicOptions(individualTool string) toolutil.ActionSpecOptions {
 func decorateEpicMeta(opts *toolutil.ActionSpecOptions, individualTool string) {
 	switch individualTool {
 	case "gitlab_epic_list":
-		opts.Usage = "List epics in a group with filtering (state, search, in, author, assignees, labels, milestone, weight, health status, subscription, iids, ids, parent_ids, my_reaction_emoji, created/updated/closed/due ranges, order_by, sort) and pagination in both directions. Use when the prompt asks for matching or recent epics in a known group."
+		opts.Usage = "List epics in a group with filtering (state, search, in, author, assignees, labels, milestone, weight, health status, subscription, iids, ids, parent_ids, my_reaction_emoji, created/updated/closed/due ranges, order_by, sort) and pagination in both directions. A not_ filter leaves out what it matches, an or_ filter matches any of its values where the plain one asks for all, relative_date_filters counts dates from today, and timeframe matches epics whose dates overlap a period. Use when the prompt asks for matching or recent epics in a known group."
 		opts.Aliases = []string{individualTool, "list epics", "show group epics", "find epics"}
 		opts.RelatedActions = []string{actionEpicGet, actionEpicCreate, actionGroupGet}
 		opts.IndividualTool.Description = "List epics in a group with filtering and pagination. Returns: matching epics with state, labels, author, assignees, dates, children, and the pagination block of whichever API answered. See also: gitlab_epic_get, gitlab_epic_create, gitlab_epic_get_links."

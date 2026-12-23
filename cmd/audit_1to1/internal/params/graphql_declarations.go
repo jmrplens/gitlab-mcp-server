@@ -94,8 +94,7 @@ func coverEpics(rows *coverRows) {
 	rows.add(coverOfferedAs, routeEpicList, "include_ancestors", reasonGroups, "include_ancestor_groups")
 	rows.add(coverOfferedAs, routeEpicList, "include_descendants", reasonGroups, "include_descendant_groups")
 	rows.add(coverOfferedAs, routeEpicList, "label_name", "Namespace.workItems takes the label names as labelName", "labels")
-	rows.addContainer(coverNotOfferedYet, routeEpicList, "Namespace.workItems(not)",
-		"group.epic_list takes no negated filter: client-go's ListWorkItemsOptions, which it lists through, has no field for one", "not", 3)
+	rows.add(coverOfferedAs, routeEpicList, "not_label_name", "Namespace.workItems takes the label names to exclude as not.labelName", "not[labels]")
 	for _, route := range []string{routeEpicCreate, routeEpicUpdate} {
 		rows.add(coverOfferedAs, route, "start_date", reasonDates, "start_date_fixed")
 		rows.add(coverOfferedAs, route, "due_date", reasonDates, "due_date_fixed", "end_date")
@@ -162,8 +161,6 @@ func coverNotes(rows *coverRows) {
 const (
 	// reasonRESTShape is why no input chooses what an answer carries.
 	reasonRESTShape = "fields and features choose what the REST answer carries, and the action selects every field it publishes"
-	// reasonListGap closes the reason of a filter issue.work_item_list lacks.
-	reasonListGap = ", which issue.work_item_list does not offer: client-go's ListWorkItemsOptions, which it lists through, has no field for it"
 	// reasonWriteGap closes the reason of a widget the writes lack.
 	reasonWriteGap = ", which the work item actions do not offer: client-go's CreateWorkItemOptions and UpdateWorkItemOptions have no field for it"
 )
@@ -176,28 +173,16 @@ func coverWorkItemReads(rows *coverRows) {
 	rows.add(coverNotOfferedYet, routeWorkItemChildren, "WorkItemWidgetHierarchy.children(state)",
 		"group.epic_issue_list answers open and closed children alike, and the argument keeps one state", "state")
 	rows.add(coverOfferedAs, routeWorkItemList, "sort", "a WorkItemSort value names the field and the direction in one (TITLE_ASC)", "order_by")
-	rows.add(coverOfferedAs, routeWorkItemList, "types", "types takes the types GitLab defines by their IssueType value. A type a namespace defines "+
-		"has none, and its filter is the type ID the list does not offer yet", "work_item_type_names")
-	for _, filter := range []struct {
-		param, argument, reason string
-		// holds is how many params a filter that is a container holds.
-		holds int
-	}{
-		{"custom_field", "customField", "filters by the value of a custom field", 4},
-		{"include_archived", "includeArchived", "includes the work items of archived projects", 0},
-		{"include_descendant_work_items", "includeDescendantWorkItems", "makes parent_ids match every level below a parent", 0},
-		{"not", "not", "holds the negated filters", 14},
-		{"or", "or", "holds the filters any of which may match", 3},
-		{"parent_wildcard_id", "parentWildcardId", "filters by whether a work item has a parent", 0},
-		{"progress_widget", "progressWidget", "filters by a range of progress", 2},
-		{"relative_date_filters", "relativeDateFilters", "filters by dates relative to now", 16},
-		{"status", "status", "filters by status", 2},
-		{"timeframe", "timeframe", "filters by the period the dates of a work item overlap", 2},
-		{"verification_status_widget", "verificationStatusWidget", "filters by the verification status of a requirement", 1},
-		{"work_item_type_ids", "workItemTypeIds", "filters by type ID, one a namespace defines included", 0},
-	} {
-		rows.addContainer(coverNotOfferedYet, routeWorkItemList, "Namespace.workItems("+filter.argument+")", filter.reason+reasonListGap, filter.param, filter.holds)
+	const reasonTypes = "takes the types GitLab defines by their IssueType value. A type a namespace defines has none, and is named by its ID"
+	rows.add(coverOfferedAs, routeWorkItemList, "types", "types "+reasonTypes+", with work_item_type_ids", "work_item_type_names")
+	rows.add(coverOfferedAs, routeWorkItemList, "not_types", "not_types "+reasonTypes+", with not_work_item_type_ids", "not[work_item_type_names]")
+	rows.add(coverOfferedAs, routeWorkItemList, "status",
+		"status names one of the five default statuses, whose global ID GitLab takes, and status_name any status by its name", "status[id]")
+	const reasonWidgetFilter = "the filter is named for what it reads, without the word widget"
+	for _, bound := range []string{"[greater_than_or_equal_to]", "[less_than_or_equal_to]"} {
+		rows.add(coverOfferedAs, routeWorkItemList, "progress"+bound, reasonWidgetFilter, "progress_widget"+bound)
 	}
+	rows.add(coverOfferedAs, routeWorkItemList, "verification_status", reasonWidgetFilter, "verification_status_widget[verification_status]")
 }
 
 // coverWorkItemWrites declares the params of the creation and the update of a
