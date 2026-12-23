@@ -376,6 +376,7 @@ func TestActionSpecs_ListFilters_PublishTheirEnums(t *testing.T) {
 		{"health_status_filter", []any{"ANY", "NONE", "atRisk", "needsAttention", "onTrack"}},
 		{"iteration_wildcard_id", []any{"ANY", "CURRENT", "NONE"}},
 		{"milestone_wildcard_id", []any{"ANY", "NONE", "STARTED", "UPCOMING"}},
+		{"not_iteration_wildcard_id", []any{"CURRENT"}},
 		{"release_tag_wildcard_id", []any{"ANY", "NONE"}},
 		{"subscribed", []any{"EXPLICITLY_SUBSCRIBED", "EXPLICITLY_UNSUBSCRIBED"}},
 		{"weight_wildcard_id", []any{"ANY", "NONE"}},

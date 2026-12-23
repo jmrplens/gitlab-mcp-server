@@ -25,7 +25,7 @@ type WorkItemFilterInputs struct {
 	NotAuthorUsername      []string                    `json:"not_author_username,omitempty" jsonschema:"Exclude items created by any of these usernames"`
 	NotLabelName           []string                    `json:"not_label_name,omitempty" jsonschema:"Exclude items that have any of these labels"`
 	NotMilestoneTitle      []string                    `json:"not_milestone_title,omitempty" jsonschema:"Exclude items in a milestone with any of these titles"`
-	NotMilestoneWildcardID string                      `json:"not_milestone_wildcard_id,omitempty" jsonschema:"Exclude items by the state of their milestone: STARTED or UPCOMING. Refused beside not_milestone_title"`
+	NotMilestoneWildcardID string                      `json:"not_milestone_wildcard_id,omitempty" jsonschema:"Exclude items by the state of their milestone: STARTED or UPCOMING. Only items in an open milestone with a start date come back: one after today for STARTED, today or earlier for UPCOMING. Refused beside not_milestone_title"`
 	NotMyReactionEmoji     string                      `json:"not_my_reaction_emoji,omitempty" jsonschema:"Exclude items the authenticated user reacted to with this emoji, e.g. thumbsup"`
 	NotWeight              string                      `json:"not_weight,omitempty" tier:"premium" jsonschema:"Exclude items with this weight, quoted as a string, e.g. 3"`
 	NotHealthStatusFilter  []string                    `json:"not_health_status_filter,omitempty" tier:"ultimate" jsonschema:"Exclude items with any of these health statuses: onTrack, needsAttention or atRisk. An item with no health status is kept"`
@@ -34,7 +34,7 @@ type WorkItemFilterInputs struct {
 	OrAuthorUsernames      []string                    `json:"or_author_usernames,omitempty" jsonschema:"Items created by any of these usernames"`
 	OrLabelNames           []string                    `json:"or_label_names,omitempty" jsonschema:"Items with at least one of these labels, where label_name asks for all of them"`
 	OrCustomField          []WorkItemCustomFieldFilter `json:"or_custom_field,omitempty" tier:"premium" jsonschema:"Items with at least one of the options named in a custom field, where custom_field asks for all of them. Needs GitLab 18.4 or later"`
-	CustomField            []WorkItemCustomFieldFilter `json:"custom_field,omitempty" tier:"premium" jsonschema:"Filter by the options selected in custom fields of the select type. Needs GitLab 17.10 or later"`
+	CustomField            []WorkItemCustomFieldFilter `json:"custom_field,omitempty" tier:"premium" jsonschema:"Filter by the options selected in custom fields of the select type"`
 	RelativeDateFilters    *WorkItemRelativeDates      `json:"relative_date_filters,omitempty" jsonschema:"Date filters relative to today, resolved by GitLab in the instance's time zone. Each is refused beside the absolute filter of the same name. Needs GitLab 19.6 or later"`
 	Timeframe              *WorkItemTimeframe          `json:"timeframe,omitempty" jsonschema:"Items whose start and due dates overlap this period, of three and a half years at most. Read for a group full_path only: GitLab ignores it for a project"`
 }

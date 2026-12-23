@@ -118,9 +118,39 @@ func TestList_NoUnmodeledFilter_SendsWhatClientGoBuilt(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_UnmodeledFilters_SayWhatTheyLeaveOut holds the served
+// descriptions to what a caller cannot see in the answer: the release a
+// filter needs, since an older GitLab refuses the whole list over it, and the
+// items a negated one leaves out beside the ones it names.
+//
+// The releases are the first tags of GitLab whose schema has the argument.
+// Namespace.workItems itself arrived in 18.1, so a filter that came with it
+// names no release.
+func TestActionSpecs_UnmodeledFilters_SayWhatTheyLeaveOut(t *testing.T) {
+	props := workItemToolProperties(t, "gitlab_list_work_items")
+	cases := []struct{ property, want string }{
+		{"not_iteration_wildcard_id", "Needs GitLab 18.3 or later"},
+		{"work_item_type_ids", "Needs GitLab 18.10 or later"},
+		{"not_work_item_type_ids", "Needs GitLab 18.10 or later"},
+		{"progress", "Needs GitLab 19.7 or later"},
+		{"not_release_tag", "whose milestone belongs to no release"},
+		{"not_release_tag", "with a group it does not exclude the tags"},
+		{"not_iteration_wildcard_id", "send iteration_wildcard_id"},
+		{"not_milestone_wildcard_id", "Only items in an open milestone with a start date come back"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.property+" "+tc.want, func(t *testing.T) {
+			description, _ := schemaProperty(t, props, tc.property)["description"].(string)
+			if !strings.Contains(description, tc.want) {
+				t.Errorf("%s is described as %q, want it to say %q", tc.property, description, tc.want)
+			}
+		})
+	}
+}
+
 // TestList_UnmodeledFilters_RefusedBeforeTheRequest proves a pair GitLab takes
-// one of and a range that matches nothing are refused in words that name the
-// inputs, with nothing sent.
+// one of, a value it ignores and a range that matches nothing are refused in
+// words that name the inputs, with nothing sent.
 func TestList_UnmodeledFilters_RefusedBeforeTheRequest(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -130,7 +160,9 @@ func TestList_UnmodeledFilters_RefusedBeforeTheRequest(t *testing.T) {
 		{"status twice", ListInput{Status: "DONE", StatusName: "Done"}, "status and status_name cannot be sent together"},
 		{"types twice", ListInput{Types: []string{"TASK"}, WorkItemTypeIDs: []string{testTypeGID}}, "types and work_item_type_ids cannot be sent together"},
 		{"negated types twice", ListInput{NotTypes: []string{"TASK"}, NotWorkItemTypeIDs: []string{testTypeGID}}, "not_types and not_work_item_type_ids cannot be sent together"},
-		{"negated iterations twice", ListInput{NotIterationID: []string{"gid://gitlab/Iteration/1"}, NotIterationWildcard: "ANY"}, "not_iteration_id and not_iteration_wildcard_id cannot be sent together"},
+		{"negated iterations twice", ListInput{NotIterationID: []string{"gid://gitlab/Iteration/1"}, NotIterationWildcard: "CURRENT"}, "not_iteration_id and not_iteration_wildcard_id cannot be sent together"},
+		{"a negated NONE GitLab ignores", ListInput{NotIterationWildcard: "NONE"}, "send iteration_wildcard_id ANY to leave out the items with no iteration"},
+		{"a negated ANY GitLab ignores", ListInput{NotIterationWildcard: "ANY"}, "or iteration_wildcard_id NONE to leave out the ones with an iteration"},
 		{"parents twice", ListInput{ParentIDs: []string{parentGID}, ParentWildcardID: "ANY"}, "parent_ids and parent_wildcard_id cannot be sent together"},
 		{"progress with no bound", ListInput{Progress: &Range{}}, "progress needs greater_than_or_equal_to"},
 		{"progress below 0", ListInput{Progress: &Range{GreaterThanOrEqualTo: new(int64(-1))}}, "from 0 to 100, got -1"},

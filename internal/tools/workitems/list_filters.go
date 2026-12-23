@@ -25,15 +25,15 @@ type FilterInputs struct {
 	ParentWildcardID           string   `json:"parent_wildcard_id,omitempty" jsonschema:"Filter by whether an item has a parent: ANY or NONE. Refused beside parent_ids. Needs GitLab 18.5 or later"`
 	IncludeDescendantWorkItems *bool    `json:"include_descendant_work_items,omitempty" jsonschema:"With parent_ids, match the items at every level below each parent instead of its direct children only. Needs GitLab 18.3 or later"`
 
-	WorkItemTypeIDs       []string `json:"work_item_type_ids,omitempty" jsonschema:"Filter by the global IDs of work item types, as issue.work_item_type_list returns them, a type the namespace defines included. Refused beside types"`
+	WorkItemTypeIDs       []string `json:"work_item_type_ids,omitempty" jsonschema:"Filter by the global IDs of work item types, as issue.work_item_type_list returns them, a type the namespace defines included. Refused beside types. Needs GitLab 18.10 or later"`
 	NotTypes              []string `json:"not_types,omitempty" jsonschema:"Exclude items of these types, IssueType enum values such as ISSUE or TASK"`
-	NotWorkItemTypeIDs    []string `json:"not_work_item_type_ids,omitempty" jsonschema:"Exclude items of the types with these global IDs, as issue.work_item_type_list returns them. Refused beside not_types"`
-	NotReleaseTag         []string `json:"not_release_tag,omitempty" jsonschema:"Exclude items whose milestone belongs to a release with any of these tags. Read for a project full_path only: GitLab ignores it for a group"`
+	NotWorkItemTypeIDs    []string `json:"not_work_item_type_ids,omitempty" jsonschema:"Exclude items of the types with these global IDs, as issue.work_item_type_list returns them. Refused beside not_types. Needs GitLab 18.10 or later"`
+	NotReleaseTag         []string `json:"not_release_tag,omitempty" jsonschema:"Only items whose milestone belongs to a release other than the ones with these tags. An item with no milestone, or whose milestone belongs to no release, is left out too. For a project full_path: with a group it does not exclude the tags"`
 	NotIterationID        []string `json:"not_iteration_id,omitempty" tier:"premium" jsonschema:"Exclude items in any of these iterations, each the full gid://gitlab/Iteration/<id> form"`
-	NotIterationWildcard  string   `json:"not_iteration_wildcard_id,omitempty" tier:"premium" jsonschema:"Exclude items by their iteration: CURRENT, ANY or NONE. Refused beside not_iteration_id"`
+	NotIterationWildcard  string   `json:"not_iteration_wildcard_id,omitempty" tier:"premium" jsonschema:"CURRENT excludes the items of the current iteration. To leave out the items with no iteration send iteration_wildcard_id ANY instead, and NONE there to leave out the ones that have one. Refused beside not_iteration_id. Needs GitLab 18.3 or later"`
 	Status                string   `json:"status,omitempty" tier:"premium" jsonschema:"Filter by one of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name"`
 	StatusName            string   `json:"status_name,omitempty" tier:"premium" jsonschema:"Filter by a status by the name it has in the namespace, a custom one included. Refused beside status"`
-	Progress              *Range   `json:"progress,omitempty" tier:"ultimate" jsonschema:"Filter objectives and key results by a range of progress, with at least one bound"`
+	Progress              *Range   `json:"progress,omitempty" tier:"ultimate" jsonschema:"Filter objectives and key results by a range of progress, with at least one bound. Needs GitLab 19.7 or later"`
 	VerificationStatus    string   `json:"verification_status,omitempty" tier:"ultimate" jsonschema:"Filter requirements by their verification status: PASSED, FAILED or MISSING. Only requirements come back"`
 	IncludeArchived       *bool    `json:"include_archived,omitempty" jsonschema:"Include the items of archived projects. Read for a group full_path only: GitLab ignores it for a project. Needs GitLab 18.5 or later"`
 	ExcludeProjects       *bool    `json:"exclude_projects,omitempty" jsonschema:"Leave out the items that belong to projects and keep the ones that belong to groups. Read for a group full_path only"`
@@ -64,6 +64,19 @@ func (r *Range) check() error {
 	return nil
 }
 
+// iterationCurrent is the one wildcard GitLab negates.
+const iterationCurrent = "CURRENT"
+
+// checkNotIterationWildcard refuses the wildcards GitLab takes under the
+// negation and does not apply. It reads ANY and NONE there as the ID of an
+// iteration, which excludes nothing: every item comes back, with no error.
+func checkNotIterationWildcard(wildcard string) error {
+	if wildcard == "" || wildcard == iterationCurrent {
+		return nil
+	}
+	return fmt.Errorf("not_iteration_wildcard_id takes %s alone, got %s: send iteration_wildcard_id ANY to leave out the items with no iteration, or iteration_wildcard_id NONE to leave out the ones with an iteration", iterationCurrent, wildcard)
+}
+
 // filterOption is the request option that sends the filters client-go has no
 // field for, nil when the caller gave none of them.
 func filterOption(input ListInput) (gl.RequestOptionFunc, error) {
@@ -72,6 +85,7 @@ func filterOption(input ListInput) (gl.RequestOptionFunc, error) {
 		toolutil.RefuseTogether("types", len(input.Types) > 0, "work_item_type_ids", len(input.WorkItemTypeIDs) > 0),
 		toolutil.RefuseTogether("not_types", len(input.NotTypes) > 0, "not_work_item_type_ids", len(input.NotWorkItemTypeIDs) > 0),
 		toolutil.RefuseTogether("not_iteration_id", len(input.NotIterationID) > 0, "not_iteration_wildcard_id", input.NotIterationWildcard != ""),
+		checkNotIterationWildcard(input.NotIterationWildcard),
 		input.Progress.check(),
 	); err != nil {
 		return nil, err
@@ -122,7 +136,7 @@ func filterOverrides() []toolutil.InputSchemaOverride {
 	return append([]toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("parent_wildcard_id", "ANY", "NONE"),
 		toolutil.SchemaItemsOverride("not_types", map[string]any{"enum": issueTypeValues}),
-		toolutil.SchemaEnumOverride("not_iteration_wildcard_id", "ANY", "CURRENT", "NONE"),
+		toolutil.SchemaEnumOverride("not_iteration_wildcard_id", iterationCurrent),
 		toolutil.SchemaEnumOverride("status", "TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE"),
 		toolutil.SchemaEnumOverride("verification_status", "FAILED", "MISSING", "PASSED"),
 		toolutil.SchemaPropertyOverride("progress.greater_than_or_equal_to", bounds),
