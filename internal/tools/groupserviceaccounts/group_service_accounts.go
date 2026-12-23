@@ -385,7 +385,7 @@ type CreatePATInput struct {
 	GroupID          string   `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	ServiceAccountID int64    `json:"service_account_id" jsonschema:"Service account user ID,required"`
 	Name             string   `json:"name" jsonschema:"Token name,required"`
-	Scopes           []string `json:"scopes" jsonschema:"Token scopes (e.g. api read_api read_user),required"`
+	Scopes           []string `json:"scopes" jsonschema:"Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing,required"`
 	Description      string   `json:"description,omitempty" jsonschema:"Token description"`
 	ExpiresAt        string   `json:"expires_at,omitempty" jsonschema:"Expiration date (YYYY-MM-DD)"`
 }

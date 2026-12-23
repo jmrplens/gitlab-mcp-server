@@ -17,6 +17,21 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_ClosedInputs_PublishTheirValues holds the two creates to the
+// scopes a project or group token takes and the exchange to the audiences
+// GitLab knows, each of which it answers with a 400 outside its list.
+func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"token_project_create.scopes": toolutil.ResourceAccessTokenScopes(),
+		"token_group_create.scopes":   toolutil.ResourceAccessTokenScopes(),
+		"token_exchange.audience":     {"gitlab-artifact-registry", "gitlab-autoflow", "gitlab-repositories", "gitlab-gitregister"},
+	})
+}
+
 // TestActionSpecs_RevokeErrors validates the RevokeErrors route through the catalog surface.
 // The test exercises the DELETE path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

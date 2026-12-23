@@ -77,7 +77,13 @@ func userTokenOptions(individualTool string) toolutil.ActionSpecOptions {
 				"last_used_asc", "last_used_desc", "name_asc", "name_desc"),
 		}
 	case "gitlab_create_impersonation_token", "gitlab_create_personal_access_token":
-		options.InputSchemaOverrides = tokengrantdata.SchemaOverrides()
+		// POST /users/:user_id/personal_access_tokens holds scopes to
+		// Gitlab::Auth.all_available_scopes, and the impersonation route
+		// declares no values and refuses anything else with the model's own
+		// validation (app/models/personal_access_token.rb:257 at
+		// v19.7.0-ee), so both publish the same set.
+		options.InputSchemaOverrides = append(tokengrantdata.SchemaOverrides(),
+			toolutil.SchemaItemsEnumOverride("scopes", toolutil.PersonalAccessTokenScopes()...))
 	}
 	return options
 }

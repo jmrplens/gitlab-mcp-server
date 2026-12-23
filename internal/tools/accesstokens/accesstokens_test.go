@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -339,6 +340,7 @@ func TestProjectCreate_Validation(t *testing.T) {
 		{"empty scope", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{""}}, "must not be empty"},
 		{"scope with whitespace", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{" api"}}, "surrounding whitespace"},
 		{"unsupported scope", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{"everything"}}, "is not supported"},
+		{"scope of a personal token alone", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{"sudo"}}, "is not supported"},
 		{"duplicate scope", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{"api", "api"}}, "duplicated"},
 		{"bad date", ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: []string{"api"}, ExpiresAt: "not-a-date"}, errInvalidExpiresAt},
 	}
@@ -350,6 +352,29 @@ func TestProjectCreate_Validation(t *testing.T) {
 				t.Fatalf(fmtExpErrContaining, tc.errSS, err)
 			}
 		})
+	}
+}
+
+// TestProjectCreate_EveryPublishedScope_ReachesGitLab verifies that a create
+// with every scope the schema publishes passes this server's own check and is
+// sent as it is, mcp, mcp_orbit and granular among them, which GitLab takes
+// for a project token and the check used to refuse.
+func TestProjectCreate_EveryPublishedScope_ReachesGitLab(t *testing.T) {
+	var body struct {
+		Scopes []string `json:"scopes"`
+	}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode the create body: %v", err)
+		}
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":5,"name":"x","active":true}`)
+	}))
+	want := toolutil.ResourceAccessTokenScopes()
+	if _, err := ProjectCreate(t.Context(), client, ProjectCreateInput{ProjectID: "42", Name: "x", Scopes: want}); err != nil {
+		t.Fatalf("ProjectCreate() error = %v", err)
+	}
+	if !slices.Equal(body.Scopes, want) {
+		t.Errorf("sent scopes %v, want %v", body.Scopes, want)
 	}
 }
 

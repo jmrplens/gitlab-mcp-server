@@ -699,6 +699,20 @@ func TestSchemaItemsOverride_PatchesTheElementsOfTheList(t *testing.T) {
 	})
 }
 
+// TestSchemaItemsEnumOverride_StatesTheValuesOfEachElement verifies the enum
+// of a list lands on its item schema, where a client validates each element,
+// and leaves the list itself without one, which no array could satisfy.
+func TestSchemaItemsEnumOverride_StatesTheValuesOfEachElement(t *testing.T) {
+	schema := map[string]any{"properties": map[string]any{
+		"scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+	}}
+	applyInputSchemaOverrides(schema, []InputSchemaOverride{SchemaItemsEnumOverride(" scopes ", "api", "read_api")})
+	want := map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []any{"api", "read_api"}}}
+	if got := schema["properties"].(map[string]any)["scopes"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("scopes = %#v, want %#v", got, want)
+	}
+}
+
 // TestSchemaItemsOverride_NoListAtItsPath_PatchesNothing verifies that an
 // items override names a list or nothing: at the root, at a property that is
 // no list and at a path the schema does not carry, it is skipped rather than

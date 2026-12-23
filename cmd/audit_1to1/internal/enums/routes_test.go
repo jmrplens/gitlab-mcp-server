@@ -335,8 +335,8 @@ func TestJudgeRouteEnums_SeveralFindings_AreSortedByActionFieldAndRoute(t *testi
 }
 
 // TestRouteDeclarations_EveryEntry_IsWellFormed holds the committed tables
-// to their shape: a tracked entry names its issue, a deliberate one names
-// none, every entry has a reason, and a not-sent entry names a route.
+// to their shape: a tracked entry names its issue, a deliberate or offered
+// one names a value and no issue, every entry has a reason, and a not-sent entry names a route.
 func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
 	tables := routeDeclarations()
 	if len(tables.values) == 0 {
@@ -352,9 +352,9 @@ func TestRouteDeclarations_EveryEntry_IsWellFormed(t *testing.T) {
 				if answer.Issue <= 0 {
 					t.Error("a tracked declaration names no issue")
 				}
-			case categoryDeliberate:
+			case categoryDeliberate, categoryOffered:
 				if answer.Issue != 0 || key.whole {
-					t.Errorf("a deliberate declaration names issue %d or the whole field (%v)", answer.Issue, key.whole)
+					t.Errorf("a declaration of a value names issue %d or the whole field (%v)", answer.Issue, key.whole)
 				}
 			default:
 				t.Errorf("category %q is none of the table's", answer.Category)

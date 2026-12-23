@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -369,7 +370,7 @@ type ProjectCreateInput struct {
 	ProjectID   toolutil.StringOrInt `json:"project_id"              jsonschema:"Project ID or URL-encoded path,required"`
 	Name        string               `json:"name"                    jsonschema:"Token name,required"`
 	Description string               `json:"description,omitempty"   jsonschema:"Token description"`
-	Scopes      []string             `json:"scopes"                  jsonschema:"Token scopes: api, read_api, read_repository, write_repository, etc.,required"`
+	Scopes      []string             `json:"scopes"                  jsonschema:"Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing,required"`
 	AccessLevel int                  `json:"access_level,omitempty"  jsonschema:"Access level of the token (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Planner (15) and Security Manager (25) are granted only by an Owner of the project or by a member who holds that role, and any other level no higher than the caller's own. GitLab grants Maintainer when it is left out"`
 	ExpiresAt   string               `json:"expires_at,omitempty"    jsonschema:"Expiry date in YYYY-MM-DD format"`
 }
@@ -387,7 +388,7 @@ func ProjectCreate(ctx context.Context, client *gitlabclient.Client, input Proje
 		scopeID:        input.ProjectID,
 		requiredField:  "project_id",
 		operation:      "create project access token",
-		validationHint: "validate scopes (api|read_api|read_repository|write_repository|read_registry|write_registry), access_level (one of " + toolutil.AccessTokenAccessLevels.Choices() + "; " + projectTokenLevelRule + "), and expires_at format (YYYY-MM-DD, must be within instance-configured maximum lifetime)",
+		validationHint: "validate scopes (" + scopesAnInstanceMayRefuse + "), access_level (one of " + toolutil.AccessTokenAccessLevels.Choices() + "; " + projectTokenLevelRule + "), and expires_at format (YYYY-MM-DD, must be within instance-configured maximum lifetime)",
 		forbiddenHint:  "creating project access tokens requires Maintainer or Owner role; the requested access_level cannot exceed the caller's role",
 		req:            accessTokenCreateRequest{Name: input.Name, Description: input.Description, Scopes: input.Scopes, AccessLevel: input.AccessLevel, ExpiresAt: input.ExpiresAt},
 		create: func(scopeID string, req accessTokenCreateRequest, expiresAt *gl.ISOTime) (Output, error) {
@@ -703,7 +704,7 @@ type GroupCreateInput struct {
 	GroupID     toolutil.StringOrInt `json:"group_id"                jsonschema:"Group ID or URL-encoded path,required"`
 	Name        string               `json:"name"                    jsonschema:"Token name,required"`
 	Description string               `json:"description,omitempty"   jsonschema:"Token description"`
-	Scopes      []string             `json:"scopes"                  jsonschema:"Token scopes: api, read_api, read_repository, write_repository, etc.,required"`
+	Scopes      []string             `json:"scopes"                  jsonschema:"Token scopes. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing,required"`
 	AccessLevel int                  `json:"access_level,omitempty"  jsonschema:"Access level of the token (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner), no higher than the caller's own. GitLab grants Maintainer when it is left out"`
 	ExpiresAt   string               `json:"expires_at,omitempty"    jsonschema:"Expiry date in YYYY-MM-DD format"`
 }
@@ -714,7 +715,7 @@ func GroupCreate(ctx context.Context, client *gitlabclient.Client, input GroupCr
 		scopeID:        input.GroupID,
 		requiredField:  "group_id",
 		operation:      "create group access token",
-		validationHint: "validate scopes (api|read_api|read_repository|write_repository|read_registry|write_registry), access_level (one of " + toolutil.AccessTokenAccessLevels.Choices() + "), and expires_at format (YYYY-MM-DD)",
+		validationHint: "validate scopes (" + scopesAnInstanceMayRefuse + "), access_level (one of " + toolutil.AccessTokenAccessLevels.Choices() + "), and expires_at format (YYYY-MM-DD)",
 		forbiddenHint:  "creating group access tokens requires Owner role; the requested access_level cannot exceed the caller's role",
 		req:            accessTokenCreateRequest{Name: input.Name, Description: input.Description, Scopes: input.Scopes, AccessLevel: input.AccessLevel, ExpiresAt: input.ExpiresAt},
 		create: func(scopeID string, req accessTokenCreateRequest, expiresAt *gl.ISOTime) (Output, error) {
@@ -885,37 +886,17 @@ func accessTokenDateInputs(filters accessTokenDateFilters, createdAfter, created
 	}
 }
 
-var validAccessTokenScopeNames = []string{
-	"admin_mode",
-	"ai_features",
-	"api",
-	"create_runner",
-	"k8s_proxy",
-	"manage_runner",
-	"read_api",
-	"read_observability",
-	"read_registry",
-	"read_repository",
-	"read_service_ping",
-	"read_user",
-	"read_virtual_registry",
-	"self_rotate",
-	"sudo",
-	"write_observability",
-	"write_registry",
-	"write_repository",
-	"write_virtual_registry",
-}
+// scopesAnInstanceMayRefuse is what the refusal of a create asks the caller to
+// look at in its scopes: a name outside the set never leaves this server
+// ([validateAccessTokenScopes]), so what GitLab can still refuse is one its
+// own configuration leaves out.
+const scopesAnInstanceMayRefuse = "read_registry and write_registry need the instance's container registry, read_virtual_registry and write_virtual_registry its dependency proxy"
 
-var validAccessTokenScopes = func() map[string]struct{} {
-	out := make(map[string]struct{}, len(validAccessTokenScopeNames))
-	for _, scope := range validAccessTokenScopeNames {
-		out[scope] = struct{}{}
-	}
-	return out
-}()
-
+// validateAccessTokenScopes refuses, before anything is sent, a scope the
+// project and group routes do not take, one that repeats and one with
+// whitespace around it. The set is the one the schema publishes.
 func validateAccessTokenScopes(scopes []string) error {
+	valid := toolutil.ResourceAccessTokenScopes()
 	seen := make(map[string]struct{}, len(scopes))
 	for index, scope := range scopes {
 		trimmed := strings.TrimSpace(scope)
@@ -925,8 +906,8 @@ func validateAccessTokenScopes(scopes []string) error {
 		if trimmed != scope {
 			return fmt.Errorf("scopes[%d] %q must not contain surrounding whitespace", index, scope)
 		}
-		if _, ok := validAccessTokenScopes[scope]; !ok {
-			return fmt.Errorf("scopes[%d] %q is not supported; expected one of %s", index, scope, strings.Join(validAccessTokenScopeNames, ", "))
+		if !slices.Contains(valid, scope) {
+			return fmt.Errorf("scopes[%d] %q is not supported; expected one of %s", index, scope, strings.Join(valid, ", "))
 		}
 		if _, duplicate := seen[scope]; duplicate {
 			return fmt.Errorf("scopes[%d] %q is duplicated", index, scope)

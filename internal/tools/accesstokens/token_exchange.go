@@ -45,7 +45,7 @@ const (
 // on it. GitLab requires the audience of every credential but a CI/CD ID
 // token, which names it in a claim and which this server never holds.
 type TokenExchangeInput struct {
-	Audience       string `json:"audience" jsonschema:"Modular service the token is minted for, such as gitlab-artifact-registry. GitLab refuses an audience it does not know or does not serve the caller,required"`
+	Audience       string `json:"audience" jsonschema:"Modular service the token is minted for. GitLab serves gitlab-artifact-registry to every caller and refuses each of the others where its feature flag is off,required"`
 	ExpiresIn      int    `json:"expires_in,omitempty" jsonschema:"Requested lifetime in seconds, from 1 to 43200 (default 300). GitLab may grant less, depending on the audience and the credential the request carries"`
 	OrganizationID int64  `json:"organization_id,omitempty" jsonschema:"ID of the organization to mint the token for. Needed for Artifact Central (audience gitlab-artifact-registry) when the caller belongs to more than one"`
 	Resource       string `json:"resource,omitempty" jsonschema:"Global ID of the resource the token grants access to, such as gid://gitlab/Project/1. The gitlab-gitregister audience also takes the full path of the project. Required for the gitlab-repositories and gitlab-gitregister audiences and ignored for the others. GitLab 19.7 and later"`

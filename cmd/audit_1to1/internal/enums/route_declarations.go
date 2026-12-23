@@ -15,6 +15,12 @@ const (
 	// categoryDeliberate is a value GitLab takes that the input leaves out on
 	// purpose, with the reason why; never a value GitLab refuses.
 	categoryDeliberate = "deliberate"
+	// categoryOffered is a value the input offers that the recorded route does
+	// not list and a caller still has to be able to send: GitLab builds the
+	// list from its own configuration and the feature behind the value was off
+	// on the recorded instance, an older release this server also serves takes
+	// it, or the handler sends it as something else.
+	categoryOffered = "offered"
 	// categoryNotSent is a route the action sends that declares a param of
 	// the field's name, when the field is not what the action sends it: the
 	// route is a lookup the handler makes with values of its own.
@@ -81,6 +87,11 @@ const (
 	// (ee/app/models/hooks/group_hook.rb:16 at v19.6.1-ee), so the service
 	// finds no trigger key and refuses it.
 	reasonGroupDeployToken = "a group hook has no resource deploy token trigger (ee/app/models/hooks/group_hook.rb:16 at v19.6.1-ee), so GitLab finds no trigger key and answers \"Testing not available for this hook\" with a 422"
+	// reasonRegistryScopes: Gitlab::Auth.registry_scopes returns the two only
+	// where Gitlab.config.registry.enabled (lib/gitlab/auth.rb at
+	// v19.7.0-ee), and the instance the record is taken from runs without a
+	// container registry.
+	reasonRegistryScopes = "GitLab lists read_registry and write_registry only where its container registry is enabled (registry_scopes in lib/gitlab/auth.rb at v19.7.0-ee), and the recorded instance runs without one"
 	// reasonContributedSimilarity: see projectContributedOrderByOverride in
 	// internal/tools/projects (issue 1838).
 	reasonContributedSimilarity = "the route orders by similarity only beside a search, which it never filters by; GitLab.com answered order_by=similarity alone with a 500 and beside a search left the list unordered (issue 1838)"
@@ -91,15 +102,22 @@ const (
 // reported stale and fails the gate, so the table shrinks as the fixes land.
 // It holds no tracked entry since issue 1670 published every ordering field
 // and every other enum as its route takes it: what is left is a value GitLab
-// takes that an input leaves out on purpose.
+// takes that an input leaves out on purpose, and one an input offers that the
+// recorded route does not list.
 func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	table := map[valueKey]routeEnumDeclaration{}
-	deliberate := func(reason, field string, values []string, actions ...string) {
+	declare := func(category, reason, field string, values, actions []string) {
 		for _, action := range actions {
 			for _, value := range values {
-				table[valueKey{action: action, field: field, value: value}] = routeEnumDeclaration{Category: categoryDeliberate, Reason: reason}
+				table[valueKey{action: action, field: field, value: value}] = routeEnumDeclaration{Category: category, Reason: reason}
 			}
 		}
+	}
+	deliberate := func(reason, field string, values []string, actions ...string) {
+		declare(categoryDeliberate, reason, field, values, actions)
+	}
+	offered := func(reason, field string, values []string, actions ...string) {
+		declare(categoryOffered, reason, field, values, actions)
 	}
 
 	// issueLists are the four actions that list issues, which two
@@ -121,6 +139,12 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonUntestableHook, "trigger", untestableHooks, "group.hook_test")
 	deliberate(reasonGroupDeployToken, "trigger", []string{"resource_deploy_token_events"}, "group.hook_test")
 	deliberate(reasonContributedSimilarity, "order_by", []string{"similarity"}, "project.list_user_contributed")
+
+	// What the inputs offer that the recorded routes do not list.
+	offered(reasonRegistryScopes, "scopes", []string{"read_registry", "write_registry"},
+		"access.token_group_create", "access.token_project_create",
+		"group.service_account_pat_create", "project.service_account_pat_create",
+		"user.create_personal_access_token")
 	return table
 }
 

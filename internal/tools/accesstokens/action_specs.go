@@ -101,6 +101,10 @@ func tokenExchangeSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 				"See also: gitlab_personal_access_token_self_associations.",
 		},
 		InputSchemaOverrides: []toolutil.InputSchemaOverride{
+			// Authn::TokenExchange::Audience.names at GitLab 19.7.0-ee. The
+			// gitlab-bench-dev of GitLab.com's master is served only on a
+			// development cluster that sets an environment variable.
+			toolutil.SchemaEnumOverride("audience", "gitlab-artifact-registry", "gitlab-autoflow", "gitlab-repositories", "gitlab-gitregister"),
 			toolutil.SchemaPropertyOverride("expires_in", map[string]any{"minimum": 1, "maximum": tokenExchangeMaxExpiresIn}),
 		},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
@@ -236,7 +240,10 @@ func accessTokenOptions(actionName, individualTool string) toolutil.ActionSpecOp
 	if operation == "create" {
 		// Both create routes declare access_level with values:
 		// options_with_owner, Guest to Owner (issue 1280).
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.AccessTokenAccessLevels.SchemaOverride("access_level")}
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaItemsEnumOverride("scopes", toolutil.ResourceAccessTokenScopes()...),
+			toolutil.AccessTokenAccessLevels.SchemaOverride("access_level"),
+		}
 	}
 	options.RelatedActions = accessTokenRelatedActions(scope)
 	if accessTokenNeedsTokenID(operation) {

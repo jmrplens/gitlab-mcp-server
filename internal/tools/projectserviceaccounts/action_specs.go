@@ -93,6 +93,10 @@ func projectServiceAccountOptions(actionName, individualTool string) toolutil.Ac
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
 			toolutil.SchemaEnumOverride("order_by", "id", "username"))
 	}
+	if actionName == "service_account_pat_create" {
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
+			toolutil.SchemaItemsEnumOverride("scopes", toolutil.PersonalAccessTokenScopes()...))
+	}
 	if actionName == "service_account_pat_list" {
 		// https://docs.gitlab.com/api/service_accounts/#list-all-personal-access-tokens-for-a-project-service-account
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
