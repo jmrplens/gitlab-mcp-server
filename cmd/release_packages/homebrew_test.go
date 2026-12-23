@@ -153,11 +153,17 @@ func compareTap(t *testing.T, run tapRun, tree string, env []string) {
 	}
 }
 
+// sortVOrder is versions in the order GNU sort -V gives them: the ones a
+// release names, prereleases and leading zeros included, and what decides
+// where a suffix is cut.
+func sortVOrder() []string {
+	return []string{"1.0", "1.00", "1.0.a", "1.0.", "1.0.0", "1.2", "1.2.0", "1.2.0-1", "1.2.0-rc.1", "1.2.0-rc.2", "1.2.0-rc.10", "1.2.1", "1.10.0", "1.010.1", "2.0.0~beta", "2.0.0", "2.0.0.~1~", "2.0.0.a9", "2.0.0.a10", "2.0.0.t~", "2.0.0.t2", "2.0.0.tar", "9", "10", "10.0.0", "25"}
+}
+
 // TestSortVersionCompare_OrdersAsSortV holds the downgrade check's order to
-// GNU sort -V on the versions a release names, prereleases and leading
-// zeros included, and compares with the sort on the host when it has one.
+// GNU sort -V's, as sortVOrder states it, on every platform.
 func TestSortVersionCompare_OrdersAsSortV(t *testing.T) {
-	ordered := []string{"1.2", "1.2.0", "1.2.0-1", "1.2.0-rc.1", "1.2.0-rc.2", "1.2.0-rc.10", "1.2.1", "1.10.0", "1.010.1", "2.0.0~beta", "2.0.0", "2.0.0.tar", "10.0.0"}
+	ordered := sortVOrder()
 	for i := range len(ordered) - 1 {
 		a, b := ordered[i], ordered[i+1]
 		t.Run(a+" before "+b, func(t *testing.T) {
@@ -166,10 +172,28 @@ func TestSortVersionCompare_OrdersAsSortV(t *testing.T) {
 			}
 		})
 	}
+	if sortVersionCompare("", "1") >= 0 || sortVersionCompare("1", "") <= 0 || sortVersionCompare("1", "1") != 0 {
+		t.Error("an empty version does not sort first")
+	}
+}
+
+// TestSortVOrder_IsTheOrderOfGNUSort holds the table to the program it
+// speaks for, where the host has it. Only GNU coreutils from 9.1 on is asked:
+// the sort of macOS and the older GNU one Git for Windows carries cut the
+// suffix of a version elsewhere, 1.0. and 1.00 among them, and neither is the
+// order the downgrade check follows.
+func TestSortVOrder_IsTheOrderOfGNUSort(t *testing.T) {
 	sortV, err := exec.LookPath("sort")
 	if err != nil {
-		return
+		t.Skipf("no sort to ask: %v", err)
 	}
+	banner, err := outputOf(exec.CommandContext(t.Context(), sortV, "--version"))
+	var major, minor int
+	if _, scanErr := fmt.Sscanf(string(banner), "sort (GNU coreutils) %d.%d", &major, &minor); err != nil || scanErr != nil || major < 9 || major == 9 && minor < 1 {
+		t.Skipf("%s is not the sort of GNU coreutils 9.1 or later: %q (%v)", sortV, banner, errors.Join(err, scanErr))
+	}
+
+	ordered := sortVOrder()
 	shuffled := slices.Clone(ordered)
 	slices.Reverse(shuffled)
 	cmd := exec.CommandContext(t.Context(), sortV, "-V")
@@ -177,13 +201,50 @@ func TestSortVersionCompare_OrdersAsSortV(t *testing.T) {
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	out, err := outputOf(cmd)
 	if err != nil {
-		t.Skipf("sort -V is not available: %v", err)
+		t.Fatalf("sort -V: %v", err)
 	}
 	if got := strings.Fields(string(out)); !slices.Equal(got, ordered) {
 		t.Errorf("sort -V orders them %q, the table %q", got, ordered)
 	}
-	if sortVersionCompare("", "1") >= 0 || sortVersionCompare("1", "") <= 0 || sortVersionCompare("1", "1") != 0 {
-		t.Error("an empty version does not sort first")
+}
+
+// TestFilePrefixLen_ASuffix_IsCutAtTheEndAlone holds the cut to gnulib's: any
+// number of parts at the end that open with a letter or a tilde, none that
+// opens with a digit, none that holds anything else, and no lone dot.
+func TestFilePrefixLen_ASuffix_IsCutAtTheEndAlone(t *testing.T) {
+	t.Parallel()
+
+	for version, want := range map[string]string{
+		"": "", "1.0.0": "1.0.0", "1.0.": "1.0.",
+		"1.0.a": "1.0", "1.0.z": "1.0", "1.0.A": "1.0", "1.0.Z": "1.0", "1.0.~1~": "1.0",
+		"1.0.tar.gz": "1.0", "1.0.t09z~": "1.0", "a.b": "a",
+		"1.0.a.9": "1.0.a.9", "1.0.a-b": "1.0.a-b", "1.0.[": "1.0.[", "1.0.{": "1.0.{", "1.0.@": "1.0.@",
+	} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+
+			if got := version[:filePrefixLen(version)]; got != want {
+				t.Errorf("the prefix of %q is %q, want %q", version, got, want)
+			}
+		})
+	}
+}
+
+// TestTapUpdate_Lookup_ReadsTheLastValueSet verifies that a variable is read
+// as the shell read it: the last of two values, an empty one included, and
+// an entry that sets nothing passed over.
+func TestTapUpdate_Lookup_ReadsTheLastValueSet(t *testing.T) {
+	t.Parallel()
+
+	u := &tapUpdate{env: []string{"TAP_REPO", "TAP_REPO=first", "OTHER=x", "TAP_REPO=second=2", "EMPTY=was", "EMPTY="}}
+	for name, want := range map[string]string{"TAP_REPO": "second=2", "EMPTY": "", "ABSENT": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := u.lookup(name); got != want {
+				t.Errorf("lookup(%s) = %q, want %q", name, got, want)
+			}
+		})
 	}
 }
 
@@ -200,7 +261,8 @@ func TestHomebrew_RefusesWhatItCannotUse(t *testing.T) {
 		code int
 		want string
 	}{
-		{"usage", []string{"dist/checksums.txt"}, 2, "homebrew takes"},
+		{"too few arguments", []string{"dist/checksums.txt"}, 2, "homebrew takes"},
+		{"too many arguments", []string{"dist/checksums.txt", "1.0.0", "tap", "extra"}, 2, "homebrew takes"},
 		{"no checksums.txt", []string{"dist/none.txt", "1.0.0"}, 1, "none.txt"},
 		{"no LICENSE", []string{"dist/checksums.txt", "1.0.0"}, 1, "no LICENSE at"},
 	}
@@ -226,8 +288,8 @@ const (
 // fakeTapTool is the git or ruby fakeTapCallsEnv selects. A clone makes the
 // directory it names a repository, as far as the subcommand looks, and
 // `git diff --cached --quiet` exits 1, for a formula that changed; every
-// other call succeeds.
-func fakeTapTool(calls, name string, args []string, stderr io.Writer) int {
+// other call succeeds, `ruby -c` saying so on stdout as ruby does.
+func fakeTapTool(calls, name string, args []string, stdout, stderr io.Writer) int {
 	call := strings.Join(append([]string{name}, args...), " ")
 	log, err := os.OpenFile(calls, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //#nosec G304,G703 -- the log the test named
 	if err == nil {
@@ -252,6 +314,8 @@ func fakeTapTool(calls, name string, args []string, stderr io.Writer) int {
 		}
 	case "diff":
 		return 1
+	case "-c":
+		fmt.Fprintln(stdout, "Syntax OK")
 	}
 	return 0
 }
@@ -354,6 +418,32 @@ func TestHomebrew_EachWayARunEnds_MakesTheseCalls(t *testing.T) {
 			formula, err := os.ReadFile(filepath.Join(tree, "tap", filepath.FromSlash(tapFormula)))
 			if err != nil || !strings.Contains(string(formula), `version "9.8.7"`) || strings.Contains(string(formula), "${") {
 				t.Errorf("the formula is not the release's (%v):\n%s", err, formula)
+			}
+		})
+	}
+}
+
+// TestHomebrew_TheClone_ComesFromTheTapNamedAndOnlyWhenThereIsNone verifies
+// where the tap comes from: TAP_REPO when it is set, over a .git that is a
+// file, which is no clone of the tap, and nowhere when the clone is there.
+// It replaces PATH, so it does not run in parallel.
+func TestHomebrew_TheClone_ComesFromTheTapNamedAndOnlyWhenThereIsNone(t *testing.T) {
+	standInTapTools(t)
+	t.Setenv("TAP_REPO", "https://tap.test/fork.git")
+	for _, tc := range []struct{ name, has, first string }{
+		{name: "no clone", first: "git clone --depth 1 https://tap.test/fork.git tap"},
+		{name: "a clone", has: "tap/.git/HEAD", first: "ruby -c " + tapFormula},
+		{name: "a .git that is a file", has: "tap/.git", first: "git clone --depth 1 https://tap.test/fork.git tap"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tree := tapTree(t)
+			if tc.has != "" {
+				writeFile(t, tree, tc.has, []byte("ref: refs/heads/main\n"))
+			}
+			// The first call ends the run, which is all this reads.
+			got := updateTap(t, tree, tc.first+"=7")
+			if got.code != 7 || !slices.Equal(got.calls, []string{tc.first}) {
+				t.Errorf("exit %d after %q, want 7 after %q", got.code, got.calls, tc.first)
 			}
 		})
 	}

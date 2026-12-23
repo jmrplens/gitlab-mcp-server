@@ -557,6 +557,31 @@ func TestBuilders_AnOutputPathThatIsAFile_IsRefusedAndKept(t *testing.T) {
 	}
 }
 
+// TestBuilders_ARebuild_LeavesNothingOfTheVersionBefore verifies that a build
+// into the directory of an earlier one empties it first: a package of the
+// earlier version, or any other file, would be uploaded beside the new ones.
+func TestBuilders_ARebuild_LeavesNothingOfTheVersionBefore(t *testing.T) {
+	t.Parallel()
+
+	outputs := map[string]string{"npm": npmPackageDir + "/" + linuxArm64, "pypi": pypiOutDir, "nuget": nugetOutDir}
+	for _, tool := range builderTools {
+		t.Run(tool, func(t *testing.T) {
+			t.Parallel()
+
+			root := releaseTree(t)
+			fresh := filepath.Join(root, filepath.FromSlash(outputs[tool]))
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.7")
+			want := snapshotTree(t, fresh)
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.6")
+			writeFile(t, fresh, "left/over.txt", []byte("from an earlier build"))
+			build(t, root, tool, "--binaries", "dist", "--version", "9.8.7")
+			if got := snapshotTree(t, fresh); !maps.EqualFunc(want, got, sameTreeFile) {
+				t.Errorf("a rebuild holds %q, want the %q a first build holds", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+			}
+		})
+	}
+}
+
 // builderTools are the three subcommands that build packages.
 var builderTools = []string{"npm", "pypi", "nuget"}
 

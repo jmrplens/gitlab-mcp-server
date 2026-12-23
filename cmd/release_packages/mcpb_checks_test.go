@@ -226,6 +226,10 @@ func TestManifestProblems_ShapesNoBuildPacks_AreJudgedAsJQJudgedThem(t *testing.
 				"--config=${__dirname}/server/linux/launch.sh uses ${__dirname} other than as a leading path component, so it cannot be checked",
 			},
 		},
+		{
+			name:     "an argument that is not a string",
+			manifest: `{"version":"9.8.7","server":{"entry_point":"server/gitlab-mcp-server","mcp_config":{"command":"${__dirname}/server/gitlab-mcp-server","args":[],"platform_overrides":{"win32":{"command":"${__dirname}/server/gitlab-mcp-server.exe"},"linux":{"command":"/bin/sh","args":["${__dirname}/server/linux/launch.sh",{"at":"${__dirname}/nowhere"}]}}}},"compatibility":{"platforms":["darwin","win32","linux"]}}`,
+		},
 		{name: "a config that is a string", manifest: `{"server":{"mcp_config":"x"}}`, refused: `cannot index string with "platform_overrides"`},
 		{name: "a server that is a string", manifest: `{"server":"x"}`, refused: `cannot index string with "mcp_config"`},
 		{name: "compatibility that is a string", manifest: `{"compatibility":"x"}`, refused: `cannot index string with "platforms"`},
@@ -286,17 +290,61 @@ func TestMcpbBuild_ABundleThatCannotBeWritten_RemovesTheSet(t *testing.T) {
 	}
 }
 
-// TestMcpbBuild_AManifestThatIsNotAnObject_IsRefused covers a committed
-// manifest that is JSON but not an object, which no bundle could carry.
-func TestMcpbBuild_AManifestThatIsNotAnObject_IsRefused(t *testing.T) {
+// TestMcpbBuild_AnInputItCannotRead_IsRefused covers the inputs a tree can
+// have in a form no bundle could carry: a committed manifest that is JSON but
+// not an object, one that is absent, and notices that are a directory. Each
+// refusal names the path, and no bundle is written.
+func TestMcpbBuild_AnInputItCannotRead_IsRefused(t *testing.T) {
 	t.Parallel()
 
 	var record buildRecord
 	readRecord(t, "build_mcpb.json", &record)
-	root := layOutTree(t, &record, buildRun{})
-	writeFile(t, root, manifestPath, []byte("[]\n"))
-	got := runBuild(t, root, record.Version, buildRun{})
-	if want := "ERROR: mcpb/manifest.json could not be read as JSON: it holds array rather than an object\n"; got.code != 1 || got.stderr != want {
-		t.Errorf("exit %d and stderr %q, want 1 and %q", got.code, got.stderr, want)
+	for _, tc := range []struct {
+		name, path, content string
+		dir                 bool
+		want                string
+	}{
+		{name: "a manifest that is a list", path: manifestPath, content: "[]\n", want: "ERROR: mcpb/manifest.json could not be read as JSON: it holds array rather than an object\n"},
+		{name: "no manifest", path: manifestPath, want: "ERROR: mcpb/manifest.json not found (run from the repository root)\n"},
+		{name: "notices that are a directory", path: "dist/" + noticesName, dir: true, want: "ERROR: dist/THIRD_PARTY_NOTICES not found: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := layOutTree(t, &record, buildRun{})
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(tc.path))); err != nil {
+				t.Fatal(err)
+			}
+			switch {
+			case tc.dir:
+				writeFile(t, root, tc.path+"/kept", []byte("kept"))
+			case tc.content != "":
+				writeFile(t, root, tc.path, []byte(tc.content))
+			}
+			got := runBuild(t, root, record.Version, buildRun{})
+			if got.code != 1 || !strings.HasPrefix(got.stderr, tc.want) || strings.Count(got.stderr, "\n") != 1 {
+				t.Errorf("exit %d and stderr %q, want 1 and one line %q", got.code, got.stderr, tc.want)
+			}
+			if left := bundlesLeft(root); len(left) != 0 {
+				t.Errorf("bundles left %q, want none", left)
+			}
+		})
+	}
+}
+
+// TestMcpbBuild_FindBinary_ADirectoryThatIsNotThere_HoldsNone verifies that
+// a dist directory that cannot be walked reads as holding no binary, said as
+// the missing binary it is.
+func TestMcpbBuild_FindBinary_ADirectoryThatIsNotThere_HoldsNone(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	b := newMcpbBuild(t.TempDir(), "absent", "9.8.7", &stdout, &stderr, noEnv)
+	search := binarySearches[0]
+	if found, ok := b.findBinary(search); ok || found != "" {
+		t.Errorf("findBinary = %q, %t; want none", found, ok)
+	}
+	if !strings.HasPrefix(stderr.String(), "ERROR: ") || !strings.Contains(stderr.String(), search.name) {
+		t.Errorf("stderr %q, want the binary named as missing", stderr.String())
 	}
 }

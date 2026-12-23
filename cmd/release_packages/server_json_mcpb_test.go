@@ -8,6 +8,10 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"slices"
 	"testing"
 )
 
@@ -34,6 +38,28 @@ func TestMagicBytes_AFileOfAnyLength_IsShownInHex(t *testing.T) {
 	}
 }
 
+// TestReadBundle_TwoManifests_ReadsTheFirst verifies that a second entry
+// named manifest.json does not change what the check read from the first.
+func TestReadBundle_TwoManifests_ReadsTheFirst(t *testing.T) {
+	t.Parallel()
+
+	data := buildZip(t, func(archive *zip.Writer) error {
+		for _, platform := range []string{"darwin", "linux"} {
+			w, err := archive.Create("manifest.json")
+			if err = put(w, err, `{"compatibility":{"platforms":["`+platform+`"]}}`); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	var stdout, stderr bytes.Buffer
+	check := newServerJSONCheck(t.TempDir(), "server.json", &stdout, &stderr, noEnv)
+	platforms, err := check.readBundle(io.NewSectionReader(bytes.NewReader(data), 0, int64(len(data))))
+	if err != nil || !slices.Equal(platforms, []string{"darwin"}) {
+		t.Errorf("readBundle = %q, %v; want the first manifest's darwin", platforms, err)
+	}
+}
+
 // TestBundlePathProblems_ManifestsOfOtherKinds_ReadAsEmpty covers a
 // manifest, a server, a config and an override that are not objects, and
 // args that are not a list: each reads as having nothing to check, and a
@@ -50,6 +76,7 @@ func TestBundlePathProblems_ManifestsOfOtherKinds_ReadAsEmpty(t *testing.T) {
 		{name: "a config that is null", manifest: `{"server":{"mcp_config":null}}`},
 		{name: "args that are a string", manifest: `{"server":{"mcp_config":{"args":"${__dirname}/x"}}}`},
 		{name: "an override that is a string", manifest: `{"server":{"mcp_config":{"platform_overrides":{"linux":"${__dirname}/x"}}}}`},
+		{name: "an entry point that is a number", manifest: `{"server":{"entry_point":7}}`, want: 1},
 		{name: "a path in the args", manifest: `{"server":{"mcp_config":{"args":["${__dirname}/x"]}}}`, want: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

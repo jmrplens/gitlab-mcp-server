@@ -86,7 +86,7 @@ func xmlEscape(s string) string {
 // nugetNuspec renders a nuspec with the metadata nuget.org displays and
 // validates. nuget.org refuses a package whose license is an expression
 // unless the deprecated <licenseUrl> also points at that expression's page.
-func nugetNuspec(id, version, description string, packageTypes []string, readme, icon bool) []byte {
+func nugetNuspec(id, version, description string, packageTypes []string, icon bool) []byte {
 	var out strings.Builder
 	out.WriteString(`<?xml version="1.0" encoding="utf-8"?>` + "\n")
 	fmt.Fprintf(&out, "<package xmlns=%q>\n  <metadata>\n", nugetNuspecNS)
@@ -96,9 +96,7 @@ func nugetNuspec(id, version, description string, packageTypes []string, readme,
 	out.WriteString("    <licenseUrl>" + nugetLicenseURL + "</licenseUrl>\n")
 	out.WriteString("    <projectUrl>https://docs.jmrp.io/gitlab-mcp-server/</projectUrl>\n")
 	out.WriteString(`    <repository type="git" url="https://github.com/jmrplens/gitlab-mcp-server" />` + "\n")
-	if readme {
-		out.WriteString("    <readme>README.md</readme>\n")
-	}
+	out.WriteString("    <readme>README.md</readme>\n")
 	if icon {
 		out.WriteString("    <icon>icon.png</icon>\n")
 	}
@@ -262,7 +260,7 @@ func nugetRIDEntries(version string, p releasePlatform, binary, license, notices
 	return []packageEntry{
 		{name: "[Content_Types].xml", data: []byte(nugetContentTypes)},
 		{name: "_rels/.rels", data: []byte(nugetRels(id))},
-		{name: id + ".nuspec", data: nugetNuspec(id, version, nugetRIDDescription(p.rid), []string{"DotnetToolRidPackage"}, true, false)},
+		{name: id + ".nuspec", data: nugetNuspec(id, version, nugetRIDDescription(p.rid), []string{"DotnetToolRidPackage"}, false)},
 		{name: "tools/any/" + p.rid + "/DotnetToolSettings.xml", data: nugetRIDSettings(p.binary())},
 		{name: "tools/any/" + p.rid + "/" + p.binary(), data: binary, executable: true},
 		{name: "README.md", data: []byte(nugetRIDReadme(p.rid))},
@@ -276,7 +274,7 @@ func nugetPointerEntries(version string, readme, icon, serverDoc, license, notic
 	entries := []packageEntry{
 		{name: "[Content_Types].xml", data: []byte(nugetContentTypes)},
 		{name: "_rels/.rels", data: []byte(nugetRels(nugetID))},
-		{name: nugetID + ".nuspec", data: nugetNuspec(nugetID, version, nugetPointerDescription, []string{"DotnetTool", "McpServer"}, true, icon != nil)},
+		{name: nugetID + ".nuspec", data: nugetNuspec(nugetID, version, nugetPointerDescription, []string{"DotnetTool", "McpServer"}, icon != nil)},
 		{name: "tools/" + nugetToolFramework + "/any/DotnetToolSettings.xml", data: nugetPointerSettings()},
 		{name: ".mcp/server.json", data: serverDoc},
 		{name: "README.md", data: readme},

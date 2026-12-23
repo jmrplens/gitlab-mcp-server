@@ -89,7 +89,7 @@ func init() {
 		os.Exit(fakeProgram(valueName, os.Args[1:], os.Stdout, os.Stderr))
 	}
 	if calls := os.Getenv(fakeTapCallsEnv); calls != "" {
-		os.Exit(fakeTapTool(calls, standin.Name(), os.Args[1:], os.Stderr))
+		os.Exit(fakeTapTool(calls, standin.Name(), os.Args[1:], os.Stdout, os.Stderr))
 	}
 	if mode := os.Getenv(fakeServerEnv); mode != "" {
 		// A stubborn server answers like ok and outlives its parent, the

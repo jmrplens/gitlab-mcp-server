@@ -613,6 +613,55 @@ func TestBundlePlatforms_EachManifest_IsReadOrRefused(t *testing.T) {
 	}
 }
 
+// TestStamp_ABundleListedTwiceOrOddly_IsRefused covers the set of bundles a
+// release may not declare: one named more than once, said once whatever the
+// count, and a platform that is not a string, which serves none.
+func TestStamp_ABundleListedTwiceOrOddly_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	server, err := parseJSON([]byte(`{"packages":[{"registryType":"mcpb"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := func(name, platforms string) stampBundle {
+		list, listErr := parseJSON([]byte(platforms))
+		if listErr != nil {
+			t.Fatal(listErr)
+		}
+		return stampBundle{name: name, platforms: list.items}
+	}
+	mac, windows, linux := of("a.mcpb", `["darwin"]`), of("b.mcpb", `["win32"]`), of("c.mcpb", `["linux"]`)
+	for _, tc := range []struct {
+		name    string
+		bundles []stampBundle
+		want    []string
+	}{
+		{name: "one of each", bundles: []stampBundle{mac, windows, linux}},
+		{name: "two of one", bundles: []stampBundle{mac, windows, linux, linux}, want: []string{"c.mcpb is given more than once", "linux is served by 2 bundles"}},
+		{name: "two of the first", bundles: []stampBundle{mac, mac, windows, linux}, want: []string{"a.mcpb is given more than once", "darwin is served by 2 bundles"}},
+		{name: "three of the first", bundles: []stampBundle{mac, mac, mac, windows, linux}, want: []string{"a.mcpb is given more than once", "darwin is served by 3 bundles"}},
+		{name: "three of one", bundles: []stampBundle{linux, mac, linux, windows, linux}, want: []string{"c.mcpb is given more than once", "linux is served by 3 bundles"}},
+		{name: "a platform that is a list", bundles: []stampBundle{mac, windows, of("c.mcpb", `[["linux"]]`)}, want: []string{`["linux"] is not a platform Claude Desktop reports`, "no bundle given serves linux"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+			code := newStamp("", "9.8.7", "", &stdout, &stderr).checkBundles(server, tc.bundles)
+			var want strings.Builder
+			for _, problem := range tc.want {
+				want.WriteString("ERROR: " + problem + "\n")
+			}
+			if len(tc.want) > 0 {
+				want.WriteString("ERROR: the bundles given are not one per operating system; server.json was left as it was\n")
+			}
+			if (code != 0) != (len(tc.want) > 0) || stderr.String() != want.String() {
+				t.Errorf("exit %d, stderr\n%swant\n%s", code, stderr.String(), want.String())
+			}
+		})
+	}
+}
+
 // TestStamp_EntriesWithNothingToPin_AreLeftAlone covers the two rewrites over
 // a server.json no recorded run holds: an identifier that is not a string is
 // skipped while the ones after it are pinned, and a file with no image takes
@@ -639,6 +688,49 @@ func TestStamp_EntriesWithNothingToPin_AreLeftAlone(t *testing.T) {
 	}
 	if !server.equal(want) {
 		t.Errorf("server.json became\n%swant\n%s", server.pretty(), want.pretty())
+	}
+}
+
+// TestStamp_AnImageWithoutATag_IsGivenTheRelease verifies that an image
+// reference is pinned to the release whatever it was pinned to before: a tag,
+// a digest alone, or nothing.
+func TestStamp_AnImageWithoutATag_IsGivenTheRelease(t *testing.T) {
+	t.Parallel()
+
+	digest := "sha256:" + strings.Repeat("b", 64)
+	for _, identifier := range []string{"ghcr.io/a/b", "ghcr.io/a/b:1.0.0", "ghcr.io/a/b@sha256:0", "ghcr.io/a/b:1.0.0@sha256:0"} {
+		t.Run(identifier, func(t *testing.T) {
+			t.Parallel()
+
+			server, err := parseJSON([]byte(`{"packages":[{"registryType":"oci","identifier":"` + identifier + `"}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			code := newStamp("", "9.8.7", digest, &stdout, &stderr).pinImages(server)
+			want := "ghcr.io/a/b:9.8.7@" + digest
+			if got := text(server.field("packages").items[0], "identifier"); code != 0 || got != want {
+				t.Errorf("pinImages = %d, identifier %q; want 0 and %q", code, got, want)
+			}
+			if said := "OCI image reference pinned to " + want + "\n"; stdout.String() != said || stderr.Len() != 0 {
+				t.Errorf("stdout %q, stderr %q; want %q and nothing", stdout.String(), stderr.String(), said)
+			}
+		})
+	}
+}
+
+// TestStamp_ChecksumsThatAreADirectory_AreNotFound verifies that naming the
+// dist directory instead of the checksums.txt in it ends the run before any
+// manifest is read.
+func TestStamp_ChecksumsThatAreADirectory_AreNotFound(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	writeFile(t, root, "dist/checksums.txt", nil)
+	var stdout, stderr bytes.Buffer
+	code := runIn(root, []string{"stamp", "dist", "9.8.7"}, &stdout, &stderr, noEnv)
+	if want := "ERROR: checksums file not found: dist\n"; code != 1 || stderr.String() != want || stdout.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and %q", code, stdout.String(), stderr.String(), want)
 	}
 }
 

@@ -252,7 +252,7 @@ func (u *tapUpdate) refuseADowngrade(formula string) int {
 		return 0
 	}
 	current := string(match[1])
-	if current != "" && current != u.version && sortVersionCompare(current, u.version) > 0 {
+	if sortVersionCompare(current, u.version) > 0 {
 		return u.errorf("the tap already holds %s, newer than %s; a formula never moves back to an older release", current, u.version)
 	}
 	return 0
@@ -330,9 +330,7 @@ func fileVersionCompare(a, b string) int {
 	case b == "":
 		return 1
 	}
-	aPrefix, bPrefix := filePrefixLen(a), filePrefixLen(b)
-	result := versionRevCompare(a[:aPrefix], b[:bPrefix])
-	if result != 0 || (aPrefix == len(a) && bPrefix == len(b)) {
+	if result := versionRevCompare(a[:filePrefixLen(a)], b[:filePrefixLen(b)]); result != 0 {
 		return result
 	}
 	return versionRevCompare(a, b)
@@ -359,18 +357,18 @@ func isASCIILetter(c byte) bool { return c|0x20 >= 'a' && c|0x20 <= 'z' }
 
 func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
 
-// versionOrder is the weight gnulib gives a byte outside a run of digits:
-// the end first, then `~`, digits, letters, and everything else.
+// versionOrder weighs a byte outside a run of digits so that they compare as
+// gnulib has them: `~` first, then the end and a digit, letters, and
+// everything else. The end and a digit weigh the same because they are never
+// compared here: a digit ends the run of non-digits, as the end does.
 func versionOrder(s string, pos int) int {
 	switch {
-	case pos >= len(s):
-		return -1
-	case isASCIIDigit(s[pos]):
+	case pos >= len(s) || isASCIIDigit(s[pos]):
 		return 0
 	case isASCIILetter(s[pos]):
 		return int(s[pos])
 	case s[pos] == '~':
-		return -2
+		return -1
 	default:
 		return int(s[pos]) + 256
 	}

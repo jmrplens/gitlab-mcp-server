@@ -97,6 +97,30 @@ func TestServerJSONCheck_AnswersThatAreNotJSON_AreReadAsEmpty(t *testing.T) {
 	}
 }
 
+// TestNugetLists_AVersion_IsFoundInAnyCaseAmongStrings covers the reading of
+// a flat-container index: a version in another case is listed, and an item
+// that is not a string is passed over.
+func TestNugetLists_AVersion_IsFoundInAnyCaseAmongStrings(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, body string
+		want       bool
+	}{
+		{name: "in another case", body: `{"versions":["1.0.0","1.1.0-RC.1"]}`, want: true},
+		{name: "another version", body: `{"versions":["1.0.0"]}`},
+		{name: "items that are not strings", body: `{"versions":[1,{"1.1.0-rc.1":true},["1.1.0-rc.1"]]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := nugetLists([]byte(tc.body), "1.1.0-rc.1"); got != tc.want {
+				t.Errorf("nugetLists(%s) = %t, want %t", tc.body, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestOwnershipToken_TheServerName_IsMatchedLiterally verifies the token on
 // each side of the name: after whitespace or at the start of a line, before
 // whitespace, the end of a line or a closer the README's markup allows, and

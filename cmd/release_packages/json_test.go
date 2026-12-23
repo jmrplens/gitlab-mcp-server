@@ -124,6 +124,7 @@ func TestJSONValue_Accessors_ReadAsJQReads(t *testing.T) {
 	}{
 		{name: "a string is truthy", got: value.field("s").truthy(), want: true},
 		{name: "null is not", got: value.field("n").truthy(), want: false},
+		{name: "true is", got: value.field("o").field("k").truthy(), want: true},
 		{name: "false is not", got: value.field("f").truthy(), want: false},
 		{name: "zero is", got: value.field("z").truthy(), want: true},
 		{name: "nothing is not", got: missing.truthy(), want: false},
