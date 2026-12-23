@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -193,7 +194,7 @@ func (v *validation) checkBinary(label string, p releasePlatform, data []byte, r
 	switch {
 	case err != nil:
 		v.failf("%s: the binary %v", label, err)
-	case binary.Format == releaseassets.FormatUniversal || binary.GOOS != p.goos() || len(binary.Arches) != 1 || binary.Arches[0] != p.goarch():
+	case binary.Format == releaseassets.FormatUniversal || binary.GOOS != p.goos() || !slices.Equal(binary.Arches, []string{p.goarch()}):
 		v.failf("%s: the binary is a %s file for %s/%s, not for %s", label, binary.Format, binary.GOOS, strings.Join(binary.Arches, "+"), p.key)
 	}
 	if record == nil {

@@ -210,6 +210,32 @@ func TestValidateNpm_EachDefect_IsNamed(t *testing.T) {
 			t.Helper()
 			editPackageJSON(t, filepath.Join(root, npmMainDir, "package.json"), "bin", nil)
 		}, want: "main: bin does not point at cli.js"},
+		{name: "the launcher under another name", damage: func(t *testing.T, root string) {
+			t.Helper()
+			editPackageJSON(t, filepath.Join(root, npmMainDir, "package.json"), "name", "other")
+		}, want: "main: name is other"},
+		{name: "the launcher of another version", damage: func(t *testing.T, root string) {
+			t.Helper()
+			editPackageJSON(t, filepath.Join(root, npmMainDir, "package.json"), "version", "1.0.0")
+		}, want: "main: version 1.0.0, want 9.8.7"},
+		{name: "the launcher without its package.json", damage: func(t *testing.T, root string) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(root, npmMainDir, "package.json")); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "main: package.json cannot be read"},
+		{name: "the license missing", damage: func(t *testing.T, root string) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(platformDir(root, linux), licensePath)); err != nil {
+				t.Fatal(err)
+			}
+		}, want: `linux-x64: the tarball ships ["README.md" "THIRD_PARTY_NOTICES"`},
+		{name: "no record of what was verified", damage: func(t *testing.T, root string) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(root, npmPackageDir, verifiedManifest)); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "assembled without verified-binaries.json"},
 		{name: "a stray file in the launcher", damage: func(t *testing.T, root string) {
 			t.Helper()
 			writeFile(t, filepath.Join(root, npmMainDir), "notes.txt", []byte("scratch"))

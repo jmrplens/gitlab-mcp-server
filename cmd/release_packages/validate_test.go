@@ -11,6 +11,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"debug/elf"
 	"debug/macho"
@@ -143,9 +144,11 @@ func fakeHTTPServer(addr string) int {
 
 // fakeServer reads the initialize request and answers it as mode says:
 // ok answers with version 9.8.7, stray prints a line that is not JSON-RPC
-// after the answer, wrong answers another version, garbage prints a line
-// that is not JSON, silent prints nothing until its stdin closes, and deaf
-// ignores a SIGTERM, says so and stays.
+// after the answer, chatty a blank line and a notification, untagged a JSON
+// log line that is not JSON-RPC, oldrpc answers in JSON-RPC 1.0, wrong
+// answers another version, garbage prints a line that is not JSON, silent
+// prints nothing until its stdin closes, deaf ignores a SIGTERM, says so and
+// stays, and tidy takes a moment to end on one, with tidyExit.
 func fakeServer(mode string, in io.Reader, out io.Writer) int {
 	line, _ := bufioLine(in)
 	var request struct {
@@ -161,6 +164,14 @@ func fakeServer(mode string, in io.Reader, out io.Writer) int {
 	case "stray":
 		answer("9.8.7")
 		fmt.Fprintln(out, "debug: a print on stdout")
+	case "chatty":
+		answer("9.8.7")
+		fmt.Fprintln(out, "\n"+`{"jsonrpc":"2.0","method":"notifications/message"}`)
+	case "untagged":
+		answer("9.8.7")
+		fmt.Fprintln(out, `{"level":"info","msg":"ready"}`)
+	case "oldrpc":
+		fmt.Fprintln(out, `{"jsonrpc":"1.0","id":1,"result":{"serverInfo":{"version":"9.8.7"}}}`)
 	case "wrong":
 		answer("1.0.0")
 	case "garbage":
@@ -184,11 +195,22 @@ func fakeServer(mode string, in io.Reader, out io.Writer) int {
 		fmt.Fprintln(out, "deaf")
 		time.Sleep(time.Minute)
 		return 0
+	case "tidy":
+		told := make(chan os.Signal, 1)
+		signal.Notify(told, syscall.SIGTERM)
+		fmt.Fprintln(out, "tidy")
+		<-told
+		time.Sleep(200 * time.Millisecond)
+		return tidyExit
 	case "silent":
 	}
 	_, _ = io.Copy(io.Discard, in)
 	return 0
 }
+
+// tidyExit is the exit status of a stand-in server that ended by itself when
+// a SIGTERM told it to.
+const tidyExit = 7
 
 // holdPipesPIDEnv names the file holdpipes writes its descendant's process
 // ID to, so the test can kill it.
@@ -240,7 +262,10 @@ func TestHandshake_HoldsTheAnswerToTheVersionAndPureJSONRPC(t *testing.T) {
 		mode, want string
 	}{
 		{mode: "ok"},
+		{mode: "chatty"},
 		{mode: "stray", want: "stdout carried a line that is not JSON-RPC 2.0"},
+		{mode: "untagged", want: `would corrupt the MCP stream: "{\"level\"`},
+		{mode: "oldrpc", want: `stdout is not pure JSON-RPC: "{\"jsonrpc\":\"1.0\"`},
 		{mode: "wrong", want: `serverInfo.version = "1.0.0", want "9.8.7"`},
 		{mode: "garbage", want: "stdout is not pure JSON-RPC"},
 		{mode: "otherid", want: "answers id 2, not the initialize request's 1"},
@@ -370,11 +395,12 @@ func TestHandshake_NoPipeToSpare_IsAProblemAndLeaksNone(t *testing.T) {
 	}
 }
 
-// TestStopCommand_EndsWhatASignalDoesNot covers the two servers a SIGTERM
-// does not end: one that already ended, which there is nothing to signal,
-// and one that ignores it, which is killed once its grace is over. Windows
-// has no SIGTERM and kills both at once.
-func TestStopCommand_EndsWhatASignalDoesNot(t *testing.T) {
+// TestStopCommand_AnyServer_HasEndedOnReturn covers the three servers there
+// are to stop: one that already ended, which there is nothing to signal, one
+// that ends on a SIGTERM and is given the time to, and one that ignores it,
+// which is killed once its grace is over. Windows has no SIGTERM and kills
+// whatever still runs at once.
+func TestStopCommand_AnyServer_HasEndedOnReturn(t *testing.T) {
 	t.Parallel()
 
 	self, err := os.Executable()
@@ -404,6 +430,21 @@ func TestStopCommand_EndsWhatASignalDoesNot(t *testing.T) {
 		stopCommand(cmd, time.Hour)
 		if !cmd.ProcessState.Success() {
 			t.Errorf("the server ended with %v, want its own exit kept", cmd.ProcessState)
+		}
+	})
+	t.Run("ends by itself", func(t *testing.T) {
+		t.Parallel()
+
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows has no SIGTERM to end on")
+		}
+		cmd, out := start(t, "tidy")
+		if line, readErr := out.ReadString('\n'); line != "tidy\n" {
+			t.Errorf("the server printed %q, %v; want it to say it is tidy", line, readErr)
+		}
+		stopCommand(cmd, time.Hour)
+		if code := cmd.ProcessState.ExitCode(); code != tidyExit {
+			t.Errorf("the server ended with %v, want its own exit status %d: it was given time to end", cmd.ProcessState, tidyExit)
 		}
 	})
 	t.Run("ignores the signal", func(t *testing.T) {
@@ -884,26 +925,34 @@ func TestCheckBinary_HoldsABinaryToItsPlatform(t *testing.T) {
 	linux, darwin := releasePlatforms[0], releasePlatforms[3]
 	good := standInBinary(linux, "x")
 	record := &verified{Binaries: map[string]string{"k": sha256Hex(good)}}
-	fat := make([]byte, 8+2*20)
-	binary.BigEndian.PutUint32(fat, macho.MagicFat)
+	thin := standInBinary(darwin, "x")
+	universal := make([]byte, 28, 28+len(thin))
+	for i, word := range []uint32{macho.MagicFat, 1, uint32(macho.CpuArm64), 0, 28, uint32(len(thin))} { //#nosec G115 -- a fixture of a few KiB
+		binary.BigEndian.PutUint32(universal[4*i:], word)
+	}
+	universal = append(universal, thin...)
 	for _, tc := range []struct {
-		name string
-		p    releasePlatform
-		data []byte
-		want string
+		name  string
+		p     releasePlatform
+		data  []byte
+		floor int // testFloor when zero
+		want  string
 	}{
 		{name: "the right one", p: linux, data: good},
-		{name: "below the floor", p: linux, data: good[:100], want: "below the 1024 floor"},
+		{name: "exactly at the floor", p: linux, data: good, floor: len(good)},
+		{name: "one byte below the floor", p: linux, data: good, floor: len(good) + 1, want: fmt.Sprintf("below the %d floor", len(good)+1)},
+		{name: "cut short", p: linux, data: good[:100], want: "below the 1024 floor"},
 		{name: "not an executable", p: linux, data: bytes.Repeat([]byte("x"), 2048), want: "is not an ELF, 64-bit Mach-O or PE file"},
 		{name: "another machine", p: releasePlatforms[1], data: good, want: "for linux/amd64, not for linux-arm64"},
 		{name: "another system", p: darwin, data: good, want: "not for darwin-arm64"},
+		{name: "a universal file of the right machine alone", p: darwin, data: universal, want: "the binary is a universal Mach-O file for darwin/arm64, not for darwin-arm64"},
 		{name: "another digest", p: linux, data: standInBinary(linux, "swapped"), want: "but the release's signed checksums.txt named"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			var stdout, stderr bytes.Buffer
-			v := newValidation("validate-test", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+			v := newValidation("validate-test", t.TempDir(), "9.8.7", cmp.Or(tc.floor, testFloor), &stdout, &stderr)
 			v.checkBinary("pkg", tc.p, tc.data, record, "k")
 			if tc.want == "" {
 				if len(v.problems) != 0 {
@@ -929,12 +978,38 @@ func TestNewestGlibc_ReadsTheNewestVersionDemanded(t *testing.T) {
 		{data: "GLIBC_2.2.5 GLIBC_2.17 GLIBC_2.3", major: 2, minor: 17},
 		{data: "GLIBC_2.34 GLIBC_2.17", major: 2, minor: 34},
 		{data: "GLIBC_3.0 GLIBC_2.40", major: 3},
+		{data: "GLIBC_2.99999999999999999999 GLIBC_2.5", major: 2, minor: 5},
 	} {
 		t.Run(tc.data, func(t *testing.T) {
 			t.Parallel()
 
 			if major, minor := newestGlibc([]byte(tc.data)); major != tc.major || minor != tc.minor {
 				t.Errorf("newestGlibc(%q) = %d.%d, want %d.%d", tc.data, major, minor, tc.major, tc.minor)
+			}
+		})
+	}
+}
+
+// TestValidators_WithTheInstallTierOnAndNoPackages_FailWithoutSkippingIt
+// verifies that a run given no --no-install asks for the install tier, which
+// it does not say it skipped, and that over a tree with no packages the run
+// fails before that tier installs anything.
+func TestValidators_WithTheInstallTierOnAndNoPackages_FailWithoutSkippingIt(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"validate-npm", "validate-pypi", "validate-nuget"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+			code := runIn(t.TempDir(), []string{name, "--version", "9.8.7"}, &stdout, &stderr, noEnv)
+			if code != 1 || !strings.Contains(stderr.String(), "failure(s)") {
+				t.Errorf("exit %d, stderr %q; want 1 and the failure count", code, stderr.String())
+			}
+			for _, unwanted := range []string{"skipped", "runtime:", "handshake"} {
+				if strings.Contains(stdout.String()+stderr.String(), unwanted) {
+					t.Errorf("stdout %q, stderr %q; want nothing said of %q", stdout.String(), stderr.String(), unwanted)
+				}
 			}
 		})
 	}

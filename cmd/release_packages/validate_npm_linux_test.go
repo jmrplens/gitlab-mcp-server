@@ -161,6 +161,46 @@ func TestValidateNpm_StopUnderNpx_AServerThatOutlivesNpxIsAProblem(t *testing.T)
 	wantServerEnded(t, installedServer(project, host))
 }
 
+// TestValidateNpm_StopOnce_APortKeptAfterTheServer_IsAProblem covers a server
+// that ends while its port still answers, as it would once it had handed the
+// socket to a process of its own: the port is what the next start needs, so
+// the check names it. The process here is one npx starts beside a server that
+// serves nothing, and the test ends it.
+func TestValidateNpm_StopOnce_APortKeptAfterTheServer_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	n, project, host := stopFixture(t, "")
+	server := installedServer(project, host)
+	work := t.TempDir()
+	keeper, pidFile := filepath.Join(work, "keeper"), filepath.Join(work, "pid")
+	copyExecutable(t, keeper)
+	writeScript(t, n.npx, fakeServerEnv+"=stubborn-ok \""+keeper+"\" \"$@\" &\necho $! > '"+pidFile+"'\n"+fakeServerEnv+"=hold \""+server+"\"\nexit $?\n")
+	n.stopOnce("http", project, server)
+	if pid := pidFrom(t, pidFile); pid > 0 {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	}
+	if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], "stop (http): 127.0.0.1:") || !strings.HasSuffix(n.problems[0], " still accepts connections after the server exited") {
+		t.Errorf("problems %q, want one naming the port that is still served", n.problems)
+	}
+	wantServerEnded(t, server)
+	wantServerEnded(t, keeper)
+}
+
+// pidFrom is the process ID written in file.
+func pidFrom(t *testing.T, file string) int {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Errorf("no process ID was written: %v", err)
+		return 0
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		t.Errorf("the process ID reads %q: %v", data, err)
+	}
+	return pid
+}
+
 // TestValidateNpm_StopOnce_AServerThatNeverComesUp_IsAProblem covers the
 // start of the check failing: an npx that starts no server and one whose
 // server never answers are told apart, with what npx wrote on stderr beside
@@ -260,6 +300,35 @@ func TestOpenFIFO_APathThatIsTaken_IsRefused(t *testing.T) {
 	}
 }
 
+// TestStopRun_Answered_OverStdio_ReadsThisServersAnswer verifies what counts
+// as the server being up in stdio mode: the answer to the initialize request,
+// naming the version under validation, and not one half of it.
+func TestStopRun_Answered_OverStdio_ReadsThisServersAnswer(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, printed string
+		want          bool
+	}{
+		{name: "nothing yet"},
+		{name: "another version", printed: `{"id":1,"result":{"serverInfo":{"version":"1.0.0"}}}`},
+		{name: "another id", printed: `{"id":2,"result":{"serverInfo":{"version":"9.8.7"}}}`},
+		{name: "the answer", printed: `{"id":1,"result":{"serverInfo":{"version":"9.8.7"}}}`, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			run := &stopRun{mode: "stdio", outPath: filepath.Join(t.TempDir(), "stdout")}
+			if err := os.WriteFile(run.outPath, []byte(tc.printed), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if got := run.answered("9.8.7"); got != tc.want {
+				t.Errorf("answered over %q = %t, want %t", tc.printed, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestHealthy_OnlyA200_IsHealthy covers each way /health can fail to say the
 // server is up. The check polls it while the server starts, so whether a poll
 // lands before the port is open is a matter of timing, and an address that
@@ -303,10 +372,10 @@ func TestRefuses_APortStillHeld_DoesNotRefuse(t *testing.T) {
 	}
 }
 
-// TestParseProcStat_ReadsPastTheCommandName covers the stat line: a command
+// TestParseProcStat_AnyCommandName_IsReadPast covers the stat line: a command
 // name holding a space and a parenthesis, and lines with no state and parent
 // to read.
-func TestParseProcStat_ReadsPastTheCommandName(t *testing.T) {
+func TestParseProcStat_AnyCommandName_IsReadPast(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -315,6 +384,7 @@ func TestParseProcStat_ReadsPastTheCommandName(t *testing.T) {
 		ok                bool
 	}{
 		{name: "a plain name", line: "42 (npx) S 7 42 42 0", state: "S", ppid: 7, ok: true},
+		{name: "nothing after the parent", line: "42 (npx) S 7", state: "S", ppid: 7, ok: true},
 		{name: "a name with a parenthesis and a space", line: "42 (a) R 1) Z 7 42", state: "Z", ppid: 7, ok: true},
 		{name: "nothing after the name", line: "42 (npx)"},
 		{name: "a state and no parent", line: "42 (npx) S"},
@@ -493,7 +563,7 @@ func TestAlive_ExitedChildAwaitingReap_ReadsAsGone(t *testing.T) {
 func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 	t.Parallel()
 
-	releaseHost(t)
+	host := releaseHost(t)
 	for _, tc := range []struct {
 		name    string
 		install func(t *testing.T, dir string) error
@@ -501,6 +571,11 @@ func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 	}{
 		{name: "the install fails", install: func(*testing.T, string) error { return errors.New("E404") }, want: "npm install failed"},
 		{name: "nothing installed", install: func(*testing.T, string) error { return nil }, want: "npm installed nothing"},
+		{name: "the launcher not installed", install: func(t *testing.T, dir string) error {
+			t.Helper()
+			writeFile(t, filepath.Join(dir, "node_modules", npmScope, "gitlab-mcp-server-"+host.npmKey), "package.json", []byte("{}"))
+			return nil
+		}, want: `holds ["gitlab-mcp-server-` + host.npmKey + `"]`},
 		{name: "another platform installed", install: func(t *testing.T, dir string) error {
 			t.Helper()
 			scope := filepath.Join(dir, "node_modules", npmScope)

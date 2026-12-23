@@ -103,9 +103,9 @@ func serverUnder(ancestor int, exe string) int {
 		if target, linkErr := os.Readlink(filepath.Join(procDir, entry.Name(), "exe")); linkErr != nil || target != exe {
 			continue
 		}
-		// A process that ends on the way up reads as having parent 0, which
-		// ends the walk as reaching the top does.
-		for at, hops := pid, 0; at > 1 && hops < 16; hops++ {
+		// Parents lead to the first process, and one that ends on the way up
+		// reads as having parent 0, so the walk ends either way.
+		for at := pid; at > 1; {
 			if _, at, _ = procStat(at); at == ancestor {
 				return pid
 			}
