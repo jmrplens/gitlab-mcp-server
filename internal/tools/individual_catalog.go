@@ -421,7 +421,7 @@ func individualCatalogHandler(toolName string, action actioncatalog.Action, form
 		if err != nil {
 			return nil, nil, toolutil.FineGrainedErrorNote(ctx, string(action.ID), err)
 		}
-		callResult, structured := toolutil.FinishToolResult(toolutil.FineGrainedNotes(ctx, string(action.ID), formatResult(result), result), result, action.Route, input)
+		callResult, structured := toolutil.FinishToolResult(toolutil.FineGrainedNotes(ctx, string(action.ID), input, formatResult(result), result), result, action.Route, input)
 		if callResult.IsError {
 			return callResult, nil, nil
 		}

@@ -393,6 +393,34 @@ func TestTable_OffersTheAdminRolePermissionsOnlyToAdministrators(t *testing.T) {
 	}
 }
 
+// TestTable_VulnerabilityGet_NamesOnlyThePartsTheCallAskedFor verifies the
+// note a fine-grained session gets beside a vulnerability names the parts
+// GitLab leaves empty of the document the call sent, not of the whole
+// document the table judges: with no include, the two every get selects, and
+// with tracked_ref the tracked ref beside them.
+func TestTable_VulnerabilityGet_NamesOnlyThePartsTheCallAskedFor(t *testing.T) {
+	freshness.SkipIfDeferred(t)
+	const id = "vulnerability.get"
+	authority := finegrained.Unevaluated(Table(), finegrained.FallbackNone, "")
+	decision := authority.Decide(id)
+	for include, want := range map[string][]string{
+		"":            {"findingTokenStatus", "issueLinks"},
+		"tracked_ref": {"findingTokenStatus", "issueLinks", "trackedRef"},
+	} {
+		t.Run("include "+include, func(t *testing.T) {
+			note := authority.DegradedNote(decision, []string{include})
+			for _, part := range want {
+				if !strings.Contains(note, part) {
+					t.Errorf("the note does not name %s: %s", part, note)
+				}
+			}
+			if got := strings.Count(note, "(the GraphQL type "); got != len(want) {
+				t.Errorf("the note names %d parts, want the %d of %q: %s", got, len(want), want, note)
+			}
+		})
+	}
+}
+
 // TestTable_PublicIssueLinks_AreRefusedToAGrantThatLacksThem verifies what
 // the mark above decides for a grant that holds nothing on the project: the
 // issue links read is neither listed nor callable, and its refusal names the

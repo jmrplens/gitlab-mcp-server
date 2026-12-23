@@ -393,6 +393,8 @@ GitLab's record by `cmd/gen_action_grants`, which writes it as
   steps that say what GitLab left empty for the credential
   (`Authority.DegradedNote`), that a GraphQL not-found may be the grant
   (`NullNote`) and that a GraphQL empty list may be the grant (`EmptyNote`). A
+  part the document selects only for a call that names it in `include`
+  (`Element.Include`) is left out of the note of a call that did not. A
   safe-mode preview gets none.
 - **The server's own listings** are never narrowed: each filter returns the
   whole surface under `toolutil.IsInternalInspection`, so the registration pass

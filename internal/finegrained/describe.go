@@ -40,6 +40,10 @@ type Description struct {
 	// EmptyWithout are parts of the answer GitLab leaves empty unless the
 	// grant also holds what each names.
 	EmptyWithout []Position `json:"empty_without,omitempty"`
+	// EmptyWhenIncluded are the parts AlwaysEmpty and EmptyWithout would hold
+	// that only a call naming them in its include input asks for. They are
+	// kept apart because the answer of any other call has no such part.
+	EmptyWhenIncluded []IncludedPosition `json:"empty_when_included,omitempty"`
 }
 
 // Way is one way of running an action: every need, each at one of its
@@ -68,6 +72,15 @@ type Need struct {
 type Position struct {
 	Selection string `json:"selection"`
 	Needs     []Need `json:"needs"`
+}
+
+// IncludedPosition is a part of an answer only a call that gives Include in
+// its include input asks for, and what a grant needs for it to be served:
+// with no Needs, GitLab leaves it empty for every fine-grained token.
+type IncludedPosition struct {
+	Include   string `json:"include"`
+	Selection string `json:"selection"`
+	Needs     []Need `json:"needs,omitempty"`
 }
 
 // Selection writes a position of an answer as the GraphQL selection that
@@ -105,19 +118,33 @@ func (t *Table) Describe(row *Requirement) *Description {
 		return everyWayNeeds(description.AnyOf, need)
 	})
 	description.OptionalDenied = slices.Clone(row.OptionalDenied)
-	for _, element := range row.Degraded {
-		description.AlwaysEmpty = append(description.AlwaysEmpty, Selection(t.Elements[element].Path))
+	for _, index := range row.Degraded {
+		element := &t.Elements[index]
+		if element.Include != "" {
+			description.EmptyWhenIncluded = append(description.EmptyWhenIncluded, IncludedPosition{
+				Include: element.Include, Selection: Selection(element.Path),
+			})
+			continue
+		}
+		description.AlwaysEmpty = append(description.AlwaysEmpty, Selection(element.Path))
 	}
 	seen := map[uint32]bool{}
 	for _, path := range row.Paths {
 		for _, op := range path {
-			for _, element := range t.Operations[op].OffSpine {
-				if seen[element] {
+			for _, index := range t.Operations[op].OffSpine {
+				if seen[index] {
 					continue
 				}
-				seen[element] = true
+				seen[index] = true
+				element := &t.Elements[index]
+				if element.Include != "" {
+					description.EmptyWhenIncluded = append(description.EmptyWhenIncluded, IncludedPosition{
+						Include: element.Include, Selection: Selection(element.Path), Needs: t.needs(element.Groups),
+					})
+					continue
+				}
 				description.EmptyWithout = append(description.EmptyWithout, Position{
-					Selection: Selection(t.Elements[element].Path), Needs: t.needs(t.Elements[element].Groups),
+					Selection: Selection(element.Path), Needs: t.needs(element.Groups),
 				})
 			}
 		}

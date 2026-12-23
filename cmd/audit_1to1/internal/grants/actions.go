@@ -20,14 +20,15 @@ import (
 type ActionGrant struct {
 	ID    string `json:"id"`
 	Owner string `json:"owner,omitempty"`
-	// AnyOf, Denied, DeniedWays, AlwaysEmpty and EmptyWithout are the
-	// description's, without the release it repeats on every row; the
-	// report names that once.
-	AnyOf        []finegrained.Way      `json:"any_of,omitempty"`
-	Denied       *finegrained.Denial    `json:"denied,omitempty"`
-	DeniedWays   []finegrained.Denial   `json:"denied_ways,omitempty"`
-	AlwaysEmpty  []string               `json:"always_empty,omitempty"`
-	EmptyWithout []finegrained.Position `json:"empty_without,omitempty"`
+	// AnyOf, Denied, DeniedWays, AlwaysEmpty, EmptyWithout and
+	// EmptyWhenIncluded are the description's, without the release it
+	// repeats on every row; the report names that once.
+	AnyOf             []finegrained.Way              `json:"any_of,omitempty"`
+	Denied            *finegrained.Denial            `json:"denied,omitempty"`
+	DeniedWays        []finegrained.Denial           `json:"denied_ways,omitempty"`
+	AlwaysEmpty       []string                       `json:"always_empty,omitempty"`
+	EmptyWithout      []finegrained.Position         `json:"empty_without,omitempty"`
+	EmptyWhenIncluded []finegrained.IncludedPosition `json:"empty_when_included,omitempty"`
 	// OptionalNeeds and OptionalDenied are what the requests the action
 	// sends on some calls only need beyond its ways, and those of them no
 	// fine-grained token passes (issue 1242).
@@ -87,11 +88,12 @@ type PartlyWithheld struct {
 
 // DegradedAction is an action served to a fine-grained token with part of
 // its answer empty: always, or unless the grant holds more than the action
-// itself needs.
+// itself needs, on every call or on one that asks for the part.
 type DegradedAction struct {
-	ID           string                 `json:"id"`
-	AlwaysEmpty  []string               `json:"always_empty,omitempty"`
-	EmptyWithout []finegrained.Position `json:"empty_without,omitempty"`
+	ID                string                         `json:"id"`
+	AlwaysEmpty       []string                       `json:"always_empty,omitempty"`
+	EmptyWithout      []finegrained.Position         `json:"empty_without,omitempty"`
+	EmptyWhenIncluded []finegrained.IncludedPosition `json:"empty_when_included,omitempty"`
 }
 
 // PublicOperation is a REST operation GitLab serves on a public project or
@@ -132,7 +134,7 @@ func viewActions(table *finegrained.Table, record actionrequests.Record, owners 
 		grant := ActionGrant{
 			ID: row.ID, Owner: owners[row.ID],
 			AnyOf: description.AnyOf, Denied: description.Denied, DeniedWays: description.DeniedWays,
-			AlwaysEmpty: description.AlwaysEmpty, EmptyWithout: description.EmptyWithout,
+			AlwaysEmpty: description.AlwaysEmpty, EmptyWithout: description.EmptyWithout, EmptyWhenIncluded: description.EmptyWhenIncluded,
 			OptionalNeeds: description.OptionalNeeds, OptionalDenied: description.OptionalDenied,
 		}
 		if len(row.Optional) > 0 {
@@ -151,8 +153,10 @@ func viewActions(table *finegrained.Table, record actionrequests.Record, owners 
 		if len(row.DeniedWays) > 0 {
 			view.phaseA.PartlyWithheld = append(view.phaseA.PartlyWithheld, PartlyWithheld{ID: row.ID, DeniedWays: row.DeniedWays})
 		}
-		if len(grant.AlwaysEmpty) > 0 || len(grant.EmptyWithout) > 0 {
-			view.degraded = append(view.degraded, DegradedAction{ID: row.ID, AlwaysEmpty: grant.AlwaysEmpty, EmptyWithout: grant.EmptyWithout})
+		if len(grant.AlwaysEmpty) > 0 || len(grant.EmptyWithout) > 0 || len(grant.EmptyWhenIncluded) > 0 {
+			view.degraded = append(view.degraded, DegradedAction{
+				ID: row.ID, AlwaysEmpty: grant.AlwaysEmpty, EmptyWithout: grant.EmptyWithout, EmptyWhenIncluded: grant.EmptyWhenIncluded,
+			})
 		}
 	}
 	for cause, withheld := range causes {

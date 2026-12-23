@@ -2054,8 +2054,9 @@ func sortedKeys(m map[string]string) []string {
 }
 
 // fineGrainedSession binds a client carrying phase A over a table that denies
-// test.delete and serves test.lookup over GraphQL, which is what a
-// fine-grained session's requests carry.
+// test.delete, serves test.lookup over GraphQL and serves test.read with two
+// parts empty, one of them only for a call that includes tracked_ref, which is
+// what a fine-grained session's requests carry.
 func fineGrainedSession() context.Context {
 	client := gitlabclient.NewUnboundClient("https://gitlab.example.com")
 	client.SetAuthority(finegrained.Unevaluated(&finegrained.Table{
@@ -2063,6 +2064,11 @@ func fineGrainedSession() context.Context {
 		Actions: []finegrained.Requirement{
 			{ID: "test.delete", Denied: &finegrained.Denial{Cause: finegrained.CauseMutationUndeclared, Element: "thingDelete", Effect: finegrained.EffectRefused}},
 			{ID: "test.lookup", GraphQL: true},
+			{ID: "test.read", GraphQL: true, Degraded: []uint32{0, 1}},
+		},
+		Elements: []finegrained.Element{
+			{Path: "thing.links", Type: "ThingLink", Undeclared: true, Effect: finegrained.EffectNull},
+			{Path: "thing.trackedRef", Type: "TrackedRef", Undeclared: true, Include: "tracked_ref", Effect: finegrained.EffectNull},
 		},
 	}, finegrained.FallbackNone, ""))
 	return gitlabclient.WithClient(context.Background(), client)
@@ -2263,6 +2269,47 @@ func TestIndividualCatalogHandler_FineGrained_NotesAGraphQLNotFound(t *testing.T
 	_, _, err = handler(context.Background(), nil, map[string]any{})
 	if err == nil || err.Error() != `lookup: thing "7" not found` {
 		t.Errorf("classic error = %v, want the handler's own", err)
+	}
+}
+
+// TestIndividualCatalogHandler_FineGrained_NotesOnlyThePartsAskedFor verifies
+// the individual dispatcher hands the note on what GitLab leaves empty the
+// call's own arguments, as the other two dispatchers do: the part behind
+// tracked_ref is named for a call that includes it and for no other.
+func TestIndividualCatalogHandler_FineGrained_NotesOnlyThePartsAskedFor(t *testing.T) {
+	spec := toolutil.NewActionSpec("read", toolutil.RouteFunc(func(context.Context, struct {
+		Include []string `json:"include,omitempty"`
+	},
+	) (string, error) {
+		return "read", nil
+	}), toolutil.ActionSpecOptions{
+		OwnerPackage:   "tools",
+		IndividualTool: toolutil.IndividualToolSpec{Name: "gitlab_test_read", Title: "Test Read", Description: "Test read."},
+	})
+	format := func(any) *mcp.CallToolResult {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "One thing."}}}
+	}
+	handler := individualCatalogHandler("gitlab_test_read", testIndividualCatalog(t, spec).Actions()[0], format, IndividualCatalogRegisterOptions{})
+	for name, tc := range map[string]struct {
+		input map[string]any
+		named bool
+	}{
+		"nothing included": {input: map[string]any{}},
+		"included":         {input: map[string]any{"include": []any{"tracked_ref"}}, named: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, _, err := handler(fineGrainedSession(), nil, tc.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			text := result.Content[0].(*mcp.TextContent).Text
+			if !strings.Contains(text, "thing { links }") {
+				t.Errorf("text %q does not name the part every call asks for", text)
+			}
+			if got := strings.Contains(text, "trackedRef"); got != tc.named {
+				t.Errorf("text names trackedRef: %t, want %t: %q", got, tc.named, text)
+			}
+		})
 	}
 }
 

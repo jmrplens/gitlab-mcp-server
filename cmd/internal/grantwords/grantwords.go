@@ -54,10 +54,13 @@ type Words struct {
 	offeredOnly  string
 	conditions   map[string]string
 	conditionAnd string
-	// always and without close a part of the answer served empty: always, or
-	// unless the grant holds what follows without.
-	always  string
-	without string
+	// always and without say when a part of the answer is served empty:
+	// always, or unless the grant holds what follows without. included comes
+	// before either for a part only some calls ask for, its %s the name such
+	// a call gives in its include input.
+	always   string
+	without  string
+	included string
 
 	// The denials, one format per cause; each %s is the element GitLab
 	// names, and unresolvable's second %s is what GitLab does about it.
@@ -97,8 +100,9 @@ func English() *Words {
 			"self_managed":       "on GitLab Self-Managed",
 		},
 		conditionAnd:       " and ",
-		always:             " (always)",
-		without:            " (without ",
+		always:             "always",
+		without:            "without ",
+		included:           "with `include: %s`, ",
 		mutationUndeclared: "GitLab declares no fine-grained permission for the mutation %s, and refuses it",
 		typeUndeclared:     "GitLab declares no fine-grained permission for %s, which the answer is made of",
 		payloadUndeclared:  "GitLab declares no fine-grained permission for %s in the answer, so the write commits and its answer is lost",
@@ -147,8 +151,9 @@ func Spanish() *Words {
 			"self_managed":       "en GitLab Self-Managed",
 		},
 		conditionAnd:       " y ",
-		always:             " (siempre)",
-		without:            " (sin ",
+		always:             "siempre",
+		without:            "sin ",
+		included:           "con `include: %s`, ",
 		mutationUndeclared: "GitLab no declara ningún permiso de grano fino para la mutación %s, y la rechaza",
 		typeUndeclared:     "GitLab no declara ningún permiso de grano fino para %s, del que está hecha la respuesta",
 		payloadUndeclared:  "GitLab no declara ningún permiso de grano fino para %s en la respuesta, así que la escritura se confirma y su respuesta se pierde",
@@ -303,20 +308,34 @@ func (w *Words) boundary(name string) string {
 }
 
 // ServedEmptyText names the parts of the answer a fine-grained token may be
-// served empty, or is empty when there is none.
+// served empty, or is empty when there is none: the ones of every answer
+// first, then the ones only a call that names them in include asks for.
 func (w *Words) ServedEmptyText(description *finegrained.Description) string {
 	var parts []string
 	for _, selection := range description.AlwaysEmpty {
-		parts = append(parts, "`"+selection+"`"+w.always)
+		parts = append(parts, w.emptyPart(selection, "", nil))
 	}
 	for _, position := range description.EmptyWithout {
-		needs := make([]string, len(position.Needs))
-		for i, need := range position.Needs {
-			needs[i] = w.needText(need)
-		}
-		parts = append(parts, "`"+position.Selection+"`"+w.without+strings.Join(needs, "; ")+")")
+		parts = append(parts, w.emptyPart(position.Selection, "", position.Needs))
+	}
+	for _, position := range description.EmptyWhenIncluded {
+		parts = append(parts, w.emptyPart(position.Selection, fmt.Sprintf(w.included, position.Include), position.Needs))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// emptyPart words one part served empty: its selection and, in parentheses
+// after condition, that it always is or the needs it is without.
+func (w *Words) emptyPart(selection, condition string, needs []finegrained.Need) string {
+	when := w.always
+	if len(needs) > 0 {
+		words := make([]string, len(needs))
+		for i, need := range needs {
+			words[i] = w.needText(need)
+		}
+		when = w.without + strings.Join(words, "; ")
+	}
+	return "`" + selection + "` (" + condition + when + ")"
 }
 
 // denialText says why no fine-grained token reaches an action.

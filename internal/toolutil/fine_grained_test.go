@@ -28,19 +28,21 @@ const (
 )
 
 // fineGrainedTable is a table with one action no fine-grained token runs, one
-// served over REST, and one served over GraphQL with a part always empty and
-// a list for an answer.
+// served over REST, and one served over GraphQL with a part always empty,
+// another empty only for a call that includes tracked_ref, and a list for an
+// answer.
 func fineGrainedTable() *finegrained.Table {
 	return &finegrained.Table{
 		Version: "19.4.1-ee",
 		Bucket:  "19.4",
 		Elements: []finegrained.Element{
 			{Path: "project.issueLinks.nodes", Type: "VulnerabilityIssueLink", Undeclared: true, Effect: finegrained.EffectRemoved},
+			{Path: "project.trackedRef", Type: "TrackedRef", Undeclared: true, Include: "tracked_ref", Effect: finegrained.EffectNull},
 		},
 		Actions: []finegrained.Requirement{
 			{ID: fgAllowed},
 			{ID: fgDenied, Denied: &finegrained.Denial{Cause: finegrained.CauseTypeUndeclared, Element: "Namespace", Effect: finegrained.EffectNull}},
-			{ID: fgGraphQL, Degraded: []uint32{0}, GraphQL: true, Collection: true},
+			{ID: fgGraphQL, Degraded: []uint32{0, 1}, GraphQL: true, Collection: true},
 		},
 	}
 }
@@ -345,7 +347,7 @@ func TestFineGrainedNotes_AddsEachNoteWhereItApplies(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := textOf(t, FineGrainedNotes(tc.ctx, tc.actionID, tc.result, tc.output))
+			got := textOf(t, FineGrainedNotes(tc.ctx, tc.actionID, nil, tc.result, tc.output))
 			for _, want := range tc.want {
 				if !strings.Contains(got, want) {
 					t.Errorf("text %q does not carry %q", got, want)
@@ -359,24 +361,70 @@ func TestFineGrainedNotes_AddsEachNoteWhereItApplies(t *testing.T) {
 		})
 	}
 	t.Run("no result", func(t *testing.T) {
-		if got := FineGrainedNotes(session, fgGraphQL, nil, nil); got != nil {
+		if got := FineGrainedNotes(session, fgGraphQL, nil, nil, nil); got != nil {
 			t.Errorf("FineGrainedNotes(nil) = %+v, want nil", got)
 		}
 	})
 	t.Run("no text block", func(t *testing.T) {
 		image := &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{MIMEType: "image/png"}}}
-		got := FineGrainedNotes(session, fgGraphQL, image, emptyList{})
+		got := FineGrainedNotes(session, fgGraphQL, nil, image, emptyList{})
 		if len(got.Content) != 1 {
 			t.Errorf("FineGrainedNotes added content to an answer with no text block: %+v", got.Content)
 		}
 	})
 	t.Run("an error with no text block", func(t *testing.T) {
 		image := &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.ImageContent{MIMEType: "image/png"}}}
-		got := FineGrainedNotes(session, fgGraphQL, image, nil)
+		got := FineGrainedNotes(session, fgGraphQL, nil, image, nil)
 		if len(got.Content) != 1 || resultText(got) != "" {
 			t.Errorf("FineGrainedNotes changed an error answer with no text block: %+v", got.Content)
 		}
 	})
+}
+
+// TestFineGrainedNotes_NameOnlyThePartsTheCallAskedFor verifies every
+// dispatcher that notes an answer here hands the note the call's own params:
+// a call with no include is told of the part every call asks for and not of
+// the one behind tracked_ref, which a call that includes it is told of too.
+func TestFineGrainedNotes_NameOnlyThePartsTheCallAskedFor(t *testing.T) {
+	served := Route(func(context.Context, map[string]any) (any, error) { return emptyList{Items: []string{"x"}}, nil })
+	served.ActionID = fgGraphQL
+	format := func(any) *mcp.CallToolResult {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "One item."}}}
+	}
+	req := &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: "gitlab_demo"}}
+	meta := MakeMetaHandler("gitlab_demo", ActionMap{"list": served}, format)
+	standalone := surfaceToolHandler("gitlab_demo_list", served, format)
+	callers := map[string]func(map[string]any) (*mcp.CallToolResult, error){
+		"meta": func(params map[string]any) (*mcp.CallToolResult, error) {
+			result, _, err := meta(fineGrainedContext(), req, MetaToolInput{Action: "list", Params: params})
+			return result, err
+		},
+		"standalone": func(params map[string]any) (*mcp.CallToolResult, error) {
+			result, _, err := standalone(fineGrainedContext(), req, params)
+			return result, err
+		},
+	}
+	for name, call := range callers {
+		for include, named := range map[string]bool{"": false, "due_date": false, "tracked_ref": true} {
+			t.Run(name+" include "+include, func(t *testing.T) {
+				params := map[string]any{}
+				if include != "" {
+					params[GraphQLIncludeParam] = []any{include}
+				}
+				result, err := call(params)
+				if err != nil {
+					t.Fatal(err)
+				}
+				text := textOf(t, result)
+				if !strings.Contains(text, "issueLinks") {
+					t.Errorf("text %q does not name the part every call asks for", text)
+				}
+				if got := strings.Contains(text, "trackedRef"); got != named {
+					t.Errorf("text names trackedRef: %t, want %t: %q", got, named, text)
+				}
+			})
+		}
+	}
 }
 
 // TestFineGrainedErrorNote_AddsTheNullNoteToANotFoundGraphQLError verifies a

@@ -60,7 +60,8 @@ func FineGrainedRefusal(ctx context.Context, req *mcp.CallToolRequest, callName,
 //
 // Three notes, each worded by the authority (internal/finegrained) so every
 // surface words them alike: the parts of the answer GitLab leaves empty for
-// this credential; on a
+// this credential, out of the ones the call asked for, which params says
+// where a document selects a field only for a call that names it; on a
 // not-found answer of an action that reads GraphQL, that GitLab answers null
 // for an object the token cannot see; and on an empty list of an action whose
 // answer is a GraphQL list or connection, that GitLab leaves out the items the
@@ -73,7 +74,7 @@ func FineGrainedRefusal(ctx context.Context, req *mcp.CallToolRequest, callName,
 // and dynamic surfaces reach here with one, since safe mode replaces a
 // write's route there ([SafeModeActionFunc]); the individual surface answers
 // with its preview before it would.
-func FineGrainedNotes(ctx context.Context, actionID string, callResult *mcp.CallToolResult, result any) *mcp.CallToolResult {
+func FineGrainedNotes(ctx context.Context, actionID string, params map[string]any, callResult *mcp.CallToolResult, result any) *mcp.CallToolResult {
 	authority := gitlabclient.AuthorityFrom(ctx)
 	if authority == nil || actionID == "" || callResult == nil {
 		return callResult
@@ -87,7 +88,7 @@ func FineGrainedNotes(ctx context.Context, actionID string, callResult *mcp.Call
 			notes = append(notes, authority.NullNote(actionID))
 		}
 	} else {
-		notes = append(notes, authority.DegradedNote(authority.Decide(actionID)))
+		notes = append(notes, authority.DegradedNote(authority.Decide(actionID), graphQLIncluded(params)))
 		if emptyCollection(result) {
 			notes = append(notes, authority.EmptyNote(actionID))
 		}

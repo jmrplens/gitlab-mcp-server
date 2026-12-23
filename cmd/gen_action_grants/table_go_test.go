@@ -50,6 +50,7 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 		Elements: []finegrained.Element{
 			{Path: "m.thing", Type: "Thing", Groups: []uint32{0}, Effect: finegrained.EffectNull},
 			{Path: "m.either", Type: "Either", Members: []string{"A", "B"}, Undeclared: true, Effect: finegrained.EffectRemoved},
+			{Path: "m.extra", Type: "Extra", Undeclared: true, Include: "extra", Effect: finegrained.EffectNull},
 		},
 		Actions: []finegrained.Requirement{
 			{ID: "a.denied", Classic: finegrained.ClassicOtherCredential, Denied: &finegrained.Denial{Cause: finegrained.CauseRESTTodo, Element: "GET /a", Effect: finegrained.EffectRefused}},
@@ -97,6 +98,7 @@ func TestRenderTable_KeyedLiteralsOfEveryField(t *testing.T) {
 	Elements: []finegrained.Element{
 		{Path: "m.thing", Type: "Thing", Groups: []uint32{0}, Effect: finegrained.EffectNull},
 		{Path: "m.either", Type: "Either", Members: []string{"A", "B"}, Undeclared: true, Effect: finegrained.EffectRemoved},
+		{Path: "m.extra", Type: "Extra", Undeclared: true, Include: "extra", Effect: finegrained.EffectNull},
 	},
 	Actions: []finegrained.Requirement{
 		{ID: "a.denied", Classic: finegrained.ClassicOtherCredential, Denied: &finegrained.Denial{Cause: finegrained.CauseRESTTodo, Element: "GET /a", Effect: finegrained.EffectRefused}},

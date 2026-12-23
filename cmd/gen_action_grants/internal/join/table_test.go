@@ -366,6 +366,9 @@ func elementText(table *finegrained.Table, index uint32) string {
 	if element.Undeclared {
 		text.WriteString(" undeclared")
 	}
+	if element.Include != "" {
+		text.WriteString(" include " + element.Include)
+	}
 	if len(element.Members) > 0 {
 		text.WriteString(" members " + strings.Join(element.Members, ","))
 	}
@@ -670,6 +673,123 @@ func TestJoin_Fixture_PlacesEachRequest(t *testing.T) {
 		if got := result.Table.Requirement(act.ID); (got == nil) != (act.Row == nil) || got != nil && got.ID != act.ID {
 			t.Errorf("Requirement(%q) = %+v, want the row the join wrote for it", act.ID, got)
 		}
+	}
+}
+
+// TestJoin_OptionalFields_AreMarkedWithTheirInclude verifies a position the
+// document puts behind the flag of an optional field carries the name a call
+// asks for it by, and so does every position under it, denied or declared.
+// A position every call asks for carries none, and neither does one behind a
+// variable that is no such flag: a non-null one, which the handler sends on
+// every call, one not named as a flag, a constant, and one behind @skip.
+func TestJoin_OptionalFields_AreMarkedWithTheirInclude(t *testing.T) {
+	const vulnerability = "    spine vulnerability Vulnerability null [read_vulnerability @ project or group] [admin_vulnerability @ project or group or user or instance]\n"
+	document := func(variables, links, location string) string {
+		return "query(" + variables + `) { vulnerability(id: "1") { id ` +
+			"issueLinks " + links + " { nodes { id } } " +
+			"location " + location + " { ... on LocationSast { file dependency { name } } } } }"
+	}
+	answer := func(links, location string) string {
+		return "path\n  query vulnerability (fixture.Handler)\n" + vulnerability +
+			"    off vulnerability.location VulnerabilityLocation null" + location + " members LocationSast,LocationDast [read_vulnerability @ project]\n" +
+			"    off vulnerability.location.dependency Dependency null" + location + " [read_dependency @ project] [admin_vulnerability @ project]\n" +
+			"degraded vulnerability.issueLinks.nodes VulnerabilityIssueLink null undeclared" + links + "\ngraphql\n"
+	}
+	cases := []struct {
+		name     string
+		document string
+		want     string
+	}{
+		{
+			name: "each behind its own flag",
+			document: document("$withIssueLinks: Boolean = false, $withLocation: Boolean = false",
+				"@include(if: $withIssueLinks)", "@include(if: $withLocation)"),
+			want: answer(" include issue_links", " include location"),
+		},
+		{
+			name:     "a variable every call sends",
+			document: document("$withIssueLinks: Boolean!, $withLocation: Boolean = false", "@include(if: $withIssueLinks)", "@include(if: $withLocation)"),
+			want:     answer("", " include location"),
+		},
+		{
+			name:     "no flag of an optional field",
+			document: document("$links: Boolean = false, $withLocation: Boolean = false", "@include(if: $links)", "@skip(if: $withLocation)"),
+			want:     answer("", ""),
+		},
+		{
+			name:     "a constant",
+			document: document("$withLocation: Boolean = false", "@include(if: true)", "@include(if: $withLocation)"),
+			want:     answer("", " include location"),
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result := Join(fixtureRecord(), fixtureSchema(t), []derive.Action{action("graphql.optional", graphQL(tc.document))}, Declarations{})
+			if len(result.Findings) > 0 {
+				t.Fatalf("findings = %q, want none", result.Findings)
+			}
+			if got := render(&result.Table, joined(t, result, "graphql.optional")); got != tc.want {
+				t.Errorf("joins to\n%s\nwant\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestJoin_OptionalFieldOfTheAnswerSpine_IsAFindingWhenItDecidesEveryCall
+// verifies a position only some calls ask for whose denial would take the
+// whole answer fails the generation when it would decide the other calls too,
+// since the document has one verdict: one no grant passes, one that never
+// resolves its boundary, and one needing a permission the rest of the answer
+// does not. One that needs only what the answer it sits in already does is let
+// through, and so is one a declaration says is not fatal, which is then a part
+// served empty.
+func TestJoin_OptionalFieldOfTheAnswerSpine_IsAFindingWhenItDecidesEveryCall(t *testing.T) {
+	const (
+		id          = "graphql.optional_spine"
+		branchRules = `query($withBranchRules: Boolean = false) { project(fullPath: "a") { branchRules @include(if: $withBranchRules) { nodes { name } } } }`
+		counts      = `query($withCounts: Boolean = false) { project(fullPath: "a") { counts @include(if: $withCounts) { total } } }`
+	)
+	finding := func(path, include string) []string {
+		return []string{"query project (fixture.Handler): " + path + " is sent only for a call that includes " + include + ", " +
+			"and would decide every call that sends the document; declare its effect, or select it on every call"}
+	}
+	cases := []struct {
+		name     string
+		document string
+		counts   string
+		declared Declarations
+		want     []string
+	}{
+		{name: "no grant passes it", document: branchRules, want: finding("project.branchRules.nodes", "branch_rules")},
+		{name: "another permission", document: counts, counts: "read_project_counts", want: finding("project.counts", "counts")},
+		{name: "the permission of its parent", document: counts, counts: "read_project"},
+		{
+			name: "never resolves its boundary", document: counts, counts: "read_project",
+			declared: Declarations{Unresolvable: []BoundaryDeclaration{{Action: id, Path: "project.counts", Category: "group-work-item"}}},
+			want:     finding("project.counts", "counts"),
+		},
+		{
+			name: "declared not fatal", document: branchRules,
+			declared: Declarations{Effects: []EffectDeclaration{{Action: id, Path: "project.branchRules.nodes", Category: "spine-override"}}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			record := fixtureRecord()
+			if tc.counts != "" {
+				record.GraphQLAuthz.Fields["Project.counts"] = []apilive.Directive{directive("default", "project", tc.counts)}
+			}
+			result := Join(record, fixtureSchema(t), []derive.Action{action(id, graphQL(tc.document))}, tc.declared)
+			if !slices.Equal(result.Findings, tc.want) {
+				t.Errorf("findings = %q, want %q", result.Findings, tc.want)
+			}
+			if tc.want != nil {
+				return
+			}
+			if row := joined(t, result, id).Row; row.Denied != nil {
+				t.Errorf("the row is denied %+v, want it served", row.Denied)
+			}
+		})
 	}
 }
 

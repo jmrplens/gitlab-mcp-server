@@ -14,6 +14,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/apilive"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // framing are the selections a connection carries around its items, which do
@@ -67,6 +68,9 @@ type position struct {
 	// owner and field name the parent type and the field, for a field-level
 	// declaration.
 	owner, field string
+	// include is the name a call asks for the position by, its own or the one
+	// of the position it sits under ([includeName]).
+	include string
 	// children are the object positions it selects, in order, and scalars the
 	// names of the other fields it selects.
 	children []*position
@@ -80,7 +84,10 @@ type Element struct {
 	Members    []string
 	Groups     []requirement
 	Undeclared bool
-	Effect     finegrained.Effect
+	// Include is the name a call asks for the position by, "" for one every
+	// call sending the document asks for.
+	Include string
+	Effect  finegrained.Effect
 	// Fatal is set when a denial here takes the answer with it.
 	Fatal bool
 	// Skip is set for a position every directive of which opts out.
@@ -266,10 +273,14 @@ func (a *analyzer) build(parent *position, field *gqlast.Field, out *Operation) 
 		owner:    field.ObjectDefinition.Name,
 		field:    field.Name,
 		path:     field.Alias,
+		include:  includeName(field),
 	}
 	if parent != nil {
 		at.path = parent.path + "." + at.path
 		at.connectionItem = connectionItems[field.Name] && isConnection(parent)
+		if at.include == "" {
+			at.include = parent.include
+		}
 	}
 	if recorded, ok := a.authz.Types[at.owner].ObjectFields[field.Name]; ok {
 		at.sig = parseSignature(recorded.Type)
@@ -286,6 +297,26 @@ func (a *analyzer) build(parent *position, field *gqlast.Field, out *Operation) 
 		}
 	}
 	return at
+}
+
+// includeName is the name a call asks for a field by in its include input,
+// for one the document puts behind the flag of an optional field, which
+// toolutil.TrimGraphQLDocument takes out of what any other call sends, and ""
+// for a field every call asks for.
+//
+// Such a flag is a nullable variable no call gives a value to. A non-null one
+// is a variable the handler sends on every call, as the Orbit schema's
+// $withProperties is, for reasons of its own that no include input names.
+func includeName(field *gqlast.Field) string {
+	directive := field.Directives.ForName("include")
+	if directive == nil {
+		return ""
+	}
+	flag := directive.Arguments.ForName("if").Value
+	if flag.VariableDefinition == nil || flag.VariableDefinition.Type.NonNull {
+		return ""
+	}
+	return toolutil.GraphQLIncludeName(flag.Raw)
 }
 
 // noteAPIOnly records a selected field GitLab answers only to a token
@@ -328,7 +359,7 @@ func isConnection(at *position) bool {
 func (a *analyzer) judge(at *position, spine map[*position]bool) (Element, bool) {
 	members := []string{at.typeName}
 	abstract, isAbstract := a.authz.Abstract[at.typeName]
-	element := Element{Path: at.path, Type: at.typeName}
+	element := Element{Path: at.path, Type: at.typeName, Include: at.include}
 	if isAbstract {
 		members = slices.Clone(abstract.PossibleTypes)
 		element.Members = members

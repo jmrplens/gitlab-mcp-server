@@ -473,7 +473,7 @@ type ExternalIssueItem struct {
 	UpdatedAt string `json:"updated_at,omitempty"`
 }
 
-// DependencyItem is a dependency of the project the vulnerability is in.
+// DependencyItem is a dependency the vulnerability was found in.
 type DependencyItem struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`

@@ -5,6 +5,7 @@ package finegrained
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -22,13 +23,18 @@ import (
 // checks there and why it comes back empty: a type that declares no
 // fine-grained permission is empty for every fine-grained token, and a
 // declared one is empty unless the grant holds what the type needs.
-func (a *Authority) DegradedNote(decision Decision) string {
-	if len(decision.Degraded) == 0 {
-		return ""
-	}
+//
+// included are the names the call gave in its include input. A part the
+// document selects only for a call that names it ([Element.Include]) is left
+// out of the note of a call that did not: GitLab was not asked for it, so
+// saying it was left empty would be false of the answer the note sits beside.
+func (a *Authority) DegradedNote(decision Decision, included []string) string {
 	parts := make([]string, 0, len(decision.Degraded))
 	for _, index := range decision.Degraded {
 		element := a.table.Elements[index]
+		if element.Include != "" && !slices.Contains(included, element.Include) {
+			continue
+		}
 		why := "on which it declares no fine-grained permission"
 		if !element.Undeclared {
 			needs := make([]string, 0, len(element.Groups))
@@ -39,6 +45,9 @@ func (a *Authority) DegradedNote(decision Decision) string {
 			why = "which needs " + strings.Join(needs, ", and ") + " this token was not granted"
 		}
 		parts = append(parts, fmt.Sprintf("`%s` (the GraphQL type %s, %s)", Selection(element.Path), element.Type, why))
+	}
+	if len(parts) == 0 {
+		return ""
 	}
 	return fmt.Sprintf("GitLab %s leaves part of this answer empty for a fine-grained personal access token, with no error: %s. "+
 		"Empty there does not mean there is nothing.", a.table.DisplayVersion(), strings.Join(parts, "; "))

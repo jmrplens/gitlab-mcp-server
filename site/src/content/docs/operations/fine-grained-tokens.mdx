@@ -413,8 +413,9 @@ So a fine-grained session is given a next step beside three kinds of answer:
 - An answer GitLab always leaves partly empty for a fine-grained token, or leaves empty
   unless the grant holds more: the note names each part as the GraphQL selection that
   reaches it (`vulnerability { issueLinks { nodes } }`) and says "Empty there does not
-  mean there is nothing." `vulnerability.list` and `vulnerability.get` are served this
-  way.
+  mean there is nothing." The vulnerability lists, `vulnerability.get` and the four
+  state changes are served this way. A part a call has to ask for in `include` is named
+  only for a call that did.
 - A not-found answer of an action that reads GraphQL: GitLab answers null for an object
   the token is not granted or that sits outside its grant, so not found may mean the
   token cannot see it.

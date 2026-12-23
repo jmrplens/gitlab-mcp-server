@@ -35,13 +35,17 @@ func describeTable() *Table {
 			{Name: "GET /twice", Groups: []uint32{0, 3, 4}},
 			{Name: "mutation skipped", Groups: []uint32{0}, Skip: true, Spine: []uint32{1}},
 			{Name: "GET /d", Groups: []uint32{4}},
+			{Name: "query asked", Groups: []uint32{0}, OffSpine: []uint32{4, 4}},
 		},
 		Elements: []Element{
 			{Path: "thing", Groups: []uint32{2}},
 			{Path: "thing.part", Groups: []uint32{1}},
 			{Path: "thing.never", Undeclared: true},
+			{Path: "thing.asked", Undeclared: true, Include: "asked"},
+			{Path: "thing.askedPart", Groups: []uint32{1}, Include: "asked_part"},
 		},
 		Actions: []Requirement{
+			{ID: "a.asked", Paths: [][]uint32{{7}}, Degraded: []uint32{3}},
 			{ID: "a.denied", Denied: &Denial{Cause: CauseTypeUndeclared, Element: "Namespace", Effect: EffectNull}, Optional: []uint32{1}},
 			{ID: "a.graphql", Paths: [][]uint32{{3, 0}}, Degraded: []uint32{2}},
 			{ID: "a.optional", Paths: [][]uint32{{0}}, Optional: []uint32{1, 2, 3}, OptionalDenied: []Denial{
@@ -97,6 +101,20 @@ func TestTable_Describe_WordsEachRow(t *testing.T) {
 				{Needs: []Need{{Permissions: []string{"A: Read"}, At: []string{"project"}}}},
 				{NotJudged: true},
 			}},
+		},
+		{
+			// Parts only some calls ask for, the ones no grant fills first,
+			// are named with what asks for them and never as parts of every
+			// answer.
+			id: "a.asked",
+			want: &Description{
+				GitLabVersion: "19.4.1",
+				AnyOf:         []Way{{Needs: []Need{{Permissions: []string{"A: Read"}, At: []string{"project"}}}}},
+				EmptyWhenIncluded: []IncludedPosition{
+					{Include: "asked", Selection: "thing { asked }"},
+					{Include: "asked_part", Selection: "thing { askedPart }", Needs: []Need{{Permissions: []string{"read_b"}, At: []string{"group"}}}},
+				},
+			},
 		},
 		{
 			// The operation's group, its spine element's and the REST

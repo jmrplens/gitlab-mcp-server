@@ -431,8 +431,9 @@ junto a tres tipos de respuesta:
 - Una respuesta que GitLab siempre deja vacía en parte para un token de grano fino, o
   que deja vacía salvo que la concesión tenga más: la nota nombra cada parte con la
   selección GraphQL que llega a ella (`vulnerability { issueLinks { nodes } }`) y dice
-  "Empty there does not mean there is nothing." `vulnerability.list` y
-  `vulnerability.get` se sirven así.
+  "Empty there does not mean there is nothing." Las listas de vulnerabilidades,
+  `vulnerability.get` y los cuatro cambios de estado se sirven así. Una parte que la
+  llamada tiene que pedir en `include` se nombra solo cuando la pidió.
 - Una respuesta de no encontrado de una acción que lee por GraphQL: GitLab responde con
   null a un objeto que no se le concedió al token o que está fuera de su concesión, así
   que no encontrado puede significar que el token no puede verlo.
