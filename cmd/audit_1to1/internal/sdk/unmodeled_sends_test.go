@@ -401,7 +401,41 @@ func Result(c *gl.Client) (params toolutil.UnmodeledParams, err error) {
 	return toolutil.UnmodeledParams{"answered": 1}, nil
 }
 
-func deferred() (params toolutil.UnmodeledParams) {
+func ResultBare(c *gl.Client) (params toolutil.UnmodeledParams, send func()) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	send = func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }
+	return
+}
+
+func ResultExplicit(c *gl.Client) (params toolutil.UnmodeledParams, send func()) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	return params, func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }
+}
+
+func ResultUnnamed(c *gl.Client) (toolutil.UnmodeledParams, func()) {
+	params := toolutil.UnmodeledParams{"known": 1}
+	return params, func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }
+}
+
+func ResultConcurrent(c *gl.Client) (params toolutil.UnmodeledParams) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	go func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }()
+	return params
+}
+
+var ResultOfLiteral = func(c *gl.Client) (params toolutil.UnmodeledParams, send func()) {
+	params = toolutil.UnmodeledParams{"known": 1}
+	return params, func() { _, _ = c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params)) }
+}
+
+func Callers(c *gl.Client) {
+	params, send := ResultExplicit(c)
+	params["hidden"] = 1
+	send()
+	ResultConcurrent(c)["hidden"] = 1
+}
+
+func deferred()(params toolutil.UnmodeledParams) {
 	defer func() { params["late"] = 1 }()
 	return toolutil.UnmodeledParams{"known": 1}
 }
@@ -455,10 +489,13 @@ func TypeSwitch(c *gl.Client, value any) error {
 // here wrote, so an assignment beside them leaves the problem standing. A
 // range hands over the maps of a list and a type switch the value it looks
 // at, a problem each, and a range writes a key when a key is its target. A
-// function's own named result is local: it holds what the body assigns it,
-// what each return hands it and what a deferred function adds after. A
-// closure's holds what its returns hand it, which the walk does not follow
-// and reports.
+// named result of the function a call asks for it is local: it holds what the
+// body assigns it, what each return hands it and what a deferred function adds
+// after. One of the function that sends holds the same and leaves with the
+// caller as well, who can add a key before a returned closure or a goroutine
+// sends it, so it is reported as the unnamed result of the same function is. A
+// closure's holds what its returns hand it, which the walk does not follow and
+// reports.
 func TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal(t *testing.T) {
 	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/owners/owners.go": ownedTool})
 
@@ -477,7 +514,12 @@ func TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal(t *testi
 		{Site: "owners.RangeAssigned", Method: archive, Problem: problemUnreadable},
 		{Site: "owners.RangeDeclared", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
 		{Site: "owners.RangeKey", Method: archive, Params: []string{"counted"}},
-		{Site: "owners.Result", Method: archive, Params: []string{"answered", "known"}},
+		{Site: "owners.Result", Method: archive, Params: []string{"answered", "known"}, Problem: problemKeptElsewhere},
+		{Site: "owners.ResultBare", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "owners.ResultConcurrent", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "owners.ResultExplicit", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "owners.ResultOfLiteral", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
+		{Site: "owners.ResultUnnamed", Method: archive, Params: []string{"known"}, Problem: problemKeptElsewhere},
 		{Site: "owners.TypeSwitch", Method: archive, Params: []string{"known"}, Problem: problemUnreadable},
 	})
 }

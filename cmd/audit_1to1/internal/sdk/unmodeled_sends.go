@@ -181,8 +181,9 @@ type resultOf struct {
 	index    int
 }
 
-// sentHere is the result asked of the function that makes the send: none,
-// since the send takes the params from inside it.
+// sentHere is the result asked of the function that makes the send: the place
+// of none, since the send takes the params from inside it. Every result that
+// holds them is then another way out for the map.
 const sentHere = -1
 
 // paramsReader reads the keys an UnmodeledParams value can hold in one
@@ -194,8 +195,8 @@ type paramsReader struct {
 	*paramsRead
 	fn funcBody
 	// asked is the place of the result a call of fn is read for, or sentHere.
-	// The map read leaves a called function there and nowhere else, or the
-	// caller holds it under a second name this reading says nothing of.
+	// The map read leaves fn there and nowhere else, or the caller holds it
+	// under a second name this reading says nothing of.
 	asked int
 	// variables are the ones already read.
 	variables map[*types.Var]bool
@@ -317,8 +318,10 @@ func (r *paramsReader) readVariable(variable *types.Var) {
 // holds what each return hands it, and a closure's result the same of returns
 // the walk does not follow. A result other than the one a call is read for
 // hands the caller the same map a second time, where it can gain keys this
-// call says nothing of. A local variable holds nothing else, but for the one a
-// type switch binds, which no identifier declares.
+// call says nothing of. Any result of the function that makes the send is one:
+// a closure it returns or a goroutine it starts can send the map once the
+// caller has written to it. A local variable holds nothing else, but for the
+// one a type switch binds, which no identifier declares.
 func (r *paramsReader) readOrigin(variable *types.Var, declared bool) {
 	switch variable.Kind() {
 	case types.LocalVar:
@@ -331,7 +334,7 @@ func (r *paramsReader) readOrigin(variable *types.Var, declared bool) {
 			r.problems[problemUnreadable] = true
 			return
 		}
-		if r.asked != sentHere && r.asked != index {
+		if r.asked != index {
 			r.problems[problemKeptElsewhere] = true
 		}
 		r.readReturns(index)
