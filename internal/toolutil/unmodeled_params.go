@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,8 +29,12 @@ import (
 )
 
 // UnmodeledParams holds the params of one call client-go does not model, each
-// under the key the live record spells it with: `log_failed_deliveries`, or
-// `not[author_id]` for one nested in an object.
+// under the key the live record spells it with: `log_failed_deliveries`,
+// `not[author_id]` for one nested in an object, or
+// `entities[destination_name]` for one in each entry of a list. The record
+// writes the last two alike, so what tells them apart is the value: the
+// entries of a list take an [EachEntry]. A key with an empty name in it, such
+// as `labels[]`, is refused: the spelling of a list is the option's to write.
 //
 // A value is given as the input holds it. One the caller left out is not
 // sent: nil, a nil pointer, slice or map, and the zero of a plain value, as
@@ -40,19 +45,27 @@ import (
 // leaves nothing to write in a query or a form.
 type UnmodeledParams map[string]any
 
+// EachEntry is the value of a param GitLab takes in each entry of a list the
+// JSON body already holds: one value per entry, in the list's order. One the
+// caller left out leaves its entry alone, by the rule [UnmodeledParams]
+// states, and an EachEntry with no value in it sends nothing, so a handler
+// builds one from its input's list whether or not the caller gave that list.
+// A list inside each entry takes an EachEntry of EachEntry.
+type EachEntry []any
+
 // SendUnmodeledParams returns the request option that adds params to a request
 // client-go has built, where client-go puts the option struct of that request:
 //
 //   - the JSON body of a POST, a PUT or a PATCH. A nested key is written into
-//     the object it names, created when it is missing. Where the body holds a
-//     list there, the value is a list with one entry for each element, and a
-//     nil entry leaves its element alone.
+//     the object it names, created when it is missing, and an [EachEntry] into
+//     the entries of the list it names, which the body has to hold already
+//     with as many entries.
 //   - further fields of the multipart form of an upload.
 //   - the query of any other verb.
 //
 // A query and a form write a list as key[] once per element and an object as
 // key[sub], which is how Rack reads them. Neither can carry a list of
-// objects, which is refused.
+// objects nor an [EachEntry], which are refused.
 //
 // The option is handed straight to the client-go call, so the route, the
 // other options, the retries, the pagination and the context stay the call's
@@ -84,14 +97,19 @@ func SendUnmodeledParams(params UnmodeledParams) gl.RequestOptionFunc {
 
 // leftOut reports whether value is one the caller did not give.
 func leftOut(value any) bool {
+	if entries, isEach := value.(EachEntry); isEach {
+		return !slices.ContainsFunc(entries, func(entry any) bool { return !leftOut(entry) })
+	}
 	v := reflect.ValueOf(value)
 	return !v.IsValid() || v.IsZero()
 }
 
-// unmodeledParam is one param with its value as JSON decodes it: nil, a bool,
-// a json.Number, a string, a []any or a map[string]any.
+// unmodeledParam is one param with the names its key nests and its value as
+// JSON decodes it: nil, a bool, a json.Number, a string, a []any or a
+// map[string]any, or an [EachEntry] of those.
 type unmodeledParam struct {
 	key   string
+	path  []string
 	value any
 }
 
@@ -102,16 +120,54 @@ type unmodeledParam struct {
 func encodeParams(given UnmodeledParams) ([]unmodeledParam, error) {
 	sent := make([]unmodeledParam, 0, len(given))
 	for _, key := range slices.Sorted(maps.Keys(given)) {
-		raw, encodeErr := json.Marshal(given[key])
-		value, decodeErr := decodeNumbers[any](raw)
-		// What Marshal wrote always decodes, so the second error only ever
-		// follows the first.
-		if err := cmp.Or(encodeErr, decodeErr); err != nil {
+		path := keyPath(key)
+		if path == nil {
+			return nil, fmt.Errorf("%q names no param: write the key as the live record spells it, such as entities[destination_name]", key)
+		}
+		value, err := encodeValue(given[key])
+		if err != nil {
 			return nil, fmt.Errorf("encode %s: %w", key, err)
 		}
-		sent = append(sent, unmodeledParam{key: key, value: value})
+		sent = append(sent, unmodeledParam{key: key, path: path, value: value})
 	}
 	return sent, nil
+}
+
+// encodeValue is value as JSON decodes it, or each value of an [EachEntry],
+// where one the caller left out is nil.
+func encodeValue(value any) (any, error) {
+	entries, isEach := value.(EachEntry)
+	if !isEach {
+		raw, encodeErr := json.Marshal(value)
+		decoded, decodeErr := decodeNumbers[any](raw)
+		// What Marshal wrote always decodes, so the second error only ever
+		// follows the first.
+		return decoded, cmp.Or(encodeErr, decodeErr)
+	}
+	encoded := make(EachEntry, len(entries))
+	for i, entry := range entries {
+		if leftOut(entry) {
+			continue
+		}
+		var err error
+		if encoded[i], err = encodeValue(entry); err != nil {
+			return nil, err
+		}
+	}
+	return encoded, nil
+}
+
+// paramKey is the one spelling of a key: a name, then each name nested in it
+// between brackets, none of them empty.
+var paramKey = regexp.MustCompile(`^[^\[\]]+(\[[^\[\]]+\])*$`)
+
+// keyPath splits a key into the names it nests, a, b and c for a[b][c], and
+// is nil for one that is not spelled as [paramKey] says.
+func keyPath(key string) []string {
+	if !paramKey.MatchString(key) {
+		return nil
+	}
+	return strings.FieldsFunc(key, func(r rune) bool { return r == '[' || r == ']' })
 }
 
 // formOpening starts every multipart body, and no JSON one.
@@ -131,49 +187,51 @@ func addToBody(req *retryablehttp.Request, params []unmodeledParam) error {
 		return err
 	}
 	for _, param := range params {
-		path := keyPath(param.key)
-		if len(path) == 0 {
-			return fmt.Errorf("%q names no param", param.key)
-		}
-		if err = placeParam(body, path, param.value); err != nil {
+		if err = placeParam(body, param.path, param.value); err != nil {
 			return fmt.Errorf("place %s: %w", param.key, err)
 		}
 	}
 	return setJSONBody(req, body)
 }
 
-// keyPath splits a key into the names it nests: a, b and c for a[b][][c].
-func keyPath(key string) []string {
-	return strings.FieldsFunc(key, func(r rune) bool { return r == '[' || r == ']' })
-}
-
 // placeParam writes value under path in object, through the objects and the
-// lists path names.
+// lists path names. An [EachEntry] has to meet its list on the way: the option
+// creates an object that is missing and never a list, whose entries only the
+// handler knows.
 func placeParam(object map[string]any, path []string, value any) error {
 	name, rest := path[0], path[1:]
-	if len(rest) == 0 {
+	held := object[name]
+	entries, isEach := value.(EachEntry)
+	switch {
+	case isEach && len(rest) == 0:
+		return fmt.Errorf("%s is inside no list, so an EachEntry has no entries to write in", name)
+	case isEach && held == nil:
+		return fmt.Errorf("the body holds no list called %s, so an EachEntry has no entries to write in", name)
+	case len(rest) == 0:
 		object[name] = value
 		return nil
 	}
-	switch held := object[name].(type) {
+	switch typed := held.(type) {
 	case nil:
 		created := map[string]any{}
 		object[name] = created
 		return placeParam(created, rest, value)
 	case map[string]any:
-		return placeParam(held, rest, value)
+		return placeParam(typed, rest, value)
 	case []any:
-		return placeInEach(held, name, rest, value)
+		if !isEach {
+			return fmt.Errorf("%s is a list, which takes an EachEntry with one value for each of its entries", name)
+		}
+		return placeInEach(typed, name, rest, entries)
 	}
 	return fmt.Errorf("%s holds no object to write it in", name)
 }
 
-// placeInEach writes one entry of value under path in each element of the
-// list called name.
-func placeInEach(list []any, name string, path []string, value any) error {
-	values, _ := value.([]any)
+// placeInEach writes one of values under path in each entry of the list
+// called name.
+func placeInEach(list []any, name string, path []string, values EachEntry) error {
 	if len(values) != len(list) {
-		return fmt.Errorf("%s holds %d entries, and the value has to be a list with one for each", name, len(list))
+		return fmt.Errorf("%s holds %d entries, and the EachEntry has %d", name, len(list), len(values))
 	}
 	for i, entry := range values {
 		if entry == nil {
@@ -248,6 +306,8 @@ func flatten(params []unmodeledParam) (url.Values, error) {
 // form can say, so it adds nothing.
 func flattenValue(fields url.Values, key string, value any) error {
 	switch typed := value.(type) {
+	case EachEntry:
+		return fmt.Errorf("%s is written into the entries of a list, which only a JSON body can carry", key)
 	case map[string]any:
 		for name, held := range typed {
 			if err := flattenValue(fields, key+"["+name+"]", held); err != nil {

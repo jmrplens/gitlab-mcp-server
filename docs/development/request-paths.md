@@ -109,7 +109,19 @@ A param GitLab applies and client-go's option struct has no field for is offered
    declared = append(declared, awaiting("POST /hooks", reasonHook, "custom_headers", "log_successful_deliveries")...)
    ```
 
-The option writes each param where client-go puts the struct of that request, so the handler does not choose: the JSON body of a POST, PUT or PATCH, further fields of an upload's multipart form, the query of any other verb. A value left out (nil, a nil pointer or slice, a plain zero) sends nothing. A slice, a map or a struct goes nested into a JSON body and as `key[]` and `key[sub]` into a query or a form, and `not[author_id]` names a member of an object. A list of objects fits only a JSON body, and is refused elsewhere. A key such as `approval_rules[][required_approvals]`, whose list client-go already wrote, takes a list with one value per element.
+The option writes each param where client-go puts the struct of that request, so the handler does not choose: the JSON body of a POST, PUT or PATCH, further fields of an upload's multipart form, the query of any other verb. A value left out (nil, a nil pointer or slice, a plain zero) sends nothing. A slice, a map or a struct goes nested into a JSON body and as `key[]` and `key[sub]` into a query or a form, and `not[author_id]` names a member of an object. A list of objects fits only a JSON body, and is refused elsewhere.
+
+The record spells a param inside each entry of a list the same way, `entities[destination_name]`, and never `entities[][destination_name]`: a key with an empty name in it is refused. When client-go wrote the list and lacks one field of its entries, the value is a `toolutil.EachEntry`, one value per entry of the list in its order:
+
+```go
+names := make(toolutil.EachEntry, len(input.Entities))
+for i, entity := range input.Entities {
+    names[i] = entity.DestinationName
+}
+// "entities[destination_name]": names
+```
+
+An entry whose value was left out keeps what client-go wrote, and an `EachEntry` with no value in it sends nothing, so the handler builds it whether or not the caller gave the list. Values for a list the body does not hold, or holds with another number of entries, fail the request, and so does any other value aimed at a list.
 
 | In the way                                                       | Do this                                                                                                              |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
