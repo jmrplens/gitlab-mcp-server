@@ -4,8 +4,11 @@
 package tools
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -17,6 +20,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +31,7 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/freshness"
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/actioncatalog"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dynamic"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/securityscanprofiles"
@@ -1256,9 +1261,9 @@ const (
 	// clearingNotStored is a field that names an operation, a credential, a
 	// file or a moment rather than a stored value an update can empty.
 	clearingNotStored clearingCategory = "not-stored"
-	// clearingUnexercised is a field of an action whose write the probe's
-	// generic answers cannot reach; its package's own tests hold its clears.
-	clearingUnexercised clearingCategory = "unexercised"
+	// clearingUnseen is a field whose empty value the write carries under a
+	// name the probe does not look for; its package's own tests hold its clear.
+	clearingUnseen clearingCategory = "unseen"
 )
 
 // There is deliberately no category for a field nobody has checked either.
@@ -1284,10 +1289,9 @@ func clearNotStored(reason string) clearingDeclaration {
 	return clearingDeclaration{category: clearingNotStored, reason: reason}
 }
 
-// clearUnexercised declares a field of an action the probe cannot drive to its
-// write.
-func clearUnexercised(reason string) clearingDeclaration {
-	return clearingDeclaration{category: clearingUnexercised, reason: reason}
+// clearUnseen declares a field that is cleared under a name of GitLab's own.
+func clearUnseen(reason string) clearingDeclaration {
+	return clearingDeclaration{category: clearingUnseen, reason: reason}
 }
 
 // The reasons several declarations share.
@@ -1295,14 +1299,14 @@ const (
 	reasonAccessRuleEntries = "each entry adds, changes or removes one access rule, so an empty list changes nothing and is not a clear"
 	reasonAdminMoment       = "a moment only an administrator may set, not a value an update empties"
 	reasonAvatarUpload      = "part of an image upload, not a stored value"
+	reasonVariableFilter    = "chooses which variable of the key is updated, not a value stored on it"
+	reasonIntegrationConfig = "is sent as the request body itself, so each of its fields is emptied under its own name and an empty one changes none"
 	reasonCommitMetadata    = "describes the commit the update makes, not a value stored on the object"
 	reasonHookSigningToken  = "WebHooks::Hook holds a signing token to its format and allows only nil besides (app/models/concerns/web_hooks/hook.rb), so GitLab refuses an empty one"
 	reasonHookURLVariables  = "each entry sets one URL variable, which lib/api/helpers/web_hooks_helpers.rb merges into the hook's own and skips when the list is empty, so an empty list changes nothing and is not a clear; hook_delete_url_variable removes one"
 	reasonLabelOperation    = "labels to add or remove, an operation rather than a stored list"
 	reasonMilestoneTitle    = "a title lib/api/helpers/milestones_helpers.rb resolves to a milestone and skips when blank, so an empty one names nothing; milestone_id 0 is what unassigns the milestone"
-	reasonEpicLookup        = "the handler reads the epic's global ID before it sends the mutation, which the probe's generic answer cannot give; the epics package's tests hold its clears (issue 1302)"
-	reasonWorkItemLookup    = "the handler reads the work item's global ID, or asks for confirmation, before it sends the mutation, which the probe cannot give; the workitems package's tests hold its clears (issue 1303)"
-	reasonWorkItemLock      = "the version the update is locked to, a condition of the write rather than a stored value; 0 is a version and is sent as one, which the package's own tests hold"
+	reasonWorkItemColor     = "WorkItems::Color validates the presence of its color (ee/app/models/work_items/color.rb), and an epic or a work item goes back to the default one by naming it"
 	reasonWebhookURL        = "a webhook delivers to its URL, which GitLab requires"
 	reasonBadgeURL          = "GitLab validates a badge's link and image URLs as addresses and an empty one is not (app/models/badge.rb)"
 	reasonServiceAccount    = "a service account has a name and a username"
@@ -1384,6 +1388,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"admin.system_hook_edit.signing_token":                     clearRequired(reasonHookSigningToken),
 	"admin.system_hook_edit.url":                               clearRequired(reasonWebhookURL),
 	"admin.terraform_state_protection_rule_update.state_name":  clearRequired("a Terraform state protection rule names the state it protects"),
+	"admin.topic_update.avatar":                                clearNotStored(reasonAvatarUpload),
 	"admin.topic_update.name":                                  clearRequired("a topic has a name"),
 	"admin.topic_update.title":                                 clearRequired("a topic has a title"),
 	"admin.zoekt_namespace_update.number_of_replicas_override": clearRequired("GitLab holds the override to values: 1.. (ee/lib/api/admin/search/zoekt.rb), so 0 is refused; leaving the field out sends null, which is how GitLab removes the override"),
@@ -1392,8 +1397,10 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"branch.update_protected.allowed_to_unprotect":             clearNotStored(reasonAccessRuleEntries),
 	"branch.update_protected.name":                             clearRequired("a protected branch rule names a branch or a wildcard"),
 	"ci_variable.group_update.environment_scope":               clearRequired("a variable has an environment scope, * for every environment"),
+	"ci_variable.group_update.filter":                          clearNotStored(reasonVariableFilter),
 	"ci_variable.group_update.new_environment_scope":           clearRequired("a variable has an environment scope, * for every environment"),
 	"ci_variable.update.environment_scope":                     clearRequired("a variable has an environment scope, * for every environment"),
+	"ci_variable.update.filter":                                clearNotStored(reasonVariableFilter),
 	"ci_variable.update.new_environment_scope":                 clearRequired("a variable has an environment scope, * for every environment"),
 	"duo.agent_session_complete.jsonl_sha256":                  clearRequired("GitLab refuses a blank transcript hash (allow_blank: false and a 64-hex regexp, ee/lib/api/ai/external_agents/sessions.rb), so the hash an ended session records is never cleared"),
 	"environment.freeze_update.cron_timezone":                  clearRequired("Ci::FreezePeriod validates the presence of its cron time zone (app/models/ci/freeze_period.rb)"),
@@ -1414,17 +1421,9 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.badge_edit.link_url":                                clearRequired(reasonBadgeURL),
 	"group.epic_issue_update.adjacent_id":                      clearNotStored("the issue the moved one is placed beside, not a stored value"),
 	"group.epic_update.add_label_ids":                          clearNotStored(reasonLabelOperation),
-	"group.epic_update.assignee_ids":                           clearUnexercised(reasonEpicLookup),
-	"group.epic_update.color":                                  clearUnexercised(reasonEpicLookup),
-	"group.epic_update.description":                            clearUnexercised(reasonEpicLookup),
-	"group.epic_update.due_date":                               clearUnexercised(reasonEpicLookup),
-	"group.epic_update.lock_version":                           clearNotStored(reasonWorkItemLock),
-	"group.epic_update.milestone_id":                           clearUnexercised(reasonEpicLookup),
-	"group.epic_update.parent_id":                              clearUnexercised(reasonEpicLookup),
+	"group.epic_update.color":                                  clearRequired(reasonWorkItemColor),
 	"group.epic_update.remove_label_ids":                       clearNotStored(reasonLabelOperation),
-	"group.epic_update.start_date":                             clearUnexercised(reasonEpicLookup),
 	"group.epic_update.title":                                  clearRequired("an epic has a title"),
-	"group.epic_update.weight":                                 clearUnexercised(reasonEpicLookup),
 	"group.group_board_update.name":                            clearRequired("a board has a name"),
 	"group.group_label_update.color":                           clearRequired("a label has a color"),
 	"group.group_label_update.new_name":                        clearRequired("a label has a name"),
@@ -1455,20 +1454,11 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"issue.update.updated_at":                                  clearNotStored(reasonAdminMoment),
 	"issue.work_item_saved_view_update.name":                   clearRequired("a saved view has a name"),
 	"issue.work_item_update.add_label_ids":                     clearNotStored(reasonLabelOperation),
-	"issue.work_item_update.assignee_ids":                      clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.color":                             clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.crm_contact_ids":                   clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.description":                       clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.due_date":                          clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.iteration_id":                      clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.lock_version":                      clearNotStored(reasonWorkItemLock),
-	"issue.work_item_update.milestone_id":                      clearUnexercised(reasonWorkItemLookup),
-	"issue.work_item_update.parent_id":                         clearUnexercised(reasonWorkItemLookup),
+	"issue.work_item_update.color":                             clearRequired(reasonWorkItemColor),
+	"issue.work_item_update.crm_contact_ids":                   clearUnseen("the mutation names it contactIds; TestUpdate_AnEmptyList_ReachesGitLabAsAnEmptyArray in the workitems package holds its clear"),
 	"issue.work_item_update.remove_label_ids":                  clearNotStored(reasonLabelOperation),
-	"issue.work_item_update.start_date":                        clearUnexercised(reasonWorkItemLookup),
 	"issue.work_item_update.status_name":                       clearRequired("a work item of a type that has statuses always has one, so there is none to clear it to"),
 	"issue.work_item_update.title":                             clearRequired("a work item has a title"),
-	"issue.work_item_update.weight":                            clearUnexercised(reasonWorkItemLookup),
 	"merge_request.approval_rule_update.name":                  clearRequired("an approval rule has a name"),
 	"merge_request.merge.merge_commit_message":                 clearNotStored("describes the commit the merge makes, not a value stored on the merge request"),
 	"merge_request.merge.sha":                                  clearNotStored("the head the merge must find, a guard on the write rather than a stored value"),
@@ -1498,6 +1488,8 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.hook_edit.signing_token":                          clearRequired(reasonHookSigningToken),
 	"project.hook_edit.url":                                    clearRequired(reasonWebhookURL),
 	"project.hook_edit.url_variables":                          clearNotStored(reasonHookURLVariables),
+	"project.integration_set.config":                           clearNotStored(reasonIntegrationConfig),
+	"project.integration_set_group.config":                     clearNotStored(reasonIntegrationConfig),
 	"project.label_update.color":                               clearRequired("a label has a color"),
 	"project.label_update.new_name":                            clearRequired("a label has a name"),
 	"project.milestone_update.title":                           clearRequired("a milestone has a title"),
@@ -1506,6 +1498,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.service_account_update.name":                      clearRequired(reasonServiceAccount),
 	"project.service_account_update.username":                  clearRequired(reasonServiceAccount),
 	"project.update.ci_id_token_sub_claim_components":          clearRequired("GitLab refuses an empty list with 400 ci_cd_settings.id_token_sub_claim_components is too short (minimum is 1 character) and the first element of the sub claim must be one of: project_path, project_id, job_project_path, job_project_id, source_project_path, source_project_id (measured on 19.5.0-ee)"),
+	"project.update.container_expiration_policy_attributes":    clearNotStored("groups the settings of the cleanup policy, each changed under its own name, so an empty one changes none"),
 	"project.update.default_branch":                            clearRequired("a project's default branch names a branch"),
 	"project.update.import_url":                                clearNotStored("starts an import from the address, not a value an update empties"),
 	"project.update.name":                                      clearRequired("a project has a name"),
@@ -1525,6 +1518,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"snippet.update.file_name":                                 clearRequired(reasonSnippetFileName),
 	"snippet.update.files":                                     clearNotStored("each entry is a file action (create, update, delete or move), so an empty list changes nothing"),
 	"snippet.update.title":                                     clearRequired("a snippet has a title"),
+	"user.modify.avatar":                                       clearNotStored(reasonAvatarUpload),
 	"user.modify.email":                                        clearRequired("a user has a primary email"),
 	"user.modify.extern_uid":                                   clearNotStored("links an external identity, an operation rather than a stored value"),
 	"user.modify.name":                                         clearRequired("a user has a name"),
@@ -1562,16 +1556,16 @@ var graphQLMutation = regexp.MustCompile(`\bmutation\b`)
 // the update succeeded, or that it sent nothing, and the field kept its value.
 //
 // The gate calls every update action of the Ultimate catalog once per optional
-// text, list or integer field, with that field set to "", [] or 0 and the
-// required fields filled, against a stand-in GitLab that records what it is
-// sent. 0 is the integer's probe because it is the value that clears an ID
-// reference, and the one value a guard reading "set" as "positive" drops. A
+// text, list, object or integer field, with that field set to "", [], {} or 0
+// and the required fields filled, against a stand-in GitLab that records what
+// it is sent. 0 is the integer's probe because it is the value that clears an
+// ID reference, and the one value a guard reading "set" as "positive" drops. A
 // field whose type is toolutil.Nullable is probed with null instead, since
 // its zero is a value of its own and null is how the caller removes it. A
 // field passes when some write carries it with that empty value or null, as a
 // member at the top of a REST body, anywhere in a GraphQL request's variables
 // (in camel case there), or as a query parameter
-// ([clearingWrite.carriesEmpty]). Any other field must be answered in
+// ([probedRequest.carriesEmpty]). Any other field must be answered in
 // [clearingDeclarations], a field GitLab clears only beside another is probed
 // with that companion emptied too ([clearingCompanions]), and an entry the
 // probe no longer needs fails in either table.
@@ -1597,14 +1591,6 @@ var graphQLMutation = regexp.MustCompile(`\bmutation\b`)
 // server sends GitLab, and recording them would put every update route in the
 // request inventory under this package.
 func TestUpdateActions_AnEmptyValueReachesGitLabOrIsDeclared(t *testing.T) {
-	// The request under test is the write, so the server runs with
-	// confirmation switched off: what the guard asks, and when, is held by
-	// its own tests.
-	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
-	// Every write action is called to learn its verb, and one that saves the
-	// stand-in's answer to the path its fill names would write it into the
-	// package directory, so the probe runs from a directory of its own.
-	t.Chdir(t.TempDir())
 	probe := newClearingProbe(t)
 	catalog, err := BuildActionCatalog(probe.client, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
 	if err != nil {
@@ -1666,32 +1652,35 @@ func TestClearingWrite_CarriesEmpty_HoldsTheValueAndThePlace(t *testing.T) {
 	list := clearingField{name: "labels", empty: []any{}}
 	number := clearingField{name: "assignee_id", empty: 0}
 	nullable := clearingField{name: "weight", empty: nil}
+	object := clearingField{name: "display_settings", empty: map[string]any{}}
 	for _, tc := range []struct {
 		name  string
-		write clearingWrite
+		write probedRequest
 		field clearingField
 		want  bool
 	}{
-		{"empty text at the top of the body", clearingWrite{body: map[string]any{"description": ""}}, text, true},
-		{"null at the top of the body", clearingWrite{body: map[string]any{"description": nil}}, text, true},
-		{"the stored text sent back", clearingWrite{body: map[string]any{"description": "kept"}}, text, false},
-		{"another object's member of the same name", clearingWrite{body: map[string]any{"owner": map[string]any{"description": ""}}}, text, false},
-		{"empty list", clearingWrite{body: map[string]any{"labels": []any{}}}, list, true},
-		{"empty comma-separated list", clearingWrite{body: map[string]any{"labels": ""}}, list, true},
-		{"a list that still holds a label", clearingWrite{body: map[string]any{"labels": []any{"bug"}}}, list, false},
-		{"zero", clearingWrite{body: map[string]any{"assignee_id": float64(0)}}, number, true},
-		{"the stored number sent back", clearingWrite{body: map[string]any{"assignee_id": float64(7)}}, number, false},
-		{"zero in the query", clearingWrite{query: map[string][]string{"assignee_id": {"0"}}}, number, true},
-		{"empty list in the query", clearingWrite{query: map[string][]string{"labels[]": {""}}}, list, true},
-		{"a value in the query", clearingWrite{query: map[string][]string{"description": {"kept"}}}, text, false},
-		{"camel case in GraphQL variables", clearingWrite{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"assigneeId": nil}}}}, number, true},
-		{"the stored value in GraphQL variables", clearingWrite{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"description": "kept"}}}}, text, false},
-		{"a list of inputs in GraphQL variables", clearingWrite{graphQL: true, body: map[string]any{"variables": map[string]any{"inputs": []any{map[string]any{"labels": []any{}}}}}}, list, true},
-		{"a GraphQL member outside the variables", clearingWrite{graphQL: true, body: map[string]any{"description": ""}}, text, false},
-		{"null for a field whose zero is a value", clearingWrite{body: map[string]any{"weight": nil}}, nullable, true},
-		{"zero for a field whose zero is a value", clearingWrite{body: map[string]any{"weight": float64(0)}}, nullable, false},
-		{"null in GraphQL variables for such a field", clearingWrite{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"weightWidget": map[string]any{"weight": nil}}}}}, nullable, true},
-		{"zero in GraphQL variables for such a field", clearingWrite{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"weightWidget": map[string]any{"weight": float64(0)}}}}}, nullable, false},
+		{"empty text at the top of the body", probedRequest{body: map[string]any{"description": ""}}, text, true},
+		{"null at the top of the body", probedRequest{body: map[string]any{"description": nil}}, text, true},
+		{"the stored text sent back", probedRequest{body: map[string]any{"description": "kept"}}, text, false},
+		{"another object's member of the same name", probedRequest{body: map[string]any{"owner": map[string]any{"description": ""}}}, text, false},
+		{"empty list", probedRequest{body: map[string]any{"labels": []any{}}}, list, true},
+		{"empty comma-separated list", probedRequest{body: map[string]any{"labels": ""}}, list, true},
+		{"a list that still holds a label", probedRequest{body: map[string]any{"labels": []any{"bug"}}}, list, false},
+		{"zero", probedRequest{body: map[string]any{"assignee_id": float64(0)}}, number, true},
+		{"the stored number sent back", probedRequest{body: map[string]any{"assignee_id": float64(7)}}, number, false},
+		{"zero in the query", probedRequest{query: map[string][]string{"assignee_id": {"0"}}}, number, true},
+		{"empty list in the query", probedRequest{query: map[string][]string{"labels[]": {""}}}, list, true},
+		{"a value in the query", probedRequest{query: map[string][]string{"description": {"kept"}}}, text, false},
+		{"camel case in GraphQL variables", probedRequest{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"assigneeId": nil}}}}, number, true},
+		{"the stored value in GraphQL variables", probedRequest{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"description": "kept"}}}}, text, false},
+		{"a list of inputs in GraphQL variables", probedRequest{graphQL: true, body: map[string]any{"variables": map[string]any{"inputs": []any{map[string]any{"labels": []any{}}}}}}, list, true},
+		{"a GraphQL member outside the variables", probedRequest{graphQL: true, body: map[string]any{"description": ""}}, text, false},
+		{"null for a field whose zero is a value", probedRequest{body: map[string]any{"weight": nil}}, nullable, true},
+		{"zero for a field whose zero is a value", probedRequest{body: map[string]any{"weight": float64(0)}}, nullable, false},
+		{"null in GraphQL variables for such a field", probedRequest{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"weightWidget": map[string]any{"weight": nil}}}}}, nullable, true},
+		{"zero in GraphQL variables for such a field", probedRequest{graphQL: true, body: map[string]any{"variables": map[string]any{"input": map[string]any{"weightWidget": map[string]any{"weight": float64(0)}}}}}, nullable, false},
+		{"empty object", probedRequest{body: map[string]any{"display_settings": map[string]any{}}}, object, true},
+		{"an object that still holds a member", probedRequest{body: map[string]any{"display_settings": map[string]any{"hidden": []any{}}}}, object, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.write.carriesEmpty(tc.field); got != tc.want {
@@ -1729,7 +1718,8 @@ func (o clearingOutcome) String() string {
 // clearingProbeInput reads an input schema into the parameters every probe of
 // the action carries (its required fields and the first set of any
 // alternative identifiers, filled) and the optional fields to empty one at a
-// time: the text and integer fields with no enumeration, and the lists.
+// time: the text and integer fields with no enumeration, the lists and the
+// objects.
 //
 // A field whose Go type is a toolutil.Nullable is probed with null rather
 // than 0: the type is the per-field marker that the field's zero is a value
@@ -1755,7 +1745,7 @@ func clearingProbeInput(schema map[string]any, input reflect.Type) (map[string]a
 	}
 	base := make(map[string]any, len(required))
 	for _, name := range required {
-		base[name] = clearingFill(asMap(properties[name]))
+		base[name] = clearingFill(asMap(properties[name]), "1")
 		identifiers[name] = true
 	}
 	names := make([]string, 0, len(properties))
@@ -1776,6 +1766,8 @@ func clearingProbeInput(schema map[string]any, input reflect.Type) (map[string]a
 			}
 		case "array":
 			fields = append(fields, clearingField{name: name, empty: []any{}})
+		case "object":
+			fields = append(fields, clearingField{name: name, empty: map[string]any{}})
 		case "integer":
 			switch {
 			case nullable[name]:
@@ -1850,39 +1842,50 @@ func schemaTypeName(property map[string]any) string {
 	return ""
 }
 
-// clearingFill is the value the probe gives a required field: the first value
-// of an enumeration, or a value of the field's type.
-func clearingFill(property map[string]any) any {
-	if values, ok := property["enum"].([]any); ok && len(values) > 0 {
+// clearingFill is the value the probe gives a field it has to fill: the first
+// value of an enumeration, or a value of the field's type, with text for a
+// text, one element for a list, and for an object its required members.
+func clearingFill(property map[string]any, text string) any {
+	if values, ok := enumMembers(property["enum"]); ok && len(values) > 0 {
 		return values[0]
 	}
 	switch schemaTypeName(property) {
 	case "integer", "number":
-		return 1
+		return 7
 	case "boolean":
 		return true
 	case "array":
-		return []any{"1"}
+		return []any{clearingFill(asMap(property["items"]), text)}
 	case "object":
-		return map[string]any{}
+		members := map[string]any{}
+		for _, name := range schemaNames(property["required"]) {
+			members[name] = clearingFill(asMap(asMap(property["properties"])[name]), text)
+		}
+		return members
 	}
-	return "1"
+	return text
 }
 
-// clearingProbe is the stand-in GitLab the gate drives every handler against,
-// and the record of the writes it received during one call.
+// clearingProbe is the stand-in GitLab the two gates over left-out and empty
+// values drive every handler against, and the record of the requests it
+// received during one call.
 type clearingProbe struct {
-	client *gitlabclient.Client
-	mu     sync.Mutex
-	writes []clearingWrite
+	client   *gitlabclient.Client
+	host     string
+	mu       sync.Mutex
+	requests []probedRequest
 }
 
-// clearingWrite is one write request as the probe judges it.
-type clearingWrite struct {
+// probedRequest is one request as the probe judges it. A form, multipart or
+// not, is held apart from a JSON body, since its values are texts.
+type probedRequest struct {
 	method  string
+	path    string
 	query   map[string][]string
 	body    any
+	form    map[string][]string
 	graphQL bool
+	write   bool
 }
 
 // carriesEmpty reports whether the write sends field with the value that
@@ -1892,7 +1895,7 @@ type clearingWrite struct {
 // under an input object and spell the name in camel case. Holding the value
 // and the place is what keeps the gate from counting a write that re-sends
 // the stored value, or another object's member of the same name, as a clear.
-func (w clearingWrite) carriesEmpty(field clearingField) bool {
+func (w probedRequest) carriesEmpty(field clearingField) bool {
 	for _, key := range []string{field.name, field.name + "[]"} {
 		if values, ok := w.query[key]; ok && emptyQueryValues(values, field.empty) {
 			return true
@@ -1932,9 +1935,10 @@ func variablesCarryEmpty(node any, field clearingField) bool {
 }
 
 // emptyJSONValue reports whether a decoded JSON value is null or the empty
-// value the probe sent: "" for a text, 0 for an integer, and for a list [] or
-// the "" client-go writes for an empty comma-separated one. A null probe,
-// sent to a field whose zero is a value, is answered by null alone.
+// value the probe sent: "" for a text, 0 for an integer, {} for an object, and
+// for a list [] or the "" client-go writes for an empty comma-separated one. A
+// null probe, sent to a field whose zero is a value, is answered by null
+// alone.
 func emptyJSONValue(got, probe any) bool {
 	if got == nil {
 		return true
@@ -1947,6 +1951,9 @@ func emptyJSONValue(got, probe any) bool {
 	case int:
 		number, ok := got.(float64)
 		return ok && number == 0
+	case map[string]any:
+		object, isObject := got.(map[string]any)
+		return isObject && len(object) == 0
 	default:
 		list, isList := got.([]any)
 		return got == "" || isList && len(list) == 0
@@ -1969,8 +1976,15 @@ func emptyQueryValues(values []string, probe any) bool {
 }
 
 // newClearingProbe starts the stand-in and a client on it.
+//
+// What is under test is a request, so the server runs with confirmation
+// switched off: what the guard asks, and when, is held by its own tests. An
+// action that saves the stand-in's answer to the path its fill names would
+// write it into the package directory, so the probe runs from one of its own.
 func newClearingProbe(t *testing.T) *clearingProbe {
 	t.Helper()
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	t.Chdir(t.TempDir())
 	probe := &clearingProbe{}
 	srv := httptest.NewServer(http.HandlerFunc(probe.serve))
 	t.Cleanup(srv.Close)
@@ -1978,8 +1992,38 @@ func newClearingProbe(t *testing.T) *clearingProbe {
 	if err != nil {
 		t.Fatalf("create the probe's GitLab client: %v", err)
 	}
-	probe.client = client
+	if err = os.Mkdir(probedFolder, 0o700); err != nil {
+		t.Fatalf("create the probe's folder: %v", err)
+	}
+	for _, name := range []string{probedFile, probedArchive} {
+		if err = os.WriteFile(filepath.Join(probedFolder, name), []byte("x"), 0o600); err != nil {
+			t.Fatalf("fill the probe's folder: %v", err)
+		}
+	}
+	probe.client, probe.host = client, strings.TrimPrefix(srv.URL, "http://")
 	return probe
+}
+
+// dotComClient returns a client whose instance is GitLab.com, and so whose
+// catalog is GitLab.com's, with every request of it sent to the stand-in.
+func (p *clearingProbe) dotComClient(t *testing.T) *gitlabclient.Client {
+	t.Helper()
+	client := newGitLabDotComClient(t)
+	client.GL().HTTPClient().Transport = standInTransport{host: p.host}
+	return client
+}
+
+// standInTransport sends a request to the stand-in at host, whatever instance
+// it was addressed to.
+type standInTransport struct {
+	host string
+}
+
+// RoundTrip sends the request to the stand-in.
+func (s standInTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.URL.Scheme, req.URL.Host = "http", s.host
+	return http.DefaultTransport.RoundTrip(req)
 }
 
 // singletonReads are the routes whose last segment is a word and that answer
@@ -1990,34 +2034,85 @@ func newClearingProbe(t *testing.T) *clearingProbe {
 // sees the write carry it.
 var singletonReads = map[string]bool{"push_rule": true}
 
-// serve records a write and answers every request with one generic object, or
-// a list of one for a read of a collection.
+// probedLookup is what the stand-in answers every GraphQL request: the work
+// item an update looks up by its number before it writes, and nothing else.
+const probedLookup = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1"}}}}`
+
+// probedObject is what the stand-in answers for one object: a finished one,
+// in the namespace the probe's fill names and under the parent the request
+// gave, if it gave one. A handler waiting for a job or a pipeline to end, or
+// for a transfer to land, then reads it done and does not sit out its wait.
+func probedObject(body any) string {
+	given := asMap(body)
+	parent := "null"
+	// A group's transfer names its new parent group_id.
+	if id := cmp.Or(given["parent_id"], given["group_id"]); id != nil {
+		parent = strconv.Quote(fmt.Sprint(id))
+		if number, isNumber := id.(float64); isNumber {
+			parent = strconv.FormatFloat(number, 'f', -1, 64)
+		}
+	}
+	return `{"id":1,"iid":1,"name":"x","status":"success","namespace":{"id":1},"parent_id":` + parent + `}`
+}
+
+// serve records a request and answers it with one generic object, or a list of
+// one for a read of a collection.
 func (p *clearingProbe) serve(w http.ResponseWriter, r *http.Request) {
-	raw, _ := io.ReadAll(r.Body)
-	var body any
-	_ = json.Unmarshal(raw, &body)
-	graphQL := r.URL.Path == "/api/graphql"
-	write := r.Method != http.MethodGet && r.Method != http.MethodHead
-	if graphQL {
-		query, _ := asMap(body)["query"].(string)
-		write = graphQLMutation.MatchString(query)
+	request := probedRequest{
+		method: r.Method, path: r.URL.EscapedPath(), query: r.URL.Query(),
+		graphQL: r.URL.Path == "/api/graphql",
+		write:   r.Method != http.MethodGet && r.Method != http.MethodHead,
 	}
-	if write {
-		p.mu.Lock()
-		p.writes = append(p.writes, clearingWrite{method: r.Method, query: r.URL.Query(), body: body, graphQL: graphQL})
-		p.mu.Unlock()
+	if form, err := testutil.ReadMultipartForm(r, 1<<20); err == nil {
+		request.form = form.Value
+	} else {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &request.body)
 	}
+	if request.graphQL {
+		query, _ := asMap(request.body)["query"].(string)
+		request.write = graphQLMutation.MatchString(query)
+	}
+	p.mu.Lock()
+	p.requests = append(p.requests, request)
+	p.mu.Unlock()
+
 	w.Header().Set("Content-Type", "application/json")
 	segments := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	last := segments[len(segments)-1]
 	switch {
-	case graphQL:
-		_, _ = io.WriteString(w, `{"data":{}}`)
+	case request.graphQL:
+		_, _ = io.WriteString(w, probedLookup)
 	case r.Method == http.MethodGet && strings.Trim(last, "0123456789") != "" && !singletonReads[last]:
 		_, _ = io.WriteString(w, `[{"id":1,"iid":1,"name":"x","key":"K"}]`)
 	default:
-		_, _ = io.WriteString(w, `{"id":1,"iid":1,"name":"x"}`)
+		_, _ = io.WriteString(w, probedObject(request.body))
 	}
+}
+
+// What the probe's calls find in its directory: the file "1", which is what
+// the probe fills a path with, and a folder that holds another and an archive.
+const (
+	probedFile    = "1"
+	probedFolder  = "folder"
+	probedArchive = "archive.tar.gz"
+)
+
+// call runs the handler with params and returns every request it sent, in
+// order, and the error it answered. The files it finds are the same on every
+// call, whatever a download of the call before left behind.
+func (p *clearingProbe) call(t *testing.T, handler toolutil.ActionFunc, params map[string]any) ([]probedRequest, error) {
+	t.Helper()
+	p.mu.Lock()
+	p.requests = nil
+	p.mu.Unlock()
+	if err := os.WriteFile(probedFile, []byte("x"), 0o600); err != nil {
+		t.Fatalf("write the probe's file: %v", err)
+	}
+	_, err := handler(t.Context(), maps.Clone(params))
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.requests, err
 }
 
 // changesAnObject calls the handler with its required fields alone and
@@ -2025,18 +2120,10 @@ func (p *clearingProbe) serve(w http.ResponseWriter, r *http.Request) {
 // object that already exists.
 func (p *clearingProbe) changesAnObject(t *testing.T, handler toolutil.ActionFunc, base map[string]any) bool {
 	t.Helper()
-	p.mu.Lock()
-	p.writes = nil
-	p.mu.Unlock()
-	_, _ = handler(t.Context(), maps.Clone(base))
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, write := range p.writes {
-		if write.method == http.MethodPut || write.method == http.MethodPatch {
-			return true
-		}
-	}
-	return false
+	requests, _ := p.call(t, handler, base)
+	return slices.ContainsFunc(requests, func(request probedRequest) bool {
+		return request.method == http.MethodPut || request.method == http.MethodPatch
+	})
 }
 
 // send calls the handler with field emptied, beside the companions GitLab
@@ -2048,19 +2135,1284 @@ func (p *clearingProbe) send(t *testing.T, handler toolutil.ActionFunc, base map
 	maps.Copy(params, base)
 	maps.Copy(params, companions)
 	params[field.name] = field.empty
-	p.mu.Lock()
-	p.writes = nil
-	p.mu.Unlock()
-	_, err := handler(t.Context(), params)
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	outcome := clearingOutcome{writes: len(p.writes), err: err}
-	for _, write := range p.writes {
-		if write.carriesEmpty(field) {
+	requests, err := p.call(t, handler, params)
+	outcome := clearingOutcome{err: err}
+	for _, request := range requests {
+		if !request.write {
+			continue
+		}
+		outcome.writes++
+		if request.carriesEmpty(field) {
 			outcome.reached = true
 		}
 	}
 	return outcome
+}
+
+// sentWhenLeftOut answers, by "action.field" or by "*.field" for every action
+// that has it, an optional input that puts a value in the request while it is
+// left out, with why the value is meant.
+var sentWhenLeftOut = map[string]string{
+	"*.first":                                                                       "a GraphQL connection asked for no size answers up to a hundred items, so the server asks for its own page of twenty (toolutil.GraphQLDefaultFirst), which the input's description says",
+	"admin.import_github.optional_stages":                                           "client-go writes the stages' struct on every call, and an empty one leaves each at its default, off (lib/gitlab/github_import/settings.rb)",
+	"admin.terraform_state_lock.created":                                            reasonTerraformLock,
+	"admin.terraform_state_lock.info":                                               reasonTerraformLock,
+	"admin.terraform_state_lock.operation":                                          reasonTerraformLock,
+	"admin.terraform_state_lock.path":                                               reasonTerraformLock,
+	"admin.terraform_state_lock.version":                                            reasonTerraformLock,
+	"admin.terraform_state_lock.who":                                                reasonTerraformLock,
+	"ci_catalog.publish.metadata":                                                   "lib/api/ci/catalog.rb requires the key, and an empty one has GitLab read the components from the repository, as the input says",
+	"group.epic_list.per_page":                                                      "the REST spelling of the page of twenty that first asks for, and GitLab's own default",
+	"orbit.context.expand":                                                          "false is GitLab's own default (ee/lib/api/orbit/data.rb), which the body states on every call",
+	"orbit.named_query.parameters":                                                  "{} is GitLab's own default (ee/lib/api/orbit/data.rb), which the body states on every call",
+	"orbit.schema.expand":                                                           "the input lists the nodes to expand, and the query's required $withProperties says whether there is any",
+	"package.publish_and_link.link_name":                                            "a release link needs a name, and the package's file name is the documented one",
+	"package.publish_and_link.link_type":                                            "the link leads to the package just published, so package is the documented type in place of GitLab's other",
+	"issue.work_item_saved_view_create.filters":                                     "the mutation requires the argument (app/graphql/mutations/work_items/saved_views/create.rb), and {} is a view that filters nothing",
+	"project.delete.full_path":                                                      "client-go writes the nil path as an empty text, and GitLab reads it only beside permanently_remove (lib/api/projects.rb)",
+	"project.delete.permanently_remove":                                             "client-go writes the nil flag as an empty text, which GitLab reads as not given",
+	"project.export_schedule.upload":                                                reasonExportUpload,
+	"project.export_schedule.upload_url":                                            reasonExportUpload,
+	"repository.list_submodules.ref":                                                reasonFileRef,
+	"repository.read_submodule_file.ref":                                            reasonFileRef,
+	"security_attribute.bulk_update.group_ids":                                      reasonBulkItems,
+	"security_attribute.bulk_update.project_ids":                                    reasonBulkItems,
+	"security_scan_profile.attach.group_ids":                                        reasonScanProfileTargets,
+	"security_scan_profile.attach.project_ids":                                      reasonScanProfileTargets,
+	"security_scan_profile.detach.group_ids":                                        reasonScanProfileTargets,
+	"security_scan_profile.detach.project_ids":                                      reasonScanProfileTargets,
+	"snippet.create.visibility":                                                     reasonSnippetVisibility,
+	"snippet.project_create.visibility":                                             reasonSnippetVisibility,
+	"issue.work_item_saved_view_create.display_settings":                            "the mutation requires the argument (app/graphql/mutations/work_items/saved_views/create.rb), and {} is a view with no settings of its own",
+	"project.google_cloud_integration_script.enable_google_cloud_artifact_registry": "GitLab declares the flag optional and refuses the request without it, so the documented false is sent",
+}
+
+// The reasons several inputs share, for a value sent unasked and for a zero
+// not carried.
+const (
+	reasonTerraformLock      = "lib/api/terraform/state.rb requires every member of the lock info, so one the caller does not know is sent empty"
+	reasonExportUpload       = "client-go writes the upload's struct on every call, and GitLab uploads nothing without a url in it (lib/api/project_export.rb)"
+	reasonFileRef            = "the repository files API refuses a read without a ref, so the documented HEAD, the default branch, is sent"
+	reasonBulkItems          = "groups and projects share the mutation's one items list: what is there with one left out is the other's"
+	reasonScanProfileTargets = "client-go writes both lists on every call, and [] is each argument's own default (ee/app/graphql/mutations/security/scan_profiles/attach.rb)"
+	reasonSnippetVisibility  = "the documented default of the server is private, so that a snippet is never wider than its caller said"
+
+	reasonNoOrganization   = "no organization has the ID 0: lib/api/topics.rb would look it up and answer 404"
+	reasonInviteSource     = "Members::CreateService refuses a blank source (app/services/members/create_service.rb), so an empty one means nothing but its default"
+	reasonEnvironmentTiers = "a query has no spelling for an empty list: environment_tiers[]= is one tier with an empty name, which the endpoint's values: refuse, and metrics of no tier are none"
+	reasonChangelogName    = "a changelog is written to a file and gathered by a trailer (app/services/repositories/changelog_service.rb), and neither has an empty name"
+)
+
+// zeroNotCarried answers, by "action.field" or "*.field", an optional input
+// whose zero does not reach a param the live record declares another default
+// for, with the evidence that GitLab gives that zero no meaning of its own.
+var zeroNotCarried = map[string]string{
+	"*.page":                                    "pages count from 1, so page 0 names none of its own: GitLab's paginator reads it as the first, the default. Only the branch and commit endpoints would refuse it, behind only_positive_pagination_values, a flag that is off by default (lib/api/pagination_params.rb)",
+	"*.per_page":                                "lib/api/pagination_params.rb refuses a page of 0 items (except_values: [0], which the live record does not carry)",
+	"access.invite_group.invite_source":         reasonInviteSource,
+	"access.invite_project.invite_source":       reasonInviteSource,
+	"admin.broadcast_message_create.ends_at":    reasonBroadcastWindow,
+	"admin.broadcast_message_create.starts_at":  reasonBroadcastWindow,
+	"admin.topic_create.organization_id":        reasonNoOrganization,
+	"admin.topic_list.organization_id":          reasonNoOrganization,
+	"dora_metrics.group.environment_tiers":      reasonEnvironmentTiers,
+	"dora_metrics.project.environment_tiers":    reasonEnvironmentTiers,
+	"environment.delete_review_apps.before":     "no moment is empty, and GitLab would find no environment older than none (lib/api/environments.rb)",
+	"group.epic_list.first":                     "a page of 0 epics is refused as one of 0 items is on every list",
+	"pipeline.schedule_create.cron_timezone":    "Ci::PipelineSchedule validates the presence of its cron time zone (app/models/ci/pipeline_schedule.rb)",
+	"repository.changelog_add.file":             reasonChangelogName,
+	"repository.changelog_add.trailer":          reasonChangelogName,
+	"repository.changelog_generate.trailer":     reasonChangelogName,
+	"user.activities.from":                      "no date is empty, and GitLab would find nobody active since none (lib/api/users.rb)",
+	"vulnerability.issue_link_create.link_type": "a link is related or created: an empty type is stored as null, which the column refuses (ee/app/models/vulnerabilities/issue_link.rb)",
+}
+
+// zeroUnprobed answers, by action or by "action.field", what the probe cannot
+// judge: an action no call of the probe gets a request out of, an input every
+// call that gives it is refused for before any request, and one named after a
+// param with a default of its own that no value of the probe's moves. It says
+// where the pair is held instead.
+var zeroUnprobed = map[string]string{
+	"repository.archive": "the handler builds the archive's address and sends no request",
+}
+
+// presenceInputs are the params of a call that reaches GitLab, for an action
+// whose handler checks more than the probe's fill can meet.
+var presenceInputs = map[string]map[string]any{
+	"admin.credit_card_validation_update": {
+		"user_id": "7", "credit_card_validated_at": "2026-12-04T10:00:00Z", "credit_card_expiration_month": 7,
+		"credit_card_expiration_year": 2030, "credit_card_holder_name": "x", "credit_card_mask_number": "4242", "credit_card_type": "visa",
+	},
+	"admin.offline_import_create": {
+		"bucket": "x", "gcs_adc_configuration": map[string]any{"google_project": "x"}, "export_prefix": "x",
+		"entities": []any{map[string]any{"source_type": "group_entity", "source_full_path": "x", "destination_namespace": "x"}},
+	},
+	"admin.terraform_state_write": {"project_id": "1", "name": "1", "state": map[string]any{"version": 4, "serial": 1, "lineage": "x"}},
+	"duo.agent_audit_event_create": {
+		"project_id": "1", "session_id": 7,
+		"events": []any{map[string]any{"event_name": "x", "cloud_event_id": "0b9f3f0e-5a53-4a8a-9c5e-0d0f5c1c2b3a", "occurred_at": "2026-12-04T10:00:00Z"}},
+	},
+	"environment.protected_protect": {"project_id": "1", "name": "1", "deploy_access_levels": []any{map[string]any{"access_level": 40}}},
+	"group.epic_issue_update": {
+		"full_path": "x", "epic_iid": 7, "child_id": "gid://gitlab/WorkItem/7", "adjacent_id": "gid://gitlab/WorkItem/8", "relative_position": "BEFORE",
+	},
+	"group.group_import_file":     {"name": "x", "path": "x", "file": probedFolder + "/" + probedArchive},
+	"group.protected_env_protect": {"group_id": "1", "name": "production", "deploy_access_levels": []any{map[string]any{"access_level": 40}}},
+	"repository.merge_base":       {"project_id": "1", "refs": []any{"main", "x"}},
+}
+
+// presenceBeside are the params one input needs beside those its action
+// reaches GitLab with, by "action.field" or by "*.field" for every action that
+// has it, for an input no base the probe makes for itself can give. An entry
+// for an object is the one its members are driven on too, a value the entry
+// gives the input itself is the first it is set to, and a null withdraws a
+// param.
+var presenceBeside = map[string]map[string]any{
+	"*.granular_scopes": {
+		"granular_scopes": []any{map[string]any{"access": "selected_memberships", "permissions": []any{"read_project"}, "project_ids": []any{7}, "group_ids": []any{7}}},
+		"scopes":          nil,
+	},
+	"*.position": {"position": map[string]any{
+		"base_sha": strings.Repeat("a", 40), "start_sha": strings.Repeat("a", 40), "head_sha": strings.Repeat("b", 40), "new_path": "x", "new_line": 7,
+	}},
+	"*.response_format": {"response_format": "raw"},
+	"*.approval_rules":  {"approval_rules": []any{map[string]any{"access_level": 40, "required_approvals": 2}}},
+	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
+		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
+	}}},
+	"orbit.schema.format":                {"format": "raw"},
+	"project.import_from_file.file_path": {"file_path": probedFolder + "/" + probedArchive, "content_base64": nil},
+	"project.relation_import.file_path":  {"file_path": probedFolder + "/" + probedArchive, "content_base64": nil},
+	"project.list.updated_after":         {"order_by": "updated_at", "updated_after": "2026-12-01"},
+	"project.list.updated_before":        {"order_by": "updated_at", "updated_before": "2026-12-01"},
+	"security_finding.list.report_type":  {"report_type": []any{"SAST"}},
+	"security_finding.list.severity":     {"severity": []any{"HIGH"}},
+	"snippet.create.content":             {"file_name": "x", "content": "x", "files": nil},
+	"snippet.project_create.content":     {"file_name": "x", "content": "x", "files": nil},
+	"user.application_create.granular_scopes": {
+		"granular_scopes": []any{map[string]any{"access": "selected_memberships", "permissions": []any{"read_project"}, "project_ids": []any{7}, "group_ids": []any{7}}},
+	},
+	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
+}
+
+// TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost holds every action
+// of the Ultimate catalog, GitLab.com's own included, to telling an optional
+// input left out from its zero. A handler that reads the two as one sends a
+// zero nobody asked for (branch.protect closed a branch to everybody when
+// neither level was named) or loses one somebody asked for (include_ancestors
+// false on a list GitLab opens by default), and answers success either way.
+//
+// The gate calls each action against the stand-in of
+// [TestUpdateActions_AnEmptyValueReachesGitLabOrIsDeclared] with each
+// optional input left out, at its zero (false, 0, "", [] or {}) and set,
+// members of objects and of the entries of lists included, and compares the
+// params of the requests. It fails when
+//
+//   - an input left out still sends a value for the param it sets, unless
+//     [sentWhenLeftOut] answers it. An empty object or list counts, reported
+//     on the input that holds the members and not on each of them. A null is
+//     not a value here: which keys client-go writes as null on every call is
+//     R-PATH's to judge;
+//   - the zero of an input reaches no param it sets, the live record
+//     (docs/development/gitlab-api-live.json) declares a default for that
+//     param other than the zero, and [zeroNotCarried] does not answer it. A
+//     zero GitLab's own values: refuse, one outside the input's enum and one
+//     the handler refuses before any request lose nothing and are not asked
+//     about;
+//   - it can judge neither, since no call that gives the input sends a
+//     request, or no value moves an input named after a param with such a
+//     default, and [zeroUnprobed] does not say so. A handler that refuses the
+//     zero alone is a verdict, and one that refuses every value is none.
+//
+// A handler that takes the input only beside another one, or only without one
+// the call gives, refuses it on the call the others are driven on. The gate
+// then tries it one step away, with one optional input or member more or one
+// less, and [presenceBeside] has the params of an input that needs more than
+// that. An entry of any table that answers nothing fails the test too.
+//
+// What it cannot see:
+//
+//   - a default GitLab applies in code and declares nowhere. A pipeline list
+//     filters on yaml_errors in three ways, for true, for false and for
+//     neither, and only its finder says so; all_available and the work item
+//     types' only_available are the same. The empty text, list or integer of
+//     an update is held by the other gate whatever the default, and the rest
+//     takes reading GitLab's code;
+//   - a default of a GraphQL argument, which the live record does not carry:
+//     only the first half reads a GraphQL request, in its variables;
+//   - whether a value sent is the one the caller gave, and anything after the
+//     generic answers stop a handler: it judges the requests a handler gets
+//     to, and a declared default is GitLab's word for what leaving out means;
+//   - an input beside which a request is sent that no value of the probe's
+//     changes, when no param of its name has a declared default. There are 145,
+//     61 of them confirm, which no request carries. The others are what the
+//     server itself acts on (a wait, a range of lines, a response format), the
+//     files of an upload and what names them, since a form is compared by its
+//     values only, inputs that count after an answer the stand-in does not
+//     give, such as the filters of the list pipeline.latest falls back to,
+//     inputs whose accepted values are what is sent without them, such as a
+//     comment's position type, and the three of a merge request read that six
+//     actions which are not that read take and send nothing for;
+//   - a required member left out of an object or of a list's entry. The
+//     individual surface and the compact and full meta schemas refuse it. The
+//     dynamic surface and the opaque meta schema check top-level names only,
+//     so there it reaches GitLab as its zero unless the handler refuses it,
+//     as the webhooks' do ([toolutil.RequireHookPair]).
+func TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost(t *testing.T) {
+	live := readLiveParams(t) // before the probe leaves the package directory
+	probe := newClearingProbe(t)
+	report := presenceReport{live: live}
+	seen := map[actioncatalog.ActionID]bool{}
+	// sequential: both catalogs are gathered into one report, which the subtests below hold to one table each.
+	for _, client := range []*gitlabclient.Client{probe.client, probe.dotComClient(t)} {
+		for _, action := range mustBuildActionCatalog(t, client, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true}).Actions() {
+			if !seen[action.ID] {
+				seen[action.ID] = true
+				report.judge(t, probe, string(action.ID), action.Route)
+			}
+		}
+	}
+
+	for _, table := range []struct {
+		name     string
+		what     string
+		found    map[string]string
+		declared map[string]string
+	}{
+		{"sentWhenLeftOut", "send a value for an input the caller left out; send it only when it is given (a pointer decides presence, never the zero)", report.unasked, sentWhenLeftOut},
+		{"zeroNotCarried", "lose a zero GitLab reads apart from leaving the input out; send it whenever it is given", report.lost, zeroNotCarried},
+		{"zeroUnprobed", "cannot be judged", report.unprobed, zeroUnprobed},
+	} {
+		t.Run(table.name, func(t *testing.T) {
+			undeclared, stale := heldToDeclarations(table.found, table.declared)
+			if len(undeclared) > 0 {
+				t.Errorf("%d input(s) %s, or declare why in %s:\n  %s", len(undeclared), table.what, table.name, strings.Join(undeclared, "\n  "))
+			}
+			if len(stale) > 0 {
+				t.Errorf("%d entry(ies) of %s answer nothing; delete them:\n  %s", len(stale), table.name, strings.Join(stale, "\n  "))
+			}
+		})
+	}
+	for _, action := range slices.Sorted(maps.Keys(presenceInputs)) {
+		if _, needed := report.written[action]; !needed {
+			t.Errorf("presenceInputs[%q] is not needed: the probe's own fill reaches GitLab, or the catalog has no such action; delete it", action)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(presenceBeside)) {
+		if _, needed := report.beside[key]; !needed {
+			t.Errorf("presenceBeside[%q] is not needed: a base the probe makes for itself reaches GitLab with the input, or no action has it; delete it", key)
+		}
+	}
+	t.Logf("%d actions, %d inputs driven, %d of them moved a param", len(seen), report.driven, report.moved)
+}
+
+// TestPresenceReport_Judge_TellsLeftOutFromZeroFromSet pins each verdict of
+// the gate above on a handler written to earn it, since over the catalog the
+// gate shows only what is declared.
+func TestPresenceReport_Judge_TellsLeftOutFromZeroFromSet(t *testing.T) {
+	probe := newClearingProbe(t)
+	property := func(kind string) map[string]any { return map[string]any{"type": kind} }
+	holding := func(name string, member map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": map[string]any{name: member}}
+	}
+	branch := func(name string) map[string]any { return map[string]any{"required": []any{name}} }
+	tests := []struct {
+		name  string
+		field map[string]any
+		// orW has the action take w or the field under test.
+		orW      bool
+		live     map[string]liveParam
+		body     presenceBody
+		unasked  []string
+		lost     []string
+		unprobed []string
+	}{
+		{name: "sent as given", field: property("boolean"), live: map[string]liveParam{"x": {Default: "true"}}, body: verbatim},
+		{name: "a zero sent while left out", field: property("integer"), body: zeroForNothing, unasked: []string{"thing.do.x"}},
+		{
+			name: "a member sent while left out", body: emptyMember, unasked: []string{"thing.do.x.y"},
+			field: map[string]any{"type": "array", "items": holding("y", property("string"))},
+		},
+		{name: "an empty object sent while left out", field: property("object"), body: emptyWithoutX(map[string]any{}), unasked: []string{"thing.do.x"}},
+		{
+			name: "an empty list of objects sent while left out", body: emptyWithoutX([]any{}), unasked: []string{"thing.do.x"},
+			field: map[string]any{"type": "array", "items": holding("y", property("string"))},
+		},
+		{name: "a member left out of an object that is given", field: holding("y", property("string")), body: verbatim},
+		{name: "an empty object inside one that is given", field: holding("y", holding("z", property("string"))), body: emptyObjectInside, unasked: []string{"thing.do.x.y"}},
+		{
+			name: "a null while left out", field: property("integer"),
+			body: func(params map[string]any) (map[string]any, error) { return map[string]any{"x": params["x"]}, nil },
+		},
+		{name: "a zero lost to another default", field: property("boolean"), live: map[string]liveParam{"x": {Default: "true"}}, body: guarded, lost: []string{"thing.do.x"}},
+		{name: "a number lost to another default", field: property("integer"), live: map[string]liveParam{"x": {Default: "100", ValuesRule: "0..1000"}}, body: guarded, lost: []string{"thing.do.x"}},
+		{name: "a zero that is the default", field: property("boolean"), live: map[string]liveParam{"x": {Default: "false"}}, body: guarded},
+		{name: "an empty text that is the default", field: property("string"), live: map[string]liveParam{"x": {Default: `""`}}, body: guarded},
+		{name: "a zero below GitLab's range", field: property("integer"), live: map[string]liveParam{"x": {Default: "100", ValuesRule: "1..1000"}}, body: guarded},
+		{name: "a zero outside GitLab's values", field: property("string"), live: map[string]liveParam{"x": {Default: `"asc"`, Values: []string{"asc", "desc"}}}, body: guarded},
+		{name: "a zero outside the input's enum", field: map[string]any{"type": "string", "enum": []any{"asc", "desc"}}, live: map[string]liveParam{"x": {Default: `"asc"`}}, body: guarded},
+		{
+			name: "a zero refused", field: property("integer"), live: map[string]liveParam{"x": {Default: "100"}},
+			body: func(params map[string]any) (map[string]any, error) {
+				if params["x"] == 0 {
+					return nil, errRefused
+				}
+				return params, nil
+			},
+		},
+		{
+			name: "an input nothing moves", field: property("boolean"), live: map[string]liveParam{"x": {Default: "true"}}, unprobed: []string{"thing.do.x"},
+			body: func(map[string]any) (map[string]any, error) { return map[string]any{}, nil },
+		},
+		{
+			name: "an action that sends nothing", field: property("boolean"), unprobed: []string{"thing.do"},
+			body: func(map[string]any) (map[string]any, error) { return nil, errRefused },
+		},
+		{
+			name: "an input refused at its zero and set", field: property("boolean"), unprobed: []string{"thing.do.x"},
+			body: func(params map[string]any) (map[string]any, error) {
+				if _, given := params["x"]; given {
+					return nil, errRefused
+				}
+				return params, nil
+			},
+		},
+		{
+			name: "a zero lost by an input that excludes what the call gives", field: property("boolean"), orW: true,
+			live: map[string]liveParam{"x": {Default: "true"}}, body: notBesideW, lost: []string{"thing.do.x"},
+		},
+		{
+			name: "a zero lost by a member that needs another", live: map[string]liveParam{"x[y]": {Default: "true"}}, lost: []string{"thing.do.x.y"},
+			field: map[string]any{"type": "object", "properties": map[string]any{"y": property("boolean"), "z": property("string")}},
+			body:  guardedBesideZ,
+		},
+		{
+			name: "a member with a default of its own", field: holding("y", property("boolean")), live: map[string]liveParam{"x[y]": {Default: "true"}}, body: verbatim,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := map[string]any{"type": "object", "properties": map[string]any{"x": tc.field}}
+			if tc.orW {
+				schema["properties"] = map[string]any{"w": property("string"), "x": tc.field}
+				schema["anyOf"] = []any{branch("w"), branch("x")}
+			}
+			report := presenceReport{live: liveParams{http.MethodPut: {
+				{segments: []string{"things", ":id"}, params: tc.live},
+				{segments: []string{":kind", ":id"}, params: map[string]liveParam{"x": {Default: "[7]"}}},
+			}}}
+			report.judge(t, probe, "thing.do", toolutil.ActionRoute{
+				Handler:     tc.body.handler(probe.host),
+				InputSchema: schema,
+			})
+			if got := slices.Sorted(maps.Keys(report.unasked)); !slices.Equal(got, tc.unasked) {
+				t.Errorf("unasked = %v, want %v", report.unasked, tc.unasked)
+			}
+			if got := slices.Sorted(maps.Keys(report.lost)); !slices.Equal(got, tc.lost) {
+				t.Errorf("lost = %v, want %v", report.lost, tc.lost)
+			}
+			if got := slices.Sorted(maps.Keys(report.unprobed)); !slices.Equal(got, tc.unprobed) {
+				t.Errorf("unprobed = %v, want %v", report.unprobed, tc.unprobed)
+			}
+		})
+	}
+}
+
+// errRefused is what a handler of the test above answers for a call it
+// refuses.
+var errRefused = errors.New("refused")
+
+// presenceBody is a handler of the test above: the body it makes of its
+// params, or its refusal.
+type presenceBody func(params map[string]any) (map[string]any, error)
+
+// handler sends the body in one PUT to the stand-in at host.
+func (b presenceBody) handler(host string) toolutil.ActionFunc {
+	return func(ctx context.Context, params map[string]any) (any, error) {
+		body, err := b(params)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPut, "http://"+host+"/api/v4/things/1", bytes.NewReader(raw))
+		if err != nil {
+			return nil, err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		return struct{}{}, resp.Body.Close()
+	}
+}
+
+// verbatim sends what is given.
+func verbatim(params map[string]any) (map[string]any, error) { return params, nil }
+
+// guarded leaves out every zero, as a field that is not a pointer does.
+func guarded(params map[string]any) (map[string]any, error) {
+	sent := maps.Clone(params)
+	maps.DeleteFunc(sent, func(_ string, value any) bool { return value == false || value == 0 || value == "" })
+	return sent, nil
+}
+
+// notBesideW refuses x beside w, and leaves out every zero.
+func notBesideW(params map[string]any) (map[string]any, error) {
+	if len(params) > 1 {
+		return nil, errRefused
+	}
+	return guarded(params)
+}
+
+// guardedBesideZ refuses an x without its z, and leaves out every zero of it.
+func guardedBesideZ(params map[string]any) (map[string]any, error) {
+	x, given := params["x"]
+	if !given {
+		return params, nil
+	}
+	if asMap(x)["z"] == nil {
+		return nil, errRefused
+	}
+	sent, err := guarded(asMap(x))
+	return map[string]any{"x": sent}, err
+}
+
+// zeroForNothing sends 0 for the x nobody gave.
+func zeroForNothing(params map[string]any) (map[string]any, error) {
+	if params["x"] == nil {
+		return map[string]any{"x": 0}, nil
+	}
+	return params, nil
+}
+
+// emptyMember sends "" for the y no entry of x gives.
+func emptyMember(params map[string]any) (map[string]any, error) {
+	entries, _ := params["x"].([]any)
+	for _, entry := range entries {
+		if asMap(entry)["y"] == nil {
+			return map[string]any{"x": []any{map[string]any{"y": ""}}}, nil
+		}
+	}
+	return params, nil
+}
+
+// emptyWithoutX sends empty for the x nobody gave, as a struct or a map of an
+// option struct is sent whatever it holds.
+func emptyWithoutX(empty any) presenceBody {
+	return func(params map[string]any) (map[string]any, error) {
+		if params["x"] == nil {
+			return map[string]any{"x": empty}, nil
+		}
+		return params, nil
+	}
+}
+
+// emptyObjectInside sends an empty y in an x given without one.
+func emptyObjectInside(params map[string]any) (map[string]any, error) {
+	if x, given := params["x"]; given && asMap(x)["y"] == nil {
+		return map[string]any{"x": map[string]any{"y": map[string]any{}}}, nil
+	}
+	return params, nil
+}
+
+// TestBaseByHand_TakesTheMostSpecificEntry_AndWithdrawsANull pins which entry
+// of presenceBeside an input is driven on: its action's before every action's,
+// that of the object that holds it, and none when no entry names either.
+func TestBaseByHand_TakesTheMostSpecificEntry_AndWithdrawsANull(t *testing.T) {
+	base := probedBase{params: map[string]any{"name": "x", "scopes": "api"}, text: probedFile}
+	for _, tc := range []struct {
+		name, action string
+		path         []string
+		key          string
+		scopes       bool
+	}{
+		{"every action's, which withdraws the scopes", "user.create_current_user_pat", []string{"granular_scopes", "group_ids"}, "*.granular_scopes", false},
+		{"the action's own", "user.application_create", []string{"granular_scopes", "group_ids"}, "user.application_create.granular_scopes", true},
+		{"none", "user.application_create", []string{"name"}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			byHand, key := baseByHand(base, tc.action, tc.path)
+			if key != tc.key || (byHand != nil) != (tc.key != "") {
+				t.Fatalf("baseByHand() = %v under %q, want an entry under %q", byHand, key, tc.key)
+			}
+			if byHand == nil {
+				return
+			}
+			if !byHand.gives("name") || !byHand.gives("granular_scopes") || byHand.gives("scopes") != tc.scopes {
+				t.Errorf("params = %v, want the base's beside the entry's, scopes %t", byHand.params, tc.scopes)
+			}
+		})
+	}
+	if !base.gives("scopes") || base.gives("granular_scopes") {
+		t.Errorf("base = %v, want it left as it was", base.params)
+	}
+}
+
+// TestHeldToDeclarations_AnswersByActionOrByField_AndReportsTheRest pins that
+// an entry answers its own finding or every action's of that field, and that
+// one that answers nothing is reported, a "*." entry too.
+func TestHeldToDeclarations_AnswersByActionOrByField_AndReportsTheRest(t *testing.T) {
+	undeclared, stale := heldToDeclarations(
+		map[string]string{"a.list.page": "lost", "b.list.page": "lost", "b.list.order": "lost", "c.do.x.order": "lost"},
+		map[string]string{"*.page": "why", "b.list.order": "why", "*.size": "why", "b.list.gone": "why"},
+	)
+	if want := []string{"c.do.x.order: lost"}; !slices.Equal(undeclared, want) {
+		t.Errorf("undeclared = %v, want %v", undeclared, want)
+	}
+	if want := []string{"*.size", "b.list.gone"}; !slices.Equal(stale, want) {
+		t.Errorf("stale = %v, want %v", stale, want)
+	}
+}
+
+// heldToDeclarations returns the findings no entry of declared answers, under
+// their own key or under "*." and the field's name, and the entries that
+// answer no finding.
+func heldToDeclarations(found, declared map[string]string) (undeclared, stale []string) {
+	used := map[string]bool{}
+	for _, key := range slices.Sorted(maps.Keys(found)) {
+		shared := "*" + key[strings.LastIndex(key, "."):]
+		switch {
+		case declared[key] != "":
+			used[key] = true
+		case declared[shared] != "":
+			used[shared] = true
+		default:
+			undeclared = append(undeclared, key+": "+found[key])
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(declared)) {
+		if !used[key] {
+			stale = append(stale, key)
+		}
+	}
+	return undeclared, stale
+}
+
+// presenceReport is what the gate found, by "action.field": the inputs left
+// out that sent a value, the zeros lost, and what could not be judged.
+type presenceReport struct {
+	live                    liveParams
+	unasked, lost, unprobed map[string]string
+	// written holds the actions that needed their entry of presenceInputs, and
+	// beside the entries of presenceBeside an input needed.
+	written, beside map[string]string
+	driven, moved   int
+}
+
+// note records one finding in one of the report's lists.
+func (r *presenceReport) note(list *map[string]string, key, finding string) {
+	if *list == nil {
+		*list = map[string]string{}
+	}
+	(*list)[key] = finding
+}
+
+// judge drives every optional input of one action and records what it finds.
+func (r *presenceReport) judge(t *testing.T, probe *clearingProbe, action string, route toolutil.ActionRoute) {
+	t.Helper()
+	bases, refusal := probe.reachingBases(t, route)
+	if written := presenceInputs[action]; len(bases) == 0 && written != nil {
+		r.note(&r.written, action, "")
+		var requests []probedRequest
+		if requests, refusal = probe.call(t, route.Handler, written); len(requests) > 0 {
+			bases = []probedBase{{params: written, text: probedFile}}
+		}
+	}
+	if len(bases) == 0 {
+		r.note(&r.unprobed, action, fmt.Sprintf("no call of the probe's sends a request (write one in presenceInputs); the last one answers %v", refusal))
+		return
+	}
+	for _, field := range presenceFields(route.InputSchema, nil) {
+		usable := bases
+		if len(field.path) == 1 {
+			// An input every base has to give is never left out.
+			usable = slices.DeleteFunc(slices.Clone(bases), func(base probedBase) bool { return base.gives(field.path[0]) })
+			if len(usable) == 0 {
+				continue
+			}
+		}
+		r.driven++
+		r.judgeField(t, probe, action, route, usable, field)
+	}
+}
+
+// baseByHand is the base the most specific entry of [presenceBeside] for an
+// input makes of base, and the entry's key: the input's own, that of an object
+// that holds it, or either under "*." for every action. A null withdraws what
+// base gives.
+func baseByHand(base probedBase, action string, path []string) (*probedBase, string) {
+	for depth := len(path); depth > 0; depth-- {
+		for _, owner := range []string{action, "*"} {
+			key := owner + "." + strings.Join(path[:depth], ".")
+			if beside, has := presenceBeside[key]; has {
+				params := maps.Clone(base.params)
+				maps.Copy(params, beside)
+				maps.DeleteFunc(params, func(_ string, value any) bool { return value == nil })
+				return &probedBase{params: params, text: base.text}, key
+			}
+		}
+	}
+	return nil, ""
+}
+
+// judgeField compares the requests of one input left out, at its zero and
+// set.
+func (r *presenceReport) judgeField(t *testing.T, probe *clearingProbe, action string, route toolutil.ActionRoute, bases []probedBase, field presenceField) {
+	t.Helper()
+	key := action + "." + strings.Join(field.path, ".")
+	zero := zeroOf(field.schema)
+	byHand, entry := baseByHand(bases[0], action, field.path)
+	sent, usedByHand := probe.drive(t, route, bases, byHand, field)
+	if usedByHand {
+		r.note(&r.beside, entry, "")
+	}
+	if len(sent.moved) > 0 {
+		r.moved++
+	}
+	if !sent.reached {
+		r.note(&r.unprobed, key, fmt.Sprintf("no call that gives it sends a request (write what it needs beside it in presenceBeside); the last one answers %v", sent.refusal))
+		return
+	}
+	for param, text := range sent.absent {
+		if sent.unasked(field.path, param) {
+			r.note(&r.unasked, key, fmt.Sprintf("left out, it sends %s %q on %s %s", param.name, text, param.method, param.path))
+		}
+	}
+	if sent.zeroRefused || zero.outsideEnum(field.schema) {
+		return
+	}
+	for param := range sent.moved {
+		if text, has := sent.atZero[param]; has && zero.is(text) || param.isBelow(field.path[len(field.path)-1]) {
+			continue
+		}
+		if fallback, differs := r.live.defaultBesides(param, zero); differs {
+			r.note(&r.lost, key, fmt.Sprintf("its zero is not sent as %s on %s %s, which GitLab reads as %s when it is left out", param.name, param.method, param.path, fallback))
+		}
+	}
+	if len(sent.moved) > 0 {
+		return
+	}
+	name := field.path[0]
+	if len(field.path) > 1 {
+		name += "[" + strings.Join(field.path[1:], "][") + "]"
+	}
+	for request := range sent.absent {
+		param := sentParam{method: request.method, path: request.path, name: name}
+		if fallback, differs := r.live.defaultBesides(param, zero); differs {
+			r.note(&r.unprobed, key, fmt.Sprintf("no value moves %s on %s %s, whose default is %s", name, param.method, param.path, fallback))
+		}
+	}
+}
+
+// drivenField is what the calls of one input sent: with it left out, at its
+// zero, and at every value it was given, the zero among them; and the params
+// a value other than the zero moved.
+type drivenField struct {
+	absent, atZero map[sentParam]string
+	given          []map[sentParam]string
+	moved          map[sentParam]bool
+	// zeroRefused says that the handler refused the zero and sent nothing.
+	zeroRefused bool
+	// reached says that a call that gives the input sent a request, one at its
+	// zero only when it is not the request the call without it sends.
+	reached bool
+	// refusal is what the last call that sent nothing with the input set
+	// answered.
+	refusal error
+}
+
+// compared reports whether the calls answer the gate's question: a request
+// without the input, and another that is not the same with it.
+func (d drivenField) compared() bool { return len(d.absent) > 0 && len(d.moved) > 0 }
+
+// drive calls an action with one input left out, at its zero and set, on the
+// first base where the three can be compared: the first given, the bases
+// nearby, and the one written by hand, if there is one. Failing that it
+// answers for one where a call that gives the input sends a request, and
+// failing that for the first. It reports whether it got to the one by hand.
+func (p *clearingProbe) drive(t *testing.T, route toolutil.ActionRoute, bases []probedBase, byHand *probedBase, field presenceField) (best drivenField, usedByHand bool) {
+	t.Helper()
+	best = p.driveField(t, route, bases[0], field)
+	if best.compared() {
+		return best, false
+	}
+	nearby := nearbyBases(route.InputSchema, bases, field.path)[1:]
+	automatic := len(nearby)
+	if byHand != nil {
+		nearby = append(nearby, *byHand)
+	}
+	for index, base := range nearby {
+		driven := p.driveField(t, route, base, field)
+		if driven.compared() || driven.reached && !best.reached {
+			best = driven
+			usedByHand = index == automatic
+		}
+		if driven.compared() {
+			break
+		}
+	}
+	return best, usedByHand
+}
+
+// driveField calls an action with one input left out, at its zero, and set
+// until a value moves a param.
+func (p *clearingProbe) driveField(t *testing.T, route toolutil.ActionRoute, base probedBase, field presenceField) drivenField {
+	t.Helper()
+	call := func(value any, given bool) (map[sentParam]string, error) {
+		requests, err := p.call(t, route.Handler, placeParam(route.InputSchema, base, field.path, value, given))
+		return sentParams(requests), err
+	}
+	driven := drivenField{moved: map[sentParam]bool{}}
+	driven.absent, _ = call(nil, false)
+	driven.atZero, driven.refusal = call(zeroOf(field.schema).value, true)
+	driven.zeroRefused = driven.refusal != nil && len(driven.atZero) == 0
+	driven.reached = len(driven.atZero) > 0 && !maps.Equal(driven.atZero, driven.absent)
+	driven.given = append(driven.given, driven.atZero)
+	without := driven.absent
+	if len(without) == 0 {
+		// Refused without the input, so what it moves is told from its zero.
+		without = driven.atZero
+	}
+	values := presenceValues(field.schema, base.text)
+	if value, given := givenAt(base.params, field.path); given {
+		values = append([]any{value}, values...)
+	}
+	for _, value := range values {
+		sent, refusal := call(value, true)
+		driven.given = append(driven.given, sent)
+		if len(sent) == 0 {
+			driven.refusal = refusal
+		}
+		driven.reached = driven.reached || len(sent) > 0
+		for param, text := range sent {
+			if before, has := without[param]; !has || before != text {
+				driven.moved[param] = true
+			}
+		}
+		if len(driven.moved) > 0 && field.schema["enum"] == nil {
+			break
+		}
+	}
+	return driven
+}
+
+// unasked reports whether the param carries a value while the input at path is
+// left out that the input decides: one that is another when it is given. A
+// null there withdraws the value for another param, as a page asked for from
+// the end withdraws the first twenty, and is no other value.
+//
+// An empty object or list is another value when it has members once the input
+// is given, which are params of their own names. The one exception is the
+// object or entry the call itself gives to hold a member that is left out,
+// which the request carries under that object's name.
+func (d drivenField) unasked(path []string, param sentParam) bool {
+	text := d.absent[param]
+	container := (text == "{}" || text == "[]") && (len(path) == 1 || !param.isNamed(path[len(path)-2]))
+	return text != "null" && slices.ContainsFunc(d.given, func(sent map[sentParam]string) bool {
+		if other, has := sent[param]; has {
+			return other != text && other != "null"
+		}
+		return container && param.hasMembersIn(sent)
+	})
+}
+
+// sentParam is one param of one request: the request's verb and path, and the
+// param under the name GitLab declares it by, a member as object[member] and
+// the entries of a list as one.
+type sentParam struct {
+	method, path, name string
+}
+
+// isNamed reports whether the innermost name of the param is the input's, in
+// the snake case of REST or the camel case of GraphQL.
+func (p sentParam) isNamed(input string) bool {
+	last := strings.TrimSuffix(p.name[strings.LastIndex(p.name, "[")+1:], "]")
+	return last == input || last == camelCase(input)
+}
+
+// isBelow reports whether the param is a member of the input's object or of an
+// entry of its list, whose default is not the input's.
+func (p sentParam) isBelow(input string) bool {
+	return strings.Contains("["+p.name, "["+input+"[") || strings.Contains("["+p.name, "["+input+"][")
+}
+
+// hasMembersIn reports whether the same request, as another call sent it,
+// carries a member of the param.
+func (p sentParam) hasMembersIn(sent map[sentParam]string) bool {
+	for other := range sent {
+		if other.method == p.method && other.path == p.path && strings.HasPrefix(other.name, p.name+"[") {
+			return true
+		}
+	}
+	return false
+}
+
+// sentParams reads the params of the requests a call sent, each value as its
+// text. A request sent twice counts once. Every request is also there under
+// an empty name, so one that carries no param is still seen.
+func sentParams(requests []probedRequest) map[sentParam]string {
+	sent := map[sentParam]string{}
+	for _, request := range requests {
+		one := map[string]string{"": ""}
+		add := func(name, text string) {
+			name = strings.ReplaceAll(name, "[]", "")
+			if before, repeated := one[name]; repeated {
+				text = before + "," + text
+			}
+			one[name] = text
+		}
+		for _, values := range []map[string][]string{request.query, request.form} {
+			for name, texts := range values {
+				add(name, strings.Join(texts, ","))
+			}
+		}
+		body := request.body
+		if request.graphQL {
+			body = asMap(body)["variables"]
+		}
+		if members := asMap(body); len(members) > 0 {
+			flattenParam("", members, add)
+		}
+		for name, text := range one {
+			param := sentParam{method: request.method, path: request.path, name: name}
+			if _, repeated := sent[param]; !repeated {
+				sent[param] = text
+			}
+		}
+	}
+	return sent
+}
+
+// flattenParam adds every value below value under its full name.
+func flattenParam(name string, value any, add func(name, text string)) {
+	switch node := value.(type) {
+	case map[string]any:
+		for _, member := range slices.Sorted(maps.Keys(node)) {
+			full := member
+			if name != "" {
+				full = name + "[" + member + "]"
+			}
+			flattenParam(full, node[member], add)
+		}
+		if len(node) == 0 {
+			add(name, "{}")
+		}
+	case []any:
+		for _, entry := range node {
+			flattenParam(name, entry, add)
+		}
+		if len(node) == 0 {
+			add(name, "[]")
+		}
+	case nil:
+		add(name, "null")
+	default:
+		add(name, fmt.Sprint(node))
+	}
+}
+
+// paramZero is the zero of one input and the texts a request carries it as.
+type paramZero struct {
+	value any
+	texts []string
+}
+
+// zeroOf returns the zero of a schema's type.
+func zeroOf(schema map[string]any) paramZero {
+	switch schemaTypeName(schema) {
+	case "boolean":
+		return paramZero{false, []string{"false"}}
+	case "integer", "number":
+		return paramZero{0, []string{"0"}}
+	case "array":
+		return paramZero{[]any{}, []string{"[]", ""}}
+	case "object":
+		return paramZero{map[string]any{}, []string{"{}"}}
+	}
+	return paramZero{"", []string{""}}
+}
+
+// is reports whether a param's text is the zero, or the null that GitLab
+// reads as a value given and empty.
+func (z paramZero) is(text string) bool {
+	return text == "null" || slices.Contains(z.texts, text)
+}
+
+// outsideEnum reports whether the input lists its values and the zero is not
+// one of them.
+func (z paramZero) outsideEnum(schema map[string]any) bool {
+	members, closed := enumMembers(schema["enum"])
+	return closed && !slices.ContainsFunc(members, func(member any) bool { return fmt.Sprint(member) == fmt.Sprint(z.value) })
+}
+
+// presenceField is one optional input, or optional member of one, and its
+// schema.
+type presenceField struct {
+	path   []string
+	schema map[string]any
+}
+
+// presenceDepth is how many objects deep the gate drives a member. Nothing in
+// the catalog nests an input deeper.
+const presenceDepth = 4
+
+// presenceFields lists the optional inputs of a schema and the optional
+// members of the objects below it, and of the entries of its lists.
+func presenceFields(schema map[string]any, prefix []string) []presenceField {
+	if len(prefix) == presenceDepth {
+		return nil
+	}
+	properties := asMap(schema["properties"])
+	required := schemaNames(schema["required"])
+	var fields []presenceField
+	for _, name := range slices.Sorted(maps.Keys(properties)) {
+		property := asMap(properties[name])
+		path := append(slices.Clone(prefix), name)
+		if !slices.Contains(required, name) && schemaTypeName(property) != "" {
+			fields = append(fields, presenceField{path: path, schema: property})
+		}
+		fields = append(fields, presenceFields(entrySchema(property), path)...)
+	}
+	return fields
+}
+
+// entrySchema is the schema of a list's entries, and any other schema as it
+// is.
+func entrySchema(schema map[string]any) map[string]any {
+	if schemaTypeName(schema) == "array" {
+		return asMap(schema["items"])
+	}
+	return schema
+}
+
+// presenceTexts are the texts the probe fills a text with, the next when a
+// handler sends nothing with the one before: a word that is also a file, a
+// folder, a date, a moment, an address, a color, a commit, a digest, a UUID
+// and a file's content.
+var presenceTexts = []string{
+	probedFile, probedFolder, "2026-12-01", "2026-12-04T10:00:00Z", "https://example.com/x", "#336699",
+	strings.Repeat("a", 40), strings.Repeat("a", 64), "0b9f3f0e-5a53-4a8a-9c5e-0d0f5c1c2b3a", "eA==",
+}
+
+// presenceValues are the values the probe sets an input to until one moves a
+// param. The first and the last of an enumeration are both tried, since the
+// value a handler sends unasked can be one of them.
+func presenceValues(schema map[string]any, text string) []any {
+	if members, closed := enumMembers(schema["enum"]); closed && len(members) > 0 {
+		return []any{members[0], members[len(members)-1]}
+	}
+	kind, items := schemaTypeName(schema), asMap(schema["items"])
+	if kind != "string" && kind != "array" && kind != "object" {
+		return []any{clearingFill(schema, text)}
+	}
+	var values []any
+	for _, each := range append([]string{text}, presenceTexts...) {
+		switch {
+		case kind == "object":
+			values = append(values, objectFills(schema, each)...)
+		case kind == "array" && schemaTypeName(items) == "object":
+			for _, entry := range objectFills(items, each) {
+				values = append(values, []any{entry})
+			}
+		default:
+			values = append(values, clearingFill(schema, each))
+		}
+	}
+	return values
+}
+
+// objectFills are the objects the probe tries for a schema: its required
+// members alone when it has any, every member, and the required ones beside
+// each optional one, for an object that takes one of several.
+func objectFills(schema map[string]any, text string) []any {
+	properties := asMap(schema["properties"])
+	required := asMap(clearingFill(schema, text))
+	every := maps.Clone(required)
+	var fills, beside []any
+	for _, name := range slices.Sorted(maps.Keys(properties)) {
+		if _, given := required[name]; given {
+			continue
+		}
+		every[name] = clearingFill(asMap(properties[name]), text)
+		one := maps.Clone(required)
+		one[name] = every[name]
+		beside = append(beside, one)
+	}
+	if len(required) > 0 {
+		fills = append(fills, required)
+	}
+	if len(every) == 0 {
+		every["key"] = text
+	}
+	return append(append(fills, every), beside...)
+}
+
+// probedBase is a set of params a call of an action reaches GitLab with, and
+// the text it fills texts with.
+type probedBase struct {
+	params map[string]any
+	text   string
+}
+
+// gives reports whether the base gives an input.
+func (b probedBase) gives(name string) bool {
+	_, given := b.params[name]
+	return given
+}
+
+// reachingBases returns up to two sets of params the action sends a request
+// with, so that an input one has to give can be left out of the other: the
+// required inputs with the first or the second of any alternatives, and when
+// neither is enough, beside one optional input more. With none, it returns
+// what the last call answered.
+func (p *clearingProbe) reachingBases(t *testing.T, route toolutil.ActionRoute) (bases []probedBase, refusal error) {
+	t.Helper()
+	properties := asMap(route.InputSchema["properties"])
+	try := func(base probedBase) {
+		requests, err := p.call(t, route.Handler, base.params)
+		if len(requests) > 0 {
+			bases = append(bases, base)
+		} else {
+			refusal = err
+		}
+	}
+	for _, text := range presenceTexts {
+		for _, base := range alternativeBases(route.InputSchema, text) {
+			try(base)
+		}
+		if len(bases) > 0 {
+			return bases, nil
+		}
+	}
+	for _, text := range presenceTexts {
+		base := alternativeBases(route.InputSchema, text)[0]
+		for _, name := range slices.Sorted(maps.Keys(properties)) {
+			if base.gives(name) || len(bases) == 2 {
+				continue
+			}
+			with := maps.Clone(base.params)
+			with[name] = presenceValues(asMap(properties[name]), text)[0]
+			try(probedBase{params: with, text: text})
+		}
+		if len(bases) > 0 {
+			return bases, nil
+		}
+	}
+	return nil, refusal
+}
+
+// alternativeBases fills the required inputs of a schema beside the first
+// branch of its alternatives, and beside the second when there is one.
+func alternativeBases(schema map[string]any, text string) []probedBase {
+	properties := asMap(schema["properties"])
+	fill := func(branch int) probedBase {
+		names := schemaNames(schema["required"])
+		for _, keyword := range []string{"anyOf", "oneOf"} {
+			if branches, _ := schema[keyword].([]any); len(branches) > 0 {
+				names = append(names, schemaNames(asMap(branches[min(branch, len(branches)-1)])["required"])...)
+			}
+		}
+		base := probedBase{params: map[string]any{}, text: text}
+		for _, name := range names {
+			base.params[name] = clearingFill(asMap(properties[name]), text)
+		}
+		return base
+	}
+	bases := []probedBase{fill(0)}
+	if second := fill(1); !maps.EqualFunc(bases[0].params, second.params, func(_, _ any) bool { return true }) {
+		bases = append(bases, second)
+	}
+	return bases
+}
+
+// placeParam returns the params of base with value at path, or with nothing
+// there when it is not given. A member's object, or the one entry of its
+// list, is the base's own when it gives one and otherwise holds its required
+// members.
+func placeParam(schema map[string]any, base probedBase, path []string, value any, given bool) map[string]any {
+	params := maps.Clone(base.params)
+	name := path[0]
+	if len(path) == 1 {
+		delete(params, name)
+		if given {
+			params[name] = value
+		}
+		return params
+	}
+	property := asMap(asMap(schema["properties"])[name])
+	entry := entrySchema(property)
+	held := params[name]
+	if entries, isList := held.([]any); isList && len(entries) > 0 {
+		held = entries[0]
+	}
+	members, _ := held.(map[string]any)
+	if members == nil {
+		members = asMap(clearingFill(entry, base.text))
+	}
+	members = placeParam(entry, probedBase{params: members, text: base.text}, path[1:], value, given)
+	params[name] = members
+	if schemaTypeName(property) == "array" {
+		params[name] = []any{members}
+	}
+	return params
+}
+
+// givenAt returns the value the params give at path, read in the first entry
+// of a list, and whether they give one.
+func givenAt(params map[string]any, path []string) (any, bool) {
+	value, given := params[path[0]]
+	if len(path) == 1 || !given {
+		return value, given
+	}
+	if entries, isList := value.([]any); isList && len(entries) > 0 {
+		value = entries[0]
+	}
+	return givenAt(asMap(value), path[1:])
+}
+
+// nearbyBases are the bases one step away from those an action's other inputs
+// are driven on, for an input the handler refuses there: without one of the
+// optional inputs the base gives, which the two may exclude, or with one more,
+// which it may need. A member's step can also be in any of the objects that
+// hold it.
+func nearbyBases(schema map[string]any, bases []probedBase, path []string) []probedBase {
+	nearby := slices.Clone(bases)
+	for _, base := range bases {
+		held := schema
+		for depth := range path {
+			properties, required := asMap(held["properties"]), schemaNames(held["required"])
+			for _, name := range slices.Sorted(maps.Keys(properties)) {
+				if name == path[depth] || slices.Contains(required, name) {
+					continue
+				}
+				beside := append(slices.Clone(path[:depth]), name)
+				_, given := givenAt(base.params, beside)
+				params := placeParam(schema, base, beside, presenceValues(asMap(properties[name]), base.text)[0], !given)
+				nearby = append(nearby, probedBase{params: params, text: base.text})
+			}
+			held = entrySchema(asMap(properties[path[depth]]))
+		}
+	}
+	return nearby
+}
+
+// liveParams are the routes of the live record by verb, each with the params
+// it declares.
+type liveParams map[string][]liveRoute
+
+// liveRoute is one spelling of one route of the live record.
+type liveRoute struct {
+	segments []string
+	params   map[string]liveParam
+}
+
+// liveParam is what the live record says of a param's values.
+type liveParam struct {
+	Default    string   `json:"default"`
+	Values     []string `json:"values"`
+	ValuesRule string   `json:"values_rule"`
+}
+
+// optionalSegments is an optional group of a Grape path, as in :id/(-/)epics.
+var optionalSegments = regexp.MustCompile(`\(([^()]*)\)`)
+
+// readLiveParams reads the routes of the live record. The record's own reader
+// is cmd/internal/apilive, which this package cannot import.
+func readLiveParams(t *testing.T) liveParams {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "development", "gitlab-api-live.json"))
+	if err != nil {
+		t.Fatalf("read the live record: %v", err)
+	}
+	var record struct {
+		Routes []struct {
+			Method string               `json:"method"`
+			Path   string               `json:"path"`
+			Params map[string]liveParam `json:"params"`
+		} `json:"routes"`
+	}
+	if err = json.Unmarshal(raw, &record); err != nil {
+		t.Fatalf("decode the live record: %v", err)
+	}
+	live := liveParams{}
+	for _, route := range record.Routes {
+		path, mounted := strings.CutPrefix(route.Path, "/api/:version/")
+		if !mounted {
+			continue
+		}
+		for _, spelling := range slices.Compact([]string{
+			optionalSegments.ReplaceAllString(path, "$1"), optionalSegments.ReplaceAllString(path, ""),
+		}) {
+			live[route.Method] = append(live[route.Method], liveRoute{segments: strings.Split(spelling, "/"), params: route.Params})
+		}
+	}
+	if len(live) == 0 {
+		t.Fatal("the live record lists no route")
+	}
+	return live
+}
+
+// defaultBesides returns the default the live record declares for a param
+// sent, when it is not the zero and GitLab does not refuse the zero by the
+// values it declares.
+func (l liveParams) defaultBesides(param sentParam, zero paramZero) (string, bool) {
+	declared := l.route(param.method, param.path)[param.name]
+	fallback := strings.Trim(declared.Default, `"`)
+	if declared.Default == "" || zero.is(fallback) || declared.refuses(zero) {
+		return "", false
+	}
+	return declared.Default, true
+}
+
+// route returns the params of the route a request's path is: the one with the
+// most literal segments among those it meets.
+func (l liveParams) route(method, path string) map[string]liveParam {
+	requested := strings.Split(strings.TrimPrefix(path, "/api/v4/"), "/")
+	var params map[string]liveParam
+	best := -1
+	for _, route := range l[method] {
+		if literals := route.literals(requested); literals > best {
+			best, params = literals, route.params
+		}
+	}
+	return params
+}
+
+// literals counts the literal segments a route shares with a requested path,
+// or answers -1 when the path is not the route's.
+func (r liveRoute) literals(requested []string) int {
+	splat := strings.HasPrefix(r.segments[len(r.segments)-1], "*")
+	if len(r.segments) != len(requested) && (!splat || len(requested) < len(r.segments)) {
+		return -1
+	}
+	count := 0
+	for index, segment := range r.segments {
+		switch {
+		case strings.HasPrefix(segment, ":"), strings.HasPrefix(segment, "*"):
+		case segment == requested[index]:
+			count++
+		default:
+			return -1
+		}
+	}
+	return count
+}
+
+// refuses reports whether the values GitLab declares for the param leave the
+// zero out: a list that does not name it, or a range that starts above it.
+func (p liveParam) refuses(zero paramZero) bool {
+	if _, isList := zero.value.([]any); isList {
+		return false
+	}
+	if len(p.Values) > 0 {
+		return !slices.ContainsFunc(p.Values, zero.is)
+	}
+	low, _, isRange := strings.Cut(p.ValuesRule, "..")
+	start, err := strconv.ParseFloat(low, 64)
+	return isRange && err == nil && start > 0 && slices.Contains(zero.texts, "0")
 }
 
 // camelCase spells a snake-case member name the way a GraphQL input does.

@@ -218,6 +218,17 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"commitdiscussions.Create"},
+		Predicates: slices.Concat(
+			fieldKinds("CreateCommitDiscussionOptions", "*NotePosition", "Position"),
+			fieldKinds("NotePosition", "*LineRange", "LineRange"),
+			writesAlwaysJSON("LineRange", "StartRange", "EndRange"),
+			writesAlwaysJSON("LinePosition", "LineCode", "Type", "OldLine", "NewLine"),
+		),
+		Reason: "the position of a commit discussion carries a LineRange, which tags neither its endpoints nor their members omitempty, so an endpoint left out goes as null and a line left out as 0; repository.commit_discussion_create writes the position with the LineRangeOptions of a merge request discussion in its place, which leaves both out",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"members.Edit"},
 		Predicates: []Predicate{
 			NotNullable{Type: "EditProjectMemberOptions", Field: "MemberRoleID"},

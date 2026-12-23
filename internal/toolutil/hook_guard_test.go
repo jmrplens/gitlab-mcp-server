@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -32,6 +33,34 @@ func heldHook() *HookState {
 // statusError is the error client-go returns for a response of that status.
 func statusError(status int) error {
 	return &gl.ErrorResponse{Response: &http.Response{StatusCode: status}, Message: http.StatusText(status)}
+}
+
+// TestRequireHookPair_NamesTheEntryAndTheMissingMember verifies that an entry
+// of a webhook's two lists needs both halves, and that the refusal names the
+// one that is missing by its place, since a call can carry several entries.
+func TestRequireHookPair_NamesTheEntryAndTheMissingMember(t *testing.T) {
+	tests := []struct {
+		name, key, value, want string
+	}{
+		{"both", "X-A", "v", ""},
+		{"no key", "", "v", "addHook: custom_headers[2].key is required"},
+		{"no value", "X-A", "", "addHook: custom_headers[2].value is required"},
+		{"neither", "", "", "addHook: custom_headers[2].key is required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := RequireHookPair("addHook", HookFieldCustomHeaders, 2, tt.key, tt.value)
+			if tt.want == "" {
+				if err != nil {
+					t.Errorf("a whole entry answered %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one starting with %q", err, tt.want)
+			}
+		})
+	}
 }
 
 // TestHookEdit_Changes_ByWhatTheHookHolds walks what an edit can send against

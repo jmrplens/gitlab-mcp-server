@@ -1961,7 +1961,7 @@ func TestUpdate_APIError404(t *testing.T) {
 // It carried the doc comment of a TestUpdate_EmptyAssigneesRemovesAll that is
 // nowhere in this file, promising that the empty array is forwarded to GitLab.
 // Nothing here reads a request body, so that claim was made by no test at all;
-// TestUpdate_EmptyAssignees_ReachesGitLabAsAnEmptyArray makes it now.
+// TestUpdate_AnEmptyList_ReachesGitLabAsAnEmptyArray makes it now.
 func clearGuardHandler(t *testing.T, assignees string, reads *int) http.HandlerFunc {
 	t.Helper()
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -3679,29 +3679,40 @@ func TestUpdate_WeightNullThroughTheMetaDecoder_ReachesTheWire(t *testing.T) {
 	}
 }
 
-// TestUpdate_EmptyAssignees_ReachesGitLabAsAnEmptyArray asserts the property
-// the clearing guard exists to protect: a confirmed clear sends assigneeIds as
-// [], which is how GitLab is told to remove every assignee.
+// TestUpdate_AnEmptyList_ReachesGitLabAsAnEmptyArray asserts the property the
+// clearing guard exists to protect: a confirmed clear of the assignees or of
+// the CRM contacts sends the list as [], which is how GitLab is told to remove
+// every one.
 //
-// An update that dropped the empty array would leave the assignees in place
-// and answer with the work item as if it had removed them, and the guard would
-// have asked the user to approve a deletion that never happened.
-func TestUpdate_EmptyAssignees_ReachesGitLabAsAnEmptyArray(t *testing.T) {
-	var got graphQLRequest
-	client := testutil.NewTestClient(t, recordWorkItemUpdate(t, &got))
-	ctx := toolutil.ContextWithRequest(t.Context(), &mcp.CallToolRequest{
-		Params: &mcp.CallToolParamsRaw{
-			Name:      "gitlab_update_work_item",
-			Arguments: json.RawMessage(`{"full_path":"my-group/my-project","work_item_iid":42,"assignee_ids":[],"confirm":true}`),
-		},
-	})
+// An update that dropped the empty array would leave them in place and answer
+// with the work item as if it had removed them, and the guard would have asked
+// the user to approve a deletion that never happened.
+func TestUpdate_AnEmptyList_ReachesGitLabAsAnEmptyArray(t *testing.T) {
+	for _, tc := range []struct {
+		name, widget, field string
+		input               UpdateInput
+	}{
+		{"assignee_ids", "assigneesWidget", "assigneeIds", UpdateInput{AssigneeIDs: []int64{}}},
+		{"crm_contact_ids", "crmContactsWidget", "contactIds", UpdateInput{CRMContactIDs: []int64{}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got graphQLRequest
+			client := testutil.NewTestClient(t, recordWorkItemUpdate(t, &got))
+			ctx := toolutil.ContextWithRequest(t.Context(), &mcp.CallToolRequest{
+				Params: &mcp.CallToolParamsRaw{
+					Name:      "gitlab_update_work_item",
+					Arguments: json.RawMessage(`{"full_path":"my-group/my-project","work_item_iid":42,"` + tc.name + `":[],"confirm":true}`),
+				},
+			})
 
-	if _, err := Update(ctx, client, UpdateInput{FullPath: testFullPath, IID: 42, AssigneeIDs: []int64{}}); err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	sent := widgetField(t, mutationInput(t, got), "assigneesWidget", "assigneeIds")
-	if !reflect.DeepEqual(sent, []any{}) {
-		t.Errorf("assigneeIds = %#v, want an empty array", sent)
+			tc.input.FullPath, tc.input.IID = testFullPath, 42
+			if _, err := Update(ctx, client, tc.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if sent := widgetField(t, mutationInput(t, got), tc.widget, tc.field); !reflect.DeepEqual(sent, []any{}) {
+				t.Errorf("%s = %#v, want an empty array", tc.field, sent)
+			}
+		})
 	}
 }
 

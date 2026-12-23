@@ -619,33 +619,41 @@ func TestCreate_AnInlineComment_SendsTheAnchorGitLabHangsItOn(t *testing.T) {
 	}
 }
 
-// TestCreate_AHalfOpenLineRange_KeepsTheEndpointTheCallerGave asserts that a
-// multi-line range with one endpoint reaches GitLab carrying that endpoint.
-// The guard collapsing a range to nil holds only when *both* endpoints are
-// absent, and reading it as "either" would drop a half-open range silently:
-// the comment would still be posted, on the single line the position names,
-// with the range the caller asked for gone.
-func TestCreate_AHalfOpenLineRange_KeepsTheEndpointTheCallerGave(t *testing.T) {
+// TestCreate_ALineRange_SendsOnlyWhatTheCallerGave asserts that a multi-line
+// range reaches GitLab with the endpoints and the members of each that the
+// caller gave, compared as the JSON sent. A 0 is a line to GitLab, so an added
+// line sent beside an old_line of 0 names no line of the diff, and an endpoint
+// sent as null is refused. A range with one endpoint keeps it: only one with
+// neither is no range, and reading that as "either" would post the comment on
+// the single line the position names with the range the caller asked for gone.
+func TestCreate_ALineRange_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	cases := []struct {
 		name  string
 		input *LineRangeInput
-		want  *gl.LineRange
+		want  string
 	}{
 		{
 			name:  "start alone",
 			input: &LineRangeInput{Start: &LinePositionInput{LineCode: "code-start", Type: "new", OldLine: 1, NewLine: 2}},
-			want:  &gl.LineRange{StartRange: &gl.LinePosition{LineCode: "code-start", Type: "new", OldLine: 1, NewLine: 2}},
+			want:  `{"start":{"line_code":"code-start","new_line":2,"old_line":1,"type":"new"}}`,
 		},
 		{
 			name:  "end alone",
 			input: &LineRangeInput{End: &LinePositionInput{LineCode: "code-end", Type: "old", OldLine: 3, NewLine: 4}},
-			want:  &gl.LineRange{EndRange: &gl.LinePosition{LineCode: "code-end", Type: "old", OldLine: 3, NewLine: 4}},
+			want:  `{"end":{"line_code":"code-end","new_line":4,"old_line":3,"type":"old"}}`,
 		},
 		{
-			name:  "neither endpoint",
-			input: &LineRangeInput{},
-			want:  nil,
+			name:  "an added line to a removed one",
+			input: &LineRangeInput{Start: &LinePositionInput{Type: "new", NewLine: 2}, End: &LinePositionInput{Type: "old", OldLine: 3}},
+			want:  `{"end":{"old_line":3,"type":"old"},"start":{"new_line":2,"type":"new"}}`,
 		},
+		{
+			name:  "line codes alone",
+			input: &LineRangeInput{Start: &LinePositionInput{LineCode: "code-start"}, End: &LinePositionInput{LineCode: "code-end"}},
+			want:  `{"end":{"line_code":"code-end"},"start":{"line_code":"code-start"}}`,
+		},
+		{name: "neither endpoint", input: &LineRangeInput{}},
+		{name: "no range"},
 	}
 
 	for _, tc := range cases {
@@ -667,12 +675,24 @@ func TestCreate_AHalfOpenLineRange_KeepsTheEndpointTheCallerGave(t *testing.T) {
 				t.Fatalf(fmtUnexpErr, err)
 			}
 
-			sent := decodeCreateSent(t, captured.Body).Position
-			if sent == nil {
-				t.Fatalf("no position sent, request body was %s", captured.Body)
+			var sent struct {
+				Body     string                     `json:"body"`
+				Position map[string]json.RawMessage `json:"position"`
 			}
-			if !reflect.DeepEqual(sent.LineRange, tc.want) {
-				t.Errorf("line_range sent = %s, want %s", jsonString(t, sent.LineRange), jsonString(t, tc.want))
+			if err = json.Unmarshal(captured.Body, &sent); err != nil {
+				t.Fatalf("decode request body %q: %v", captured.Body, err)
+			}
+			if sent.Body != "ranged comment" || string(sent.Position["new_path"]) != `"after.go"` || string(sent.Position["new_line"]) != "12" {
+				t.Errorf("request body = %s, want the comment and its anchor beside the range", captured.Body)
+			}
+			var lines any
+			if raw, has := sent.Position["line_range"]; has {
+				if err = json.Unmarshal(raw, &lines); err != nil {
+					t.Fatalf("decode line_range %q: %v", raw, err)
+				}
+			}
+			if got := jsonString(t, lines); tc.want == "" && lines != nil || tc.want != "" && got != tc.want {
+				t.Errorf("line_range sent = %s, want %s", got, tc.want)
 			}
 		})
 	}

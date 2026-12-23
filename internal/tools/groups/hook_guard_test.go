@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -240,6 +241,53 @@ func TestGroupHookGuard_AHookThatCannotBeRead_IsAskedAbout(t *testing.T) {
 				t.Errorf("GitLab was sent %d read(s) and %d write(s), want 1 and %d", reads, writes, wantWrites)
 			}
 		})
+	}
+}
+
+// TestHooks_PairWithoutItsKeyOrValue_IsRefusedBeforeAnyRequest calls the add
+// and the edit with a URL variable or a custom header that lacks one half,
+// decoded as the dynamic surface decodes it, where nothing but the handler
+// holds an entry to the members its schema requires. The refusal names the
+// entry and the member, and neither the write nor the read the edit makes
+// before it asks is sent.
+func TestHooks_PairWithoutItsKeyOrValue_IsRefusedBeforeAnyRequest(t *testing.T) {
+	whole := map[string]any{"key": "X-A", "value": "v"}
+	refusals := []struct {
+		name   string
+		params map[string]any
+		want   string
+	}{
+		{"header without a value", map[string]any{"custom_headers": []any{whole, map[string]any{"key": "X-B"}}}, "custom_headers[1].value is required"},
+		{"header without a key", map[string]any{"custom_headers": []any{map[string]any{"value": "v"}}}, "custom_headers[0].key is required"},
+		{"variable without a value", map[string]any{"url_variables": []any{map[string]any{"key": "tenant"}}}, "url_variables[0].value is required"},
+		{"variable without a key", map[string]any{"url_variables": []any{map[string]any{"value": "v"}}}, "url_variables[0].key is required"},
+	}
+	specs := map[string]toolutil.ActionFunc{}
+	var requests atomic.Int64
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		testutil.RespondJSON(w, http.StatusOK, storedGroupHook)
+	}))
+	for _, spec := range ActionSpecs(client) {
+		specs[spec.Name] = spec.Route.Handler
+	}
+	for _, action := range []string{"hook_add", "hook_edit"} {
+		for _, tc := range refusals {
+			t.Run(action+"/"+tc.name, func(t *testing.T) {
+				requests.Store(0)
+				params := map[string]any{"group_id": "10", "url": "https://new.example/hook"}
+				if action == "hook_edit" {
+					params["hook_id"] = 7
+				}
+				maps.Copy(params, tc.params)
+				if _, err := specs[action](t.Context(), params); err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Errorf("error = %v, want one naming %q", err, tc.want)
+				}
+				if got := requests.Load(); got != 0 {
+					t.Errorf("GitLab was sent %d request(s), want none", got)
+				}
+			})
+		}
 	}
 }
 
