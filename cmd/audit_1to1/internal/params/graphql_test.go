@@ -352,10 +352,11 @@ func TestCoverDeclarations_EveryRow_IsWrittenForOneParamOfOneRoute(t *testing.T)
 
 // TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL pins what
 // the check was written for on the repository's own tree: the comment of the
-// three vulnerability state changes, the internal of a new epic note and the
-// filters of the work item list, the gaps nothing reported, are offered, so
-// neither a finding nor a declaration names them, and the gaps still open are
-// declared as such, by the argument that carries each.
+// three vulnerability state changes, the internal of a new epic note, the
+// filters of the work item list, the sort of an epic's notes and threads and
+// the state of its children, the gaps nothing reported, are offered, so
+// neither a finding nor a declaration names them. What an epic's notes and
+// threads are narrowed by is offered as filter, which its declaration names.
 func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.T) {
 	report := repositoryReport(t)
 	declared := map[string]CoverFinding{}
@@ -366,6 +367,7 @@ func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.
 		"POST /vulnerabilities/:id/confirm comment", "POST /vulnerabilities/:id/resolve comment", "POST /vulnerabilities/:id/revert comment",
 		"POST /groups/:id/epics/:noteable_id/notes internal",
 		"GET /projects/:id/-/work_items custom_field[custom_field_id]", "GET /groups/:id/-/work_items not[label_name]",
+		routeEpicNotes + " sort", routeWorkItemNotes + " sort", routeWorkItemThreads + " sort", routeWorkItemChildren + " state",
 	} {
 		t.Run(offered, func(t *testing.T) {
 			if finding, held := declared[offered]; held {
@@ -373,13 +375,11 @@ func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.
 			}
 		})
 	}
-	for param, argument := range map[string]string{
-		routeEpicNotes + " activity_filter": "WorkItemWidgetNotes.discussions(filter)",
-		routeWorkItemChildren + " state":    "WorkItemWidgetHierarchy.children(state)",
-	} {
+	for _, route := range []string{routeEpicNotes, routeWorkItemNotes, routeWorkItemThreads} {
+		param := route + " activity_filter"
 		t.Run(param, func(t *testing.T) {
-			if finding := declared[param]; finding.Category != coverNotOfferedYet || finding.Names != argument {
-				t.Errorf("%s = %+v, want it declared %s by %s", param, finding, coverNotOfferedYet, argument)
+			if finding := declared[param]; finding.Category != coverOfferedAs || finding.Names != "filter" {
+				t.Errorf("%s = %+v, want it declared %s filter", param, finding, coverOfferedAs)
 			}
 		})
 	}

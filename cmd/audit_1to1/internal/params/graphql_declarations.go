@@ -120,8 +120,7 @@ func coverEpics(rows *coverRows) {
 func coverNotes(rows *coverRows) {
 	const (
 		reasonCreatedAt = "the route records a time an administrator or an owner gives the note, and createNote takes none"
-		reasonFilter    = "the list answers comments and system notes alike, and the argument leaves either out"
-		reasonSort      = "the threads are answered oldest first, and the argument reverses them"
+		reasonFilter    = "the notes widget takes the three values as filter, in capitals (ONLY_COMMENTS)"
 		reasonOrderBy   = "the route orders the notes by created_at or updated_at, and the notes widget by creation alone"
 		reasonResolved  = "group.epic_discussion_resolve resolves and reopens the thread the note is in"
 	)
@@ -134,8 +133,7 @@ func coverNotes(rows *coverRows) {
 		rows.add(coverRESTOnly, route, "CreateNoteInput.createdAt", reasonCreatedAt, "created_at")
 	}
 	for _, route := range []string{routeEpicNotes, routeWorkItemNotes, routeWorkItemThreads} {
-		rows.add(coverNotOfferedYet, route, "WorkItemWidgetNotes.discussions(filter)", reasonFilter, "activity_filter")
-		rows.add(coverNotOfferedYet, route, "WorkItemWidgetNotes.discussions(sort)", reasonSort, "sort")
+		rows.add(coverOfferedAs, route, "filter", reasonFilter, "activity_filter")
 	}
 	for _, route := range []string{routeEpicNotes, routeWorkItemNotes} {
 		rows.add(coverRESTOnly, route, "WorkItemWidgetNotes.discussions(orderBy)", reasonOrderBy, "order_by")
@@ -165,8 +163,6 @@ func coverWorkItemReads(rows *coverRows) {
 	rows.add(coverOfferedAs, routeWorkItemList, "returned_fields", "returned_fields chooses the fields of each work item", "features", "fields")
 	rows.add(coverNotApplied, routeWorkItemGet, "", reasonRESTShape, "features", "fields")
 	rows.add(coverNotApplied, routeWorkItemChildren, "", reasonRESTShape, "features", "fields")
-	rows.add(coverNotOfferedYet, routeWorkItemChildren, "WorkItemWidgetHierarchy.children(state)",
-		"group.epic_issue_list answers open and closed children alike, and the argument keeps one state", "state")
 	rows.add(coverOfferedAs, routeWorkItemList, "sort", "a WorkItemSort value names the field and the direction in one (TITLE_ASC)", "order_by")
 	const reasonTypes = "takes the types GitLab defines by their IssueType value. A type a namespace defines has none, and is named by its ID"
 	rows.add(coverOfferedAs, routeWorkItemList, "types", "types "+reasonTypes+", with work_item_type_ids", "work_item_type_names")
