@@ -19,7 +19,7 @@ type ListInput struct {
 	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	State            string               `json:"state,omitempty" jsonschema:"Filter by state: opened, upcoming, current, closed, all"`
 	Search           string               `json:"search,omitempty" jsonschema:"Search by title"`
-	IncludeAncestors bool                 `json:"include_ancestors,omitempty" jsonschema:"Include ancestor iterations"`
+	IncludeAncestors *bool                `json:"include_ancestors,omitempty" jsonschema:"Include the iterations of the ancestors of the project's group (default true). Pass false for that group's own iterations only"`
 	toolutil.PaginationInput
 }
 

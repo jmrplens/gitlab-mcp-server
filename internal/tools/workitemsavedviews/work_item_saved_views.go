@@ -156,7 +156,7 @@ type UpdateInput struct {
 	IsPrivate       *bool          `json:"is_private,omitempty"       jsonschema:"Whether the view is private to the user who created it"`
 	Filters         *Filters       `json:"filters,omitempty"          jsonschema:"Replacement filters. Omit to leave the existing filters unchanged"`
 	Sort            string         `json:"sort,omitempty"             jsonschema:"New sort order, a WorkItemSort enum value such as CREATED_DESC or TITLE_ASC"`
-	DisplaySettings map[string]any `json:"display_settings,omitempty" jsonschema:"Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Omit to leave the existing settings unchanged"`
+	DisplaySettings map[string]any `json:"display_settings,omitempty" jsonschema:"Replacement display settings, with the camelCase keys GitLab accepts: viewMode (list, board, or table), hiddenMetadataKeys, collapsedGroups, visibleGroups, groupOrder. Pass an empty object to reset them. Omit to leave the existing settings unchanged"`
 }
 
 // DeleteInput identifies the saved view to delete.
@@ -345,7 +345,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		Filters:     filters,
 		Sort:        optionalString(strings.TrimSpace(input.Sort)),
 	}
-	if len(input.DisplaySettings) > 0 {
+	if input.DisplaySettings != nil {
 		encoded, encodeErr := encodeDisplaySettings(input.DisplaySettings)
 		if encodeErr != nil {
 			return MutateOutput{}, encodeErr

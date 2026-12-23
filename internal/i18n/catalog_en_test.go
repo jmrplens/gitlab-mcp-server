@@ -358,6 +358,10 @@ func guardedCallQuestionRows() []frozenEnglish {
 			want: "replaces its signing_token, which cannot be read back",
 		},
 		{
+			key: ConfirmHookTokenRemoved, dotted: "confirm.hook.token_removed",
+			want: "removes its token, which cannot be read back, so its deliveries stop carrying one",
+		},
+		{
 			key: ConfirmHookValue, dotted: "confirm.hook.value",
 			args: []Arg{S("field", field), S("key", "tenant")},
 			want: "replaces the " + field + " entry tenant, whose current value cannot be read back",
@@ -402,6 +406,10 @@ func guardedCallQuestionRows() []frozenEnglish {
 		{
 			key: ConfirmStatusCheckSecret, dotted: "confirm.status_check.secret",
 			want: "replaces its shared secret, which cannot be read back",
+		},
+		{
+			key: ConfirmStatusCheckSecretRemoved, dotted: "confirm.status_check.secret_removed",
+			want: "removes its shared secret, which cannot be read back, so its requests stop being signed",
 		},
 		{
 			key: ConfirmQuickActions, dotted: "confirm.quick_action.run",

@@ -69,17 +69,20 @@ func ProjectOutput(it *gl.ProjectIteration) Output {
 	})
 }
 
-// NewGroupListOptions builds GitLab options for listing group iterations.
-func NewGroupListOptions(page, perPage int, state, search string, includeAncestors bool) *gl.ListGroupIterationsOptions {
-	opts := &gl.ListGroupIterationsOptions{ListOptions: listOptions(page, perPage)}
-	applyGroupListFilters(opts, state, search, includeAncestors)
+// NewGroupListOptions builds GitLab options for listing group iterations. The
+// ancestor filter is a pointer because GitLab defaults it to true: nil leaves
+// it to GitLab, and false is what a caller sends to turn it off.
+func NewGroupListOptions(page, perPage int, state, search string, includeAncestors *bool) *gl.ListGroupIterationsOptions {
+	opts := &gl.ListGroupIterationsOptions{ListOptions: listOptions(page, perPage), IncludeAncestors: includeAncestors}
+	applyGroupListFilters(opts, state, search)
 	return opts
 }
 
-// NewProjectListOptions builds GitLab options for listing project iterations.
-func NewProjectListOptions(page, perPage int, state, search string, includeAncestors bool) *gl.ListProjectIterationsOptions {
-	opts := &gl.ListProjectIterationsOptions{ListOptions: listOptions(page, perPage)}
-	applyProjectListFilters(opts, state, search, includeAncestors)
+// NewProjectListOptions builds GitLab options for listing project iterations,
+// with the ancestor filter of [NewGroupListOptions].
+func NewProjectListOptions(page, perPage int, state, search string, includeAncestors *bool) *gl.ListProjectIterationsOptions {
+	opts := &gl.ListProjectIterationsOptions{ListOptions: listOptions(page, perPage), IncludeAncestors: includeAncestors}
+	applyProjectListFilters(opts, state, search)
 	return opts
 }
 
@@ -127,26 +130,20 @@ func listOptions(page, perPage int) gl.ListOptions {
 	return gl.ListOptions{Page: int64(page), PerPage: int64(perPage)}
 }
 
-func applyGroupListFilters(opts *gl.ListGroupIterationsOptions, state, search string, includeAncestors bool) {
+func applyGroupListFilters(opts *gl.ListGroupIterationsOptions, state, search string) {
 	if state != "" {
 		opts.State = &state
 	}
 	if search != "" {
 		opts.Search = &search
-	}
-	if includeAncestors {
-		opts.IncludeAncestors = new(true)
 	}
 }
 
-func applyProjectListFilters(opts *gl.ListProjectIterationsOptions, state, search string, includeAncestors bool) {
+func applyProjectListFilters(opts *gl.ListProjectIterationsOptions, state, search string) {
 	if state != "" {
 		opts.State = &state
 	}
 	if search != "" {
 		opts.Search = &search
-	}
-	if includeAncestors {
-		opts.IncludeAncestors = new(true)
 	}
 }

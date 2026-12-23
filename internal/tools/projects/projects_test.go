@@ -3956,7 +3956,7 @@ func TestFork_WithAllOptions(t *testing.T) {
 		Path:                          testMyFork,
 		NamespaceID:                   10,
 		NamespacePath:                 "user",
-		Description:                   "fork desc",
+		Description:                   new("fork desc"),
 		Visibility:                    testPrivate,
 		Branches:                      "main",
 		MergeRequestDefaultTargetSelf: new(true),
@@ -4025,7 +4025,7 @@ func TestAddHook_WithAllEvents(t *testing.T) {
 		URL:                       testHookURL,
 		Name:                      new("full-hook"),
 		Description:               new("all events"),
-		Token:                     "secret",
+		Token:                     new("secret"),
 		SigningToken:              "signing-secret",
 		PushEvents:                new(true),
 		PushEventsBranchFilter:    new("main"),
@@ -4097,7 +4097,7 @@ func TestEditHook_WithAllEvents(t *testing.T) {
 		URL:                       "https://example.com/hook-updated",
 		Name:                      new("updated-hook"),
 		Description:               new("updated"),
-		Token:                     "new-secret",
+		Token:                     new("new-secret"),
 		SigningToken:              "new-signing-secret",
 		PushEvents:                new(true),
 		PushEventsBranchFilter:    new(testBranchDevelop),
@@ -4901,7 +4901,7 @@ func TestProjectFork_AllOptionalFields(t *testing.T) {
 		Path:                          "forked-path",
 		NamespaceID:                   10,
 		NamespacePath:                 "user",
-		Description:                   "forked desc",
+		Description:                   new("forked desc"),
 		Visibility:                    testPrivate,
 		Branches:                      "main",
 		MergeRequestDefaultTargetSelf: &mrTarget,
@@ -5023,7 +5023,7 @@ func TestProjectAddHook_AllOptionalEvents(t *testing.T) {
 		URL:                       testHookURL,
 		Name:                      new(testHookName),
 		Description:               new("A test webhook"),
-		Token:                     "secret",
+		Token:                     new("secret"),
 		PushEvents:                &pushEvents,
 		PushEventsBranchFilter:    new("main"),
 		IssuesEvents:              &issuesEvents,
@@ -5088,7 +5088,7 @@ func TestProjectEditHook_AllOptionalEvents(t *testing.T) {
 		URL:                       "https://example.com/updated",
 		Name:                      new("updated-hook"),
 		Description:               new("Updated hook"),
-		Token:                     "new-secret",
+		Token:                     new("new-secret"),
 		PushEvents:                &pushEvents,
 		PushEventsBranchFilter:    new(testBranchDevelop),
 		IssuesEvents:              &issuesEvents,
@@ -8268,7 +8268,7 @@ func TestFork_AllOptionalFields(t *testing.T) {
 		NamespaceID:                   5,
 		NamespacePath:                 "user",
 		Namespace:                     "user",
-		Description:                   "forked",
+		Description:                   new("forked"),
 		Visibility:                    "private",
 		Branches:                      "main",
 		MergeRequestDefaultTargetSelf: &bTrue,
@@ -8310,7 +8310,7 @@ func TestAddHook_AllOptionalFields(t *testing.T) {
 		URL:                       "https://hook.example.com",
 		Name:                      new("my-hook"),
 		Description:               new("desc"),
-		Token:                     "secret",
+		Token:                     new("secret"),
 		PushEvents:                &bTrue,
 		PushEventsBranchFilter:    new("main"),
 		IssuesEvents:              &bTrue,
@@ -8355,7 +8355,7 @@ func TestEditHook_AllOptionalFields(t *testing.T) {
 		URL:                       "https://updated.example.com",
 		Name:                      new("updated"),
 		Description:               new("new desc"),
-		Token:                     "newsecret",
+		Token:                     new("newsecret"),
 		PushEvents:                &bTrue,
 		PushEventsBranchFilter:    new("develop"),
 		IssuesEvents:              &bFalse,
@@ -10326,7 +10326,7 @@ func TestProjectFork_SendsExactlyWhatTheCallerSet(t *testing.T) {
 			name: "every setting",
 			input: ForkInput{
 				ProjectID: "42", Name: "forked", Path: "forked-path", NamespaceID: 9, NamespacePath: "group/sub",
-				Namespace: "legacy-group", Description: "a fork", Visibility: testPrivate, Branches: "main",
+				Namespace: "legacy-group", Description: new("a fork"), Visibility: testPrivate, Branches: "main",
 				MergeRequestDefaultTargetSelf: new(true),
 			},
 			want: `{"name":"forked","path":"forked-path","namespace_id":9,"namespace_path":"group/sub","namespace":"legacy-group",` +
@@ -10340,6 +10340,29 @@ func TestProjectFork_SendsExactlyWhatTheCallerSet(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestProjectFork_Description_TellsEmptyFromLeftOut holds a fork's description
+// to the three things a caller can say. GitLab copies the upstream project's
+// when none is given, and an empty one leaves the fork with none, which a
+// handler that dropped it turned into the upstream text.
+func TestProjectFork_Description_TellsEmptyFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"description": ""}},
+		{Name: "empty", Params: map[string]any{"description": ""}, Want: map[string]string{"description": `""`}},
+		{Name: "given", Params: map[string]any{"description": "a fork"}, Want: map[string]string{"description": `"a fork"`}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ForkInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"id":99}`)
+		if _, err = Fork(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestProjectHandlers_RefusedPayload_GetsTheDedicatedHint verifies, for the

@@ -143,6 +143,29 @@ func TestList_ValidationError_MissingProjectID(t *testing.T) {
 	}
 }
 
+// TestList_IncludeAncestors_TellsFalseFromLeftOut holds the ancestor filter to
+// the three things a caller can say: GitLab lists the ancestor groups'
+// iterations unless it is told false, so a false the handler dropped listed
+// them all the same.
+func TestList_IncludeAncestors_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "5"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"include_ancestors": ""}},
+		{Name: "without the ancestors", Params: map[string]any{"include_ancestors": false}, Want: map[string]string{"include_ancestors": "false"}},
+		{Name: "with the ancestors", Params: map[string]any{"include_ancestors": true}, Want: map[string]string{"include_ancestors": "true"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf("List() error: %v", err)
+		}
+		return recorder.Param
+	})
+}
+
 // TestList_QueryParams verifies List passes state, search, and include_ancestors
 // parameters correctly to the GitLab API query string.
 func TestList_QueryParams(t *testing.T) {
@@ -159,7 +182,7 @@ func TestList_QueryParams(t *testing.T) {
 		ProjectID:        "5",
 		State:            "opened",
 		Search:           "sprint",
-		IncludeAncestors: true,
+		IncludeAncestors: new(true),
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

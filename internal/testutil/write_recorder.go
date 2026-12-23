@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -60,6 +61,24 @@ func (r *WriteRecorder) Member(name string) (string, bool) {
 	defer r.mu.Unlock()
 	value, ok := r.members[name]
 	return string(value), ok
+}
+
+// Variable is [WriteRecorder.Member] for a GraphQL request: it returns the
+// named variable, or a member of one by its dotted path, such as
+// "input.displaySettings". client-go sends an optional variable it was not
+// given as null, which GitLab reads as left out, so a null is not carried.
+func (r *WriteRecorder) Variable(path string) (string, bool) {
+	value, ok := r.Member("variables")
+	for name := range strings.SplitSeq(path, ".") {
+		var members map[string]json.RawMessage
+		_ = json.Unmarshal([]byte(value), &members)
+		member, found := members[name]
+		value, ok = string(member), found && string(member) != "null"
+	}
+	if !ok {
+		return "", false
+	}
+	return value, true
 }
 
 // memberReporter is the part of a test [WriteRecorder.AssertMembers] reports

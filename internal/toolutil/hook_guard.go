@@ -41,9 +41,19 @@ type HookState struct {
 type HookEdit struct {
 	URL              string
 	Token            bool
+	TokenRemoved     bool
 	SigningToken     bool
 	URLVariableKeys  []string
 	CustomHeaderKeys []string
+}
+
+// WithToken returns the edit naming the token a call sent: left out it is not
+// named, an empty one removes the hook's and any other replaces it. The value
+// itself is not kept, so no question can show it.
+func (e HookEdit) WithToken(token *string) HookEdit {
+	e.Token = token != nil && *token != ""
+	e.TokenRemoved = token != nil && *token == ""
+	return e
 }
 
 // needsRead reports whether the edit sends something only the hook GitLab
@@ -93,6 +103,9 @@ func (e HookEdit) Changes(current *HookState, readErr error) []i18n.Message {
 	}
 	if e.Token {
 		changes = append(changes, i18n.New(i18n.ConfirmHookToken, i18n.S("token", "token")))
+	}
+	if e.TokenRemoved {
+		changes = append(changes, i18n.New(i18n.ConfirmHookTokenRemoved))
 	}
 	if e.SigningToken {
 		changes = append(changes, i18n.New(i18n.ConfirmHookToken, i18n.S("token", "signing_token")))

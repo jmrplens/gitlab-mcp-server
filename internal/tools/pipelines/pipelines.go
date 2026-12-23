@@ -26,7 +26,7 @@ type ListInput struct {
 	SHA           string               `json:"sha,omitempty"           jsonschema:"Filter by commit SHA"`
 	Name          string               `json:"name,omitempty"          jsonschema:"Filter by pipeline name"`
 	Username      string               `json:"username,omitempty"      jsonschema:"Filter by username that triggered the pipeline"`
-	YamlErrors    bool                 `json:"yaml_errors,omitempty"   jsonschema:"Return only pipelines with YAML errors"`
+	YamlErrors    *bool                `json:"yaml_errors,omitempty"   jsonschema:"True for only the pipelines with YAML errors, false for only those without. Left out: both"`
 	OrderBy       string               `json:"order_by,omitempty"      jsonschema:"Order by field (id, status, ref, updated_at, user_id)"`
 	Sort          string               `json:"sort,omitempty"          jsonschema:"Sort direction (asc, desc)"`
 	CreatedAfter  string               `json:"created_after,omitempty" jsonschema:"Return pipelines created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
@@ -87,7 +87,8 @@ type ListOutput struct {
 
 // buildListOpts maps ListInput fields to the GitLab API list
 // options, applying only non-zero values so that unset filters are omitted,
-// and refusing a date filter that does not parse.
+// and refusing a date filter that does not parse. A false yaml_errors is a
+// filter of its own, so only a nil one is unset.
 func buildListOpts(input ListInput) (*gl.ListProjectPipelinesOptions, error) {
 	opts := &gl.ListProjectPipelinesOptions{}
 	if input.Scope != "" {
@@ -111,9 +112,7 @@ func buildListOpts(input ListInput) (*gl.ListProjectPipelinesOptions, error) {
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}
-	if input.YamlErrors {
-		opts.YamlErrors = new(true)
-	}
+	opts.YamlErrors = input.YamlErrors
 	if input.OrderBy != "" {
 		opts.OrderBy = new(input.OrderBy)
 	}

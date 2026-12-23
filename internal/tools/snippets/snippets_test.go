@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -990,7 +991,7 @@ func TestBuildUpdateOpts_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	opts := buildUpdateOpts(UpdateInput{
 		SnippetID: 42, Title: "Renamed", FileName: "new.go", Description: new("desc"),
 		ContentBody: "package main", Visibility: "public",
-		Files: []UpdateFileInput{{Action: "update", FilePath: "new.go", Content: "x", PreviousPath: "old.go"}},
+		Files: []UpdateFileInput{{Action: "update", FilePath: "new.go", Content: new("x"), PreviousPath: "old.go"}},
 	})
 	want := map[string]string{
 		"title": "Renamed", "file_name": "new.go", "description": "desc", "content": "package main",
@@ -1043,6 +1044,64 @@ func TestBuildUpdateFileOpts_WithoutContentOrPreviousPath(t *testing.T) {
 	if (*files)[0].Content != nil || (*files)[0].PreviousPath != nil {
 		t.Errorf("file operation = %+v, want neither content nor a previous path", (*files)[0])
 	}
+}
+
+// TestUpdateFiles_Content_TellsEmptyFromLeftOut holds the content of a file
+// operation, in the update of a personal snippet and of a project one, to the
+// three things a caller can say. GitLab keeps a moved file's content only when
+// none is given, and an empty one empties the file, so an empty content the
+// handler dropped left the file as it was.
+func TestUpdateFiles_Content_TellsEmptyFromLeftOut(t *testing.T) {
+	move := func(content map[string]any) map[string]any {
+		file := map[string]any{"action": "move", "file_path": "b.md", "previous_path": "a.md"}
+		maps.Copy(file, content)
+		return map[string]any{"files": []any{file}}
+	}
+	cases := []testutil.PresenceCase{
+		{
+			Name:   "left out",
+			Params: move(nil),
+			Want:   map[string]string{"files": `[{"action":"move","file_path":"b.md","previous_path":"a.md"}]`},
+		},
+		{
+			Name:   "empty",
+			Params: move(map[string]any{"content": ""}),
+			Want:   map[string]string{"files": `[{"action":"move","file_path":"b.md","content":"","previous_path":"a.md"}]`},
+		},
+		{
+			Name:   "given",
+			Params: move(map[string]any{"content": "# notes"}),
+			Want:   map[string]string{"files": `[{"action":"move","file_path":"b.md","content":"# notes","previous_path":"a.md"}]`},
+		},
+	}
+	t.Run("personal", func(t *testing.T) {
+		testutil.AssertPresence(t, map[string]any{"snippet_id": 42}, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+			t.Helper()
+			input, err := toolutil.UnmarshalParams[UpdateInput](params)
+			if err != nil {
+				t.Fatalf("UnmarshalParams() error: %v", err)
+			}
+			client, recorder := testutil.RecordWrites(t, `{}`, snippetJSON)
+			if _, err = Update(t.Context(), client, input); err != nil {
+				t.Fatalf("Update() error: %v", err)
+			}
+			return recorder.Member
+		})
+	})
+	t.Run("project", func(t *testing.T) {
+		testutil.AssertPresence(t, map[string]any{"project_id": "7", "snippet_id": 42}, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+			t.Helper()
+			input, err := toolutil.UnmarshalParams[ProjectUpdateInput](params)
+			if err != nil {
+				t.Fatalf("UnmarshalParams() error: %v", err)
+			}
+			client, recorder := testutil.RecordWrites(t, `{}`, snippetJSON)
+			if _, err = ProjectUpdate(t.Context(), client, input); err != nil {
+				t.Fatalf("ProjectUpdate() error: %v", err)
+			}
+			return recorder.Member
+		})
+	})
 }
 
 // TestListAll_CreatedFilters verifies the admin listing sends the two

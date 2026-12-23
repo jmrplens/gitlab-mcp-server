@@ -27,7 +27,7 @@ type ListInput struct {
 	GroupID          toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	State            string               `json:"state,omitempty" jsonschema:"Filter by state: opened, upcoming, current, closed, all"`
 	Search           string               `json:"search,omitempty" jsonschema:"Search by title"`
-	IncludeAncestors bool                 `json:"include_ancestors,omitempty" jsonschema:"Include ancestor iterations"`
+	IncludeAncestors *bool                `json:"include_ancestors,omitempty" jsonschema:"Include the iterations of ancestor groups (default true). Pass false for the group's own iterations only"`
 	toolutil.PaginationInput
 }
 

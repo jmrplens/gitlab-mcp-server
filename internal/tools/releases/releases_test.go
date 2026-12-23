@@ -67,7 +67,7 @@ func TestReleaseCreate_Success(t *testing.T) {
 	out, err := Create(context.Background(), client, CreateInput{
 		ProjectID:   "42",
 		TagName:     testTagV120,
-		Name:        testReleaseName,
+		Name:        new(testReleaseName),
 		Description: "## Changelog\n- Feature A",
 	})
 	if err != nil {
@@ -495,7 +495,7 @@ func TestCreate_WithTagMessage(t *testing.T) {
 	out, err := Create(context.Background(), client, CreateInput{
 		ProjectID:  "42",
 		TagName:    "v1.0.0",
-		Name:       "v1",
+		Name:       new("v1"),
 		TagMessage: "Annotated tag for v1.0.0",
 	})
 	if err != nil {
@@ -1868,7 +1868,7 @@ func TestReleaseCreate_SendsEveryOptionalFieldItWasGiven(t *testing.T) {
 	if _, err := Create(context.Background(), client, CreateInput{
 		ProjectID:   "42",
 		TagName:     "v4.0.0",
-		Name:        "Quartz",
+		Name:        new("Quartz"),
 		Description: "the notes",
 		ReleasedAt:  "2026-04-05T06:07:08Z",
 		Ref:         "release/4.x",
@@ -1917,6 +1917,29 @@ func TestReleaseCreate_SendsEveryOptionalFieldItWasGiven(t *testing.T) {
 	if len(sent.Assets.Links) != 1 || sent.Assets.Links[0].Name != "the binary" {
 		t.Errorf("assets.links = %+v, want the one link the caller gave", sent.Assets.Links)
 	}
+}
+
+// TestReleaseCreate_Name_TellsEmptyFromLeftOut holds the title of a new release
+// to the three things a caller can say. GitLab names a release created without
+// one after its tag, and keeps an empty one, which a handler that dropped it
+// turned into the tag name.
+func TestReleaseCreate_Name_TellsEmptyFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "tag_name": testTagV120}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"name": ""}},
+		{Name: "empty", Params: map[string]any{"name": ""}, Want: map[string]string{"name": `""`}},
+		{Name: "given", Params: map[string]any{"name": "Quartz"}, Want: map[string]string{"name": `"Quartz"`}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[CreateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"tag_name":"v1.2.0"}`)
+		if _, err = Create(t.Context(), client, input); err != nil {
+			t.Fatalf("Create() error: %v", err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestReleaseCreate_OmitsTheOptionalFieldsItWasNotGiven pins the other half: a

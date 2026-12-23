@@ -19,13 +19,13 @@ import (
 // Action specifies a single file operation within a commit. It mirrors
 // gl.CommitActionOptions field-for-field (C-IMPORTS).
 type Action struct {
-	Action          string `json:"action"    jsonschema:"Action to perform on the file (create, update, delete, move, chmod),required"`
-	FilePath        string `json:"file_path" jsonschema:"Full path of the file (e.g. src/main.go),required"`
-	PreviousPath    string `json:"previous_path,omitempty" jsonschema:"Original path when action is move"`
-	Content         string `json:"content,omitempty"    jsonschema:"File content (required for create and update)"`
-	Encoding        string `json:"encoding,omitempty"   jsonschema:"Content encoding: 'text' (default) or 'base64'"`
-	LastCommitID    string `json:"last_commit_id,omitempty" jsonschema:"Last known commit ID of this file for conflict detection"`
-	ExecuteFilemode bool   `json:"execute_filemode,omitempty" jsonschema:"When true, enable or disable the executable flag on the file"`
+	Action          string  `json:"action"    jsonschema:"Action to perform on the file (create, update, delete, move, chmod),required"`
+	FilePath        string  `json:"file_path" jsonschema:"Full path of the file (e.g. src/main.go),required"`
+	PreviousPath    string  `json:"previous_path,omitempty" jsonschema:"Original path when action is move"`
+	Content         *string `json:"content,omitempty"    jsonschema:"File content. Required for update. An empty string empties the file, on a move too. Left out, create makes an empty file and move keeps the content"`
+	Encoding        string  `json:"encoding,omitempty"   jsonschema:"Content encoding: 'text' (default) or 'base64'"`
+	LastCommitID    string  `json:"last_commit_id,omitempty" jsonschema:"Last known commit ID of this file for conflict detection"`
+	ExecuteFilemode *bool   `json:"execute_filemode,omitempty" jsonschema:"Required for chmod: true sets the executable flag on the file, false removes it"`
 }
 
 // CreateInput defines parameters for creating a commit with file actions.
@@ -40,7 +40,7 @@ type CreateInput struct {
 	Actions       []Action             `json:"actions"         jsonschema:"List of file actions (create, update, delete, move, chmod),required"`
 	AuthorEmail   string               `json:"author_email,omitempty" jsonschema:"Custom author email"`
 	AuthorName    string               `json:"author_name,omitempty"  jsonschema:"Custom author name"`
-	Stats         bool                 `json:"stats,omitempty"        jsonschema:"Include commit stats (additions, deletions, total) in the response"`
+	Stats         *bool                `json:"stats,omitempty"        jsonschema:"Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out"`
 	Force         bool                 `json:"force,omitempty"        jsonschema:"When true, reset the target branch to the starting point (start_branch or start_sha) plus this commit, dropping from the branch the commits the starting point does not have. Needs the user's approval: confirm=true once they approve, or an elicitation prompt"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -141,23 +141,21 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	actions := make([]*gl.CommitActionOptions, len(input.Actions))
 	for i, a := range input.Actions {
 		action := &gl.CommitActionOptions{
-			Action:   new(gl.FileActionValue(a.Action)),
-			FilePath: new(a.FilePath),
+			Action:          new(gl.FileActionValue(a.Action)),
+			FilePath:        new(a.FilePath),
+			ExecuteFilemode: a.ExecuteFilemode,
 		}
 		if a.PreviousPath != "" {
 			action.PreviousPath = new(a.PreviousPath)
 		}
-		if a.Content != "" {
-			action.Content = new(toolutil.NormalizeText(a.Content))
+		if a.Content != nil {
+			action.Content = new(toolutil.NormalizeText(*a.Content))
 		}
 		if a.Encoding != "" {
 			action.Encoding = new(a.Encoding)
 		}
 		if a.LastCommitID != "" {
 			action.LastCommitID = new(a.LastCommitID)
-		}
-		if a.ExecuteFilemode {
-			action.ExecuteFilemode = new(true)
 		}
 		actions[i] = action
 	}
@@ -166,6 +164,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		Branch:        new(input.Branch),
 		CommitMessage: new(toolutil.NormalizeText(input.CommitMessage)),
 		Actions:       actions,
+		Stats:         input.Stats,
 	}
 	if input.StartBranch != "" {
 		opts.StartBranch = new(input.StartBranch)
@@ -181,9 +180,6 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	if input.AuthorName != "" {
 		opts.AuthorName = new(input.AuthorName)
-	}
-	if input.Stats {
-		opts.Stats = new(true)
 	}
 	if input.Force {
 		opts.Force = new(true)
@@ -365,7 +361,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 type GetInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	SHA       string               `json:"sha"        jsonschema:"Commit SHA hash to retrieve,required"`
-	Stats     bool                 `json:"stats,omitempty" jsonschema:"Include commit stats (additions, deletions, total). Defaults to true on GitLab"`
+	Stats     *bool                `json:"stats,omitempty" jsonschema:"Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out"`
 }
 
 // DetailOutput represents a single commit with full details. It mirrors the
@@ -415,11 +411,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 		return DetailOutput{}, errors.New("commitGet: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 
-	var opts *gl.GetCommitOptions
-	if input.Stats {
-		opts = &gl.GetCommitOptions{Stats: new(true)}
-	}
-	commit, _, err := client.GL().Commits.GetCommit(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
+	commit, _, err := client.GL().Commits.GetCommit(string(input.ProjectID), input.SHA, &gl.GetCommitOptions{Stats: input.Stats}, gl.WithContext(ctx))
 	if err != nil {
 		return DetailOutput{}, toolutil.WrapErrWithStatusHint("commitGet", err, http.StatusNotFound,
 			"verify SHA exists in this project (use full or short SHA, branch name, or tag name)")
@@ -821,7 +813,7 @@ type SetStatusInput struct {
 	Context     string               `json:"context,omitempty"     jsonschema:"Status context label (overrides name)"`
 	TargetURL   string               `json:"target_url,omitempty"  jsonschema:"URL to link from the status"`
 	Description string               `json:"description,omitempty" jsonschema:"Short description of the status"`
-	Coverage    float64              `json:"coverage,omitempty"    jsonschema:"Code coverage percentage"`
+	Coverage    *float64             `json:"coverage,omitempty"    jsonschema:"Code coverage percentage. 0 records that nothing is covered. Omit it when the status reports no coverage"`
 	PipelineID  int64                `json:"pipeline_id,omitempty" jsonschema:"Pipeline ID to associate the status with"`
 }
 
@@ -834,7 +826,8 @@ func SetStatus(ctx context.Context, client *gitlabclient.Client, input SetStatus
 		return StatusOutput{}, errors.New("setCommitStatus: project_id is required")
 	}
 	opts := &gl.SetCommitStatusOptions{
-		State: gl.BuildStateValue(input.State),
+		State:    gl.BuildStateValue(input.State),
+		Coverage: input.Coverage,
 	}
 	if input.Ref != "" {
 		opts.Ref = new(input.Ref)
@@ -850,9 +843,6 @@ func SetStatus(ctx context.Context, client *gitlabclient.Client, input SetStatus
 	}
 	if input.Description != "" {
 		opts.Description = new(input.Description)
-	}
-	if input.Coverage > 0 {
-		opts.Coverage = new(input.Coverage)
 	}
 	if input.PipelineID > 0 {
 		opts.PipelineID = new(input.PipelineID)

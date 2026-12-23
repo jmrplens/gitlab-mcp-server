@@ -69,6 +69,36 @@ func TestRecordWrites_AHeadIsAnsweredAsARead(t *testing.T) {
 	}
 }
 
+// TestWriteRecorder_Variable_ReadsANullAsLeftOut holds the lookup of a GraphQL
+// variable to the encoding the request carried, of a whole variable and of a
+// member of one, and to reading a null, which is how client-go sends a variable
+// it was not given, as well as anything the request did not name, as absent.
+func TestWriteRecorder_Variable_ReadsANullAsLeftOut(t *testing.T) {
+	recorder := &WriteRecorder{members: map[string]json.RawMessage{
+		"variables": json.RawMessage(`{"onlyAvailable":false,"name":null,"input":{"id":"7","displaySettings":{}}}`),
+	}}
+	tests := []struct{ path, want string }{
+		{path: "onlyAvailable", want: "false"},
+		{path: "input.displaySettings", want: "{}"},
+		{path: "name"},
+		{path: "after"},
+		{path: "input.name"},
+		{path: "onlyAvailable.name"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			if got, ok := recorder.Variable(tt.path); got != tt.want || ok != (tt.want != "") {
+				t.Errorf("Variable(%s) = %q, %v, want %q", tt.path, got, ok, tt.want)
+			}
+		})
+	}
+	t.Run("a request with no variables", func(t *testing.T) {
+		if got, ok := (&WriteRecorder{}).Variable("name"); ok || got != "" {
+			t.Errorf("Variable(name) = %q, %v, want nothing", got, ok)
+		}
+	})
+}
+
 // TestWriteRecorder_AssertMembers_ReportsEachMismatchAndNothingElse holds the
 // assertion to reporting a member encoded differently and a member the body did
 // not carry, and to staying silent on a member that matches.

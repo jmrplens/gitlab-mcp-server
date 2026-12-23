@@ -99,7 +99,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		options.RelatedActions = []string{actionCommitGet, actionCommitDiff, actionRepositoryTree}
 		options.IndividualTool.Description = "List repository commits for a project, optionally filtered by ref_name, since/until, path, or author. Returns: commit summaries (SHA, title, author, dates, parent IDs, stats, trailers, last pipeline) with pagination metadata. See also: gitlab_commit_get, gitlab_commit_diff, gitlab_commit_statuses, gitlab_branch_list."
 	case "commit_get":
-		options.Usage = "Get detailed commit information by sha. Use this when a specific commit is referenced and full metadata, message, stats, trailers, or last pipeline are needed. Set stats=true to force inclusion of line stats."
+		options.Usage = "Get detailed commit information by sha. Use this when a specific commit is referenced and full metadata, message, stats, trailers, or last pipeline are needed. Line stats are included unless stats is false."
 		options.Aliases = []string{"get commit", "show commit details", "lookup commit", "describe commit"}
 		options.RelatedActions = []string{actionCommitList, actionCommitDiff, actionCommitRefs, actionCommitStatuses}
 		options.ParameterGuidance["sha"] = shaGuidance()

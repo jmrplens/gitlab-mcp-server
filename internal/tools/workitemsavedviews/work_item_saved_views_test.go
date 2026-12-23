@@ -708,6 +708,33 @@ func TestUpdate_ReplacesFiltersAndSettings(t *testing.T) {
 	}
 }
 
+// TestUpdate_DisplaySettings_TellAnEmptyObjectFromLeftOut holds an update's
+// display settings to the three things a caller can say. An empty object resets
+// them, as it is what a view is created with, and one the handler dropped left
+// the old settings in place.
+func TestUpdate_DisplaySettings_TellAnEmptyObjectFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"saved_view_id": 7, "name": "Mine"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"input.displaySettings": ""}},
+		{Name: "reset", Params: map[string]any{"display_settings": map[string]any{}}, Want: map[string]string{"input.displaySettings": `{}`}},
+		{
+			Name:   "replaced",
+			Params: map[string]any{"display_settings": map[string]any{"viewMode": "table"}},
+			Want:   map[string]string{"input.displaySettings": `{"viewMode":"table"}`},
+		},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[UpdateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"data":{"workItemSavedViewUpdate":{"savedView":`+savedViewNode+`,"errors":[]}}}`)
+		if _, err = Update(t.Context(), client, input); err != nil {
+			t.Fatalf("Update() error: %v", err)
+		}
+		return recorder.Variable
+	})
+}
+
 // TestUpdate_Validation verifies that a non-positive ID and a malformed filter
 // timestamp are both reported before dispatch.
 func TestUpdate_Validation(t *testing.T) {

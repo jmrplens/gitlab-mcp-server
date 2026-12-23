@@ -101,8 +101,12 @@ func groupHookCases() []groupHookCase {
 			op: "EditHook", reads: 1, want: "points it at `https[:]//new.example/...` instead of `https[:]//old.example/...`",
 		},
 		{
-			name: "an edit that sends both tokens", call: edit(HookInput{Token: "t", SigningToken: "s"}), op: "EditHook",
+			name: "an edit that sends both tokens", call: edit(HookInput{Token: new("t"), SigningToken: "s"}), op: "EditHook",
 			want: "replaces its token, which cannot be read back and replaces its signing_token, which cannot be read back",
+		},
+		{
+			name: "an edit that sends an empty token", call: edit(HookInput{Token: new("")}), op: "EditHook",
+			want: "removes its token, which cannot be read back, so its deliveries stop carrying one",
 		},
 		{
 			name: "an edit that sends keys the hook lacks",
@@ -237,6 +241,29 @@ func TestGroupHookGuard_AHookThatCannotBeRead_IsAskedAbout(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEditHook_Token_TellsAnEmptyOneFromLeftOut holds the token of an edit to
+// the three things a caller can say. An empty one removes it, and dropping it
+// answered success with the old token still sent on every delivery.
+func TestEditHook_Token_TellsAnEmptyOneFromLeftOut(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	testutil.AssertPresence(t, map[string]any{"group_id": "10", "hook_id": 7, "push_events": true}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"token": ""}},
+		{Name: "removed", Params: map[string]any{"token": ""}, Want: map[string]string{"token": `""`}},
+		{Name: "replaced", Params: map[string]any{"token": "t"}, Want: map[string]string{"token": `"t"`}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[EditHookInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, storedGroupHook, storedGroupHook)
+		if _, err = EditHook(t.Context(), client, input); err != nil {
+			t.Fatalf("EditHook() error: %v", err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestGroupHookGuard_TheRead_CarriesTheCallersContext proves the guard's

@@ -59,8 +59,8 @@ func TestBranchProtect_Success(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:        "42",
 		BranchName:       "main",
-		PushAccessLevel:  0,
-		MergeAccessLevel: 40,
+		PushAccessLevel:  new(0),
+		MergeAccessLevel: new(40),
 	})
 	if err != nil {
 		t.Fatalf(fmtProtectErr, err)
@@ -71,6 +71,48 @@ func TestBranchProtect_Success(t *testing.T) {
 	if out.AllowForcePush {
 		t.Error("out.AllowForcePush = true, want false")
 	}
+}
+
+// TestBranchProtect_AccessLevels_TellNoAccessFromLeftOut holds the push and
+// merge levels to the three things a caller can say. GitLab gives a level left
+// out its default, Maintainer, and none at all when an allowed_to_push or
+// allowed_to_merge entry is given instead, so sending 0 for a level nobody
+// named protected the branch against every push.
+func TestBranchProtect_AccessLevels_TellNoAccessFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "branch_name": "main"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"push_access_level": "", "merge_access_level": ""}},
+		{
+			Name:   "no access",
+			Params: map[string]any{"push_access_level": 0, "merge_access_level": 0},
+			Want:   map[string]string{"push_access_level": "0", "merge_access_level": "0"},
+		},
+		{
+			Name:   "a role for the push alone",
+			Params: map[string]any{"push_access_level": 30},
+			Want:   map[string]string{"push_access_level": "30", "merge_access_level": ""},
+		},
+		{
+			Name:   "a role for the merge alone",
+			Params: map[string]any{"merge_access_level": 40},
+			Want:   map[string]string{"push_access_level": "", "merge_access_level": "40"},
+		},
+		{
+			Name:   "one user instead of a level",
+			Params: map[string]any{"allowed_to_push": []any{map[string]any{"user_id": 5}}},
+			Want:   map[string]string{"allowed_to_push": `[{"user_id":5}]`, "push_access_level": "", "merge_access_level": ""},
+		},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ProtectInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"id":1,"name":"main"}`)
+		if _, err = Protect(t.Context(), client, input); err != nil {
+			t.Fatalf(fmtProtectErr, err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestBranchProtect_Wildcard verifies that branchProtect supports wildcard
@@ -1073,8 +1115,8 @@ func TestBranchProtect_WithForcePushAndCodeOwner(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:                 "42",
 		BranchName:                "main",
-		PushAccessLevel:           40,
-		MergeAccessLevel:          40,
+		PushAccessLevel:           new(40),
+		MergeAccessLevel:          new(40),
 		AllowForcePush:            &afp,
 		CodeOwnerApprovalRequired: &coa,
 	})
@@ -1550,8 +1592,8 @@ func TestBranchProtect_AccessLevels_Developer_Maintainer(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:        "42",
 		BranchName:       "develop",
-		PushAccessLevel:  30,
-		MergeAccessLevel: 40,
+		PushAccessLevel:  new(30),
+		MergeAccessLevel: new(40),
 	})
 	if err != nil {
 		t.Fatalf(fmtProtectErr, err)
@@ -1576,8 +1618,8 @@ func TestBranchProtect_AccessLevels_Maintainer_Maintainer(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:        "42",
 		BranchName:       "main",
-		PushAccessLevel:  40,
-		MergeAccessLevel: 40,
+		PushAccessLevel:  new(40),
+		MergeAccessLevel: new(40),
 	})
 	if err != nil {
 		t.Fatalf(fmtProtectErr, err)
@@ -1603,8 +1645,8 @@ func TestBranchProtect_CodeOwner_WithAccessLevels(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:                 "42",
 		BranchName:                "main",
-		PushAccessLevel:           30,
-		MergeAccessLevel:          30,
+		PushAccessLevel:           new(30),
+		MergeAccessLevel:          new(30),
 		CodeOwnerApprovalRequired: &coa,
 	})
 	if err != nil {
@@ -1631,8 +1673,8 @@ func TestBranchProtect_ForcePush_WithRestrictiveAccess(t *testing.T) {
 	out, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:        "42",
 		BranchName:       "release/v1",
-		PushAccessLevel:  40,
-		MergeAccessLevel: 40,
+		PushAccessLevel:  new(40),
+		MergeAccessLevel: new(40),
 		AllowForcePush:   &afp,
 	})
 	if err != nil {
@@ -2143,8 +2185,8 @@ func TestBranchProtect_SerializesAllOptions(t *testing.T) {
 	_, err := Protect(context.Background(), client, ProtectInput{
 		ProjectID:            "42",
 		BranchName:           testReleaseWildcard,
-		PushAccessLevel:      40,
-		MergeAccessLevel:     40,
+		PushAccessLevel:      new(40),
+		MergeAccessLevel:     new(40),
 		UnprotectAccessLevel: 40,
 		AllowedToPush:        []BranchPermissionInput{{UserID: &uid, AccessLevel: &al}},
 		AllowedToMerge:       []BranchPermissionInput{{AccessLevel: &al}},
@@ -2710,8 +2752,8 @@ func TestBranchProtect_AccessLevelsReachTheirOwnFields(t *testing.T) {
 			_, err := Protect(context.Background(), client, ProtectInput{
 				ProjectID:            "42",
 				BranchName:           testReleaseWildcard,
-				PushAccessLevel:      30,
-				MergeAccessLevel:     40,
+				PushAccessLevel:      new(30),
+				MergeAccessLevel:     new(40),
 				UnprotectAccessLevel: 60,
 			})
 			return err

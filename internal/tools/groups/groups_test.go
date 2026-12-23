@@ -479,13 +479,144 @@ func TestListBuilders_LeaveACollectionFilterUnsetWhenTheInputNamesNone(t *testin
 	})
 }
 
+// TestBranchProtectionDefaults_AccessLevels_TellAnEmptyListFromLeftOut holds
+// the two access-level lists of a create and an update to the three things a
+// caller can say. An empty list is one GitLab keeps and reads as a level of its
+// own, administrators alone, so a list the handler dropped left the default the
+// group had.
+func TestBranchProtectionDefaults_AccessLevels_TellAnEmptyListFromLeftOut(t *testing.T) {
+	levels := func(value any) map[string]any {
+		return map[string]any{"default_branch_protection_defaults": map[string]any{
+			"allow_force_push": false, "allowed_to_push": value, "allowed_to_merge": value,
+		}}
+	}
+	cases := []testutil.PresenceCase{
+		{
+			Name:   "left out",
+			Params: map[string]any{"default_branch_protection_defaults": map[string]any{"allow_force_push": false}},
+			Want:   map[string]string{"default_branch_protection_defaults": `{"allow_force_push":false}`},
+		},
+		{
+			Name:   "empty",
+			Params: levels([]any{}),
+			Want:   map[string]string{"default_branch_protection_defaults": `{"allowed_to_push":[],"allow_force_push":false,"allowed_to_merge":[]}`},
+		},
+		{
+			Name:   "no access",
+			Params: levels([]any{0}),
+			Want: map[string]string{
+				"default_branch_protection_defaults": `{"allowed_to_push":[{"access_level":0}],"allow_force_push":false,"allowed_to_merge":[{"access_level":0}]}`,
+			},
+		},
+	}
+	t.Run("create", func(t *testing.T) {
+		testutil.AssertPresence(t, map[string]any{"name": "g"}, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+			t.Helper()
+			input, err := toolutil.UnmarshalParams[CreateInput](params)
+			if err != nil {
+				t.Fatalf("UnmarshalParams() error: %v", err)
+			}
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"id":1,"name":"g"}`)
+			if _, err = Create(t.Context(), client, input); err != nil {
+				t.Fatalf("Create() error: %v", err)
+			}
+			return recorder.Member
+		})
+	})
+	t.Run("update", func(t *testing.T) {
+		testutil.AssertPresence(t, map[string]any{"group_id": "99"}, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+			t.Helper()
+			input, err := toolutil.UnmarshalParams[UpdateInput](params)
+			if err != nil {
+				t.Fatalf("UnmarshalParams() error: %v", err)
+			}
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"id":99,"name":"g"}`)
+			if _, err = Update(t.Context(), client, input); err != nil {
+				t.Fatalf("Update() error: %v", err)
+			}
+			return recorder.Member
+		})
+	})
+}
+
+// TestBranchProtectionDefaults_AccessLevels_SayWhenTheBranchIsLeftUnprotected
+// holds the description of each access-level list to what GitLab does with it.
+// Of several levels it applies the lowest. An empty list reads as Admin, which
+// GitLab.com refuses, and with force push allowed the branch is protected only
+// for a level other than Developer in either list, so promising administrators
+// alone would promise a protection the branch does not get.
+func TestBranchProtectionDefaults_AccessLevels_SayWhenTheBranchIsLeftUnprotected(t *testing.T) {
+	for _, name := range []string{"AllowedToPush", "AllowedToMerge"} {
+		t.Run(name, func(t *testing.T) {
+			field, ok := reflect.TypeFor[BranchProtectionDefaultsInput]().FieldByName(name)
+			if !ok {
+				t.Fatalf("BranchProtectionDefaultsInput has no field %s", name)
+			}
+			description := field.Tag.Get("jsonschema")
+			for _, want := range []string{
+				"applies the lowest provided",
+				"leaves the default branch unprotected on GitLab.com",
+				"when allow_force_push is true and neither list names a level other than 30",
+			} {
+				if !strings.Contains(description, want) {
+					t.Errorf("description %q does not say %q", description, want)
+				}
+			}
+		})
+	}
+}
+
+// TestGroupLists_AllAvailable_TellsFalseFromLeftOut holds the all_available
+// filter of the three group lists to the three things a caller can say. GitLab
+// defaults it to true for an administrator, so a false the handler dropped
+// listed every group of the instance to the one caller it matters to.
+func TestGroupLists_AllAvailable_TellsFalseFromLeftOut(t *testing.T) {
+	cases := []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"all_available": ""}},
+		{Name: "only the caller's groups", Params: map[string]any{"all_available": false}, Want: map[string]string{"all_available": "false"}},
+		{Name: "every group", Params: map[string]any{"all_available": true}, Want: map[string]string{"all_available": "true"}},
+	}
+	t.Run("list", func(t *testing.T) {
+		testutil.AssertPresence(t, nil, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+			t.Helper()
+			input, err := toolutil.UnmarshalParams[ListInput](params)
+			if err != nil {
+				t.Fatalf("UnmarshalParams() error: %v", err)
+			}
+			client, recorder := testutil.RecordQueries(t, `[]`)
+			if _, err = List(t.Context(), client, input); err != nil {
+				t.Fatalf("List() error: %v", err)
+			}
+			return recorder.Param
+		})
+	})
+	for name, list := range map[string]func(context.Context, *gitlabclient.Client, SubgroupsListInput) (ListOutput, error){
+		"subgroups": SubgroupsList, "direct subgroups": SubgroupDirectList,
+	} {
+		t.Run(name, func(t *testing.T) {
+			testutil.AssertPresence(t, map[string]any{"group_id": "99"}, cases, func(t *testing.T, params map[string]any) testutil.Carried {
+				t.Helper()
+				input, err := toolutil.UnmarshalParams[SubgroupsListInput](params)
+				if err != nil {
+					t.Fatalf("UnmarshalParams() error: %v", err)
+				}
+				client, recorder := testutil.RecordQueries(t, `[]`)
+				if _, err = list(t.Context(), client, input); err != nil {
+					t.Fatalf("list error: %v", err)
+				}
+				return recorder.Param
+			})
+		})
+	}
+}
+
 // TestBranchProtectionDefaultsToOptions_CarriesTheAccessLevelsOnlyWhenGiven
 // verifies the two access-level lists reach the options when the input names
 // them and are left alone when it does not, and that the converter answers nil
-// for an empty list rather than an empty slice.
+// for a list never given.
 //
-// The distinction matters on the wire: an empty slice would tell GitLab that
-// nobody may push, and a nil leaves the instance default in place.
+// The distinction matters on the wire: an empty slice tells GitLab that no
+// role may push, and a nil leaves the default in place.
 func TestBranchProtectionDefaultsToOptions_CarriesTheAccessLevelsOnlyWhenGiven(t *testing.T) {
 	if got := accessLevelOptions(nil); got != nil {
 		t.Errorf("accessLevelOptions(nil) = %v, want nil", got)
@@ -1068,7 +1199,7 @@ func TestSubgroupsList_EnrichedFilters(t *testing.T) {
 
 	out, err := SubgroupsList(context.Background(), client, SubgroupsListInput{
 		GroupID:        "99",
-		AllAvailable:   true,
+		AllAvailable:   new(true),
 		Owned:          true,
 		MinAccessLevel: 30,
 		OrderBy:        "name",
@@ -1133,7 +1264,7 @@ func TestGroupList_EnrichedNewFilters(t *testing.T) {
 	}))
 
 	_, err := List(context.Background(), client, ListInput{
-		AllAvailable:         true,
+		AllAvailable:         new(true),
 		Statistics:           true,
 		WithCustomAttributes: true,
 		SkipGroups:           []int64{1, 2},
@@ -2510,7 +2641,7 @@ func TestAddHook_AllOptionalFields(t *testing.T) {
 		URL:                      "https://hooks.example.com/ci",
 		Name:                     new("Full Hook"),
 		Description:              new("All events"),
-		Token:                    "secret-token",
+		Token:                    new("secret-token"),
 		PushEvents:               &bTrue,
 		TagPushEvents:            &bTrue,
 		MergeRequestsEvents:      &bTrue,
@@ -2601,7 +2732,7 @@ func TestEditHook_AllOptionalFields(t *testing.T) {
 		URL:                      "https://hooks.example.com/updated",
 		Name:                     new("Edited"),
 		Description:              new("Updated hook"),
-		Token:                    "new-secret",
+		Token:                    new("new-secret"),
 		PushEvents:               &bFalse,
 		TagPushEvents:            &bTrue,
 		MergeRequestsEvents:      &bTrue,
@@ -4961,7 +5092,10 @@ func TestGroupLists_EachFlagReachesTheQueryOnItsOwn(t *testing.T) {
 	}{
 		{"list", "owned", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{Owned: true}); return err }},
 		{"list", "top_level_only", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{TopLevelOnly: true}); return err }},
-		{"list", "all_available", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{AllAvailable: true}); return err }},
+		{"list", "all_available", func(c *gitlabclient.Client) error {
+			_, err := List(ctx, c, ListInput{AllAvailable: new(true)})
+			return err
+		}},
 		{"list", "statistics", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{Statistics: true}); return err }},
 		{"list", "with_custom_attributes", func(c *gitlabclient.Client) error {
 			_, err := List(ctx, c, ListInput{WithCustomAttributes: true})
@@ -4970,7 +5104,7 @@ func TestGroupLists_EachFlagReachesTheQueryOnItsOwn(t *testing.T) {
 		{"list", "active", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{Active: new(true)}); return err }},
 		{"list", "archived", func(c *gitlabclient.Client) error { _, err := List(ctx, c, ListInput{Archived: new(true)}); return err }},
 		{"subgroups", "all_available", func(c *gitlabclient.Client) error {
-			_, err := SubgroupsList(ctx, c, SubgroupsListInput{GroupID: "99", AllAvailable: true})
+			_, err := SubgroupsList(ctx, c, SubgroupsListInput{GroupID: "99", AllAvailable: new(true)})
 			return err
 		}},
 		{"subgroups", "owned", func(c *gitlabclient.Client) error {
@@ -5214,9 +5348,10 @@ func TestCreate_WithAvatar_UploadsItBesideTheOptions(t *testing.T) {
 
 // TestCreate_AvatarItCannotSend_IsRefused verifies that an avatar the create
 // cannot send is refused naming the action and the avatar: one with no file
-// name or no readable content before any request, and one beside two access
-// levels for a branch protection rule, which client-go refuses beside an
-// avatar before it sends anything.
+// name or no readable content before any request, one beside two access levels
+// for a branch protection rule, which client-go refuses beside an avatar
+// before it sends anything, and one beside an empty list of them, which a form
+// cannot carry and client-go would leave out without a word.
 func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 	image := base64.StdEncoding.EncodeToString([]byte("img"))
 	cases := []struct {
@@ -5229,6 +5364,12 @@ func TestCreate_AvatarItCannotSend_IsRefused(t *testing.T) {
 		{name: "two access levels", input: CreateInput{Name: "g", Avatar: &AvatarInput{Filename: "a.png", ContentBase64: image}, DefaultBranchProtectionDefaults: &BranchProtectionDefaultsInput{
 			AllowedToPush: []int{30, 40},
 		}}, want: "multiple access levels"},
+		{name: "an empty push list", input: CreateInput{Name: "g", Avatar: &AvatarInput{Filename: "a.png", ContentBase64: image}, DefaultBranchProtectionDefaults: &BranchProtectionDefaultsInput{
+			AllowedToPush: []int{},
+		}}, want: "groupCreate: an empty allowed_to_push or allowed_to_merge cannot be sent beside an avatar"},
+		{name: "an empty merge list", input: CreateInput{Name: "g", Avatar: &AvatarInput{Filename: "a.png", ContentBase64: image}, DefaultBranchProtectionDefaults: &BranchProtectionDefaultsInput{
+			AllowedToPush: []int{40}, AllowedToMerge: []int{},
+		}}, want: "groupCreate: an empty allowed_to_push or allowed_to_merge cannot be sent beside an avatar"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

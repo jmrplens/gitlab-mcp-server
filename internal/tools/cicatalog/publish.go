@@ -33,9 +33,11 @@ type PublishComponent struct {
 
 // PublishMetadata is the metadata GitLab takes with a publish. Without
 // components GitLab reads them from the repository at the release's commit,
-// which is what a caller with no reason to override them wants.
+// which is what a caller with no reason to override them wants. It is the
+// request body too, where a list left out and an empty one are different
+// requests, hence omitzero.
 type PublishMetadata struct {
-	Components []PublishComponent `json:"components,omitempty" jsonschema:"The release's components, each with its name, spec and type. Omit to have GitLab read them from the templates directory at the release's commit, which is what a caller should do unless it means to publish other component metadata than the repository holds"`
+	Components []PublishComponent `json:"components,omitzero" jsonschema:"The release's components, each with its name, spec and type. Omit to have GitLab read them from the templates directory at the release's commit, which is what a caller should do unless it means to publish other component metadata than the repository holds. An empty list publishes a version with no components"`
 }
 
 // PublishInput names the component project and the release to publish as a

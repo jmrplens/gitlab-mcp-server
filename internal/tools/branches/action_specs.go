@@ -215,8 +215,8 @@ func branchProtectOptions(options toolutil.ActionSpecOptions) toolutil.ActionSpe
 	// doc/api/protected_branches.md "Valid access levels": 0 (push and merge
 	// only, not valid for unprotect), 30, 40 and 60 (GitLab Self-Managed only).
 	options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
-		branchProtectionAccessLevelSchema("push_access_level", "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.", 0, 30, 40, 60),
-		branchProtectionAccessLevelSchema("merge_access_level", "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.", 0, 30, 40, 60),
+		branchProtectionAccessLevelSchema("push_access_level", "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_push entries when any is given.", 0, 30, 40, 60),
+		branchProtectionAccessLevelSchema("merge_access_level", "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer. Left out: Maintainer, or only the allowed_to_merge entries when any is given.", 0, 30, 40, 60),
 		branchProtectionAccessLevelSchema("unprotect_access_level", "Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.", 30, 40, 60),
 	)
 	return options
@@ -228,6 +228,7 @@ func branchProtectionAccessLevelGuidance(operation string) toolutil.ParameterGui
 		ValueSource:  "Use integer access levels only: 0 for No access, 30 for Developer, 40 for Maintainer, 60 for Admin on GitLab Self-Managed.",
 		CommonConfusions: []string{
 			"Do not send labels such as maintainer or developers when an integer is possible.",
+			"0 admits nobody. It is not the value for a level the user did not name: leave the parameter out instead.",
 		},
 	}
 }

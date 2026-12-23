@@ -461,6 +461,40 @@ func TestReleaseCreate_FullFlow(t *testing.T) {
 	}
 }
 
+// TestReleaseCreate_Name_SendsNoneForABlankAnswer holds the guided flow to what
+// a person means by leaving the name's field blank: the release takes its tag's
+// name. An empty name on the wire asks GitLab for a release with no title.
+func TestReleaseCreate_Name_SendsNoneForABlankAnswer(t *testing.T) {
+	tests := []struct {
+		name   string
+		answer string
+		want   string
+	}{
+		{name: "answered", answer: testRelease10Name, want: `"` + testRelease10Name + `"`},
+		{name: "blank", answer: "", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"tag_name":"v1.0.0"}`)
+			ctx := t.Context()
+			_, ss, cleanup := setupElicitationSession(t, ctx, stepHandler([]elicitationStep{
+				{action: actionAccept, content: map[string]any{"tag_name": testTagV100}},
+				{action: actionAccept, content: map[string]any{"name": tt.answer}},
+				{action: actionAccept, content: map[string]any{"description": "First release"}},
+				{action: actionAccept, content: map[string]any{keyConfirmed: true}},
+			}))
+			defer cleanup()
+
+			if _, err := ReleaseCreate(ctx, &mcp.CallToolRequest{Session: ss}, client, ReleaseInput{ProjectID: "42"}); err != nil {
+				t.Fatalf("ReleaseCreate() error = %v", err)
+			}
+			if got, carried := recorder.Member("name"); got != tt.want || carried != (tt.want != "") {
+				t.Errorf("name on the wire = %q (carried %t), want %q", got, carried, tt.want)
+			}
+		})
+	}
+}
+
 // TestProjectCreate_FullFlow verifies the complete interactive
 // project creation flow: collecting name, description, visibility, README
 // preference, and default branch via sequential elicitation steps, then

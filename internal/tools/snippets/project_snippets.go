@@ -311,9 +311,7 @@ func updateSnippetFileOptions(inputFiles []UpdateFileInput) []*gl.UpdateSnippetF
 		files[i] = &gl.UpdateSnippetFileOptions{
 			Action:   new(f.Action),
 			FilePath: new(f.FilePath),
-		}
-		if f.Content != "" {
-			files[i].Content = new(f.Content)
+			Content:  f.Content,
 		}
 		if f.PreviousPath != "" {
 			files[i].PreviousPath = new(f.PreviousPath)

@@ -902,7 +902,7 @@ type WorkItemTypeListOutput struct {
 type ListWorkItemTypesInput struct {
 	FullPath      string `json:"full_path"            jsonschema:"Project or group full path (namespace path),required"`
 	Name          string `json:"name,omitempty"       jsonschema:"Filter by work item type name, an IssueType enum value such as ISSUE or TASK"`
-	OnlyAvailable bool   `json:"only_available,omitempty" jsonschema:"Return only available work item types"`
+	OnlyAvailable *bool  `json:"only_available,omitempty" jsonschema:"True for only the types the authenticated user can use, false for every type unfiltered. Left out: the types the namespace's license and feature flags serve"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -920,13 +920,10 @@ func ListWorkItemTypes(ctx context.Context, client *gitlabclient.Client, input L
 	if err != nil {
 		return WorkItemTypeListOutput{}, fmt.Errorf("list_work_item_types: %w", err)
 	}
-	opts := &gl.ListWorkItemTypesOptions{}
+	opts := &gl.ListWorkItemTypesOptions{OnlyAvailable: input.OnlyAvailable}
 	if input.Name != "" {
 		name := strings.ToUpper(input.Name)
 		opts.Name = &name
-	}
-	if input.OnlyAvailable {
-		opts.OnlyAvailable = new(true)
 	}
 	if cursor.First != nil {
 		opts.First = new(int64(*cursor.First))

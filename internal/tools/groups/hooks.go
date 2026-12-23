@@ -23,7 +23,7 @@ type HookInput struct {
 	URL                       string                  `json:"url,omitempty"                        jsonschema:"New webhook URL" secret:"true"`
 	Name                      *string                 `json:"name,omitempty"                       jsonschema:"Hook name. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description               *string                 `json:"description,omitempty"                jsonschema:"Hook description. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                     string                  `json:"token,omitempty"                      jsonschema:"Secret token for payload validation" secret:"true"`
+	Token                     *string                 `json:"token,omitempty"                      jsonschema:"Secret token for payload validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched" secret:"true"`
 	SigningToken              string                  `json:"signing_token,omitempty"              jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents                *bool                   `json:"push_events,omitempty"                jsonschema:"Trigger on push events"`
 	TagPushEvents             *bool                   `json:"tag_push_events,omitempty"            jsonschema:"Trigger on tag push events"`
@@ -99,7 +99,7 @@ type EditHookInput struct {
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead.
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 }
 
 // DeleteHookInput defines parameters for deleting a group hook.
@@ -326,16 +326,14 @@ func applyGroupHookIdentityOptions(input HookInput, opts *gl.AddGroupHookOptions
 	if input.URL != "" {
 		opts.URL = new(input.URL)
 	}
-	// The name, description, branch filter and custom template go through as
-	// given: on an edit an empty one is the caller removing it (issue 1306),
-	// and WebHooks::Hook validates a name's length only.
+	// The name, description, token, branch filter and custom template go
+	// through as given: on an edit an empty one is the caller removing it
+	// (issue 1306), and WebHooks::Hook validates a name's length only.
 	opts.Name = input.Name
 	opts.Description = input.Description
+	opts.Token = input.Token
 	opts.PushEventsBranchFilter = input.PushEventsBranchFilter
 	opts.CustomWebhookTemplate = input.CustomWebhookTemplate
-	if input.Token != "" {
-		opts.Token = new(input.Token)
-	}
 	if input.SigningToken != "" {
 		opts.SigningToken = new(input.SigningToken)
 	}

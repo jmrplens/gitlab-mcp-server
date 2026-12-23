@@ -204,6 +204,11 @@ func GetApprovalSettings(ctx context.Context, client *gitlabclient.Client, input
 // created or updated with, each sent only when set. The rule and report
 // types are not among them: GitLab reads those on creation alone, so they
 // are fields of the create input.
+//
+// The severity levels and the vulnerability states are omitzero because the
+// create sends this struct as its body, and GitLab gives a new rule defaults of
+// its own for the two when they are left out, while it stores an empty list as
+// given.
 type ApprovalSettingRuleFields struct {
 	ApprovalsRequired             *int64   `json:"approvals_required,omitempty"                jsonschema:"Number of approvals the rule requires"`
 	UserIDs                       []int64  `json:"user_ids,omitempty"                          jsonschema:"IDs of users to add as approvers"`
@@ -213,9 +218,9 @@ type ApprovalSettingRuleFields struct {
 	AppliesToAllProtectedBranches *bool    `json:"applies_to_all_protected_branches,omitempty" jsonschema:"Apply the rule to every protected branch, ignoring protected_branch_ids"`
 	CoverageMinimumThreshold      *float64 `json:"coverage_minimum_threshold,omitempty"        jsonschema:"Minimum code coverage percentage, 0 to 100, below which a code_coverage rule requires approval"`
 	Scanners                      []string `json:"scanners,omitempty"                          jsonschema:"Security scanners a report rule considers"`
-	SeverityLevels                []string `json:"severity_levels,omitempty"                   jsonschema:"Severity levels a report rule considers"`
+	SeverityLevels                []string `json:"severity_levels,omitzero"                    jsonschema:"Severity levels a report rule considers. A rule created without them takes unknown, high and critical, and an empty list is stored as given"`
 	VulnerabilitiesAllowed        *int64   `json:"vulnerabilities_allowed,omitempty"           jsonschema:"Number of vulnerabilities a report rule allows"`
-	VulnerabilityStates           []string `json:"vulnerability_states,omitempty"              jsonschema:"Vulnerability states a report rule considers"`
+	VulnerabilityStates           []string `json:"vulnerability_states,omitzero"               jsonschema:"Vulnerability states a report rule considers. A rule created without them takes new_needs_triage and new_dismissed, and an empty list is stored as given"`
 	Users                         []int64  `json:"users,omitempty"                             jsonschema:"Deprecated: use user_ids. IDs of users to add as approvers"`
 	Groups                        []int64  `json:"groups,omitempty"                            jsonschema:"Deprecated: use group_ids. IDs of groups to add as approvers"`
 }

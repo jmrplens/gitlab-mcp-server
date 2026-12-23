@@ -519,10 +519,16 @@ func ReleaseCreate(ctx context.Context, req *mcp.CallToolRequest, client *gitlab
 
 	tracker.Step(ctx, 4, 4, i18n.T(ctx, i18n.InteractiveReleaseCreateProgressCreating))
 
+	// A form field left blank is a name nobody gave, and sending it would leave
+	// the release with no title where GitLab names it after its tag.
+	var title *string
+	if name != "" {
+		title = &name
+	}
 	created, err := releases.Create(ctx, client, releases.CreateInput{
 		ProjectID:   input.ProjectID,
 		TagName:     tagName,
-		Name:        name,
+		Name:        title,
 		Description: description,
 	})
 	if err != nil {

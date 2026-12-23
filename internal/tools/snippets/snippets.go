@@ -156,10 +156,10 @@ type CreateFileInput struct {
 
 // UpdateFileInput represents a file operation when updating a snippet.
 type UpdateFileInput struct {
-	Action       string `json:"action" jsonschema:"File action: create, update, delete, move,required"`
-	FilePath     string `json:"file_path" jsonschema:"Snippet file path to create/update/delete. For project_update use the file_path returned by project_get,required"`
-	Content      string `json:"content,omitempty" jsonschema:"File content (for create/update)"`
-	PreviousPath string `json:"previous_path,omitempty" jsonschema:"Previous file path (for move)"`
+	Action       string  `json:"action" jsonschema:"File action: create, update, delete, move,required"`
+	FilePath     string  `json:"file_path" jsonschema:"Snippet file path to create/update/delete. For project_update use the file_path returned by project_get,required"`
+	Content      *string `json:"content,omitempty" jsonschema:"File content. Required for create and update, which refuse an empty string. On a move, leave it out to keep the file's content. An empty string there empties the file, which GitLab refuses for the first entry of files"`
+	PreviousPath string  `json:"previous_path,omitempty" jsonschema:"Previous file path (for move)"`
 }
 
 // snippetVisibility returns a GitLab visibility value, defaulting snippets to private.
@@ -561,9 +561,7 @@ func buildUpdateFileOpts(files []UpdateFileInput) *[]*gl.UpdateSnippetFileOption
 		out[i] = &gl.UpdateSnippetFileOptions{
 			Action:   new(f.Action),
 			FilePath: new(f.FilePath),
-		}
-		if f.Content != "" {
-			out[i].Content = new(f.Content)
+			Content:  f.Content,
 		}
 		if f.PreviousPath != "" {
 			out[i].PreviousPath = new(f.PreviousPath)

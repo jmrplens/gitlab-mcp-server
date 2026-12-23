@@ -90,7 +90,7 @@ func TestSubgroupDirectList_EveryFilter_ReachesTheQuery(t *testing.T) {
 	}))
 	active, archived := true, false
 	_, err := SubgroupDirectList(t.Context(), client, SubgroupsListInput{
-		GroupID: "7", Search: "api", AllAvailable: true, Owned: true, MinAccessLevel: 30,
+		GroupID: "7", Search: "api", AllAvailable: new(true), Owned: true, MinAccessLevel: 30,
 		OrderBy: "path", Sort: "desc", Statistics: true, Visibility: "internal", TopLevelOnly: true,
 		WithCustomAttributes: true, CustomAttributes: map[string]string{"team": "platform"},
 		SkipGroups: []int64{4, 5}, RepositoryStorage: "nfs-02", Active: &active, Archived: &archived,

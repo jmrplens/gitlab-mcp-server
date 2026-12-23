@@ -300,6 +300,38 @@ func TestApprovalSettingRules_EveryOfferedField_ReachesTheBody(t *testing.T) {
 	})
 }
 
+// TestCreateApprovalSettingRule_ReportLists_TellEmptyFromLeftOut holds the two
+// lists GitLab gives a new rule defaults for to the three things a caller can
+// say. A rule created without them takes GitLab's own levels and states, and an
+// empty list is stored as given, which a create that dropped it turned into
+// those defaults.
+func TestCreateApprovalSettingRule_ReportLists_TellEmptyFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "name": "Coverage", "approvals_required": 1}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"severity_levels": "", "vulnerability_states": ""}},
+		{
+			Name:   "empty",
+			Params: map[string]any{"severity_levels": []any{}, "vulnerability_states": []any{}},
+			Want:   map[string]string{"severity_levels": `[]`, "vulnerability_states": `[]`},
+		},
+		{
+			Name:   "given",
+			Params: map[string]any{"severity_levels": []any{"high"}, "vulnerability_states": []any{"detected"}},
+			Want:   map[string]string{"severity_levels": `["high"]`, "vulnerability_states": `["detected"]`},
+		},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ApprovalSettingRuleCreateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, approvalSettingRuleJSON)
+		if _, err = CreateApprovalSettingRule(t.Context(), client, input); err != nil {
+			t.Fatalf("CreateApprovalSettingRule() error: %v", err)
+		}
+		return recorder.Member
+	})
+}
+
 // TestGetApprovalSettings_ProtectedBranchInherited_IsPublished verifies that
 // a setting rule's protected branch carries the inherited flag GitLab sends
 // beside the keys gl.ProtectedBranch models, and that a nil entry is skipped.

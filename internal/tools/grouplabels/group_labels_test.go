@@ -224,6 +224,36 @@ func TestList_WithSearch(t *testing.T) {
 	}
 }
 
+// TestList_ScopeFilters_TellFalseFromLeftOut holds the two filters GitLab
+// defaults to true to the three things a caller can say. A false the handler
+// dropped kept the ancestors' labels in the list and the projects' out of it.
+func TestList_ScopeFilters_TellFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"group_id": "10"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"include_ancestor_groups": "", "only_group_labels": ""}},
+		{
+			Name:   "both turned off",
+			Params: map[string]any{"include_ancestor_groups": false, "only_group_labels": false},
+			Want:   map[string]string{"include_ancestor_groups": "false", "only_group_labels": "false"},
+		},
+		{
+			Name:   "both turned on",
+			Params: map[string]any{"include_ancestor_groups": true, "only_group_labels": true},
+			Want:   map[string]string{"include_ancestor_groups": "true", "only_group_labels": "true"},
+		},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf("List() error: %v", err)
+		}
+		return recorder.Param
+	})
+}
+
 // TestList_WithOptions verifies the List_WithOptions handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the returned output matches the expected fields.
@@ -252,9 +282,9 @@ func TestList_WithOptions(t *testing.T) {
 	_, err := List(context.Background(), client, ListInput{
 		GroupID:                 "10",
 		WithCounts:              true,
-		IncludeAncestorGroups:   true,
+		IncludeAncestorGroups:   new(true),
 		IncludeDescendantGroups: true,
-		OnlyGroupLabels:         true,
+		OnlyGroupLabels:         new(true),
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)
