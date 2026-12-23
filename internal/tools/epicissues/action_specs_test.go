@@ -7,6 +7,7 @@ package epicissues
 
 import (
 	"net/http"
+	"reflect"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -27,6 +28,10 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	for _, spec := range specs {
 		if spec.OwnerPackage != "epicissues" || spec.IndividualTool.Name == "" {
 			t.Fatalf("unexpected ActionSpec metadata: %+v", spec)
+		}
+		want := []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("state", "OPEN", "CLOSED")}
+		if spec.IndividualTool.Name == "gitlab_epic_issue_list" && !reflect.DeepEqual(spec.InputSchemaOverrides, want) {
+			t.Errorf("InputSchemaOverrides = %+v, want %+v", spec.InputSchemaOverrides, want)
 		}
 	}
 }

@@ -2911,7 +2911,9 @@ audit-graphql-documents:
 ## check-graphql-shapes: fail when a struct a GraphQL response is decoded into
 ## cannot hold what its document selects, or declares a field the document
 ## never selects. Every other GraphQL gate reads the request; this one pairs
-## each document with its decoder and reads the answer.
+## each document with its decoder and reads the answer. It also fails when the
+## schema offers an argument no document of the package passes and
+## cmd/audit_graphql_shapes/argument_declarations.go does not answer.
 check-graphql-shapes:
 	go run ./cmd/audit_graphql_shapes/
 
@@ -2953,14 +2955,16 @@ audit-graphql-sent:
 ## read before a request is made each fail unless
 ## cmd/audit_graphql_shapes/sdk_declarations.go answers it, a field the schema
 ## offers that no document of the client-go service selects fails unless
-## cmd/audit_graphql_shapes/sdk_declarations_sent.go answers it, and so does a
-## declaration that answers nothing. That is what keeps the one-time triage of
-## issue 1022 true: a client-go bump that starts selecting a declared field
-## leaves its declaration stale, and one that stops selecting a field, or a
-## GraphQL re-pin that adds one, leaves a finding nothing answers, except on a
-## type declared whole rather than field by field, whose new fields that declaration
-## already answers. It reads the module cache, which a build of this
-## repository has already filled, and needs no network.
+## cmd/audit_graphql_shapes/sdk_declarations_sent.go answers it, an argument no
+## document of the service passes fails unless argument_declarations.go beside
+## them answers it, and so does a declaration that answers nothing. That is what
+## keeps the one-time triage of issue 1022 true: a client-go bump that starts
+## selecting a declared field leaves its declaration stale, and one that stops
+## selecting a field, or a GraphQL re-pin that adds one, leaves a finding
+## nothing answers, except on a type declared whole rather than field by field,
+## whose new fields that declaration already answers. It reads the module
+## cache, which a build of this repository has already filled, and needs no
+## network.
 check-graphql-sdk-shapes:
 	go run ./cmd/audit_graphql_shapes/ -sdk
 

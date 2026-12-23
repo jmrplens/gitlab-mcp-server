@@ -296,6 +296,37 @@ func backwardCursorHandler(t *testing.T) http.Handler {
 	}})
 }
 
+// forwardCursorHandler answers a children read and reports a request that is
+// not the page of 5 after abc, or that narrows by a state nobody asked for.
+func forwardCursorHandler(t *testing.T) http.Handler {
+	t.Helper()
+	return graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, r *http.Request) {
+		vars, _ := testutil.ParseGraphQLVariables(r)
+		if state, set := vars["state"]; set {
+			t.Errorf("state = %v, want none sent", state)
+		}
+		if first, ok := vars["first"].(float64); !ok || int(first) != 5 {
+			t.Errorf("first = %v, want 5", vars["first"])
+		}
+		if after, ok := vars["after"].(string); !ok || after != "abc" {
+			t.Errorf("after = %v, want abc", vars["after"])
+		}
+		testutil.RespondGraphQL(w, http.StatusOK, gqlChildrenData)
+	}})
+}
+
+// stateHandler answers a children read and reports a request that does not
+// ask for the children in state want.
+func stateHandler(t *testing.T, want string) http.Handler {
+	t.Helper()
+	return graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, r *http.Request) {
+		if vars, _ := testutil.ParseGraphQLVariables(r); vars["state"] != want {
+			t.Errorf("state = %v, want %s", vars["state"], want)
+		}
+		testutil.RespondGraphQL(w, http.StatusOK, gqlChildrenData)
+	}})
+}
+
 // TestList verifies the List handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the returned output matches the expected fields.
@@ -338,18 +369,20 @@ func TestList(t *testing.T) {
 			},
 		},
 		{
-			name:  "passes pagination parameters",
-			input: ListInput{FullPath: testFullPath, IID: 1, GraphQLPaginationInput: toolutil.GraphQLPaginationInput{First: new(5), After: "abc"}},
-			handler: graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetHierarchy": func(w http.ResponseWriter, r *http.Request) {
-				vars, _ := testutil.ParseGraphQLVariables(r)
-				if first, ok := vars["first"].(float64); !ok || int(first) != 5 {
-					t.Errorf("first = %v, want 5", vars["first"])
+			name:    "sends the state asked for",
+			input:   ListInput{FullPath: testFullPath, IID: 1, State: "CLOSED"},
+			handler: stateHandler(t, "CLOSED"),
+			check: func(t *testing.T, out ListOutput) {
+				t.Helper()
+				if len(out.Issues) != 1 {
+					t.Fatalf("got %d issues, want 1", len(out.Issues))
 				}
-				if after, ok := vars["after"].(string); !ok || after != "abc" {
-					t.Errorf("after = %v, want abc", vars["after"])
-				}
-				testutil.RespondGraphQL(w, http.StatusOK, gqlChildrenData)
-			}}),
+			},
+		},
+		{
+			name:    "passes pagination parameters",
+			input:   ListInput{FullPath: testFullPath, IID: 1, GraphQLPaginationInput: toolutil.GraphQLPaginationInput{First: new(5), After: "abc"}},
+			handler: forwardCursorHandler(t),
 			check: func(t *testing.T, out ListOutput) {
 				t.Helper()
 				if len(out.Issues) != 1 {

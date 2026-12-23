@@ -23,13 +23,13 @@ const hintEpicGIDResolution = "could not resolve epic GID; verify full_path with
 // GraphQL queries and mutations for work item hierarchy operations.
 
 const queryListChildren = `
-query($fullPath: ID!, $iid: String!, $first: Int, $after: String, $last: Int, $before: String) {
+query($fullPath: ID!, $iid: String!, $state: WorkItemState, $first: Int, $after: String, $last: Int, $before: String) {
   namespace(fullPath: $fullPath) {
     workItem(iid: $iid) {
       id
       widgets {
         ... on WorkItemWidgetHierarchy {
-          children(first: $first, after: $after, last: $last, before: $before) {
+          children(state: $state, first: $first, after: $after, last: $last, before: $before) {
             pageInfo {
               hasNextPage
               hasPreviousPage
@@ -436,6 +436,7 @@ func resolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, fullPa
 type ListInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the group (e.g. my-group or my-group/sub-group),required"`
 	IID      int64  `json:"epic_iid"       jsonschema:"Epic IID within the group,required"`
+	State    string `json:"state,omitempty" jsonschema:"List only the children in this state: OPEN or CLOSED. Leave it out for both"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -544,6 +545,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	vars["fullPath"] = input.FullPath
 	vars["iid"] = strconv.FormatInt(input.IID, 10)
+	if input.State != "" {
+		vars["state"] = input.State
+	}
 
 	var resp gqlChildrenResponse
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{

@@ -1793,7 +1793,11 @@ func TestRunMain_EveryFlagReachesTheRun(t *testing.T) {
 		{name: "-schema", stream: errOut.String(), want: " types from " + schema + ", not the pinned schema)\n"},
 		{
 			name: "the committed declarations", stream: errOut.String(),
-			want: fmt.Sprintf("0 disagreement(s) in 3 pairing(s), 0 unpaired or unreadable, %d stale declaration(s), 28 field(s) neither read nor declared (", len(declaredSent)+len(undecidedSent)),
+			want: fmt.Sprintf("0 disagreement(s) in 3 pairing(s), 0 unpaired or unreadable, %d stale declaration(s), 28 field(s) neither read nor declared (", len(declaredSent)+len(undecidedSent)+len(declaredArguments())),
+		},
+		{
+			name: "a stale argument declaration by its key", stream: errOut.String(),
+			want: "\nargument_declarations.go: " + declaredArguments()[0].key() + " is declared",
 		},
 		{name: "the committed undecided packages", stream: errOut.String(), want: "sent_declarations.go: " + undecidedSent[0] + " is listed as holding fields nobody has decided about"},
 		{name: "a stale declaration by its key", stream: errOut.String(), want: "sent_declarations.go: " + declaredSent[0].key() + " is declared"},

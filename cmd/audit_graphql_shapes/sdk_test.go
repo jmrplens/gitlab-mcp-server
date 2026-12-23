@@ -356,7 +356,7 @@ func TestRunSDK_EveryFindingDeclared_PassesAndListsTheAnswersUnderVerbose(t *tes
 		"    declared  sdk.ProjectsService Board.title (String!): offered at data.project.features.board of getProject (sdk.go:64) and selected by no document of the service\n",
 		"    declared  sdk Project.id (ID!): offered at data.project of getStars (sdk.go:116) and selected by no document of the service\n",
 		"    not reached  NotesService.Create\n    not reached  NotesService.Edit\n",
-		", 4 pairing(s) judged at the sends this server reaches, 2 function(s) holding a send it never calls: 1 disagreement(s), 2 unjudged send(s) and 6 sent field(s), every one declared (",
+		", 4 pairing(s) judged at the sends this server reaches, 2 function(s) holding a send it never calls: 1 disagreement(s), 2 unjudged send(s), 6 sent field(s) and 0 argument(s), every one declared (",
 	} {
 		t.Run(strings.TrimSpace(want), func(t *testing.T) {
 			if !strings.Contains(out, want) {
@@ -760,6 +760,11 @@ func TestRunMain_SDK_HoldsTheRunToTheCommittedTables(t *testing.T) {
 	if got := strings.Count(errOut.String(), "\nsdk_declarations.go: ") + strings.Count(errOut.String(), "\nsdk_declarations_sent.go: "); got != want {
 		t.Errorf("runMain() reported %d stale declaration(s), want the %d the committed tables hold:\n%s", got, want, errOut.String())
 	}
+	t.Run("an argument declaration is named in the file that keeps it", func(t *testing.T) {
+		if got := strings.Count(errOut.String(), "\nargument_declarations.go: "); got != len(declaredSDKArguments()) || got == 0 {
+			t.Errorf("runMain() named %d stale argument declaration(s), want the %d the committed table holds", got, len(declaredSDKArguments()))
+		}
+	})
 	t.Run("a sent declaration is named in the file that keeps it", func(t *testing.T) {
 		if got := strings.Count(errOut.String(), "\nsdk_declarations_sent.go: "); got != len(declaredSDK.sent) {
 			t.Errorf("runMain() named %d stale sent declaration(s) in sdk_declarations_sent.go, want %d", got, len(declaredSDK.sent))

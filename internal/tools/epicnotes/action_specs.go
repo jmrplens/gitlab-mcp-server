@@ -139,14 +139,20 @@ func epicNoteOptions(individualTool string) toolutil.ActionSpecOptions {
 func decorateEpicNoteMeta(options *toolutil.ActionSpecOptions, individualTool string) {
 	switch individualTool {
 	case "gitlab_epic_note_list":
-		options.Usage = "List all comments (notes) on an epic, including system notes. Use when the task asks to read an epic's discussion, recent comments, or activity. Notes are served through the Work Items GraphQL API with keyset (cursor) pagination. Pages forward only: this GitLab connection takes first and after, and rejects last and before."
+		options.Usage = "List all comments (notes) on an epic, including system notes. Use when the task asks to read an epic's discussion, recent comments, or activity. filter=ONLY_COMMENTS leaves the system notes out, filter=ONLY_ACTIVITY lists them alone, and sort=CREATED_DESC starts with the newest thread. Notes are served through the Work Items GraphQL API with keyset (cursor) pagination. Pages forward only: this GitLab connection takes first and after, and rejects last and before."
 		options.Aliases = []string{"list epic comments", "show epic notes", "read epic discussion", "get epic comments"}
 		options.RelatedActions = []string{actionEpicNoteGet, actionEpicNoteCreate, actionEpicGet, actionEpicDiscussionGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"full_path": fullPathGuidance(),
 			"epic_iid":  epicIIDGuidance(),
 		}
-		options.IndividualTool.Description = "List all notes (comments) on an epic. Returns: notes with author, body, system and internal flags, resolution state, timestamps, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_epic_note_get, gitlab_epic_note_create, gitlab_get_epic_discussion."
+		// Without the second override the sort of a REST list (asc, desc) would
+		// be published, which GitLab refuses here.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("filter", "ALL_NOTES", "ONLY_COMMENTS", "ONLY_ACTIVITY"),
+			toolutil.SchemaEnumOverride("sort", "CREATED_ASC", "CREATED_DESC"),
+		}
+		options.IndividualTool.Description = "List the notes (comments) on an epic: all of them, or only the comments or the activity, by the oldest or the newest thread first. Returns: notes with author, body, system and internal flags, resolution state, timestamps, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_epic_note_get, gitlab_epic_note_create, gitlab_get_epic_discussion."
 	case "gitlab_epic_note_get":
 		options.Usage = "Get one epic note by params.note_id. Use when the task references a specific comment or note ID on an epic."
 		options.Aliases = []string{"get epic comment", "show epic note", "fetch epic note"}

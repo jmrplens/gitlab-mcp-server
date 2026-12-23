@@ -58,7 +58,10 @@ type sdkStatus struct {
 	// sent are the fields the schema offers at an object a reached decoder
 	// reads and no document of its service selects, classified.
 	sent []sentField
-	// stale names every declaration of the three tables that answered nothing.
+	// arguments are the arguments the schema offers that no document of their
+	// service passes, classified.
+	arguments []argumentGap
+	// stale names every declaration of the four tables that answered nothing.
 	stale []string
 }
 
@@ -92,8 +95,8 @@ func (s sdkUnjudgedSend) declared() bool { return s.Category != "" }
 // runSDK is [run] for the client-go half: it loads the client-go go.mod
 // requires and this repository's own packages, decides which client-go sends
 // this server reaches, judges each of those against its decoder and asks the
-// schema what it offers that no document of the send's service selects, and
-// holds every answer to the three declaration tables.
+// schema what it offers that no document of the send's service selects or
+// passes, and holds every answer to the four declaration tables.
 //
 // Unlike the run over our own documents, a sent finding nothing declares
 // fails here. The surface is client-go's and small, an answer is a one-line
@@ -159,6 +162,7 @@ func loadSDKProgram(dir string) (*program, error) {
 func (s *sdkStatus) judge(schema *ast.Schema, tables sdkTables, pairings []pairing, problems []problem) {
 	var offered []sentField
 	selected := map[string]bool{}
+	arguments := newArgumentWalk(schema)
 	var failures []sdkShapeFinding
 	for i := range pairings {
 		p := &pairings[i]
@@ -178,6 +182,7 @@ func (s *sdkStatus) judge(schema *ast.Schema, tables sdkTables, pairings []pairi
 			continue
 		}
 		s.pairings = append(s.pairings, *p)
+		arguments.add(document, p)
 		judgement := judgePairing(schema, document, p)
 		offered = append(offered, judgement.sent...)
 		s.coverage.add(judgement.coverage)
@@ -207,13 +212,14 @@ func (s *sdkStatus) judge(schema *ast.Schema, tables sdkTables, pairings []pairi
 	var unusedShapes, unusedSends []string
 	s.failures, unusedShapes = classifyShapes(tables.shapes, failures)
 	s.unjudged, unusedSends = classifySends(tables.sends, unjudged)
-	s.stale = slices.Concat(inFile("sdk_declarations.go", unusedShapes), inFile("sdk_declarations.go", unusedSends), inFile("sdk_declarations_sent.go", unusedSent))
+	var unusedArguments []string
+	s.arguments, unusedArguments = classifyArguments(tables.arguments, arguments.gaps(s.dir))
+	s.stale = slices.Concat(inFile("sdk_declarations.go", unusedShapes), inFile("sdk_declarations.go", unusedSends),
+		inFile("sdk_declarations_sent.go", unusedSent), inFile("argument_declarations.go", unusedArguments))
 }
 
 // inFile names the file each stale declaration is kept in, so the line that
-// reports it sends the reader to the table that holds it: the disagreements
-// and the sends are answered in sdk_declarations.go and the sent fields in
-// sdk_declarations_sent.go.
+// reports it sends the reader to the table that holds it.
 func inFile(file string, keys []string) []string {
 	named := make([]string, len(keys))
 	for i, key := range keys {
@@ -283,8 +289,8 @@ func shortName(fn *types.Func) string {
 
 // reportSDK renders a client-go run and returns its exit status.
 //
-// Every disagreement, unjudged send and sent field nothing declares is a
-// stderr line, as is every document no send carries and every declaration
+// Every disagreement, unjudged send, sent field and argument nothing declares
+// is a stderr line, as is every document no send carries and every declaration
 // that answers nothing; -v lists what the declarations answer and the sends
 // this server never reaches beside them.
 func reportSDK(cfg auditRun, out, errOut io.Writer, status sdkStatus) int {
@@ -303,6 +309,7 @@ func reportSDK(cfg auditRun, out, errOut io.Writer, status sdkStatus) int {
 			sendWhere(status.dir, field.position, field.origin))
 		failing += reportDeclared(out, errOut, cfg.verbose, line, field.declared(), field.Reason)
 	}
+	failing += reportArguments(out, errOut, cfg.verbose, status.arguments)
 	for _, trouble := range status.unpaired {
 		fmt.Fprintf(errOut, "%s (%s): %s\n", trouble.Package, relative(trouble.Position, status.dir), trouble.Message)
 	}
@@ -322,8 +329,8 @@ func reportSDK(cfg auditRun, out, errOut io.Writer, status sdkStatus) int {
 			prefix, scope, failing, len(status.unpaired), len(status.stale), status.provenance)
 		return 1
 	}
-	fmt.Fprintf(out, "%s %s: %d disagreement(s), %d unjudged send(s) and %d sent field(s), every one declared (%s)\n",
-		prefix, scope, len(status.failures), len(status.unjudged), len(status.sent), status.provenance)
+	fmt.Fprintf(out, "%s %s: %d disagreement(s), %d unjudged send(s), %d sent field(s) and %d argument(s), every one declared (%s)\n",
+		prefix, scope, len(status.failures), len(status.unjudged), len(status.sent), len(status.arguments), status.provenance)
 	return 0
 }
 

@@ -20,7 +20,8 @@ import (
 // joined there as never covered.
 func sdkGatingReason() string {
 	return "Every finding of this run fails it unless a declaration answers it, in sdk_declarations.go for a " +
-		"disagreement or an unjudged send and in sdk_declarations_sent.go for a sent field, and so does every " +
+		"disagreement or an unjudged send, in sdk_declarations_sent.go for a sent field and in argument_declarations.go " +
+		"for an argument, and so does every " +
 		"declaration that answers nothing. The surface is client-go's and small, an answer to a field it leaves out " +
 		"is a declaration saying what client-go leaves out, and the tables are the record of the " +
 		"one-time triage: a client-go bump that starts selecting a declared field leaves the declaration stale, and " +
@@ -57,6 +58,9 @@ type sdkReport struct {
 	// Sent are the fields the schema offers that no document of their service
 	// selects, each with the declaration that answers it.
 	Sent []sentField `json:"sent,omitempty"`
+	// Arguments are the arguments the schema offers that no document of their
+	// service passes, each with the declaration that answers it.
+	Arguments []argumentGap `json:"arguments,omitempty"`
 	// Disagreements and Unjudged are the shape findings and the unpairable
 	// sends, each with the declaration that answers it.
 	Disagreements []sdkShapeFinding `json:"disagreements,omitempty"`
@@ -117,6 +121,7 @@ func newSDKReport(status sdkStatus) sdkReport {
 		},
 		Summary:            summarizeSent(status.sent),
 		Sent:               status.sent,
+		Arguments:          status.arguments,
 		Disagreements:      status.failures,
 		Unjudged:           status.unjudged,
 		UnusedDeclarations: status.stale,

@@ -62,6 +62,9 @@ type auditRun struct {
 	// reported; one anywhere else fails the run. Nil fails none, which is what
 	// a fixture run is given (see [unansweredSent]).
 	undecided []string
+	// argumentDeclarations answer the arguments no document passes, and are
+	// carried here for the same reason the sent ones are.
+	argumentDeclarations []argumentDeclaration
 	// sdk selects the client-go half of the audit (see [runSDK]), which is
 	// held to sdkDeclarations, carried here for the same reason.
 	sdk             bool
@@ -97,15 +100,16 @@ func runMain(args []string, out, errOut io.Writer) int {
 	}
 
 	cfg := auditRun{
-		dir:             *dir,
-		verbose:         *verbose,
-		patterns:        auditPatterns,
-		schemaPath:      *schemaPath,
-		reportPath:      *reportPath,
-		declarations:    declaredSent,
-		undecided:       undecidedSent,
-		sdk:             *sdk,
-		sdkDeclarations: declaredSDK,
+		dir:                  *dir,
+		verbose:              *verbose,
+		patterns:             auditPatterns,
+		schemaPath:           *schemaPath,
+		reportPath:           *reportPath,
+		declarations:         declaredSent,
+		undecided:            undecidedSent,
+		argumentDeclarations: declaredArguments(),
+		sdk:                  *sdk,
+		sdkDeclarations:      declaredSDK,
 	}
 	if cfg.sdk {
 		return runSDK(cfg, out, errOut)
@@ -134,6 +138,7 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 		coverage sentCoverage
 	)
 	selected := map[string]bool{}
+	arguments := newArgumentWalk(schema)
 	judged := make(map[string]bool, len(pairings))
 	for i := range pairings {
 		p := &pairings[i]
@@ -147,6 +152,7 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 			})
 			continue
 		}
+		arguments.add(document, p)
 		judgement := judgePairing(schema, document, p)
 		findings = append(findings, judgement.findings...)
 		offered = append(offered, judgement.sent...)
@@ -166,7 +172,10 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 	}
 	problems = append(problems, unpaired...)
 
+	leftOut, unusedArguments := classifyArguments(cfg.argumentDeclarations, arguments.gaps(absolute(cfg.dir)))
 	stale, unanswered, err := reportSent(cfg, out, sentRun{
+		arguments:  leftOut,
+		unused:     unusedArguments,
 		provenance: provenance,
 		pkgs:       loaded.pkgs,
 		pairings:   pairings,
@@ -184,21 +193,28 @@ func run(cfg auditRun, out, errOut io.Writer) int {
 		pairings:   pairings,
 		findings:   findings,
 		problems:   problems,
-		stale:      stale,
-		unanswered: unanswered,
+		arguments:  leftOut,
+		stale: slices.Concat(
+			inFile("sent_declarations.go", stale),
+			inFile("argument_declarations.go", staleArguments(unusedArguments)),
+		),
+		unanswered: inFile("sent_declarations.go", unanswered),
 	})
 }
 
 // auditResult is everything one run produced, gathered so the renderer takes
 // the run rather than a row of positional arguments: the provenance line every
 // summary ends with, the pairings that were judged, the findings filed under
-// them, the problems that belong to no pairing, the declarations that no
-// longer answer anything, and the offered fields nothing answers.
+// them, the problems that belong to no pairing, the arguments no document
+// passes, each with the declaration that answers it or none, and the
+// declarations that no longer answer anything and the offered fields nothing
+// answers, each under the file that has to change.
 type auditResult struct {
 	provenance string
 	pairings   []pairing
 	findings   []finding
 	problems   []problem
+	arguments  []argumentGap
 	stale      []string
 	unanswered []string
 }
@@ -215,7 +231,8 @@ type auditResult struct {
 func reportSent(cfg auditRun, out io.Writer, run sentRun) (stale, unanswered []string, err error) {
 	found := dedupeSent(run.offered, collectPublished(run.pkgs), run.selected, absolute(cfg.dir))
 	classified, unused := classifySent(cfg.declarations, found)
-	written := newSentReport(run.provenance, len(run.pairings), run.coverage, uncovered(cfg.dir, run.pairings), classified, unused)
+	written := newSentReport(run.provenance, len(run.pairings), run.coverage, uncovered(cfg.dir, run.pairings), classified, slices.Concat(unused, run.unused))
+	written.Arguments = run.arguments
 
 	if cfg.reportPath != "" {
 		if writeErr := writeSentReport(cfg.reportPath, written); writeErr != nil {
@@ -236,6 +253,10 @@ type sentRun struct {
 	coverage   sentCoverage
 	offered    []sentField
 	selected   map[string]bool
+	// arguments are the classified arguments no document passes and unused the
+	// argument declarations that answered none, both only for the report.
+	arguments []argumentGap
+	unused    []string
 }
 
 // uncovered names the GraphQL the request inventory records that this walk
@@ -351,21 +372,23 @@ func report(cfg auditRun, out, errOut io.Writer, result auditResult) int {
 	for _, trouble := range result.problems {
 		fmt.Fprintf(errOut, "%s (%s): %s\n", trouble.Package, relative(trouble.Position, root), trouble.Message)
 	}
+	undeclared := reportArguments(out, errOut, cfg.verbose, result.arguments)
 	for _, message := range slices.Concat(result.stale, result.unanswered) {
-		fmt.Fprintf(errOut, "sent_declarations.go: %s\n", message)
+		fmt.Fprintln(errOut, message)
 	}
 
 	if len(result.pairings) == 0 {
 		fmt.Fprintf(errOut, "\n%s found no send to judge under %s\n", prefix, strings.Join(cfg.patterns, " "))
 		return 1
 	}
-	if disagreements > 0 || len(result.problems) > 0 || len(result.stale) > 0 || len(result.unanswered) > 0 {
-		fmt.Fprintf(errOut, "\n%s %d disagreement(s) in %d pairing(s), %d unpaired or unreadable, %d stale declaration(s)%s%s (%s)\n",
-			prefix, disagreements, len(result.pairings), len(result.problems), len(result.stale), unansweredClause(result.unanswered), unjudged.clause(), result.provenance)
+	if disagreements > 0 || len(result.problems) > 0 || undeclared > 0 || len(result.stale) > 0 || len(result.unanswered) > 0 {
+		fmt.Fprintf(errOut, "\n%s %d disagreement(s) in %d pairing(s), %d unpaired or unreadable, %d stale declaration(s)%s%s%s (%s)\n",
+			prefix, disagreements, len(result.pairings), len(result.problems), len(result.stale), unansweredClause(result.unanswered),
+			undeclaredArguments(undeclared), unjudged.clause(), result.provenance)
 		return 1
 	}
-	fmt.Fprintf(out, "%s %d pairing(s) agree with their documents, %d selection(s) nothing reads%s (%s)\n",
-		prefix, len(result.pairings)-unjudged.pairings, unread, unjudged.clause(), result.provenance)
+	fmt.Fprintf(out, "%s %d pairing(s) agree with their documents, %d selection(s) nothing reads%s%s (%s)\n",
+		prefix, len(result.pairings)-unjudged.pairings, unread, declaredArgumentsClause(len(result.arguments)), unjudged.clause(), result.provenance)
 	return 0
 }
 

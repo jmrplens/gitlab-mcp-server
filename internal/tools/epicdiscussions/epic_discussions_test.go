@@ -319,6 +319,41 @@ func TestListWith_UndeclaredPaginationVariable(t *testing.T) {
 	}
 }
 
+// TestList_SendsTheVariablesTheCallerNamed holds the variables the list sends
+// to the input: the filter and the order when they are set, and neither when
+// they are not, so GitLab applies its own defaults.
+func TestList_SendsTheVariablesTheCallerNamed(t *testing.T) {
+	cases := []struct {
+		name  string
+		input ListInput
+		want  map[string]any
+	}{
+		{
+			name:  "filter and order",
+			input: ListInput{FullPath: testFullPath, IID: 5, Filter: "ONLY_COMMENTS", Sort: "CREATED_DESC", GraphQLPaginationInput: toolutil.GraphQLPaginationInput{First: new(7)}},
+			want:  map[string]any{"fullPath": testFullPath, "iid": "5", "filter": "ONLY_COMMENTS", "sort": "CREATED_DESC", "first": float64(7)},
+		},
+		{
+			name:  "neither",
+			input: ListInput{FullPath: testFullPath, IID: 5, GraphQLPaginationInput: toolutil.GraphQLPaginationInput{First: new(7)}},
+			want:  map[string]any{"fullPath": testFullPath, "iid": "5", "first": float64(7)},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": func(w http.ResponseWriter, r *http.Request) {
+				if vars, err := testutil.ParseGraphQLVariables(r); err != nil || !reflect.DeepEqual(vars, tc.want) {
+					t.Errorf("variables = %v (error %v), want %v", vars, err, tc.want)
+				}
+				testutil.RespondGraphQL(w, http.StatusOK, gqlDiscussionsData)
+			}})
+			if _, err := List(context.Background(), testutil.NewTestClient(t, handler), tc.input); err != nil {
+				t.Fatalf("List() error = %v, want nil", err)
+			}
+		})
+	}
+}
+
 // TestList_GraphQLErrorsAreReported verifies that a document GitLab refused is
 // answered with its errors rather than as a missing epic.
 //
@@ -2371,6 +2406,7 @@ type epicThreads struct {
 
 	mu    sync.Mutex
 	asked []string
+	kept  []string
 }
 
 // epicThreadsPage is how many threads, and how many notes of a thread, one
@@ -2385,6 +2421,14 @@ func (e *epicThreads) cursors() []string {
 	return slices.Clone(e.asked)
 }
 
+// filters are the filter and the order each request carried, "filter/sort", in
+// the order the requests came.
+func (e *epicThreads) filters() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.kept)
+}
+
 // serve answers a request for a page of threads.
 func (e *epicThreads) serve(t *testing.T) http.HandlerFunc {
 	t.Helper()
@@ -2395,6 +2439,8 @@ func (e *epicThreads) serve(t *testing.T) http.HandlerFunc {
 				IID        string `json:"iid"`
 				After      string `json:"after"`
 				NotesAfter string `json:"notesAfter"`
+				Filter     string `json:"filter"`
+				Sort       string `json:"sort"`
 			} `json:"variables"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -2406,6 +2452,7 @@ func (e *epicThreads) serve(t *testing.T) http.HandlerFunc {
 		}
 		e.mu.Lock()
 		e.asked = append(e.asked, vars.After+"/"+vars.NotesAfter)
+		e.kept = append(e.kept, vars.Filter+"/"+vars.Sort)
 		requests := len(e.asked)
 		e.mu.Unlock()
 		if e.answered > 0 && requests > e.answered {
@@ -2534,6 +2581,21 @@ func TestList_AnswersWholeThreads(t *testing.T) {
 	}
 	if got, want := epic.cursors(), []string{"2/", "2/2"}; !slices.Equal(got, want) {
 		t.Errorf("requests carried the cursors %q, want %q", got, want)
+	}
+}
+
+// TestList_RestOfALongThread_IsAskedForAsThePageWas verifies that the request
+// completing a long thread carries the filter and the order of the page it
+// completes. Under another one GitLab numbers the threads and their notes
+// differently, so the cursors would point into another list.
+func TestList_RestOfALongThread_IsAskedForAsThePageWas(t *testing.T) {
+	epic := &epicThreads{threads: [][]int64{{1, 2, 3}}}
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": epic.serve(t)}))
+	if _, err := List(t.Context(), client, ListInput{FullPath: testFullPath, IID: 5, Filter: "ONLY_COMMENTS", Sort: "CREATED_DESC"}); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if got, want := epic.filters(), []string{"ONLY_COMMENTS/CREATED_DESC", "ONLY_COMMENTS/CREATED_DESC"}; !slices.Equal(got, want) {
+		t.Errorf("requests carried the filter and the order %q, want %q", got, want)
 	}
 }
 
