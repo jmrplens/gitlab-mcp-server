@@ -92,8 +92,9 @@ type ActionRoute struct {
 	Destructive  bool
 	// DestructiveEffect says what one call of a destructive action destroys
 	// beyond what the action's name says, for the refusal of a call nobody
-	// has confirmed. Nil when the name says all of it, which is every action
-	// whose arguments do not change what is lost. See
+	// has confirmed. Nil for an action that declares none: its refusal then
+	// names the action alone, even where an argument widens what is lost, as
+	// hard_delete does on enterprise_user.delete. See
 	// [ActionRoute.WithDestructiveEffect].
 	DestructiveEffect DestructiveEffect
 	InputType         reflect.Type
