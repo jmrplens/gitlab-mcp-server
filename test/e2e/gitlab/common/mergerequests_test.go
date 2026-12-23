@@ -12,6 +12,7 @@
 package common
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/branches"
@@ -58,7 +59,12 @@ func TestMergeRequest_Create_FromABranchWithACommit(t *testing.T) {
 
 		opened := harness.Do[mergerequests.Output](s, actionMergeRequestCreate, withParams(params, map[string]any{
 			"source_branch": branch, "target_branch": project.DefaultBranch, "title": e.Name("mr"),
+			"labels": []string{"kept", "dropped"}, "add_labels": []string{"added"}, "remove_labels": []string{"dropped"},
 		}))
+		slices.Sort(opened.Labels)
+		if !slices.Equal(opened.Labels, []string{"added", "kept"}) {
+			e.T.Errorf("merge request create answered the labels %v, want kept, added beside it, and dropped left off", opened.Labels)
+		}
 		if opened.IID == 0 || opened.SourceBranch != branch || opened.TargetBranch != project.DefaultBranch || opened.State != "opened" {
 			e.T.Errorf("merge request create answered %+v, want an opened merge request from %q into %q", opened, branch, project.DefaultBranch)
 		}

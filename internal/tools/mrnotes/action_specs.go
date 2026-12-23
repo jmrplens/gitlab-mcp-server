@@ -146,7 +146,7 @@ func decorateMRNoteMeta(options *toolutil.ActionSpecOptions, individualTool stri
 		}
 		options.IndividualTool.Description = "Add a general comment (note) to a merge request. Returns: the created note with id, author, body, timestamps, and resolvable/internal flags. See also: gitlab_mr_notes_list, gitlab_mr_get, gitlab_mr_discussion_create."
 	case "gitlab_mr_notes_list":
-		options.Usage = "List all comments (notes) on a merge request, including system notes. Use when the task asks to read an MR's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination."
+		options.Usage = "List all comments (notes) on a merge request, including system notes. Use when the task asks to read an MR's discussion, recent comments, or activity. activity_filter narrows to only_comments or only_activity. Supports order_by, sort, and offset pagination."
 		options.Aliases = []string{"list mr comments", "show merge request notes", "read mr discussion", "get merge request comments"}
 		options.RelatedActions = []string{actionMRNoteGet, actionMRNoteCreate, actionMRGet, actionMRDiscussionList}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -162,6 +162,7 @@ func decorateMRNoteMeta(options *toolutil.ActionSpecOptions, individualTool stri
 		// https://docs.gitlab.com/api/notes/ (list all merge request notes): notes order by created_at or updated_at only.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at"),
+			toolutil.SchemaEnumOverride("activity_filter", "all_notes", "only_comments", "only_activity"),
 		}
 	case "gitlab_mr_note_get":
 		options.Usage = "Get one merge request note by params.note_id. Use when the task references a specific comment or note ID on an MR."

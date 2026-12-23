@@ -157,8 +157,17 @@ func TestMRApprovalRules_Lifecycle_ReadsStateAndManagesARule(t *testing.T) {
 		// names nobody as any_approver and allows one per request, so a
 		// second rule without approvers is refused with 400.
 		second := harness.Do[mrapprovals.RuleOutput](s, actionMRApprovalRuleCreate, withParams(params, map[string]any{
-			"name": e.Name("rule-page"), "approvals_required": 1, "user_ids": []int64{e.Runtime().UserID},
+			"name": e.Name("rule-page"), "approvals_required": 1, "usernames": []string{e.Runtime().Username},
 		}))
+		if len(second.Users) != 1 || second.Users[0].Username != e.Runtime().Username {
+			e.T.Errorf("approval_rule_create with a username answered the users %+v, want %s", second.Users, e.Runtime().Username)
+		}
+		kept := harness.Do[mrapprovals.RuleOutput](s, actionMRApprovalRuleUpdate, withParams(params, map[string]any{
+			"approval_rule_id": second.ID, "usernames": []string{e.Runtime().Username}, "group_ids": []int64{}, "remove_hidden_groups": true,
+		}))
+		if len(kept.Users) != 1 || len(kept.Groups) != 0 {
+			e.T.Errorf("approval_rule_update answered %d user(s) and %d group(s), want the one user named and no group", len(kept.Users), len(kept.Groups))
+		}
 		assertPagesOneAtATime(e, s, actionMRApprovalRules, params, func(out mrapprovals.RulesOutput) ([]string, toolutil.PaginationOutput) {
 			return idKeys(mrApprovalRuleIDs(out.Rules)), out.Pagination
 		})

@@ -124,13 +124,14 @@ type PublishInput struct {
 	NoteID    int64                `json:"note_id"    jsonschema:"Draft note ID,required"`
 }
 
-// PublishAllInput defines parameters for publishing all draft notes. The
-// three optional fields finish the review in the same call: a summary note
-// posted after the drafts, whether that note is internal, and the review state
-// the caller records as a reviewer.
+// PublishAllInput defines parameters for publishing all draft notes, or the
+// ones IDs names. The three other optional fields finish the review in the
+// same call: a summary note posted after the drafts, whether that note is
+// internal, and the review state the caller records as a reviewer.
 type PublishAllInput struct {
 	ProjectID     toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID         int64                `json:"merge_request_iid"     jsonschema:"Merge request internal ID,required"`
+	IDs           []int64              `json:"ids,omitempty" jsonschema:"IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7: an older one ignores it and publishes every draft, so there publish them one by one with mr_review.draft_note_publish"`
 	Note          string               `json:"note,omitempty" jsonschema:"Summary comment GitLab posts on the merge request after publishing the drafts. Markdown is supported"`
 	Internal      *bool                `json:"internal,omitempty" jsonschema:"Whether the summary note is internal, visible only to members who can see internal notes. Defaults to false and applies only together with note"`
 	ReviewerState string               `json:"reviewer_state,omitempty" jsonschema:"Review state to record for the caller as a reviewer after publishing: requested_changes or reviewed. It does not record a formal approval"`
@@ -649,6 +650,9 @@ func PublishAll(ctx context.Context, client *gitlabclient.Client, input PublishA
 	if input.MRIID <= 0 {
 		return toolutil.ErrRequiredInt64("draftNotePublishAll", "merge_request_iid")
 	}
+	if err := checkPublishedIDs(input.IDs); err != nil {
+		return err
+	}
 	if err := toolutil.ConfirmQuickActions(ctx, "draftNotePublishAll", input.Note); err != nil {
 		return err
 	}
@@ -659,10 +663,26 @@ func PublishAll(ctx context.Context, client *gitlabclient.Client, input PublishA
 	if input.ReviewerState != "" {
 		opts.ReviewerState = new(input.ReviewerState)
 	}
-	_, err := client.GL().DraftNotes.PublishAllDraftNotesWithOptions(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx)) //nolint:staticcheck // SA1019: the only binding that carries note, internal and reviewer_state until client-go v4 folds them into PublishAllDraftNotes.
+	_, err := client.GL().DraftNotes.PublishAllDraftNotesWithOptions(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx), //nolint:staticcheck // SA1019: the only binding that carries note, internal and reviewer_state until client-go v4 folds them into PublishAllDraftNotes.
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"ids": input.IDs}))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("draftNotePublishAll", err, http.StatusForbidden,
 			"publishes all current user's draft notes on the MR. Cannot be undone; verify project_id + merge_request_iid; use mr_review.draft_note_list first to review pending drafts")
+	}
+	return nil
+}
+
+// checkPublishedIDs refuses an ids that names no draft note. GitLab takes an
+// empty list as none to publish and answers it with success, and leaves out
+// an ID that is not one of the caller's drafts without saying so.
+func checkPublishedIDs(ids []int64) error {
+	if ids != nil && len(ids) == 0 {
+		return errors.New("draftNotePublishAll: ids names no draft note: omit it to publish all of them, or pass the IDs mr_review.draft_note_list shows")
+	}
+	for i, id := range ids {
+		if id <= 0 {
+			return fmt.Errorf("draftNotePublishAll: ids[%d] must be the ID of a draft note mr_review.draft_note_list shows, got %d", i, id)
+		}
 	}
 	return nil
 }

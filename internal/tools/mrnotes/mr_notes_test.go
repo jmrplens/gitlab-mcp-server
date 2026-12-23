@@ -463,11 +463,14 @@ func TestList_SortAndOrderByForwarded(t *testing.T) {
 		if got := r.URL.Query().Get("sort"); got != "desc" {
 			t.Errorf("sort = %q, want %q", got, "desc")
 		}
+		if got := r.URL.Query().Get("activity_filter"); got != "only_activity" {
+			t.Errorf("activity_filter = %q, want %q", got, "only_activity")
+		}
 		testutil.RespondJSON(w, http.StatusOK, `[{"id":1,"body":"b","author":{"username":"u"},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","system":false}]`)
 	}))
 
 	out, err := List(context.Background(), client, ListInput{
-		ProjectID: "42", MRIID: 1, OrderBy: "updated_at", Sort: "desc",
+		ProjectID: "42", MRIID: 1, OrderBy: "updated_at", Sort: "desc", ActivityFilter: "only_activity",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

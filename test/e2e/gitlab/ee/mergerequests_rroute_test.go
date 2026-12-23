@@ -7,7 +7,8 @@
 // other action sends: one approval rule read by its ID, a merge request's
 // rules as the approval settings API renders them, the approvals write
 // GitLab deprecated in 16.0, the merge requests one blocks, one dependency
-// read by its ID, and Code Review Analytics.
+// read by its ID, and Code Review Analytics. It covers as well the approvals
+// a merge request's create and update ask for, a param client-go lacks.
 
 package ee
 
@@ -62,6 +63,42 @@ func TestMRApprovalRules_GetSettingsAndLegacyWrite(t *testing.T) {
 		e.T.Logf("after the legacy write: approvals_required=%v approvals_left=%v", legacy.ApprovalsRequired, legacy.ApprovalsLeft)
 
 		harness.DoVoid(s, actionMRApprovalRuleDelete, withParams(params, map[string]any{"approval_rule_id": created.ID}))
+	})
+}
+
+// TestMRApprovalCounts_AskedForByCreateAndUpdate opens a merge request that
+// asks for one approval from anybody, on a fresh project of each surface,
+// finds that as the merge request's one rule, and asks for two of the same
+// rule through the merge request's own update.
+func TestMRApprovalCounts_AskedForByCreateAndUpdate(t *testing.T) {
+	e := harness.New(t)
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		project := fixture.NewProject(e, fixture.WithNamePrefix("apprcount"))
+		branch := fixture.NewBranch(e, project, e.Name("apprcount"))
+		fixture.CommitFile(e, project, branch.Name, "apprcount.txt", "apprcount fixture\n", "add the apprcount fixture")
+
+		opened := harness.Do[mergerequests.Output](s, actionMRCreate, map[string]any{
+			"project_id": project.IDParam(), "source_branch": branch.Name, "target_branch": project.DefaultBranch, "title": "apprcount fixture",
+			"approval_rules_attributes": []map[string]any{{"approvals_required": 1}},
+		})
+		params := map[string]any{"project_id": project.IDParam(), "merge_request_iid": opened.IID}
+		rules := harness.Do[mrapprovals.RulesOutput](s, actionMRApprovalRules, params)
+		if len(rules.Rules) != 1 || rules.Rules[0].RuleType != "any_approver" || rules.Rules[0].ApprovalsRequired != 1 {
+			e.T.Fatalf("a merge request opened asking for one approval carries the rules %+v, want one any_approver rule requiring 1", rules.Rules)
+		}
+
+		updated := harness.Do[mergerequests.Output](s, actionMRUpdate, withParams(params, map[string]any{
+			"approval_rules_attributes": []map[string]any{{"id": rules.Rules[0].ID, "approvals_required": 2}},
+		}))
+		if updated.IID != opened.IID {
+			e.T.Errorf("update answered !%d, want !%d", updated.IID, opened.IID)
+		}
+		read := harness.Do[mrapprovals.RuleOutput](s, actionMRApprovalRuleGet, withParams(params, map[string]any{"approval_rule_id": rules.Rules[0].ID}))
+		if read.ApprovalsRequired != 2 {
+			e.T.Errorf("the rule requires %d approval(s) after the merge request's update asked for 2", read.ApprovalsRequired)
+		}
 	})
 }
 

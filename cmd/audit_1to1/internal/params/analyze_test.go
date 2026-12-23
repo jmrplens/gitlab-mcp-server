@@ -889,8 +889,8 @@ func TestRun_Repository_GateIsGreen(t *testing.T) {
 // twelve of them on every list, the deployment filters and environment on the
 // three ListMergeRequestsOptions and ListGroupMergeRequestsOptions serve, in
 // on the project's, and source_project_id on the group's alone, and
-// source_project_id stays unmodeled on the other three, where it is declared
-// upstream. So does it model a
+// source_project_id stays unmodeled on the other three, which send it beside
+// their options and wait for client-go. So does it model a
 // project edit's three duo_* flags (v3.36.0), a registry repository read's
 // size, the service account's external flag, the twenty-one plan limits
 // beside the package file sizes, and the three other list types a group
@@ -1121,7 +1121,7 @@ func witnessCases() []witnessCase {
 	}
 	cases = append(cases, want{"PUT /application/settings", "search_rate_limit_allowlist_raw", ClassNotOffered, categoryMapInput})
 	for _, route := range []string{"GET /merge_requests", "GET /projects/:id/merge_requests", "GET /projects/:id/deployments/:deployment_id/merge_requests"} {
-		cases = append(cases, want{route, "source_project_id", ClassUnmodeled, categoryUpstream})
+		cases = append(cases, want{route, "source_project_id", witnessAwaited, ""})
 	}
 	for _, route := range []string{"POST /hooks", "PUT /hooks/:hook_id"} {
 		cases = append(cases, want{route, "url_variables", witnessAwaited, ""}, want{route, "custom_headers", witnessAwaited, ""})

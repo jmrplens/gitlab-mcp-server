@@ -5307,7 +5307,7 @@ func TestMRUnapprove_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 
-	_, err := mergerequests.Unapprove(ctx, client, mergerequests.ApproveInput{ProjectID: "42", MRIID: 1})
+	_, err := mergerequests.Unapprove(ctx, client, mergerequests.UnapproveInput{ProjectID: "42", MRIID: 1})
 	if err == nil {
 		t.Fatal(msgCancelledCtxErr)
 	}
@@ -5331,7 +5331,7 @@ func TestMRUnapprove_APIError(t *testing.T) {
 		respondJSON(w, http.StatusForbidden, jsonForbidden)
 	}))
 
-	_, err := mergerequests.Unapprove(context.Background(), client, mergerequests.ApproveInput{ProjectID: "42", MRIID: 1})
+	_, err := mergerequests.Unapprove(context.Background(), client, mergerequests.UnapproveInput{ProjectID: "42", MRIID: 1})
 	if err == nil {
 		t.Fatal(msgForbiddenErr)
 	}

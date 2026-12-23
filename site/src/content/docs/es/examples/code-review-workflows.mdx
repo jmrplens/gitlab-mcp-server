@@ -170,7 +170,7 @@ mr_review.draft_note_create → project_id: "my-group/backend",
   merge_request_iid: 42, note: "Considera usar un context timeout aquí..."
 ```
 
-Las notas borrador solo son visibles para ti hasta que las publiques todas a la vez con `mr_review.draft_note_publish_all`.
+Las notas borrador solo son visibles para ti hasta que las publiques todas a la vez con `mr_review.draft_note_publish_all`. En GitLab 19.7 o posterior, su parámetro `ids` publica solo las que nombres. Para publicarlas junto con tu aprobación, llama a `merge_request.approve` con `publish_review: true`.
 
 ---
 

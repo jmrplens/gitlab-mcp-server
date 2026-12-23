@@ -62,8 +62,13 @@ type CreateInput struct {
 	AssigneeIDs []int64  `json:"assignee_ids,omitempty" jsonschema:"User IDs to assign"`
 	ReviewerIDs []int64  `json:"reviewer_ids,omitempty" jsonschema:"User IDs to add as reviewers"`
 	Labels      []string `json:"labels,omitempty" jsonschema:"Label names to apply"`
-	MilestoneID int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate with the merge request. Mutually exclusive with milestone"`
-	Milestone   string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the merge request without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
+	// AddLabels and RemoveLabels are applied to the labels the new merge
+	// request ends with, which without Labels are the ones GitLab copies from
+	// the issue its branch is named after.
+	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels, or beside the ones GitLab copies from the issue the source branch is named after when labels is left out"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new merge request, whether labels, add_labels or the issue the source branch is named after brings them"`
+	MilestoneID  int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate with the merge request. Mutually exclusive with milestone"`
+	Milestone    string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the merge request without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
 
 	// Merge behavior
 	MergeAfter         string `json:"merge_after,omitempty" jsonschema:"Earliest instant the merge request can be merged, an ISO 8601 timestamp such as 2026-12-31T23:00:00Z. A date such as 2026-12-31 is read as midnight UTC. GitLab reads it from 17.8"`
@@ -76,6 +81,10 @@ type CreateInput struct {
 
 	// Deprecated approvals control (use the Merge Request Approvals API instead)
 	ApprovalsBeforeMerge *int64 `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before this MR can be merged (deprecated. Use the approval rules API). Where the project lets merge requests override its approval rules, sets the approvals this MR needs from any eligible user, 0 for none, in place of the project's number. The project's named rules still apply. Omit to keep the project's rules"`
+
+	// Approvals of the new merge request, which GitLab applies and leaves
+	// out of its documentation.
+	ApprovalRulesAttributes []NewApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"One entry with the approvals the merge request needs from any eligible member. GitLab then copies none of the project's approval rules to the merge request, so omit it to keep them. It is ignored when the caller may not change the merge request's approvers. To name who approves, create the merge request and use merge_request.approval_rule_create"`
 
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -113,6 +122,7 @@ type ListInput struct {
 	Scope                  string                     `json:"scope,omitempty"         jsonschema:"Filter by scope (created_by_me, assigned_to_me, reviews_for_me, all)"`
 	Search                 string                     `json:"search,omitempty"        jsonschema:"Search in title and description"`
 	SourceBranch           string                     `json:"source_branch,omitempty" jsonschema:"Filter by source branch name"`
+	SourceProjectID        int64                      `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
 	TargetBranch           string                     `json:"target_branch,omitempty" jsonschema:"Filter by target branch name"`
 	AuthorUsername         string                     `json:"author_username,omitempty"     jsonschema:"Filter by author username"`
 	NotAuthorUsername      string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
@@ -206,8 +216,8 @@ type mergeRequestListFilters struct {
 // mergeAndNegated are the filters every merge request list takes that
 // client-go's list options model from v3.33.0, and source_project_id, which
 // only the group list's options model: who merged a merge request and when,
-// the assignee usernames, and the negated filters. A list whose options lack
-// one leaves it unset on its side.
+// the assignee usernames, and the negated filters. The project and global
+// lists leave source_project_id unset here and send it beside their options.
 type mergeAndNegated struct {
 	AssigneeUsername    []string
 	NotAssigneeUsername []string
@@ -502,6 +512,9 @@ type UpdateInput struct {
 	AllowCollaboration *bool                `json:"allow_collaboration,omitempty" jsonschema:"Allow commits from upstream members who can merge to target branch"`
 	StateEvent         string               `json:"state_event,omitempty"         jsonschema:"State transition (close, reopen)"`
 	LockVersion        *int64               `json:"lock_version,omitempty"        jsonschema:"The lock_version merge_request.get returned, 0 included. A change of the title or description is refused with 409 when either changed after that read. Omit the field to skip the check. GitLab reads it from 19.7 and ignores it before"`
+
+	ApprovalsBeforeMerge    *int64              `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before the merge request can be merged, 0 for none. GitLab ignores it when the caller may not change the merge request's approvers. Deprecated: use merge_request.approval_rule_update"`
+	ApprovalRulesAttributes []ApprovalRuleCount `json:"approval_rules_attributes,omitempty" tier:"premium" jsonschema:"Approvals to ask of the merge request's own rules, by rule ID. Use it only for the rule of type any_approver: GitLab turns a rule with named approvers into that type and renames it All Members. For those use merge_request.approval_rule_update. GitLab ignores it when the caller may not change the merge request's approvers, and an entry that names a code owner or a security policy rule"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -520,10 +533,21 @@ type MergeInput struct {
 	MergeWhenPipelineSucceeds *bool                `json:"merge_when_pipeline_succeeds,omitempty"   jsonschema:"Deprecated alias for auto_merge: merge when the pipeline succeeds. Prefer auto_merge"`
 	SHA                       string               `json:"sha,omitempty"                            jsonschema:"Head SHA of the merge request. Merge only if HEAD matches (safety check)"`
 	SquashCommitMessage       string               `json:"squash_commit_message,omitempty"          jsonschema:"Custom squash commit message (used when squash is enabled)"`
+	SkipMergeTrain            *bool                `json:"skip_merge_train,omitempty" tier:"premium"      jsonschema:"Merge at once without restarting the pipelines of the merge requests already on the project's merge train. GitLab applies it only when it merges immediately and the project allows skipping the merge train, and ignores it otherwise"`
 }
 
 // ApproveInput defines parameters for approving a merge request.
 type ApproveInput struct {
+	ProjectID        toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	MRIID            int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
+	SHA              string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
+	PublishReview    *bool                `json:"publish_review,omitempty" jsonschema:"Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone"`
+	ApprovalPassword string               `json:"approval_password,omitempty" tier:"premium" secret:"true" jsonschema:"The caller's own GitLab password. Pass it only when the project requires approvers to authenticate again and the user supplied it for this approval. It never works where the group or instance forces SAML sign-in. Treat as secret: do not log or store it, and redact it in telemetry/errors"`
+}
+
+// UnapproveInput defines parameters for withdrawing the caller's approval of a
+// merge request.
+type UnapproveInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
 	SHA       string               `json:"sha,omitempty"         jsonschema:"Head SHA of the merge request. Approve only if HEAD matches (safety check, applies to approve only)"`
@@ -700,12 +724,15 @@ func mrMilestoneOutputPtr(m *gl.Milestone) *toolutil.MRMilestoneOutput {
 	return out[0]
 }
 
-// checkCreate holds the two checks of a create that the arguments alone
-// decide: the milestone is named one way, and a description that carries a
-// quick action the guard asks about is confirmed first, as
-// [toolutil.ConfirmQuickActions] describes.
+// checkCreate holds the three checks of a create that the arguments alone
+// decide: the milestone is named one way, the approvals asked for are ones
+// GitLab can apply, and a description that carries a quick action the guard
+// asks about is confirmed first, as [toolutil.ConfirmQuickActions] describes.
 func checkCreate(ctx context.Context, input CreateInput) error {
 	if err := checkMilestoneChoice("mrCreate", input.Milestone, input.MilestoneID != 0); err != nil {
+		return err
+	}
+	if err := checkNewApprovalRuleCounts("mrCreate", input.ApprovalRulesAttributes); err != nil {
 		return err
 	}
 	return toolutil.ConfirmQuickActions(ctx, "mrCreate", input.Description)
@@ -769,7 +796,11 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	opts.ApprovalsBeforeMerge = input.ApprovalsBeforeMerge //nolint:staticcheck // SA1019: mirrored for 1:1 SDK fidelity; no replacement on CreateMergeRequestOptions.
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mr, _, err := client.GL().MergeRequests.CreateMergeRequest(string(input.ProjectID), opts, gl.WithContext(ctx))
+	mr, _, err := client.GL().MergeRequests.CreateMergeRequest(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"add_labels": labelOptions(input.AddLabels), "remove_labels": labelOptions(input.RemoveLabels),
+			"approval_rules_attributes": input.ApprovalRulesAttributes,
+		}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
 			return Output{}, toolutil.WrapErrWithHint("mrCreate", err,
@@ -833,7 +864,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mrs, resp, err := client.GL().MergeRequests.ListProjectMergeRequests(string(input.ProjectID), opts, gl.WithContext(ctx))
+	mrs, resp, err := client.GL().MergeRequests.ListProjectMergeRequests(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("mrList", err, http.StatusNotFound,
 			"verify the project exists with project.get")
@@ -1012,12 +1044,18 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err != nil {
 		return Output{}, err
 	}
+	if countErr := checkApprovalRuleCounts("mrUpdate", input.ApprovalRulesAttributes); countErr != nil {
+		return Output{}, countErr
+	}
 	if askErr := confirmAssigneesCleared(ctx, client, input); askErr != nil {
 		return Output{}, askErr
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mr, _, err := client.GL().MergeRequests.UpdateMergeRequest(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx),
-		toolutil.EditJSONBody(nulls))
+		toolutil.EditJSONBody(nulls),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"approvals_before_merge": input.ApprovalsBeforeMerge, "approval_rules_attributes": input.ApprovalRulesAttributes,
+		}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return Output{}, toolutil.WrapErrWithHint("mrUpdate", err,
@@ -1090,7 +1128,8 @@ func Merge(ctx context.Context, client *gitlabclient.Client, input MergeInput) (
 	// Captured after the pre-fetch above, so the capture holds the merge's own
 	// answer rather than the merge request as it was before it.
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mr, resp, err := client.GL().MergeRequests.AcceptMergeRequest(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx))
+	mr, resp, err := client.GL().MergeRequests.AcceptMergeRequest(string(input.ProjectID), input.MRIID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_merge_train": input.SkipMergeTrain}))
 	if err != nil {
 		return Output{}, mergeFailure(input.MRIID, resp, prefetched, fetchErr, err)
 	}
@@ -1136,11 +1175,14 @@ func Approve(ctx context.Context, client *gitlabclient.Client, input ApproveInpu
 		approveOpts.SHA = new(input.SHA)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	approvals, _, err := client.GL().MergeRequestApprovals.ApproveMergeRequest(string(input.ProjectID), input.MRIID, approveOpts, gl.WithContext(ctx))
+	approvals, _, err := client.GL().MergeRequestApprovals.ApproveMergeRequest(string(input.ProjectID), input.MRIID, approveOpts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"publish_review": input.PublishReview, "approval_password": input.ApprovalPassword,
+		}))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {
 			return ApproveOutput{}, toolutil.WrapErrWithHint("mrApprove", err,
-				"you may be the MR author (self-approval not allowed) or lack sufficient permissions")
+				"you may be the MR author (self-approval not allowed) or lack sufficient permissions, or the project requires approvers to authenticate again, which takes the user's own password in approval_password")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return ApproveOutput{}, toolutil.WrapErrWithHint("mrApprove", err,
@@ -1189,7 +1231,7 @@ func approvalOutput(op string, approvals *gl.MergeRequestApprovals, captured *gi
 // is read off the captured response: a withdrawal that left the merge request
 // unapproved, or still approved by somebody else, is then what the caller is
 // told rather than a bare confirmation.
-func Unapprove(ctx context.Context, client *gitlabclient.Client, input ApproveInput) (ApproveOutput, error) {
+func Unapprove(ctx context.Context, client *gitlabclient.Client, input UnapproveInput) (ApproveOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ApproveOutput{}, err
 	}
@@ -1427,6 +1469,7 @@ type ListGlobalInput struct {
 	Scope                  string                     `json:"scope,omitempty"           jsonschema:"Which merge requests to return: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, reviews_for_me, or all (every merge request the caller can see)"`
 	Search                 string                     `json:"search,omitempty"          jsonschema:"Search in title and description"`
 	SourceBranch           string                     `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
+	SourceProjectID        int64                      `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
 	TargetBranch           string                     `json:"target_branch,omitempty"   jsonschema:"Filter by target branch name"`
 	AuthorUsername         string                     `json:"author_username,omitempty"     jsonschema:"Filter by author username"`
 	NotAuthorUsername      string                     `json:"not_author_username,omitempty" jsonschema:"Exclude MRs authored by this username"`
@@ -1482,7 +1525,8 @@ func ListGlobal(ctx context.Context, client *gitlabclient.Client, input ListGlob
 		return ListOutput{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mrs, resp, err := client.GL().MergeRequests.ListMergeRequests(opts, gl.WithContext(ctx))
+	mrs, resp, err := client.GL().MergeRequests.ListMergeRequests(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID}))
 	if err != nil {
 		// No scope is a remedy for this 401. GET /merge_requests demands a
 		// user only when scope is not all, and the API guard refuses a token
@@ -1767,7 +1811,8 @@ func buildGroupListOptions(input ListGroupInput) (*gl.ListGroupMergeRequestsOpti
 }
 
 // groupMRListFilters differs from [globalMRListFilters] by source_project_id
-// alone, which only the group list's options model, and is not a copy of it:
+// alone, which only the group list's options model and the global list sends
+// beside its own, and is not a copy of it:
 // the two read different input types, whose fields happen to carry the same
 // names. Unifying them would mean an embedded input struct shared by two
 // published tool schemas, which is a larger change than the repetition costs.
@@ -1970,37 +2015,58 @@ func Reviewers(ctx context.Context, client *gitlabclient.Client, input Participa
 type CreatePipelineInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID     int64                `json:"merge_request_iid"     jsonschema:"Merge request IID (project-scoped, not 'merge_request_id'),required"`
+	Async     *bool                `json:"async,omitempty"       jsonschema:"Create the pipeline in the background. The answer is then creation_queued with no pipeline in it, and the creation can still fail: read merge_request.pipelines to find the pipeline"`
 }
 
-// CreatePipeline triggers a new pipeline for the specified merge request.
-func CreatePipeline(ctx context.Context, client *gitlabclient.Client, input CreatePipelineInput) (pipelines.Output, error) {
+// CreatePipelineOutput is the pipeline a merge request create_pipeline
+// answers with, or the word that GitLab queued its creation.
+type CreatePipelineOutput struct {
+	pipelines.Output
+	// CreationQueued is set for the 202 GitLab answers an asynchronous
+	// creation with. No pipeline exists yet, so every other field is empty.
+	CreationQueued bool `json:"creation_queued,omitempty"`
+}
+
+// CreatePipeline triggers a new pipeline for the specified merge request, or
+// with Async asks GitLab to create it in the background. GitLab answers the
+// second with 202 and no pipeline, which client-go reports as a body it could
+// not decode, so the status is what tells it from a failure.
+func CreatePipeline(ctx context.Context, client *gitlabclient.Client, input CreatePipelineInput) (CreatePipelineOutput, error) {
 	if err := ctx.Err(); err != nil {
-		return pipelines.Output{}, err
+		return CreatePipelineOutput{}, err
 	}
 	if input.ProjectID == "" {
-		return pipelines.Output{}, errors.New("mrCreatePipeline: project_id is required")
+		return CreatePipelineOutput{}, errors.New("mrCreatePipeline: project_id is required")
 	}
 	if input.MRIID <= 0 {
-		return pipelines.Output{}, toolutil.ErrRequiredInt64("mrCreatePipeline", "merge_request_iid")
+		return CreatePipelineOutput{}, toolutil.ErrRequiredInt64("mrCreatePipeline", "merge_request_iid")
 	}
 	// This POST presents API::Entities::Ci::Pipeline, twelve keys wider than
 	// the basic entity the two pipeline lists send and than gl.PipelineInfo
 	// models, so the answer is read through the capture (ADR-0021).
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	pi, _, err := client.GL().MergeRequests.CreateMergeRequestPipeline(string(input.ProjectID), input.MRIID, gl.WithContext(ctx))
+	pi, resp, err := client.GL().MergeRequests.CreateMergeRequestPipeline(string(input.ProjectID), input.MRIID, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"async": input.Async}))
+	if resp != nil && resp.StatusCode == http.StatusAccepted {
+		return CreatePipelineOutput{CreationQueued: true}, nil
+	}
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
-			return pipelines.Output{}, toolutil.WrapErrWithHint("mrCreatePipeline", err,
+			return CreatePipelineOutput{}, toolutil.WrapErrWithHint("mrCreatePipeline", err,
 				"creating MR pipelines requires Developer role on the project; the project may also have CI/CD disabled")
 		}
 		if toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
-			return pipelines.Output{}, toolutil.WrapErrWithHint("mrCreatePipeline", err,
+			return CreatePipelineOutput{}, toolutil.WrapErrWithHint("mrCreatePipeline", err,
 				"the MR's source branch may have no .gitlab-ci.yml or the pipeline configuration is invalid; use template.lint to validate the YAML")
 		}
-		return pipelines.Output{}, toolutil.WrapErrWithStatusHint("mrCreatePipeline", err, http.StatusNotFound,
+		return CreatePipelineOutput{}, toolutil.WrapErrWithStatusHint("mrCreatePipeline", err, http.StatusNotFound,
 			hintVerifyMR)
 	}
-	return pipelines.CapturedOutput("mrCreatePipeline", pi, captured)
+	pipeline, err := pipelines.CapturedOutput("mrCreatePipeline", pi, captured)
+	if err != nil {
+		return CreatePipelineOutput{}, err
+	}
+	return CreatePipelineOutput{Output: pipeline}, nil
 }
 
 // ---------------------------------------------------------------------------
