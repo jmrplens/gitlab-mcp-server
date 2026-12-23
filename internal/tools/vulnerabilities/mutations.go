@@ -61,7 +61,7 @@ mutation($id: VulnerabilityID!, $comment: String) {
 // MutationOutput is the output for vulnerability state mutations.
 type MutationOutput struct {
 	toolutil.HintableOutput
-	Vulnerability Item `json:"vulnerability"`
+	Vulnerability BaseItem `json:"vulnerability"`
 }
 
 // gqlMutationPayload is the shared result shape for all vulnerability state

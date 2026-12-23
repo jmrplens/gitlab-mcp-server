@@ -304,6 +304,9 @@ var notADecision = map[string]exemption{
 	"internal/toolutil:PollMaxTimeout":      {categoryToolArgument, "the longest total wait a polling tool accepts"},
 	"internal/toolutil:PollDefaultTimeout":  {categoryToolArgument, "the total wait a polling tool uses when the call names none"},
 
+	// GitLab's own bound, which decides what page a call may ask for.
+	"internal/toolutil:graphQLMaxComplexity": {categoryToolArgument, "the complexity GitLab refuses a query beyond, which a page asking for optional fields is held to before it is sent"},
+
 	// Parsing untrusted bytes, and numeric edges.
 	"cmd/server:maxIDProbeBytes":                 {categoryParsing, "how much of a refused body is read to recover its request id"},
 	"internal/config:maxDotenvBytes":             {categoryParsing, "how much of an untrusted dotenv file is read to name its keys"},

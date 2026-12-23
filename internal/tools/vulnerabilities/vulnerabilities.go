@@ -68,24 +68,16 @@ type CVEEnrichmentItem struct {
 	IsKnownExploit bool    `json:"is_known_exploit"`
 }
 
-// ReferenceItem names an issue or a merge request GitLab links to a
-// vulnerability: enough to recognize it and to open it. Its own fields are the
-// issue and merge request actions' to publish.
-type ReferenceItem struct {
-	IID    int64  `json:"iid"`
-	Title  string `json:"title,omitempty"`
-	State  string `json:"state,omitempty"`
-	WebURL string `json:"web_url,omitempty"`
-}
+// ReferenceItem is a merge request linked to a vulnerability, in the shape a
+// finding names its merge request in as well.
+type ReferenceItem = toolutil.VulnerabilityReferenceOutput
 
-// IssueLinkItem is one issue linked to the vulnerability, and whether the issue
-// was created from it (CREATED) or linked to it afterwards (RELATED).
-type IssueLinkItem struct {
-	LinkType string         `json:"link_type"`
-	Issue    *ReferenceItem `json:"issue,omitempty"`
-}
+// IssueLinkItem is an issue linked to a vulnerability, in the shape a finding
+// names its issues in as well.
+type IssueLinkItem = toolutil.VulnerabilityIssueLinkOutput
 
-// Item is a summary of a vulnerability.
+// BaseItem is what every vulnerability action reads about a vulnerability. The
+// lists and the get add what the caller names in include.
 //
 // The three people GitLab records against a state change are published beside
 // the time of it, and the triage signals it computes (present on the default
@@ -93,7 +85,7 @@ type IssueLinkItem struct {
 // present_on_default_branch is written at false as well as true, since GitLab
 // always sends it and false is the answer that matters: the vulnerability was
 // found only on another branch.
-type Item struct {
+type BaseItem struct {
 	ID                      string                                   `json:"id"`
 	UUID                    string                                   `json:"uuid,omitempty"`
 	Title                   string                                   `json:"title"`
@@ -136,15 +128,6 @@ type Item struct {
 
 // GraphQL queries.
 
-// referenceSelection is what an issue or a merge request linked to a
-// vulnerability is read with, decoded into [gqlReference].
-const referenceSelection = `
-        iid
-        title
-        state
-        webUrl
-      `
-
 // vulnFields is the selection every vulnerability document shares. The list,
 // the get and the four state mutations all answer with a vulnerability node
 // decoded into [gqlVulnerabilityNode], so the one selection is written once:
@@ -153,9 +136,9 @@ const referenceSelection = `
 // that has both. make check-graphql-shapes refuses that shape.
 //
 // GitLab refuses a whole document that names a field it does not have, so the
-// fields here decide which GitLab releases these six actions work on at all,
-// and two kinds are left out on purpose, each named in
-// cmd/audit_graphql_shapes/sent_declarations_security.go:
+// fields here decide which GitLab releases these actions work on at all, and
+// two kinds are read only for a call that names them in include, behind the
+// flags of optionalSelection:
 //
 //   - a field GitLab's GraphQL reference marks Status: Experiment, which GitLab
 //     may change or remove without notice (reachability among them);
@@ -243,24 +226,20 @@ const vulnFields = `
       name
       fullPath
     }
-    issueLinks {
-      nodes {
-        linkType
-        issue {` + referenceSelection + `}
-      }
-    }
-    mergeRequest {` + referenceSelection + `}
+    issueLinks {` + toolutil.VulnerabilityIssueLinksSelection + `}
+    mergeRequest {` + toolutil.VulnerabilityReferenceSelection + `}
 `
 
 // pageVariables and pageArguments page and sort a list, and pageSelection is
-// what every one of them answers.
+// what every one of them answers, the fields behind the flags pageVariables
+// declares among it.
 const (
 	pageVariables = `
   $first: Int
   $after: String
   $last: Int
   $before: String
-  $sort: VulnerabilitySort`
+  $sort: VulnerabilitySort` + optionalFlags
 	pageArguments = `
       first: $first
       after: $after
@@ -268,7 +247,7 @@ const (
       before: $before
       sort: $sort`
 	pageSelection = `
-      nodes {` + vulnFields + `
+      nodes {` + vulnFields + optionalSelection + `
       }
       pageInfo {
         hasNextPage
@@ -291,8 +270,10 @@ query(
 `
 
 const queryGetVulnerability = `
-query($id: VulnerabilityID!) {
-  vulnerability(id: $id) {` + vulnFields + `
+query(
+  $id: VulnerabilityID!` + getOptionalFlags + `
+) {
+  vulnerability(id: $id) {` + vulnFields + getOptionalSelection + `
   }
 }
 `
@@ -341,26 +322,6 @@ type gqlCVEEnrichment struct {
 	IsKnownExploit bool    `json:"isKnownExploit"`
 }
 
-// gqlReference reads an issue or a merge request [referenceSelection] names.
-// GitLab types iid as String on both.
-type gqlReference struct {
-	IID    string `json:"iid"`
-	Title  string `json:"title"`
-	State  string `json:"state"`
-	WebURL string `json:"webUrl"`
-}
-
-// gqlIssueLinkNode holds one link between the vulnerability and an issue.
-type gqlIssueLinkNode struct {
-	LinkType string        `json:"linkType"`
-	Issue    *gqlReference `json:"issue"`
-}
-
-// gqlIssueLinksConnection holds a list of issue link nodes.
-type gqlIssueLinksConnection struct {
-	Nodes []gqlIssueLinkNode `json:"nodes"`
-}
-
 type gqlVulnerabilityNode struct {
 	ID                      string                                    `json:"id"`
 	UUID                    string                                    `json:"uuid"`
@@ -396,8 +357,8 @@ type gqlVulnerabilityNode struct {
 	Scanner                 *gqlScanner                               `json:"scanner"`
 	Location                *toolutil.GraphQLVulnerabilityLocation    `json:"location"`
 	Project                 *gqlProject                               `json:"project"`
-	IssueLinks              *gqlIssueLinksConnection                  `json:"issueLinks"`
-	MergeRequest            *gqlReference                             `json:"mergeRequest"`
+	IssueLinks              *toolutil.GraphQLVulnerabilityIssueLinks  `json:"issueLinks"`
+	MergeRequest            *toolutil.GraphQLVulnerabilityReference   `json:"mergeRequest"`
 }
 
 // gqlVulnerabilitiesConnection holds the paginated list of vulnerability
@@ -405,7 +366,7 @@ type gqlVulnerabilityNode struct {
 // resolve null where it sits, which a value decoded as a row of zero values
 // (issue 1298).
 type gqlVulnerabilitiesConnection struct {
-	Nodes    []*gqlVulnerabilityNode     `json:"nodes"`
+	Nodes    []*gqlListedNode            `json:"nodes"`
 	PageInfo toolutil.GraphQLRawPageInfo `json:"pageInfo"`
 }
 
@@ -416,10 +377,10 @@ type gqlVulnerabilitiesOwner struct {
 	Vulnerabilities *gqlVulnerabilitiesConnection `json:"vulnerabilities"`
 }
 
-// nodeToItem converts a raw GraphQL vulnerability node into an [Item] output
-// struct, mapping identifiers, scanner, location, project, issues, and MR fields.
-func nodeToItem(n gqlVulnerabilityNode) Item {
-	item := Item{
+// nodeToItem converts a raw GraphQL vulnerability node into a [BaseItem],
+// mapping identifiers, scanner, location, project, issues, and MR fields.
+func nodeToItem(n gqlVulnerabilityNode) BaseItem {
+	item := BaseItem{
 		ID:                      n.ID,
 		UUID:                    n.UUID,
 		Title:                   n.Title,
@@ -450,9 +411,11 @@ func nodeToItem(n gqlVulnerabilityNode) Item {
 		Links:                   toolutil.VulnerabilityLinkOutputs(n.Links),
 		TokenStatus:             n.FindingTokenStatus.Output(),
 		Location:                n.Location.Output(),
-		MergeRequest:            referenceToItem(n.MergeRequest),
+		MergeRequest:            n.MergeRequest.Output(),
 		HasMR:                   n.MergeRequest != nil,
+		IssueLinks:              n.IssueLinks.Output(),
 	}
+	item.HasIssues = len(item.IssueLinks) > 0
 	if n.PrimaryIdentifier != nil {
 		item.PrimaryID = identifierToItem(n.PrimaryIdentifier)
 	}
@@ -464,10 +427,6 @@ func nodeToItem(n gqlVulnerabilityNode) Item {
 	}
 	if n.Project != nil {
 		item.Project = &ProjectItem{ID: n.Project.ID, Name: n.Project.Name, FullPath: n.Project.FullPath}
-	}
-	if n.IssueLinks != nil && len(n.IssueLinks.Nodes) > 0 {
-		item.HasIssues = true
-		item.IssueLinks = issueLinksToItems(n.IssueLinks.Nodes)
 	}
 	return item
 }
@@ -527,31 +486,6 @@ func cveEnrichmentToItem(e *gqlCVEEnrichment) *CVEEnrichmentItem {
 	return &item
 }
 
-// referenceToItem converts a linked issue or merge request, and answers nil
-// for none.
-func referenceToItem(r *gqlReference) *ReferenceItem {
-	if r == nil {
-		return nil
-	}
-	return &ReferenceItem{
-		IID:    toolutil.GraphQLNumber(r.IID),
-		Title:  r.Title,
-		State:  r.State,
-		WebURL: r.WebURL,
-	}
-}
-
-// issueLinksToItems converts the issue links GitLab sent, one item per link
-// whether or not the issue behind it is one the caller may read: GitLab sends
-// such a link with a null issue, and the link still exists.
-func issueLinksToItems(nodes []gqlIssueLinkNode) []IssueLinkItem {
-	out := make([]IssueLinkItem, 0, len(nodes))
-	for _, node := range nodes {
-		out = append(out, IssueLinkItem{LinkType: node.LinkType, Issue: referenceToItem(node.Issue)})
-	}
-	return out
-}
-
 // List.
 
 // ListInput is the input for listing project vulnerabilities.
@@ -562,21 +496,29 @@ type ListInput struct {
 	PageInput
 }
 
-// PageInput sorts and pages a vulnerability list.
+// PageInput sorts and pages a vulnerability list, and names the fields of its
+// vulnerabilities that are read only on request.
 type PageInput struct {
-	Sort string `json:"sort,omitempty" jsonschema:"Sort order: severity_desc, severity_asc, detected_desc, detected_asc"`
+	Sort    string   `json:"sort,omitempty" jsonschema:"Sort order: severity_desc, severity_asc, detected_desc, detected_asc"`
+	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
 // variables starts the variables of a list document with its page and its
-// sort order.
-func (p PageInput) variables(document string) (map[string]any, error) {
-	vars, err := p.Variables(document)
+// sort order, and returns the flags of the fields the caller asked for. cost
+// is the document's, and a page those fields put beyond what GitLab answers
+// is refused.
+func (p PageInput) variables(document string, cost toolutil.GraphQLPageCost) (vars map[string]any, flags []string, err error) {
+	flags, extra, err := optionalFields.Select(p.Include)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	vars, err = p.Variables(document)
+	if err != nil {
+		return nil, nil, err
 	}
 	setText(vars, "sort", p.Sort)
-	return vars, nil
+	return vars, flags, cost.Refuse(vars, extra)
 }
 
 // ListOutput is the output for listing vulnerabilities, of a project, a group
@@ -598,7 +540,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, toolutil.ErrRequiredString("list_vulnerabilities", "project_path")
 	}
 
-	vars, err := input.PageInput.variables(queryListVulnerabilities)
+	vars, flags, err := input.PageInput.variables(queryListVulnerabilities, ownedListCost)
 	if err == nil {
 		err = errors.Join(input.FilterInput.variables(vars), input.AdvancedFilterInput.variables(vars))
 	}
@@ -615,7 +557,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     toolutil.TrimGraphQLDocument(queryListVulnerabilities, vars),
+		Query:     toolutil.TrimGraphQLDocument(queryListVulnerabilities, vars, flags...),
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
@@ -656,7 +598,7 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 	// GitLab nulls a node or a field it could not resolve where it sits and
 	// says why in errors[], so a page beside them was answered in part, and
 	// one with no node left is no page at all.
-	items, nulled := toolutil.NodesAnswered(connection.Nodes, nodeToItem)
+	items, nulled := toolutil.NodesAnswered(connection.Nodes, listedToItem)
 	partial, err := toolutil.GraphQLPartialPage(op, responseErrors, len(items), nulled)
 	if err != nil {
 		return ListOutput{}, err
@@ -673,13 +615,18 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 
 // GetInput is the input for getting a single vulnerability.
 type GetInput struct {
-	ID string `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	ID      string   `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
+	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. A collection holds its first 100, and external_issue_links asks the external tracker for each issue"`
 }
 
 // GetOutput is the output for getting a single vulnerability.
 type GetOutput struct {
 	toolutil.HintableOutput
-	Vulnerability Item `json:"vulnerability"`
+	Vulnerability DetailItem `json:"vulnerability"`
+
+	// partial is GitLab's account of a vulnerability it answered in part, as
+	// [ListOutput]'s is of a page.
+	partial string
 }
 
 // Get retrieves a single vulnerability by GID via the GitLab GraphQL API.
@@ -688,23 +635,41 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 		return GetOutput{}, toolutil.ErrRequiredString("get_vulnerability", "id")
 	}
 
-	var resp struct {
-		Data struct {
-			Vulnerability gqlVulnerabilityNode `json:"vulnerability"`
-		} `json:"data"`
+	flags, _, err := getOptionalFields.Select(input.Include)
+	if err != nil {
+		return GetOutput{}, fmt.Errorf("get_vulnerability: %w", err)
 	}
 
-	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     queryGetVulnerability,
-		Variables: map[string]any{"id": input.ID},
+	var resp struct {
+		Data struct {
+			Vulnerability gqlReadNode `json:"vulnerability"`
+		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
+	}
+
+	vars := map[string]any{"id": input.ID}
+	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
+		Query:     toolutil.TrimGraphQLDocument(queryGetVulnerability, vars, flags...),
+		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
 		return GetOutput{}, toolutil.WrapErrWithHint("get_vulnerability", err, "verify the vulnerability GID format: gid://gitlab/Vulnerability/<id>")
 	}
 
+	// A field named in include can be one this GitLab does not have, or one it
+	// could not resolve: it refuses the document for the first and nulls the
+	// field for the second, both with the reason in errors[].
+	refusal := toolutil.GraphQLTopLevelError("get_vulnerability", resp.Errors)
 	if resp.Data.Vulnerability.ID == "" {
+		if refusal != nil {
+			return GetOutput{}, refusal
+		}
 		return GetOutput{}, fmt.Errorf("get_vulnerability: vulnerability %q not found", input.ID)
 	}
 
-	return GetOutput{Vulnerability: nodeToItem(resp.Data.Vulnerability)}, nil
+	out := GetOutput{Vulnerability: readToItem(resp.Data.Vulnerability)}
+	if refusal != nil {
+		out.partial = refusal.Error()
+	}
+	return out, nil
 }
