@@ -189,7 +189,7 @@ func gateFailure(scopes []string) string {
 	case slices.Equal(scopes, []string{scopeRoutes}):
 		return "audit_1to1: live routes nothing answers, or route declarations that no longer describe the tree (see report)"
 	case slices.Equal(scopes, []string{scopeEnumRoutes}):
-		return "audit_1to1: published enums whose values differ from their route's, or enum declarations that answer nothing (see report)"
+		return "audit_1to1: published enums whose values differ from their route's, closed inputs published with no enum, or enum declarations that answer nothing (see report)"
 	default:
 		return "audit_1to1: SDK parity findings (see report)"
 	}
@@ -384,11 +384,12 @@ func runSingle(scope string, opts options) (content []byte, clean bool, err erro
 // scopePaths is the request-path dimension (R-PATH).
 const scopePaths = "paths"
 
-// scopeEnumRoutes is the route half of R-ENUM: each string enum an input
-// publishes, held to the values Grape declares on the route it is sent to. It
-// is a scope of its own rather than a part of enums because it reads the
-// request record the derivation commits, so CI defers it with R-GRANT, while
-// the SDK half reads only the tree and is never deferred.
+// scopeEnumRoutes is the route half of R-ENUM: each enum an input publishes,
+// of strings or numbers and nested ones included, held to the values Grape
+// declares on the route it is sent to, and each input a route closes held to
+// publishing one. It is a scope of its own rather than a part of enums because
+// it reads the request record the derivation commits, so CI defers it with
+// R-GRANT, while the SDK half reads only the tree and is never deferred.
 const scopeEnumRoutes = "enum-routes"
 
 // scopeGrants is the fine-grained permission dimension (R-GRANT).

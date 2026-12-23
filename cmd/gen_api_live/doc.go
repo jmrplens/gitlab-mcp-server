@@ -185,7 +185,7 @@
 // admits (issue 1882): values, the finite set as strings, or values_rule, a
 // range as Grape prints it or a lambda named by its file and line, which reads
 // the instance per request and is not evaluated. The route half of R-ENUM
-// holds every published string enum to the set. -check and the generator
+// holds every published enum to the set. -check and the generator
 // refuse a record with fewer valued params than the floor in values.go, which
 // is an introspection that does not read them, and a param carrying both a set
 // and a rule; the source block carries the count as valued_params.

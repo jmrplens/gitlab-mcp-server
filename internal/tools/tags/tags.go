@@ -373,7 +373,7 @@ type GetProtectedTagInput struct {
 type ProtectTagInput struct {
 	ProjectID         toolutil.StringOrInt `json:"project_id"          jsonschema:"Project ID or URL-encoded path,required"`
 	TagName           string               `json:"tag_name"             jsonschema:"Tag name or wildcard pattern (e.g. 'v*'),required"`
-	CreateAccessLevel int                  `json:"create_access_level,omitempty" jsonschema:"Access level allowed to create (0=No access, 30=Developer, 40=Maintainer)"`
+	CreateAccessLevel *int                 `json:"create_access_level,omitempty" jsonschema:"Role allowed to create the tag (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). Maintainer when left out"`
 	AllowedToCreate   []TagPermission      `json:"allowed_to_create,omitempty"  jsonschema:"Granular create permissions (user_id, group_id, deploy_key_id, access_level)"`
 }
 
@@ -382,7 +382,7 @@ type TagPermission struct {
 	UserID      int64 `json:"user_id,omitempty"      jsonschema:"User ID allowed to create"`
 	GroupID     int64 `json:"group_id,omitempty"      jsonschema:"Group ID allowed to create"`
 	DeployKeyID int64 `json:"deploy_key_id,omitempty" jsonschema:"Deploy key ID allowed to create"`
-	AccessLevel int   `json:"access_level,omitempty"  jsonschema:"Access level (0, 30, 40)"`
+	AccessLevel *int  `json:"access_level,omitempty"  jsonschema:"Role allowed to create (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com)"`
 }
 
 // UnprotectTagInput defines parameters for unprotecting a tag.
@@ -463,8 +463,8 @@ func buildTagPermissions(allowed []TagPermission) *[]*gl.TagsPermissionOptions {
 		if p.DeployKeyID > 0 {
 			perm.DeployKeyID = new(p.DeployKeyID)
 		}
-		if p.AccessLevel > 0 {
-			perm.AccessLevel = new(gl.AccessLevelValue(p.AccessLevel))
+		if p.AccessLevel != nil {
+			perm.AccessLevel = new(gl.AccessLevelValue(*p.AccessLevel))
 		}
 		perms[i] = perm
 	}
@@ -485,8 +485,8 @@ func ProtectTag(ctx context.Context, client *gitlabclient.Client, input ProtectT
 	opts := &gl.ProtectRepositoryTagsOptions{
 		Name: new(input.TagName),
 	}
-	if input.CreateAccessLevel > 0 {
-		opts.CreateAccessLevel = new(gl.AccessLevelValue(input.CreateAccessLevel))
+	if input.CreateAccessLevel != nil {
+		opts.CreateAccessLevel = new(gl.AccessLevelValue(*input.CreateAccessLevel))
 	}
 	if len(input.AllowedToCreate) > 0 {
 		opts.AllowedToCreate = buildTagPermissions(input.AllowedToCreate)
@@ -497,7 +497,7 @@ func ProtectTag(ctx context.Context, client *gitlabclient.Client, input ProtectT
 			return ProtectedTagOutput{}, toolutil.WrapErrWithHint("tagProtect", err, "a protected tag rule for this name already exists")
 		}
 		return ProtectedTagOutput{}, toolutil.WrapErrWithStatusHint("tagProtect", err, http.StatusForbidden,
-			"protecting tags requires Maintainer or Owner role; create_access_level must be one of 0 (no access), 30 (Developer), 40 (Maintainer); 60=Admin is not valid for project tags")
+			"protecting tags requires Maintainer or Owner role; create_access_level must be one of "+toolutil.ProtectedRefAccessLevels.Choices())
 	}
 	return protectedTagOutputFromGL(pt), nil
 }

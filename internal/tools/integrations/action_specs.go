@@ -264,10 +264,14 @@ func applyIntegrationMeta(opts toolutil.ActionSpecOptions, individualTool string
 	opts.Aliases = append([]string{individualTool}, meta.aliases...)
 	opts.RelatedActions = append([]string(nil), meta.related...)
 	switch individualTool {
-	case "gitlab_get_integration", "gitlab_delete_integration":
+	case "gitlab_get_integration":
 		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", projectIntegrationSlugs...)}
-	case "gitlab_get_group_integration", "gitlab_delete_group_integration":
+	case "gitlab_delete_integration":
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", projectIntegrationDeleteSlugs...)}
+	case "gitlab_get_group_integration":
 		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", groupIntegrationSlugs...)}
+	case "gitlab_delete_group_integration":
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("slug", groupIntegrationDeleteSlugs...)}
 	}
 	return opts
 }

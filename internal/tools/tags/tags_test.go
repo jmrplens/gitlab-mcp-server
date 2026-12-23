@@ -714,7 +714,7 @@ func TestTagProtect_Success(t *testing.T) {
 	out, err := ProtectTag(context.Background(), client, ProtectTagInput{
 		ProjectID:         "42",
 		TagName:           "v*",
-		CreateAccessLevel: 30,
+		CreateAccessLevel: new(30),
 	})
 	if err != nil {
 		t.Fatalf("ProtectTag() unexpected error: %v", err)
@@ -1050,8 +1050,15 @@ func TestTagProtect_RequestBody(t *testing.T) {
 	}{
 		{
 			name:  "a role rule",
-			input: ProtectTagInput{ProjectID: "42", TagName: "v*", CreateAccessLevel: 30},
+			input: ProtectTagInput{ProjectID: "42", TagName: "v*", CreateAccessLevel: new(30)},
 			want:  map[string]any{"name": "v*", "create_access_level": float64(30)},
+		},
+		{
+			// Dropping the zero left GitLab's default, Maintainer, in place
+			// of the tag nobody may create that the call asked for.
+			name:  "no access is sent rather than left out",
+			input: ProtectTagInput{ProjectID: "42", TagName: "v*", CreateAccessLevel: new(0), AllowedToCreate: []TagPermission{{AccessLevel: new(0)}}},
+			want:  map[string]any{"name": "v*", "create_access_level": float64(0), "allowed_to_create": []any{map[string]any{"access_level": float64(0)}}},
 		},
 		{
 			name:  "no access level named at all",
@@ -1075,13 +1082,13 @@ func TestTagProtect_RequestBody(t *testing.T) {
 		},
 		{
 			name:  "one access level",
-			input: ProtectTagInput{ProjectID: "42", TagName: "v*", AllowedToCreate: []TagPermission{{AccessLevel: 40}}},
+			input: ProtectTagInput{ProjectID: "42", TagName: "v*", AllowedToCreate: []TagPermission{{AccessLevel: new(40)}}},
 			want:  map[string]any{"name": "v*", "allowed_to_create": []any{map[string]any{"access_level": float64(40)}}},
 		},
 		{
 			name: "several principals at once",
 			input: ProtectTagInput{ProjectID: "42", TagName: "v*", AllowedToCreate: []TagPermission{
-				{UserID: 5, AccessLevel: 30},
+				{UserID: 5, AccessLevel: new(30)},
 				{GroupID: 10},
 				{DeployKeyID: 3},
 			}},

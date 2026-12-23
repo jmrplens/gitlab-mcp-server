@@ -91,7 +91,7 @@ type BranchPermissionInput struct {
 	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Group ID"`
 	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Custom member role ID (Ultimate only)" tier:"ultimate"`
 	DeployKeyID  *int64 `json:"deploy_key_id,omitempty"  jsonschema:"Deploy key ID"`
-	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access"`
 	Destroy      *bool  `json:"_destroy,omitempty"       jsonschema:"Set true to remove this permission"`
 }
 
@@ -114,9 +114,9 @@ type GetInput struct {
 type ProtectInput struct {
 	GroupID                   toolutil.StringOrInt    `json:"group_id"                            jsonschema:"Group ID or URL-encoded path,required"`
 	Name                      string                  `json:"name"                                jsonschema:"Branch name or wildcard to protect,required"`
-	PushAccessLevel           *int                    `json:"push_access_level,omitempty"         jsonschema:"Push access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)"`
-	MergeAccessLevel          *int                    `json:"merge_access_level,omitempty"        jsonschema:"Merge access level (0=No access, 30=Developer, 40=Maintainer, 60=Admin)"`
-	UnprotectAccessLevel      *int                    `json:"unprotect_access_level,omitempty"    jsonschema:"Unprotect access level (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here"`
+	PushAccessLevel           *int                    `json:"push_access_level,omitempty"         jsonschema:"Role allowed to push"`
+	MergeAccessLevel          *int                    `json:"merge_access_level,omitempty"        jsonschema:"Role allowed to merge"`
+	UnprotectAccessLevel      *int                    `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect"`
 	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push"`
 	CodeOwnerApprovalRequired *bool                   `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval"`
 	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Users, groups or custom roles allowed to push"`

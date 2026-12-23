@@ -564,6 +564,13 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 	}
 }
 
+// duoAgentLevelOverride closes one of the lowest roles a group asks for on the
+// GitLab Duo Agent Platform to the levels GitLab takes for it, which the
+// field's description already names with their roles.
+func duoAgentLevelOverride(ability string, levels ...any) toolutil.InputSchemaOverride {
+	return toolutil.SchemaPropertyOverride("ai_settings_attributes.minimum_access_level_"+ability, map[string]any{"enum": levels})
+}
+
 // groupCreateUpdateEnumOverrides returns the shared enum overrides for group
 // create and update. When includeUpdateOnly is true, shared_runners_setting
 // (present only on UpdateInput) is appended.
@@ -589,6 +596,21 @@ func groupCreateUpdateEnumOverrides(includeUpdateOnly bool) []toolutil.InputSche
 		toolutil.SchemaPropertyOverride("wiki_access_level", map[string]any{
 			"enum": []any{"disabled", "private", "enabled"},
 		}),
+		// Gitlab::Access.protection_values.
+		toolutil.SchemaPropertyOverride("default_branch_protection", map[string]any{
+			"enum": []any{0, 1, 2, 3, 4},
+		}),
+		// GitLab takes each level as an object naming it, and the handler
+		// builds those from the list of levels published here.
+		toolutil.ProtectedRefAccessLevels.SchemaItemsOverride("default_branch_protection_defaults.allowed_to_push"),
+		toolutil.ProtectedRefAccessLevels.SchemaItemsOverride("default_branch_protection_defaults.allowed_to_merge"),
+		// The ai_settings_attributes of
+		// ee/lib/ee/api/helpers/groups_helpers.rb at v19.7.0-ee.
+		toolutil.SchemaEnumOverride("ai_settings_attributes.prompt_injection_protection_level", "no_checks", "log_only", "interrupt"),
+		duoAgentLevelOverride("enable_on_projects", 30, 40, 50),
+		duoAgentLevelOverride("execute", 10, 15, 20, 30, 40, 50),
+		duoAgentLevelOverride("execute_async", 30, 40, 50),
+		duoAgentLevelOverride("manage", 30, 40, 50),
 	}
 	if includeUpdateOnly {
 		overrides = append(overrides, toolutil.SchemaPropertyOverride("shared_runners_setting", map[string]any{

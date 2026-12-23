@@ -179,8 +179,11 @@ func SchemaItemsOverride(propertyPath string, values map[string]any) InputSchema
 // SchemaPaginationOverride closes pagination to keyset, legacy and whatever
 // more the route takes, for the routes that refuse the offset
 // [KeysetPaginationInput] offers as the default: GitLab calls it legacy there
-// (lib/api/commits.rb and lib/api/repositories.rb at 19.7.0-ee) and answers
-// offset with 400. extra says in words what a value beyond the two means.
+// and answers offset with 400, on the repository tree in every release this
+// server is tested with (lib/api/repositories.rb declares the values at
+// v17.11.0-ee already) and on the commit list from 19.2 (lib/api/commits.rb),
+// before which it read no pagination there and ignored offset. extra says in
+// words what a value beyond the two means.
 func SchemaPaginationOverride(extra string, more ...string) InputSchemaOverride {
 	values := make([]any, 0, 2+len(more))
 	for _, value := range slices.Concat([]string{"legacy", "keyset"}, more) {

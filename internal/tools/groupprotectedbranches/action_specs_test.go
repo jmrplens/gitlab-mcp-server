@@ -21,6 +21,28 @@ const registerBranchJSON = `{
 	"code_owner_approval_required": false
 }`
 
+// TestActionSpecs_ProtectionLevels_PublishWhatGitLabTakes holds who may push,
+// merge and unprotect to the levels GitLab declares: No access closes a push
+// or a merge to everyone, and nobody unprotects at it.
+func TestActionSpecs_ProtectionLevels_PublishWhatGitLabTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	access, unprotect := []string{"0", "30", "40", "60"}, []string{"30", "40", "60"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"protected_branch_protect.push_access_level":                 access,
+		"protected_branch_protect.merge_access_level":                access,
+		"protected_branch_protect.unprotect_access_level":            unprotect,
+		"protected_branch_protect.allowed_to_push.access_level":      access,
+		"protected_branch_protect.allowed_to_merge.access_level":     access,
+		"protected_branch_protect.allowed_to_unprotect.access_level": unprotect,
+		"protected_branch_update.allowed_to_push.access_level":       access,
+		"protected_branch_update.allowed_to_merge.access_level":      access,
+		"protected_branch_update.allowed_to_unprotect.access_level":  unprotect,
+	})
+}
+
 // TestActionSpecs_Metadata validates the Metadata route through the catalog surface.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the route returns the expected error or result.

@@ -13,10 +13,11 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
-// TestActionSpecs_Slug_PublishesTheIntegrationsOfItsScope verifies the two
-// slug sets: a project's holds the integrations a group cannot have and not
-// workday, a group's the reverse, and neither offers the short name the
-// delete still takes for the GitLab for Slack app, which is not GitLab's.
+// TestActionSpecs_Slug_PublishesTheIntegrationsOfItsScope verifies the four
+// slug sets: a project's hold the integrations a group cannot have and
+// neither workday nor zentao, a group's the reverse, no delete offers the
+// integration the API cannot disable, and the project delete alone still
+// offers the name it took for the GitLab for Slack app before GitLab's.
 func TestActionSpecs_Slug_PublishesTheIntegrationsOfItsScope(t *testing.T) {
 	schemas := map[string]map[string]any{}
 	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
@@ -24,34 +25,42 @@ func TestActionSpecs_Slug_PublishesTheIntegrationsOfItsScope(t *testing.T) {
 	}
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
 		"integration_get.slug":          projectIntegrationSlugs,
-		"integration_delete.slug":       projectIntegrationSlugs,
+		"integration_delete.slug":       projectIntegrationDeleteSlugs,
 		"integration_get_group.slug":    groupIntegrationSlugs,
-		"integration_delete_group.slug": groupIntegrationSlugs,
+		"integration_delete_group.slug": groupIntegrationDeleteSlugs,
 	})
+	type offer struct{ projectGet, projectDelete, groupGet, groupDelete bool }
 	cases := map[string]struct {
-		slug           string
-		project, group bool
+		slug string
+		want offer
 	}{
-		"both":                   {slug: "slack", project: true, group: true},
-		"project alone":          {slug: "jenkins", project: true},
-		"group alone":            {slug: "workday", group: true},
-		"the Slack app":          {slug: "gitlab-slack-application", project: true, group: true},
-		"its retired short name": {slug: "slack-application"},
+		"both":                 {slug: "slack", want: offer{true, true, true, true}},
+		"project alone":        {slug: "jenkins", want: offer{projectGet: true, projectDelete: true}},
+		"group alone":          {slug: "workday", want: offer{groupGet: true, groupDelete: true}},
+		"disabled on projects": {slug: "zentao", want: offer{groupGet: true, groupDelete: true}},
+		"read alone":           {slug: slugJiraCloudApp, want: offer{projectGet: true, groupGet: true}},
+		"the Slack app":        {slug: "gitlab-slack-application", want: offer{true, true, true, true}},
+		"its earlier name":     {slug: slugSlackApplication, want: offer{projectDelete: true}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			project, group := slices.Contains(projectIntegrationSlugs, tc.slug), slices.Contains(groupIntegrationSlugs, tc.slug)
-			if project != tc.project || group != tc.group {
-				t.Errorf("%s offered to a project %t and to a group %t, want %t and %t", tc.slug, project, group, tc.project, tc.group)
+			got := offer{
+				projectGet:    slices.Contains(projectIntegrationSlugs, tc.slug),
+				projectDelete: slices.Contains(projectIntegrationDeleteSlugs, tc.slug),
+				groupGet:      slices.Contains(groupIntegrationSlugs, tc.slug),
+				groupDelete:   slices.Contains(groupIntegrationDeleteSlugs, tc.slug),
+			}
+			if got != tc.want {
+				t.Errorf("%s offered to %+v, want %+v", tc.slug, got, tc.want)
 			}
 		})
 	}
 }
 
-// TestGetAndDelete_EveryPublishedSlug_ReachesItsEndpoint verifies that each
-// slug the schema offers a project is served, with a typed client-go method
-// or without one, and that the request names the slug.
-func TestGetAndDelete_EveryPublishedSlug_ReachesItsEndpoint(t *testing.T) {
+// TestGet_EveryPublishedSlug_ReachesItsEndpoint verifies that each slug the
+// schema offers the read of a project is served, with a typed client-go
+// method or without one, and that the request names the slug.
+func TestGet_EveryPublishedSlug_ReachesItsEndpoint(t *testing.T) {
 	for _, slug := range projectIntegrationSlugs {
 		t.Run(slug, func(t *testing.T) {
 			got := captureIntegrationPath(t, http.MethodGet, func(c *gitlabclient.Client) error {
@@ -61,11 +70,44 @@ func TestGetAndDelete_EveryPublishedSlug_ReachesItsEndpoint(t *testing.T) {
 			if !strings.HasSuffix(got, "/"+slug) {
 				t.Errorf("get reached %q, want a path ending in /%s", got, slug)
 			}
-			got = captureIntegrationPath(t, http.MethodDelete, func(c *gitlabclient.Client) error {
+		})
+	}
+}
+
+// TestDelete_EveryPublishedSlug_ReachesItsEndpoint is the same for the
+// delete, whose earlier name of the GitLab for Slack app is sent as GitLab's.
+func TestDelete_EveryPublishedSlug_ReachesItsEndpoint(t *testing.T) {
+	for _, slug := range projectIntegrationDeleteSlugs {
+		t.Run(slug, func(t *testing.T) {
+			want := slug
+			if slug == slugSlackApplication {
+				want = "gitlab-slack-application"
+			}
+			got := captureIntegrationPath(t, http.MethodDelete, func(c *gitlabclient.Client) error {
 				return Delete(t.Context(), c, DeleteInput{ProjectID: "1", Slug: slug})
 			})
-			if !strings.HasSuffix(got, "/"+slug) {
-				t.Errorf("delete reached %q, want a path ending in /%s", got, slug)
+			if !strings.HasSuffix(got, "/"+want) {
+				t.Errorf("delete reached %q, want a path ending in /%s", got, want)
+			}
+		})
+	}
+}
+
+// TestProjectSlug_GitLabCannotServe_IsRefusedBeforeAnyRequest verifies the
+// two integrations a project's routes always refuse: zentao, disabled on
+// every project, and the delete of the GitLab for Jira Cloud app.
+func TestProjectSlug_GitLabCannotServe_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, getErr := Get(t.Context(), client, GetInput{ProjectID: "1", Slug: "zentao"})
+	cases := map[string]error{
+		"get zentao":            getErr,
+		"delete zentao":         Delete(t.Context(), client, DeleteInput{ProjectID: "1", Slug: "zentao"}),
+		"delete jira-cloud-app": Delete(t.Context(), client, DeleteInput{ProjectID: "1", Slug: slugJiraCloudApp}),
+	}
+	for name, err := range cases {
+		t.Run(name, func(t *testing.T) {
+			if err == nil || !strings.Contains(err.Error(), "unsupported integration slug") {
+				t.Errorf("error = %v, want the slug refused as unsupported", err)
 			}
 		})
 	}

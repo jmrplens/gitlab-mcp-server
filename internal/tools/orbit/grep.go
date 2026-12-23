@@ -72,7 +72,7 @@ type GrepInput struct {
 	// limit, GitLab's 5 when zero, or the limit when that is lower.
 	PerScope int `json:"per_scope,omitempty" jsonschema:"Most results of one scope, 1 to 10 and never above limit. When omitted, 5, or limit when that is lower"`
 	// ResponseFormat is raw or llm.
-	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default) or llm (compact text)."`
+	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default) or llm (compact text). json is read as raw."`
 }
 
 // grepOptions is the query string of GET /orbit/grep.

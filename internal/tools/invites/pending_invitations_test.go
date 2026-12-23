@@ -183,7 +183,7 @@ func TestPendingInvitationWrites_Errors(t *testing.T) {
 		{name: "update project forbidden", call: updateProject(UpdateProjectInvitationInput{ProjectID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusForbidden, wantText: "Maintainer or Owner"},
 		{name: "update group forbidden", call: updateGroup(UpdateGroupInvitationInput{GroupID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusForbidden, wantText: "Owner role on the group"},
 		{name: "update not found", call: updateProject(UpdateProjectInvitationInput{ProjectID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusNotFound, wantText: "exact address"},
-		{name: "update bad request", call: updateGroup(UpdateGroupInvitationInput{GroupID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusBadRequest, wantText: "a level the group grants"},
+		{name: "update bad request", call: updateGroup(UpdateGroupInvitationInput{GroupID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusBadRequest, wantText: "a level the update of an invitation takes (10=Guest"},
 		{name: "update server error", call: updateProject(UpdateProjectInvitationInput{ProjectID: "1", Email: "a@example.com", AccessLevel: &level}), status: http.StatusInternalServerError, wantText: "project_invite_update"},
 		{name: "delete forbidden", call: deleteGroup(DeleteGroupInvitationInput{GroupID: "1", Email: "a@example.com"}), status: http.StatusForbidden, wantText: "Owner role on the group"},
 		{name: "delete not found", call: deleteProject(DeleteProjectInvitationInput{ProjectID: "1", Email: "a@example.com"}), status: http.StatusNotFound, wantText: "exact address"},
@@ -275,10 +275,23 @@ func TestFormatInvitationMarkdownString(t *testing.T) {
 	}
 }
 
-// TestInviteUpdateSpecs_PublishTheScopeLevelsAndTheRule holds the two
-// updates' schemas to the levels their scope grants and to the rule that one
-// of the three changes is named, which the catalog reads.
-func TestInviteUpdateSpecs_PublishTheScopeLevelsAndTheRule(t *testing.T) {
+// TestInviteUpdateSpecs_PublishTheirLevelsAndTheRule holds the two updates'
+// schemas to the levels the route takes and to the rule that one of the three
+// changes is named, which the catalog reads. A pending invitation to a group
+// cannot be lowered to Minimal access, which the invitation itself grants
+// there: GitLab answers the update's 5 with 400.
+func TestInviteUpdateSpecs_PublishTheirLevelsAndTheRule(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	roles := []string{"10", "15", "20", "25", "30", "40", "50"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"invite_project.access_level":        roles,
+		"invite_group.access_level":          append([]string{"5"}, roles...),
+		"invite_update_project.access_level": roles,
+		"invite_update_group.access_level":   roles,
+	})
 	for _, spec := range ActionSpecs(nil) {
 		if !strings.HasPrefix(spec.Name, "invite_update_") {
 			continue

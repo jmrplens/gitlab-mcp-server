@@ -93,8 +93,13 @@ var (
 		"vulnerability_leaked_token_rotation", "duo_cli_interactive", "duo_cli_run", "duo_cli_acp",
 		"ide_extension", "web_chat", "mobile_chat",
 	}
-	generationTypes       = []string{"comment", "empty_function", "small_file"}
-	chatResourceTypes     = []string{"issue", "epic", "group", "project", "merge_request", "commit", "build", "work_item"}
+	generationTypes   = []string{"comment", "empty_function", "small_file"}
+	chatResourceTypes = []string{"issue", "epic", "group", "project", "merge_request", "commit", "build", "work_item"}
+	// Ai::AdditionalContext::DUO_CHAT_CONTEXT_CATEGORIES at 19.7.0-ee.
+	chatContextCategories = []string{
+		"file", "snippet", "merge_request", "issue", "dependency", "local_git", "terminal", "user_rule", "repository",
+		"directory", "agent_user_environment", "attachments",
+	}
 	completionIntents     = []string{"completion", "generation"}
 	completionContextType = []string{"file", "snippet"}
 	agentTypes            = []string{"claude-code", "opencode", "cursor", "codex"}
@@ -274,7 +279,10 @@ var duoMeta = map[string]duoActionMeta{
 		tags:        []string{"chat"},
 		related:     []string{actionGitCommand, actionCodeCompletion},
 		description: "Ask GitLab Duo Chat a question. Returns: Duo Chat's answer. See also: gitlab_duo_git_command, gitlab_duo_code_completion.",
-		enums:       []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("resource_type", chatResourceTypes...)},
+		enums: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("resource_type", chatResourceTypes...),
+			toolutil.SchemaEnumOverride("additional_context.category", chatContextCategories...),
+		},
 	},
 	toolGitCommand: {
 		usage:       "Ask GitLab Duo for the Git commands a description in natural language stands for, such as squash my last three commits. The prompt must be shorter than 300 characters." + duoAvailability,

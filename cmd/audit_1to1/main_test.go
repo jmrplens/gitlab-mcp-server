@@ -548,14 +548,14 @@ func TestRun_AnalyzerFailures_AreNamedByStream(t *testing.T) {
 			wantErr: "boom",
 		},
 		{
-			name: "enum_routes_gate_reports_differing_enums_and_stale_declarations", scope: scopeEnumRoutes,
+			name: "enum_routes_gate_reports_differing_enums_open_inputs_and_stale_declarations", scope: scopeEnumRoutes,
 			arrange: func(t *testing.T) {
 				t.Helper()
 				original := enumRoutesRun
 				t.Cleanup(func() { enumRoutesRun = original })
 				enumRoutesRun = func(string, enums.RouteOptions) ([]byte, bool, error) { return []byte("{}\n"), false, nil }
 			},
-			wantErr: "published enums whose values differ from their route's, or enum declarations that answer nothing", wantReport: true,
+			wantErr: "published enums whose values differ from their route's, closed inputs published with no enum, or enum declarations that answer nothing", wantReport: true,
 		},
 		{
 			name: "enum_routes_scope_fails", scope: scopeEnumRoutes,

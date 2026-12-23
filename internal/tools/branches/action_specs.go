@@ -151,6 +151,7 @@ func branchSpec(name string, route toolutil.ActionRoute, individualTool string, 
 		options.Usage = "Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, CODEOWNERS approval, rename the rule, or replace fine-grained push/merge/unprotect access entries."
 		options.Aliases = []string{"update protected branch", "change branch protection", "edit branch protection"}
 		options.RelatedActions = []string{actionBranchGetProtected, actionBranchListProtected, actionBranchProtect}
+		options.InputSchemaOverrides = toolutil.BranchPermissionLevelOverrides()
 		options.IndividualTool.Description = "Update an existing protected branch rule: allow-force-push, CODEOWNERS approval, rename, or fine-grained allowed_to_push/merge/unprotect entries. Returns: the updated rule with its access-level arrays. See also: gitlab_protected_branch_get, gitlab_protected_branches_list, gitlab_branch_protect."
 	case "exists":
 		options.Usage = "Check whether one branch exists by project_id and branch_name without reading it. Use before creating, deleting or opening a merge request from a branch whose presence is uncertain. A project the token cannot see also answers exists=false. Use branch.get for the branch itself."
@@ -213,11 +214,11 @@ func branchProtectOptions(options toolutil.ActionSpecOptions) toolutil.ActionSpe
 	}
 	// doc/api/protected_branches.md "Valid access levels": 0 (push and merge
 	// only, not valid for unprotect), 30, 40 and 60 (GitLab Self-Managed only).
-	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+	options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
 		branchProtectionAccessLevelSchema("push_access_level", "Access level for push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.", 0, 30, 40, 60),
 		branchProtectionAccessLevelSchema("merge_access_level", "Access level for merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). Use an integer.", 0, 30, 40, 60),
 		branchProtectionAccessLevelSchema("unprotect_access_level", "Access level allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (GitLab Self-Managed only). 0 (No access) is not valid here. Use an integer.", 30, 40, 60),
-	}
+	)
 	return options
 }
 

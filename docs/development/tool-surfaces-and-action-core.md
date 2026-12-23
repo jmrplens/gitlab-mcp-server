@@ -656,6 +656,29 @@ lists the same surfaces and modes as the root-combinator case and fails on a
 served enum of any other kind, and `make check-surface-quality` gates the rule
 as `input-schema-enum` over the same listings as `input-schema-root`.
 
+#### A blank given for a closed parameter
+
+A client that fills every field of a form sends `""`, or `null`, for a
+parameter its user left empty. The handler decodes that to what it decodes an
+absent key to, so before the parameter had an enum the call ran, and an enum
+that is held to the call refuses it. The blank cannot be a member, for the
+reason above, so the surfaces that hold a call to a schema drop the key
+first: `toolutil.ClosedBlanks`, read from the action's input schema and the
+Go type its handler decodes into, runs in front of the params check of the
+meta `compact` and `full` modes and in a receiving middleware
+`tools.RegisterIndividualCatalogTools` adds, since on the individual surface
+the SDK validates the arguments before the handler sees them. The dynamic
+surface and the meta `opaque` mode hold a call to no schema and need nothing.
+
+It drops only what the handler could not tell from an absence: an empty
+string for a plain string field and a null for a pointer, of an optional
+parameter with a served enum, in a nested object or an object of a list too.
+An empty string for a `*string`, which the handler sends as given, a null for
+a `toolutil.Nullable`, which asks for a removal, a blank for a required
+parameter and a blank element of a list are all left for the schema to judge.
+`TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut` holds every surface to
+it.
+
 ## Historical Duplication
 
 ADR-0005 consolidated many standalone meta-tools into broader domain meta-tools.

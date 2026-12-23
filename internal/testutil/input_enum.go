@@ -13,10 +13,11 @@ import (
 // AssertInputEnums holds the input schemas of a package's actions to the
 // values each parameter publishes. schemas maps an action's name to its input
 // schema, and want a parameter, written "action.field" or
-// "action.object.field", to its values in the order the schema lists them. A
-// list parameter is read through its items, which is where a client validates
-// each element, and one whose enum sits on the list itself fails, since no
-// array satisfies it. nil means the parameter is there and publishes none.
+// "action.object.field", to its values in the order the schema lists them,
+// where object may be a list of objects. A list parameter is read through its
+// items, which is where a client validates each element, and one whose enum
+// sits on the list itself fails, since no array satisfies it. nil means the
+// parameter is there and publishes none.
 //
 // It takes schemas rather than specs because toolutil's own tests import this
 // package.
@@ -47,6 +48,9 @@ func reportInputEnum(t inputEnumReporter, schemas map[string]map[string]any, key
 		return
 	}
 	for _, name := range path[1:] {
+		if items, isList := node["items"].(map[string]any); isList {
+			node = items
+		}
 		props, _ := node["properties"].(map[string]any)
 		if node, ok = props[name].(map[string]any); !ok {
 			t.Error("the input schema has no parameter at " + key)

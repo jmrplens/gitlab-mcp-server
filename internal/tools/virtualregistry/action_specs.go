@@ -162,10 +162,16 @@ var requiredChoices = map[string][]toolutil.InputSchemaOverride{
 	},
 	toolMavenRegistryUpstreamAdd: {toolutil.SchemaOneOfRequired("upstream_id", "local_upstream_id")},
 	toolMavenLocalUpstreamCreate: {toolutil.SchemaOneOfRequired("local_group_id", "local_project_id")},
+	toolCleanupPolicyCreate:      {cleanupCadenceEnum},
 	toolCleanupPolicyUpdate: {
+		cleanupCadenceEnum,
 		toolutil.SchemaAnyOfRequired("enabled", "keep_n_days_after_download", "cadence", "notify_on_success", "notify_on_failure"),
 	},
 }
+
+// cleanupCadenceEnum is the days between two runs the cleanup policy's
+// create and update declare.
+var cleanupCadenceEnum = toolutil.SchemaPropertyOverride("cadence", map[string]any{"enum": []any{1, 7, 14, 30, 90}})
 
 // actionMeta is the discovery metadata of one action.
 type actionMeta struct {

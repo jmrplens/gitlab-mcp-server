@@ -27,7 +27,7 @@ var commonIntegrationSlugs = strings.Join([]string{
 	"external-wiki", "custom-issue-tracker", "matrix", "redmine", "youtrack",
 	"slack-slash-commands", "mattermost-slash-commands", "google-play", "apple-app-store",
 	"prometheus", "bamboo", "buildkite", "campfire", "confluence", "packagist", "pivotaltracker",
-	"pumble", "pushover", "teamcity", "unify-circuit", "webex-teams", "zentao", "gitlab-slack-application",
+	"pumble", "pushover", "teamcity", "unify-circuit", "webex-teams", "gitlab-slack-application",
 }, ", ")
 
 // SetIntegrationInput is the input for the generic project integration upsert.

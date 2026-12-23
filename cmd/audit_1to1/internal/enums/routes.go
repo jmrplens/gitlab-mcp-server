@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 
@@ -18,9 +19,10 @@ import (
 )
 
 // RouteReport is the JSON document of the route half of R-ENUM
-// (-scope=enum-routes): every string enum an action's input publishes, held
-// to the values its route declares with Grape's `values:` (issue 1882), and
-// every string it offers without one where a route declares such a set.
+// (-scope=enum-routes): every enum of strings or of numbers an action's input
+// publishes, nested ones included, held to the values its route declares with
+// Grape's `values:` (issue 1882), and every string or number it offers
+// without one where a route declares such a set.
 //
 // The SDK half holds a published enum to the constants client-go declares
 // for the field's type, and is blind wherever client-go models the field as a
@@ -42,11 +44,11 @@ type RouteReport struct {
 	Declared []RouteFinding `json:"declared,omitempty"`
 	// Stale are declarations that answer no difference.
 	Stale []string `json:"stale_declarations"`
-	// Unpublished lists the fields an input offers as a free string whose
-	// route declares a finite set of values, where a model has to guess what
-	// GitLab takes: each needs the enum or a declaration, and gates like a
-	// finding. It holds what publishes no enum of strings, one with a null or
-	// a number among its values included.
+	// Unpublished lists the fields an input offers as a free string or number,
+	// at the top level or inside an object, whose route declares a finite set
+	// of values, where a model has to guess what GitLab takes: each needs the
+	// enum or a declaration, and gates like a finding. It holds one whose enum
+	// mixes strings and numbers or lists a null as well.
 	Unpublished []UnpublishedField `json:"unpublished"`
 	// Open lists the ones a declaration keeps open, each with its reason. It
 	// is report-only, and -gaps-only drops it.
@@ -169,13 +171,15 @@ func buildRouteReport(root string, opts RouteOptions) (RouteReport, error) {
 	return report, nil
 }
 
-// publishedField is one top-level property of an action's input schema, with
-// the string enum it publishes, nil when it publishes none.
+// publishedField is one property of an action's input schema, with the enum it
+// publishes, nil when it publishes none.
 type publishedField struct {
+	// enum holds the members as the live record writes a route's values, so
+	// an integer one is its digits.
 	enum []string
-	// text marks a property that takes a string or a list of strings, the
-	// only kind a route's values are compared with.
-	text bool
+	// scalar marks a property that takes a string or a number, or a list of
+	// them, the only kinds a route's values are compared with.
+	scalar bool
 }
 
 // publishedFields reads the input schema of every action the catalogs hold,
@@ -194,11 +198,21 @@ func publishedFields(built []*actioncatalog.Catalog) map[string]map[string]publi
 	return byAction
 }
 
-// inputFields reads the top-level properties of one input schema. A list
-// property is read through its items, where a value set on a list lives.
+// inputFields reads the properties of one input schema, those of the objects
+// below it included. A list property is read through its items, where a value
+// set on a list lives, and a nested one is named as Grape names its param,
+// override_params[visibility] or assets[links][link_type], the brackets
+// standing for an object and for the objects of a list alike.
 func inputFields(schema map[string]any) map[string]publishedField {
+	out := map[string]publishedField{}
+	collectInputFields(schema, func(name string) string { return name }, out)
+	return out
+}
+
+// collectInputFields files the properties of one object of an input schema
+// under the names nameOf gives them, and those of the objects below it.
+func collectInputFields(schema map[string]any, nameOf func(string) string, out map[string]publishedField) {
 	props, _ := schema["properties"].(map[string]any)
-	out := make(map[string]publishedField, len(props))
 	for name, raw := range props {
 		prop, ok := raw.(map[string]any)
 		if !ok {
@@ -207,9 +221,15 @@ func inputFields(schema map[string]any) map[string]publishedField {
 		if items, isList := prop["items"].(map[string]any); isList {
 			prop = items
 		}
-		out[name] = publishedField{enum: stringEnum(prop["enum"]), text: schemaType(prop) == "string"}
+		full := nameOf(name)
+		out[full] = publishedField{enum: scalarEnum(prop["enum"]), scalar: scalarType(prop)}
+		collectInputFields(prop, func(child string) string { return full + "[" + child + "]" }, out)
 	}
-	return out
+}
+
+// scalarType reports whether a schema node takes a string or a number.
+func scalarType(node map[string]any) bool {
+	return slices.Contains([]string{"string", "integer", "number"}, schemaType(node))
 }
 
 // schemaType returns a schema node's type, the first one other than null when
@@ -236,24 +256,34 @@ func schemaType(node map[string]any) string {
 	return ""
 }
 
-// stringEnum returns an enum list whose every value is a string, sorted and
-// without repeats, and nil for any other: an integer or boolean set is the
-// SDK half's, held to client-go's constants.
-func stringEnum(raw any) []string {
+// scalarEnum returns the members of an enum of strings, or of numbers, as the
+// live record writes them, sorted and without repeats, and nil for any other
+// list: one that mixes the two, or holds a null, is not a set a route's
+// values can be compared with. The catalog keeps an enum of integers although
+// no client is served one, since a served enum is of strings alone; its
+// values reach the client in the description and the handler refuses any other
+// ([toolutil.ServableEnum]).
+func scalarEnum(raw any) []string {
 	var values []string
+	kinds := map[string]bool{}
 	switch typed := raw.(type) {
 	case []string:
 		values = slices.Clone(typed)
 	case []any:
 		for _, entry := range typed {
-			text, ok := entry.(string)
-			if !ok {
+			value := reflect.ValueOf(entry)
+			switch {
+			case value.Kind() == reflect.String:
+				kinds["string"] = true
+			case value.CanInt(), value.CanFloat():
+				kinds["number"] = true
+			default:
 				return nil
 			}
-			values = append(values, text)
+			values = append(values, fmt.Sprint(entry))
 		}
 	}
-	if len(values) == 0 {
+	if len(values) == 0 || len(kinds) > 1 {
 		return nil
 	}
 	sort.Strings(values)
@@ -271,8 +301,9 @@ const (
 	fieldCompared
 )
 
-// judgeRouteEnums holds every published string enum of every action to the
-// routes it is sent to, and assembles the report.
+// judgeRouteEnums holds every published enum of every action, of strings or
+// numbers and nested ones included, to the routes it is sent to, and assembles
+// the report.
 func judgeRouteEnums(fields map[string]map[string]publishedField, record actionrequests.Record, liveRoutes []apilive.Route, tables routeTables) RouteReport {
 	report := RouteReport{
 		SchemaVersion: shared.SchemaVersion,
@@ -291,7 +322,7 @@ func judgeRouteEnums(fields map[string]map[string]publishedField, record actionr
 		sent := sentParams(action, routes, tables.notSent, usage)
 		for _, name := range sortedKeys(inputs) {
 			field := inputs[name]
-			if !field.text {
+			if !field.scalar {
 				continue
 			}
 			state := report.holdField(fieldRef{action: action.ID, field: name, published: field}, sent[name], tables, usage)

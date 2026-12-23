@@ -13,11 +13,12 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
-// TestActionSpecs_Pagination_OffersWhatTheCommitListTakes holds both names of
-// the commit list to the methods its route takes: GitLab calls the default
+// TestActionSpecs_ClosedInputs_OfferWhatTheCommitRoutesTake holds both names
+// of the commit list to the methods its route takes: GitLab calls the default
 // legacy there and answers offset, which the shared parameter offers, with
-// 400.
-func TestActionSpecs_Pagination_OffersWhatTheCommitListTakes(t *testing.T) {
+// 400. The content of a file an action of a commit writes is one of the two
+// encodings the create declares.
+func TestActionSpecs_ClosedInputs_OfferWhatTheCommitRoutesTake(t *testing.T) {
 	schemas := map[string]map[string]any{}
 	for _, spec := range ActionSpecs(nil) {
 		schemas[spec.Name] = spec.Route.InputSchema
@@ -25,6 +26,8 @@ func TestActionSpecs_Pagination_OffersWhatTheCommitListTakes(t *testing.T) {
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
 		"commit_list.pagination":  {"legacy", "keyset"},
 		"file_history.pagination": {"legacy", "keyset"},
+
+		"commit_create.actions.encoding": {"text", "base64"},
 	})
 }
 

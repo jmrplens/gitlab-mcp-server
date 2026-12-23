@@ -239,7 +239,7 @@ type ImportOverrideParamsInput struct {
 	ForkingAccessLevel               string `json:"forking_access_level,omitempty" jsonschema:"Override forking access level (disabled, private, enabled)"`
 	AnalyticsAccessLevel             string `json:"analytics_access_level,omitempty" jsonschema:"Override analytics access level (disabled, private, enabled)"`
 	PagesAccessLevel                 string `json:"pages_access_level,omitempty" jsonschema:"Override Pages access level (disabled, private, enabled, public)"`
-	PackageRegistryAccessLevel       string `json:"package_registry_access_level,omitempty" jsonschema:"Override package registry access level (disabled, private, enabled)"`
+	PackageRegistryAccessLevel       string `json:"package_registry_access_level,omitempty" jsonschema:"Override package registry access level (disabled, private, enabled, public)"`
 	ReleasesAccessLevel              string `json:"releases_access_level,omitempty" jsonschema:"Override releases access level (disabled, private, enabled)"`
 	EnvironmentsAccessLevel          string `json:"environments_access_level,omitempty" jsonschema:"Override environments access level (disabled, private, enabled)"`
 	FeatureFlagsAccessLevel          string `json:"feature_flags_access_level,omitempty" jsonschema:"Override feature flags access level (disabled, private, enabled)"`

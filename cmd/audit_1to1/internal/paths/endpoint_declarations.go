@@ -109,24 +109,9 @@ var declaredUndocumentedEndpoints = []endpointDeclaration{
 	{
 		Shape:    "/projects/*/integrations/google-cloud-platform-workload-identity-federation",
 		Methods:  []string{"GET"},
-		Category: categoryUndocumentedAPI,
+		Category: categoryUndocumentedMethod,
 		Reason: "project_integrations.md writes this GET as /projects/:id/integration/, in the singular, which is no " +
 			"route, beside a DELETE spelled as the live record mounts it. project.integration_get sends the plural.",
-	},
-	{
-		Shape:    "/projects/*/integrations/jira-cloud-app",
-		Methods:  []string{"DELETE"},
-		Category: categoryUndocumentedMethod,
-		Reason: "project_integrations.md documents the PUT and the GET of the GitLab for Jira Cloud app and not its " +
-			"DELETE, which the live record's one DELETE /projects/:id/integrations/:slug takes for this slug like any " +
-			"other. project.integration_delete sends it.",
-	},
-	{
-		Shape:    "/projects/*/integrations/zentao",
-		Methods:  []string{"GET", "DELETE"},
-		Category: categoryUndocumentedAPI,
-		Reason: "no REST page under doc/api names ZenTao, and the live record holds zentao among the values of slug on both " +
-			"routes, which project.integration_get and project.integration_delete send.",
 	},
 	{
 		Shape:    "/projects/*/repository/files/*/raw",

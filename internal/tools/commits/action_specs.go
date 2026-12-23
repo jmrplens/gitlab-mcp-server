@@ -237,6 +237,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		options.IndividualTool.Description = "Create a commit with multiple file actions (create/update/delete/move/chmod) on a branch in one call. Creating it with force requires confirmation. Returns: the created commit with SHA, title, author/committer, dates, parent IDs, stats, trailers, and web URL. See also: gitlab_branch_list, gitlab_repository_tree, gitlab_commit_get."
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("actions.action", map[string]any{"enum": []any{"create", "delete", "move", "update", "chmod"}}),
+			toolutil.SchemaEnumOverride("actions.encoding", "text", "base64"),
 		}
 	}
 

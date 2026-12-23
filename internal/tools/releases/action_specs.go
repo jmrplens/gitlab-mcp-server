@@ -208,6 +208,9 @@ func releaseOptionsForAction(actionName, individualTool string) toolutil.ActionS
 		}
 		options.IndividualTool.Description = "Get the most recent release for a project. Returns: release notes, author, commit, assets, milestones, evidences, and _links. See also: gitlab_release_list, gitlab_release_get, gitlab_release_create."
 	case "create":
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("assets.links.link_type", "other", "runbook", "image", "package"),
+		}
 		options.Usage = "Create a release for a tag (and optionally ref when creating a new tag). Use this for publishing release notes and lifecycle artifacts."
 		options.Aliases = []string{"create release", "publish release", "new release"}
 		options.RelatedActions = []string{actionTagCreate, actionReleaseLinkCreate, actionChangelogAdd}

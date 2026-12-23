@@ -26,6 +26,18 @@ import (
 // toolutil.HintAction renders it, which is how the ID reaches a model.
 var hintedActionID = regexp.MustCompile(`Use action '([^']+)'`)
 
+// TestActionSpecs_AssetLinkType_PublishesTheFourALinkIs holds the type of a
+// link a release is created with to the four a link of its own takes.
+func TestActionSpecs_AssetLinkType_PublishesTheFourALinkIs(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range releases.ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"create.assets.links.link_type": {"other", "runbook", "image", "package"},
+	})
+}
+
 // TestPublishedActionIDs_NameActionsTheCatalogHolds asserts that every ID this
 // package publishes, as a related action and as a rendered next-step hint,
 // resolves to an action the catalog holds.

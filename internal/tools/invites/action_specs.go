@@ -28,23 +28,23 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		inviteReadSpec("invite_list_group", toolutil.RouteAction(client, ListPendingGroupInvitations), "gitlab_group_invite_list_pending"),
 		inviteCreateSpec("invite_project", toolutil.RouteAction(client, ProjectInvites), "gitlab_project_invite", toolutil.ProjectAccessLevels),
 		inviteCreateSpec("invite_group", toolutil.RouteAction(client, GroupInvites), "gitlab_group_invite", toolutil.GroupAccessLevels),
-		inviteUpdateSpec("invite_update_project", toolutil.RouteAction(client, UpdateProjectInvitation), "gitlab_project_invite_update", toolutil.ProjectAccessLevels),
-		inviteUpdateSpec("invite_update_group", toolutil.RouteAction(client, UpdateGroupInvitation), "gitlab_group_invite_update", toolutil.GroupAccessLevels),
+		inviteUpdateSpec("invite_update_project", toolutil.RouteAction(client, UpdateProjectInvitation), "gitlab_project_invite_update"),
+		inviteUpdateSpec("invite_update_group", toolutil.RouteAction(client, UpdateGroupInvitation), "gitlab_group_invite_update"),
 		inviteDeleteSpec("invite_delete_project", toolutil.DestructiveVoidAction(client, DeleteProjectInvitation), "gitlab_project_invite_delete"),
 		inviteDeleteSpec("invite_delete_group", toolutil.DestructiveVoidAction(client, DeleteGroupInvitation), "gitlab_group_invite_delete"),
 	}
 }
 
 // inviteUpdateSpec builds the update of a pending invitation, whose
-// access_level is published as the levels the scope grants, as the
-// invitation's is, and which names at least one thing to change: GitLab
+// access_level is published as the levels the route takes, the same for a
+// project and a group, and which names at least one thing to change: GitLab
 // answers a body naming none with 400, so the handler refuses it before
 // sending anything.
-func inviteUpdateSpec(name string, route toolutil.ActionRoute, individualTool string, levels toolutil.AccessLevelSet) toolutil.ActionSpec {
+func inviteUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := inviteOptions(individualTool)
 	decorateInviteMeta(&options, individualTool)
 	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-		levels.SchemaOverride("access_level"),
+		toolutil.InvitationUpdateAccessLevels.SchemaOverride("access_level"),
 		toolutil.SchemaAnyOfRequired("access_level", "expires_at", "member_role_id"),
 	}
 	return toolutil.NewUpdateActionSpec(name, route, options)
@@ -232,14 +232,14 @@ var inviteActionMeta = map[string]inviteActionMetaEntry{
 		aliases:     []string{"update project invitation", "change pending project invitation access level", "extend project invitation expiry"},
 		related:     []string{actionInviteListProject, actionInviteDeleteProject, actionInviteProject, "project.member_edit"},
 		description: "Update a pending invitation to a project: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_project_invite_list_pending, gitlab_project_invite_delete, gitlab_project_invite.",
-		guidance:    invitationChangeGuidance("project_id", projectInvitationScopeGuidance("Project ID or full namespace path the pending invitation is to."), toolutil.ProjectAccessLevels),
+		guidance:    invitationChangeGuidance("project_id", projectInvitationScopeGuidance("Project ID or full namespace path the pending invitation is to.")),
 	},
 	"gitlab_group_invite_update": {
 		usage:       "Change the access_level, expires_at or member_role_id of a pending (not yet accepted) invitation to a group, found by the email it was sent to. Provide at least one of the three. Use access.invite_list_group to find the address. An accepted invitation is a membership, changed with group.group_member_edit.",
 		aliases:     []string{"update group invitation", "change pending group invitation access level", "extend group invitation expiry"},
 		related:     []string{actionInviteListGroup, actionInviteDeleteGroup, actionInviteGroup, "group.group_member_edit"},
 		description: "Update a pending invitation to a group: its access level, expiry date or custom role. Returns: the invitation with invite email, access level, creator, creation and expiry dates. See also: gitlab_group_invite_list_pending, gitlab_group_invite_delete, gitlab_group_invite.",
-		guidance:    invitationChangeGuidance("group_id", groupInvitationScopeGuidance("Group ID or full group path the pending invitation is to."), toolutil.GroupAccessLevels),
+		guidance:    invitationChangeGuidance("group_id", groupInvitationScopeGuidance("Group ID or full group path the pending invitation is to.")),
 	},
 	"gitlab_project_invite_delete": {
 		usage:       "Delete a pending (not yet accepted) invitation to a project, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with project.member_delete.",
@@ -294,13 +294,13 @@ func groupInvitationScopeGuidance(valueSource string) toolutil.ParameterGuidance
 
 // invitationChangeGuidance builds the guidance of an invitation update: the
 // scope, the address and the three fields it can change.
-func invitationChangeGuidance(scopeParam string, scope toolutil.ParameterGuidance, levels toolutil.AccessLevelSet) map[string]toolutil.ParameterGuidance {
+func invitationChangeGuidance(scopeParam string, scope toolutil.ParameterGuidance) map[string]toolutil.ParameterGuidance {
 	return map[string]toolutil.ParameterGuidance{
 		scopeParam: scope,
 		"email":    invitationEmailGuidance,
 		"access_level": {
 			SemanticRole:     "access_level",
-			ValueSource:      "New role the invitation grants once accepted: " + levels.Choices() + ".",
+			ValueSource:      "New role the invitation grants once accepted: " + toolutil.InvitationUpdateAccessLevels.Choices() + ".",
 			ExampleBinding:   "params.access_level:40",
 			CommonConfusions: []string{"Pass the numeric access level, not a role name. Leave it out to keep the current level."},
 		},

@@ -137,6 +137,12 @@ func tagSpec(name string, route toolutil.ActionRoute, individualTool string, rea
 		options.Usage = "Protect a tag or wildcard pattern with create access levels. Provide create_access_level for a simple rule, or allowed_to_create for granular user/group/deploy-key permissions."
 		options.Aliases = []string{"protect tag", "add protected tag", "restrict tag creation"}
 		options.RelatedActions = []string{actionTagUnprotect, actionTagListProtected, "tag.get_protected"}
+		// ProtectedTag::CreateAccessLevel.allowed_access_levels, which
+		// lib/api/protected_tags.rb declares for both at v19.7.0-ee.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("create_access_level", "Role allowed to create the tag, Maintainer when left out"),
+			toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("allowed_to_create.access_level", "Role allowed to create the tag"),
+		}
 		options.IndividualTool.Description = "Protect a tag or wildcard pattern with create access levels. Returns: the protected tag with its resolved create access levels. See also: gitlab_tag_unprotect, gitlab_tag_list_protected, gitlab_tag_get_protected."
 	case "unprotect":
 		options.Usage = "Remove protection from a tag or wildcard pattern by name. Destructive. Allows the matched tags to be created or deleted again."

@@ -179,10 +179,8 @@ type QueryInput struct {
 	//   - "llm": compact text optimized for LLM consumption
 	//   - "gql": the result as a graph pattern table, text like llm
 	//
-	// "json" is read as "raw", for the reason [ResponseFormatInput] gives,
-	// where a call that skips the schema carries it: the enum
-	// ([queryFormats]) offers what GitLab takes.
-	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default here), llm (compact text) or gql (the result as a graph pattern table)."`
+	// "json" is read as "raw", for the reason [ResponseFormatInput] gives.
+	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default here), llm (compact text) or gql (the result as a graph pattern table). json is read as raw."`
 }
 
 // GraphStatusInput holds parameters for retrieving Orbit graph indexing status.

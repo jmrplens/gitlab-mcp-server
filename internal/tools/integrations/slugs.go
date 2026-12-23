@@ -13,26 +13,35 @@ import (
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 )
 
-// slugSlackSlashCommands is the one published slug GitLab 19.7 does not list:
-// releases before 19.0 serve it and later ones answer 400.
-const slugSlackSlashCommands = "slack-slash-commands"
+const (
+	// slugSlackSlashCommands is the one published slug GitLab 19.7 does not
+	// list: releases before 19.0 serve it and later ones answer 400.
+	slugSlackSlashCommands = "slack-slash-commands"
+	// slugJiraCloudApp is the integration a delete does not take: GitLab
+	// answers "You cannot disable the GitLab for Jira Cloud app integration
+	// from the API" with a 422 on both routes
+	// (lib/api/integrations/integratable_operations.rb at v19.7.0-ee).
+	slugJiraCloudApp = "jira-cloud-app"
+	// slugSlackApplication is the name the project delete took for the GitLab
+	// for Slack app before it published GitLab's own,
+	// gitlab-slack-application, and the only one release 3.10.1 took.
+	slugSlackApplication = "slack-application"
+)
 
-// integrationSlugs are the integrations the read and the delete of the
-// project and of the group route take between them
+// integrationSlugs are the integrations a project and a group both have
 // (Helpers::IntegrationsHelpers.integrations in lib/api and its EE
 // counterpart at GitLab 19.7.0-ee), with [slugSlackSlashCommands] for an
-// older instance. workday, which only a group has, is in
-// [groupIntegrationSlugs] alone, and the mock integrations of a development
-// GitLab are left out.
+// older instance. The mock integrations of a development GitLab are left
+// out.
 var integrationSlugs = []string{
 	"asana", "assembla", "bamboo", "bugzilla", "buildkite", "campfire", "clickup", "confluence",
 	"custom-issue-tracker", "datadog", "diffblue-cover", "discord", "drone-ci", "emails-on-push", "ewm",
 	"external-wiki", "git-guardian", "gitlab-slack-application",
 	"google-cloud-platform-workload-identity-federation", "hangouts-chat", "harbor", "irker",
-	"jira", "jira-cloud-app", "linear", "matrix", "mattermost", "mattermost-slash-commands",
+	"jira", slugJiraCloudApp, "linear", "matrix", "mattermost", "mattermost-slash-commands",
 	"microsoft-teams", "packagist", "phorge", "pipelines-email", "pivotaltracker", "pumble", "pushover",
 	"redmine", "slack", slugSlackSlashCommands, "squash-tm", "teamcity", "telegram", "unify-circuit",
-	"webex-teams", "youtrack", "zentao",
+	"webex-teams", "youtrack",
 }
 
 // projectIntegrationSlugs adds the integrations a project alone has, which a
@@ -42,8 +51,23 @@ var projectIntegrationSlugs = slices.Concat(integrationSlugs, []string{
 	"apple-app-store", "github", "google-cloud-platform-artifact-registry", "google-play", "jenkins",
 })
 
-// groupIntegrationSlugs adds the one a group alone has.
-var groupIntegrationSlugs = slices.Concat(integrationSlugs, []string{"workday"})
+// groupIntegrationSlugs adds the two a group alone has: workday, and zentao,
+// which GitLab disables on every project (Project#disabled_integrations in
+// app/models/project.rb at v19.7.0-ee) and so answers there with a 404.
+var groupIntegrationSlugs = slices.Concat(integrationSlugs, []string{"workday", "zentao"})
+
+// The slugs a delete takes: those a read does but [slugJiraCloudApp], and on
+// a project [slugSlackApplication] beside them.
+var (
+	projectIntegrationDeleteSlugs = append(deletableSlugs(projectIntegrationSlugs), slugSlackApplication)
+	groupIntegrationDeleteSlugs   = deletableSlugs(groupIntegrationSlugs)
+)
+
+// deletableSlugs returns slugs without the one integration the API cannot
+// disable.
+func deletableSlugs(slugs []string) []string {
+	return slices.DeleteFunc(slices.Clone(slugs), func(slug string) bool { return slug == slugJiraCloudApp })
+}
 
 // getIntegrationAt reads the integration at path, for a slug client-go has no
 // typed service for.
