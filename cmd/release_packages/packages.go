@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/internal/releaseassets"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/cmdutil"
 )
 
 // releasePlatform is one of the six release binaries the npm, PyPI and NuGet
@@ -123,6 +124,18 @@ type packageBuild struct {
 	// wheels is set for the PyPI build, whose messages name a wheel where
 	// the others name a package.
 	wheels bool
+	// write writes one file of the build, a field so a test can stand in for
+	// a disk that fills part way through a run.
+	write func(file string, data []byte, mode fs.FileMode) error
+}
+
+// newPackageBuild returns a build over the repository at root with the
+// command line in flags.
+func newPackageBuild(root string, flags *builderFlags, stdout, stderr io.Writer) *packageBuild {
+	return &packageBuild{
+		root: root, binaries: flags.binaries, allowUnverified: flags.allowUnverified,
+		stdout: stdout, stderr: stderr, write: writeFileMode,
+	}
 }
 
 // unit is what the build's messages call one of its packages.
@@ -296,7 +309,7 @@ func writeFileMode(file string, data []byte, mode fs.FileMode) error {
 	if err := os.WriteFile(file, data, mode); err != nil { //#nosec G306,G703 -- a package file the build writes; the mode is the package's
 		return err
 	}
-	return os.Chmod(file, mode)
+	return os.Chmod(file, mode) //#nosec G703 -- the file just written
 }
 
 // packageEntry is one entry of a wheel or a NuGet package.
@@ -324,26 +337,27 @@ func writePackageZip(file string, entries []packageEntry) error {
 	return errors.Join(writeRawEntries(out, entries), out.Close())
 }
 
+// deflate is data compressed at the best level. A flate writer fails only
+// for a level it does not know or when the writer under it does, and this one
+// is given a known level and a buffer, which takes every write.
+func deflate(data []byte) []byte {
+	var compressed bytes.Buffer
+	deflater := cmdutil.Must(flate.NewWriter(&compressed, flate.BestCompression))
+	cmdutil.Must(deflater.Write(data))
+	cmdutil.MustDo(deflater.Close())
+	return compressed.Bytes()
+}
+
 // writeRawEntries writes the archive of entries to out.
 func writeRawEntries(out io.Writer, entries []packageEntry) error {
 	archive := zip.NewWriter(out)
 	for _, entry := range entries {
-		var compressed bytes.Buffer
-		deflater, err := flate.NewWriter(&compressed, flate.BestCompression)
-		if err != nil {
-			return err
-		}
-		if _, err = deflater.Write(entry.data); err != nil {
-			return err
-		}
-		if writeErr := deflater.Close(); writeErr != nil {
-			return writeErr
-		}
+		compressed := deflate(entry.data)
 		header := &zip.FileHeader{
 			Name:               entry.name,
 			Method:             zip.Deflate,
 			CRC32:              crc32.ChecksumIEEE(entry.data),
-			CompressedSize64:   uint64(compressed.Len()), //#nosec G115 -- a length is never negative
+			CompressedSize64:   uint64(len(compressed)),
 			UncompressedSize64: uint64(len(entry.data)),
 			ReaderVersion:      20,
 			CreatorVersion:     20,
@@ -359,7 +373,7 @@ func writeRawEntries(out io.Writer, entries []packageEntry) error {
 		if err != nil {
 			return err
 		}
-		if _, err = writer.Write(compressed.Bytes()); err != nil {
+		if _, err = writer.Write(compressed); err != nil {
 			return err
 		}
 	}

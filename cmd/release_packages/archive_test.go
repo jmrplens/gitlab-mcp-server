@@ -63,6 +63,9 @@ func TestWriteZip_Entries_AreRecordedAsZipXDRecordedThem(t *testing.T) {
 	}
 }
 
+// errDiskFull is what a write these tests make fail returns.
+var errDiskFull = errors.New("the disk is full")
+
 // failingWriter accepts limit bytes and refuses the rest.
 type failingWriter struct {
 	limit int
@@ -73,7 +76,7 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 	if len(p) > w.limit {
 		n := w.limit
 		w.limit = 0
-		return n, errors.New("the disk is full")
+		return n, errDiskFull
 	}
 	w.limit -= len(p)
 	return len(p), nil

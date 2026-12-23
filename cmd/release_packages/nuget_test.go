@@ -11,6 +11,25 @@ import (
 	"testing"
 )
 
+// TestWritePythonJSON_EmptyContainers_StayOnOneLine holds the printer to
+// json.dumps(indent=2) on a list and an object with nothing in them, which
+// it writes closed on the same line, beside ones that hold something.
+func TestWritePythonJSON_EmptyContainers_StayOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	doc, err := parseJSON([]byte(`{"a":[],"b":{},"c":[1,{"d":null}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	writePythonJSON(&out, doc, "\n")
+	// json.dumps of the same document with indent=2, from Python 3.14.
+	want := "{\n  \"a\": [],\n  \"b\": {},\n  \"c\": [\n    1,\n    {\n      \"d\": null\n    }\n  ]\n}"
+	if out.String() != want {
+		t.Errorf("writePythonJSON:\n got %s\nwant %s", out.String(), want)
+	}
+}
+
 // TestWritePythonString_EscapesAsEnsureASCIIDoes holds the printer to what
 // Python's json.dumps wrote for a string holding every kind of character:
 // the quote and the backslash, the five control characters named by letter,

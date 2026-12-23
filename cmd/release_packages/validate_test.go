@@ -83,10 +83,13 @@ func outputOf(cmd *exec.Cmd) ([]byte, error) {
 func init() {
 	startCmd = startApartFromWrites
 	// A copy written by writeStandIn learns its part from the spec beside
-	// it, which sets one of the two variables below or names what to print.
+	// it, which sets one of the variables below or names what to print.
 	spec, isStandIn := standin.Load()
 	if valueName := os.Getenv(fakeProgramEnv); valueName != "" {
 		os.Exit(fakeProgram(valueName, os.Args[1:], os.Stdout, os.Stderr))
+	}
+	if calls := os.Getenv(fakeTapCallsEnv); calls != "" {
+		os.Exit(fakeTapTool(calls, standin.Name(), os.Args[1:], os.Stderr))
 	}
 	if mode := os.Getenv(fakeServerEnv); mode != "" {
 		// A stubborn server answers like ok and outlives its parent, the

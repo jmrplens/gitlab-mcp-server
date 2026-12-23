@@ -28,14 +28,15 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -426,26 +427,218 @@ func TestStamp_Manifests_AreReplacedNotRewrittenInPlace(t *testing.T) {
 
 // TestStamp_ABundleItCannotRead_IsNamedOnStderr verifies that a bundle that
 // is there but cannot be read ends the run with the read error on stderr,
-// naming the bundle, rather than an exit code with nothing said.
+// naming the bundle, rather than an exit code with nothing said, and before
+// any manifest is written. The read is stood in for, since a root test run
+// reads a file whatever its permissions and Windows has none to take away.
 func TestStamp_ABundleItCannotRead_IsNamedOnStderr(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Windows keeps no POSIX read permission to take away")
-	}
-	if os.Geteuid() == 0 {
-		t.Skip("root reads a file with no permissions on it, so the read cannot be made to fail")
-	}
+	t.Parallel()
+
 	record := readStampRecord(t)
 	run := record.Stamps[0]
 	root, _ := layOutStampTree(t, record, run)
-	bundle := filepath.Join("dist", "unreadable.mcpb")
-	writeTree(t, root, map[string][]byte{bundle: []byte("PK")})
-	if err := os.Chmod(filepath.Join(root, bundle), 0); err != nil {
+	writeTree(t, root, map[string][]byte{"dist/unreadable.mcpb": []byte("PK")})
+	before := snapshotTree(t, root)
+	var stdout, stderr bytes.Buffer
+	s := newStamp(root, run.Args[1], "", &stdout, &stderr)
+	var asked string
+	s.readBundle = func(file string) ([]byte, error) {
+		asked = file
+		return nil, os.ErrPermission
+	}
+	code := s.run(run.Args[0], "dist/unreadable.mcpb")
+	if want := "ERROR: mcpb bundle dist/unreadable.mcpb cannot be read: permission denied\n"; code != 1 || stderr.String() != want || stdout.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 1, nothing and %q", code, stdout.String(), stderr.String(), want)
+	}
+	if want := filepath.Join(root, "dist", "unreadable.mcpb"); asked != want {
+		t.Errorf("the run read %q, want %q", asked, want)
+	}
+	if after := snapshotTree(t, root); !maps.EqualFunc(before, after, sameTreeFile) {
+		t.Error("a refused bundle still changed the tree")
+	}
+}
+
+// TestStamp_AManifestThatCannotBeWritten_EndsTheRunThere verifies that a
+// write that fails, a disk that fills part way through a run, ends the stamp
+// at that manifest with the reason on stderr: nothing after it is written or
+// reported, and the npm launcher keeps its version. server.json is written
+// four times, once a step, and each manifest beside it once.
+func TestStamp_AManifestThatCannotBeWritten_EndsTheRunThere(t *testing.T) {
+	t.Parallel()
+
+	record := readStampRecord(t)
+	run := record.Stamps[0]
+	for _, tc := range []struct {
+		name            string
+		failAt          int
+		said, neverSaid string
+	}{
+		{name: "the versions of server.json", failAt: 1, said: "Per-package version fields set to", neverSaid: "Identifiers pinned to"},
+		{name: "the hashes of server.json", failAt: 4, said: "OCI image reference pinned to", neverSaid: "Updated "},
+		{name: "a manifest beside it", failAt: 5, said: "Updated ", neverSaid: stampManifests[0][0] + " version set to"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root, before := layOutStampTree(t, record, run)
+			var stdout, stderr bytes.Buffer
+			s := newStamp(root, run.Args[1], optional(run.Args, 3, ""), &stdout, &stderr)
+			writes := 0
+			s.replace = func(file string, data []byte) error {
+				if writes++; writes == tc.failAt {
+					return errDiskFull
+				}
+				return replaceFile(file, data)
+			}
+			code := s.run(run.Args[0], optional(run.Args, 2, ""))
+			if code != 1 || stderr.String() != "ERROR: the disk is full\n" || writes != tc.failAt {
+				t.Errorf("exit %d, stderr %q, %d writes; want 1, the reason and %d", code, stderr.String(), writes, tc.failAt)
+			}
+			if !strings.Contains(stdout.String(), tc.said) || strings.Contains(stdout.String(), tc.neverSaid) {
+				t.Errorf("stdout names %q or lacks %q:\n%s", tc.neverSaid, tc.said, stdout.String())
+			}
+			launcher := npmMainDir + "/" + npmManifest
+			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(launcher))); err != nil || string(data) != before[launcher] {
+				t.Errorf("the npm launcher moved in a run that never reached it (%v)", err)
+			}
+		})
+	}
+}
+
+// TestStamp_AManifestItCannotRead_IsNamed covers a manifest that is not
+// JSON, met in the run, and one that is gone by the time it is read.
+func TestStamp_AManifestItCannotRead_IsNamed(t *testing.T) {
+	t.Parallel()
+
+	record := readStampRecord(t)
+	run := record.Stamps[0]
+	for _, path := range []string{stampServerJSON, "lhm.plugin.json"} {
+		t.Run(path+" malformed", func(t *testing.T) {
+			t.Parallel()
+
+			root, _ := layOutStampTree(t, record, run)
+			writeTree(t, root, map[string][]byte{path: []byte("{")})
+			var stdout, stderr bytes.Buffer
+			code := runIn(root, append([]string{"stamp"}, run.Args...), &stdout, &stderr, noEnv)
+			if want := "ERROR: " + path + " could not be read as JSON: "; code != 1 || !strings.HasPrefix(stderr.String(), want) {
+				t.Errorf("exit %d, stderr %q; want 1 and %q", code, stderr.String(), want)
+			}
+		})
+	}
+	t.Run("absent", func(t *testing.T) {
+		t.Parallel()
+
+		if doc, err := readJSONFile(t.TempDir(), "plugin.json"); doc != nil || !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("readJSONFile = %v, %v; want the file reported absent", doc, err)
+		}
+	})
+}
+
+// TestReplaceFile_ATargetItCannotTake_LeavesNothingBehind covers the two ends
+// of the replacement: a directory that holds no temporary file, and a name
+// the finished file cannot take, after which no temporary file is left.
+func TestReplaceFile_ATargetItCannotTake_LeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := replaceFile(filepath.Join(dir, "absent", "plugin.json"), []byte("{}\n")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("replaceFile into an absent directory = %v, want it reported absent", err)
+	}
+	writeFile(t, dir, "plugin.json/kept", []byte("kept"))
+	if err := replaceFile(filepath.Join(dir, "plugin.json"), []byte("{}\n")); err == nil {
+		t.Error("replaceFile took the name of a directory")
+	}
+	if left := snapshotTree(t, dir); len(left) != 1 || string(left["plugin.json/kept"].data) != "kept" {
+		t.Errorf("the failed replacements left %q, want the file in the directory alone", slices.Sorted(maps.Keys(left)))
+	}
+}
+
+// TestReadBundles_AListEndingInAComma_ReadsTheBundlesBeforeIt verifies that
+// the empty field after a trailing comma is dropped, as the shell's read
+// dropped it, rather than looked up as a bundle.
+func TestReadBundles_AListEndingInAComma_ReadsTheBundlesBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	writeFile(t, root, "dist/one.mcpb", zipOf(t, []string{"manifest.json"}, func(*zip.FileHeader) {}))
+	var stdout, stderr bytes.Buffer
+	bundles, err := newStamp(root, "9.8.7", "", &stdout, &stderr).readBundles("dist/one.mcpb,")
+	if err != nil || stderr.Len() != 0 {
+		t.Fatalf("readBundles: %v, stderr %q", err, stderr.String())
+	}
+	if len(bundles) != 1 || bundles[0].name != "one.mcpb" || jsonList(bundles[0].platforms...).joinStrings(",") != "darwin" {
+		t.Errorf("readBundles = %+v, want one.mcpb serving darwin", bundles)
+	}
+}
+
+// TestBundlePlatforms_EachManifest_IsReadOrRefused holds what the stamp
+// accepts of a bundle: the platforms its manifest.json lists, wherever in the
+// archive it stands, none for a list that is absent or null, and a refusal of
+// everything it cannot read a list from.
+func TestBundlePlatforms_EachManifest_IsReadOrRefused(t *testing.T) {
+	t.Parallel()
+
+	bundle := func(manifest string) []byte {
+		return buildZip(t, func(archive *zip.Writer) error {
+			w, err := archive.Create("icon.png")
+			if err = put(w, err, "icon"); err != nil {
+				return err
+			}
+			w, err = archive.Create("manifest.json")
+			return put(w, err, manifest)
+		})
+	}
+	for _, tc := range []struct {
+		name    string
+		data    []byte
+		want    string
+		refused bool
+	}{
+		{name: "a list after another entry", data: bundle(`{"compatibility":{"platforms":["darwin","linux"]}}`), want: "darwin,linux"},
+		{name: "no compatibility", data: bundle(`{}`)},
+		{name: "a null list", data: bundle(`{"compatibility":{"platforms":null}}`)},
+		{name: "a string for a list", data: bundle(`{"compatibility":{"platforms":"darwin"}}`), refused: true},
+		{name: "a manifest that is not JSON", data: bundle(`{`), refused: true},
+		{name: "a manifest whose bytes are corrupt", data: corruptManifest(t), refused: true},
+		{name: "no manifest", data: zipOf(t, []string{"icon.png"}, func(*zip.FileHeader) {}), refused: true},
+		{name: "a file that is no archive", data: []byte("PK"), refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			platforms, ok := bundlePlatforms(tc.data)
+			if got := jsonList(platforms...).joinStrings(","); ok == tc.refused || got != tc.want {
+				t.Errorf("bundlePlatforms = %q, %t; want %q, %t", got, ok, tc.want, !tc.refused)
+			}
+		})
+	}
+}
+
+// TestStamp_EntriesWithNothingToPin_AreLeftAlone covers the two rewrites over
+// a server.json no recorded run holds: an identifier that is not a string is
+// skipped while the ones after it are pinned, and a file with no image takes
+// the digest given for one without a word.
+func TestStamp_EntriesWithNothingToPin_AreLeftAlone(t *testing.T) {
+	t.Parallel()
+
+	const document = `{"packages":[{"registryType":"mcpb","identifier":7},{"registryType":"mcpb","identifier":"https://x.test/releases/latest/download/a.mcpb"}]}`
+	server, err := parseJSON([]byte(document))
+	if err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	code := runIn(root, []string{"stamp", run.Args[0], run.Args[1], filepath.ToSlash(bundle)}, &stdout, &stderr, os.Getenv)
-	if code != 1 || !strings.Contains(stderr.String(), "ERROR: ") || !strings.Contains(stderr.String(), "unreadable.mcpb") {
-		t.Errorf("exit %d, stderr %q; want 1 and an ERROR line naming the bundle", code, stderr.String())
+	s := newStamp(t.TempDir(), "9.8.7", "sha256:"+strings.Repeat("a", 64), &stdout, &stderr)
+	if code := s.pinImages(server); code != 0 || stdout.Len() != 0 || stderr.Len() != 0 {
+		t.Errorf("pinImages with no image = %d, stdout %q, stderr %q; want 0 and nothing said", code, stdout.String(), stderr.String())
+	}
+	if code := s.pinIdentifiers(server); code != 0 {
+		t.Errorf("pinIdentifiers = %d, want 0", code)
+	}
+	want, err := parseJSON([]byte(strings.Replace(document, "latest/download", "download/v9.8.7", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !server.equal(want) {
+		t.Errorf("server.json became\n%swant\n%s", server.pretty(), want.pretty())
 	}
 }
 

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"unicode/utf16"
 )
@@ -295,7 +294,7 @@ func runNuget(root string, args []string, stdout, stderr io.Writer) int {
 	if !flags.parse(args, stderr, true) {
 		return 2
 	}
-	b := &packageBuild{root: root, binaries: flags.binaries, allowUnverified: flags.allowUnverified, stdout: stdout, stderr: stderr}
+	b := newPackageBuild(root, flags, stdout, stderr)
 	if err := b.buildNuget(flags.version, flags.out); err != nil {
 		if !errors.Is(err, errRefused) {
 			_ = b.refuse("%v", err)
@@ -342,29 +341,30 @@ func (b *packageBuild) buildNuget(version, out string) error {
 	if writeErr := freshDir(outDir); writeErr != nil {
 		return writeErr
 	}
-	var built []string
+	type nupkg struct {
+		name    string
+		entries []packageEntry
+	}
+	var packages []nupkg
 	var digests []jsonMember
 	for _, p := range releasePlatforms {
-		name := nugetPackageName(nugetID+"."+p.rid, version)
-		if writeErr := writePackageZip(filepath.Join(outDir, name), nugetRIDEntries(version, p, in.binaries[p.key], license, in.notices)); writeErr != nil {
-			return writeErr
-		}
-		built = append(built, name)
+		packages = append(packages, nupkg{nugetPackageName(nugetID+"."+p.rid, version), nugetRIDEntries(version, p, in.binaries[p.key], license, in.notices)})
 		if in.verified {
 			digests = append(digests, jsonMember{key: p.key, value: jsonText(in.binaryDigests[p.key])})
 		}
 	}
-	name := nugetPackageName(nugetID, version)
-	if writeErr := writePackageZip(filepath.Join(outDir, name), nugetPointerEntries(version, readme, icon, serverDoc, license, in.notices)); writeErr != nil {
+	packages = append(packages, nupkg{nugetPackageName(nugetID, version), nugetPointerEntries(version, readme, icon, serverDoc, license, in.notices)})
+	for _, pkg := range packages {
+		if writeErr := writePackageZip(filepath.Join(outDir, pkg.name), pkg.entries); writeErr != nil {
+			return writeErr
+		}
+	}
+	if writeErr := b.write(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
 		return writeErr
 	}
-	built = append(built, name)
-	if writeErr := writeFileMode(filepath.Join(outDir, verifiedManifest), verifiedRecord(version, in.verified, digests, in.noticesDigest), 0o644); writeErr != nil {
-		return writeErr
+	for _, pkg := range packages {
+		fmt.Fprintf(b.stdout, "built %s\n", path.Join(filepath.ToSlash(out), pkg.name))
 	}
-	for _, name := range built {
-		fmt.Fprintf(b.stdout, "built %s\n", path.Join(filepath.ToSlash(out), name))
-	}
-	fmt.Fprintf(b.stdout, "%s nuget: %s packages for version %s\n", toolName, strconv.Itoa(len(built)), version)
+	fmt.Fprintf(b.stdout, "%s nuget: %d packages for version %s\n", toolName, len(packages), version)
 	return nil
 }
