@@ -56,6 +56,8 @@ type routeUse struct {
 	// of the route (see [markWorkhorseBodies]).
 	bodies map[string]bool
 	types  map[string]bool
+	// methods are the client-go methods the requests go through.
+	methods map[string]bool
 	// unread is set when one of the requests carries options the walk could
 	// not read.
 	unread bool
@@ -95,10 +97,14 @@ func collectUses(record actionrequests.Record, routes map[string]*apilive.Route,
 					use = &routeUse{
 						route: routes[name], actions: map[string]bool{}, sends: map[string]bool{},
 						always: map[string]bool{}, bodies: map[string]bool{}, types: map[string]bool{},
+						methods: map[string]bool{},
 					}
 					uses[name] = use
 				}
 				use.actions[action.ID] = true
+				for _, method := range request.SDKMethods {
+					use.methods[method] = true
+				}
 				for _, problem := range src.read(use, action, request) {
 					problem.Route, problem.Action = name, action.ID
 					unread = append(unread, problem)

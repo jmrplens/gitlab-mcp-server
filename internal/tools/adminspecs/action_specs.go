@@ -370,7 +370,7 @@ func adminUpdateCreateIndividualSpec(name, owner string, route toolutil.ActionRo
 
 func adminSystemHookEditSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := adminOptions(ownerSystemHooks, "gitlab_edit_system_hook")
-	options.IndividualTool.Description = "Edit an instance system hook, including event triggers, SSL verification, and URL settings. Pointing it at another URL or replacing a token requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook."
+	options.IndividualTool.Description = "Edit an instance system hook, including event triggers, SSL verification, URL settings, custom headers and delivery logging. Pointing it at another URL or replacing a token, a URL variable or a custom header requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook."
 	return toolutil.NewUpdateActionSpec("system_hook_edit", toolutil.RouteAction(client, systemhooks.Edit), options)
 }
 
@@ -871,7 +871,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Get a system hook by id. Returns: the system hook with url, event triggers, and SSL verification setting. See also: gitlab_list_system_hooks, gitlab_edit_system_hook.",
 	},
 	"gitlab_add_system_hook": {
-		usage:       "Add an instance system hook (admin only). Provide url and optionally a token, SSL verification flag, and which event triggers to enable. " + toolutil.HookAddUsage,
+		usage:       "Add an instance system hook (admin only). Provide url and optionally a token, SSL verification flag, custom_headers, url_variables, which event triggers to enable, and which deliveries to record. " + toolutil.HookAddUsage,
 		aliases:     []string{"add system hook", "create instance webhook", "register system hook"},
 		related:     []string{actionSystemHookList, actionSystemHookEdit, actionSystemHookTest},
 		description: "Add an instance system hook. Requires confirmation. Returns: the created system hook with id, url, and triggers. See also: gitlab_edit_system_hook, gitlab_test_system_hook.",
@@ -893,7 +893,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 	// and RelatedActions are filled here (description omitted to preserve the
 	// builder text).
 	"gitlab_edit_system_hook": {
-		usage:   "Edit an instance system hook by id (admin only). Send only the fields to change: url, token, event triggers, or SSL verification. " + toolutil.HookEditUsage,
+		usage:   "Edit an instance system hook by id (admin only). Send only the fields to change: url, token, custom_headers, url_variables, event triggers, SSL verification, or which deliveries to record. " + toolutil.HookEditUsage,
 		aliases: []string{"edit system hook", "update instance webhook", "change system hook"},
 		related: []string{actionSystemHookGet, actionSystemHookList, actionSystemHookTest},
 	},

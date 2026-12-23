@@ -105,6 +105,19 @@
 // answer is a test that sends it, a handler that stops dropping it, or the
 // field withdrawn, after which a declaration may answer it.
 //
+// # Params sent ahead of client-go
+//
+// `awaiting-client-go` answers no finding, since the param it names is sent:
+// a handler adds it to client-go's own request with
+// toolutil.SendUnmodeledParams, and the recorded request covers it. The sdk
+// scope's walk lists every such call with the client-go method whose request
+// carries it, and each param it can add is held, on every route that method
+// reaches, to a row of this category, to the live record declaring it there,
+// and to that method's own options not modeling it ([judgeWaits]). The day the
+// pinned client-go models one, the gate says to set the field and to delete
+// the call's key and the row; a row no handler sends, and a call whose keys
+// cannot be read, fail it too.
+//
 // # Routes an action answers over GraphQL
 //
 // A route R-ROUTE calls covered-by-graphql, by a family row or by the

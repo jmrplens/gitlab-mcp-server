@@ -59,6 +59,8 @@ type Report struct {
 	Findings []Finding `json:"findings"`
 	Declared []Finding `json:"declared,omitempty"`
 	// Stale are declarations that answer no finding, which fail the gate.
+	// So do the problems of a param sent with toolutil.SendUnmodeledParams,
+	// which stand among them.
 	Stale []string `json:"stale_declarations"`
 	// Unread are the requests whose options the walk could not read, which
 	// is why a param of their route can be unjudged.
@@ -67,6 +69,9 @@ type Report struct {
 	// body Workhorse writes to a file for a request that carries no
 	// multipart form (see [markWorkhorseBodies]).
 	WorkhorseBodies []string `json:"workhorse_bodies,omitempty"`
+	// Waits are the params this server sends although client-go models no
+	// field for them, each until client-go does.
+	Waits []Wait `json:"waits,omitempty"`
 	// OverGraphQL holds the params of the routes no action sends and one does
 	// the work of over GraphQL to the inputs of that action.
 	OverGraphQL CoverReport `json:"over_graphql"`
@@ -131,6 +136,7 @@ type Summary struct {
 	Declared          int `json:"declared"`
 	Stale             int `json:"stale_declarations"`
 	UnreadRequests    int `json:"unread_requests"`
+	Waits             int `json:"waits"`
 	// GraphQLNotOffered counts the params of a route an action answers over
 	// GraphQL that no input offers and no declaration answers.
 	GraphQLNotOffered int `json:"graphql_not_offered"`
@@ -152,9 +158,9 @@ func (s *Summary) clean() bool {
 
 // Options is what a run of this scope needs beyond the tree.
 type Options struct {
-	// GapsOnly drops the declared findings, the unread requests and the
-	// Workhorse bodies, keeping the findings, the stale declarations and the
-	// summary, which counts the same in both modes.
+	// GapsOnly drops the declared findings, the unread requests, the waits
+	// and the Workhorse bodies, keeping the findings, the stale declarations
+	// and the summary, which counts the same in both modes.
 	GapsOnly bool
 }
 
@@ -169,7 +175,7 @@ var (
 	readInventory = requestinventory.Read
 	inputSchemas  = catalogSchemas
 	catalogs      = actionids.Catalogs
-	rawRequests   = sdk.RawRequests
+	toolRequests  = sdk.ReadToolRequests
 	readOptions   = sdkoptions.Read
 	declarations  = paramDeclarations
 	aliases       = required.FieldAliases
@@ -212,9 +218,9 @@ func buildReport(root string, opts Options) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("build the action catalog: %w", err)
 	}
-	raw, clientGoDir, err := rawRequests(root)
+	requests, err := toolRequests(root)
 	if err != nil {
-		return Report{}, fmt.Errorf("walk the raw requests: %w", err)
+		return Report{}, fmt.Errorf("walk the requests of the tool packages: %w", err)
 	}
 	covers, err := graphqlCovers(root)
 	if err != nil {
@@ -233,7 +239,8 @@ func buildReport(root string, opts Options) (Report, error) {
 		inventory:    inventory.Requests,
 		schemas:      schemas,
 		aliases:      aliases(),
-		sources:      newSources(readOptions(clientGoDir), raw),
+		sources:      newSources(readOptions(requests.ClientGoDir), requests.Raw),
+		unmodeled:    requests.Unmodeled,
 		declarations: declarations(),
 	})
 	report.Requests = actionrequests.RecordPath
@@ -244,6 +251,7 @@ func buildReport(root string, opts Options) (Report, error) {
 		report.OverGraphQL.Declared = nil
 		report.Unread = nil
 		report.WorkhorseBodies = nil
+		report.Waits = nil
 	}
 	return report, nil
 }
@@ -277,6 +285,9 @@ type judgeInput struct {
 	aliases      map[string]map[string]string
 	sources      sources
 	declarations []paramDeclaration
+	// unmodeled are the params the handlers send with
+	// toolutil.SendUnmodeledParams.
+	unmodeled []sdk.UnmodeledSend
 	// covers are the routes an action answers over GraphQL, schema the
 	// release's GraphQL schema, and covered the declarations on the covers'
 	// params.
@@ -324,11 +335,14 @@ func judgeAll(in judgeInput) Report {
 		finding.Category, finding.Reason = declaration.Category, declaration.Reason
 		report.Declared = append(report.Declared, finding)
 	}
+	held, waitProblems := judgeWaits(uses, in.unmodeled, in.sources, in.declarations, used)
+	report.Waits = held
+	report.Summary.Waits = len(held)
 	covers, coverProblems := judgeCovers(coverInput{
 		covers: in.covers, routes: byName, schemas: in.schemas, aliases: in.aliases, schema: in.schema, declarations: in.covered,
 	})
 	report.OverGraphQL = covers
-	report.Stale = append(staleDeclarations(in.declarations, used), coverProblems...)
+	report.Stale = slices.Concat(staleDeclarations(in.declarations, used), waitProblems, coverProblems)
 	report.Summary.GraphQLNotOffered = covers.Summary.NotOffered
 	report.Summary.Declared = len(report.Declared)
 	report.Summary.Stale = len(report.Stale)

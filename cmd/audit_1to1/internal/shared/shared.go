@@ -43,7 +43,7 @@ const (
 // with full type information, returning only the tool sub-packages that resolved
 // types successfully. It is the typed package set the structs, actions, enums
 // and sdk analyzers read, and the paths and params scopes through
-// structs.CollectOutputPairings and sdk.RawRequests. A package-load error
+// structs.CollectOutputPairings and sdk.ReadToolRequests. A package-load error
 // aborts the run, one in a package under [capabilityDirs] included: the load
 // that yields the tool packages is the one that yields those, so a caller that
 // never reads them fails on them all the same. The result is memoized per root

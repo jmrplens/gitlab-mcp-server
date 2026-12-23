@@ -3,8 +3,8 @@
 
 // hook_guard.go guards the calls that change a system hook so that it
 // delivers elsewhere or loses a secret nobody can read back: an edit that
-// sends another URL or a token, and the call that sets a URL variable the
-// hook already has.
+// sends another URL, a token, or a URL variable or custom header the hook
+// already has, and the calls that set one of those on their own.
 
 package systemhooks
 

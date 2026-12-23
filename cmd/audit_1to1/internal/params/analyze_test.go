@@ -265,7 +265,7 @@ func useFixtures(t *testing.T, modelsMergedAfter bool) {
 		readLive      func(string) (apilive.Document, error)
 		readInventory func(string) (requestinventory.Inventory, error)
 		inputSchemas  func() (map[string]map[string]any, error)
-		rawRequests   func(string) ([]sdk.RawRequest, string, error)
+		toolRequests  func(string) (sdk.ToolRequests, error)
 		readOptions   func(string) sdkoptions.SDK
 		declarations  func() []paramDeclaration
 		aliases       func() map[string]map[string]string
@@ -273,20 +273,22 @@ func useFixtures(t *testing.T, modelsMergedAfter bool) {
 		schema        func() (*ast.Schema, error)
 		coverTable    func() []coverDeclaration
 	}{
-		readRecord, readLive, readInventory, inputSchemas, rawRequests, readOptions, declarations, aliases,
+		readRecord, readLive, readInventory, inputSchemas, toolRequests, readOptions, declarations, aliases,
 		graphqlCovers, releaseSchema, coverTable,
 	}
 	t.Cleanup(func() {
 		graphqlCovers, releaseSchema, coverTable = originals.covers, originals.schema, originals.coverTable
 		readRecord, readLive, readInventory = originals.readRecord, originals.readLive, originals.readInventory
-		inputSchemas, rawRequests, readOptions = originals.inputSchemas, originals.rawRequests, originals.readOptions
+		inputSchemas, toolRequests, readOptions = originals.inputSchemas, originals.toolRequests, originals.readOptions
 		declarations, aliases = originals.declarations, originals.aliases
 	})
 	readRecord = func(string) (actionrequests.Record, error) { return fixtureRecord(), nil }
 	readLive = func(string) (apilive.Document, error) { return fixtureLive(), nil }
 	readInventory = func(string) (requestinventory.Inventory, error) { return fixtureInventory(), nil }
 	inputSchemas = func() (map[string]map[string]any, error) { return fixtureSchemas(), nil }
-	rawRequests = func(string) ([]sdk.RawRequest, string, error) { return fixtureRaw(), dir, nil }
+	toolRequests = func(string) (sdk.ToolRequests, error) {
+		return sdk.ToolRequests{Raw: fixtureRaw(), ClientGoDir: dir}, nil
+	}
 	declarations = fixtureDeclarations
 	aliases = func() map[string]map[string]string {
 		return map[string]map[string]string{"widget.create": {"name": "title"}}
@@ -530,11 +532,11 @@ func useWorkhorseFixtures(t *testing.T) {
 		}}, nil
 	}
 	readInventory = func(string) (requestinventory.Inventory, error) { return requestinventory.Inventory{}, nil }
-	rawRequests = func(string) ([]sdk.RawRequest, string, error) {
-		return []sdk.RawRequest{
+	toolRequests = func(string) (sdk.ToolRequests, error) {
+		return sdk.ToolRequests{ClientGoDir: dir, Raw: []sdk.RawRequest{
 			{Site: "widgets.putState", Constructor: "NewRequest", Verb: "PUT"},
 			{Site: "widgets.attach", Constructor: "UploadRequest", Verb: "POST", UploadField: "attachment"},
-		}, dir, nil
+		}}, nil
 	}
 	declarations = func() []paramDeclaration {
 		return []paramDeclaration{{Route: "POST /widgets/import", Param: "file", Category: categoryDeclaredNotApplied, Reason: "the stand-in's"}}
@@ -779,8 +781,8 @@ func TestRun_AnInputThatCannotBeRead_StopsTheRunNamingIt(t *testing.T) {
 			inputSchemas = func() (map[string]map[string]any, error) { return nil, boom }
 		}, wantErr: "build the action catalog: boom"},
 		{name: "raw requests", arrange: func(*testing.T) {
-			rawRequests = func(string) ([]sdk.RawRequest, string, error) { return nil, "", boom }
-		}, wantErr: "walk the raw requests: boom"},
+			toolRequests = func(string) (sdk.ToolRequests, error) { return sdk.ToolRequests{}, boom }
+		}, wantErr: "walk the requests of the tool packages: boom"},
 		{name: "routes over GraphQL", arrange: func(*testing.T) {
 			graphqlCovers = func(string) ([]routes.Cover, error) { return nil, boom }
 		}, wantErr: "classify the routes: boom"},
