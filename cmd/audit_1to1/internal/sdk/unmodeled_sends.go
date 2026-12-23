@@ -71,7 +71,9 @@ func unmodeledSends(pkgs []*packages.Package) []UnmodeledSend {
 			site := shared.ShortPackage(pkg.PkgPath) + "." + fn.name
 			sends = append(sends, sendsIn(pkg.TypesInfo, byObject, fn, site, called)...)
 		}
-		sends = append(sends, uncalledSends(pkg, called)...)
+		for _, site := range uncalledUses(pkg, sendUnmodeledName, called) {
+			sends = append(sends, UnmodeledSend{Site: site, Problem: problemUncalled})
+		}
 	}
 	slices.SortStableFunc(sends, func(a, b UnmodeledSend) int {
 		return cmp.Or(strings.Compare(a.Site, b.Site), strings.Compare(a.Method, b.Method))
@@ -79,19 +81,19 @@ func unmodeledSends(pkgs []*packages.Package) []UnmodeledSend {
 	return sends
 }
 
-// uncalledSends lists, each as a problem, the places of pkg that use
-// toolutil.SendUnmodeledParams other than in the calls sendsIn read, which
-// called holds. The function under another name, in a field, handed to a
-// function, returned or converted sends params through a call that no longer
-// names it, and a call inside a literal that no function body and no variable
-// of the package holds whole is in no body sendsIn is given.
-func uncalledSends(pkg *packages.Package, called map[*ast.Ident]bool) []UnmodeledSend {
-	var sends []UnmodeledSend
-	report := func(name string, within ast.Node) {
+// uncalledUses lists the site of each place of pkg that uses the toolutil
+// function called name other than in the calls a walk of the function bodies
+// read, whose names called holds. The function under another name, in a field,
+// handed to a function, returned or converted is reached through a call that
+// no longer names it, and a call inside a literal that no function body and no
+// variable of the package holds whole is in no body such a walk is given.
+func uncalledUses(pkg *packages.Package, name string, called map[*ast.Ident]bool) []string {
+	var sites []string
+	report := func(holder string, within ast.Node) {
 		ast.Inspect(within, func(node ast.Node) bool {
 			ident, isIdent := node.(*ast.Ident)
-			if isIdent && !called[ident] && isToolutilFunc(pkg.TypesInfo.Uses[ident], sendUnmodeledName) {
-				sends = append(sends, UnmodeledSend{Site: shared.ShortPackage(pkg.PkgPath) + "." + name, Problem: problemUncalled})
+			if isIdent && !called[ident] && isToolutilFunc(pkg.TypesInfo.Uses[ident], name) {
+				sites = append(sites, shared.ShortPackage(pkg.PkgPath)+"."+holder)
 			}
 			return true
 		})
@@ -115,7 +117,7 @@ func uncalledSends(pkg *packages.Package, called map[*ast.Ident]bool) []Unmodele
 			}
 		}
 	}
-	return sends
+	return sites
 }
 
 // sendsIn lists the calls one function makes, and marks in called the name
