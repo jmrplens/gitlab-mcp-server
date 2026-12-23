@@ -164,13 +164,21 @@ type paramsReader struct {
 	byObject map[types.Object]funcBody
 	keys     map[string]bool
 	problems map[string]bool
-	// seen are the variables and functions already read, which ends a
-	// function that calls itself.
-	seen map[types.Object]bool
+	// seen are the variables and the results of functions already read, which
+	// ends a function that calls itself.
+	seen map[source]bool
 	// uses are the places that name a variable read, and accounted the ones
 	// that give its map no other name.
 	uses      []*ast.Ident
 	accounted map[*ast.Ident]bool
+}
+
+// source is one place params are read from: a variable, or one result of a
+// function, whose other results are places of their own.
+type source struct {
+	object types.Object
+	// result is the place of the result, and zero for a variable.
+	result int
 }
 
 // newParamsReader returns a reader that has met nothing yet.
@@ -178,7 +186,7 @@ func newParamsReader(info *types.Info, byObject map[types.Object]funcBody) *para
 	return &paramsReader{
 		info: info, byObject: byObject,
 		keys: map[string]bool{}, problems: map[string]bool{},
-		seen: map[types.Object]bool{}, accounted: map[*ast.Ident]bool{},
+		seen: map[source]bool{}, accounted: map[*ast.Ident]bool{},
 	}
 }
 
@@ -198,7 +206,7 @@ func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
 		if r.info.Types[typed].IsNil() {
 			return
 		}
-		if variable := identVar(r.info, typed); r.first(variable) {
+		if variable := identVar(r.info, typed); r.first(source{object: variable}) {
 			r.readVariable(variable, fn)
 		}
 	case *ast.CallExpr:
@@ -207,7 +215,7 @@ func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
 			r.problems[problemUnreadable] = true
 			return
 		}
-		if r.first(callee.object) {
+		if r.first(source{object: callee.object, result: index}) {
 			r.readReturns(callee, index)
 		}
 	default:
@@ -215,10 +223,10 @@ func (r *paramsReader) read(expr ast.Expr, index int, fn funcBody) {
 	}
 }
 
-// first reports whether obj is met for the first time, and remembers it.
-func (r *paramsReader) first(obj types.Object) bool {
-	met := r.seen[obj]
-	r.seen[obj] = true
+// first reports whether from is met for the first time, and remembers it.
+func (r *paramsReader) first(from source) bool {
+	met := r.seen[from]
+	r.seen[from] = true
 	return !met
 }
 
@@ -227,7 +235,7 @@ func (r *paramsReader) first(obj types.Object) bool {
 // return answers what the body wrote into it, and a deferred function can add
 // to it after any return. A result with no name is written nowhere.
 func (r *paramsReader) readReturns(callee funcBody, index int) {
-	if result := callee.signature.Results().At(index); r.first(result) {
+	if result := callee.signature.Results().At(index); r.first(source{object: result}) {
 		r.readVariable(result, callee)
 	}
 	ast.Inspect(callee.body, func(node ast.Node) bool {
@@ -305,7 +313,7 @@ func (r *paramsReader) readOrigin(variable *types.Var, fn funcBody, declared boo
 			r.problems[problemUnreadable] = true
 			return
 		}
-		if r.first(fn.object) {
+		if r.first(source{object: fn.object, result: index}) {
 			r.readReturns(fn, index)
 		}
 	default:

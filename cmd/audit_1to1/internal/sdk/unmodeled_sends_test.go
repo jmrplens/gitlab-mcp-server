@@ -441,6 +441,87 @@ func TestReadToolRequests_AVariableDeclaredElsewhere_IsNotTakenForLocal(t *testi
 	})
 }
 
+// pairedTool is a tool package whose helpers return two maps of params, both
+// of which reach one send: a helper that writes them in its return, one that
+// names its results, and one that calls itself with the two places swapped.
+const pairedTool = `package pairs
+
+import (
+	gl "example.com/fixture/gitlab.com/gitlab-org/api/client-go/v3"
+	"example.com/fixture/internal/toolutil"
+)
+
+func written() (toolutil.UnmodeledParams, toolutil.UnmodeledParams) {
+	return toolutil.UnmodeledParams{"first": 1}, toolutil.UnmodeledParams{"second": 2}
+}
+
+func Written(c *gl.Client, swap bool) error {
+	params, other := written()
+	if swap {
+		params = other
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func named() (params, other toolutil.UnmodeledParams) {
+	params = toolutil.UnmodeledParams{"first": 1}
+	other = toolutil.UnmodeledParams{"second": 2}
+	return
+}
+
+func Named(c *gl.Client, swap bool) error {
+	params, other := named()
+	if swap {
+		params = other
+	}
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func swapped(n int) (toolutil.UnmodeledParams, toolutil.UnmodeledParams) {
+	if n > 0 {
+		params, other := swapped(n - 1)
+		return other, params
+	}
+	return toolutil.UnmodeledParams{"first": 1}, toolutil.UnmodeledParams{"second": 2}
+}
+
+func Swapped(c *gl.Client) error {
+	params, _ := swapped(3)
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(params))
+	return err
+}
+
+func One(c *gl.Client) error {
+	_, other := written()
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(other))
+	return err
+}
+`
+
+// TestReadToolRequests_AHelperWithTwoResults_IsReadAtEach verifies that a
+// helper is remembered with the result that was read of it. A send that both
+// results of one helper can reach carries the keys of both, whether the helper
+// writes them in its return, names them or is met again through itself, which
+// still ends; one that a single result reaches carries that one's alone.
+func TestReadToolRequests_AHelperWithTwoResults_IsReadAtEach(t *testing.T) {
+	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/pairs/pairs.go": pairedTool})
+
+	read, err := ReadToolRequests(fixture.root)
+	if err != nil {
+		t.Fatalf("ReadToolRequests: %v", err)
+	}
+	const archive = "Widgets.ArchiveWidget"
+	both := []string{"first", "second"}
+	assertSends(t, read.Unmodeled, []UnmodeledSend{
+		{Site: "pairs.Named", Method: archive, Params: both},
+		{Site: "pairs.One", Method: archive, Params: []string{"second"}},
+		{Site: "pairs.Swapped", Method: archive, Params: both},
+		{Site: "pairs.Written", Method: archive, Params: both},
+	})
+}
+
 // namedTool is a tool package that reaches toolutil.SendUnmodeledParams by
 // something other than a call of it in a function: each way the function
 // value can be handed about, and a call where no function body holds it.
