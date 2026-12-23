@@ -5,8 +5,11 @@ package sdk
 
 import (
 	"cmp"
+	"go/types"
 	"slices"
 	"strings"
+
+	"golang.org/x/tools/go/packages"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
 	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/structs"
@@ -50,18 +53,39 @@ type RawCaller struct {
 	Options string
 }
 
-// RawRequests loads the tool packages of the repository at root and returns
-// every raw request their functions build, sorted by site, together with the
-// directory of the client-go source the packages compile against.
-func RawRequests(root string) (requests []RawRequest, clientGoDir string, err error) {
+// ToolRequests is what the tool packages send that an option struct handed to
+// a client-go method does not say.
+type ToolRequests struct {
+	// Raw is every raw request a function builds, sorted by site.
+	Raw []RawRequest
+	// Unmodeled is every call of toolutil.SendUnmodeledParams, sorted by
+	// site.
+	Unmodeled []UnmodeledSend
+	// ClientGoDir is the directory of the client-go source the packages
+	// compile against.
+	ClientGoDir string
+}
+
+// ReadToolRequests loads the tool packages of the repository at root and
+// reads what they send beside client-go's option structs.
+func ReadToolRequests(root string) (ToolRequests, error) {
 	pkgs, err := shared.LoadToolPackages(root)
 	if err != nil {
-		return nil, "", err
+		return ToolRequests{}, err
 	}
 	clientGo, err := shared.ClientGoTypes(pkgs)
 	if err != nil {
-		return nil, "", err
+		return ToolRequests{}, err
 	}
+	return ToolRequests{
+		Raw: rawRequests(pkgs, clientGo), Unmodeled: unmodeledSends(pkgs), ClientGoDir: structs.ClientGoDir(pkgs),
+	}, nil
+}
+
+// rawRequests lists every raw request the functions of pkgs build, sorted by
+// site.
+func rawRequests(pkgs []*packages.Package, clientGo *types.Package) []RawRequest {
+	var requests []RawRequest
 	found, _, _ := walkToolWorkarounds(pkgs, clientGo)
 	for _, raw := range found {
 		if raw.Form != formRawRequest {
@@ -79,5 +103,5 @@ func RawRequests(root string) (requests []RawRequest, clientGoDir string, err er
 	slices.SortStableFunc(requests, func(a, b RawRequest) int {
 		return cmp.Or(strings.Compare(a.Site, b.Site), strings.Compare(a.Verb, b.Verb))
 	})
-	return requests, structs.ClientGoDir(pkgs), nil
+	return requests
 }

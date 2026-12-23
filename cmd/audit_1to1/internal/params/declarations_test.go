@@ -40,7 +40,8 @@ func TestRouteMatches_ADeclaredRoute_NamesTheRoutesItSpells(t *testing.T) {
 // models or a free map carries, and never one nothing can send; a
 // declared-not-applied, webhook-payload, other-credential or
 // deprecated-alias one a param no input offers, so an input that offers one
-// is a finding again; and a category the table does not narrow any class,
+// is a finding again; an awaiting-client-go one no finding at all, since the
+// param it names is sent; and a category the table does not narrow any class,
 // which staleDeclarations refuses a row for.
 func TestAnswers_ACategory_AnswersOnlyTheClassesItMay(t *testing.T) {
 	finding := func(param, class string) Finding {
@@ -71,6 +72,8 @@ func TestAnswers_ACategory_AnswersOnlyTheClassesItMay(t *testing.T) {
 		{name: "deprecated alias on a modeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryDeprecatedAlias}, finding: finding("p", ClassNotOffered), want: true},
 		{name: "deprecated alias on an unjudged param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryDeprecatedAlias}, finding: finding("p", ClassUnjudged), want: true},
 		{name: "deprecated alias on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryDeprecatedAlias}, finding: finding("p", ClassOfferedUnrecorded)},
+		{name: "awaiting client-go on an unmodeled param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryAwaitingClientGo}, finding: finding("p", ClassUnmodeled)},
+		{name: "awaiting client-go on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: categoryAwaitingClientGo}, finding: finding("p", ClassOfferedUnrecorded)},
 		{name: "an unknown category on an offered param", declaration: paramDeclaration{Route: "GET /things", Param: "p", Category: "invented"}, finding: finding("p", ClassOfferedUnrecorded), want: true},
 		{name: "another param", declaration: paramDeclaration{Route: "GET /things", Param: "q", Category: categoryDeclaredNotApplied}, finding: finding("p", ClassUnmodeled)},
 		{name: "another route", declaration: paramDeclaration{Route: "GET /other", Param: "p", Category: categoryDeclaredNotApplied}, finding: finding("p", ClassUnmodeled)},
@@ -102,12 +105,15 @@ func TestStaleDeclarations_EveryWayADeclarationFails_IsNamed(t *testing.T) {
 		{Route: "GET /a", Param: "unknown", Category: "invented", Reason: "r"},
 		{Route: "GET /a", Param: "silent", Category: categoryDeclaredNotApplied, Reason: " "},
 		{Route: "GET /a", Param: "mapped", Category: categoryMapInput, Reason: "r"},
+		{Route: "GET /a", Param: "sent", Category: categoryAwaitingClientGo, Reason: "r"},
+		{Route: "GET /a", Param: "unsent", Category: categoryAwaitingClientGo, Reason: "r"},
 	}
-	used := []bool{true, false, true, true, true}
+	used := []bool{true, false, true, true, true, true, false}
 	stale := staleDeclarations(declared, used)
 	want := []string{
 		"GET /a silent (declared-not-applied): gives no reason",
 		"GET /a unknown (invented): names no category this table defines",
+		"GET /a unsent (awaiting-client-go): no handler sends it with toolutil.SendUnmodeledParams",
 		"GET /a unused (webhook-payload): answers no finding",
 	}
 	if !slices.Equal(stale, want) {

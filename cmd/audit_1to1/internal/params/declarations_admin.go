@@ -11,10 +11,10 @@ package params
 // projecttemplates and topics. paramDeclarations appends it after its own
 // rows, in the order lotDeclarations names the lots.
 //
-// Every row is an upstream one: a param GitLab 19.7.0 declares on a route
-// these actions reach that the client-go option struct the action hands its
-// request does not model, so no input can offer it until client-go does and
-// the row goes stale the day it is modeled.
+// Every row names a param GitLab 19.7.0 declares on a route these actions
+// reach that the client-go option struct the action hands its request does not
+// model. The awaiting ones are offered all the same, and the upstream ones by
+// no input; either goes stale the day client-go models the param.
 func adminDeclarations() []paramDeclaration {
 	var declared []paramDeclaration
 	upstream := func(route, reason string, params ...string) {
@@ -44,15 +44,12 @@ func adminDeclarations() []paramDeclaration {
 	upstream("GET /geo_sites/:id/status",
 		"ee/lib/api/geo_sites.rb declares refresh on a site's status, and GeoSitesService.GetStatusOfGeoSite takes no options",
 		"refresh")
-	const reasonHookArrays = "lib/api/helpers/web_hooks_helpers.rb declares url_variables and custom_headers on a system " +
-		"hook's create and edit, and AddHookOptions and EditHookOptions model neither; " +
-		"admin.system_hook_set_url_variable and admin.system_hook_set_custom_header write them one at a time"
-	upstream("POST /hooks", reasonHookArrays, "custom_headers", "url_variables")
-	upstream("PUT /hooks/:hook_id", reasonHookArrays, "custom_headers", "url_variables")
-	const reasonHookLogging = "lib/api/system_hooks.rb declares which deliveries a system hook records, from GitLab 19.7, " +
-		"on its create and edit, and AddHookOptions and EditHookOptions model neither param"
-	upstream("POST /hooks", reasonHookLogging, "log_failed_deliveries", "log_successful_deliveries")
-	upstream("PUT /hooks/:hook_id", reasonHookLogging, "log_failed_deliveries", "log_successful_deliveries")
+	const reasonHook = "lib/api/system_hooks.rb declares url_variables and custom_headers " +
+		"(lib/api/helpers/web_hooks_helpers.rb) and which deliveries the hook records, from GitLab 19.7, on a system hook's " +
+		"create and edit, and AddHookOptions and EditHookOptions model none of them"
+	hookParams := []string{"custom_headers", "log_failed_deliveries", "log_successful_deliveries", "url_variables"}
+	declared = append(declared, awaiting("POST /hooks", reasonHook, hookParams...)...)
+	declared = append(declared, awaiting("PUT /hooks/:hook_id", reasonHook, hookParams...)...)
 	upstream("GET /usage_data/metric_definitions",
 		"lib/api/usage_data.rb declares include_paths on the metric definitions, "+
 			"and UsageDataService.GetMetricDefinitionsAsYAML takes no options",

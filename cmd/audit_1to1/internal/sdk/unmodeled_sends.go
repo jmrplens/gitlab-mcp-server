@@ -1,0 +1,246 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package sdk
+
+import (
+	"cmp"
+	"go/ast"
+	"go/types"
+	"maps"
+	"slices"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/cmd/audit_1to1/internal/shared"
+)
+
+// The reasons a call of toolutil.SendUnmodeledParams cannot be read, which
+// R-PARAM reports instead of judging a wait it cannot place.
+const (
+	problemNotHanded   = "its option is not an argument of a client-go service method, so nothing says which request carries it"
+	problemComputedKey = "a key is not a constant"
+	problemOutside     = "the params come from outside the function"
+	problemHandedOn    = "the params are handed to another function, which may add to them"
+	problemUnreadable  = "the params are built in a way the walk does not read"
+)
+
+// UnmodeledSend is one call of toolutil.SendUnmodeledParams: the params a
+// handler adds to the request a client-go method builds because no field of
+// its options carries them. R-PARAM holds each to a wait and to the pinned
+// client-go.
+type UnmodeledSend struct {
+	// Site is the function that makes the call, spelled package.Function.
+	Site string
+	// Method is the client-go method whose request carries the params,
+	// spelled Service.Method, and empty when the option is handed to none.
+	Method string
+	// Params are the keys the call can add, sorted.
+	Params []string
+	// Problem says why the call cannot be read in full, and is empty for one
+	// that is.
+	Problem string
+}
+
+// unmodeledSends lists every call of toolutil.SendUnmodeledParams the tool
+// packages make, sorted by site and method.
+func unmodeledSends(pkgs []*packages.Package) []UnmodeledSend {
+	var sends []UnmodeledSend
+	for _, pkg := range pkgs {
+		bodies := functionBodies(pkg)
+		byObject := map[types.Object]funcBody{}
+		for _, fn := range bodies {
+			byObject[fn.object] = fn
+		}
+		for _, fn := range bodies {
+			site := shared.ShortPackage(pkg.PkgPath) + "." + fn.name
+			sends = append(sends, sendsIn(pkg.TypesInfo, byObject, fn, site)...)
+		}
+	}
+	slices.SortStableFunc(sends, func(a, b UnmodeledSend) int {
+		return cmp.Or(strings.Compare(a.Site, b.Site), strings.Compare(a.Method, b.Method))
+	})
+	return sends
+}
+
+// sendsIn lists the calls one function makes. A call is read where it is an
+// argument of a client-go service method, which is met before the call
+// itself, so one met on its own is handed to nothing the walk can name.
+func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, site string) []UnmodeledSend {
+	var sends []UnmodeledSend
+	methodOf := map[*ast.CallExpr]string{}
+	ast.Inspect(fn.body, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		sel, _ := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if method := serviceMethod(info, sel); method != nil {
+			named, _ := shared.ClientGoServiceInterface(info.TypeOf(sel.X))
+			for _, arg := range call.Args {
+				if option, isOption := ast.Unparen(arg).(*ast.CallExpr); isOption {
+					methodOf[option] = shared.ServiceName(named) + "." + method.Name()
+				}
+			}
+		}
+		if !isToolutilFunc(calledObject(info, call), sendUnmodeledName) {
+			return true
+		}
+		reader := paramsReader{info: info, byObject: byObject, keys: map[string]bool{}, problems: map[string]bool{}, seen: map[types.Object]bool{}}
+		reader.read(call.Args[0], 0, fn.body)
+		if methodOf[call] == "" {
+			reader.problems[problemNotHanded] = true
+		}
+		sends = append(sends, UnmodeledSend{
+			Site: site, Method: methodOf[call],
+			Params:  slices.Sorted(maps.Keys(reader.keys)),
+			Problem: strings.Join(slices.Sorted(maps.Keys(reader.problems)), "; "),
+		})
+		return true
+	})
+	return sends
+}
+
+// paramsReader reads the keys an UnmodeledParams value can hold: the keys of
+// a literal, the ones assigned into a variable, and those of what a function
+// of the same package returns. Whatever else it meets is a problem, so a key
+// it cannot see is reported rather than missed.
+type paramsReader struct {
+	info     *types.Info
+	byObject map[types.Object]funcBody
+	keys     map[string]bool
+	problems map[string]bool
+	// seen are the variables and functions already read, which ends a
+	// function that calls itself.
+	seen map[types.Object]bool
+}
+
+// read adds the keys of the value expr has in body, the result at index when
+// expr is a call that returns several.
+func (r *paramsReader) read(expr ast.Expr, index int, body *ast.BlockStmt) {
+	switch typed := ast.Unparen(expr).(type) {
+	case *ast.CompositeLit:
+		for _, elt := range typed.Elts {
+			// The elements of a map literal are key and value pairs, which
+			// the compiler holds every one to.
+			pair, _ := elt.(*ast.KeyValueExpr)
+			r.addKey(pair.Key)
+		}
+	case *ast.Ident:
+		if r.info.Types[typed].IsNil() {
+			return
+		}
+		if variable := identVar(r.info, typed); r.first(variable) {
+			r.readVariable(variable, body)
+		}
+	case *ast.CallExpr:
+		callee, isLocal := r.byObject[calledObject(r.info, typed)]
+		if !isLocal {
+			r.problems[problemUnreadable] = true
+			return
+		}
+		if r.first(callee.object) {
+			r.readReturns(callee, index)
+		}
+	default:
+		r.problems[problemUnreadable] = true
+	}
+}
+
+// first reports whether obj is met for the first time, and remembers it.
+func (r *paramsReader) first(obj types.Object) bool {
+	met := r.seen[obj]
+	r.seen[obj] = true
+	return !met
+}
+
+// readReturns adds the keys of the value callee returns at index, whichever
+// return it leaves by.
+func (r *paramsReader) readReturns(callee funcBody, index int) {
+	ast.Inspect(callee.body, func(node ast.Node) bool {
+		switch typed := node.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			if len(typed.Results) == 0 {
+				r.problems[problemUnreadable] = true
+			}
+			r.readAssigned(typed.Results, index, callee.body)
+		}
+		return true
+	})
+}
+
+// readVariable adds what body writes into variable: each value it is
+// assigned whole and each key assigned into it. A variable body never
+// declares comes from its caller, and one handed to another function may gain
+// keys there, so each is a problem.
+func (r *paramsReader) readVariable(variable *types.Var, body *ast.BlockStmt) {
+	declared := false
+	ast.Inspect(body, func(node ast.Node) bool {
+		switch typed := node.(type) {
+		case *ast.AssignStmt:
+			for i, target := range typed.Lhs {
+				if index, isIndex := target.(*ast.IndexExpr); isIndex && assignedVar(r.info, index.X) == variable {
+					r.addKey(index.Index)
+				}
+				if assignedVar(r.info, target) == variable {
+					declared = true
+					r.readAssigned(typed.Rhs, i, body)
+				}
+			}
+		case *ast.ValueSpec:
+			for i, name := range typed.Names {
+				if r.info.Defs[name] == variable {
+					declared = true
+					r.readAssigned(typed.Values, i, body)
+				}
+			}
+		case *ast.CallExpr:
+			r.readHandedOn(typed, variable)
+		}
+		return true
+	})
+	if !declared {
+		r.problems[problemOutside] = true
+	}
+}
+
+// readAssigned adds the keys of the value at place i of an assignment or a
+// return: the value written there, a result of the one call that fills every
+// place, or, with no values, nothing.
+func (r *paramsReader) readAssigned(values []ast.Expr, i int, body *ast.BlockStmt) {
+	if len(values) == 0 {
+		return
+	}
+	if i < len(values) {
+		r.read(values[i], 0, body)
+		return
+	}
+	r.read(values[0], i, body)
+}
+
+// readHandedOn reports a call that is handed variable whole, but for a
+// builtin and for the send itself.
+func (r *paramsReader) readHandedOn(call *ast.CallExpr, variable *types.Var) {
+	callee := calledObject(r.info, call)
+	if _, builtin := callee.(*types.Builtin); builtin || isToolutilFunc(callee, sendUnmodeledName) {
+		return
+	}
+	for _, arg := range call.Args {
+		if assignedVar(r.info, arg) == variable {
+			r.problems[problemHandedOn] = true
+		}
+	}
+}
+
+// addKey adds one key, or reports one whose text only the run knows.
+func (r *paramsReader) addKey(expr ast.Expr) {
+	key := constantString(r.info, expr)
+	if key == "" {
+		r.problems[problemComputedKey] = true
+		return
+	}
+	r.keys[key] = true
+}

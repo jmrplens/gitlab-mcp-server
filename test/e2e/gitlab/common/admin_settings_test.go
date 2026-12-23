@@ -392,14 +392,13 @@ func TestAdmin_SystemHooks(t *testing.T) {
 		e.T.Errorf("system_hook_edit answered %+v, want the edited name with push_events on", edited.Hook)
 	}
 
-	// URL-variable keys reject digits, so the key uses only letters and an
-	// underscore.
-	harness.DoVoid(s, actionAdminSystemHookSetVar, map[string]any{"id": hookID, "key": "EXTRA_ENV", "value": "extra-value"})
+	// The key ends in a digit, which GitLab takes after a letter.
+	harness.DoVoid(s, actionAdminSystemHookSetVar, map[string]any{"id": hookID, "key": "EXTRA_ENV2", "value": "extra-value"})
 	withVar := harness.Do[systemhooks.GetOutput](s, actionAdminSystemHookGet, map[string]any{"id": hookID})
-	if !systemHookHasVariable(withVar.Hook, "EXTRA_ENV") {
-		e.T.Errorf("the hook does not carry the URL variable EXTRA_ENV after the set: %+v", withVar.Hook.URLVariables)
+	if !systemHookHasVariable(withVar.Hook, "EXTRA_ENV2") {
+		e.T.Errorf("the hook does not carry the URL variable EXTRA_ENV2 after the set: %+v", withVar.Hook.URLVariables)
 	}
-	harness.DoVoid(s, actionAdminSystemHookDeleteVar, map[string]any{"id": hookID, "key": "EXTRA_ENV"})
+	harness.DoVoid(s, actionAdminSystemHookDeleteVar, map[string]any{"id": hookID, "key": "EXTRA_ENV2"})
 
 	// The test event delivers to the example.com placeholder, which never
 	// answers on an isolated network; a tool error is the expected outcome

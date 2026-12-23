@@ -7,7 +7,7 @@
 // offline transfer (issue 1952) and the credit card validation of licensing
 // and billing (issue 1950) that any instance serves, once per surface: the
 // instance SSH certificate authorities, the token information API, a system
-// hook's custom headers, the topic merge, the Service Ping increments, the
+// hook's keys and delivery logging, the topic merge, the Service Ping increments, the
 // offline transfer export list and a user's card validation.
 //
 // The SSH certificates and the offline exports sit behind a feature flag the
@@ -148,6 +148,73 @@ func TestAdminSystemHook_CustomHeaders(t *testing.T) {
 		harness.DoVoid(s, actionAdminSystemHookDelHeader, header)
 		harness.DoVoid(s, actionAdminSystemHookDelete, map[string]any{"id": added.Hook.ID})
 	})
+}
+
+// TestAdminSystemHook_KeysAndLoggingOnTheHook adds a system hook whole on
+// every surface, its URL variable, custom header and delivery logging in the
+// one call, and then moves it to another address the way the edit's fields
+// say: a URL without placeholders, the new one with its variable, and the
+// headers last, since GitLab clears both when the address changes.
+func TestAdminSystemHook_KeysAndLoggingOnTheHook(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+
+	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+		s := e.On(surface)
+		header := []map[string]any{{"key": "X-E2e-Token", "value": "e2e-secret"}}
+		variable := []map[string]any{{"key": "tenant", "value": "e2e-tenant"}}
+		added := harness.Do[systemhooks.AddOutput](s, actionAdminSystemHookAdd, map[string]any{
+			"url": "https://e2e-test.example.com/{tenant}/hook", "name": e.Name("hook"),
+			"custom_headers": header, "url_variables": variable,
+			"log_successful_deliveries": true, "log_failed_deliveries": false,
+		})
+		if added.Hook.ID == 0 {
+			e.T.Fatalf("%s answered %+v, want a hook with an ID", actionAdminSystemHookAdd, added.Hook)
+		}
+		hook := map[string]any{"id": added.Hook.ID}
+		adminDeferDelete(e, s, "system hook", actionAdminSystemHookDelete, hook)
+		assertSystemHookKeys(e, "the add", added.Hook, true, true)
+		assertSystemHookLogging(e, "the add", added.Hook, true, false)
+
+		edit := func(params map[string]any) systemhooks.HookItem {
+			return harness.Do[systemhooks.EditOutput](s, actionAdminSystemHookEdit, withParams(hook, params)).Hook
+		}
+		logged := edit(map[string]any{"log_successful_deliveries": false, "log_failed_deliveries": true})
+		assertSystemHookKeys(e, "an edit of the logging alone", logged, true, true)
+		assertSystemHookLogging(e, "an edit of the logging alone", logged, false, true)
+
+		moved := edit(map[string]any{"url": "https://e2e-test.example.com/moved", "confirm": true})
+		assertSystemHookKeys(e, "an edit to another address", moved, false, false)
+		templated := edit(map[string]any{"url": "https://e2e-test.example.com/{tenant}/moved", "url_variables": variable, "confirm": true})
+		assertSystemHookKeys(e, "an edit to a templated address", templated, false, true)
+		restored := edit(map[string]any{"custom_headers": header})
+		assertSystemHookKeys(e, "an edit of the headers", restored, true, true)
+
+		harness.DoVoid(s, actionAdminSystemHookDelete, hook)
+	})
+}
+
+// assertSystemHookKeys holds the hook a call answered to carrying, or not, the
+// custom header and the URL variable the scenario sends.
+func assertSystemHookKeys(e *harness.Env, after string, hook systemhooks.HookItem, wantHeader, wantVariable bool) {
+	e.T.Helper()
+	header := slices.ContainsFunc(hook.CustomHeaders, func(h systemhooks.HookCustomHeader) bool { return h.Key == "X-E2e-Token" })
+	if variable := systemHookHasVariable(hook, "tenant"); header != wantHeader || variable != wantVariable {
+		e.T.Errorf("after %s the hook has headers %+v and variables %+v, want the header %t and the variable %t",
+			after, hook.CustomHeaders, hook.URLVariables, wantHeader, wantVariable)
+	}
+}
+
+// assertSystemHookLogging holds the hook a call answered to the deliveries it
+// records, which GitLab says from 19.7.
+func assertSystemHookLogging(e *harness.Env, after string, hook systemhooks.HookItem, wantSuccessful, wantFailed bool) {
+	e.T.Helper()
+	if !e.GitLabAtLeast(19, 7) {
+		return
+	}
+	successful, failed := hook.LogSuccessfulDeliveries, hook.LogFailedDeliveries
+	if successful == nil || failed == nil || *successful != wantSuccessful || *failed != wantFailed {
+		e.T.Errorf("after %s the hook answered delivery logging %+v, want successful %t and failed %t", after, hook.HookDeliveryLogging, wantSuccessful, wantFailed)
+	}
 }
 
 // TestAdminTopics_Merge creates two topics on every surface, merges the first

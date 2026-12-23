@@ -517,9 +517,12 @@ func TestSetURLVariable_Success(t *testing.T) {
 	}
 }
 
-// TestSetURLVariable_IllegalKey422_HintsKeyFormat verifies that a GitLab 19
-// 422 "Illegal key or value" response is wrapped with a hint about the accepted
-// key characters and the non-empty value requirement.
+// TestSetURLVariable_IllegalKey422_HintsKeyFormat verifies that a 422 "Illegal
+// key or value" is wrapped with a hint about both things GitLab answers that
+// way: a key or a value its schema refuses
+// (app/validators/json_schemas/web_hooks_url_variables.json), and a new value
+// for a variable the hook's URL uses, which clears every variable and leaves
+// the URL naming one that is gone.
 func TestSetURLVariable_IllegalKey422_HintsKeyFormat(t *testing.T) {
 	// The request under test is the write, so the server runs with
 	// confirmation switched off: what the guard asks, and when, is held by
@@ -529,12 +532,16 @@ func TestSetURLVariable_IllegalKey422_HintsKeyFormat(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusUnprocessableEntity, `{"error":"Illegal key or value"}`)
 	}))
 
-	err := SetURLVariable(t.Context(), client, SetURLVariableInput{ID: 1, Key: "env1", Value: "prod"})
+	err := SetURLVariable(t.Context(), client, SetURLVariableInput{ID: 1, Key: "1env", Value: "prod"})
 	if err == nil {
 		t.Fatal("expected error for 422 Illegal key or value")
 	}
-	if !strings.Contains(err.Error(), "letters and underscores") {
-		t.Errorf("error = %q, want key-format hint", err.Error())
+	for _, want := range []string{"a key starts with a letter", "a variable its URL uses", "a second admin.system_hook_edit"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %q, want it to say %q", err, want)
+			}
+		})
 	}
 }
 

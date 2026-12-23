@@ -104,6 +104,23 @@ func systemHookCases() []systemHookCase {
 			name: "an edit that sends a signing token", call: edit(EditInput{SigningToken: "s"}), op: "system_hook_edit",
 			want: "replaces its signing_token, which cannot be read back",
 		},
+		{
+			name: "an edit that sends keys the hook lacks", reads: 1,
+			call: edit(EditInput{
+				CustomHeaders: []HookCustomHeaderInput{{Key: "X-Fresh", Value: "v"}},
+				URLVariables:  []HookURLVariableInput{{Key: "region", Value: "v"}},
+			}),
+		},
+		{
+			name: "an edit that sends a URL variable the hook has", op: "system_hook_edit", reads: 1,
+			call: edit(EditInput{URLVariables: []HookURLVariableInput{{Key: "tenant", Value: "v"}}}),
+			want: "replaces the url_variables entry `tenant`, whose current value cannot be read back",
+		},
+		{
+			name: "an edit that sends a custom header the hook has", op: "system_hook_edit", reads: 1,
+			call: edit(EditInput{CustomHeaders: []HookCustomHeaderInput{{Key: "Authorization", Value: "v"}}}),
+			want: "replaces the custom_headers entry `Authorization`, whose current value cannot be read back",
+		},
 		{name: "a URL variable the hook lacks", call: variable("region"), reads: 1},
 		{
 			name: "a URL variable the hook has", call: variable("tenant"), op: "system_hook_set_url_variable", reads: 1,

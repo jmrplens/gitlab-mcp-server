@@ -5,6 +5,7 @@ package systemhooks
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -108,6 +109,11 @@ type AddInput struct {
 	MergeRequestsEvents    *bool  `json:"merge_requests_events,omitempty"   jsonschema:"Trigger on merge request events"`
 	RepositoryUpdateEvents *bool  `json:"repository_update_events,omitempty" jsonschema:"Trigger on repository update events"`
 	EnableSSLVerification  *bool  `json:"enable_ssl_verification,omitempty" jsonschema:"Enable SSL verification for the hook URL"`
+
+	CustomHeaders           []HookCustomHeaderInput `json:"custom_headers,omitempty" jsonschema:"Custom HTTP headers sent with every delivery, one key and value each. A hook holds at most 20"`
+	URLVariables            []HookURLVariableInput  `json:"url_variables,omitempty" jsonschema:"Values for the {key} placeholders of url, one key and value each, so a secret in the address is stored apart from it. Every placeholder needs one. A hook holds at most 20"`
+	LogSuccessfulDeliveries *bool                   `json:"log_successful_deliveries,omitempty" jsonschema:"Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it"`
+	LogFailedDeliveries     *bool                   `json:"log_failed_deliveries,omitempty" jsonschema:"Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it"`
 }
 
 // AddOutput wraps the added hook.
@@ -132,11 +138,16 @@ type EditInput struct {
 	MergeRequestsEvents    *bool   `json:"merge_requests_events,omitempty"   jsonschema:"Trigger on merge request events"`
 	RepositoryUpdateEvents *bool   `json:"repository_update_events,omitempty" jsonschema:"Trigger on repository update events"`
 	EnableSSLVerification  *bool   `json:"enable_ssl_verification,omitempty" jsonschema:"Enable SSL verification for the hook URL"`
+
+	CustomHeaders           []HookCustomHeaderInput `json:"custom_headers,omitempty" jsonschema:"Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused"`
+	URLVariables            []HookURLVariableInput  `json:"url_variables,omitempty" jsonschema:"Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then the new url with a url_variables entry for each of its placeholders in a second edit: GitLab clears them all otherwise"`
+	LogSuccessfulDeliveries *bool                   `json:"log_successful_deliveries,omitempty" jsonschema:"Record successful deliveries in the hook's recent events. From GitLab 19.7, and an older instance ignores it"`
+	LogFailedDeliveries     *bool                   `json:"log_failed_deliveries,omitempty" jsonschema:"Record failed deliveries in the hook's recent events. From GitLab 19.7, and an older instance ignores it"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead.
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the system hook at another URL or replaces its token or signing token, which cannot be read back. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 }
 
 // EditOutput wraps the edited hook.
@@ -164,8 +175,8 @@ type DeleteInput struct {
 // SetURLVariableInput is the input for creating or updating a system hook URL variable.
 type SetURLVariableInput struct {
 	ID    int64  `json:"id"    jsonschema:"System hook ID,required"`
-	Key   string `json:"key"   jsonschema:"URL variable key name. Letters and underscores only. GitLab rejects keys containing digits,required"`
-	Value string `json:"value" jsonschema:"URL variable value. Must be non-empty,required" secret:"true"`
+	Key   string `json:"key"   jsonschema:"URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen,required"`
+	Value string `json:"value" jsonschema:"URL variable value, 1 to 2048 characters. A new value for a variable the hook's URL uses is refused here: change it with admin.system_hook_edit as its url_variables field says,required" secret:"true"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -263,7 +274,21 @@ type hookOptions struct {
 }
 
 func hookOptionsFromAdd(input AddInput) hookOptions {
-	return hookOptions(input)
+	return hookOptions{
+		URL:                    input.URL,
+		Name:                   input.Name,
+		Description:            input.Description,
+		Token:                  input.Token,
+		SigningToken:           input.SigningToken,
+		PushEvents:             input.PushEvents,
+		PushEventsBranchFilter: input.PushEventsBranchFilter,
+		BranchFilterStrategy:   input.BranchFilterStrategy,
+		CustomWebhookTemplate:  input.CustomWebhookTemplate,
+		TagPushEvents:          input.TagPushEvents,
+		MergeRequestsEvents:    input.MergeRequestsEvents,
+		RepositoryUpdateEvents: input.RepositoryUpdateEvents,
+		EnableSSLVerification:  input.EnableSSLVerification,
+	}
 }
 
 func hookOptionsFromEdit(input EditInput) hookOptions {
@@ -386,10 +411,14 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (AddO
 	if input.URL == "" {
 		return AddOutput{}, toolutil.ErrRequiredString("system_hook_add", "url")
 	}
+	if _, err := readHookKeys("system_hook_add", input.CustomHeaders, input.URLVariables); err != nil {
+		return AddOutput{}, err
+	}
 	opts := hookAddOptions(input)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	hook, _, err := client.GL().SystemHooks.AddHook(opts, gl.WithContext(ctx))
+	hook, _, err := client.GL().SystemHooks.AddHook(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookUnmodeled(input.CustomHeaders, input.URLVariables, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		return AddOutput{}, toolutil.WrapErrWithStatusHint("system_hook_add", err, http.StatusBadRequest,
 			"requires administrator; url must be HTTP(S) and reachable from the instance; token is shared secret for X-Gitlab-Token header; enable specific event flags (push_events, tag_push_events, merge_requests_events, etc.)")
@@ -402,20 +431,37 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (AddO
 }
 
 // Edit updates an existing system hook. An edit that redirects the hook or
-// replaces one of its tokens is confirmed first, as [confirmHookChange]
+// replaces a secret of its own is confirmed first, as [confirmHookChange]
 // describes.
+//
+// Custom headers beside a URL are refused: GitLab clears every custom header
+// of a hook whose address changes, the ones of the same request included
+// (WebHooks::Hook#reset_custom_headers), and answers 200, so the headers
+// would be lost without a word.
 func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (EditOutput, error) {
 	if input.ID <= 0 {
 		return EditOutput{}, toolutil.ErrRequiredInt64("system_hook_edit", "id")
 	}
-	edit := toolutil.HookEdit{URL: input.URL, Token: input.Token != "", SigningToken: input.SigningToken != ""}
-	if err := confirmHookChange(ctx, client, "system_hook_edit", input.ID, edit); err != nil {
+	keys, err := readHookKeys("system_hook_edit", input.CustomHeaders, input.URLVariables)
+	if err != nil {
+		return EditOutput{}, err
+	}
+	if input.URL != "" && len(keys.headers) > 0 {
+		return EditOutput{}, errors.New("system_hook_edit: custom_headers cannot be sent with url, since GitLab clears every custom header when the address changes: send the url first, then custom_headers in a second edit, or leave url out if it does not change")
+	}
+	edit := toolutil.HookEdit{
+		URL: input.URL, Token: input.Token != "", SigningToken: input.SigningToken != "",
+		URLVariableKeys: keys.variables, CustomHeaderKeys: keys.headers,
+	}
+	err = confirmHookChange(ctx, client, "system_hook_edit", input.ID, edit)
+	if err != nil {
 		return EditOutput{}, err
 	}
 	opts := hookEditOptions(input)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	hook, _, err := client.GL().SystemHooks.EditHook(input.ID, opts, gl.WithContext(ctx))
+	hook, _, err := client.GL().SystemHooks.EditHook(input.ID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookUnmodeled(input.CustomHeaders, input.URLVariables, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		return EditOutput{}, toolutil.WrapErrWithStatusHint("system_hook_edit", err, http.StatusNotFound,
 			"verify hook_id with admin.system_hook_list; admin-only on self-managed instances; unset fields keep current values")
@@ -487,7 +533,8 @@ func SetURLVariable(ctx context.Context, client *gitlabclient.Client, input SetU
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
 			return toolutil.WrapErrWithHint("system_hook_set_url_variable", err,
-				"URL variable keys accept only letters and underscores (digits are rejected) and the value must be non-empty")
+				"a key starts with a letter and holds letters, digits after them, and dots, underscores or hyphens between groups; a value is 1 to 2048 characters. "+
+					"GitLab also refuses a new value for a variable its URL uses: send admin.system_hook_edit with a url without placeholders, then a second admin.system_hook_edit with the url and a url_variables entry for each placeholder")
 		}
 		return toolutil.WrapErrWithStatusHint("system_hook_set_url_variable", err, http.StatusNotFound,
 			"verify hook_id with admin.system_hook_list; URL variable keys are case-sensitive and referenced by placeholders in the hook URL")

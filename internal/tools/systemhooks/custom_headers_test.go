@@ -86,6 +86,20 @@ func TestCustomHeader_Refusals_CarryTheirHints(t *testing.T) {
 	}
 }
 
+// TestCustomHeader_RequestThatCannotBeBuilt_IsTheHandlersError holds both
+// calls to returning the error of a request client-go refuses to build, and to
+// asking for no other one.
+func TestCustomHeader_RequestThatCannotBeBuilt_IsTheHandlersError(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	const path = "/api/v4/hooks/7/custom_headers/X-Api"
+
+	client, refused := testutil.NewRefusingClient(t)
+	refused.AssertOnly(t, SetCustomHeader(t.Context(), client, SetCustomHeaderInput{ID: 7, Key: "X-Api", Value: "v"}), http.MethodPut, path)
+
+	client, refused = testutil.NewRefusingClient(t)
+	refused.AssertOnly(t, DeleteCustomHeader(t.Context(), client, DeleteCustomHeaderInput{ID: 7, Key: "X-Api"}), http.MethodDelete, path)
+}
+
 // TestCustomHeader_Refusals_SendNothing holds every missing or unsafe
 // parameter, and an ended context, to a refusal before any request.
 func TestCustomHeader_Refusals_SendNothing(t *testing.T) {

@@ -10,19 +10,20 @@ import (
 	"testing"
 )
 
-// TestRawRequests_TheStandInTree_ListsEachRawRequestWithItsOptions verifies
+// TestReadToolRequests_TheStandInTree_ListsEachRawRequestWithItsOptions verifies
 // what R-PARAM is handed of each raw request: the constructor, the verb and
 // the static type of its options, the calls of a function that forwards its
 // options with what each hands it, and the struct of the package's own a
 // request carries beside client-go's, sorted by site, together with the
 // client-go directory the tree compiles against.
-func TestRawRequests_TheStandInTree_ListsEachRawRequestWithItsOptions(t *testing.T) {
+func TestReadToolRequests_TheStandInTree_ListsEachRawRequestWithItsOptions(t *testing.T) {
 	fixture := newWaitsFixture(t, nil)
 
-	requests, dir, err := RawRequests(fixture.root)
+	read, err := ReadToolRequests(fixture.root)
 	if err != nil {
-		t.Fatalf("RawRequests: %v", err)
+		t.Fatalf("ReadToolRequests: %v", err)
 	}
+	requests, dir := read.Raw, read.ClientGoDir
 	if want := filepath.Join(fixture.root, "gitlab.com", "gitlab-org", "api", "client-go", "v3"); dir != want {
 		t.Errorf("client-go directory = %q, want %q", dir, want)
 	}
@@ -51,14 +52,14 @@ func TestRawRequests_TheStandInTree_ListsEachRawRequestWithItsOptions(t *testing
 	}
 }
 
-// TestRawRequests_ATreeThatWillNotLoad_IsAnError verifies the two ways the
+// TestReadToolRequests_ATreeThatWillNotLoad_IsAnError verifies the two ways the
 // walk can fail before it starts, each returned rather than read as a tree
 // with no raw request: a root that holds no module, and a module whose tool
 // packages import no client-go.
-func TestRawRequests_ATreeThatWillNotLoad_IsAnError(t *testing.T) {
+func TestReadToolRequests_ATreeThatWillNotLoad_IsAnError(t *testing.T) {
 	t.Run("no module", func(t *testing.T) {
-		if requests, dir, err := RawRequests(t.TempDir()); err == nil {
-			t.Errorf("RawRequests = %+v, %q; want an error", requests, dir)
+		if requests, err := ReadToolRequests(t.TempDir()); err == nil {
+			t.Errorf("ReadToolRequests = %+v; want an error", requests)
 		}
 	})
 	t.Run("no client-go", func(t *testing.T) {
@@ -67,8 +68,8 @@ func TestRawRequests_ATreeThatWillNotLoad_IsAnError(t *testing.T) {
 			"go.mod":                        "module example.com/fixture\n\ngo 1.27\n",
 			"internal/tools/plain/plain.go": "package plain\n\n// Plain imports nothing.\nfunc Plain() {}\n",
 		})
-		if requests, dir, err := RawRequests(root); err == nil {
-			t.Errorf("RawRequests = %+v, %q; want an error", requests, dir)
+		if requests, err := ReadToolRequests(root); err == nil {
+			t.Errorf("ReadToolRequests = %+v; want an error", requests)
 		}
 	})
 }

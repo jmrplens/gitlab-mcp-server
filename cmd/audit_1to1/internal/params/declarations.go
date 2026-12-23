@@ -41,6 +41,13 @@ const (
 	// GitLab refuses to change, is `declared-not-applied`. It answers a param
 	// no input offers alone.
 	categoryDeprecatedAlias = "deprecated-alias"
+	// categoryAwaitingClientGo is a param client-go does not model that this
+	// server offers and sends anyway, with toolutil.SendUnmodeledParams. A
+	// recorded request carries it, so it answers no finding: [judgeWaits]
+	// holds the row to the handler that sends the param, and fails it the day
+	// client-go models the field, which is when the handler sets the field
+	// instead.
+	categoryAwaitingClientGo = "awaiting-client-go"
 )
 
 // anySegment and anyParam are the wildcards a declaration's route and param
@@ -78,7 +85,8 @@ type paramDeclaration struct {
 // No category answers an offered_unrecorded param: an input that offers one
 // can always send it, so its answers are a test that sends it, a handler that
 // stops dropping it, or the input field withdrawn, after which it is a param
-// no input offers.
+// no input offers. An awaiting-client-go row answers none at all, since the
+// param it names is sent.
 var answeredClasses = map[string][]string{
 	categoryUpstream:           {ClassUnmodeled},
 	categoryMapInput:           {ClassNotOffered, ClassUnjudged},
@@ -86,6 +94,7 @@ var answeredClasses = map[string][]string{
 	categoryWebhookPayload:     {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryOtherCredential:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
 	categoryDeprecatedAlias:    {ClassUnmodeled, ClassNotOffered, ClassUnjudged},
+	categoryAwaitingClientGo:   {},
 }
 
 // answers reports whether the declaration answers a finding: on its route,
@@ -124,11 +133,12 @@ func answer(declared []paramDeclaration, finding Finding) (int, bool) {
 // knownCategories is every category a declaration may name.
 var knownCategories = []string{
 	categoryUpstream, categoryDeclaredNotApplied, categoryMapInput, categoryWebhookPayload,
-	categoryOtherCredential, categoryDeprecatedAlias,
+	categoryOtherCredential, categoryDeprecatedAlias, categoryAwaitingClientGo,
 }
 
-// staleDeclarations names, sorted, every declaration that answers no
-// finding, or names no known category or no reason.
+// staleDeclarations names, sorted, every declaration that answers no finding
+// (or, for one that awaits client-go, names a param no handler sends), or
+// names no known category or no reason.
 func staleDeclarations(declared []paramDeclaration, used []bool) []string {
 	stale := []string{}
 	for i, d := range declared {
@@ -150,10 +160,13 @@ func staleReason(d paramDeclaration, used bool) string {
 	if strings.TrimSpace(d.Reason) == "" {
 		return "gives no reason"
 	}
-	if !used {
-		return "answers no finding"
+	if used {
+		return ""
 	}
-	return ""
+	if d.Category == categoryAwaitingClientGo {
+		return "no handler sends it with toolutil.SendUnmodeledParams"
+	}
+	return "answers no finding"
 }
 
 // paramDeclarations is every finding this server answers rather than sends,
