@@ -19,6 +19,7 @@ import (
 // The reasons a call of toolutil.SendUnmodeledParams cannot be read, which
 // R-PARAM reports instead of judging a wait it cannot place.
 const (
+	problemUncalled      = "the function is used other than in a call the walk reads, so nothing says what is sent through it"
 	problemNotHanded     = "its option is not an argument of a client-go service method, so nothing says which request carries it"
 	problemComputedKey   = "a key is not a constant"
 	problemOutside       = "the params come from outside the function"
@@ -30,9 +31,11 @@ const (
 // UnmodeledSend is one call of toolutil.SendUnmodeledParams: the params a
 // handler adds to the request a client-go method builds because no field of
 // its options carries them. R-PARAM holds each to a wait and to the pinned
-// client-go.
+// client-go. A use of the function that is no call the walk reads is one as
+// well, with nothing but its Problem.
 type UnmodeledSend struct {
-	// Site is the function that makes the call, spelled package.Function.
+	// Site is the function that makes the call, spelled package.Function, or
+	// the package variable whose value does.
 	Site string
 	// Method is the client-go method whose request carries the params,
 	// spelled Service.Method, and empty when the option is handed to none.
@@ -45,19 +48,26 @@ type UnmodeledSend struct {
 }
 
 // unmodeledSends lists every call of toolutil.SendUnmodeledParams the tool
-// packages make, sorted by site and method.
+// packages make, and every other use of the function, sorted by site and
+// method.
 func unmodeledSends(pkgs []*packages.Package) []UnmodeledSend {
 	var sends []UnmodeledSend
 	for _, pkg := range pkgs {
 		bodies := functionBodies(pkg)
 		byObject := map[types.Object]funcBody{}
 		for _, fn := range bodies {
-			byObject[fn.object] = fn
+			// A variable that holds a literal can be assigned another, so
+			// only a function's own body says what a call of it returns.
+			if _, isFunc := fn.object.(*types.Func); isFunc {
+				byObject[fn.object] = fn
+			}
 		}
+		called := map[*ast.Ident]bool{}
 		for _, fn := range bodies {
 			site := shared.ShortPackage(pkg.PkgPath) + "." + fn.name
-			sends = append(sends, sendsIn(pkg.TypesInfo, byObject, fn, site)...)
+			sends = append(sends, sendsIn(pkg.TypesInfo, byObject, fn, site, called)...)
 		}
+		sends = append(sends, uncalledSends(pkg, called)...)
 	}
 	slices.SortStableFunc(sends, func(a, b UnmodeledSend) int {
 		return cmp.Or(strings.Compare(a.Site, b.Site), strings.Compare(a.Method, b.Method))
@@ -65,10 +75,50 @@ func unmodeledSends(pkgs []*packages.Package) []UnmodeledSend {
 	return sends
 }
 
-// sendsIn lists the calls one function makes. A call is read where it is an
-// argument of a client-go service method, which is met before the call
-// itself, so one met on its own is handed to nothing the walk can name.
-func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, site string) []UnmodeledSend {
+// uncalledSends lists, each as a problem, the places of pkg that use
+// toolutil.SendUnmodeledParams other than in the calls sendsIn read, which
+// called holds. The function under another name, in a field, handed to a
+// function, returned or converted sends params through a call that no longer
+// names it, and a call inside a literal that no function body and no variable
+// of the package holds whole is in no body sendsIn is given.
+func uncalledSends(pkg *packages.Package, called map[*ast.Ident]bool) []UnmodeledSend {
+	var sends []UnmodeledSend
+	report := func(name string, within ast.Node) {
+		ast.Inspect(within, func(node ast.Node) bool {
+			ident, isIdent := node.(*ast.Ident)
+			if isIdent && !called[ident] && isToolutilFunc(pkg.TypesInfo.Uses[ident], sendUnmodeledName) {
+				sends = append(sends, UnmodeledSend{Site: shared.ShortPackage(pkg.PkgPath) + "." + name, Problem: problemUncalled})
+			}
+			return true
+		})
+	}
+	for _, file := range pkg.Syntax {
+		for _, decl := range file.Decls {
+			switch typed := decl.(type) {
+			case *ast.FuncDecl:
+				report(functionName(typed), typed)
+			case *ast.GenDecl:
+				for _, spec := range typed.Specs {
+					// Only a variable's value can hold a function.
+					values, _ := spec.(*ast.ValueSpec)
+					if values == nil {
+						continue
+					}
+					for i, value := range values.Values {
+						report(values.Names[i].Name, value)
+					}
+				}
+			}
+		}
+	}
+	return sends
+}
+
+// sendsIn lists the calls one function makes, and marks in called the name
+// each calls by. A call is read where it is an argument of a client-go service
+// method, which is met before the call itself, so one met on its own is handed
+// to nothing the walk can name.
+func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, site string, called map[*ast.Ident]bool) []UnmodeledSend {
 	var sends []UnmodeledSend
 	methodOf := map[*ast.CallExpr]string{}
 	ast.Inspect(fn.body, func(node ast.Node) bool {
@@ -88,6 +138,7 @@ func sendsIn(info *types.Info, byObject map[types.Object]funcBody, fn funcBody, 
 		if !isToolutilFunc(calledObject(info, call), sendUnmodeledName) {
 			return true
 		}
+		called[calledIdent(call)] = true
 		reader := newParamsReader(info, byObject)
 		reader.read(call.Args[0], 0, fn.body)
 		reader.finish()

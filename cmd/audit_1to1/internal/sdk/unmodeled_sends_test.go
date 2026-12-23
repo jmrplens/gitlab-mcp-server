@@ -266,22 +266,145 @@ func TestReadToolRequests_ParamsSentAheadOfClientGo_AreReadOrReported(t *testing
 		{Site: "senders.Renamed", Method: archive, Params: []string{"added", "known"}},
 		{Site: "senders.Variable", Method: archive, Params: []string{"color", "shape", "weight"}},
 	}
-	if len(read.Unmodeled) != len(want) {
-		t.Errorf("read %d sends, want %d: %+v", len(read.Unmodeled), len(want), read.Unmodeled)
+	assertSends(t, read.Unmodeled, want)
+	if !slices.IsSortedFunc(read.Unmodeled, func(a, b UnmodeledSend) int { return strings.Compare(a.Site, b.Site) }) {
+		t.Errorf("sends are not sorted by site: %+v", read.Unmodeled)
+	}
+}
+
+// assertSends holds the sends read to the ones wanted, one per site, each
+// under a subtest named after its site.
+func assertSends(t *testing.T, sends, want []UnmodeledSend) {
+	t.Helper()
+	if len(sends) != len(want) {
+		t.Errorf("read %d sends, want %d: %+v", len(sends), len(want), sends)
 	}
 	for _, expected := range want {
-		t.Run(strings.TrimPrefix(expected.Site, "senders."), func(t *testing.T) {
-			index := slices.IndexFunc(read.Unmodeled, func(send UnmodeledSend) bool { return send.Site == expected.Site })
+		t.Run(expected.Site, func(t *testing.T) {
+			index := slices.IndexFunc(sends, func(send UnmodeledSend) bool { return send.Site == expected.Site })
 			if index < 0 {
 				t.Fatalf("no send of %s", expected.Site)
 			}
-			got := read.Unmodeled[index]
+			got := sends[index]
 			if got.Method != expected.Method || got.Problem != expected.Problem || !slices.Equal(got.Params, expected.Params) {
 				t.Errorf("send = %+v, want %+v", got, expected)
 			}
 		})
 	}
-	if !slices.IsSortedFunc(read.Unmodeled, func(a, b UnmodeledSend) int { return strings.Compare(a.Site, b.Site) }) {
-		t.Errorf("sends are not sorted by site: %+v", read.Unmodeled)
+}
+
+// namedTool is a tool package that reaches toolutil.SendUnmodeledParams by
+// something other than a call of it in a function: each way the function
+// value can be handed about, and a call where no function body holds it.
+const namedTool = `package names
+
+import (
+	gl "example.com/fixture/gitlab.com/gitlab-org/api/client-go/v3"
+	"example.com/fixture/internal/toolutil"
+)
+
+type option func(toolutil.UnmodeledParams) gl.RequestOptionFunc
+
+type sender struct{ add option }
+
+var other, packageAlias = 1, toolutil.SendUnmodeledParams
+
+var table = sender{add: func(params toolutil.UnmodeledParams) gl.RequestOptionFunc {
+	return toolutil.SendUnmodeledParams(params)
+}}
+
+func ThroughThePackage(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, packageAlias(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+func Alias(c *gl.Client) error {
+	send := toolutil.SendUnmodeledParams
+	_, err := c.Widgets.ArchiveWidget(1, send(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+func Kept(c *gl.Client) error {
+	kept := sender{add: toolutil.SendUnmodeledParams}
+	_, err := c.Widgets.ArchiveWidget(1, kept.add(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+func apply(add option) gl.RequestOptionFunc { return add(toolutil.UnmodeledParams{"hidden": 1}) }
+
+func Argument(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, apply(toolutil.SendUnmodeledParams))
+	return err
+}
+
+func returned() option { return toolutil.SendUnmodeledParams }
+
+func Returned(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, returned()(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+func Converted(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, option(toolutil.SendUnmodeledParams)(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+type wrapper struct{}
+
+func (wrapper) add(params toolutil.UnmodeledParams) gl.RequestOptionFunc {
+	return toolutil.SendUnmodeledParams(params)
+}
+
+func MethodValue(c *gl.Client) error {
+	send := wrapper{}.add
+	_, err := c.Widgets.ArchiveWidget(1, send(toolutil.UnmodeledParams{"hidden": 1}))
+	return err
+}
+
+func Parenthesized(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, (toolutil.SendUnmodeledParams)(toolutil.UnmodeledParams{"known": 1}))
+	return err
+}
+
+var build = func() toolutil.UnmodeledParams { return toolutil.UnmodeledParams{"known": 1} }
+
+func Rebuild() {
+	build = func() toolutil.UnmodeledParams { return toolutil.UnmodeledParams{"hidden": 1} }
+}
+
+func Seam(c *gl.Client) error {
+	_, err := c.Widgets.ArchiveWidget(1, toolutil.SendUnmodeledParams(build()))
+	return err
+}
+`
+
+// TestReadToolRequests_AFunctionReachedAsAValue_IsReported verifies that no
+// send is lost behind a function value. toolutil.SendUnmodeledParams under a
+// local or a package name, in a struct field, handed to a function, returned,
+// converted, and called in a literal that is no function's body are each
+// reported where the function is named; a method that wraps it is reported
+// for the params its caller hands in, so a method value of it hides nothing.
+// The call in parentheses is a call like any other and is read. Params built
+// by a function a variable holds are unreadable, since another assignment can
+// put another function there.
+func TestReadToolRequests_AFunctionReachedAsAValue_IsReported(t *testing.T) {
+	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/names/names.go": namedTool})
+
+	read, err := ReadToolRequests(fixture.root)
+	if err != nil {
+		t.Fatalf("ReadToolRequests: %v", err)
 	}
+	const archive = "Widgets.ArchiveWidget"
+	assertSends(t, read.Unmodeled, []UnmodeledSend{
+		{Site: "names.Alias", Problem: problemUncalled},
+		{Site: "names.Argument", Problem: problemUncalled},
+		{Site: "names.Converted", Problem: problemUncalled},
+		{Site: "names.Kept", Problem: problemUncalled},
+		{Site: "names.Parenthesized", Method: archive, Params: []string{"known"}},
+		{Site: "names.Seam", Method: archive, Problem: problemUnreadable},
+		{Site: "names.packageAlias", Problem: problemUncalled},
+		{Site: "names.returned", Problem: problemUncalled},
+		{Site: "names.table", Problem: problemUncalled},
+		{Site: "names.wrapper.add", Problem: problemNotHanded + "; " + problemOutside},
+	})
 }
