@@ -1035,6 +1035,126 @@ func Preset(c *gl.Client) error {
 }
 `
 
+// namedEditsTool is a tool package that reaches toolutil.EditJSONBody by
+// something other than a call of it: under a second name beside a call of
+// its own, under a package's name, handed to a function, and called in a
+// literal nested inside a package variable's value. One edit takes a key from
+// toolutil.NullWhenZero under a second name, and one from calls of it.
+const namedEditsTool = `package edits
+
+import (
+	gl "example.com/fixture/gitlab.com/gitlab-org/api/client-go/v3"
+	"example.com/fixture/internal/toolutil"
+)
+
+type editor struct{ edit func(toolutil.BodyEdit) gl.RequestOptionFunc }
+
+var packageAlias = toolutil.EditJSONBody
+
+var table = editor{edit: func(edit toolutil.BodyEdit) gl.RequestOptionFunc {
+	return (toolutil.EditJSONBody)(edit)
+}}
+
+func Direct(c *gl.Client) error {
+	_, _, err := c.Widgets.UpdateWidget(1, nil, (toolutil.EditJSONBody)(toolutil.BodyEdit{Set: map[string]any{"name": nil}}))
+	return err
+}
+
+func Alias(c *gl.Client) error {
+	first := toolutil.EditJSONBody(toolutil.BodyEdit{Set: map[string]any{"name": nil}})
+	edit := toolutil.EditJSONBody
+	_, _, err := c.Widgets.UpdateWidget(1, nil, first, edit(toolutil.BodyEdit{Drop: []string{"title"}}))
+	return err
+}
+
+func apply(edit func(toolutil.BodyEdit) gl.RequestOptionFunc) gl.RequestOptionFunc {
+	return edit(toolutil.BodyEdit{Drop: []string{"title"}})
+}
+
+func Argument(c *gl.Client) error {
+	_, _, err := c.Widgets.UpdateWidget(1, nil, apply(toolutil.EditJSONBody))
+	return err
+}
+
+func Nulled(c *gl.Client, title *string) error {
+	edit := toolutil.BodyEdit{Set: map[string]any{"name": nil}}
+	null := toolutil.NullWhenZero[string]
+	null(title, "hidden", &edit)
+	_, _, err := c.Widgets.UpdateWidget(1, nil, toolutil.EditJSONBody(edit))
+	return err
+}
+
+func Typed(c *gl.Client, title *string) error {
+	var edit toolutil.BodyEdit
+	toolutil.NullWhenZero[string](title, "title", &edit)
+	toolutil.NullWhenZero(title, "name", &edit)
+	_, _, err := c.Widgets.UpdateWidget(1, nil, toolutil.EditJSONBody(edit))
+	return err
+}
+`
+
+// TestBuildUpstreamWaits_ABodyEditReachedAsAValue_IsAFindingWhateverTheEntry
+// verifies that no body edit is lost behind a function value.
+// toolutil.EditJSONBody under a local or a package name, handed to a function
+// and called in a literal nested inside a package variable's value are each a
+// body edit whose keys the walk cannot read, at the function or the variable
+// that names it, so an entry listing the site does not answer it. So is
+// toolutil.NullWhenZero under another name, whose key would otherwise be
+// missing from an edit the walk read others of. A call beside a second name is
+// still read with its keys, and one in parentheses or with its type argument
+// is a call like any other.
+func TestBuildUpstreamWaits_ABodyEditReachedAsAValue_IsAFindingWhateverTheEntry(t *testing.T) {
+	fixture := newWaitsFixtureWith(t, nil, map[string]string{"internal/tools/edits/edits.go": namedEditsTool})
+	entries := append(fixtureWaits(), waits.Entry{
+		Category: waits.CategoryUpstream, Sites: []string{"edits.Direct", "edits.Alias", "edits.Argument", "edits.Nulled", "edits.Typed"},
+		Predicates: []waits.Predicate{
+			waits.NotNullable{Type: "UpdateWidgetOptions", Field: "Name"},
+			waits.WritesAlways{Type: "UpdateWidgetOptions", Field: "Title", Encoder: waits.EncoderJSON},
+		},
+		Reason: "the edits of the fixture",
+	})
+	report, _ := fixture.analyze(t, fixture.root, entries)
+
+	type edit struct {
+		site   string
+		keys   string
+		unread bool
+	}
+	edits := func(report upstreamWaitsReport) []edit {
+		var out []edit
+		for _, found := range report.Workarounds {
+			if found.Form == formBodyEdit && strings.HasPrefix(found.Site, "edits.") {
+				out = append(out, edit{site: found.Site, keys: strings.Join(found.Keys, ","), unread: found.KeysUnread})
+			}
+		}
+		slices.SortFunc(out, func(a, b edit) int { return strings.Compare(a.site+a.keys, b.site+b.keys) })
+		return out
+	}
+	want := []edit{
+		{site: "edits.Alias", unread: true},
+		{site: "edits.Alias", keys: "name,title"},
+		{site: "edits.Argument", unread: true},
+		{site: "edits.Direct", keys: "name"},
+		{site: "edits.Nulled", unread: true},
+		{site: "edits.Nulled", keys: "name"},
+		{site: "edits.Typed", keys: "name,title"},
+		{site: "edits.packageAlias", unread: true},
+		{site: "edits.table", unread: true},
+	}
+	if got := edits(report); !slices.Equal(got, want) {
+		t.Errorf("body edits = %+v, want %+v", got, want)
+	}
+	unread := slices.DeleteFunc(slices.Clone(want), func(e edit) bool { return !e.unread })
+	if got := edits(keepWaitFindings(report)); !slices.Equal(got, unread) {
+		t.Errorf("body edits left as findings = %+v, want %+v", got, unread)
+	}
+	var summary reportSummary
+	summarizeUpstreamWaits(&summary, report)
+	if summary.BodyEditsUnread != len(unread) || summary.clean() {
+		t.Errorf("summary = %+v, want %d unread body edits and a failing gate", summary, len(unread))
+	}
+}
+
 // TestBuildUpstreamWaits_EntriesThatAnswerLess_LeaveTheirWorkaroundsFindings
 // verifies the findings of the walk: a workaround no entry lists; a body key
 // no predicate of an entry listing the body edit answers; a body edit whose

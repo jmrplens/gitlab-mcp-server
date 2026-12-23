@@ -155,6 +155,10 @@ func requestDecisions() []Decision {
 			// export, each refused whole above it rather than cut short.
 			enforce(pkgToolutil, "MaxDownloadBytes"),
 			enforce("internal/tools/dependencyfirewall", "maxCoordinateLength"),
+			// The comment a vulnerability's state change records, at the
+			// length GitLab stores one, refused before the request as the
+			// coordinate length above is.
+			enforce("internal/tools/vulnerabilities", "maxCommentRunes"),
 			enforce(pkgToolutil, "maxGitLabMessageLen"),
 			// GitLab's reason for a failed transfer as a project or group
 			// transfer quotes it, the length GitLab stores it at.

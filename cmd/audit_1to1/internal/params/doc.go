@@ -115,8 +115,9 @@
 // reaches, to a row of this category, to the live record declaring it there,
 // and to that method's own options not modeling it ([judgeWaits]). The day the
 // pinned client-go models one, the gate says to set the field and to delete
-// the call's key and the row; a row no handler sends, and a call whose keys
-// cannot be read, fail it too.
+// the call's key and the row; a row no handler sends, a call whose keys
+// cannot be read, and the function used other than by calling it, fail it
+// too.
 //
 // # Routes an action answers over GraphQL
 //
