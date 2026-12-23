@@ -25,8 +25,8 @@ import (
 // dismissed the vulnerability this finding became, read through the finding
 // so a pipeline's findings say who dismissed each one and why without a call
 // per finding. The finding's issue links and merge request are its
-// vulnerability's too, and vulnerability.get publishes them for the
-// vulnerability_id given here.
+// vulnerability's too, which is why they are read only for a call that names
+// them in include.
 type FindingItem struct {
 	UUID             string                                   `json:"uuid"`
 	Title            string                                   `json:"title"`
@@ -51,6 +51,7 @@ type FindingItem struct {
 	TokenStatus      *toolutil.VulnerabilityTokenStatusOutput `json:"token_status,omitempty"`
 	VulnID           string                                   `json:"vulnerability_id,omitempty"`
 	VulnState        string                                   `json:"vulnerability_state,omitempty"`
+	OptionalItem
 }
 
 // ScannerItem represents the scanner that produced the finding. ID is the
@@ -166,17 +167,30 @@ const (
 // queryListFindings reads one page of a pipeline's security report findings.
 //
 // GitLab refuses a whole document that names a field it does not have, so
-// what it selects decides the oldest GitLab the action works on at all. The
-// newest fields selected are originalSeverity and the token status's
-// lastVerifiedAt, both added in GitLab 18.5, below the 18.10 the vulnerability
-// documents are held to; unverified, added in 18.11, is left out and declared
-// in cmd/audit_graphql_shapes/sent_declarations_security.go. At first=100 on
+// what it selects for every call decides the oldest GitLab the action works on
+// at all. The newest fields selected are originalSeverity and the token
+// status's lastVerifiedAt, both added in GitLab 18.5, below the 18.10 the
+// vulnerability documents are held to; what is newer (unverified in 18.11,
+// validityDisplayState in 19.5) or costs a page what most callers do not need
+// is behind a flag, for a call that names it in include. At first=100 on
 // GitLab.com (19.5-pre) the document cost 201 of the 250 complexity GitLab
 // allows an authenticated caller, and scanner.id has added one to each node
 // since, which GitLab's own arithmetic makes 203. The tests hold testutil's
 // estimate of that arithmetic to the figure.
 const queryListFindings = `
-query($projectPath: ID!, $pipelineIID: ID!, $first: Int, $after: String, $last: Int, $before: String, $severity: [String!], $scanner: [String!], $reportType: [String!], $state: [VulnerabilityState!], $sort: PipelineSecurityReportFindingSort) {
+query(
+  $projectPath: ID!
+  $pipelineIID: ID!
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
+  $severity: [String!]
+  $scanner: [String!]
+  $reportType: [String!]
+  $state: [VulnerabilityState!]
+  $sort: PipelineSecurityReportFindingSort` + optionalFlags + `
+) {
   project(fullPath: $projectPath) {
     pipeline(iid: $pipelineIID) {
       securityReportFindings(
@@ -246,7 +260,7 @@ query($projectPath: ID!, $pipelineIID: ID!, $first: Int, $after: String, $last: 
           vulnerability {
             id
             state
-          }
+          }` + optionalSelection + `
         }
         pageInfo {
           hasNextPage
@@ -355,6 +369,7 @@ type gqlFindingNode struct {
 	Assets             []gqlAsset                                `json:"assets"`
 	FindingTokenStatus *toolutil.GraphQLVulnerabilityTokenStatus `json:"findingTokenStatus"`
 	Vulnerability      *gqlVulnerabilityRef                      `json:"vulnerability"`
+	gqlOptionalFields
 }
 
 // gqlEvidence holds the supporting evidence object returned for a finding.
@@ -456,6 +471,7 @@ func nodeToItem(n gqlFindingNode) FindingItem {
 		Evidence:         evidenceToItem(n.Evidence),
 		Links:            toolutil.VulnerabilityLinkOutputs(n.Links),
 		TokenStatus:      n.FindingTokenStatus.Output(),
+		OptionalItem:     n.item(),
 	}
 	if n.Scanner != nil {
 		item.Scanner = &ScannerItem{
@@ -567,6 +583,7 @@ type ListInput struct {
 	ReportType  []string `json:"report_type,omitempty" jsonschema:"Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF. SARIF needs GitLab 18.11, and an older GitLab drops it and answers with no findings"`
 	State       []string `json:"state,omitempty" jsonschema:"Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED"`
 	Sort        string   `json:"sort,omitempty" jsonschema:"Sort order: severity_desc (default) or severity_asc"`
+	Include     []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: unverified needs GitLab 18.11 and validity_display_state 19.5. severity_overrides and issue_links hold the first 100 of a finding and make a large page more than GitLab answers, which is refused naming the page size that fits"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -582,26 +599,24 @@ type ListOutput struct {
 	partial string
 }
 
-// List retrieves pipeline security report findings via the GitLab GraphQL API.
-func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
-	if input.ProjectPath == "" {
-		return ListOutput{}, toolutil.ErrRequiredString("list_security_findings", "project_path")
-	}
-	if input.PipelineIID == "" {
-		return ListOutput{}, toolutil.ErrRequiredString("list_security_findings", "pipeline_iid")
-	}
+// variables returns the variables input fills in the document and the flags of
+// the fields it asks for, or why GitLab would refuse the request.
+func (input ListInput) variables() (vars map[string]any, flags []string, err error) {
 	if value, unknown := unknownFilterValue(input.Severity, findingSeverities); unknown {
-		return ListOutput{}, fmt.Errorf("list_security_findings: %w", toolutil.ErrInvalidEnum("severity", value, findingSeverities))
+		return nil, nil, toolutil.ErrInvalidEnum("severity", value, findingSeverities)
 	}
 	if value, unknown := unknownFilterValue(input.ReportType, findingReportTypes); unknown {
-		return ListOutput{}, fmt.Errorf("list_security_findings: %w", toolutil.ErrInvalidEnum("report_type", value, findingReportTypes))
+		return nil, nil, toolutil.ErrInvalidEnum("report_type", value, findingReportTypes)
 	}
-
+	flags, extra, err := optionalFields.Select(input.Include)
+	if err != nil {
+		return nil, nil, err
+	}
 	pageVars, err := input.Variables(queryListFindings)
 	if err != nil {
-		return ListOutput{}, fmt.Errorf("list_security_findings: %w", err)
+		return nil, nil, err
 	}
-	vars := toolutil.MergeVariables(
+	vars = toolutil.MergeVariables(
 		pageVars,
 		map[string]any{
 			"projectPath": input.ProjectPath,
@@ -628,6 +643,21 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.Sort != "" {
 		vars["sort"] = input.Sort
 	}
+	return vars, flags, listCost.Refuse(vars, extra)
+}
+
+// List retrieves pipeline security report findings via the GitLab GraphQL API.
+func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
+	if input.ProjectPath == "" {
+		return ListOutput{}, toolutil.ErrRequiredString("list_security_findings", "project_path")
+	}
+	if input.PipelineIID == "" {
+		return ListOutput{}, toolutil.ErrRequiredString("list_security_findings", "pipeline_iid")
+	}
+	vars, flags, err := input.variables()
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("list_security_findings: %w", err)
+	}
 
 	var resp struct {
 		Data struct {
@@ -637,7 +667,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     queryListFindings,
+		Query:     toolutil.TrimGraphQLDocument(queryListFindings, vars, flags...),
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
