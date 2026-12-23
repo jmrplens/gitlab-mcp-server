@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -438,11 +437,7 @@ func pageTokenSource(t *testing.T) string {
 // Without Ruby on the path the test is skipped.
 func TestPageTokenOf_RubyForms_NameTheParameterTheHeaderIsSentBackAs(t *testing.T) {
 	t.Parallel()
-	ruby, err := exec.LookPath("ruby")
-	if err != nil {
-		t.Skip("ruby is not installed")
-	}
-	script := pageTokenSource(t) + `
+	got := runRuby(t, pageTokenSource(t)+`
 # TOKEN_HEADER = 'X-Next-Commented-Token'
 TOKEN_HEADER = 'X-Next-Page-Token'
 PAGE_HEADER = 'X-Next-Page'
@@ -456,17 +451,9 @@ PAGE_HEADER = 'X-Next-Page'
   "header name, value",
 ].each { |line| puts page_token_of(__FILE__, line).inspect }
 puts page_token_of(nil, "header TOKEN_HEADER, token").inspect
-`
-	path := filepath.Join(t.TempDir(), "page_token.rb")
-	if err = os.WriteFile(path, []byte(script), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out, err := exec.CommandContext(t.Context(), ruby, "-W0", path).CombinedOutput()
-	if err != nil {
-		t.Fatalf("ruby %s: %v\n%s", path, err, out)
-	}
+`)
 	want := []string{`"page_token"`, `"page_token"`, `"page_token"`, "nil", "nil", "nil", "nil", "nil"}
-	if got := strings.Fields(string(out)); !reflect.DeepEqual(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("page_token_of read the lines as %q, want %q", got, want)
 	}
 }

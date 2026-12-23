@@ -1494,10 +1494,8 @@ func routesMount(cfg *config.Config) (taken bool) {
 	for _, path := range publicPaths(cfg, healthPath) {
 		mux.HandleFunc("GET "+path, notFoundHandler)
 	}
-	for _, path := range append(discoveryCardPaths(cfg), legacyCardPaths(cfg)...) {
-		mux.HandleFunc("OPTIONS "+path, notFoundHandler)
-		mux.HandleFunc("GET "+path, notFoundHandler)
-	}
+	mountCardRoutes(mux, discoveryCardPaths(cfg), notFoundHandler, notFoundHandler)
+	mountCardRoutes(mux, legacyCardPaths(cfg), notFoundHandler, notFoundHandler)
 	if cfg.AuthMode == config.AuthModeOAuth {
 		mux.HandleFunc(oauth.MetadataPathFor(cfg.PublicURL), notFoundHandler)
 	}
@@ -3606,10 +3604,7 @@ func serveHTTPOn(ctx context.Context, cfg *config.Config, httpAddr string, liste
 	// The .well-known path the earlier draft recommended keeps the
 	// enumerating SEP-1649 document, and the SEP-2127 card mounted just above
 	// is a different document; see [mountDiscoveryCard] for why both exist.
-	for _, path := range legacyCardPaths(cfg) {
-		mux.HandleFunc("OPTIONS "+path, cardPreflight)
-		mux.HandleFunc("GET "+path, legacyCardHandler)
-	}
+	mountCardRoutes(mux, legacyCardPaths(cfg), cardPreflight, legacyCardHandler)
 
 	registerHTTPMCPHandlers(ctx, cfg, httpAddr, pool, binding, mux)
 
@@ -4020,9 +4015,16 @@ func mountDiscoveryCard(ctx context.Context, cfg *config.Config, mux *http.Serve
 		}
 		writeServerCard(w, r, tag, cardJSON)
 	}
+	mountCardRoutes(mux, paths, preflight, handler)
+}
+
+// mountCardRoutes mounts a card at each of paths, with the preflight a browser
+// asks before it reads one across origins. routesMount tries the patterns
+// through it too, so what is tried is what is mounted.
+func mountCardRoutes(mux *http.ServeMux, paths []string, preflight, card http.HandlerFunc) {
 	for _, path := range paths {
 		mux.HandleFunc("OPTIONS "+path, preflight)
-		mux.HandleFunc("GET "+path, handler)
+		mux.HandleFunc("GET "+path, card)
 	}
 }
 

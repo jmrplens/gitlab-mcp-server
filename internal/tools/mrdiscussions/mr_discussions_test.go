@@ -2373,7 +2373,7 @@ func (c positionTypeCase) check(t *testing.T, g *positionTypeGitLab, err error) 
 	case c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)):
 		t.Errorf("error = %v, want one naming %q", err, c.wantErr)
 	}
-	if read := g.reads > 0; read != c.wantRead {
+	if (g.reads > 0) != c.wantRead {
 		t.Errorf("the merge request and its diff were read %d times, want them read: %v", g.reads, c.wantRead)
 	}
 	if c.wantSent == nil {

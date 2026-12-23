@@ -8144,7 +8144,7 @@ func TestActionSpecs_Dependencies_RequireTheBlockingIDWhereGitLabDoes(t *testing
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {
 			required, _ := byTool[tt.tool].Route.InputSchema["required"].([]string)
-			if got := slices.Contains(required, "blocking_merge_request_id"); got != tt.required {
+			if slices.Contains(required, "blocking_merge_request_id") != tt.required {
 				t.Errorf("required = %v, want blocking_merge_request_id required: %v", required, tt.required)
 			}
 			if slices.Contains(required, "blocking_merge_request_iid") {

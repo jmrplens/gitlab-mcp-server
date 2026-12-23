@@ -43,10 +43,14 @@ const (
 // host is spelled as the proxy that is replaced, so the request still fails
 // rather than leaving the deployment's proxy aside, and no file could be
 // opened at the path, so it is still passed over.
+//
+// The trailing NOSONAR suppresses go:S5332, the cleartext protocol heuristic:
+// RFC 6761 keeps .invalid from ever resolving, so nothing travels to the
+// address, over HTTP or otherwise.
 func replaceQuotedVariables() {
 	for _, name := range proxyVariables {
 		if proxyHoldsMore(os.Getenv(name)) {
-			replaceVariable(name, "http://"+strings.ToLower(strings.ReplaceAll(name, "_", "-"))+"-is-not-one-url.invalid")
+			replaceVariable(name, "http://"+strings.ToLower(strings.ReplaceAll(name, "_", "-"))+"-is-not-one-url.invalid") // NOSONAR
 		}
 	}
 	if pathIsQuotedSecret(os.Getenv(rootFileVariable)) {
@@ -79,7 +83,10 @@ func replaceVariable(name, value string) {
 func proxyHoldsMore(value string) bool {
 	proxy, err := url.Parse(value)
 	if err != nil || proxy.Scheme == "" || proxy.Host == "" {
-		if proxy, err = url.Parse("http://" + value); err != nil {
+		// net/http reads a proxy with no scheme as an http one, so its reading
+		// is only reproduced with that scheme; nothing is asked here. The
+		// trailing NOSONAR suppresses go:S5332, as above.
+		if proxy, err = url.Parse("http://" + value); err != nil { // NOSONAR
 			return false
 		}
 	}

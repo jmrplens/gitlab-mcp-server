@@ -62,7 +62,10 @@ func parseCommandLine(set *flag.FlagSet, args []string) error {
 	})
 	output, usage, handling := set.Output(), set.Usage, set.ErrorHandling()
 	set.SetOutput(io.Discard)
-	set.Usage = func() {}
+	set.Usage = func() {
+		// Prints nothing: Parse calls it for a flag it refuses, and what is
+		// wrong is said below instead, without the argument.
+	}
 	set.Init(set.Name(), flag.ContinueOnError)
 
 	err := set.Parse(args)

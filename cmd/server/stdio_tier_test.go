@@ -209,7 +209,7 @@ func TestRefreshStdioTier_HigherTierResolved_MovesCatalogAndNotifies(t *testing.
 	case <-time.After(2 * time.Second):
 		t.Fatal("the client received no tools/list_changed notification")
 	}
-	if n := notifications.Load(); n == 0 {
+	if notifications.Load() == 0 {
 		t.Error("no tools/list_changed notification reached the client")
 	}
 }
