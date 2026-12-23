@@ -508,9 +508,12 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 
 - `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `custom_headers` (array of objects): Custom HTTP headers sent with every delivery, one key and value each. A hook holds at most 20
 - `custom_webhook_template` (string): Custom payload template (JSON) sent instead of the default webhook body
 - `description` (string): Description for the hook
 - `enable_ssl_verification` (boolean): Enable SSL verification for the hook URL
+- `log_failed_deliveries` (boolean): Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it
+- `log_successful_deliveries` (boolean): Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it
 - `merge_requests_events` (boolean): Trigger on merge request events
 - `name` (string): Descriptive name for the hook
 - `push_events` (boolean): Trigger on push events
@@ -520,6 +523,7 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 - `tag_push_events` (boolean): Trigger on tag push events
 - `token` (string): Secret token for payload validation
 - `url` (string) (required): Hook URL to receive events
+- `url_variables` (array of objects): Values for the {key} placeholders of url, one key and value each, so a secret in the address is stored apart from it. Every placeholder needs one. A hook holds at most 20
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -1432,8 +1436,8 @@ Set a custom header on a system hook. Replacing an existing header requires conf
 
 - `confirm` (boolean): Confirms replacing a custom header the system hook already has, whose current value cannot be read back. Pass true only after the user approves that. Only required when the hook has the header, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `id` (integer) (required): System hook ID
-- `key` (string) (required): Name of the HTTP header, such as Authorization or X-Api-Key
-- `value` (string) (required): Value of the header, which GitLab stores and never returns
+- `key` (string) (required): Name of the HTTP header, such as Authorization or X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters
+- `value` (string) (required): Value of the header, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -2636,10 +2640,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_confirm_vulnerability
 
-Confirm a vulnerability as a real finding. Returns: the updated vulnerability with its new confirmed state and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
+Confirm a vulnerability as a real finding, with an optional comment on the state change. Returns: the updated vulnerability with its new confirmed state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): Why the vulnerability is confirmed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already confirmed does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -2767,6 +2772,7 @@ Create a new discussion thread on a group epic with an initial note. Returns: th
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
+- `internal` (boolean): Open the thread internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. Every reply takes the thread's flag. GitLab opens an ordinary thread, with no error, for a caller without such a role, so check internal on the note in the answer. The flag cannot be changed later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -4159,7 +4165,7 @@ Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerabil
 
 **Parameters:**
 
-- `comment` (string): Reason for dismissal
+- `comment` (string): Reason for dismissal, at most 50,000 characters
 - `dismissal_reason` (string): Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
@@ -4562,16 +4568,19 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_edit_system_hook
 
-Edit an instance system hook, including event triggers, SSL verification, and URL settings. Pointing it at another URL or replacing a token requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.
+Edit an instance system hook, including event triggers, SSL verification, URL settings, custom headers and delivery logging. Pointing it at another URL or replacing a token, a URL variable or a custom header requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.
 
 **Parameters:**
 
 - `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
-- `confirm` (boolean): Confirms an edit that points the system hook at another URL or replaces its token or signing token, which cannot be read back. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `confirm` (boolean): Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `custom_headers` (array of objects): Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused
 - `custom_webhook_template` (string): Updated custom payload template (JSON) sent instead of the default webhook body. Pass an empty string to remove it. Omit the field to leave it untouched
 - `description` (string): Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched
 - `enable_ssl_verification` (boolean): Enable SSL verification for the hook URL
 - `id` (integer) (required): System hook ID to edit
+- `log_failed_deliveries` (boolean): Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else
+- `log_successful_deliveries` (boolean): Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else
 - `merge_requests_events` (boolean): Trigger on merge request events
 - `name` (string): Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched
 - `push_events` (boolean): Trigger on push events
@@ -4579,8 +4588,9 @@ Edit an instance system hook, including event triggers, SSL verification, and UR
 - `repository_update_events` (boolean): Trigger on repository update events
 - `signing_token` (string): Updated write-only signing token for webhook signature validation
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Updated secret token for payload validation
-- `url` (string): Updated hook URL
+- `token` (string): Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)
+- `url` (string): Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header
+- `url_variables` (array of objects): Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then in a second edit the new url with a url_variables entry for each of its placeholders and the hook's token if it has one, then its custom_headers in a third: a new address clears the token and the headers, and the variables too when they go with it in one edit
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -4970,6 +4980,7 @@ Add a comment (note) to an epic. Returns: the created note with id, author, body
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
+- `internal` (boolean): Mark the note internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. GitLab posts an ordinary note, with no error, for a caller without such a role, so check internal in the answer. A note's internal flag cannot be changed later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -7289,8 +7300,8 @@ Set a URL variable on a GitLab group webhook. Replacing a variable the webhook a
 - `confirm` (boolean): Confirms replacing a URL variable the webhook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the webhook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `hook_id` (integer) (required): Webhook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
-- `value` (string) (required): URL variable value (write-only). Must be non-empty
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
+- `value` (string) (required): URL variable value (write-only), 1 to 2048 characters
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -14108,6 +14119,8 @@ Update the authenticated user's global notification settings. Returns: the updat
 
 **Parameters:**
 
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -14121,12 +14134,16 @@ Update the authenticated user's global notification settings. Returns: the updat
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `notification_email` (string): Email address for notifications. Pass an empty string to remove it, so notifications go to the primary email, which GitLab then reports here. Omit the field to leave it untouched
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -14147,6 +14164,7 @@ Update the authenticated user's notification settings for a group. Returns: the 
 
 **Parameters:**
 
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -14161,11 +14179,15 @@ Update the authenticated user's notification settings for a group. Returns: the 
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -14186,6 +14208,8 @@ Update the authenticated user's notification settings for a project. Returns: th
 
 **Parameters:**
 
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -14198,12 +14222,16 @@ Update the authenticated user's notification settings for a project. Returns: th
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -16873,9 +16901,9 @@ Set a URL variable on a project webhook. Replacing a variable the webhook alread
 
 - `confirm` (boolean): Confirms replacing a URL variable the webhook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the webhook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `hook_id` (integer) (required): Webhook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `value` (string) (required): URL variable value. Must be non-empty
+- `value` (string) (required): URL variable value, 1 to 2048 characters
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -18934,10 +18962,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_resolve_vulnerability
 
-Resolve a vulnerability after it is fixed. Returns: the updated vulnerability with its new resolved state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.
+Resolve a vulnerability after it is fixed, with an optional comment on the state change. Returns: the updated vulnerability with its new resolved state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): How the vulnerability was fixed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already resolved does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -19044,10 +19073,11 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_revert_vulnerability
 
-Revert a vulnerability back to the detected state. Returns: the updated vulnerability with its restored detected state. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
+Revert a vulnerability back to the detected state, with an optional comment on the state change. Returns: the updated vulnerability with its restored detected state and state comment. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): Why the vulnerability goes back to detected, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already detected does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -19707,11 +19737,13 @@ Search issues across global, group, or project scope. Returns: matching issues w
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19722,11 +19754,13 @@ Search merge requests across global, group, or project scope. Returns: matching 
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19766,10 +19800,12 @@ Search projects globally or within a group by name, path, or description. Return
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path. Omit for a global search
+- `order_by` (string): Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string) (required): Search query string
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19807,11 +19843,13 @@ Search users across global, group, or project scope. Returns: matching users wit
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -19977,8 +20015,8 @@ Create or update one URL variable for an instance system hook. Replacing a varia
 
 - `confirm` (boolean): Confirms replacing a URL variable the system hook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the hook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `id` (integer) (required): System hook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
-- `value` (string) (required): URL variable value. Must be non-empty
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
+- `value` (string) (required): URL variable value, 1 to 2048 characters. A new value for a variable the hook's URL uses is refused here: change it with admin.system_hook_edit as its url_variables field says
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 

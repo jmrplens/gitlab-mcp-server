@@ -536,7 +536,10 @@ func TestSetURLVariable_IllegalKey422_HintsKeyFormat(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for 422 Illegal key or value")
 	}
-	for _, want := range []string{"a key starts with a letter", "a variable its URL uses", "a second admin.system_hook_edit"} {
+	for _, want := range []string{
+		"a key starts with a letter", "a variable its URL uses", "a second admin.system_hook_edit",
+		"its token if the hook has one", "a third with its custom_headers",
+	} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("error = %q, want it to say %q", err, want)

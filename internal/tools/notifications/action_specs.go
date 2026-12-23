@@ -134,10 +134,12 @@ func levelDescription(levels []string) string {
 // nothing compares: the meta surface's "Action guidance" block is stripped
 // before cmd/audit_meta_descriptions reads a description, so a level spelled
 // here that the action's enum refuses would reach a model unchallenged.
-// Derived, the sentence cannot say more than the enum allows.
-func updateUsage(head string, levels []string, flags string) string {
-	return head + " level (" + strings.Join(levels, ", ") + "), notification_email, and " +
-		flags + " when level is custom. Only the fields you pass are changed."
+// Derived, the sentence cannot say more than the enum allows. fields names
+// the rest of what the scope takes, since only the account-wide settings take
+// a notification email.
+func updateUsage(head string, levels []string, fields string) string {
+	return head + " level (" + strings.Join(levels, ", ") + ")" + fields +
+		" when level is custom. Only the fields you pass are changed."
 }
 
 // notificationActionMetaEntry is the discovery metadata for one
@@ -163,7 +165,7 @@ var notificationActionMeta = map[string]notificationActionMetaEntry{
 	actionGlobalUpdate: {
 		usage: updateUsage(
 			"Update the authenticated user's account-wide (global) notification settings. Set",
-			globalLevels, "individual event flags",
+			globalLevels, ", notification_email, and individual event flags",
 		),
 		aliases:     []string{"update global notification settings", "set my notification level", "change default notification email"},
 		related:     []string{canonicalID(actionGlobalGet), canonicalID(actionProjectUpdate), canonicalID(actionGroupUpdate)},
@@ -178,7 +180,7 @@ var notificationActionMeta = map[string]notificationActionMetaEntry{
 	actionProjectUpdate: {
 		usage: updateUsage(
 			"Update the authenticated user's notification settings for one project. Pass project_id plus",
-			scopedLevels, "event flags",
+			scopedLevels, " and event flags",
 		),
 		aliases:     []string{"update project notification settings", "set notification level for project", "override notifications for project"},
 		related:     []string{canonicalID(actionProjectGet), canonicalID(actionGlobalUpdate), canonicalID(actionGroupUpdate)},
@@ -193,7 +195,7 @@ var notificationActionMeta = map[string]notificationActionMetaEntry{
 	actionGroupUpdate: {
 		usage: updateUsage(
 			"Update the authenticated user's notification settings for one group. Pass group_id plus",
-			scopedLevels, "event flags",
+			scopedLevels, " and event flags",
 		),
 		aliases:     []string{"update group notification settings", "set notification level for group", "override notifications for group"},
 		related:     []string{canonicalID(actionGroupGet), canonicalID(actionGlobalUpdate), canonicalID(actionProjectUpdate)},

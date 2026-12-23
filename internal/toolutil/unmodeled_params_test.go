@@ -91,6 +91,40 @@ func TestSendUnmodeledParams_AWrite_AddsThemToTheJSONBody(t *testing.T) {
 	}
 }
 
+// TestSendUnmodeledParams_EachEntry_WritesInTheListClientGoWrote holds a param
+// client-go's list type lacks to landing in each entry of the list client-go
+// encoded, one value left out among them, and a call that gives no list, whose
+// [EachEntry] is empty, to the body client-go built.
+func TestSendUnmodeledParams_EachEntry_WritesInTheListClientGoWrote(t *testing.T) {
+	entity := func(path string) gl.BulkImportStartMigrationEntity {
+		return gl.BulkImportStartMigrationEntity{SourceFullPath: new(path)}
+	}
+	for _, tt := range []struct {
+		name     string
+		entities []gl.BulkImportStartMigrationEntity
+		names    []string
+		want     string
+	}{
+		{"a list", []gl.BulkImportStartMigrationEntity{entity("a"), entity("b")}, []string{"", "team"}, `{"entities":[{"source_full_path":"a"},{"destination_name":"team","source_full_path":"b"}]}`},
+		{"no list", nil, nil, `{}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client, sent := unmodeledClient(t, http.StatusOK)
+			names := make(EachEntry, len(tt.names))
+			for i, name := range tt.names {
+				names[i] = name
+			}
+			if _, _, err := client.BulkImports.StartMigration(&gl.BulkImportStartMigrationOptions{Entities: tt.entities},
+				SendUnmodeledParams(UnmodeledParams{"entities[destination_name]": names})); err != nil {
+				t.Fatalf("StartMigration() error: %v", err)
+			}
+			if got := only(t, sent).body; got != tt.want {
+				t.Errorf("body = %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestSendUnmodeledParams_NilOptions_ReplacesTheNullBody holds a write whose
 // options are nil, which client-go encodes as the JSON literal null, to a
 // body holding the params alone.
@@ -212,12 +246,15 @@ func TestSendUnmodeledParams_ARetry_SendsThemAgain(t *testing.T) {
 
 // TestSendUnmodeledParams_NothingSet_ReturnsNoOption holds an input whose
 // unmodeled fields the caller left out to no option, so the request goes out
-// exactly as client-go built it. The one empty value that is sent is a list
-// the caller gave as empty, which says there are none.
+// exactly as client-go built it, and so does an [EachEntry] with no value in
+// it, the one a handler builds from a list the caller did not give. The one
+// empty value that is sent is a list the caller gave as empty, which says
+// there are none.
 func TestSendUnmodeledParams_NothingSet_ReturnsNoOption(t *testing.T) {
 	unset := UnmodeledParams{
 		"nil": nil, "pointer": (*bool)(nil), "list": []string(nil), "map": map[string]string(nil),
 		"text": "", "number": int64(0), "flag": false, "struct": struct{ A string }{},
+		"rules[id]": EachEntry{}, "rules[on]": EachEntry{nil, (*bool)(nil), 0, EachEntry{""}},
 	}
 	if SendUnmodeledParams(unset) != nil {
 		t.Error("params left out returned an option, want nil")
@@ -237,9 +274,9 @@ func TestSendUnmodeledParams_NothingSet_ReturnsNoOption(t *testing.T) {
 
 // TestSendUnmodeledParams_JSONBody_PlacesNestedKeys covers where a bracketed
 // key lands in a JSON body: in an object client-go wrote, in one the option
-// creates, in one another param of the same call set, and, through a list
-// client-go wrote, one value per element, an element whose value is null
-// left as it was.
+// creates, in one another param of the same call set, and, through a list the
+// body holds, one value of an [EachEntry] per entry, an entry whose value was
+// left out kept as it was.
 func TestSendUnmodeledParams_JSONBody_PlacesNestedKeys(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -251,8 +288,11 @@ func TestSendUnmodeledParams_JSONBody_PlacesNestedKeys(t *testing.T) {
 		{"an object created on the way", `{}`, UnmodeledParams{"a[b][c]": "x"}, `{"a":{"b":{"c":"x"}}}`},
 		{"an object the same call sets", `{}`, UnmodeledParams{"a": map[string]int{"b": 1}, "a[c]": 2}, `{"a":{"b":1,"c":2}}`},
 		{"a key that is replaced", `{"a":1}`, UnmodeledParams{"a": 2}, `{"a":2}`},
-		{"each element of a list", `{"r":[{"n":"x"},{"n":"y"}]}`, UnmodeledParams{"r[id]": []*int64{new(int64(7)), nil}}, `{"r":[{"id":7,"n":"x"},{"n":"y"}]}`},
-		{"each element of a list, spelled with []", `{"r":[{"n":"x"}]}`, UnmodeledParams{"r[][id]": []int{7}}, `{"r":[{"id":7,"n":"x"}]}`},
+		{"each entry of a list", `{"r":[{"n":"x"},{"n":"y"},{"n":"z"}]}`, UnmodeledParams{"r[id]": EachEntry{new(int64(7)), (*int64)(nil), 0}}, `{"r":[{"id":7,"n":"x"},{"n":"y"},{"n":"z"}]}`},
+		{"each entry of a list, one of them false", `{"r":[{"n":"x"}]}`, UnmodeledParams{"r[on]": EachEntry{new(false)}}, `{"r":[{"n":"x","on":false}]}`},
+		{"each entry of a list inside an object", `{"a":{"r":[{},{}]}}`, UnmodeledParams{"a[r][ids]": EachEntry{[]int{1, 2}, []int{}}}, `{"a":{"r":[{"ids":[1,2]},{"ids":[]}]}}`},
+		{"each entry of a list inside each entry", `{"r":[{"s":[{},{}]},{}]}`, UnmodeledParams{"r[s][id]": EachEntry{EachEntry{1, 2}, EachEntry{}}}, `{"r":[{"s":[{"id":1},{"id":2}]},{}]}`},
+		{"each entry of a list the same call sets", `{}`, UnmodeledParams{"r": []map[string]int{{"n": 1}}, "r[id]": EachEntry{7}}, `{"r":[{"id":7,"n":1}]}`},
 		{"a large number is kept as written", `{"id":12345678901234567890}`, UnmodeledParams{"n": int64(9007199254740993)}, `{"id":12345678901234567890,"n":9007199254740993}`},
 	}
 	for _, tt := range tests {
@@ -288,10 +328,22 @@ func TestSendUnmodeledParams_WhatItCannotPlace_FailsTheRequest(t *testing.T) {
 		{"a key that names nothing", http.MethodPost, `{}`, UnmodeledParams{"[]": secret}, `"[]" names no param`},
 		{"a key inside a text", http.MethodPost, `{"a":"x"}`, UnmodeledParams{"a[b]": secret}, "place a[b]: a holds no object"},
 		{"a key inside a text further in", http.MethodPost, `{"a":{"b":1}}`, UnmodeledParams{"a[b][c]": secret}, "place a[b][c]: b holds no object"},
-		{"one value for a list", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a[b]": secret}, "place a[b]: a holds 1 entries"},
-		{"fewer values than entries", http.MethodPost, `{"a":[{},{}]}`, UnmodeledParams{"a[b]": []string{secret}}, "place a[b]: a holds 2 entries"},
-		{"a list of texts", http.MethodPost, `{"a":["x"]}`, UnmodeledParams{"a[b]": []string{secret}}, "place a[b]: an entry of a is no object"},
-		{"a list entry with a text on the way", http.MethodPost, `{"a":[{"b":1}]}`, UnmodeledParams{"a[b][c]": []string{secret}}, "place a[b][c]: b holds no object"},
+		{"a key with an empty name in it", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a[][b]": EachEntry{secret}}, `"a[][b]" names no param`},
+		{"a key with an empty name in it, in a query", http.MethodGet, ``, UnmodeledParams{"a[]": []string{secret}}, `"a[]" names no param`},
+		{"a key whose bracket is left open", http.MethodPost, `{}`, UnmodeledParams{"a[b": secret}, `"a[b" names no param`},
+		{"one value for a list", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a[b]": secret}, "place a[b]: a is a list, which takes an EachEntry"},
+		{"one value for a list with no entries", http.MethodPost, `{"a":[]}`, UnmodeledParams{"a[b]": secret}, "place a[b]: a is a list, which takes an EachEntry"},
+		{"a list value for a list", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a[b]": []string{secret}}, "place a[b]: a is a list, which takes an EachEntry"},
+		{"fewer values than entries", http.MethodPost, `{"a":[{},{}]}`, UnmodeledParams{"a[b]": EachEntry{secret}}, "place a[b]: a holds 2 entries, and the EachEntry has 1"},
+		{"values for a list with no entries", http.MethodPost, `{"a":[]}`, UnmodeledParams{"a[b]": EachEntry{secret}}, "place a[b]: a holds 0 entries, and the EachEntry has 1"},
+		{"values for a list the body leaves out", http.MethodPost, `{}`, UnmodeledParams{"a[b]": EachEntry{secret}}, "place a[b]: the body holds no list called a"},
+		{"values for the entries of an object", http.MethodPost, `{"a":{}}`, UnmodeledParams{"a[b]": EachEntry{secret}}, "place a[b]: b is inside no list"},
+		{"values for the entries of a whole param", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a": EachEntry{secret}}, "place a: a is inside no list"},
+		{"a list of texts", http.MethodPost, `{"a":["x"]}`, UnmodeledParams{"a[b]": EachEntry{secret}}, "place a[b]: an entry of a is no object"},
+		{"a list entry with a text on the way", http.MethodPost, `{"a":[{"b":1}]}`, UnmodeledParams{"a[b][c]": EachEntry{secret}}, "place a[b][c]: b holds no object"},
+		{"an entry JSON cannot write", http.MethodPost, `{"a":[{}]}`, UnmodeledParams{"a[b]": EachEntry{make(chan int)}}, "encode a[b]"},
+		{"values for each entry in a query", http.MethodGet, ``, UnmodeledParams{"a[b]": EachEntry{secret}}, "a[b] is written into the entries of a list, which only a JSON body can carry"},
+		{"values for each entry in a form", http.MethodPost, form("b", "\r\n--b--\r\n"), UnmodeledParams{"a[b]": EachEntry{secret}}, "a[b] is written into the entries of a list, which only a JSON body can carry"},
 		{"a list of objects in a query", http.MethodGet, ``, UnmodeledParams{"a": []map[string]string{{"b": secret}}}, "a holds entries that are no single value"},
 		{"a list of objects in a form", http.MethodPost, form("b", "\r\n--b--\r\n"), UnmodeledParams{"a": []map[string]string{{"b": secret}}}, "a holds entries that are no single value"},
 		{"a list of lists in an object of a query", http.MethodGet, ``, UnmodeledParams{"a": map[string]any{"b": [][]string{{secret}}}}, "a[b] holds entries that are no single value"},

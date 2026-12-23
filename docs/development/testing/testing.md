@@ -20,12 +20,12 @@
 
 | Metric                                                |  Value |
 | ----------------------------------------------------- | -----: |
-| Total test functions                                  | 26,734 |
-| Unit test functions                                   | 24,549 |
-| E2E test functions                                    |  2,185 |
-| cmd test functions                                    |  6,591 |
-| Test files (internal/)                                |    989 |
-| Test files (cmd/)                                     |    558 |
+| Total test functions                                  | 26,793 |
+| Unit test functions                                   | 24,605 |
+| E2E test functions                                    |  2,188 |
+| cmd test functions                                    |  6,606 |
+| Test files (internal/)                                |    992 |
+| Test files (cmd/)                                     |    562 |
 | Test files (test/e2e/)                                |    546 |
 | Tool sub-packages tested                              |    205 |
 | Core packages tested                                  |     36 |
@@ -37,9 +37,9 @@
 
 | Pattern                                |  Count |     % |
 | -------------------------------------- | -----: | ----: |
-| `TestFunc_Scenario` (2-part)           | 14,516 | 54.3% |
+| `TestFunc_Scenario` (2-part)           | 14,524 | 54.2% |
 | `TestFunc` (no underscore)             |    961 |  3.6% |
-| `TestFunc_Scenario_Expected` (3+ part) | 11,257 | 42.1% |
+| `TestFunc_Scenario_Expected` (3+ part) | 11,308 | 42.2% |
 
 ## Test Distribution
 
@@ -47,12 +47,12 @@
 
 | Layer                   | Test Functions | Test Files | Description                                                                                     |
 | ----------------------- | -------------: | ---------: | ----------------------------------------------------------------------------------------------- |
-| Core packages           |          4,559 |        291 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
+| Core packages           |          4,570 |        292 | shared runtime packages such as config, GitLab client, OAuth, resources, prompts, and utilities |
 | Tools orchestration     |            476 |         17 | registration, meta-tool dispatch, safe mode, validation, markdown, and routing tests            |
-| Tool sub-packages (205) |         12,923 |        681 | domain-specific GitLab tool handlers                                                            |
-| E2E integration         |          2,185 |        546 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
-| cmd packages            |          6,591 |        558 | server entry point and developer command utilities                                              |
-| **Total**               |     **26,734** |  **2,093** |                                                                                                 |
+| Tool sub-packages (205) |         12,953 |        683 | domain-specific GitLab tool handlers                                                            |
+| E2E integration         |          2,188 |        546 | build-tagged; only test/e2e/gitlab and test/e2e/orbit need a real instance                      |
+| cmd packages            |          6,606 |        562 | server entry point and developer command utilities                                              |
+| **Total**               |     **26,793** |  **2,100** |                                                                                                 |
 
 ### Core Packages
 
@@ -93,8 +93,8 @@
 | testutil/netfixture      |        12 |   100.0% | Package netfixture gives a test an HTTP address that stops answering without giving its port away.                                                                                                                                                                                                                                  |
 | testutil/serialtypecheck |         6 |   100.0% | Package serialtypecheck makes golang.org/x/tools/go/packages type-check one package at a time in a race build, and does nothing in any other build.                                                                                                                                                                                 |
 | testutil/shardio         |        32 |   100.0% | Package shardio is the shard mechanism the records written by a test process and read back by a command are built on: one shard file per process, one JSON line per record, a directory tree read in one pass, and a line nobody can read reported rather than dropped.                                                             |
-| toolutil                 |     1,566 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
-| **Subtotal**             | **4,559** |          |                                                                                                                                                                                                                                                                                                                                     |
+| toolutil                 |     1,577 |   100.0% | Package toolutil provides shared utilities for MCP tool handler sub-packages.                                                                                                                                                                                                                                                       |
+| **Subtotal**             | **4,570** |          |                                                                                                                                                                                                                                                                                                                                     |
 
 ### Tool Sub-Packages (Top Domains by Test Count)
 
@@ -107,14 +107,14 @@
 | issues            |   334 |    99.3% |    27 |
 | dynamic           |   329 |    99.9% |     2 |
 | jobs              |   221 |    99.7% |    18 |
-| search            |   200 |   100.0% |    13 |
+| search            |   203 |   100.0% |    13 |
 | pipelines         |   194 |   100.0% |    14 |
 | packages          |   190 |    99.5% |    12 |
 | orbit             |   185 |    97.7% |     3 |
 | commits           |   169 |    99.7% |    15 |
 | workitems         |   160 |   100.0% |     7 |
 | runners           |   152 |    99.8% |    22 |
-| vulnerabilities   |   144 |    98.1% |    28 |
+| vulnerabilities   |   147 |    98.1% |    28 |
 | resourceevents    |   141 |    99.0% |    20 |
 | awardemoji        |   139 |    99.2% |    32 |
 | snippets          |   128 |    99.3% |    18 |
@@ -187,11 +187,11 @@
 | elicitationtools         |         75 |          2 |   100.0% |         4 |
 | enterpriseusers          |         49 |          3 |    99.5% |         5 |
 | environments             |         93 |          3 |    99.7% |         8 |
-| epicdiscussions          |         42 |          3 |    99.6% |         7 |
+| epicdiscussions          |         48 |          3 |    99.6% |         7 |
 | epicissues               |         27 |          2 |   100.0% |         4 |
-| epicnotes                |         28 |          2 |   100.0% |         5 |
+| epicnotes                |         33 |          2 |   100.0% |         5 |
 | epics                    |        107 |          6 |    99.2% |        11 |
-| epicworkitems            |         14 |          1 |   100.0% |         0 |
+| epicworkitems            |         17 |          2 |   100.0% |         0 |
 | errortracking            |         25 |          2 |   100.0% |         6 |
 | events                   |         74 |          2 |   100.0% |         2 |
 | experiments              |          5 |          1 |    93.8% |         5 |
@@ -264,7 +264,7 @@
 | mrdraftnotes             |        100 |          3 |   100.0% |         7 |
 | mrnotes                  |         54 |          4 |   100.0% |         5 |
 | namespaces               |         52 |          2 |   100.0% |         4 |
-| notifications            |         42 |          2 |   100.0% |         6 |
+| notifications            |         46 |          2 |   100.0% |         6 |
 | orbit                    |        185 |         13 |    97.7% |         3 |
 | organizations            |         20 |          4 |    90.6% |        10 |
 | packageformats           |         24 |          7 |    89.2% |        40 |
@@ -298,7 +298,7 @@
 | runnercontrollerscopes   |         40 |          2 |   100.0% |         5 |
 | runnercontrollertokens   |         47 |          2 |   100.0% |         5 |
 | runners                  |        152 |          3 |    99.8% |        22 |
-| search                   |        200 |          7 |   100.0% |        13 |
+| search                   |        203 |          7 |   100.0% |        13 |
 | searchadmin              |         11 |          2 |   100.0% |         7 |
 | secretsmanager           |          8 |          2 |    95.7% |         2 |
 | securefiles              |         38 |          2 |    98.1% |         5 |
@@ -314,7 +314,7 @@
 | snippets                 |        128 |          4 |    99.3% |        18 |
 | snippetstoragemoves      |         48 |          2 |   100.0% |         6 |
 | surfaces                 |         21 |          1 |   100.0% |         0 |
-| systemhooks              |         62 |          4 |    99.2% |        10 |
+| systemhooks              |         68 |          5 |    99.2% |        10 |
 | tags                     |         84 |          2 |   100.0% |         9 |
 | terraformstates          |         69 |          4 |    98.3% |        13 |
 | todos                    |         52 |          4 |   100.0% |         3 |
@@ -327,7 +327,7 @@
 | usergpgkeys              |         63 |          3 |    98.8% |        10 |
 | users                    |        358 |         15 |    99.6% |        63 |
 | virtualregistry          |         38 |          9 |   100.0% |        61 |
-| vulnerabilities          |        144 |         10 |    98.1% |        28 |
+| vulnerabilities          |        147 |         10 |    98.1% |        28 |
 | waitpoll                 |         45 |          3 |   100.0% |         0 |
 | wikis                    |         92 |          3 |    98.4% |        11 |
 | workitemchildren         |         15 |          3 |   100.0% |         4 |
@@ -338,7 +338,7 @@
 | workitems                |        160 |          7 |   100.0% |         7 |
 | workitemsavedviews       |         63 |          4 |   100.0% |         7 |
 | zoekt                    |         11 |          2 |   100.0% |         6 |
-| **Total**                | **12,923** |    **681** |          | **1,636** |
+| **Total**                | **12,953** |    **683** |          | **1,636** |
 
 </details>
 

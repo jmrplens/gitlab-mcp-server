@@ -670,7 +670,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_compliance_policy_store_rule_list: List the rule kinds a policy store security policy can be built from.
 - gitlab_compliance_policy_store_tool_call_snapshot: Read the AI agent tool call policies enforced on a project as patterns (Ultimate, experiment).
 - gitlab_compliance_policy_store_trigger_list: List the triggers a policy store security policy can respond to.
-- gitlab_confirm_vulnerability: Confirm a vulnerability as a real finding.
+- gitlab_confirm_vulnerability: Confirm a vulnerability as a real finding, with an optional comment on the state change.
 - gitlab_convert_work_item: Change the type of a work item by namespace path and IID.
 - gitlab_create_application: Create an instance OAuth application.
 - gitlab_create_broadcast_message: Create a broadcast message.
@@ -813,7 +813,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_edit_project_badge: Edit a project badge's name, link_url, or image_url.
 - gitlab_edit_project_mirror: Update a push mirror's attributes (enabled, branch filtering, divergent refs, auth method).
 - gitlab_edit_resource_group: Update the process mode of one CI resource group by key.
-- gitlab_edit_system_hook: Edit an instance system hook, including event triggers, SSL verification, and URL settings.
+- gitlab_edit_system_hook: Edit an instance system hook, including event triggers, SSL verification, URL settings, custom headers and delivery logging.
 - gitlab_enable_disable_error_tracking: Enable or disable error tracking.
 - gitlab_enterprise_user_update: Update an enterprise user's name, email, project limit or group creation permission.
 - gitlab_environment_create: Create a new environment in a GitLab project.
@@ -1829,7 +1829,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_repository_raw_blob: Get the raw content of a git blob by SHA.
 - gitlab_repository_snapshot_download: Download a snapshot of a project's Git repository or wiki repository (administrator).
 - gitlab_repository_tree: List repository tree items.
-- gitlab_resolve_vulnerability: Resolve a vulnerability after it is fixed.
+- gitlab_resolve_vulnerability: Resolve a vulnerability after it is fixed, with an optional comment on the state change.
 - gitlab_resource_group_current_job: Get the CI job that currently holds one resource group's lock by key (GitLab 18.6 or later).
 - gitlab_retrieve_all_group_storage_moves: List all group repository storage moves across the instance.
 - gitlab_retrieve_all_project_storage_moves: List all project repository storage moves on the instance.
@@ -1838,7 +1838,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_retrieve_project_storage_moves: List repository storage moves for a single project.
 - gitlab_retrieve_snippet_storage_moves: List repository storage moves for one snippet with pagination.
 - gitlab_retry_failed_external_status_check_for_project_mr: Retry a failed external status check for a merge request. Returns: a success confirmation.
-- gitlab_revert_vulnerability: Revert a vulnerability back to the detected state.
+- gitlab_revert_vulnerability: Revert a vulnerability back to the detected state, with an optional comment on the state change.
 - gitlab_revoke_cluster_agent_token: Revoke a cluster agent token.
 - gitlab_revoke_group_personal_access_token: Revoke an enterprise personal access token under a GitLab.com group's credentials inventory (Ultimate).
 - gitlab_revoke_impersonation_token: Revoke an impersonation token for a user by token id.

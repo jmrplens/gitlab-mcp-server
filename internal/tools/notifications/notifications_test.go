@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -634,13 +635,13 @@ func TestActionSpecs_CallRoutes(t *testing.T) {
 // under: the JSON key GitLab reads and writes, the [EventOutput] field it is
 // decoded into, and the card row it is rendered as.
 //
-// Three places copy the eighteen events field by field: the converter, the
-// request-option builder and the card. A line that names the wrong one of the
-// eighteen is a pure assignment, so neither the mutation nor the condition gate
-// can see it, and only a fixture that moves one event at a time can. That is
-// why all three tests below share this table. send sets the event on an
-// account-wide update, the one input that carries all eighteen, since a
-// project's takes no new_epic.
+// Three places copy the events field by field: the converter, the request
+// (its options and the params client-go does not model) and the card. A line
+// that names the wrong one is a pure assignment, so neither the mutation nor
+// the condition gate can see it, and only a fixture that moves one event at a
+// time can. That is why all three tests below share this table. send sets the
+// event on an account-wide update, the one input that carries them all, since
+// a project's takes no new_epic and a group's no approver.
 type eventFieldCase struct {
 	key   string
 	label string
@@ -668,6 +669,93 @@ var eventFieldCases = []eventFieldCase{
 	{"reopen_issue", "Reopen Issue", func(e *EventOutput) { e.ReopenIssue = true }, func(f *UpdateGlobalInput, v *bool) { f.ReopenIssue = v }},
 	{"reopen_merge_request", "Reopen MR", func(e *EventOutput) { e.ReopenMergeRequest = true }, func(f *UpdateGlobalInput, v *bool) { f.ReopenMergeRequest = v }},
 	{"success_pipeline", "Success Pipeline", func(e *EventOutput) { e.SuccessPipeline = true }, func(f *UpdateGlobalInput, v *bool) { f.SuccessPipeline = v }},
+	{"approver", "Approver", func(e *EventOutput) { e.Approver = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.Approver = v }},
+	{"change_reviewer_merge_request", "Change MR Reviewer", func(e *EventOutput) { e.ChangeReviewerMergeRequest = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.ChangeReviewerMergeRequest = v }},
+	{"new_release", "New Release", func(e *EventOutput) { e.NewRelease = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.NewRelease = v }},
+	{"service_account_failed_pipeline", "Service Account Failed Pipeline", func(e *EventOutput) { e.ServiceAccountFailedPipeline = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.ServiceAccountFailedPipeline = v }},
+	{"service_account_fixed_pipeline", "Service Account Fixed Pipeline", func(e *EventOutput) { e.ServiceAccountFixedPipeline = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.ServiceAccountFixedPipeline = v }},
+	{"service_account_success_pipeline", "Service Account Success Pipeline", func(e *EventOutput) { e.ServiceAccountSuccessPipeline = new(true) }, func(f *UpdateGlobalInput, v *bool) { f.ServiceAccountSuccessPipeline = v }},
+}
+
+// scopedOnlyElsewhere names the events a scope's settings do not take: GitLab
+// declares new_epic for no project and approver for no group.
+var scopedOnlyElsewhere = map[string]string{"project": "new_epic", "group": "approver"}
+
+// settingsCalls are the six handlers, each reading or changing the settings of
+// its scope, so what every one of them publishes is asked from one table.
+var settingsCalls = map[string]func(context.Context, *gitlabclient.Client) (Output, error){
+	"global get": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return GetGlobalSettings(ctx, client, GetGlobalInput{})
+	},
+	"project get": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return GetSettingsForProject(ctx, client, GetProjectInput{ProjectID: "proj"})
+	},
+	"group get": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return GetSettingsForGroup(ctx, client, GetGroupInput{GroupID: "grp"})
+	},
+	"global update": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return UpdateGlobalSettings(ctx, client, UpdateGlobalInput{Level: "custom"})
+	},
+	"project update": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return UpdateSettingsForProject(ctx, client, UpdateProjectInput{ProjectID: "proj", Level: "custom"})
+	},
+	"group update": func(ctx context.Context, client *gitlabclient.Client) (Output, error) {
+		return UpdateSettingsForGroup(ctx, client, UpdateGroupInput{GroupID: "grp", Level: "custom"})
+	},
+}
+
+// TestSettings_EventsClientGoDoesNotModel_ArePublishedAsSent verifies that all
+// six handlers publish the events client-go's NotificationEvents leaves out: one
+// GitLab sends as false is published as false, and one it sends as null, which
+// is an event nobody set, or does not send at all, is left out rather than
+// published as off.
+func TestSettings_EventsClientGoDoesNotModel_ArePublishedAsSent(t *testing.T) {
+	for name, call := range settingsCalls {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"level":"custom","events":{"new_release":false,"change_reviewer_merge_request":true,"approver":null}}`)
+			}))
+
+			out, err := call(t.Context(), client)
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			want := &EventOutput{NewRelease: new(false), ChangeReviewerMergeRequest: new(true)}
+			if !reflect.DeepEqual(out.Events, want) {
+				t.Errorf("events = %+v, want %+v", out.Events, want)
+			}
+		})
+	}
+}
+
+// TestSettings_UnreadableEvent_IsReported verifies that an event client-go does
+// not decode and this package cannot read either fails the call, naming the
+// action, on all six handlers.
+func TestSettings_UnreadableEvent_IsReported(t *testing.T) {
+	for name, call := range settingsCalls {
+		t.Run(name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, `{"level":"custom","events":{"new_release":"often"}}`)
+			}))
+
+			scope, verb, _ := strings.Cut(name, " ")
+			_, err := call(t.Context(), client)
+			if want := "notification_" + scope + "_" + verb; err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want one naming %s", err, want)
+			}
+		})
+	}
+}
+
+// TestUpdate_ApproverEvent_IsRefusedForAGroup verifies that a group update
+// refuses approver by name: GitLab declares it for the account-wide and a
+// project's settings (EE::NotificationSetting::EMAIL_EVENTS_MAPPING) and would
+// drop it from a group's without a word.
+func TestUpdate_ApproverEvent_IsRefusedForAGroup(t *testing.T) {
+	_, err := toolutil.UnmarshalParams[UpdateGroupInput](map[string]any{"group_id": "1", "approver": true})
+	if err == nil || !strings.Contains(err.Error(), "approver") {
+		t.Errorf("decoding a group update with approver error = %v, want it refused by name", err)
+	}
 }
 
 // TestGetGlobalSettings_OneEventAtATime_LandsInItsOwnOutputField verifies that
@@ -694,7 +782,7 @@ func TestGetGlobalSettings_OneEventAtATime_LandsInItsOwnOutputField(t *testing.T
 			}
 			var want EventOutput
 			tc.set(&want)
-			if *out.Events != want {
+			if !reflect.DeepEqual(*out.Events, want) {
 				t.Errorf("events = %+v, want %+v", *out.Events, want)
 			}
 		})
@@ -736,11 +824,12 @@ func TestUpdateGlobalSettings_OneEventAtATime_SendsOnlyThatKey(t *testing.T) {
 // does for PUT /notification_settings. PUT /projects/:id/notification_settings
 // and PUT /groups/:id/notification_settings declare the same events
 // (NotificationSetting.email_events, lib/api/notification_settings.rb), save
-// new_epic, which a project's does not take.
+// new_epic, which a project's does not take, and approver, which a group's
+// does not.
 func TestUpdateScopedSettings_OneEventAtATime_SendsOnlyThatKey(t *testing.T) {
 	scopes := map[string]func(context.Context, *gitlabclient.Client, UpdateGlobalInput) error{
 		"project": func(ctx context.Context, client *gitlabclient.Client, set UpdateGlobalInput) error {
-			_, err := UpdateSettingsForProject(ctx, client, UpdateProjectInput{ProjectID: "proj", eventFields: set.eventFields})
+			_, err := UpdateSettingsForProject(ctx, client, UpdateProjectInput{ProjectID: "proj", eventFields: set.eventFields, approverEvent: set.approverEvent})
 			return err
 		},
 		"group": func(ctx context.Context, client *gitlabclient.Client, set UpdateGlobalInput) error {
@@ -750,7 +839,7 @@ func TestUpdateScopedSettings_OneEventAtATime_SendsOnlyThatKey(t *testing.T) {
 	}
 	for scope, update := range scopes {
 		for _, tc := range eventFieldCases {
-			if scope == "project" && tc.key == "new_epic" {
+			if tc.key == scopedOnlyElsewhere[scope] {
 				continue
 			}
 			t.Run(scope+"/"+tc.key, func(t *testing.T) {

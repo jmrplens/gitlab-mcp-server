@@ -5663,6 +5663,32 @@
           "description": "Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.",
           "type": "boolean"
         },
+        "custom_headers": {
+          "description": "Custom HTTP headers sent with every delivery, one key and value each. A hook holds at most 20",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "Header name, such as X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters",
+                "type": "string"
+              },
+              "value": {
+                "description": "Header value, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline",
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "custom_webhook_template": {
           "description": "Custom payload template (JSON) sent instead of the default webhook body",
           "type": "string"
@@ -5673,6 +5699,20 @@
         },
         "enable_ssl_verification": {
           "description": "Enable SSL verification for the hook URL",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it",
           "type": [
             "null",
             "boolean"
@@ -5729,6 +5769,32 @@
           "format": "uri",
           "type": "string",
           "writeOnly": true
+        },
+        "url_variables": {
+          "description": "Values for the {key} placeholders of url, one key and value each, so a secret in the address is stored apart from it. Every placeholder needs one. A hook holds at most 20",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "Variable name, as the placeholder in the URL spells it. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen",
+                "type": "string"
+              },
+              "value": {
+                "description": "Variable value, which GitLab stores and never returns. At most 2048 characters",
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -13251,11 +13317,11 @@
           "type": "integer"
         },
         "key": {
-          "description": "Name of the HTTP header, such as Authorization or X-Api-Key",
+          "description": "Name of the HTTP header, such as Authorization or X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters",
           "type": "string"
         },
         "value": {
-          "description": "Value of the header, which GitLab stores and never returns",
+          "description": "Value of the header, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline",
           "type": "string",
           "writeOnly": true
         }
@@ -28788,10 +28854,15 @@
   },
   {
     "name": "gitlab_confirm_vulnerability",
-    "description": "Confirm a vulnerability as a real finding. Returns: the updated vulnerability with its new confirmed state and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+    "description": "Confirm a vulnerability as a real finding, with an optional comment on the state change. Returns: the updated vulnerability with its new confirmed state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "comment": {
+          "description": "Why the vulnerability is confirmed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already confirmed does not change, and its comment is dropped",
+          "maxLength": 50000,
+          "type": "string"
+        },
         "id": {
           "description": "Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)",
           "type": "string"
@@ -30770,6 +30841,13 @@
         "full_path": {
           "description": "Full path of the group (e.g. my-group)",
           "type": "string"
+        },
+        "internal": {
+          "description": "Open the thread internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. Every reply takes the thread's flag. GitLab opens an ordinary thread, with no error, for a caller without such a role, so check internal on the note in the answer. The flag cannot be changed later",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -45006,7 +45084,8 @@
       "additionalProperties": false,
       "properties": {
         "comment": {
-          "description": "Reason for dismissal",
+          "description": "Reason for dismissal, at most 50,000 characters",
+          "maxLength": 50000,
           "type": "string"
         },
         "dismissal_reason": {
@@ -48694,7 +48773,7 @@
   },
   {
     "name": "gitlab_edit_system_hook",
-    "description": "Edit an instance system hook, including event triggers, SSL verification, and URL settings. Pointing it at another URL or replacing a token requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.",
+    "description": "Edit an instance system hook, including event triggers, SSL verification, URL settings, custom headers and delivery logging. Pointing it at another URL or replacing a token, a URL variable or a custom header requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -48703,8 +48782,34 @@
           "type": "string"
         },
         "confirm": {
-          "description": "Confirms an edit that points the system hook at another URL or replaces its token or signing token, which cannot be read back. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
+          "description": "Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
+        },
+        "custom_headers": {
+          "description": "Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "Header name, such as X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters",
+                "type": "string"
+              },
+              "value": {
+                "description": "Header value, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline",
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "custom_webhook_template": {
           "description": "Updated custom payload template (JSON) sent instead of the default webhook body. Pass an empty string to remove it. Omit the field to leave it untouched",
@@ -48730,6 +48835,20 @@
         "id": {
           "description": "System hook ID to edit",
           "type": "integer"
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "merge_requests_events": {
           "description": "Trigger on merge request events",
@@ -48779,15 +48898,41 @@
           ]
         },
         "token": {
-          "description": "Updated secret token for payload validation",
+          "description": "Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)",
           "type": "string",
           "writeOnly": true
         },
         "url": {
-          "description": "Updated hook URL",
+          "description": "Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header",
           "format": "uri",
           "type": "string",
           "writeOnly": true
+        },
+        "url_variables": {
+          "description": "Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then in a second edit the new url with a url_variables entry for each of its placeholders and the hook's token if it has one, then its custom_headers in a third: a new address clears the token and the headers, and the variables too when they go with it in one edit",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "description": "Variable name, as the placeholder in the URL spells it. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen",
+                "type": "string"
+              },
+              "value": {
+                "description": "Variable value, which GitLab stores and never returns. At most 2048 characters",
+                "type": "string",
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -56396,6 +56541,13 @@
         "full_path": {
           "description": "Full path of the group (e.g. my-group)",
           "type": "string"
+        },
+        "internal": {
+          "description": "Mark the note internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. GitLab posts an ordinary note, with no error, for a caller without such a role, so check internal in the answer. A note's internal flag cannot be changed later",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
@@ -88543,11 +88695,11 @@
           "type": "integer"
         },
         "key": {
-          "description": "URL variable key name. Letters and underscores only. GitLab rejects keys containing digits",
+          "description": "URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen",
           "type": "string"
         },
         "value": {
-          "description": "URL variable value (write-only). Must be non-empty",
+          "description": "URL variable value (write-only), 1 to 2048 characters",
           "type": "string",
           "writeOnly": true
         }
@@ -230925,6 +231077,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -230961,6 +231125,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -230975,6 +231145,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -231039,6 +231227,20 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "approver": {
+          "description": "Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "change_reviewer_merge_request": {
+          "description": "Notify when the reviewers of an MR change",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "close_issue": {
           "description": "Notify on issue close",
           "type": [
@@ -231134,6 +231336,13 @@
             "boolean"
           ]
         },
+        "new_release": {
+          "description": "Notify on new release",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "notification_email": {
           "description": "Email address for notifications. Pass an empty string to remove it, so notifications go to the primary email, which GitLab then reports here. Omit the field to leave it untouched",
           "type": [
@@ -231176,6 +231385,27 @@
             "boolean"
           ]
         },
+        "service_account_failed_pipeline": {
+          "description": "Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_fixed_pipeline": {
+          "description": "Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_success_pipeline": {
+          "description": "Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "success_pipeline": {
           "description": "Notify on pipeline success",
           "type": [
@@ -231192,6 +231422,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -231228,6 +231470,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -231242,6 +231490,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -231325,6 +231591,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -231361,6 +231639,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -231375,6 +231659,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -231439,6 +231741,13 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "change_reviewer_merge_request": {
+          "description": "Notify when the reviewers of an MR change",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "close_issue": {
           "description": "Notify on issue close",
           "type": [
@@ -231542,6 +231851,13 @@
             "boolean"
           ]
         },
+        "new_release": {
+          "description": "Notify on new release",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "push_to_merge_request": {
           "description": "Notify on push to MR",
           "type": [
@@ -231577,6 +231893,27 @@
             "boolean"
           ]
         },
+        "service_account_failed_pipeline": {
+          "description": "Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_fixed_pipeline": {
+          "description": "Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_success_pipeline": {
+          "description": "Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "success_pipeline": {
           "description": "Notify on pipeline success",
           "type": [
@@ -231596,6 +231933,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -231632,6 +231981,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -231646,6 +232001,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -231729,6 +232102,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -231765,6 +232150,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -231779,6 +232170,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -231843,6 +232252,20 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "approver": {
+          "description": "Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "change_reviewer_merge_request": {
+          "description": "Notify when the reviewers of an MR change",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "close_issue": {
           "description": "Notify on issue close",
           "type": [
@@ -231932,6 +232355,13 @@
             "boolean"
           ]
         },
+        "new_release": {
+          "description": "Notify on new release",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -231974,6 +232404,27 @@
             "boolean"
           ]
         },
+        "service_account_failed_pipeline": {
+          "description": "Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_fixed_pipeline": {
+          "description": "Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "service_account_success_pipeline": {
+          "description": "Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "success_pipeline": {
           "description": "Notify on pipeline success",
           "type": [
@@ -231993,6 +232444,18 @@
         "events": {
           "additionalProperties": false,
           "properties": {
+            "approver": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "change_reviewer_merge_request": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "close_issue": {
               "type": "boolean"
             },
@@ -232029,6 +232492,12 @@
             "new_note": {
               "type": "boolean"
             },
+            "new_release": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
             "push_to_merge_request": {
               "type": "boolean"
             },
@@ -232043,6 +232512,24 @@
             },
             "reopen_merge_request": {
               "type": "boolean"
+            },
+            "service_account_failed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_fixed_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
+            },
+            "service_account_success_pipeline": {
+              "type": [
+                "null",
+                "boolean"
+              ]
             },
             "success_pipeline": {
               "type": "boolean"
@@ -264106,7 +264593,7 @@
           "type": "integer"
         },
         "key": {
-          "description": "URL variable key name. Letters and underscores only. GitLab rejects keys containing digits",
+          "description": "URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen",
           "type": "string"
         },
         "project_id": {
@@ -264117,7 +264604,7 @@
           ]
         },
         "value": {
-          "description": "URL variable value. Must be non-empty",
+          "description": "URL variable value, 1 to 2048 characters",
           "type": "string",
           "writeOnly": true
         }
@@ -300683,10 +301170,15 @@
   },
   {
     "name": "gitlab_resolve_vulnerability",
-    "description": "Resolve a vulnerability after it is fixed. Returns: the updated vulnerability with its new resolved state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",
+    "description": "Resolve a vulnerability after it is fixed, with an optional comment on the state change. Returns: the updated vulnerability with its new resolved state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "comment": {
+          "description": "How the vulnerability was fixed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already resolved does not change, and its comment is dropped",
+          "maxLength": 50000,
+          "type": "string"
+        },
         "id": {
           "description": "Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)",
           "type": "string"
@@ -302551,10 +303043,15 @@
   },
   {
     "name": "gitlab_revert_vulnerability",
-    "description": "Revert a vulnerability back to the detected state. Returns: the updated vulnerability with its restored detected state. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
+    "description": "Revert a vulnerability back to the detected state, with an optional comment on the state change. Returns: the updated vulnerability with its restored detected state and state comment. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "comment": {
+          "description": "Why the vulnerability goes back to detected, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already detected does not change, and its comment is dropped",
+          "maxLength": 50000,
+          "type": "string"
+        },
         "id": {
           "description": "Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)",
           "type": "string"
@@ -309464,6 +309961,14 @@
           "description": "Group ID or URL-encoded path (optional)",
           "type": "string"
         },
+        "order_by": {
+          "description": "Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built",
+          "enum": [
+            "created_at",
+            "title"
+          ],
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -309489,6 +309994,14 @@
             "basic",
             "advanced",
             "zoekt"
+          ],
+          "type": "string"
+        },
+        "sort": {
+          "description": "Direction of order_by: asc or desc. Send order_by with it",
+          "enum": [
+            "asc",
+            "desc"
           ],
           "type": "string"
         }
@@ -309979,6 +310492,14 @@
           "description": "Group ID or URL-encoded path (optional)",
           "type": "string"
         },
+        "order_by": {
+          "description": "Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it",
+          "enum": [
+            "created_at",
+            "title"
+          ],
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -310004,6 +310525,14 @@
             "basic",
             "advanced",
             "zoekt"
+          ],
+          "type": "string"
+        },
+        "sort": {
+          "description": "Direction of order_by: asc or desc. Send order_by with it",
+          "enum": [
+            "asc",
+            "desc"
           ],
           "type": "string"
         }
@@ -311395,6 +311924,13 @@
           "description": "Group ID or URL-encoded path. Omit for a global search",
           "type": "string"
         },
+        "order_by": {
+          "description": "Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order",
+          "enum": [
+            "created_at"
+          ],
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -311416,6 +311952,14 @@
             "basic",
             "advanced",
             "zoekt"
+          ],
+          "type": "string"
+        },
+        "sort": {
+          "description": "Direction of order_by: asc or desc. Send order_by with it",
+          "enum": [
+            "asc",
+            "desc"
           ],
           "type": "string"
         }
@@ -312003,6 +312547,13 @@
           "description": "Group ID or URL-encoded path (optional)",
           "type": "string"
         },
+        "order_by": {
+          "description": "Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order",
+          "enum": [
+            "created_at"
+          ],
+          "type": "string"
+        },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
           "minimum": 1,
@@ -312028,6 +312579,14 @@
             "basic",
             "advanced",
             "zoekt"
+          ],
+          "type": "string"
+        },
+        "sort": {
+          "description": "Direction of order_by: asc or desc. Send order_by with it",
+          "enum": [
+            "asc",
+            "desc"
           ],
           "type": "string"
         }
@@ -313652,11 +314211,11 @@
           "type": "integer"
         },
         "key": {
-          "description": "URL variable key name. Letters and underscores only. GitLab rejects keys containing digits",
+          "description": "URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen",
           "type": "string"
         },
         "value": {
-          "description": "URL variable value. Must be non-empty",
+          "description": "URL variable value, 1 to 2048 characters. A new value for a variable the hook's URL uses is refused here: change it with admin.system_hook_edit as its url_variables field says",
           "type": "string",
           "writeOnly": true
         }

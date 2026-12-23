@@ -178,9 +178,13 @@ func TestAdminSystemHook_KeysAndLoggingOnTheHook(t *testing.T) {
 		edit := func(params map[string]any) systemhooks.HookItem {
 			return harness.Do[systemhooks.EditOutput](s, actionAdminSystemHookEdit, withParams(hook, params)).Hook
 		}
-		logged := edit(map[string]any{"log_successful_deliveries": false, "log_failed_deliveries": true})
-		assertSystemHookKeys(e, "an edit of the logging alone", logged, true, true)
-		assertSystemHookLogging(e, "an edit of the logging alone", logged, false, true)
+		if e.GitLabAtLeast(19, 7) {
+			// An instance before 19.7 drops both flags and answers the empty
+			// edit that is left with a 400.
+			logged := edit(map[string]any{"log_successful_deliveries": false, "log_failed_deliveries": true})
+			assertSystemHookKeys(e, "an edit of the logging alone", logged, true, true)
+			assertSystemHookLogging(e, "an edit of the logging alone", logged, false, true)
+		}
 
 		moved := edit(map[string]any{"url": "https://e2e-test.example.com/moved", "confirm": true})
 		assertSystemHookKeys(e, "an edit to another address", moved, false, false)

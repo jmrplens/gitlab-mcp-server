@@ -17,8 +17,8 @@ import (
 // HookCustomHeaderInput is one custom HTTP header the hook sends with every
 // delivery.
 type HookCustomHeaderInput struct {
-	Key   string `json:"key"   jsonschema:"Header name, such as X-Api-Key. At most 255 characters,required"`
-	Value string `json:"value" jsonschema:"Header value, which GitLab stores and never returns. One line of at most 2048 characters,required" secret:"true"`
+	Key   string `json:"key"   jsonschema:"Header name, such as X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters,required"`
+	Value string `json:"value" jsonschema:"Header value, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline,required" secret:"true"`
 }
 
 // HookURLVariableInput is one value of the hook URL's {key} placeholders,

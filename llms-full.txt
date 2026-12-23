@@ -947,11 +947,11 @@ Action guidance:
 - ssh_cert_create: Add a certificate authority whose signed SSH user certificates the whole instance accepts from then on. Whoever holds its private key can sign in over SSH as any user it names. Requires confirmation.
 - ssh_cert_delete: Delete an instance SSH certificate authority by id. GitLab stops accepting the certificates it signed at once.
 - ssh_cert_list: List the certificate authorities whose signed SSH user certificates the whole instance accepts, newest first. Needs the instance_ssh_certificates feature flag on a self-managed instance.
-- system_hook_add: Add an instance system hook (admin only). Provide url and optionally a token, SSL verification flag, and which event triggers to enable. Destructive: from then on GitLab posts the events the hook subscribes to, to the host named in url, and deleting the hook does not recall what was sent, so confirm with the user first.
+- system_hook_add: Add an instance system hook (admin only). Provide url and optionally a token, SSL verification flag, custom_headers, url_variables, which event triggers to enable, and which deliveries to record. Destructive: from then on GitLab posts the events the hook subscribes to, to the host named in url, and deleting the hook does not recall what was sent, so confirm with the user first.
 - system_hook_delete: Delete an instance system hook by id (admin only), stopping it from receiving global event notifications.
 - system_hook_delete_custom_header: Delete a custom HTTP header from a system hook by the header's name.
 - system_hook_delete_url_variable: Delete one URL variable from an instance system hook (admin only). Provide the hook id and variable key.
-- system_hook_edit: Edit an instance system hook by id (admin only). Send only the fields to change: url, token, event triggers, or SSL verification. An edit that points the hook at another url, sends a token or signing token, or replaces a URL variable or custom header the hook already has changes where its events go or loses a secret that cannot be read back, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit of events, name, description, branch filter or SSL verification asks nothing.
+- system_hook_edit: Edit an instance system hook by id (admin only). Send only the fields to change: url, token, custom_headers, url_variables, event triggers, SSL verification, or which deliveries to record. An edit that points the hook at another url, sends a token or signing token, or replaces a URL variable or custom header the hook already has changes where its events go or loses a secret that cannot be read back, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit of events, name, description, branch filter or SSL verification asks nothing.
 - system_hook_get: Get one instance system hook by its numeric hook id.
 - system_hook_list: List instance-wide system hooks that fire on global events such as project, group, user, and key changes, one page at a time with page and per_page. Distinct from per-project webhooks.
 - system_hook_set_custom_header: Set a custom HTTP header a system hook sends with every delivery, such as an authorization header. Replacing a header the hook already has requires confirmation, since its value cannot be read back.
@@ -13769,8 +13769,8 @@ Action guidance:
 - commits: Search commit messages across global, group (group_id), or project (project_id) scope. Use to find commits by message keywords. Use repository.commit_get when the SHA is already known.
 - glql: Run a GLQL (GitLab Query Language) query over work items, merge requests, pipelines, jobs, projects and the other sources search.glql_schema lists, across a project or a group. glql_yaml is either the bare query, such as project = "group/project" AND type = Issue AND state = opened, or YAML with a query key and optional fields (comma-separated, title by default), group, project, limit (1 to 100), sort (such as created desc) and mode (analytics, with dimensions and metrics) keys. Answers up to limit nodes with the requested fields and data.pageInfo. To read the next page, send the same glql_yaml with after set to data.pageInfo.endCursor. A query GitLab cannot compile is refused with its reason. Served by GitLab 18.7 and later.
 - glql_schema: Read the GLQL schema before writing a query for search.glql: each data source (WorkItems, MergeRequests, Pipelines, Jobs, Projects and more) with, per query mode, the scopes it can be queried in, its filter, display and sort fields and, in analytics mode, its dimensions and metrics, plus the operators, value kinds, reference types, functions and display types of the language. Takes no parameters and answers the same document to every caller. Served by GitLab 19.3 and later.
-- issues: Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead.
-- merge_requests: Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project.
+- issues: Search issues by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt gives keywords. If it already names a project plus an issue number, use issue.get instead. order_by with sort orders the results by created_at or title.
+- merge_requests: Search merge requests by title and description across global, group (group_id), or project (project_id) scope. Use when the prompt names keywords from an MR rather than a specific MR IID in a known project. order_by with sort orders the results by created_at or title.
 - milestones: Search milestones by title and description across global, group (group_id), or project (project_id) scope. Use to locate a milestone by name when its ID is unknown.
 - notes: Search note bodies within a single project (project_id is required). Use to find comments on issues, merge requests, or commits that mention given keywords.
 - projects: Search project records by fuzzy project name, path fragment, namespace, or description. Use for broad discovery across many projects. If the prompt gives one exact namespace path like group/project and asks for metadata, use project.get instead. Do not use for code contents.
@@ -15022,9 +15022,9 @@ Action guidance:
 - notification_global_get: Read the authenticated user's account-wide (global) notification settings. Use when the prompt asks what notifications a user receives by default, or before changing them with the global update action. Requires read_user token scope.
 - notification_global_update: Update the authenticated user's account-wide (global) notification settings. Set level (disabled, participating, watch, mention, custom), notification_email, and individual event flags when level is custom. Only the fields you pass are changed.
 - notification_group_get: Read the authenticated user's notification settings for one group. Use when the prompt asks how a user is notified for a specific group, or before overriding them with the group update action. Requires group membership.
-- notification_group_update: Update the authenticated user's notification settings for one group. Pass group_id plus level (disabled, participating, watch, global, mention, custom), notification_email, and event flags when level is custom. Only the fields you pass are changed.
+- notification_group_update: Update the authenticated user's notification settings for one group. Pass group_id plus level (disabled, participating, watch, global, mention, custom) and event flags when level is custom. Only the fields you pass are changed.
 - notification_project_get: Read the authenticated user's notification settings for one project. Use when the prompt asks how a user is notified for a specific project, or before overriding them with the project update action. Requires project membership.
-- notification_project_update: Update the authenticated user's notification settings for one project. Pass project_id plus level (disabled, participating, watch, global, mention, custom), notification_email, and event flags when level is custom. Only the fields you pass are changed.
+- notification_project_update: Update the authenticated user's notification settings for one project. Pass project_id plus level (disabled, participating, watch, global, mention, custom) and event flags when level is custom. Only the fields you pass are changed.
 - preferences_get: Read the authenticated user's preferences: diffs file by file, whitespace in diffs, identities passed to CI JWTs, the policy advanced editor, the emoji skin tone and the mobile push working hours. Takes no parameters.
 - preferences_update: Update the authenticated user's preferences. Send at least one of view_diffs_file_by_file, show_whitespace_in_diffs, pass_user_identities_to_ci_jwt, policy_advanced_editor, emoji_skin_tone or the mobile_push_working_* fields. What is left out keeps its value. Enabling the mobile push working hours needs a start, a different end, a time zone and a working day.
 - push_subscription_register: Register an Apple device for push notifications of the authenticated user's to-do items, by its hexadecimal APNs device_token. Registering a token again refreshes it. When the answer reports content_key as missing, register again with a content_key the device generated to have the notification content encrypted. GitLab serves this only while the mobile_push_registration_api feature flag is on.
@@ -15752,7 +15752,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_global_get</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -15760,7 +15760,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_global_update</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -15768,7 +15768,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_group_get</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -15776,7 +15776,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_group_update</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -15784,7 +15784,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_project_get</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -15792,7 +15792,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>notification_project_update</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
+{"additionalProperties":false,"properties":{"events":{"additionalProperties":false,"properties":{"approver":{"type":["null","boolean"]},"change_reviewer_merge_request":{"type":["null","boolean"]},"close_issue":{"type":"boolean"},"close_merge_request":{"type":"boolean"},"failed_pipeline":{"type":"boolean"},"fixed_pipeline":{"type":"boolean"},"issue_due":{"type":"boolean"},"merge_merge_request":{"type":"boolean"},"merge_when_pipeline_succeeds":{"type":"boolean"},"moved_project":{"type":"boolean"},"new_epic":{"type":"boolean"},"new_issue":{"type":"boolean"},"new_merge_request":{"type":"boolean"},"new_note":{"type":"boolean"},"new_release":{"type":["null","boolean"]},"push_to_merge_request":{"type":"boolean"},"reassign_issue":{"type":"boolean"},"reassign_merge_request":{"type":"boolean"},"reopen_issue":{"type":"boolean"},"reopen_merge_request":{"type":"boolean"},"service_account_failed_pipeline":{"type":["null","boolean"]},"service_account_fixed_pipeline":{"type":["null","boolean"]},"service_account_success_pipeline":{"type":["null","boolean"]},"success_pipeline":{"type":"boolean"}},"required":["close_issue","close_merge_request","failed_pipeline","fixed_pipeline","issue_due","merge_when_pipeline_succeeds","merge_merge_request","moved_project","new_issue","new_merge_request","new_epic","new_note","push_to_merge_request","reassign_issue","reassign_merge_request","reopen_issue","reopen_merge_request","success_pipeline"],"type":["null","object"]},"level":{"type":"string"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"notification_email":{"type":"string"}},"required":["level"],"type":"object"}
 ```
 
 </details>
@@ -18499,7 +18499,7 @@ Action guidance:
 - archive_export_create: Export a project's archived vulnerabilities (those GitLab moved out of the report after a year without change) over start_date to end_date, YYYY-MM-DD, as csv. Creation is asynchronous: poll vulnerability.archive_export_get with the export's id until status is finished, then call vulnerability.archive_export_download.
 - archive_export_download: Download the CSV of a finished archive export by export_id. GitLab answers 404 for one that has not finished, and a file over 32 MiB is refused rather than cut.
 - archive_export_get: Read an archive export by export_id to see whether it finished, polling while its status is not finished.
-- confirm: Confirm a vulnerability as a genuine finding that needs remediation. Use during triage to move a detected vulnerability to the confirmed state.
+- confirm: Confirm a vulnerability as a genuine finding that needs remediation. Use during triage to move a detected vulnerability to the confirmed state. comment records why on the state change.
 - create_from_finding: Create a vulnerability from a finding of the project that has none, given the finding's numeric finding_id. GitLab documents this REST API as being deprecated and unstable, and on a current GitLab report ingestion stores every finding with its vulnerability, so GitLab answers 400 for a finding that already has one. A vulnerability is read with vulnerability.get and listed with vulnerability.list.
 - dismiss: Dismiss a vulnerability with a reason (for example a false positive or accepted risk). Use during triage to mark a finding as not actionable.
 - export_download: Download the file of a finished vulnerability export by export_id: a CSV comes back as text and a PDF base64-encoded. GitLab answers 404 for an export that has not finished, and a file over 32 MiB is refused rather than cut.
@@ -18519,8 +18519,8 @@ Action guidance:
 - note_update: Replace the body of a vulnerability note. Only its author can edit it, and a system note cannot be edited. vulnerability_id takes the numeric ID or the global ID gid://gitlab/Vulnerability/<id> that vulnerability.list answers.
 - occurrence_list: List the vulnerabilities (up to 100) affecting one dependency occurrence, an SBOM component found in a project, given its occurrence_id. dependency.list lists a project's dependencies with their vulnerabilities by name.
 - pipeline_security_summary: Return the security report summary for one pipeline run, broken down by scan type (SAST, DAST, and others). Use to review the security results produced by a specific pipeline.
-- resolve: Resolve a vulnerability once it has been fixed. Use after remediation to mark the finding as resolved.
-- revert: Revert a vulnerability to its prior detected state, undoing a previous dismiss, confirm, or resolve. Use to re-open a finding for triage.
+- resolve: Resolve a vulnerability once it has been fixed. Use after remediation to mark the finding as resolved. comment records how it was fixed on the state change.
+- revert: Revert a vulnerability to its prior detected state, undoing a previous dismiss, confirm, or resolve. Use to re-open a finding for triage. comment records why on the state change.
 - sast_scan: Scan one file's content for vulnerabilities with GitLab.com's SAST scanner service, given file_path relative to the project and its content. The route is a GitLab.com experiment reached through Cloud Connector: a self-managed instance without the service answers 401. It stores nothing.
 - severity_count: Return a project's vulnerability counts grouped by severity. Use for a quick risk summary before listing individual findings.
 Parameter guidance:
@@ -19316,9 +19316,12 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 
 - `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `custom_headers` (array of objects): Custom HTTP headers sent with every delivery, one key and value each. A hook holds at most 20
 - `custom_webhook_template` (string): Custom payload template (JSON) sent instead of the default webhook body
 - `description` (string): Description for the hook
 - `enable_ssl_verification` (boolean): Enable SSL verification for the hook URL
+- `log_failed_deliveries` (boolean): Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it
+- `log_successful_deliveries` (boolean): Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it
 - `merge_requests_events` (boolean): Trigger on merge request events
 - `name` (string): Descriptive name for the hook
 - `push_events` (boolean): Trigger on push events
@@ -19328,6 +19331,7 @@ Add an instance system hook. Requires confirmation. Returns: the created system 
 - `tag_push_events` (boolean): Trigger on tag push events
 - `token` (string): Secret token for payload validation
 - `url` (string) (required): Hook URL to receive events
+- `url_variables` (array of objects): Values for the {key} placeholders of url, one key and value each, so a secret in the address is stored apart from it. Every placeholder needs one. A hook holds at most 20
 
 Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 
@@ -20240,8 +20244,8 @@ Set a custom header on a system hook. Replacing an existing header requires conf
 
 - `confirm` (boolean): Confirms replacing a custom header the system hook already has, whose current value cannot be read back. Pass true only after the user approves that. Only required when the hook has the header, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `id` (integer) (required): System hook ID
-- `key` (string) (required): Name of the HTTP header, such as Authorization or X-Api-Key
-- `value` (string) (required): Value of the header, which GitLab stores and never returns
+- `key` (string) (required): Name of the HTTP header, such as Authorization or X-Api-Key. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen, at most 255 characters
+- `value` (string) (required): Value of the header, which GitLab stores and never returns. One line of at most 2048 characters, with no space at either end and no encoded newline
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -21444,10 +21448,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_confirm_vulnerability
 
-Confirm a vulnerability as a real finding. Returns: the updated vulnerability with its new confirmed state and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
+Confirm a vulnerability as a real finding, with an optional comment on the state change. Returns: the updated vulnerability with its new confirmed state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): Why the vulnerability is confirmed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already confirmed does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -21575,6 +21580,7 @@ Create a new discussion thread on a group epic with an initial note. Returns: th
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
+- `internal` (boolean): Open the thread internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. Every reply takes the thread's flag. GitLab opens an ordinary thread, with no error, for a caller without such a role, so check internal on the note in the answer. The flag cannot be changed later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -22967,7 +22973,7 @@ Dismiss a vulnerability with a dismissal reason. Returns: the updated vulnerabil
 
 **Parameters:**
 
-- `comment` (string): Reason for dismissal
+- `comment` (string): Reason for dismissal, at most 50,000 characters
 - `dismissal_reason` (string): Dismissal reason: ACCEPTABLE_RISK, FALSE_POSITIVE, MITIGATING_CONTROL, USED_IN_TESTS, NOT_APPLICABLE
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
@@ -23370,16 +23376,19 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_edit_system_hook
 
-Edit an instance system hook, including event triggers, SSL verification, and URL settings. Pointing it at another URL or replacing a token requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.
+Edit an instance system hook, including event triggers, SSL verification, URL settings, custom headers and delivery logging. Pointing it at another URL or replacing a token, a URL variable or a custom header requires confirmation. Returns: the updated system hook object. See also: gitlab_get_system_hook, gitlab_list_system_hooks, gitlab_test_system_hook.
 
 **Parameters:**
 
 - `branch_filter_strategy` (string): Branch filter strategy: wildcard, regex, or all_branches
-- `confirm` (boolean): Confirms an edit that points the system hook at another URL or replaces its token or signing token, which cannot be read back. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `confirm` (boolean): Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `custom_headers` (array of objects): Custom HTTP headers to set, one key and value each. The hook's other headers are kept, and it holds at most 20. An edit that changes the resulting address clears every custom header, so send url first and custom_headers in a second edit. The two together are refused
 - `custom_webhook_template` (string): Updated custom payload template (JSON) sent instead of the default webhook body. Pass an empty string to remove it. Omit the field to leave it untouched
 - `description` (string): Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched
 - `enable_ssl_verification` (boolean): Enable SSL verification for the hook URL
 - `id` (integer) (required): System hook ID to edit
+- `log_failed_deliveries` (boolean): Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else
+- `log_successful_deliveries` (boolean): Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else
 - `merge_requests_events` (boolean): Trigger on merge request events
 - `name` (string): Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched
 - `push_events` (boolean): Trigger on push events
@@ -23387,8 +23396,9 @@ Edit an instance system hook, including event triggers, SSL verification, and UR
 - `repository_update_events` (boolean): Trigger on repository update events
 - `signing_token` (string): Updated write-only signing token for webhook signature validation
 - `tag_push_events` (boolean): Trigger on tag push events
-- `token` (string): Updated secret token for payload validation
-- `url` (string): Updated hook URL
+- `token` (string): Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)
+- `url` (string): Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header
+- `url_variables` (array of objects): Values to set for the {key} placeholders of the hook URL, one key and value each. The hook's other variables are kept, and it holds at most 20. To change the address or a value it uses on a hook that has variables, first send a url without placeholders, then in a second edit the new url with a url_variables entry for each of its placeholders and the hook's token if it has one, then its custom_headers in a third: a new address clears the token and the headers, and the variables too when they go with it in one edit
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -23778,6 +23788,7 @@ Add a comment (note) to an epic. Returns: the created note with id, author, body
 - `confirm` (boolean): Confirms running the quick actions the text carries. Pass true only after the user approves that. Only required when a line of the text begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
+- `internal` (boolean): Mark the note internal, visible only to members whose role lets them read internal notes (Planner, or Reporter and above). Defaults to false. GitLab posts an ordinary note, with no error, for a caller without such a role, so check internal in the answer. A note's internal flag cannot be changed later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -26097,8 +26108,8 @@ Set a URL variable on a GitLab group webhook. Replacing a variable the webhook a
 - `confirm` (boolean): Confirms replacing a URL variable the webhook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the webhook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `hook_id` (integer) (required): Webhook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
-- `value` (string) (required): URL variable value (write-only). Must be non-empty
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
+- `value` (string) (required): URL variable value (write-only), 1 to 2048 characters
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -32916,6 +32927,8 @@ Update the authenticated user's global notification settings. Returns: the updat
 
 **Parameters:**
 
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -32929,12 +32942,16 @@ Update the authenticated user's global notification settings. Returns: the updat
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `notification_email` (string): Email address for notifications. Pass an empty string to remove it, so notifications go to the primary email, which GitLab then reports here. Omit the field to leave it untouched
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -32955,6 +32972,7 @@ Update the authenticated user's notification settings for a group. Returns: the 
 
 **Parameters:**
 
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -32969,11 +32987,15 @@ Update the authenticated user's notification settings for a group. Returns: the 
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -32994,6 +33016,8 @@ Update the authenticated user's notification settings for a project. Returns: th
 
 **Parameters:**
 
+- `approver` (boolean): Notify when an MR the user is eligible to approve is created. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `change_reviewer_merge_request` (boolean): Notify when the reviewers of an MR change
 - `close_issue` (boolean): Notify on issue close
 - `close_merge_request` (boolean): Notify on MR close
 - `failed_pipeline` (boolean): Notify on pipeline failure
@@ -33006,12 +33030,16 @@ Update the authenticated user's notification settings for a project. Returns: th
 - `new_issue` (boolean): Notify on new issue
 - `new_merge_request` (boolean): Notify on new MR
 - `new_note` (boolean): Notify on new note
+- `new_release` (boolean): Notify on new release
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `push_to_merge_request` (boolean): Notify on push to MR
 - `reassign_issue` (boolean): Notify on issue reassign
 - `reassign_merge_request` (boolean): Notify on MR reassign
 - `reopen_issue` (boolean): Notify on issue reopen
 - `reopen_merge_request` (boolean): Notify on MR reopen
+- `service_account_failed_pipeline` (boolean): Notify when a pipeline a service account started fails. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_fixed_pipeline` (boolean): Notify when a pipeline a service account started passes after the last one failed. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
+- `service_account_success_pipeline` (boolean): Notify when a pipeline a service account started succeeds. Only a GitLab Enterprise Edition instance has this event, and Community Edition ignores it
 - `success_pipeline` (boolean): Notify on pipeline success
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -35681,9 +35709,9 @@ Set a URL variable on a project webhook. Replacing a variable the webhook alread
 
 - `confirm` (boolean): Confirms replacing a URL variable the webhook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the webhook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `hook_id` (integer) (required): Webhook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
-- `value` (string) (required): URL variable value. Must be non-empty
+- `value` (string) (required): URL variable value, 1 to 2048 characters
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -37742,10 +37770,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_resolve_vulnerability
 
-Resolve a vulnerability after it is fixed. Returns: the updated vulnerability with its new resolved state and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.
+Resolve a vulnerability after it is fixed, with an optional comment on the state change. Returns: the updated vulnerability with its new resolved state, state comment and timestamp. See also: gitlab_get_vulnerability, gitlab_confirm_vulnerability, gitlab_revert_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): How the vulnerability was fixed, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already resolved does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -37852,10 +37881,11 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_revert_vulnerability
 
-Revert a vulnerability back to the detected state. Returns: the updated vulnerability with its restored detected state. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
+Revert a vulnerability back to the detected state, with an optional comment on the state change. Returns: the updated vulnerability with its restored detected state and state comment. See also: gitlab_get_vulnerability, gitlab_dismiss_vulnerability, gitlab_resolve_vulnerability.
 
 **Parameters:**
 
+- `comment` (string): Why the vulnerability goes back to detected, at most 50,000 characters. GitLab records it with the state change and answers it as state_comment. A vulnerability already detected does not change, and its comment is dropped
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
@@ -38515,11 +38545,13 @@ Search issues across global, group, or project scope. Returns: matching issues w
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title works from GitLab 19.5 on, which earlier releases ignore, and advanced search answers it with the newest first until its title index is built
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38530,11 +38562,13 @@ Search merge requests across global, group, or project scope. Returns: matching 
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at or title. Send sort with it. Without an order, basic search answers the newest first and advanced search the most relevant first. title is honored by basic search alone, from GitLab 19.5 on. Advanced search and earlier releases ignore it
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query text (param 'query' not 'search')
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38574,10 +38608,12 @@ Search projects globally or within a group by name, path, or description. Return
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path. Omit for a global search
+- `order_by` (string): Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `query` (string) (required): Search query string
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38615,11 +38651,13 @@ Search users across global, group, or project scope. Returns: matching users wit
 **Parameters:**
 
 - `group_id` (string): Group ID or URL-encoded path (optional)
+- `order_by` (string): Field to sort the results by: created_at. Send sort with it. Honored by advanced search alone, which otherwise answers the most relevant first. Basic search ignores it and keeps its own order
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string): Project ID or URL-encoded path (optional)
 - `query` (string) (required): Search query string
 - `search_type` (string): Search backend to request. Use 'basic' for GitLab's default search, 'advanced' for Elasticsearch/OpenSearch-backed search, or 'zoekt' for Zoekt-based search. The requested backend must be enabled on the GitLab instance.
+- `sort` (string): Direction of order_by: asc or desc. Send order_by with it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38785,8 +38823,8 @@ Create or update one URL variable for an instance system hook. Replacing a varia
 
 - `confirm` (boolean): Confirms replacing a URL variable the system hook already has, whose current value cannot be read back and may be part of the address it delivers to. Pass true only after the user approves that. Only required when the hook has the key, or cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `id` (integer) (required): System hook ID
-- `key` (string) (required): URL variable key name. Letters and underscores only. GitLab rejects keys containing digits
-- `value` (string) (required): URL variable value. Must be non-empty
+- `key` (string) (required): URL variable key name. Letters, then digits if any, and further groups of letters and digits joined by a dot, an underscore or a hyphen
+- `value` (string) (required): URL variable value, 1 to 2048 characters. A new value for a variable the hook's URL uses is refused here: change it with admin.system_hook_edit as its url_variables field says
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
