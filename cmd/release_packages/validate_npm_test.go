@@ -14,9 +14,11 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,14 +75,23 @@ func npmFixture(t *testing.T) string {
 	return root
 }
 
-// validateNpmFixture runs the structural checks and returns the problems.
-func validateNpmFixture(t *testing.T, root string) []string {
+// newNpmRun returns a run of validate-npm over the distribution below root,
+// packed by fakePack, and what it prints on stdout.
+func newNpmRun(t *testing.T, root string) (*npmValidation, *bytes.Buffer) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	v := newValidation("validate-npm", root, "9.8.7", testFloor, &stdout, &stderr)
-	n := &npmValidation{validation: v, packages: filepath.Join(root, npmPackageDir), main: filepath.Join(root, npmMainDir), work: t.TempDir(), pack: fakePack}
+	n := newNpmValidation(v, filepath.Join(root, npmPackageDir), filepath.Join(root, npmMainDir), t.TempDir())
+	n.pack = fakePack
+	return n, &stdout
+}
+
+// validateNpmFixture runs the structural checks and returns the problems.
+func validateNpmFixture(t *testing.T, root string) []string {
+	t.Helper()
+	n, _ := newNpmRun(t, root)
 	n.structural()
-	return v.problems
+	return n.problems
 }
 
 // TestValidateNpm_TheBuiltPackages_Validate verifies that the seven
@@ -238,11 +249,156 @@ func TestValidateNpm_APackerThatFails_IsAProblem(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			var stdout, stderr bytes.Buffer
-			v := newValidation("validate-npm", root, "9.8.7", testFloor, &stdout, &stderr)
-			n := &npmValidation{validation: v, packages: filepath.Join(root, npmPackageDir), main: filepath.Join(root, npmMainDir), work: t.TempDir(), pack: tc.pack}
+			n, _ := newNpmRun(t, root)
+			n.pack = tc.pack
 			n.structural()
-			wantProblem(t, v.problems, tc.want)
+			wantProblem(t, n.problems, tc.want)
+		})
+	}
+}
+
+// gzipOf is what write writes, gzipped.
+func gzipOf(t *testing.T, write func(io.Writer) error) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	gz := gzip.NewWriter(&out)
+	if err := errors.Join(write(gz), gz.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// TestReadTarball_WhatItCannotReadWhole_IsRefused covers a tarball that is
+// absent, one with a damaged header, one cut in the middle of a file, and one
+// whose directory entry is passed over: only regular files are what a package
+// ships.
+func TestReadTarball_WhatItCannotReadWhole_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	file := &tar.Header{Name: "package/cli.js", Mode: 0o755, Size: 4, Typeflag: tar.TypeReg}
+	for _, tc := range []struct {
+		name    string
+		data    []byte
+		want    []string
+		refused error
+	}{
+		{name: "absent", refused: os.ErrNotExist},
+		{name: "a damaged header", data: gzipOf(t, func(w io.Writer) error {
+			_, err := w.Write(bytes.Repeat([]byte("x"), 512))
+			return err
+		}), refused: tar.ErrHeader},
+		{name: "cut in a file", data: gzipOf(t, func(w io.Writer) error {
+			tw := tar.NewWriter(w)
+			err := tw.WriteHeader(file)
+			_, writeErr := tw.Write([]byte("no"))
+			return errors.Join(err, writeErr)
+		}), refused: io.ErrUnexpectedEOF},
+		{name: "a directory beside a file", data: gzipOf(t, func(w io.Writer) error {
+			tw := tar.NewWriter(w)
+			err := errors.Join(tw.WriteHeader(&tar.Header{Name: "package/", Mode: 0o755, Typeflag: tar.TypeDir}), tw.WriteHeader(file))
+			_, writeErr := tw.Write([]byte("node"))
+			return errors.Join(err, writeErr, tw.Close())
+		}), want: []string{"cli.js"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			path := filepath.Join(t.TempDir(), "p.tgz")
+			if tc.data != nil {
+				if err := os.WriteFile(path, tc.data, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			entries, err := readTarball(path)
+			if !errors.Is(err, tc.refused) || !slices.Equal(mapKeys(entries), tc.want) {
+				t.Errorf("readTarball = %q, %v; want %q, %v", mapKeys(entries), err, tc.want, tc.refused)
+			}
+		})
+	}
+}
+
+// TestValidateNpm_TheInstallTier_RunsOnlyWhenAskedAndSound verifies when the
+// packages are installed: never with --no-install, said as skipped, and never
+// after a structural problem, so npm is not handed a package already known
+// to be broken; and that on a host the release builds nothing for the tier is
+// said to have nothing to run rather than failed.
+func TestValidateNpm_TheInstallTier_RunsOnlyWhenAskedAndSound(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, said string
+		install    bool
+		damaged    bool
+	}{
+		{name: "not asked", said: "runtime: skipped (--no-install)"},
+		{name: "a structural problem", install: true, damaged: true},
+		{name: "no package for the host", install: true, said: "runtime: host is plan9/mips, no matching package to run; structural checks only"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := npmFixture(t)
+			if tc.damaged {
+				writeFile(t, filepath.Join(root, npmMainDir), "notes.txt", []byte("scratch"))
+			}
+			n, stdout := newNpmRun(t, root)
+			n.goos, n.goarch = "plan9", "mips"
+			n.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+				t.Errorf("the run started %s", name)
+				return nil, errors.New("not run")
+			}
+			n.validateNpm(tc.install)
+			if (len(n.problems) != 0) != tc.damaged {
+				t.Errorf("problems %q, want some only over a damaged package", n.problems)
+			}
+			if runtimeSaid := strings.Contains(stdout.String(), "runtime: "); runtimeSaid != (tc.said != "") || !strings.Contains(stdout.String(), tc.said) {
+				t.Errorf("stdout %q, want it to say %q of the runtime", stdout.String(), tc.said)
+			}
+		})
+	}
+}
+
+// TestValidateNpm_Install_AStepBeforeNpm_IsAProblem covers what the install
+// tier does before it runs npm install: packing the platform package and the
+// launcher, and laying out the project they are installed into. Each failure
+// is one problem, and npm is never run.
+func TestValidateNpm_Install_AStepBeforeNpm_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	host := releaseHost(t)
+	packFails := func(base string) func(*validation, string, string) (string, error) {
+		return func(_ *validation, dir, _ string) (string, error) {
+			if filepath.Base(dir) == base {
+				return "", errors.New("cannot pack " + base)
+			}
+			return "packed.tgz", nil
+		}
+	}
+	for _, tc := range []struct {
+		name, want string
+		pack       func(*validation, string, string) (string, error)
+		noWork     bool
+	}{
+		{name: "the platform package", pack: packFails(host.npmKey), want: "runtime: cannot pack " + host.npmKey},
+		{name: "the launcher", pack: packFails("gitlab-mcp-server"), want: "runtime: cannot pack gitlab-mcp-server"},
+		{name: "the project", pack: packFails("none"), noWork: true, want: "runtime: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			n, _ := newNpmRun(t, t.TempDir())
+			n.pack = tc.pack
+			if tc.noWork {
+				n.work = filepath.Join(n.work, "absent")
+			}
+			n.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+				t.Errorf("the run started %s", name)
+				return nil, errors.New("not run")
+			}
+			n.install()
+			if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], tc.want) {
+				t.Errorf("problems %q, want one saying %q", n.problems, tc.want)
+			}
 		})
 	}
 }

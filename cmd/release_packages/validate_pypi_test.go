@@ -10,6 +10,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
@@ -114,6 +115,17 @@ func TestValidatePypi_EachDeparture_IsNamed(t *testing.T) {
 			t.Helper()
 			corruptZipEntry(t, filepath.Join(wheels, wheel), "gitlab_mcp_server/__init__.py")
 		}, want: "gitlab_mcp_server/__init__.py cannot be read"},
+		{name: "METADATA that cannot be read", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			corruptZipEntry(t, filepath.Join(wheels, wheel), metadata)
+		}, want: metadata + " cannot be read"},
+		{name: "METADATA compressed in a way nothing reads", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			unknownMethod(t, filepath.Join(wheels, wheel), metadata)
+		}, want: metadata + " cannot be read: zip: unsupported compression algorithm"},
+		{name: "no Metadata-Version", edit: editEntry(metadata, "Metadata-Version: 2.4\n", ""), want: `Metadata-Version is ""`},
+		{name: "no entry points", edit: dropEntry(distInfo + "/entry_points.txt"), want: distInfo + "/entry_points.txt missing"},
+		{name: "a RECORD line short of a field", edit: editEntry(record, metadata+",", metadata+";"), want: `is not path,digest,size`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -161,6 +173,64 @@ func corruptZipEntry(t *testing.T, file, entry string) {
 	data[offset] ^= 0xff
 	if err = os.WriteFile(file, data, 0o600); err != nil { //#nosec G703 -- a wheel the test built in its own temporary directory
 		t.Fatal(err)
+	}
+}
+
+// unknownMethod records entry in the central directory of the archive at file
+// as compressed by a method archive/zip has no reader for.
+func unknownMethod(t *testing.T, file, entry string) {
+	t.Helper()
+	data, err := os.ReadFile(file) //#nosec G304 -- a wheel the test built
+	if err != nil {
+		t.Fatal(err)
+	}
+	const nameAt, methodAt = 46, 10
+	for at := 0; ; at++ {
+		next := bytes.Index(data[at:], []byte("PK\x01\x02"))
+		if next < 0 {
+			t.Fatalf("%s lists no %s", file, entry)
+		}
+		at += next
+		if bytes.HasPrefix(data[at+nameAt:], []byte(entry)) {
+			binary.LittleEndian.PutUint16(data[at+methodAt:], 0xfffe)
+			break
+		}
+	}
+	if err = os.WriteFile(file, data, 0o600); err != nil { //#nosec G703 -- a wheel the test built in its own temporary directory
+		t.Fatal(err)
+	}
+}
+
+// TestValidatePypi_AWheelhouseThatIsNotThere_IsAProblem covers a directory
+// name that is wrong: the run fails naming it, and nothing is installed.
+func TestValidatePypi_AWheelhouseThatIsNotThere_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-pypi", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+	v.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+		t.Errorf("the run started %s", name)
+		return nil, errors.New("not run")
+	}
+	absent := filepath.Join(t.TempDir(), "absent")
+	v.validatePypi(absent, true)
+	wantProblem(t, v.problems, "the wheelhouse "+absent+" cannot be read: ")
+}
+
+// TestValidatePypi_Install_OnAHostWithNoWheel_SaysSoAndPasses verifies that
+// a machine the release builds no wheel for still passes sound wheels, with
+// the handshake said as skipped and no virtual environment made.
+func TestValidatePypi_Install_OnAHostWithNoWheel_SaysSoAndPasses(t *testing.T) {
+	t.Parallel()
+
+	root, wheels := pypiFixture(t)
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-pypi", root, "9.8.7", testFloor, &stdout, &stderr)
+	v.goos, v.goarch = "plan9", "mips"
+	v.run = standInPython(t, "venv")
+	v.validatePypi(wheels, true)
+	if len(v.problems) != 0 || !strings.Contains(stdout.String(), "handshake: no wheel for plan9/mips, skipping the install") {
+		t.Errorf("problems %q, stdout %q; want none and the skip said", v.problems, stdout.String())
 	}
 }
 
@@ -333,9 +403,7 @@ func interpreterStandIns(answers map[string]string, versions *int, ran *[]string
 func TestValidatePypi_Install_DrivesBothConsoleScripts(t *testing.T) {
 	t.Parallel()
 
-	if _, ok := hostPlatform(); !ok {
-		t.Skip("no release platform for this host")
-	}
+	releaseHost(t)
 	for _, tc := range []struct {
 		name, fail, want string
 	}{

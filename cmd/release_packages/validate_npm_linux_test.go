@@ -16,16 +16,21 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil/netfixture"
 )
 
 // lingeringServerEnv makes this test binary a stand-in server whose first
@@ -111,21 +116,16 @@ func copyExecutable(t *testing.T, file string) {
 func TestValidateNpm_Install_HandshakesAndStopsUnderNpx(t *testing.T) {
 	t.Parallel()
 
-	host, ok := hostPlatform()
-	if !ok {
-		t.Skip("no release platform for this host")
-	}
-	root := npmFixture(t)
-	work := t.TempDir()
-	var stdout, stderr bytes.Buffer
-	v := newValidation("validate-npm", root, "9.8.7", testFloor, &stdout, &stderr)
+	host := releaseHost(t)
+	n, stdout := newNpmRun(t, npmFixture(t))
 	// The stand-in npx starts whatever server the stand-in npm install laid
 	// out, whose path is known once the install ran, so it reads the path
 	// from a file the install writes.
+	work := t.TempDir()
 	pathFile := filepath.Join(work, "server-path")
-	v.npx = filepath.Join(work, "npx")
-	writeScript(t, v.npx, fakeServerEnv+"=ok \"$(cat '"+pathFile+"')\" \"$@\"\nexit $?\n")
-	v.run = func(dir string, _ []string, name string, args ...string) ([]byte, error) {
+	n.npx = filepath.Join(work, "npx")
+	writeScript(t, n.npx, fakeServerEnv+"=ok \"$(cat '"+pathFile+"')\" \"$@\"\nexit $?\n")
+	n.run = func(dir string, _ []string, name string, args ...string) ([]byte, error) {
 		if name != "npm" || args[0] != "install" {
 			return nil, errors.New("unexpected " + name)
 		}
@@ -137,12 +137,11 @@ func TestValidateNpm_Install_HandshakesAndStopsUnderNpx(t *testing.T) {
 		writeFile(t, work, "server-path", []byte(server))
 		return nil, nil
 	}
-	n := &npmValidation{validation: v, packages: filepath.Join(root, npmPackageDir), main: filepath.Join(root, npmMainDir), work: work, pack: fakePack}
-	n.install()
-	if len(v.problems) != 0 {
-		t.Fatalf("problems %q, want none", v.problems)
+	n.validateNpm(true)
+	if len(n.problems) != 0 {
+		t.Fatalf("problems %q, want none", n.problems)
 	}
-	wants := []string{"answered initialize with version 9.8.7", "stop (stdio): SIGTERM to npx ended the server", "stop (http): SIGTERM to npx ended the server"}
+	wants := []string{"structural: 7 packages checked", "answered initialize with version 9.8.7", "stop (stdio): SIGTERM to npx ended the server", "stop (http): SIGTERM to npx ended the server"}
 	if missing := slices.DeleteFunc(wants, func(want string) bool { return strings.Contains(stdout.String(), want) }); len(missing) > 0 {
 		t.Errorf("stdout %q, want it to say %q", stdout.String(), missing)
 	}
@@ -154,21 +153,264 @@ func TestValidateNpm_Install_HandshakesAndStopsUnderNpx(t *testing.T) {
 func TestValidateNpm_StopUnderNpx_AServerThatOutlivesNpxIsAProblem(t *testing.T) {
 	t.Parallel()
 
-	host, ok := hostPlatform()
-	if !ok {
-		t.Skip("no release platform for this host")
-	}
-	project, work := t.TempDir(), t.TempDir()
-	server := filepath.Join(project, "node_modules", npmScope, "gitlab-mcp-server-"+host.npmKey, binaryName)
-	copyExecutable(t, server)
-	var stdout, stderr bytes.Buffer
-	v := newValidation("validate-npm", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
-	v.npx = filepath.Join(work, "npx")
-	writeScript(t, v.npx, fakeServerEnv+"=stubborn-ok \""+server+"\" \"$@\"\nexit $?\n")
-	n := &npmValidation{validation: v, work: work}
+	n, project, host := stopFixture(t, fakeServerEnv+"=stubborn-ok")
+	n.stopLimit = time.Second
 	n.stopUnderNpx(project, host)
-	wantProblem(t, v.problems, "stop (stdio): the server outlived a SIGTERM to npx")
-	wantProblem(t, v.problems, "stop (http): the server outlived a SIGTERM to npx")
+	wantProblem(t, n.problems, "stop (stdio): the server outlived a SIGTERM to npx by 1s")
+	wantProblem(t, n.problems, "stop (http): the server outlived a SIGTERM to npx by 1s")
+	wantServerEnded(t, installedServer(project, host))
+}
+
+// TestValidateNpm_StopOnce_AServerThatNeverComesUp_IsAProblem covers the
+// start of the check failing: an npx that starts no server and one whose
+// server never answers are told apart, with what npx wrote on stderr beside
+// the verdict, and neither is left running.
+func TestValidateNpm_StopOnce_AServerThatNeverComesUp_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, env, before, want string
+		limit                   time.Duration
+	}{
+		{name: "npx starts nothing", before: "echo 'npm error code ENOTCACHED' >&2\nexec sleep 60\n", want: "through npx the server never started within 300ms; npx stderr: npm error code ENOTCACHED", limit: 300 * time.Millisecond},
+		// Long enough for a loaded host to have started the server, which is
+		// what tells this case from the one above.
+		{name: "the server says nothing", env: fakeServerEnv + "=silent", want: "through npx the server never answered within 5s; npx stderr:", limit: 5 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			n, project, host := stopFixture(t, tc.env)
+			if tc.before != "" {
+				writeScript(t, n.npx, tc.before)
+			}
+			n.startLimit = tc.limit
+			server := installedServer(project, host)
+			n.stopOnce("stdio", project, server)
+			if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], "stop (stdio): "+tc.want) {
+				t.Errorf("problems %q, want one saying %q", n.problems, tc.want)
+			}
+			wantServerEnded(t, server)
+		})
+	}
+}
+
+// TestValidateNpm_StopOnce_ARunItCannotSetUp_IsAProblem covers the check
+// ending before npx runs: no directory to work in, no address to serve HTTP
+// on, and no npx.
+func TestValidateNpm_StopOnce_ARunItCannotSetUp_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, mode, want string
+		spoil            func(n *npmValidation, absent string)
+	}{
+		{name: "no directory to work in", mode: "stdio", want: "stop (stdio): ", spoil: func(n *npmValidation, absent string) { n.work = absent }},
+		{name: "no address to serve on", mode: "http", want: "stop (http): listen tcp", spoil: func(n *npmValidation, _ string) { n.listen = "127.0.0.1:99999" }},
+		{name: "no npx", mode: "stdio", want: "stop (stdio): npx could not be started: ", spoil: func(n *npmValidation, absent string) { n.npx = absent }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			n, stdout := newNpmRun(t, t.TempDir())
+			n.npx = "/bin/false"
+			tc.spoil(n, filepath.Join(t.TempDir(), "absent"))
+			n.stopOnce(tc.mode, t.TempDir(), "/no/such/server")
+			if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], tc.want) || stdout.Len() != 0 {
+				t.Errorf("problems %q, stdout %q; want one saying %q and nothing", n.problems, stdout.String(), tc.want)
+			}
+		})
+	}
+}
+
+// TestStopRun_Start_AnOutputFileItCannotMake_StartsNothing covers the two
+// files the server's output goes to: with either name taken by a directory
+// npx is not started.
+func TestStopRun_Start_AnOutputFileItCannotMake_StartsNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, taken := range []string{"stdout", "stderr"} {
+		t.Run(taken, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(dir, taken), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			run := &stopRun{outPath: filepath.Join(dir, "stdout"), errPath: filepath.Join(dir, "stderr")}
+			npx, exited, err := run.start("/bin/true", dir)
+			if npx != nil || exited != nil || !errors.Is(err, syscall.EISDIR) {
+				t.Errorf("start = %v, %v; want nothing started and the directory reported", npx, err)
+			}
+		})
+	}
+}
+
+// TestOpenFIFO_APathThatIsTaken_IsRefused verifies that the stdin the check
+// holds open is a FIFO it made, never a file already there.
+func TestOpenFIFO_APathThatIsTaken_IsRefused(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "stdin")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if fifo, err := openFIFO(path); fifo != nil || !errors.Is(err, syscall.EEXIST) {
+		t.Errorf("openFIFO = %v, %v; want the path reported taken", fifo, err)
+	}
+}
+
+// TestHealthy_OnlyA200_IsHealthy covers each way /health can fail to say the
+// server is up. The check polls it while the server starts, so whether a poll
+// lands before the port is open is a matter of timing, and an address that
+// hangs up is asked for here instead of left to it.
+func TestHealthy_OnlyA200_IsHealthy(t *testing.T) {
+	t.Parallel()
+
+	serve := func(status int) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(status) })
+		server := httptest.NewServer(mux)
+		t.Cleanup(server.Close)
+		return server.Listener.Addr().String()
+	}
+	for _, tc := range []struct {
+		name, address string
+		want          bool
+	}{
+		{name: "answers 200", address: serve(http.StatusOK), want: true},
+		{name: "answers 503", address: serve(http.StatusServiceUnavailable)},
+		{name: "hangs up", address: strings.TrimPrefix(netfixture.DeadEndpoint(t), "http://")},
+		{name: "is no address", address: "%zz"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := healthy(tc.address); got != tc.want {
+				t.Errorf("healthy(%s) = %t, want %t", tc.address, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRefuses_APortStillHeld_DoesNotRefuse covers the answer the check fails
+// a release on: something still accepts connections where the server did.
+func TestRefuses_APortStillHeld_DoesNotRefuse(t *testing.T) {
+	t.Parallel()
+
+	if address := strings.TrimPrefix(netfixture.DeadEndpoint(t), "http://"); refuses(address) {
+		t.Errorf("refuses(%s) = true although a listener holds the port", address)
+	}
+}
+
+// TestParseProcStat_ReadsPastTheCommandName covers the stat line: a command
+// name holding a space and a parenthesis, and lines with no state and parent
+// to read.
+func TestParseProcStat_ReadsPastTheCommandName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, line, state string
+		ppid              int
+		ok                bool
+	}{
+		{name: "a plain name", line: "42 (npx) S 7 42 42 0", state: "S", ppid: 7, ok: true},
+		{name: "a name with a parenthesis and a space", line: "42 (a) R 1) Z 7 42", state: "Z", ppid: 7, ok: true},
+		{name: "nothing after the name", line: "42 (npx)"},
+		{name: "a state and no parent", line: "42 (npx) S"},
+		{name: "a parent that is no number", line: "42 (npx) S x 42", state: "S"},
+		{name: "an empty line"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if state, ppid, ok := parseProcStat(tc.line); state != tc.state || ppid != tc.ppid || ok != tc.ok {
+				t.Errorf("parseProcStat = %q, %d, %t; want %q, %d, %t", state, ppid, ok, tc.state, tc.ppid, tc.ok)
+			}
+		})
+	}
+}
+
+// TestServerUnder_ADescendant_IsFoundUnderItsAncestorsAlone verifies that a
+// server started two shells below npx, as npm starts it through sh -c, is
+// found under npx, and that the same process is not found under one that is
+// no ancestor of it.
+func TestServerUnder_ADescendant_IsFoundUnderItsAncestorsAlone(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	server, inner, outer := filepath.Join(dir, "server"), filepath.Join(dir, "inner"), filepath.Join(dir, "outer")
+	copyExecutable(t, server)
+	writeScript(t, inner, fakeServerEnv+"=silent \""+server+"\"\nexit $?\n")
+	writeScript(t, outer, "\""+inner+"\"\nexit $?\n")
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(context.Background(), outer)
+	cmd.Stdin = reader
+	err = startCmd(cmd)
+	_ = reader.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := until(func() bool { return serverUnder(cmd.Process.Pid, server) != 0 }, 30*time.Second, 20*time.Millisecond)
+	if !found {
+		t.Errorf("no process running %s was found below %d", server, cmd.Process.Pid)
+	}
+	if pid := serverUnder(1<<30, server); pid != 0 {
+		t.Errorf("serverUnder found %d below a process that does not exist", pid)
+	}
+	// The end of its input is what tells the stand-in server to go, and both
+	// shells after it.
+	_ = writer.Close()
+	if waitErr := cmd.Wait(); waitErr != nil {
+		t.Errorf("the chain exited with %v", waitErr)
+	}
+}
+
+// wantServerEnded fails the test when a process still runs exe a while after
+// the check that started it returned: the check kills what it leaves, and
+// the kernel takes a moment to end it.
+func wantServerEnded(t *testing.T, exe string) {
+	t.Helper()
+	if !until(func() bool { return !serverRunning(exe) }, 10*time.Second, 20*time.Millisecond) {
+		t.Errorf("the check left %s running", exe)
+	}
+}
+
+// installedServer is where npm installs the server's binary for host below
+// project.
+func installedServer(project string, host releasePlatform) string {
+	return filepath.Join(project, "node_modules", npmScope, "gitlab-mcp-server-"+host.npmKey, binaryName)
+}
+
+// stopFixture returns a run of validate-npm, a project with the stand-in
+// server installed in it, and an npx that starts that server through a shell
+// with the environment variable env, name and value, set.
+func stopFixture(t *testing.T, env string) (n *npmValidation, project string, host releasePlatform) {
+	t.Helper()
+	host = releaseHost(t)
+	n, _ = newNpmRun(t, t.TempDir())
+	project = t.TempDir()
+	server := installedServer(project, host)
+	copyExecutable(t, server)
+	n.npx = filepath.Join(t.TempDir(), "npx")
+	writeScript(t, n.npx, env+" \""+server+"\" \"$@\"\nexit $?\n")
+	return n, project, host
+}
+
+// serverRunning reports whether any process still runs exe.
+func serverRunning(exe string) bool {
+	entries, _ := os.ReadDir(procDir)
+	return slices.ContainsFunc(entries, func(entry os.DirEntry) bool {
+		pid, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			return false
+		}
+		target, err := os.Readlink(filepath.Join(procDir, entry.Name(), "exe"))
+		return err == nil && target == exe && alive(pid)
+	})
 }
 
 // stopTook matches the line the stop check prints for a transport that
@@ -185,21 +427,12 @@ var stopTook = regexp.MustCompile(`stop \((\w+)\): SIGTERM to npx ended the serv
 func TestValidateNpm_StopUnderNpx_WaitsForTheLastThreadOfTheServer(t *testing.T) {
 	t.Parallel()
 
-	host, ok := hostPlatform()
-	if !ok {
-		t.Skip("no release platform for this host")
-	}
-	project, work := t.TempDir(), t.TempDir()
-	server := filepath.Join(project, "node_modules", npmScope, "gitlab-mcp-server-"+host.npmKey, binaryName)
-	copyExecutable(t, server)
-	var stdout, stderr bytes.Buffer
-	v := newValidation("validate-npm", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
-	v.npx = filepath.Join(work, "npx")
-	writeScript(t, v.npx, lingeringServerEnv+"=1 \""+server+"\" \"$@\"\nexit $?\n")
-	n := &npmValidation{validation: v, work: work}
+	n, project, host := stopFixture(t, lingeringServerEnv+"=1")
+	var stdout bytes.Buffer
+	n.stdout = &stdout
 	n.stopUnderNpx(project, host)
-	if len(v.problems) != 0 {
-		t.Errorf("problems %q, want none", v.problems)
+	if len(n.problems) != 0 {
+		t.Errorf("problems %q, want none", n.problems)
 	}
 	reported := map[string]time.Duration{}
 	for _, match := range stopTook.FindAllStringSubmatch(stdout.String(), -1) {
@@ -260,9 +493,7 @@ func TestAlive_ExitedChildAwaitingReap_ReadsAsGone(t *testing.T) {
 func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 	t.Parallel()
 
-	if _, ok := hostPlatform(); !ok {
-		t.Skip("no release platform for this host")
-	}
+	releaseHost(t)
 	for _, tc := range []struct {
 		name    string
 		install func(t *testing.T, dir string) error
@@ -281,14 +512,11 @@ func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			root := npmFixture(t)
-			var stdout, stderr bytes.Buffer
-			v := newValidation("validate-npm", root, "9.8.7", testFloor, &stdout, &stderr)
-			v.run = func(dir string, _ []string, _ string, _ ...string) ([]byte, error) { return nil, tc.install(t, dir) }
-			v.npx = filepath.Join(t.TempDir(), "no-npx")
-			n := &npmValidation{validation: v, packages: filepath.Join(root, npmPackageDir), main: filepath.Join(root, npmMainDir), work: t.TempDir(), pack: fakePack}
+			n, _ := newNpmRun(t, npmFixture(t))
+			n.run = func(dir string, _ []string, _ string, _ ...string) ([]byte, error) { return nil, tc.install(t, dir) }
+			n.npx = filepath.Join(t.TempDir(), "no-npx")
 			n.install()
-			wantProblem(t, v.problems, tc.want)
+			wantProblem(t, n.problems, tc.want)
 		})
 	}
 }
@@ -300,8 +528,7 @@ func TestValidateNpm_Install_ReportsWhatGoesWrong(t *testing.T) {
 func TestStopRun_Start_OverHTTP_GivesNpxAStdin(t *testing.T) {
 	t.Parallel()
 
-	var stdout, stderr bytes.Buffer
-	n := &npmValidation{validation: newValidation("validate-npm", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr), work: t.TempDir()}
+	n, _ := newNpmRun(t, t.TempDir())
 	run, err := n.prepareStop("http")
 	if err != nil {
 		t.Fatal(err)

@@ -32,7 +32,7 @@ func validateNugetFixture(t *testing.T, root, dir string) []string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	v := newValidation("validate-nuget", root, "9.8.7", testFloor, &stdout, &stderr)
-	v.validateNuget(dir)
+	v.validateNuget(dir, false)
 	return v.problems
 }
 
@@ -138,6 +138,21 @@ func TestValidateNuget_EachDefect_IsReported(t *testing.T) {
 			binary.LittleEndian.PutUint16(data[len(data)-13-2:], 13)
 			writeFile(t, dir, rid("linux-x64"), data)
 		}, want: "archive comment"},
+		{name: "a package of another name", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			writeFile(t, dir, "other.1.0.0.nupkg", []byte("not one of ours"))
+		}, want: `the directory holds ["gitlab-mcp-server.9.8.7.nupkg"`},
+		{name: "a directory named as a package", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			if err := errors.Join(os.Remove(filepath.Join(dir, pointer)), os.Mkdir(filepath.Join(dir, pointer), 0o750)); err != nil {
+				t.Fatal(err)
+			}
+		}, want: pointer + ": read "},
+		{name: "a nuspec that cannot be read", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			corruptZipEntry(t, filepath.Join(dir, pointer), nugetID+".nuspec")
+		}, want: pointer + ": " + nugetID + ".nuspec cannot be read"},
+		{name: "a runtime package without its nuspec", pkg: rid("osx-x64"), edit: dropEntry(nugetID + ".osx-x64.nuspec"), want: nugetID + ".osx-x64.nuspec missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -160,6 +175,23 @@ func TestValidateNuget_EachDefect_IsReported(t *testing.T) {
 			wantProblem(t, validateNugetFixture(t, root, dir), tc.want)
 		})
 	}
+}
+
+// TestValidateNuget_ADirectoryThatIsNotThere_IsAProblem covers a directory
+// name that is wrong: the run fails naming it, and nothing is installed.
+func TestValidateNuget_ADirectoryThatIsNotThere_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-nuget", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+	v.dotnet = writeStandIn(t, t.TempDir(), "dotnet", standInServer())
+	v.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+		t.Errorf("the run started %s", name)
+		return nil, errors.New("not run")
+	}
+	absent := filepath.Join(t.TempDir(), "absent")
+	v.validateNuget(absent, true)
+	wantProblem(t, v.problems, absent+" cannot be read: ")
 }
 
 // TestValidateNuget_AnUnverifiedBuild_IsRefused covers packages built with
@@ -301,7 +333,7 @@ func TestValidateNuget_Install_DrivesTheShimAndDnx(t *testing.T) {
 				writeStandIn(t, tools, binaryName, standInServer())
 				return nil, nil
 			}
-			v.nugetHandshake(dir)
+			v.validateNuget(dir, true)
 			if tc.want != "" {
 				wantProblem(t, v.problems, tc.want)
 				return
@@ -334,11 +366,7 @@ func TestNugetInstall_WithoutDotnet_IsAProblem(t *testing.T) {
 		t.Error("the install tier ran a program although there is no dotnet")
 		return nil, errors.New("not run")
 	}
-	v.validateNuget(dir)
-	if len(v.problems) != 0 {
-		t.Fatalf("problems %q before the install tier, want none", v.problems)
-	}
-	v.nugetInstall(dir)
+	v.validateNuget(dir, true)
 	if len(v.problems) != 1 || !strings.Contains(v.problems[0], "dotnet is not on PATH; install the .NET 10 SDK or pass --no-install") {
 		t.Errorf("problems %q, want the missing SDK said once", v.problems)
 	}

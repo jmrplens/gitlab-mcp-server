@@ -13,7 +13,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -25,6 +24,16 @@ import (
 const (
 	npmMinBinary      = 5_000_000
 	npmHandshakeLimit = 60 * time.Second
+)
+
+// How long the server may outlive a SIGTERM to the npx process that started
+// it, and how long npx may take to install nothing and start the server. The
+// launcher checks its parent once a second and the server's own shutdown
+// takes well under one, so ten seconds fails only a server nothing stopped;
+// a cold runner makes npx slower than it looks.
+const (
+	npmStopLimit  = 10 * time.Second
+	npmStartLimit = 30 * time.Second
 )
 
 // runValidateNpm is the validate-npm subcommand.
@@ -42,13 +51,7 @@ func runValidateNpm(root string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer func() { _ = os.RemoveAll(work) }()
-	n := &npmValidation{validation: v, packages: localPath(root, *packages), main: localPath(root, *main), work: work, pack: npmPack}
-	n.structural()
-	if flags.noInstall {
-		fmt.Fprintln(stdout, "runtime: skipped (--no-install)")
-	} else if len(v.problems) == 0 {
-		n.install()
-	}
+	newNpmValidation(v, localPath(root, *packages), localPath(root, *main), work).validateNpm(!flags.noInstall)
 	return v.finish("the npm distribution")
 }
 
@@ -60,6 +63,34 @@ type npmValidation struct {
 	// path, a seam so a test needs no npm.
 	pack   func(v *validation, dir, dest string) (string, error)
 	record *verified
+	// startLimit and stopLimit are how long the server may take to answer
+	// under npx and to end after the SIGTERM, and listen the address a free
+	// port is asked for on, fields so a test need not sit the limits out and
+	// can ask for an address there is not.
+	startLimit, stopLimit time.Duration
+	listen                string
+}
+
+// newNpmValidation returns a run of v over the platform packages in packages
+// and the launcher in main, with work as its scratch directory.
+func newNpmValidation(v *validation, packages, main, work string) *npmValidation {
+	return &npmValidation{
+		validation: v, packages: packages, main: main, work: work, pack: npmPack,
+		startLimit: npmStartLimit, stopLimit: npmStopLimit, listen: "127.0.0.1:0",
+	}
+}
+
+// validateNpm runs the structural checks and, with install and no problem
+// found by them, the install tier.
+func (n *npmValidation) validateNpm(install bool) {
+	n.structural()
+	if !install {
+		fmt.Fprintln(n.stdout, "runtime: skipped (--no-install)")
+		return
+	}
+	if len(n.problems) == 0 {
+		n.install()
+	}
 }
 
 // npmPack packs dir with npm pack, which is the point: the check reads the
@@ -230,9 +261,9 @@ func (n *npmValidation) validatePlatform(p releasePlatform, license []byte) {
 // platform package, drives an MCP handshake through the launcher, and on
 // Linux checks the server stops when npx is told to.
 func (n *npmValidation) install() {
-	host, ok := hostPlatform()
+	host, ok := hostPlatform(n.goos, n.goarch)
 	if !ok {
-		fmt.Fprintf(n.stdout, "runtime: host is %s/%s, no matching package to run; structural checks only\n", runtime.GOOS, runtime.GOARCH)
+		fmt.Fprintf(n.stdout, "runtime: host is %s/%s, no matching package to run; structural checks only\n", n.goos, n.goarch)
 		return
 	}
 	// runtimeFailure is how a step of the install that could not be taken
@@ -274,10 +305,15 @@ func (n *npmValidation) install() {
 	for _, name := range installed {
 		n.check(!strings.HasPrefix(name, "gitlab-mcp-server-") || name == want, "runtime: a package for another platform was installed: %q", installed)
 	}
-	bin := filepath.Join(project, "node_modules", ".bin", binaryName)
-	if runtime.GOOS == "windows" {
-		bin += ".cmd"
-	}
-	n.handshake("npm launcher on "+host.npmKey, project, nil, npmHandshakeLimit, bin)
+	n.handshake("npm launcher on "+host.npmKey, project, nil, npmHandshakeLimit, filepath.Join(project, "node_modules", ".bin", npmShim(n.goos)))
 	n.stopUnderNpx(project, host)
+}
+
+// npmShim is the file npm install leaves in node_modules/.bin on goos to
+// start the launcher by.
+func npmShim(goos string) string {
+	if goos == "windows" {
+		return binaryName + ".cmd"
+	}
+	return binaryName
 }
