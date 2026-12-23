@@ -8,9 +8,13 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"hash/crc32"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,7 +36,7 @@ func validateNugetFixture(t *testing.T, root, dir string) []string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	v := newValidation("validate-nuget", root, "9.8.7", testFloor, &stdout, &stderr)
-	v.validateNuget(dir)
+	v.validateNuget(dir, false)
 	return v.problems
 }
 
@@ -138,6 +142,32 @@ func TestValidateNuget_EachDefect_IsReported(t *testing.T) {
 			binary.LittleEndian.PutUint16(data[len(data)-13-2:], 13)
 			writeFile(t, dir, rid("linux-x64"), data)
 		}, want: "archive comment"},
+		{name: "a package of another name", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			writeFile(t, dir, "other.1.0.0.nupkg", []byte("not one of ours"))
+		}, want: `the directory holds ["gitlab-mcp-server.9.8.7.nupkg"`},
+		{name: "a directory named as a package", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			if err := errors.Join(os.Remove(filepath.Join(dir, pointer)), os.Mkdir(filepath.Join(dir, pointer), 0o750)); err != nil {
+				t.Fatal(err)
+			}
+		}, want: pointer + ": read "},
+		{name: "a nuspec that cannot be read", damage: func(t *testing.T, _, dir string) {
+			t.Helper()
+			corruptZipEntry(t, filepath.Join(dir, pointer), nugetID+".nuspec")
+		}, want: pointer + ": " + nugetID + ".nuspec cannot be read"},
+		{name: "a nuspec without metadata", pkg: pointer, edit: replaceEntry(nugetID+".nuspec", []byte(`<package xmlns="`+nugetNuspecNS+`"></package>`)), want: "no <metadata> in the nuspec namespace"},
+		{name: "a nuspec of another version", pkg: rid("osx-x64"), edit: editEntry(nugetID+".osx-x64.nuspec", "<version>9.8.7<", "<version>1.0.0<"), want: `nuspec version is "1.0.0", want "9.8.7"`},
+		{name: "two pointer commands", pkg: pointer, edit: editEntry(settings, `<Command Name="gitlab-mcp-server" />`, `<Command Name="gitlab-mcp-server" /><Command Name="gitlab-mcp-server" />`), want: "exactly one command named gitlab-mcp-server"},
+		{name: "a pointer command of another name", pkg: pointer, edit: editEntry(settings, `<Command Name="gitlab-mcp-server"`, `<Command Name="other"`), want: "exactly one command named gitlab-mcp-server"},
+		{name: "two runtime commands", pkg: rid("osx-x64"), edit: editEntry("tools/any/osx-x64/DotnetToolSettings.xml", "</Commands>", `<Command Name="other" /></Commands>`), want: "the command must be gitlab-mcp-server"},
+		{name: "a runtime command of another name", pkg: rid("osx-x64"), edit: editEntry("tools/any/osx-x64/DotnetToolSettings.xml", `Name="gitlab-mcp-server"`, `Name="other"`), want: "the command must be gitlab-mcp-server"},
+		{name: "a runtime command starting another file", pkg: rid("win-x64"), edit: editEntry("tools/any/win-x64/DotnetToolSettings.xml", `EntryPoint="gitlab-mcp-server.exe"`, `EntryPoint="gitlab-mcp-server"`), want: "with EntryPoint=gitlab-mcp-server.exe"},
+		{name: "the pointer carries a Windows binary", pkg: pointer, edit: func(e []zipFixtureEntry) []zipFixtureEntry {
+			return append(e, zipFixtureEntry{name: "tools/gitlab-mcp-server.exe", data: []byte("x"), mode: 0o100644})
+		}, want: "the pointer carries a binary (tools/gitlab-mcp-server.exe)"},
+		{name: "a link for a binary", pkg: rid("osx-x64"), edit: setMode("tools/any/osx-x64/gitlab-mcp-server", 0o120755), want: "with the execute bit, got mode 120755"},
+		{name: "a runtime package without its nuspec", pkg: rid("osx-x64"), edit: dropEntry(nugetID + ".osx-x64.nuspec"), want: nugetID + ".osx-x64.nuspec missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -162,6 +192,52 @@ func TestValidateNuget_EachDefect_IsReported(t *testing.T) {
 	}
 }
 
+// TestValidateNuget_ThePointer_HasNoMoreProblemsThanItsOwn holds the exact
+// problems of two pointers the table above could not tell apart from others:
+// one whose README is declared and gone, which is not a README undeclared,
+// and one whose server.json also names a package of another registry, which
+// is nothing wrong.
+func TestValidateNuget_ThePointer_HasNoMoreProblemsThanItsOwn(t *testing.T) {
+	t.Parallel()
+
+	pointer := nugetPackageName(nugetID, "9.8.7")
+	for _, tc := range []struct {
+		name string
+		edit func([]zipFixtureEntry) []zipFixtureEntry
+		want []string
+	}{
+		{name: "a README declared and missing", edit: dropEntry("README.md"), want: []string{pointer + ": nuspec <readme> names README.md but the package has no such file"}},
+		{name: "a package of another registry", edit: editEntry(".mcp/server.json", `"packages": [`, `"packages": [{"registryType": "npm", "identifier": "x", "version": "1.0.0"},`)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root, dir := nugetFixture(t)
+			rewriteZip(t, filepath.Join(dir, pointer), tc.edit)
+			if problems := validateNugetFixture(t, root, dir); !slices.Equal(problems, tc.want) {
+				t.Errorf("problems %q, want %q", problems, tc.want)
+			}
+		})
+	}
+}
+
+// TestValidateNuget_ADirectoryThatIsNotThere_IsAProblem covers a directory
+// name that is wrong: the run fails naming it, and nothing is installed.
+func TestValidateNuget_ADirectoryThatIsNotThere_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-nuget", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+	v.dotnet = writeStandIn(t, t.TempDir(), "dotnet", standInServer())
+	v.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+		t.Errorf("the run started %s", name)
+		return nil, errors.New("not run")
+	}
+	absent := filepath.Join(t.TempDir(), "absent")
+	v.validateNuget(absent, true)
+	wantProblem(t, v.problems, absent+" cannot be read: ")
+}
+
 // TestValidateNuget_AnUnverifiedBuild_IsRefused covers packages built with
 // --allow-unverified.
 func TestValidateNuget_AnUnverifiedBuild_IsRefused(t *testing.T) {
@@ -173,6 +249,37 @@ func TestValidateNuget_AnUnverifiedBuild_IsRefused(t *testing.T) {
 	}
 	build(t, root, "nuget", "--binaries", "dist", "--version", "9.8.7", "--allow-unverified")
 	wantProblem(t, validateNugetFixture(t, root, filepath.Join(root, nugetOutDir)), "packaged with --allow-unverified")
+}
+
+// setUint16 returns a damage that writes value over the two bytes at offset.
+func setUint16(offset int, value uint16) func([]byte) []byte {
+	return func(data []byte) []byte {
+		binary.LittleEndian.PutUint16(data[offset:], value)
+		return data
+	}
+}
+
+// setUint32 returns a damage that writes value over the four bytes at offset.
+func setUint32(offset int, value uint32) func([]byte) []byte {
+	return func(data []byte) []byte {
+		binary.LittleEndian.PutUint32(data[offset:], value)
+		return data
+	}
+}
+
+// TestSignableLayoutProblems_AnEmptyArchive_HasNone verifies that an archive
+// of an end record alone, with no room before it for a zip64 locator, is read
+// rather than read past.
+func TestSignableLayoutProblems_AnEmptyArchive_HasNone(t *testing.T) {
+	t.Parallel()
+
+	if problems := signableLayoutProblems(append([]byte("PK\x05\x06"), make([]byte, 18)...)); len(problems) != 0 {
+		t.Errorf("problems %q, want none", problems)
+	}
+	zip64 := slices.Concat([]byte("PK\x06\x07"), make([]byte, 16), []byte("PK\x05\x06"), make([]byte, 18))
+	if problems := signableLayoutProblems(zip64); !slices.Equal(problems, []string{"the archive ends in zip64 form"}) {
+		t.Errorf("problems %q over an archive that opens with a zip64 locator, want it named", problems)
+	}
 }
 
 // TestSignableLayoutProblems_NamesEachDamagedRecord reaches the records
@@ -214,6 +321,22 @@ func TestSignableLayoutProblems_NamesEachDamagedRecord(t *testing.T) {
 			copy(data, "XXXX")
 			return data
 		}, want: "names a local header at offset 0 that is not one"},
+		{name: "an end record cut short", damage: func(data []byte) []byte { return data[:eocd+10] }, want: "no end-of-central-directory record"},
+		{name: "a zip64 locator", damage: func(data []byte) []byte {
+			copy(data[eocd-20:], "PK\x06\x07")
+			return data
+		}, want: "the archive ends in zip64 form"},
+		{name: "a zip64 count on this disk", damage: setUint16(eocd+8, 0xffff), want: "the archive ends in zip64 form"},
+		{name: "a zip64 count", damage: setUint16(eocd+10, 0xffff), want: "the archive ends in zip64 form"},
+		{name: "a zip64 directory size", damage: setUint32(eocd+12, 0xffffffff), want: "the archive ends in zip64 form"},
+		{name: "a record more than there are", damage: setUint16(eocd+10, 3), want: fmt.Sprintf("no central directory record at offset %d", eocd)},
+		{name: "a zip64 compressed size", damage: setUint32(cd+20, 0xffffffff), want: "a is stored in zip64 form"},
+		{name: "a zip64 size", damage: setUint32(cd+24, 0xffffffff), want: "a is stored in zip64 form"},
+		{name: "a local header past the end", damage: setUint32(cd+42, uint32(eocd)), want: fmt.Sprintf("a names a local header at offset %d that is not one", eocd)},                          //#nosec G115 -- a fixture of a few hundred bytes
+		{name: "a local header where the file ends", damage: setUint32(cd+42, uint32(len(pristine))), want: fmt.Sprintf("a names a local header at offset %d that is not one", len(pristine))}, //#nosec G115 -- a fixture of a few hundred bytes
+		// The comment length of the first record puts the second where the file ends.
+		{name: "a record where the file ends", damage: setUint16(cd+32, uint16(len(pristine)-cd-47)), want: fmt.Sprintf("no central directory record at offset %d", len(pristine))}, //#nosec G115 -- a fixture of a few hundred bytes
+		{name: "a data descriptor in the local header alone", damage: setUint16(6, 0x8), want: "a is written with a data descriptor"},
 		{name: "a zip64 offset", damage: func(data []byte) []byte {
 			binary.LittleEndian.PutUint32(data[cd+42:], 0xffffffff)
 			return data
@@ -222,7 +345,9 @@ func TestSignableLayoutProblems_NamesEachDamagedRecord(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			problems := signableLayoutProblems(tc.damage(bytes.Clone(pristine)))
+			// Clipped, so that a read past the end panics rather than
+			// finding the spare capacity of the clone.
+			problems := signableLayoutProblems(tc.damage(slices.Clip(bytes.Clone(pristine))))
 			wantProblem(t, problems, tc.want)
 		})
 	}
@@ -243,6 +368,53 @@ func TestSignableLayoutProblems_NamesEachDamagedRecord(t *testing.T) {
 		}
 		wantProblem(t, signableLayoutProblems(data), "a is stored in zip64 form")
 	})
+}
+
+// TestSignableLayoutProblems_ExtraFieldsAndComments_AreReadInPlace covers
+// entries that carry an extra field and a comment, over which each record is
+// found by the lengths of the one before: the archive has no problem as it
+// is, and one naming the entry when the field of either of its two headers
+// is a zip64 one.
+func TestSignableLayoutProblems_ExtraFieldsAndComments_AreReadInPlace(t *testing.T) {
+	t.Parallel()
+
+	var archive bytes.Buffer
+	writer := zip.NewWriter(&archive)
+	// sequential: setup steps writing the entries of one archive, in order
+	for _, name := range []string{"a", "b"} {
+		part, err := writer.CreateRaw(&zip.FileHeader{
+			Name: name, Comment: "a note", Extra: []byte{0x55, 0x54, 0x01, 0x00, 0x09},
+			CRC32: crc32.ChecksumIEEE([]byte(name)), CompressedSize64: 1, UncompressedSize64: 1,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = io.WriteString(part, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	pristine := archive.Bytes()
+	cd := bytes.Index(pristine, []byte("PK\x01\x02"))
+	for _, tc := range []struct {
+		name   string
+		damage func(data []byte) []byte
+		want   []string
+	}{
+		{name: "neither is zip64", damage: func(data []byte) []byte { return data }},
+		{name: "zip64 in the directory", damage: setUint16(cd+47, 0x0001), want: []string{"a is stored in zip64 form"}},
+		{name: "zip64 in the local header", damage: setUint16(31, 0x0001), want: []string{"a is stored in zip64 form"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if problems := signableLayoutProblems(tc.damage(bytes.Clone(pristine))); !slices.Equal(problems, tc.want) {
+				t.Errorf("problems %q, want %q", problems, tc.want)
+			}
+		})
+	}
 }
 
 // TestExtraFieldIDs_ReadsEveryHeaderAndStopsAtAShortTail covers the extra
@@ -301,7 +473,7 @@ func TestValidateNuget_Install_DrivesTheShimAndDnx(t *testing.T) {
 				writeStandIn(t, tools, binaryName, standInServer())
 				return nil, nil
 			}
-			v.nugetHandshake(dir)
+			v.validateNuget(dir, true)
 			if tc.want != "" {
 				wantProblem(t, v.problems, tc.want)
 				return
@@ -334,11 +506,7 @@ func TestNugetInstall_WithoutDotnet_IsAProblem(t *testing.T) {
 		t.Error("the install tier ran a program although there is no dotnet")
 		return nil, errors.New("not run")
 	}
-	v.validateNuget(dir)
-	if len(v.problems) != 0 {
-		t.Fatalf("problems %q before the install tier, want none", v.problems)
-	}
-	v.nugetInstall(dir)
+	v.validateNuget(dir, true)
 	if len(v.problems) != 1 || !strings.Contains(v.problems[0], "dotnet is not on PATH; install the .NET 10 SDK or pass --no-install") {
 		t.Errorf("problems %q, want the missing SDK said once", v.problems)
 	}

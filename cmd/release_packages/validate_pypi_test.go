@@ -10,11 +10,13 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -114,6 +116,39 @@ func TestValidatePypi_EachDeparture_IsNamed(t *testing.T) {
 			t.Helper()
 			corruptZipEntry(t, filepath.Join(wheels, wheel), "gitlab_mcp_server/__init__.py")
 		}, want: "gitlab_mcp_server/__init__.py cannot be read"},
+		{name: "METADATA that cannot be read", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			corruptZipEntry(t, filepath.Join(wheels, wheel), metadata)
+		}, want: metadata + " cannot be read"},
+		{name: "METADATA compressed in a way nothing reads", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			unknownMethod(t, filepath.Join(wheels, wheel), metadata)
+		}, want: metadata + " cannot be read: zip: unsupported compression algorithm"},
+		{name: "no Metadata-Version", edit: editEntry(metadata, "Metadata-Version: 2.4\n", ""), want: `Metadata-Version is ""`},
+		{name: "no entry points", edit: dropEntry(distInfo + "/entry_points.txt"), want: distInfo + "/entry_points.txt missing"},
+		{name: "a RECORD with the wrong size", edit: func(e []zipFixtureEntry) []zipFixtureEntry {
+			for i := range e {
+				if e[i].name == record {
+					before, after, _ := strings.Cut(string(e[i].data), metadata+",")
+					digest, rest, _ := strings.Cut(after, "\n")
+					e[i].data = []byte(before + metadata + "," + digest + "0\n" + rest)
+				}
+			}
+			return e
+		}, want: "RECORD mismatch for " + metadata},
+		{name: "a link for a binary", edit: setMode(binaryEntry, 0o120755), want: "with the execute bit (pip honors the bits only on one), got mode 120755"},
+		{name: "a license that cannot be read", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			corruptZipEntry(t, filepath.Join(wheels, wheel), licenses+licensePath)
+		}, want: licenses + "LICENSE is not the repository's LICENSE"},
+		{name: "no notices", edit: dropEntry(licenses + noticesName), want: `holds ["LICENSE"] but METADATA declares ["LICENSE" "THIRD_PARTY_NOTICES"]`},
+		{name: "no record of what was verified", before: func(t *testing.T, _, wheels string) {
+			t.Helper()
+			if err := os.Remove(filepath.Join(wheels, verifiedManifest)); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "assembled without verified-binaries.json"},
+		{name: "a RECORD line short of a field", edit: editEntry(record, metadata+",", metadata+";"), want: `is not path,digest,size`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -161,6 +196,136 @@ func corruptZipEntry(t *testing.T, file, entry string) {
 	data[offset] ^= 0xff
 	if err = os.WriteFile(file, data, 0o600); err != nil { //#nosec G703 -- a wheel the test built in its own temporary directory
 		t.Fatal(err)
+	}
+}
+
+// unknownMethod records entry in the central directory of the archive at file
+// as compressed by a method archive/zip has no reader for.
+func unknownMethod(t *testing.T, file, entry string) {
+	t.Helper()
+	data, err := os.ReadFile(file) //#nosec G304 -- a wheel the test built
+	if err != nil {
+		t.Fatal(err)
+	}
+	const nameAt, methodAt = 46, 10
+	for at := 0; ; at++ {
+		next := bytes.Index(data[at:], []byte("PK\x01\x02"))
+		if next < 0 {
+			t.Fatalf("%s lists no %s", file, entry)
+		}
+		at += next
+		if bytes.HasPrefix(data[at+nameAt:], []byte(entry)) {
+			binary.LittleEndian.PutUint16(data[at+methodAt:], 0xfffe)
+			break
+		}
+	}
+	if err = os.WriteFile(file, data, 0o600); err != nil { //#nosec G703 -- a wheel the test built in its own temporary directory
+		t.Fatal(err)
+	}
+}
+
+// TestValidatePypi_TheGlibcATagPromises_IsTheNewestAllowed holds the Linux
+// binary to glibc 2.17 exactly: a symbol of that version is what the tag
+// promises, and one of the next minor or the next major is not.
+func TestValidatePypi_TheGlibcATagPromises_IsTheNewestAllowed(t *testing.T) {
+	t.Parallel()
+
+	linux := releasePlatforms[0]
+	for symbol, refused := range map[string]string{
+		"GLIBC_1.99": "", "GLIBC_2.17": "",
+		"GLIBC_2.18": "demands glibc 2.18 but the tag promises 2.17", "GLIBC_3.0": "demands glibc 3.0 but the tag promises 2.17",
+	} {
+		t.Run(symbol, func(t *testing.T) {
+			t.Parallel()
+
+			root, wheels := pypiFixture(t)
+			rewriteZip(t, filepath.Join(wheels, pypiWheelName("9.8.7", linux.wheelTag)),
+				replaceEntry(pypiNorm+"-9.8.7.data/scripts/"+binaryName, append(standInBinary(linux, "release"), symbol...)))
+			problems := validatePypiFixture(t, root, wheels)
+			if refused != "" {
+				wantProblem(t, problems, refused)
+				return
+			}
+			if slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, "demands glibc") }) {
+				t.Errorf("problems %q, want none about glibc", problems)
+			}
+		})
+	}
+}
+
+// TestHostPlatform_ASystemAndAMachine_NameTheOneOfBoth covers the platform
+// a host installs: its system's and its machine's, and none when the release
+// builds the one without the other.
+func TestHostPlatform_ASystemAndAMachine_NameTheOneOfBoth(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ goos, goarch, key string }{
+		{goos: "linux", goarch: "arm64", key: "linux-arm64"},
+		{goos: "windows", goarch: "amd64", key: "windows-amd64"},
+		{goos: "linux", goarch: "riscv64"},
+		{goos: "freebsd", goarch: "amd64"},
+	} {
+		t.Run(tc.goos+"/"+tc.goarch, func(t *testing.T) {
+			t.Parallel()
+
+			if p, ok := hostPlatform(tc.goos, tc.goarch); p.key != tc.key || ok != (tc.key != "") {
+				t.Errorf("hostPlatform = %q, %t; want %q", p.key, ok, tc.key)
+			}
+		})
+	}
+}
+
+// TestValidatePypi_NoWheelOfTheRelease_RunsNothing covers a wheelhouse that
+// holds wheels, none of them the release's: that is the problem, and neither
+// twine nor an install is run over it.
+func TestValidatePypi_NoWheelOfTheRelease_RunsNothing(t *testing.T) {
+	t.Parallel()
+
+	root := releaseTree(t)
+	writeFile(t, root, "wheels/other-1.0.0-py3-none-any.whl", []byte("not one of ours"))
+	writeFile(t, root, "wheels/"+verifiedManifest, []byte(`{"version":"9.8.7","verified":true,"notices":"n"}`))
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-pypi", root, "9.8.7", testFloor, &stdout, &stderr)
+	v.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+		t.Errorf("the run started %s", name)
+		return nil, errors.New("not run")
+	}
+	v.validatePypi(filepath.Join(root, "wheels"), true)
+	if want := `the wheelhouse holds ["other-1.0.0-py3-none-any.whl"] but the release needs exactly [`; len(v.problems) != 1 || !strings.HasPrefix(v.problems[0], want) {
+		t.Errorf("problems %q, want %q alone", v.problems, want)
+	}
+}
+
+// TestValidatePypi_AWheelhouseThatIsNotThere_IsAProblem covers a directory
+// name that is wrong: the run fails naming it, and nothing is installed.
+func TestValidatePypi_AWheelhouseThatIsNotThere_IsAProblem(t *testing.T) {
+	t.Parallel()
+
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-pypi", t.TempDir(), "9.8.7", testFloor, &stdout, &stderr)
+	v.run = func(_ string, _ []string, name string, _ ...string) ([]byte, error) {
+		t.Errorf("the run started %s", name)
+		return nil, errors.New("not run")
+	}
+	absent := filepath.Join(t.TempDir(), "absent")
+	v.validatePypi(absent, true)
+	wantProblem(t, v.problems, "the wheelhouse "+absent+" cannot be read: ")
+}
+
+// TestValidatePypi_Install_OnAHostWithNoWheel_SaysSoAndPasses verifies that
+// a machine the release builds no wheel for still passes sound wheels, with
+// the handshake said as skipped and no virtual environment made.
+func TestValidatePypi_Install_OnAHostWithNoWheel_SaysSoAndPasses(t *testing.T) {
+	t.Parallel()
+
+	root, wheels := pypiFixture(t)
+	var stdout, stderr bytes.Buffer
+	v := newValidation("validate-pypi", root, "9.8.7", testFloor, &stdout, &stderr)
+	v.goos, v.goarch = "plan9", "mips"
+	v.run = standInPython(t, "venv")
+	v.validatePypi(wheels, true)
+	if len(v.problems) != 0 || !strings.Contains(stdout.String(), "handshake: no wheel for plan9/mips, skipping the install") {
+		t.Errorf("problems %q, stdout %q; want none and the skip said", v.problems, stdout.String())
 	}
 }
 
@@ -333,9 +498,7 @@ func interpreterStandIns(answers map[string]string, versions *int, ran *[]string
 func TestValidatePypi_Install_DrivesBothConsoleScripts(t *testing.T) {
 	t.Parallel()
 
-	if _, ok := hostPlatform(); !ok {
-		t.Skip("no release platform for this host")
-	}
+	releaseHost(t)
 	for _, tc := range []struct {
 		name, fail, want string
 	}{

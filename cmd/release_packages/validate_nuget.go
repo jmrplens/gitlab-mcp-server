@@ -16,7 +16,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -46,12 +45,17 @@ func runValidateNuget(root string, args []string, stdout, stderr io.Writer) int 
 		return 2
 	}
 	v := newValidation("validate-nuget", root, flags.version, nugetMinBinary, stdout, stderr)
-	dir := localPath(root, *packages)
-	v.validateNuget(dir)
-	if !flags.noInstall && len(v.problems) == 0 {
+	v.validateNuget(localPath(root, *packages), !flags.noInstall)
+	return v.finish("all packages")
+}
+
+// validateNuget checks the packages in dir: every offline check and, with
+// install and no problem found by them, the install tier.
+func (v *validation) validateNuget(dir string, install bool) {
+	v.checkNuget(dir)
+	if install && len(v.problems) == 0 {
 		v.nugetInstall(dir)
 	}
-	return v.finish("all packages")
 }
 
 // nugetInstall is the install tier: the handshake through the .NET SDK, and
@@ -74,10 +78,10 @@ func nugetExpected(version string) map[string]releasePlatform {
 	return expected
 }
 
-// validateNuget runs every offline check over the packages in dir: exactly
+// checkNuget runs every offline check over the packages in dir: exactly
 // the seven packages of the version and nothing else, each archive's layout
 // as nuget.org's signature leaves intact, and each package's contents.
-func (v *validation) validateNuget(dir string) {
+func (v *validation) checkNuget(dir string) {
 	record := v.readVerified(dir, true)
 	expected := nugetExpected(v.version)
 	entries, err := os.ReadDir(dir)
@@ -497,6 +501,15 @@ func (v *validation) validateRIDPackage(name string, archive *zip.Reader, p rele
 	v.checkBinary(name, p, data, record, p.key)
 }
 
+// dotnetShim is the file dotnet tool install leaves on goos to start the
+// tool by.
+func dotnetShim(goos string) string {
+	if goos == "windows" {
+		return binaryName + ".exe"
+	}
+	return binaryName
+}
+
 // nugetHandshake installs the tool from the packages with dotnet tool
 // install into a throwaway directory and runs it again through dnx, and
 // both must answer an MCP handshake. --source replaces every configured
@@ -521,10 +534,7 @@ func (v *validation) nugetHandshake(dir string) {
 		v.failf("dotnet tool install failed: %v\n%s", err, out)
 		return
 	}
-	shim := filepath.Join(tools, binaryName)
-	if runtime.GOOS == "windows" {
-		shim += ".exe"
-	}
+	shim := filepath.Join(tools, dotnetShim(v.goos))
 	if _, err = os.Stat(shim); err != nil {
 		v.failf("dotnet tool install left no %s in %s", filepath.Base(shim), tools)
 		return

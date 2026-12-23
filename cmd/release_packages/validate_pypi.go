@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -98,9 +97,9 @@ func (v *validation) validatePypi(dir string, install bool) {
 	if !install || len(v.problems) > 0 {
 		return
 	}
-	host, ok := hostPlatform()
+	host, ok := hostPlatform(v.goos, v.goarch)
 	if !ok {
-		fmt.Fprintf(v.stdout, "handshake: no wheel for %s/%s, skipping the install\n", runtime.GOOS, runtime.GOARCH)
+		fmt.Fprintf(v.stdout, "handshake: no wheel for %s/%s, skipping the install\n", v.goos, v.goarch)
 		return
 	}
 	v.pypiHandshake(filepath.Join(dir, pypiWheelName(v.version, host.wheelTag)))
@@ -116,10 +115,10 @@ func mapKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// hostPlatform is the release platform of the running host, if it is one.
-func hostPlatform() (releasePlatform, bool) {
+// hostPlatform is the release platform of a goos/goarch host, if it is one.
+func hostPlatform(goos, goarch string) (releasePlatform, bool) {
 	for _, p := range releasePlatforms {
-		if p.goos() == runtime.GOOS && p.goarch() == runtime.GOARCH {
+		if p.goos() == goos && p.goarch() == goarch {
 			return p, true
 		}
 	}
@@ -381,6 +380,15 @@ func (v *validation) twineCheck(wheels []string) {
 	fmt.Fprintf(v.stdout, "twine: check --strict passed for %d wheels\n", len(wheels))
 }
 
+// venvScripts is the directory of a virtual environment on goos that holds
+// pip and the console scripts it installs.
+func venvScripts(goos string) string {
+	if goos == "windows" {
+		return "Scripts"
+	}
+	return "bin"
+}
+
 // pypiHandshake installs the wheel into a throwaway virtual environment and
 // drives both console scripts, the binary under its own name and the one
 // named after the distribution. pip runs in the temporary directory, so the
@@ -408,10 +416,7 @@ func (v *validation) pypiHandshake(wheel string) {
 		v.failf("handshake: %s -m venv failed: %v\n%s", strings.Join(python, " "), venvErr, out)
 		return
 	}
-	bin := filepath.Join(venv, "bin")
-	if runtime.GOOS == "windows" {
-		bin = filepath.Join(venv, "Scripts")
-	}
+	bin := filepath.Join(venv, venvScripts(v.goos))
 	if out, pipErr := v.run(tmp, nil, filepath.Join(bin, "pip"), "install", "--quiet", "--no-index", wheel); pipErr != nil {
 		v.failf("handshake: pip install failed: %v\n%s", pipErr, out)
 		return

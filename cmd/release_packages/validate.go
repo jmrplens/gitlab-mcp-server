@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -51,6 +52,15 @@ type validation struct {
 	pythons   [][]string
 	python    []string
 	pythonErr error
+	// goos and goarch are the host an install tier picks its package for,
+	// fields so a test can stand in for a host the release builds nothing
+	// for.
+	goos, goarch string
+	// remove deletes a file and openPipe makes a pipe, fields so a test can
+	// stand in for a directory the run may not change and for a process out
+	// of descriptors.
+	remove   func(file string) error
+	openPipe func() (r, w *os.File, err error)
 
 	problems []string
 }
@@ -61,6 +71,7 @@ func newValidation(name, root, version string, minBinary int, stdout, stderr io.
 	return &validation{
 		name: name, root: root, version: version, stdout: stdout, stderr: stderr, minBinary: minBinary,
 		run: runProgram, npx: "npx", dotnet: "dotnet", pythons: pythonCandidates(runtime.GOOS),
+		goos: runtime.GOOS, goarch: runtime.GOARCH, remove: os.Remove, openPipe: os.Pipe,
 	}
 }
 
@@ -162,7 +173,7 @@ func (v *validation) readVerified(dir string, remove bool) *verified {
 		return nil
 	}
 	if remove {
-		if err = os.Remove(file); err != nil {
+		if err = v.remove(file); err != nil {
 			v.failf("%s could not be removed: %v", verifiedManifest, err)
 		}
 	}
@@ -183,7 +194,7 @@ func (v *validation) checkBinary(label string, p releasePlatform, data []byte, r
 	switch {
 	case err != nil:
 		v.failf("%s: the binary %v", label, err)
-	case binary.Format == releaseassets.FormatUniversal || binary.GOOS != p.goos() || len(binary.Arches) != 1 || binary.Arches[0] != p.goarch():
+	case binary.Format == releaseassets.FormatUniversal || binary.GOOS != p.goos() || !slices.Equal(binary.Arches, []string{p.goarch()}):
 		v.failf("%s: the binary is a %s file for %s/%s, not for %s", label, binary.Format, binary.GOOS, strings.Join(binary.Arches, "+"), p.key)
 	}
 	if record == nil {
@@ -226,7 +237,7 @@ var handshakeEnv = []string{
 // and every line stdout carried before the server was stopped JSON-RPC 2.0
 // too, the property a stray print would break.
 func (v *validation) handshake(label, dir string, env []string, timeout time.Duration, argv ...string) {
-	lines, err := talk(dir, env, timeout, argv...)
+	lines, err := v.talk(dir, env, timeout, argv...)
 	if err != nil {
 		v.failf("handshake (%s): %v", label, err)
 		return
@@ -274,7 +285,7 @@ const pipeDrainLimit = 3 * time.Second
 // process that printed nothing within timeout is an error carrying the tail
 // of its stderr, and so is a stdout the scanner could not read to its end
 // or one still open pipeDrainLimit after the server ended.
-func talk(dir string, env []string, timeout time.Duration, argv ...string) ([]string, error) {
+func (v *validation) talk(dir string, env []string, timeout time.Duration, argv ...string) ([]string, error) {
 	cmd := exec.CommandContext(context.Background(), argv[0], argv[1:]...) //#nosec G204 -- the command the package under validation installed
 	cmd.Dir = dir
 	cmd.Env = append(append(os.Environ(), handshakeEnv...), env...)
@@ -283,20 +294,22 @@ func talk(dir string, env []string, timeout time.Duration, argv ...string) ([]st
 	// Wait copies stderr until its end, so a descendant holding it would
 	// hold Wait too: past this delay Wait closes it and returns.
 	cmd.WaitDelay = pipeDrainLimit
-	stdin, err := cmd.StdinPipe()
+	stdinReader, stdin, err := v.openPipe()
 	if err != nil {
 		return nil, err
 	}
+	defer func() { _, _ = stdinReader.Close(), stdin.Close() }()
 	// The read end is the validator's own, so the server can be waited for
 	// whenever it ends, and stdout read to its end after that.
-	reader, writer, err := os.Pipe()
+	reader, writer, err := v.openPipe()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = reader.Close() }()
-	cmd.Stdout = writer
+	cmd.Stdin, cmd.Stdout = stdinReader, writer
 	err = startCmd(cmd)
-	_ = writer.Close()
+	// The server holds its own copies of the ends it was given.
+	_, _ = stdinReader.Close(), writer.Close()
 	if err != nil {
 		return nil, fmt.Errorf("%s could not be started: %w", argv[0], err)
 	}
@@ -312,7 +325,7 @@ func talk(dir string, env []string, timeout time.Duration, argv ...string) ([]st
 		}
 		scanned <- scanner.Err()
 	}()
-	_, _ = io.WriteString(stdin, handshakeRequest)
+	_, _ = stdin.WriteString(handshakeRequest)
 	var first string
 	var answered bool
 	select {
@@ -325,7 +338,7 @@ func talk(dir string, env []string, timeout time.Duration, argv ...string) ([]st
 		time.Sleep(handshakeSettle)
 	}
 	_ = stdin.Close()
-	stopCommand(cmd)
+	stopCommand(cmd, stopGrace)
 	out := []string{first}
 	drained := time.After(pipeDrainLimit)
 drain:
@@ -352,10 +365,13 @@ drain:
 	return out, nil
 }
 
+// stopGrace is how long a server may take to end once it is told to.
+const stopGrace = 15 * time.Second
+
 // stopCommand ends a started command the way a supervisor does, with
-// SIGTERM where there is one, kills it if it is still running fifteen seconds
-// later, and waits for it.
-func stopCommand(cmd *exec.Cmd) {
+// SIGTERM where there is one, kills it if it is still running after grace,
+// and waits for it.
+func stopCommand(cmd *exec.Cmd, grace time.Duration) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -366,7 +382,7 @@ func stopCommand(cmd *exec.Cmd) {
 	}
 	select {
 	case <-done:
-	case <-time.After(15 * time.Second):
+	case <-time.After(grace):
 		_ = cmd.Process.Kill()
 		<-done
 	}

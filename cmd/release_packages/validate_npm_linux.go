@@ -19,16 +19,6 @@ import (
 	"time"
 )
 
-// How long the server may outlive a SIGTERM to the npx process that started
-// it, and how long npx may take to install nothing and start the server. The
-// launcher checks its parent once a second and the server's own shutdown
-// takes well under one, so ten seconds fails only a server nothing stopped;
-// a cold runner makes npx slower than it looks.
-const (
-	npmStopDeadline  = 10 * time.Second
-	npmStartDeadline = 30 * time.Second
-)
-
 // procDir is where the kernel describes each running process, one directory
 // per process ID.
 const procDir = "/proc"
@@ -36,7 +26,7 @@ const procDir = "/proc"
 // stopUnderNpx starts the installed package the way a client configured
 // with npx starts it, twice, in stdio mode with its stdin held open and with
 // --http on a loopback port, sends SIGTERM to the npx process alone, as a
-// supervisor does, and requires the server to be gone within npmStopDeadline
+// supervisor does, and requires the server to be gone within n.stopLimit
 // (in HTTP mode its port closed too). npm hands the signal to the sh -c it
 // runs the launcher through, the shell dies, and only the launcher's own
 // parent watch can tell the server; up to 3.1.0 the launcher had none, and an
@@ -54,20 +44,25 @@ func (n *npmValidation) stopUnderNpx(project string, host releasePlatform) {
 }
 
 // procStat reads the state and parent of a process from /proc, or false
-// when there is no such process. The command name sits in parentheses and
-// may hold spaces and parentheses itself, so the fields are read after the
-// last closing one.
+// when there is no such process.
 func procStat(pid int) (state string, ppid int, ok bool) {
 	data, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "stat")) //#nosec G304 -- a process's stat file
 	if err != nil {
 		return "", 0, false
 	}
-	text := string(data)
-	fields := strings.Fields(text[strings.LastIndex(text, ")")+1:])
+	return parseProcStat(string(data))
+}
+
+// parseProcStat reads the state and parent in a process's stat line, or
+// false for a line that holds none. The command name sits in parentheses and
+// may hold spaces and parentheses itself, so the fields are read after the
+// last closing one.
+func parseProcStat(line string) (state string, ppid int, ok bool) {
+	fields := strings.Fields(line[strings.LastIndex(line, ")")+1:])
 	if len(fields) < 2 {
 		return "", 0, false
 	}
-	ppid, err = strconv.Atoi(fields[1])
+	ppid, err := strconv.Atoi(fields[1])
 	return fields[0], ppid, err == nil
 }
 
@@ -96,12 +91,10 @@ func alive(pid int) bool {
 
 // serverUnder finds the process running exe whose chain of parents reaches
 // ancestor, or 0. Matching on the executable is what tells the binary this
-// project installed from one npx might have fetched from the registry.
+// project installed from one npx might have fetched from the registry. A
+// /proc that cannot be read lists no process, so it finds none in it.
 func serverUnder(ancestor int, exe string) int {
-	entries, err := os.ReadDir(procDir)
-	if err != nil {
-		return 0
-	}
+	entries, _ := os.ReadDir(procDir)
 	for _, entry := range entries {
 		pid, atoiErr := strconv.Atoi(entry.Name())
 		if atoiErr != nil {
@@ -110,15 +103,12 @@ func serverUnder(ancestor int, exe string) int {
 		if target, linkErr := os.Readlink(filepath.Join(procDir, entry.Name(), "exe")); linkErr != nil || target != exe {
 			continue
 		}
-		for at, hops := pid, 0; at > 1 && hops < 16; hops++ {
-			_, ppid, ok := procStat(at)
-			if !ok {
-				break
-			}
-			if ppid == ancestor {
+		// Parents lead to the first process, and one that ends on the way up
+		// reads as having parent 0, so the walk ends either way.
+		for at := pid; at > 1; {
+			if _, at, _ = procStat(at); at == ancestor {
 				return pid
 			}
-			at = ppid
 		}
 	}
 	return 0
@@ -137,33 +127,29 @@ func until(cond func() bool, deadline, interval time.Duration) bool {
 	return false
 }
 
-// freePort is a loopback port nothing listens on now.
-func freePort() (int, error) {
+// freeAddress is the address a listener on listen took, a port the system
+// picked when listen names port 0, which nothing listens on once it returns.
+func freeAddress(listen string) (string, error) {
 	var config net.ListenConfig
-	listener, err := config.Listen(context.Background(), "tcp", "127.0.0.1:0")
+	listener, err := config.Listen(context.Background(), "tcp", listen)
 	if err != nil {
-		return 0, err
+		return "", err
 	}
-	address, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
-		_ = listener.Close()
-		return 0, fmt.Errorf("a loopback listener has the address %v", listener.Addr())
-	}
-	return address.Port, listener.Close()
+	return listener.Addr().String(), listener.Close()
 }
 
-// healthy reports whether /health on port answers 200. The connection is
+// healthy reports whether /health on address answers 200. The connection is
 // closed with the response, so the check leaves nothing idle behind for the
 // shutdown to wait on.
-func healthy(port int) bool {
+func healthy(address string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/health", http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+address+"/health", http.NoBody)
 	if err != nil {
 		return false
 	}
 	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
-	resp, err := client.Do(req) //#nosec G704 -- the loopback port the server under validation listens on
+	resp, err := client.Do(req) //#nosec G704 -- the loopback address the server under validation listens on
 	if err != nil {
 		return false
 	}
@@ -171,10 +157,10 @@ func healthy(port int) bool {
 	return resp.StatusCode == http.StatusOK
 }
 
-// refuses reports whether nothing accepts a connection on port.
-func refuses(port int) bool {
+// refuses reports whether nothing accepts a connection on address.
+func refuses(address string) bool {
 	dialer := net.Dialer{Timeout: time.Second}
-	conn, err := dialer.DialContext(context.Background(), "tcp", "127.0.0.1:"+strconv.Itoa(port))
+	conn, err := dialer.DialContext(context.Background(), "tcp", address)
 	if err != nil {
 		return true
 	}
@@ -228,13 +214,13 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 			server = serverUnder(npx.Process.Pid, exe)
 		}
 		return server != 0 && run.answered(n.version)
-	}, npmStartDeadline, 200*time.Millisecond)
+	}, n.startLimit, 200*time.Millisecond)
 	if !ready {
 		state := "never answered"
 		if server == 0 {
 			state = "never started"
 		}
-		n.failf("%s: through npx the server %s within %s; npx stderr: %s", label, state, npmStartDeadline, run.stderrTail())
+		n.failf("%s: through npx the server %s within %s; npx stderr: %s", label, state, n.startLimit, run.stderrTail())
 		return
 	}
 	_, launcher, _ = procStat(server)
@@ -242,26 +228,26 @@ func (n *npmValidation) stopOnce(mode, project, exe string) {
 	// less time than the server really took to end.
 	signaled := time.Now()
 	_ = npx.Process.Signal(syscall.SIGTERM)
-	gone := until(func() bool { return !alive(server) }, npmStopDeadline, 100*time.Millisecond)
+	gone := until(func() bool { return !alive(server) }, n.stopLimit, 100*time.Millisecond)
 	took := time.Since(signaled)
 	if !gone {
 		state, _, _ := procStat(server)
-		n.failf("%s: the server outlived a SIGTERM to npx by %s (pid %d, state %s)", label, npmStopDeadline, server, state)
+		n.failf("%s: the server outlived a SIGTERM to npx by %s (pid %d, state %s)", label, n.stopLimit, server, state)
 		return
 	}
 	if mode == "http" {
-		n.check(refuses(run.port), "%s: port %d still accepts connections after the server exited", label, run.port)
+		n.check(refuses(run.address), "%s: %s still accepts connections after the server exited", label, run.address)
 	}
 	fmt.Fprintf(n.stdout, "%s: SIGTERM to npx ended the server in %s\n", label, took.Round(time.Millisecond))
 }
 
 // stopRun is one transport's run of the stop check: the arguments npx is
-// given, the port in HTTP mode, the FIFO the server reads in stdio mode,
+// given, the address in HTTP mode, the FIFO the server reads in stdio mode,
 // and the files its output goes to.
 type stopRun struct {
-	mode, version    string
+	mode             string
 	args             []string
-	port             int
+	address          string
 	stdin            *os.File
 	outPath, errPath string
 }
@@ -273,25 +259,26 @@ func (n *npmValidation) prepareStop(mode string) (*stopRun, error) {
 		return nil, err
 	}
 	run := &stopRun{
-		mode: mode, version: n.version,
+		mode:    mode,
 		args:    []string{"--offline", "--yes", npmMainName + "@" + n.version},
 		outPath: filepath.Join(dir, "stdout"), errPath: filepath.Join(dir, "stderr"),
 	}
 	if mode == "http" {
-		if run.port, err = freePort(); err != nil {
-			return nil, err
-		}
-		run.args = append(run.args, "--http", "--http-addr", "127.0.0.1:"+strconv.Itoa(run.port), "--allow-any-gitlab-url")
-		return run, nil
+		run.address, err = freeAddress(n.listen)
+		run.args = append(run.args, "--http", "--http-addr", run.address, "--allow-any-gitlab-url")
+		return run, err
 	}
-	fifo := filepath.Join(dir, "stdin")
-	if fifoErr := syscall.Mkfifo(fifo, 0o600); fifoErr != nil {
-		return nil, fifoErr
-	}
-	if run.stdin, err = os.OpenFile(fifo, os.O_RDWR, 0); err != nil { //#nosec G304 -- the FIFO this check made
+	run.stdin, err = openFIFO(filepath.Join(dir, "stdin"))
+	return run, err
+}
+
+// openFIFO makes a FIFO at path and opens it for reading and writing, which
+// neither waits for another end nor ever reads as ended.
+func openFIFO(path string) (*os.File, error) {
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
 		return nil, err
 	}
-	return run, nil
+	return os.OpenFile(path, os.O_RDWR, 0) //#nosec G304 -- the FIFO just made
 }
 
 // close releases the FIFO.
@@ -317,7 +304,12 @@ func (r *stopRun) start(npxPath, project string) (*exec.Cmd, <-chan struct{}, er
 	npx := exec.CommandContext(context.Background(), npxPath, r.args...) //#nosec G204 -- npx over the package this validator installed
 	npx.Dir = project
 	npx.Env = append(os.Environ(), "GITLAB_URL=https://gitlab.com", "GITLAB_TOKEN=glpat-validate-invalid")
-	npx.Stdin, npx.Stdout, npx.Stderr = r.stdin, out, errFile
+	npx.Stdout, npx.Stderr = out, errFile
+	// Set only when there is one: a nil *os.File in the interface is not the
+	// nil exec opens the null device for, and starts npx with no stdin at all.
+	if r.stdin != nil {
+		npx.Stdin = r.stdin
+	}
 	err = startCmd(npx)
 	_, _ = out.Close(), errFile.Close()
 	if err != nil {
@@ -338,7 +330,7 @@ func (r *stopRun) start(npxPath, project string) (*exec.Cmd, <-chan struct{}, er
 // mode, the initialize answer naming the version in stdio mode.
 func (r *stopRun) answered(version string) bool {
 	if r.mode == "http" {
-		return healthy(r.port)
+		return healthy(r.address)
 	}
 	printed, _ := os.ReadFile(r.outPath) //#nosec G304 -- the server's stdout, in the check's own directory
 	return strings.Contains(string(printed), `"id":1`) && strings.Contains(string(printed), `"version":"`+version+`"`)
