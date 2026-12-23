@@ -579,8 +579,9 @@ type CreateInput struct {
 	LinkedItems  *CreateLinkedItems `json:"linked_items,omitempty" tier:"ultimate" jsonschema:"Epics to link to the new one, all with the same link type"`
 	Weight       *int64             `json:"weight,omitempty" tier:"premium" jsonschema:"Weight of the epic"`
 	HealthStatus string             `json:"health_status,omitempty" tier:"ultimate" jsonschema:"Health status (onTrack/needsAttention/atRisk)"`
-	Status       string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
+	Status     string             `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later"`
 	StatusName   string             `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
+	toolutil.WorkItemContentInputs
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -622,6 +623,9 @@ type UpdateInput struct {
 	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab leaves the epic's status as it was with no error. Needs GitLab 19.7 or later"`
 	StatusName        string `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later"`
 	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version group.epic_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
+	Confidential      *bool  `json:"confidential,omitempty" jsonschema:"Whether the epic is confidential"`
+	toolutil.WorkItemContentInputs
+	toolutil.WorkItemActivityInputs
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -1382,11 +1386,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if err != nil {
 		return Output{}, fmt.Errorf("epicCreate: %w", err)
 	}
+	widgets, err := createWidgetOption(input)
+	if err != nil {
+		return Output{}, fmt.Errorf("epicCreate: %w", err)
+	}
 	if askErr := toolutil.ConfirmQuickActions(ctx, "epicCreate", input.Description); askErr != nil {
 		return Output{}, askErr
 	}
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeEpic, opts, gl.WithContext(ctx),
-		toolutil.WorkItemStatusNameOption(input.StatusName))
+		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		// A creation GitLab ran and answered without the epic, null with no
 		// error or nulled by its non-null type, which client-go reports as an
@@ -1483,6 +1491,10 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if err != nil {
 		return Output{}, fmt.Errorf("epicUpdate: %w", err)
 	}
+	widgets, err := updateWidgetOption(input)
+	if err != nil {
+		return Output{}, fmt.Errorf("epicUpdate: %w", err)
+	}
 	if askErr := toolutil.ConfirmQuickActionsOptional(ctx, "epicUpdate", input.Description); askErr != nil {
 		return Output{}, askErr
 	}
@@ -1490,7 +1502,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return Output{}, askErr
 	}
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemStatusNameOption(input.StatusName))
+		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("epicUpdate", resp, err,

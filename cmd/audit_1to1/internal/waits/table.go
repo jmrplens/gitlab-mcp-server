@@ -190,6 +190,19 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Sites:    []string{"toolutil.SendWorkItemInput"},
+		Predicates: slices.Concat(
+			lacksKeys("CreateWorkItemOptions",
+				"AgentPlan", "CustomFields", "DatesFixed", "Development", "DiscussionsToResolve", "EscalationStatus", "IsFixed", "Severity", "VulnerabilityID"),
+			lacksKeys("UpdateWorkItemOptions",
+				"AgentPlan", "AwardEmoji", "Confidential", "CRMContactsOperationMode", "CurrentUserTodos", "CustomFields", "DatesFixed", "DiscussionLocked",
+				"EscalationStatus", "IsFixed", "Notes", "Notifications", "OperationMode", "Progress", "Severity", "Subscribed", "TimeEstimate", "TimeTracking",
+				"Timelog", "VerificationStatus"),
+		),
+		Reason: "CreateWorkItemOptions and UpdateWorkItemOptions have no field for eight inputs of workItemCreate and fourteen of workItemUpdate, so the work item and the epic writes add each one a call gives to the input of the mutation client-go built, through a request option",
+	},
+	{
+		Category: CategoryUpstream,
 		Sites:    []string{"toolutil.ApplyWorkItemWidgets"},
 		Predicates: []Predicate{
 			FieldKind{Type: "UpdateWorkItemOptions", Field: "MilestoneID", Kind: kindInt64Pointer},

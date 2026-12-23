@@ -35,8 +35,9 @@ import (
 var schemaForOptions = sync.OnceValue(func() *jsonschema.ForOptions {
 	return &jsonschema.ForOptions{
 		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
-			reflect.TypeFor[StringOrInt]():     {Types: []string{"string", "integer"}},
-			reflect.TypeFor[Nullable[int64]](): {Types: []string{"null", "integer"}},
+			reflect.TypeFor[StringOrInt]():       {Types: []string{"string", "integer"}},
+			reflect.TypeFor[Nullable[int64]]():   {Types: []string{"null", "integer"}},
+			reflect.TypeFor[Nullable[float64]](): {Types: []string{"null", "number"}},
 		},
 	}
 })

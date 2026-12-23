@@ -225,6 +225,43 @@ func TestEpics_Update_WeightNullRemovesTheWeight(t *testing.T) {
 	})
 }
 
+// TestEpics_Update_DerivesDatesAndChangesConfidentiality creates an epic with
+// a due date on every surface, then has GitLab derive its dates and makes it
+// confidential in one update. The epic has no child and no milestone, so
+// there is nothing to derive the date from and the read after it carries none:
+// GitLab works the dates out once the update is saved, so the update's own
+// answer may still carry the old one. A date beside the switch that would drop
+// it is refused before GitLab is asked.
+func TestEpics_Update_DerivesDatesAndChangesConfidentiality(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Group {
+		return fixture.NewGroup(e, fixture.WithGroupNamePrefix("epicderive"))
+	}, func(e *harness.Env, surface harness.Surface, group fixture.Group) {
+		s := e.On(surface)
+		created := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
+			"full_path": group.Path, "title": e.Name("epic"), "due_date": "2026-12-31",
+		})
+		if created.DueDate == "" || created.Confidential {
+			e.T.Fatalf("epic_create answered due %q, confidential %t, want a date on a public epic", created.DueDate, created.Confidential)
+		}
+		params := epicParams(fixture.Epic{IID: created.IID, GroupPath: group.Path})
+
+		refused := harness.ExpectToolError(s, actionEpicUpdate,
+			withParams(params, map[string]any{"dates_fixed": false, "due_date": "2027-01-31"}), "dates_fixed")
+		e.T.Logf("a date beside dates_fixed false was refused: %s", firstLine(refused))
+
+		updated := harness.Do[epics.Output](s, actionEpicUpdate, withParams(params, map[string]any{"dates_fixed": false, "confidential": true}))
+		if !updated.Confidential {
+			e.T.Errorf("epic_update answered %+v, want a confidential epic", updated)
+		}
+		derived := harness.Do[epics.Output](s, actionEpicGet, params)
+		if derived.DueDate != "" {
+			e.T.Errorf("epic_get answered due %q after the update, want no date", derived.DueDate)
+		}
+	})
+}
+
 // TestEpics_Update_StaleLockVersion_IsRefused retitles an epic of its own on
 // every surface with the lock_version the read answered, then sends the same
 // version again, which GitLab 19.7 refuses, and reads the first title back.

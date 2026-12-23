@@ -558,6 +558,7 @@ type CreateInput struct {
 	CreatedAt      string             `json:"created_at,omitempty" jsonschema:"Creation timestamp to record instead of now. ISO 8601 date-time such as 2025-01-01T00:00:00Z. GitLab accepts it from instance administrators and project owners only"`
 	CreateSource   string             `json:"create_source,omitempty" jsonschema:"Name of whatever triggered the creation. Recorded for tracking and changes nothing about the work item"`
 	LinkedItems    *CreateLinkedItems `json:"linked_items,omitempty" jsonschema:"Linked work items to add on creation"`
+	CreateWidgetInputs
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -577,12 +578,16 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if err != nil {
 		return GetOutput{}, fmt.Errorf("create_work_item: %w", err)
 	}
+	widgets, err := createWidgetOption(input)
+	if err != nil {
+		return GetOutput{}, fmt.Errorf("create_work_item: %w", err)
+	}
 	if askErr := toolutil.ConfirmQuickActions(ctx, "create_work_item", input.Description); askErr != nil {
 		return GetOutput{}, askErr
 	}
 
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
-		toolutil.WorkItemStatusNameOption(input.StatusName))
+		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		// A creation GitLab ran and answered without the work item, null with
 		// no error or nulled by its non-null type, which client-go reports as
@@ -727,6 +732,7 @@ type UpdateInput struct {
 	Status            string `json:"status,omitempty" tier:"premium" jsonschema:"Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace"`
 	StatusName        string `json:"status_name,omitempty" tier:"premium" jsonschema:"Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later"`
 	LockVersion       *int64 `json:"lock_version,omitempty" jsonschema:"The lock_version issue.work_item_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it"`
+	UpdateWidgetInputs
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the handler reads
@@ -746,6 +752,10 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if buildErr != nil {
 		return GetOutput{}, fmt.Errorf("update_work_item: %w", buildErr)
 	}
+	widgets, widgetErr := updateWidgetOption(input)
+	if widgetErr != nil {
+		return GetOutput{}, fmt.Errorf("update_work_item: %w", widgetErr)
+	}
 	// The description is asked about before the clearing guard, which reads
 	// the work item: a text decides by itself.
 	if err := toolutil.ConfirmQuickActionsOptional(ctx, "update_work_item", input.Description); err != nil {
@@ -760,7 +770,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return GetOutput{}, err
 	}
 	wi, resp, err := client.GL().WorkItems.UpdateWorkItem(input.FullPath, input.IID, opts, gl.WithContext(ctx), removals,
-		toolutil.WorkItemStatusNameOption(input.StatusName))
+		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
 		if input.LockVersion != nil {
 			if refused := toolutil.WorkItemLockRefusal("update_work_item", resp, err,

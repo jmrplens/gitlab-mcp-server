@@ -119,7 +119,7 @@ func workItemReadSpec(name string, route toolutil.ActionRoute, individualTool st
 // workItemCreateSpec builds the canonical create spec for a work item tool.
 func workItemCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	opts := workItemOptions(individualTool)
-	opts.Usage = "Create a new work item under a project or group namespace. Provide full_path, a work_item_type_id (discover with " + actionWorkItemTypeList + "), and a title. Add description, confidential, assignee_ids, milestone_id, label_ids, crm_contact_ids, parent_id, iteration_id, weight, health_status, status, status_name, color, dates, create_source, or linked_items only when requested. status takes one of the five default statuses and status_name any status of the namespace by its name, and the two are refused together. parent_id creates the item already under its parent, which otherwise takes a create followed by an update."
+	opts.Usage = "Create a new work item under a project or group namespace. Provide full_path, a work_item_type_id (discover with " + actionWorkItemTypeList + "), and a title. Add description, confidential, assignee_ids, milestone_id, label_ids, crm_contact_ids, parent_id, iteration_id, weight, health_status, status, status_name, color, dates, create_source, linked_items, custom_fields, severity, escalation_status, agent_plan, or development only when requested. discussions_to_resolve and vulnerability_id open the item for the threads of a merge request or for a vulnerability. GitLab refuses a field the type has no widget for, such as severity outside an incident. status takes one of the five default statuses and status_name any status of the namespace by its name, and the two are refused together. parent_id creates the item already under its parent, which otherwise takes a create followed by an update."
 	opts.Aliases = []string{"create work item", "open new work item", "add epic or task", individualTool}
 	opts.RelatedActions = []string{actionWorkItemGet, actionWorkItemList, actionWorkItemTypeList}
 	opts.IndividualTool.Description = "Create a new work item under a namespace. Returns: the created work item with id, iid, type, state, title, description, assignees, labels, linked items, parent and child work items, milestone, iteration, weight, health status, color, start and due dates, and web URL. Experimental. See also: gitlab_get_work_item, gitlab_list_work_items, gitlab_list_work_item_types."
@@ -130,7 +130,7 @@ func workItemCreateSpec(name string, route toolutil.ActionRoute, individualTool 
 // workItemUpdateSpec builds the canonical update spec for a work item tool.
 func workItemUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	opts := workItemOptions(individualTool)
-	opts.Usage = "Update an existing work item's fields, status, labels, or hierarchy. Provide full_path plus work_item_iid. Set state_event to CLOSE or REOPEN to change state, and supply only the widget-supported fields you want to change. status takes one of the five default statuses and status_name any status of the namespace by its name, and the two are refused together. Send the lock_version " + actionWorkItemGet + " returned to have GitLab 19.7 or later refuse a title or description somebody else changed after that read. The type is changed with " + actionWorkItemConvert + ". To remove a value, send 0 for milestone_id, parent_id or iteration_id, an empty string for start_date, due_date or description, and clear_health_status true for the health status, which is refused beside health_status. parent_id 0 takes the item out of its parent and requires confirm=true (or an approved elicitation prompt). assignee_ids and crm_contact_ids replace the whole list: send an empty array to remove every entry, and omit the field to leave it untouched. An ID of 0 or below in either list is refused before any request. An empty assignee_ids, unless the item has no assignees, and an empty crm_contact_ids always, require confirm=true (or an approved elicitation prompt)."
+	opts.Usage = "Update an existing work item's fields, status, labels, or hierarchy. Provide full_path plus work_item_iid. Set state_event to CLOSE or REOPEN to change state, and supply only the widget-supported fields you want to change. status takes one of the five default statuses and status_name any status of the namespace by its name, and the two are refused together. Send the lock_version " + actionWorkItemGet + " returned to have GitLab 19.7 or later refuse a title or description somebody else changed after that read. The type is changed with " + actionWorkItemConvert + ". Set custom_fields one entry per field, log time with timelog and set the estimate with time_estimate, react with award_emoji, change the user's to-dos with current_user_todos and notifications with subscribed, and lock comments with discussion_locked. severity and escalation_status belong to an incident, progress to an objective or a key result, and verification_status to a requirement. To remove a value, send 0 for milestone_id, parent_id or iteration_id, an empty string for start_date, due_date or description, and clear_health_status true for the health status, which is refused beside health_status. parent_id 0 takes the item out of its parent and requires confirm=true (or an approved elicitation prompt). assignee_ids and crm_contact_ids replace the whole list: send an empty array to remove every entry, and omit the field to leave it untouched. crm_contacts_operation_mode APPEND or REMOVE adds or takes away only the contacts named. An ID of 0 or below in either list is refused before any request. An empty assignee_ids, unless the item has no assignees, and an empty crm_contact_ids always, require confirm=true (or an approved elicitation prompt)."
 	opts.Aliases = []string{"update work item", "edit work item fields", "close or reopen work item", individualTool}
 	opts.RelatedActions = []string{actionWorkItemGet, actionWorkItemConvert, actionWorkItemDelete, actionWorkItemList}
 	opts.IndividualTool.Description = "Update an existing work item by namespace path and IID. Returns: the updated work item with id, iid, type, state, status, title, description, assignees, labels, linked items, parent and child work items, milestone, iteration, weight, health status, color, start and due dates, and web URL. Experimental. See also: gitlab_get_work_item, gitlab_delete_work_item, gitlab_list_work_items."
@@ -314,7 +314,7 @@ var workItemSortValues = []any{
 // health_status values: GraphQL HealthStatus enum (client-go work_items.go:747).
 // link_type values: SDK comment on CreateWorkItemOptionsLinkedItems.LinkType.
 func workItemCreateEnumOverrides() []toolutil.InputSchemaOverride {
-	return []toolutil.InputSchemaOverride{
+	return append([]toolutil.InputSchemaOverride{
 		toolutil.SchemaPropertyOverride("health_status", map[string]any{
 			"enum": []any{"onTrack", "needsAttention", "atRisk"},
 		}),
@@ -327,7 +327,7 @@ func workItemCreateEnumOverrides() []toolutil.InputSchemaOverride {
 		// created_at is a full timestamp, unlike the two date-only fields
 		// beside it, and is not one of the names toolutil knows centrally.
 		toolutil.SchemaFormatOverride("created_at", "date-time"),
-	}
+	}, createWidgetOverrides()...)
 }
 
 // workItemUpdateEnumOverrides constrains state_event, health_status, and
@@ -338,7 +338,7 @@ func workItemCreateEnumOverrides() []toolutil.InputSchemaOverride {
 // empty string in an enum and with it every request carrying the tool (issue
 // 1508). status from the names toolutil.WorkItemStatusGID reads.
 func workItemUpdateEnumOverrides() []toolutil.InputSchemaOverride {
-	return []toolutil.InputSchemaOverride{
+	return append([]toolutil.InputSchemaOverride{
 		toolutil.SchemaPropertyOverride("state_event", map[string]any{
 			"enum": []any{"CLOSE", "REOPEN"},
 		}),
@@ -346,5 +346,5 @@ func workItemUpdateEnumOverrides() []toolutil.InputSchemaOverride {
 			"enum": []any{"onTrack", "needsAttention", "atRisk"},
 		}),
 		toolutil.WorkItemStatusOverride(),
-	}
+	}, updateWidgetOverrides()...)
 }
