@@ -498,7 +498,7 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 		assertFindingsAreTheVulnerabilities(e, everyState, listed)
 
 		got := harness.Do[vulnerabilities.GetOutput](s, actionVulnerabilityGet, map[string]any{"id": own.ID})
-		assertReadVulnerability(e, got.Vulnerability, own.ID)
+		assertReadVulnerability(e, got.Vulnerability.Item, own.ID)
 
 		// Each of the three moves carries a comment of its own, which GitLab
 		// records on the state transition it writes and answers as the state
@@ -539,7 +539,58 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 		assertVulnerabilityState(e, actionVulnerabilityDismiss, harness.Do[vulnerabilities.MutationOutput](s, actionVulnerabilityDismiss, map[string]any{
 			"id": own.ID, "comment": e2eDismissalComment, "dismissal_reason": "USED_IN_TESTS",
 		}), own.ID, stateDismissed)
+		assertIncludedFields(e, s, f, own.ID)
 	})
+}
+
+// includedVulnerabilityFields are the fields the lists answer on request. Every
+// one is asked for, because GitLab refuses a document that names a single field
+// it does not serve, and a unit test can only hold them to a schema.
+var includedVulnerabilityFields = []string{
+	"due_date", "custom_risk_score", "malware", "reachability", "unverified", "validity_display_state",
+	"policy_violations", "policy_auto_dismissed", "ai_explanation_available", "ai_resolution",
+	"archival_information", "representation_information", "tracked_ref", "ascp_component",
+	"initial_detected_pipeline", "latest_detected_pipeline", "state_transitions", "severity_overrides",
+	"merge_requests", "flags", "ai_workflows",
+}
+
+// assertIncludedFields asks the get and a list for every field each answers on
+// request, for a vulnerability the scenario has just dismissed. The dismissal is
+// the newest entry of its history, and the one pipeline of the project is both
+// the first and the last that detected it.
+func assertIncludedFields(e *harness.Env, s *harness.Session, f groupVulnerabilityFixture, id string) {
+	e.T.Helper()
+
+	assertDetail := func(answered string, item vulnerabilities.OptionalItem) {
+		e.T.Helper()
+		dismissed := slices.ContainsFunc(item.StateTransitions, func(transition vulnerabilities.StateTransitionItem) bool {
+			return transition.ToState == stateDismissed && transition.Comment == e2eDismissalComment &&
+				transition.DismissalReason == "USED_IN_TESTS" && transition.Author != nil
+		})
+		if !dismissed {
+			e.T.Errorf("%s answers the state transitions %+v, want the dismissal among them", answered, item.StateTransitions)
+		}
+		for detected, pipeline := range map[string]*vulnerabilities.PipelineItem{"first": item.InitialDetectedPipeline, "last": item.LatestDetectedPipeline} {
+			if pipeline == nil || strconv.FormatInt(pipeline.IID, 10) != f.pipelineIID {
+				e.T.Errorf("%s answers %+v as the pipeline that %s detected the vulnerability, want pipeline %s", answered, pipeline, detected, f.pipelineIID)
+			}
+		}
+	}
+
+	got := harness.Do[vulnerabilities.GetOutput](s, actionVulnerabilityGet, map[string]any{
+		"id": id, "include": append([]string{"external_issue_links", "dependencies"}, includedVulnerabilityFields...),
+	})
+	assertDetail("the get", got.Vulnerability.OptionalItem)
+
+	listed := harness.Do[vulnerabilities.ListOutput](s, actionVulnerabilityGroupList, map[string]any{
+		"group_path": f.group.Path, "state": []string{stateDismissed}, "first": 10, "include": includedVulnerabilityFields,
+	})
+	at := slices.IndexFunc(listed.Vulnerabilities, func(item vulnerabilities.Item) bool { return item.ID == id })
+	if at < 0 {
+		e.T.Errorf("the group lists %d dismissed vulnerabilities and %q is not among them", len(listed.Vulnerabilities), id)
+		return
+	}
+	assertDetail("the group list", listed.Vulnerabilities[at].OptionalItem)
 }
 
 // assertEveryScopeReports reads the fixture's three vulnerabilities through

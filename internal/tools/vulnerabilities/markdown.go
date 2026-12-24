@@ -28,6 +28,10 @@ const (
 	labelReportType = "Report Type"
 	labelLinkType   = "Link Type"
 	labelProjectID  = "Project ID"
+	labelState      = "State"
+	labelStatus     = "Status"
+	labelBy         = "By"
+	labelWhen       = "When"
 )
 
 // FormatListMarkdown renders a page of vulnerabilities as a Markdown table: a
@@ -103,19 +107,32 @@ func FormatGetMarkdown(out GetOutput) string {
 	// The title comes out of the security report artifact, which a repository's
 	// own CI job writes.
 	c := toolutil.NewCard(&b, vulnerabilityHeading(v.Title))
-	writeVulnerabilityRows(c, v)
+	writeVulnerabilityRows(c, v.BaseItem)
+	writeOptionalRows(c, v.OptionalItem)
 	writeVulnerabilityIdentifiers(c, v.Identifiers)
-	writeVulnerabilityCollections(c, v)
+	writeVulnerabilityCollections(c, v.BaseItem)
+	writeOptionalCollections(c, v)
 	c.End(append(
-		stateTransitionHints(v.State),
+		append([]string{partialVulnerabilityHint(out.partial)}, stateTransitionHints(v.State)...),
 		toolutil.HintAction(actionVulnList, "see the project's other vulnerabilities"),
 	)...)
 	return b.String()
 }
 
+// partialVulnerabilityHint is what the card says of a vulnerability GitLab
+// answered with a field it could not resolve, and empty for one answered
+// whole. The account carries GitLab's own messages.
+func partialVulnerabilityHint(account string) string {
+	if account == "" {
+		return ""
+	}
+	return "GitLab answered this vulnerability in part (" + toolutil.EscapeMdTableCell(account) +
+		"), so a field missing from it is unknown rather than empty"
+}
+
 // writeVulnerabilityRows writes the rows one vulnerability renders with, so
 // the detail view and the mutation confirmation cannot drift apart.
-func writeVulnerabilityRows(c *toolutil.Card, v Item) {
+func writeVulnerabilityRows(c *toolutil.Card, v BaseItem) {
 	c.Code("ID", v.ID)
 	c.Code("UUID", v.UUID)
 	c.Field("Title", v.Title)
@@ -210,7 +227,7 @@ func writeLocationRows(c *toolutil.Card, location *LocationItem) {
 // writeRiskRows writes what GitLab knows about how dangerous the vulnerability
 // is beyond its severity: the CVE's exploitation data, and whether a leaked
 // secret still works.
-func writeRiskRows(c *toolutil.Card, v Item) {
+func writeRiskRows(c *toolutil.Card, v BaseItem) {
 	if e := v.CVEEnrichment; e != nil {
 		enrichment := c.Sub("CVE Enrichment")
 		enrichment.Code("CVE", e.CVE)
@@ -259,7 +276,7 @@ func referenceLabel(sigil string, r *ReferenceItem) string {
 // writeVulnerabilityCollections writes the nested collections of the detail
 // view after its rows and its identifiers: the CVSS assessments, the report's
 // links, the linked issues, and the fuzzer's stack trace.
-func writeVulnerabilityCollections(c *toolutil.Card, v Item) {
+func writeVulnerabilityCollections(c *toolutil.Card, v BaseItem) {
 	if len(v.CVSS) > 0 {
 		table := c.Table("CVSS", "Vendor", "Version", "Base Score", "Overall Score", "Severity", "Vector")
 		for _, cvss := range v.CVSS {

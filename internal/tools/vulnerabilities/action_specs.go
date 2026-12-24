@@ -283,9 +283,10 @@ func commentLengthOverride() toolutil.InputSchemaOverride {
 // GitLab API docs: https://docs.gitlab.com/api/graphql/reference/#vulnerabilitysort
 var vulnerabilitySortValues = []string{"severity_desc", "severity_asc", "detected_desc", "detected_asc"}
 
-// sortOverride publishes the sort orders of the three lists.
-func sortOverride() []toolutil.InputSchemaOverride {
-	return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", vulnerabilitySortValues...)}
+// pageOverrides publishes the sort orders and the optional fields of the three
+// lists.
+func pageOverrides() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", vulnerabilitySortValues...), optionalFields.Override()}
 }
 
 // vulnerabilityActionMeta maps each individual vulnerability tool to its
@@ -299,27 +300,28 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		aliases:     []string{"list project vulnerabilities", "show security vulnerabilities", "find open vulnerabilities", "list security findings for project"},
 		related:     []string{actionVulnGet, actionVulnSeverityCount, actionVulnGroupList, actionSecurityFindingList},
 		description: "List a project's vulnerabilities with filters for severity, state, scanner, report type, identifier, dismissal reason, OWASP category, linked issue or merge request and more, plus keyset pagination. Returns: matching vulnerabilities with UUID, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, who confirmed, dismissed or resolved each, detection time, and web URL. See also: gitlab_get_vulnerability, gitlab_vulnerability_severity_count, gitlab_vulnerability_group_list, gitlab_list_security_findings.",
-		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), sortOverride()),
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), pageOverrides()),
 	},
 	toolVulnGroupList: {
 		usage:       "List the vulnerabilities of every project below a group, subgroups included, given its group_path. GitLab leaves archived projects out. " + vulnerabilityFilterGuidance + " project_id narrows to some of the projects and security_attributes to the projects carrying them. " + vulnerabilityAdvancedGuidance,
 		aliases:     []string{"list group vulnerabilities", "vulnerabilities across a group", "group vulnerability report", "find a cve in every project of a group"},
 		related:     []string{actionVulnGet, actionVulnGroupSeverityCount, actionVulnList, actionVulnExportGroupCreate},
 		description: "List the vulnerabilities of every project below a group, with the filters of a project's list plus projects and security attributes, and keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_group_severity_count, gitlab_list_vulnerabilities, gitlab_get_vulnerability.",
-		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), groupFilterEnumOverrides(), sortOverride()),
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), groupFilterEnumOverrides(), pageOverrides()),
 	},
 	toolVulnInstanceList: {
 		usage:       "List the vulnerabilities of the projects the caller added to their own instance Security Dashboard, which is a list each user keeps rather than every project of the instance. It is empty until they add one. " + vulnerabilityFilterGuidance + " project_id narrows to some of the projects.",
 		aliases:     []string{"list security dashboard vulnerabilities", "instance vulnerabilities", "vulnerabilities across my projects", "my security dashboard"},
 		related:     []string{actionVulnGet, actionVulnInstanceSeverityCount, actionVulnGroupList, actionVulnExportInstanceCreate},
 		description: "List the vulnerabilities of the projects on the caller's instance Security Dashboard, with keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_instance_severity_count, gitlab_vulnerability_group_list, gitlab_get_vulnerability.",
-		overrides:   slices.Concat(filterEnumOverrides(), sortOverride()),
+		overrides:   slices.Concat(filterEnumOverrides(), pageOverrides()),
 	},
 	"gitlab_get_vulnerability": {
-		usage:       "Fetch one vulnerability by its global ID. Use after a list result or when the prompt names a concrete vulnerability ID to read its full detail, identifiers, location, linked issues, and merge request.",
+		usage:       "Fetch one vulnerability by its global ID. Use after a list result or when the prompt names a concrete vulnerability ID to read its full detail, identifiers, location, linked issues, and merge request. include adds what is not read by default, such as its state_transitions, severity_overrides, due_date, reachability, dependencies or external_issue_links.",
 		aliases:     []string{"get vulnerability", "show vulnerability details", "fetch vulnerability by id"},
 		related:     []string{actionVulnList, actionVulnDismiss, actionVulnConfirm, actionVulnResolve},
-		description: "Get a single vulnerability by global ID. Returns: title, description, severity, state and its comment, report type, scanner, identifiers, CVSS assessments, EPSS and known-exploit data, location, solution, report links, a leaked token's status, who confirmed, dismissed or resolved it, linked issues, and merge request. See also: gitlab_list_vulnerabilities, gitlab_dismiss_vulnerability, gitlab_confirm_vulnerability.",
+		description: "Get a single vulnerability by global ID. Returns: title, description, severity, state and its comment, report type, scanner, identifiers, CVSS assessments, EPSS and known-exploit data, location, solution, report links, a leaked token's status, who confirmed, dismissed or resolved it, linked issues, and merge request, plus the fields named in include. See also: gitlab_list_vulnerabilities, gitlab_dismiss_vulnerability, gitlab_confirm_vulnerability.",
+		overrides:   []toolutil.InputSchemaOverride{getOptionalFields.Override()},
 	},
 	"gitlab_dismiss_vulnerability": {
 		usage:       "Dismiss a vulnerability with a reason (for example a false positive or accepted risk). Use during triage to mark a finding as not actionable.",

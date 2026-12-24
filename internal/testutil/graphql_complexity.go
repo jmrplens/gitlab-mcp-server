@@ -83,6 +83,13 @@ var gitLabFieldCosts = map[string]gitLabFieldCost{
 	// Resolvers::Vulnerabilities::IssueLinksResolver, whose connection the
 	// documents read at GitLab's default page of a hundred.
 	"Vulnerability.issueLinks": {own: 1, multiplier: 0.01},
+	// Resolvers::Vulnerabilities::SeverityOverridesResolver and
+	// Resolvers::Sbom::DependenciesResolver, the same shape. The other
+	// connections of a vulnerability and of a finding have no resolver of their
+	// own, so GitLab charges them one plus their children.
+	"Vulnerability.severityOverrides":                 {own: 1, multiplier: 0.01},
+	"PipelineSecurityReportFinding.severityOverrides": {own: 1, multiplier: 0.01},
+	"Vulnerability.dependencies":                      {own: 1, multiplier: 0.01},
 	// Types::VulnerabilityType and Types::PipelineSecurityReportFindingType
 	// location, calls_gitaly: true.
 	"Vulnerability.location":                 {own: 2},

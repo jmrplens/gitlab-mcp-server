@@ -136,7 +136,7 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 	if input.GroupPath == "" {
 		return ListOutput{}, toolutil.ErrRequiredString(op, "group_path")
 	}
-	vars, err := input.PageInput.variables(queryListGroupVulnerabilities)
+	vars, flags, err := input.PageInput.variables(queryListGroupVulnerabilities, ownedListCost)
 	if err == nil {
 		err = errors.Join(input.GroupFilterInput.variables(vars), input.FilterInput.variables(vars), input.AdvancedFilterInput.variables(vars))
 	}
@@ -152,7 +152,7 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     toolutil.TrimGraphQLDocument(queryListGroupVulnerabilities, vars),
+		Query:     toolutil.TrimGraphQLDocument(queryListGroupVulnerabilities, vars, flags...),
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
@@ -186,7 +186,7 @@ type InstanceListInput struct {
 // to their instance Security Dashboard.
 func InstanceList(ctx context.Context, client *gitlabclient.Client, input InstanceListInput) (ListOutput, error) {
 	const op = "vulnerability_instance_list"
-	vars, err := input.PageInput.variables(queryListInstanceVulnerabilities)
+	vars, flags, err := input.PageInput.variables(queryListInstanceVulnerabilities, instanceListCost)
 	if err == nil {
 		err = errors.Join(input.ProjectFilterInput.variables(vars), input.FilterInput.variables(vars))
 	}
@@ -199,7 +199,7 @@ func InstanceList(ctx context.Context, client *gitlabclient.Client, input Instan
 		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     toolutil.TrimGraphQLDocument(queryListInstanceVulnerabilities, vars),
+		Query:     toolutil.TrimGraphQLDocument(queryListInstanceVulnerabilities, vars, flags...),
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {

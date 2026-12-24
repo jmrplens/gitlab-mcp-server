@@ -6,16 +6,19 @@ package main
 // The answers for the two GraphQL-only security domains, vulnerabilities and
 // securityfindings, and for the shapes both decode through one struct of
 // internal/toolutil (the location union, the person who changed a state, a
-// leaked token's status).
+// leaked token's status, a linked issue, a severity change).
 //
 // Issue 967 triaged the 99 fields the pinned schema offered at the objects
 // these packages decode and no document of theirs selected. The ones a caller
-// triaging a vulnerability needs are selected and published now: who changed
-// its state and what they wrote, the CVSS and EPSS scores, whether a leaked
-// secret still works, the report's links, the remediation a scanner proposed,
-// the HTTP exchange a DAST scan recorded as evidence, and every member of the
-// location union. What is left is answered below, each with the reason a
-// reviewer can check against GitLab's own GraphQL reference or resolvers.
+// triaging a vulnerability needs are selected and published: who changed its
+// state and what they wrote, the CVSS and EPSS scores, whether a leaked secret
+// still works, the report's links, the remediation a scanner proposed, the
+// HTTP exchange a DAST scan recorded as evidence, and every member of the
+// location union. What GitLab marks an experiment, serves only from a newer
+// release than the documents are held to, or charges a page more for than it
+// can carry is selected behind a flag, for a call that names it in include.
+// What is left is answered below, each with the reason a reviewer can check
+// against GitLab's own GraphQL reference or resolvers.
 
 // Where the security findings are filed.
 const (
@@ -43,26 +46,65 @@ func securitySentDeclarations() []sentDeclaration {
 		},
 		{
 			Package:    vulnerabilitiesPackage,
-			SchemaType: "MergeRequest",
+			SchemaType: "Pipeline",
 			Field:      declaredSegment,
 			Category:   categoryNotThisResponse,
-			Reason:     referenceStub("merge request that fixes the vulnerability", "gitlab_merge_request"),
+			Reason:     referenceStub("pipeline that first or last detected the vulnerability", "gitlab_pipeline"),
 		},
 		{
 			Package:    vulnerabilitiesPackage,
-			SchemaType: "Issue",
+			SchemaType: "Dependency",
 			Field:      declaredSegment,
 			Category:   categoryNotThisResponse,
-			Reason:     referenceStub("issue linked to the vulnerability", "gitlab_issue"),
+			Reason: referenceStub("dependency the vulnerability affects",
+				"the dependency.list action"),
 		},
 		{
 			Package:    vulnerabilitiesPackage,
-			SchemaType: "VulnerabilityIssueLink",
+			SchemaType: "Location",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason: "Where a dependency the vulnerability affects is declared, selected by its path and its address " +
+				"so a reader knows which file to change. ancestors and topLevel place the dependency in its own " +
+				"dependency tree, which describes the dependency and not the vulnerability read here.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: "DuoWorkflow",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason: "The GitLab Duo session a vulnerability's AI workflow ran as, selected to say how it is going " +
+				"and where to read it. Its goal, checkpoints, executor logs and tool approvals are the session's " +
+				"own surface, the size of a conversation, and say nothing about the vulnerability.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: "AscpComponent",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason: "The component of the project's security map the vulnerability belongs to, selected by its id, " +
+				"title, directory and description so a reader knows which part of the code it is. Its scan, its " +
+				"security context and its dependencies describe the component, and the lists filter on the " +
+				"security context through security_boundary, authentication, authorization and sensitive_data.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: "SecurityTrackedRef",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason: "The branch or tag the vulnerability was detected on, selected by what names it and says " +
+				"whether GitLab still tracks it. Its commit and its protection are the repository's surface, and " +
+				"vulnerabilitiesCount counts every vulnerability of the ref once for each node of a page, which " +
+				"vulnerability.severity_count answers for the ref in one query.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: "VulnerabilityStateTransitionType",
 			Field:      "id",
 			Category:   categoryUnusedIdentifier,
-			Reason: "The link's own global id. No action of this server creates or removes a link between a " +
-				"vulnerability and an issue, so the id is a handle nothing here takes; the link's type and the " +
-				"issue it names are published as issue_links.",
+			Reason: "The transition's own global id. A transition is a record of what happened: no action of this " +
+				"server takes one, and GitLab offers no mutation that does. What it records is published whole " +
+				"as state_transitions.",
 		},
 		{
 			Package:    securityFindingsPackage,
@@ -83,47 +125,6 @@ func securitySentDeclarations() []sentDeclaration {
 				"published by gitlab_project.",
 		},
 		{
-			Package:    securityFindingsPackage,
-			SchemaType: securityFindingType,
-			Field:      "issueLinks",
-			Category:   categoryPublishedElsewhere,
-			Reason: "GitLab resolves a finding's issue links through the vulnerability the finding was promoted " +
-				"to (Types::PipelineSecurityReportFindingType#issue_links loads Vulnerability.with_findings_by_uuid " +
-				"and answers vulnerability.issue_links), so they are that vulnerability's links. This response names " +
-				"the vulnerability as vulnerability_id, and vulnerability.get publishes its issue_links.",
-		},
-		{
-			Package:    securityFindingsPackage,
-			SchemaType: securityFindingType,
-			Field:      "mergeRequest",
-			Category:   categoryPublishedElsewhere,
-			Reason: "GitLab resolves a finding's merge request through the vulnerability's merge request links " +
-				"(Types::PipelineSecurityReportFindingType#merge_request reads Vulnerabilities::MergeRequestLink by " +
-				"the finding's uuid), so it is the merge request of the vulnerability named here as " +
-				"vulnerability_id, which vulnerability.get publishes as merge_request.",
-		},
-		{
-			Package:    securityFindingsPackage,
-			SchemaType: securityFindingType,
-			Field:      "severityOverrides",
-			Category:   categorySeparateAction,
-			Reason: "The history of the finding's severity changes, paged as a connection. A history is a list a " +
-				"caller pages through on its own, not a field every finding of a page carries, and no action of " +
-				"this server reads it yet, so the history itself is out of reach until one does; the severity " +
-				"before any override is published as original_severity beside the current one.",
-		},
-		{
-			Package:    securityFindingsPackage,
-			SchemaType: securityFindingType,
-			Field:      "unverified",
-			Category:   categoryNewerThanFloor,
-			Reason: "unverified (whether the finding was detected without an identified source) was added in " +
-				"GitLab 18.11: GitLab's versioned GraphQL reference lists PipelineSecurityReportFinding.unverified " +
-				"from 18.11 and not in 18.10. GitLab refuses a whole document that names a field it does not have, " +
-				"and every other field queryListFindings selects is served from 18.5, so selecting it would stop " +
-				"the findings list on every instance from 18.5 to 18.10 for one boolean.",
-		},
-		{
 			Package:    toolutilDir,
 			SchemaType: "UserCore",
 			Field:      declaredSegment,
@@ -132,6 +133,29 @@ func securitySentDeclarations() []sentDeclaration {
 				"dismissed or resolved it), selected by username, name and profile URL so a reader knows who it was. " +
 				"Its own fields are the users domain's surface, published through gitlab_user, and a vulnerability " +
 				"answering with a person's saved replies, callouts and group memberships would be that domain twice.",
+		},
+		{
+			Package:    toolutilDir,
+			SchemaType: "MergeRequest",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason:     referenceStub("merge request that fixes the vulnerability", "gitlab_merge_request"),
+		},
+		{
+			Package:    toolutilDir,
+			SchemaType: "Issue",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason:     referenceStub("issue linked to the vulnerability", "gitlab_issue"),
+		},
+		{
+			Package:    toolutilDir,
+			SchemaType: "VulnerabilityIssueLink",
+			Field:      "id",
+			Category:   categoryPublishedElsewhere,
+			Reason: "The link's own global id. The one action that takes a link, vulnerability.issue_link_delete, " +
+				"takes it as the number vulnerability.issue_link_list publishes as vulnerability_link_id, and " +
+				"refuses this spelling of it; the link's type and the issue it names are published as issue_links.",
 		},
 		{
 			Package:    toolutilDir,
@@ -196,46 +220,59 @@ func scannerDeclarations(pkg string) []sentDeclaration {
 			Reason: "A display label of that same report type (Dependency Scanning for DEPENDENCY_SCANNING), which " +
 				"report_type already publishes in the spelling the report_type filter takes.",
 		},
+		{
+			Package:    pkg,
+			SchemaType: vulnerabilityScannerType,
+			Field:      "isGitlabSbomScanner",
+			Category:   categoryPublishedElsewhere,
+			Reason: "GitLab answers it by comparing the scanner's external id with gitlab-sbom-vulnerability-scanner " +
+				"(Vulnerabilities::Scanner#gitlab_sbom_vulnerability_scanner?), and that id is published as the " +
+				"scanner's external_id. It was added in GitLab 19.6, so selecting it for every call would also stop " +
+				"the action on every older instance.",
+		},
 	}
 }
 
 // vulnerabilityDeclarations answers the Vulnerability fields no document of
 // the vulnerabilities package selects.
 func vulnerabilityDeclarations() []sentDeclaration {
-	declarations := make([]sentDeclaration, 0, 33)
-	for _, experiment := range []struct{ field, introduced, meaning string }{
-		{"aiWorkflows", "18.6", "the AI workflows triggered for the vulnerability"},
-		{"archivalInformation", "17.11", "whether the vulnerability is about to be archived in the next month"},
-		{"ascpComponent", "19.4", "the ASCP component the vulnerability belongs to, null while the ascp_component_vulnerability_association feature flag is off"},
-		{"dependencies", "18.2", "the dependencies the vulnerability affects"},
-		{"dueDate", "18.11", "the date the vulnerability is due to be fixed by"},
-		{"duoSastVrWorkflowEnabled", "19.1", "whether the SAST vulnerability review workflow is enabled for the project"},
-		{"flags", "18.5", "the flags set on the vulnerability"},
-		{"initialDetectedPipeline", "18.2", "the pipeline where the vulnerability was first detected"},
-		{"latestDetectedPipeline", "18.2", "the pipeline where the vulnerability was last detected"},
-		{"latestFlag", "18.5", "the latest flag set on the vulnerability"},
-		{"latestNonClosedMergeRequest", "19.1", "the latest non-closed merge request linked to fix the vulnerability"},
-		{"latestSecurityReportFinding", "18.4", "the latest security report finding, which GitLab warns can time out on a large project"},
-		{"malware", "19.0", "whether the vulnerability is associated with a malware package"},
-		{"policyAutoDismissed", "18.7", "whether a security policy dismissed the vulnerability"},
-		{"policyViolations", "18.6", "the policy violation for the vulnerability"},
-		{"reachability", "17.11", "whether the vulnerable code is reachable"},
-		{"representationInformation", "17.7", "the commit the vulnerability was resolved in"},
-		{"trackedRef", "18.10", "the branch or tag the vulnerability was detected on"},
-		{"validityDisplayState", "19.5", "whether a leaked secret is valid, which GitLab derives from the token status published as token_status and from whether the vendor still supports the check"},
-	} {
-		declarations = append(declarations, sentDeclaration{
+	return []sentDeclaration{
+		{
 			Package:    vulnerabilitiesPackage,
 			SchemaType: vulnerabilityType,
-			Field:      experiment.field,
-			Category:   categoryExperiment,
-			Reason:     experimentReason(experiment.field, experiment.introduced, experiment.meaning),
-		})
-	}
-	return append(declarations,
-		aiResolutionDeclaration(vulnerabilitiesPackage, vulnerabilityType, "aiResolutionAvailable", "the type of vulnerability"),
-		aiResolutionDeclaration(vulnerabilitiesPackage, vulnerabilityType, "aiResolutionEnabled", "this vulnerability"),
-		sentDeclaration{
+			Field:      "duoSastVrWorkflowEnabled",
+			Category:   categoryPublishedElsewhere,
+			Reason: "Whether the SAST vulnerability resolution workflow is enabled for the project, a setting of the " +
+				"project GitLab repeats on every vulnerability of it. project.get publishes it as " +
+				"duo_sast_vr_workflow_enabled, and project.update sets it.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: vulnerabilityType,
+			Field:      "latestFlag",
+			Category:   categoryPublishedElsewhere,
+			Reason: "The flag updated last among the vulnerability's flags (Vulnerabilities::Finding#latest_flag), " +
+				"every one of which include flags answers with when it was created.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: vulnerabilityType,
+			Field:      "latestNonClosedMergeRequest",
+			Category:   categoryPublishedElsewhere,
+			Reason: "One of the merge requests linked to fix the vulnerability, picked by its state. include " +
+				"merge_requests answers all of them with the state of each, so a caller picks the same one.",
+		},
+		{
+			Package:    vulnerabilitiesPackage,
+			SchemaType: vulnerabilityType,
+			Field:      "latestSecurityReportFinding",
+			Category:   categorySeparateAction,
+			Reason: "The finding of the latest scan that reported the vulnerability, the object " +
+				"security_finding.list publishes whole: the pipeline to ask it for is the one include " +
+				"latest_detected_pipeline names. GitLab warns in the field's own description that it can time out " +
+				"on a large project and null the answer.",
+		},
+		{
 			Package:    vulnerabilitiesPackage,
 			SchemaType: vulnerabilityType,
 			Field:      "userPermissions",
@@ -245,60 +282,9 @@ func vulnerabilityDeclarations() []sentDeclaration {
 		notesDeclaration("commenters", "the users who commented"),
 		notesDeclaration("discussions", "the discussion threads"),
 		notesDeclaration("notes", "the notes"),
-		sentDeclaration{
-			Package:    vulnerabilitiesPackage,
-			SchemaType: vulnerabilityType,
-			Field:      "unverified",
-			Category:   categoryNewerThanFloor,
-			Reason: "unverified (whether the finding was detected without an identified source) was added in " +
-				"GitLab 18.11: GitLab's versioned GraphQL reference lists Vulnerability.unverified from 18.11 and " +
-				"not in 18.10. GitLab refuses a whole document that names a field it does not have, and every " +
-				"other field of the selection the list, the get and the four state changes share is served from " +
-				"18.10 (the newest, removedFromCode, was added then), so selecting it would stop all six actions " +
-				"on every 18.10 instance for one boolean.",
-		},
-		sentDeclaration{
-			Package:    vulnerabilitiesPackage,
-			SchemaType: vulnerabilityType,
-			Field:      "externalIssueLinks",
-			Category:   categorySeparateAction,
-			Reason: "The links to issues in an external tracker (Jira), paged as a connection. They are a list a " +
-				"caller pages through on its own, and no action of this server lists them yet, so they are out " +
-				"of reach until one does; the GitLab issues linked to the vulnerability are published as " +
-				"issue_links.",
-		},
-		sentDeclaration{
-			Package:    vulnerabilitiesPackage,
-			SchemaType: vulnerabilityType,
-			Field:      "mergeRequests",
-			Category:   categorySeparateAction,
-			Reason: "Every merge request linked to fix the vulnerability, paged as a connection. GitLab resolves " +
-				"mergeRequest to the first of this same list (Types::VulnerabilityType#merge_request is " +
-				"merge_requests.first), which is published as merge_request. The others are a list of their own, " +
-				"and no action of this server lists them yet, so they are out of reach until one does.",
-		},
-		sentDeclaration{
-			Package:    vulnerabilitiesPackage,
-			SchemaType: vulnerabilityType,
-			Field:      "severityOverrides",
-			Category:   categorySeparateAction,
-			Reason: "The history of the vulnerability's severity changes, paged as a connection. A history is a " +
-				"list a caller pages through on its own, not a field every vulnerability of a page carries, and " +
-				"no action of this server reads it yet, so it is out of reach until one does.",
-		},
-		sentDeclaration{
-			Package:    vulnerabilitiesPackage,
-			SchemaType: vulnerabilityType,
-			Field:      "stateTransitions",
-			Category:   categorySeparateAction,
-			Reason: "The history of the vulnerability's state changes, paged as a connection. No action of this " +
-				"server reads the history yet, so the earlier transitions are out of reach until one does; what a " +
-				"caller reading the vulnerability needs of the latest is published: its comment as " +
-				"state_comment, and who confirmed, dismissed or resolved it with when.",
-		},
 		detailsDeclaration(vulnerabilitiesPackage, vulnerabilityType),
 		htmlDeclaration(vulnerabilitiesPackage, vulnerabilityType, "descriptionHtml", "description"),
-		sentDeclaration{
+		{
 			Package:    vulnerabilitiesPackage,
 			SchemaType: vulnerabilityType,
 			Field:      "name",
@@ -306,7 +292,7 @@ func vulnerabilityDeclarations() []sentDeclaration {
 			Reason: "Vulnerability implements Todoable, whose name field GitLab's GraphQL reference documents as " +
 				"the name or title of the object: for a vulnerability it is the title, which is published as title.",
 		},
-		sentDeclaration{
+		{
 			Package:    vulnerabilitiesPackage,
 			SchemaType: vulnerabilityType,
 			Field:      "vulnerabilityPath",
@@ -314,16 +300,14 @@ func vulnerabilityDeclarations() []sentDeclaration {
 			Reason: "The path of the vulnerability's details page, whose full address is published as web_url " +
 				"(Vulnerability.webUrl); the relative path alone is nothing a caller can open.",
 		},
-	)
+	}
 }
 
 // findingDeclarations answers the PipelineSecurityReportFinding fields no
-// document of the securityfindings package selects, beyond the four answered
+// document of the securityfindings package selects, beyond the one answered
 // alongside the shared ones.
 func findingDeclarations() []sentDeclaration {
 	return []sentDeclaration{
-		aiResolutionDeclaration(securityFindingsPackage, securityFindingType, "aiResolutionAvailable", "the type of finding"),
-		aiResolutionDeclaration(securityFindingsPackage, securityFindingType, "aiResolutionEnabled", "this finding"),
 		{
 			Package:    securityFindingsPackage,
 			SchemaType: securityFindingType,
@@ -331,45 +315,9 @@ func findingDeclarations() []sentDeclaration {
 			Category:   categoryAffordance,
 			Reason:     permissionsReason("two booleans (admin the vulnerability, create an issue)"),
 		},
-		{
-			Package:    securityFindingsPackage,
-			SchemaType: securityFindingType,
-			Field:      "validityDisplayState",
-			Category:   categoryExperiment,
-			Reason: "GitLab marks validityDisplayState (whether a leaked secret is valid, derived from its token " +
-				"status and from whether the vendor still supports the check) an experiment, experiment: { milestone: " +
-				"'19.5' } in ee/app/graphql/types/pipeline_security_report_finding_type.rb. GitLab may change or remove " +
-				"an experiment without notice and refuses a whole document naming a field it no longer has, so " +
-				"selecting it would stake the findings list on the experiment. The token status it is derived from is " +
-				"published as token_status, and the state is selected once GitLab declares it generally available.",
-		},
 		detailsDeclaration(securityFindingsPackage, securityFindingType),
 		htmlDeclaration(securityFindingsPackage, securityFindingType, "descriptionHtml", "description"),
 		htmlDeclaration(securityFindingsPackage, securityFindingType, "solutionHtml", "solution"),
-	}
-}
-
-// experimentReason cites the entry of GitLab's GraphQL API reference that
-// marks a field an experiment.
-func experimentReason(field, introduced, meaning string) string {
-	return "GitLab's GraphQL API reference marks " + field + " (" + meaning + ") \"Introduced in GitLab " +
-		introduced + ". Status: Experiment.\" GitLab may change or remove an experiment without notice and refuses " +
-		"a whole document naming a field it no longer has, so selecting it would stake the list, the get and the " +
-		"four state changes, which share one selection, on the experiment. It is selected once GitLab declares it " +
-		"generally available."
-}
-
-// aiResolutionDeclaration answers a flag saying whether GitLab Duo can resolve
-// a vulnerability or a finding.
-func aiResolutionDeclaration(pkg, schemaType, field, subject string) sentDeclaration {
-	return sentDeclaration{
-		Package:    pkg,
-		SchemaType: schemaType,
-		Field:      field,
-		Category:   categoryAffordance,
-		Reason: "Whether " + subject + " can be resolved with AI: the web UI reads it to decide whether to offer " +
-			"GitLab Duo's Resolve with AI. No action of this server starts an AI resolution, so the flag would " +
-			"describe a control nothing here can press.",
 	}
 }
 
@@ -389,9 +337,8 @@ func notesDeclaration(field, what string) sentDeclaration {
 		Field:      field,
 		Category:   categorySeparateAction,
 		Reason: "The vulnerability's conversation, " + what + ", paged as a connection. Their count is published as " +
-			"user_notes_count. A conversation is a list a caller pages through on its own, the way this server " +
-			"reads an issue's or a merge request's, rather than a field every vulnerability of a list carries, " +
-			"and no action of this server reads a vulnerability's yet, so it is out of reach until one does.",
+			"user_notes_count, and vulnerability.note_list pages through the conversation with the author, the " +
+			"thread and the body of each note, the way this server reads an issue's or a merge request's.",
 	}
 }
 

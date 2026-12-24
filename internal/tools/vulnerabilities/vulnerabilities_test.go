@@ -1213,7 +1213,7 @@ func TestConfirm_AfterADismissal_CarriesNoDismissalReason(t *testing.T) {
 	if out.Vulnerability.DismissalReason != "" {
 		t.Errorf("DismissalReason = %q on a %s vulnerability, want none", out.Vulnerability.DismissalReason, out.Vulnerability.State)
 	}
-	if card := FormatGetMarkdown(GetOutput{Vulnerability: out.Vulnerability}); strings.Contains(card, "Dismissal Reason") {
+	if card := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{BaseItem: out.Vulnerability}}); strings.Contains(card, "Dismissal Reason") {
 		t.Errorf("the card of a confirmed vulnerability names a dismissal reason:\n%s", card)
 	}
 }
@@ -1577,7 +1577,7 @@ func TestFormatListMarkdown_ALinkedRowBeforeAnUnlinkedOne_StillAsksForTheLinks(t
 // sent with no title: by the username and by the reference alone, never with
 // an empty name or a dangling space.
 func TestFormatMutationMarkdown_UnnamedPersonAndUntitledReference(t *testing.T) {
-	got := FormatMutationMarkdown(MutationOutput{Vulnerability: Item{
+	got := FormatMutationMarkdown(MutationOutput{Vulnerability: BaseItem{
 		ID:           "gid://gitlab/Vulnerability/3",
 		Title:        "t",
 		State:        "CONFIRMED",
@@ -1658,7 +1658,7 @@ func TestFormatGetMarkdown_UntitledVulnerability(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FormatGetMarkdown(GetOutput{Vulnerability: Item{
+			got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{
 				ID:       "gid://gitlab/Vulnerability/1",
 				Title:    tt.title,
 				Severity: "LOW",
@@ -1689,7 +1689,7 @@ func TestFormatGetMarkdown_UntitledVulnerability(t *testing.T) {
 // collection, and the scanner's prose quoted under its label.
 func TestFormatGetMarkdown(t *testing.T) {
 	out := GetOutput{
-		Vulnerability: Item{
+		Vulnerability: DetailItem{
 			ID:          "gid://gitlab/Vulnerability/42",
 			Title:       "SQL Injection",
 			Severity:    "HIGH",
@@ -1767,7 +1767,7 @@ func TestFormatGetMarkdown_StateDecidesTheHints(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FormatGetMarkdown(GetOutput{Vulnerability: Item{ID: "gid://gitlab/Vulnerability/1", Title: "V", Severity: "LOW", State: tt.state}})
+			got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{ID: "gid://gitlab/Vulnerability/1", Title: "V", Severity: "LOW", State: tt.state}})
 			want := "## Vulnerability: V\n\n" +
 				"- **ID**: `gid://gitlab/Vulnerability/1`\n" +
 				"- **Title**: V\n" +
@@ -1832,7 +1832,7 @@ func TestFormatGetMarkdown_ProjectReference(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FormatGetMarkdown(GetOutput{Vulnerability: Item{
+			got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{
 				ID:       "gid://gitlab/Vulnerability/1",
 				Title:    "V",
 				Severity: "LOW",
@@ -1883,7 +1883,7 @@ func TestFormatGetMarkdown_LocationLineRange(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FormatGetMarkdown(GetOutput{Vulnerability: Item{
+			got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{
 				ID:       "gid://gitlab/Vulnerability/1",
 				Title:    "V",
 				Severity: "LOW",
@@ -1917,7 +1917,7 @@ func TestFormatGetMarkdown_LocationLineRange(t *testing.T) {
 // cannot open a heading, a list item or a guidance section of the response: it
 // is quoted under its label, and every line of the quote carries the marker.
 func TestFormatGetMarkdown_ScannerAuthoredDescription(t *testing.T) {
-	md := FormatGetMarkdown(GetOutput{Vulnerability: Item{
+	md := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{
 		ID:          "gid://gitlab/Vulnerability/1",
 		Title:       "V",
 		Severity:    "LOW",
@@ -1959,7 +1959,7 @@ func TestFormatGetMarkdown_ScannerAuthoredDescription(t *testing.T) {
 // their names as Markdown links in the identifiers table.
 func TestFormatGetMarkdown_IdentifierLink(t *testing.T) {
 	out := GetOutput{
-		Vulnerability: Item{
+		Vulnerability: DetailItem{
 			ID:       "gid://gitlab/Vulnerability/42",
 			Title:    "Linked identifier",
 			Severity: "LOW",
@@ -1981,7 +1981,7 @@ func TestFormatGetMarkdown_IdentifierLink(t *testing.T) {
 // still allows rather than the transition it has just made.
 func TestFormatMutationMarkdown(t *testing.T) {
 	out := MutationOutput{
-		Vulnerability: Item{
+		Vulnerability: BaseItem{
 			ID:              "gid://gitlab/Vulnerability/42",
 			Title:           "Test Vuln",
 			Severity:        "MEDIUM",
@@ -2295,7 +2295,7 @@ func TestNodeToItem_LocationPrefersTheFileOverPathAndImage(t *testing.T) {
 func TestNodeToItem_EmptyIssueLinksIsNotAnIssue(t *testing.T) {
 	item := nodeToItem(gqlVulnerabilityNode{
 		ID:         "gid://gitlab/Vulnerability/4",
-		IssueLinks: &gqlIssueLinksConnection{Nodes: []gqlIssueLinkNode{}},
+		IssueLinks: &toolutil.GraphQLVulnerabilityIssueLinks{Nodes: []toolutil.GraphQLVulnerabilityIssueLink{}},
 	})
 	if item.HasIssues {
 		t.Error("HasIssues = true for a connection carrying no links, want false")
@@ -2307,7 +2307,7 @@ func TestNodeToItem_EmptyIssueLinksIsNotAnIssue(t *testing.T) {
 // and a Scanner without Vendor.
 func TestFormatGetMarkdown_AllOptionalFields(t *testing.T) {
 	out := GetOutput{
-		Vulnerability: Item{
+		Vulnerability: DetailItem{
 			ID:              "gid://gitlab/Vulnerability/99",
 			Title:           "Test Vuln",
 			Severity:        "LOW",
@@ -2356,7 +2356,7 @@ func TestFormatGetMarkdown_AllOptionalFields(t *testing.T) {
 // renders the PrimaryID field when present on the vulnerability.
 func TestFormatMutationMarkdown_WithPrimaryID(t *testing.T) {
 	out := MutationOutput{
-		Vulnerability: Item{
+		Vulnerability: BaseItem{
 			ID:        "gid://gitlab/Vulnerability/42",
 			Title:     "Test Vuln",
 			Severity:  "HIGH",
@@ -2393,8 +2393,8 @@ func TestMarkdownRegistry_AllTypes(t *testing.T) {
 		input any
 	}{
 		{"ListOutput", ListOutput{Vulnerabilities: []Item{{ID: "1", Title: "t", Severity: "LOW", State: "DETECTED"}}}},
-		{"GetOutput", GetOutput{Vulnerability: Item{ID: "1", Title: "t", Severity: "LOW", State: "DETECTED"}}},
-		{"MutationOutput", MutationOutput{Vulnerability: Item{ID: "1", Title: "t", Severity: "LOW", State: "DISMISSED"}}},
+		{"GetOutput", GetOutput{Vulnerability: DetailItem{ID: "1", Title: "t", Severity: "LOW", State: "DETECTED"}}},
+		{"MutationOutput", MutationOutput{Vulnerability: BaseItem{ID: "1", Title: "t", Severity: "LOW", State: "DISMISSED"}}},
 		{"SeverityCountOutput", SeverityCountOutput{Critical: 1, Total: 1}},
 		{"PipelineSecuritySummaryOutput", PipelineSecuritySummaryOutput{TotalVulnerabilities: 5}},
 	}
@@ -2481,9 +2481,9 @@ const triagedVulnNode = `{
 }`
 
 // triagedVulnItem is what [triagedVulnNode] must be published as.
-func triagedVulnItem() Item {
+func triagedVulnItem() BaseItem {
 	notFalsePositive := false
-	return Item{
+	return BaseItem{
 		ID:           "gid://gitlab/Vulnerability/90",
 		UUID:         "4b5c9e0d-2f3a-5e6b-8c7d-1a2b3c4d5e6f",
 		Title:        "Reflected XSS",
@@ -2552,7 +2552,7 @@ func TestGet_TriageFields_ReachTheOutputWhole(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get() error = %v", err)
 	}
-	if want := triagedVulnItem(); !reflect.DeepEqual(out.Vulnerability, want) {
+	if want := (DetailItem{BaseItem: triagedVulnItem()}); !reflect.DeepEqual(out.Vulnerability, want) {
 		t.Errorf("Vulnerability =\n%+v\nwant\n%+v", out.Vulnerability, want)
 	}
 }
@@ -2629,7 +2629,7 @@ func TestFormatGetMarkdown_CodeSignals_EachFlagUnderItsOwnLabel(t *testing.T) {
 		{name: "removed from the code alone", item: Item{ID: "1", RemovedFromCode: true}, want: removedRow, not: resolvedRow},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := FormatGetMarkdown(GetOutput{Vulnerability: tc.item})
+			got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{Item: tc.item}})
 			if !strings.Contains(got, tc.want) {
 				t.Errorf("the card lacks %q:\n%s", tc.want, got)
 			}
@@ -2711,7 +2711,7 @@ func TestFormatGetMarkdown_TriageRowsAndCollections(t *testing.T) {
 		"- Use action 'vulnerability.resolve' to mark it resolved\n" +
 		"- Use action 'vulnerability.revert' to revert it to detected\n" +
 		hintListOthers
-	if got := FormatGetMarkdown(GetOutput{Vulnerability: triagedVulnItem()}); got != want {
+	if got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{BaseItem: triagedVulnItem()}}); got != want {
 		t.Errorf("FormatGetMarkdown() =\n%s\nwant:\n%s", got, want)
 	}
 }
@@ -2764,7 +2764,7 @@ func TestFormatGetMarkdown_LocationOfEveryScanType(t *testing.T) {
 		"- Use action 'vulnerability.confirm' to confirm it as a real vulnerability\n" +
 		"- Use action 'vulnerability.resolve' to mark it resolved\n" +
 		hintListOthers
-	if got := FormatGetMarkdown(GetOutput{Vulnerability: Item{ID: "gid://gitlab/Vulnerability/6", Title: "Overflow", State: "DETECTED", Location: location}}); got != want {
+	if got := FormatGetMarkdown(GetOutput{Vulnerability: DetailItem{ID: "gid://gitlab/Vulnerability/6", Title: "Overflow", State: "DETECTED", Location: location}}); got != want {
 		t.Errorf("FormatGetMarkdown() =\n%s\nwant:\n%s", got, want)
 	}
 }
