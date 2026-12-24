@@ -49,13 +49,13 @@ All measurements are against the current source tree. The catalog is built in-me
 | `individual` / `full`        | Premium  |         1,514 |             1,514 | n/a                            |            969,262 |         9,601 |      978,863 |
 | `dynamic` / `full` (default) | Ultimate |             2 |             1,629 | n/a                            |              1,824 |         9,601 |       11,425 |
 | `dynamic` / `minimal`        | Ultimate |             2 |             1,629 | n/a                            |              1,824 |           170 |        1,994 |
-| `meta` / `full` (opaque)     | Ultimate |            54 |             1,629 | `opaque`                       |            253,896 |         9,601 |      263,497 |
-| `meta` / `minimal` (opaque)  | Ultimate |            54 |             1,629 | `opaque`                       |            253,896 |           170 |      254,066 |
-| `meta` / `full` (compact)    | Ultimate |            54 |             1,629 | `compact`                      |            364,637 |         9,601 |      374,238 |
-| `meta` / `minimal` (compact) | Ultimate |            54 |             1,629 | `compact`                      |            364,637 |           170 |      364,807 |
-| `meta` / `full` (full)       | Ultimate |            54 |             1,629 | `full`                         |            673,608 |         9,601 |      683,209 |
-| `meta` / `minimal` (full)    | Ultimate |            54 |             1,629 | `full`                         |            673,608 |           170 |      673,778 |
-| `individual` / `full`        | Ultimate |         1,625 |             1,625 | n/a                            |          1,056,284 |         9,601 |    1,065,885 |
+| `meta` / `full` (opaque)     | Ultimate |            54 |             1,629 | `opaque`                       |            254,127 |         9,601 |      263,728 |
+| `meta` / `minimal` (opaque)  | Ultimate |            54 |             1,629 | `opaque`                       |            254,127 |           170 |      254,297 |
+| `meta` / `full` (compact)    | Ultimate |            54 |             1,629 | `compact`                      |            364,888 |         9,601 |      374,489 |
+| `meta` / `minimal` (compact) | Ultimate |            54 |             1,629 | `compact`                      |            364,888 |           170 |      365,058 |
+| `meta` / `full` (full)       | Ultimate |            54 |             1,629 | `full`                         |            674,173 |         9,601 |      683,774 |
+| `meta` / `minimal` (full)    | Ultimate |            54 |             1,629 | `full`                         |            674,173 |           170 |      674,343 |
+| `individual` / `full`        | Ultimate |         1,625 |             1,625 | n/a                            |          1,056,562 |         9,601 |    1,066,163 |
 
 ## Interpretation guide
 

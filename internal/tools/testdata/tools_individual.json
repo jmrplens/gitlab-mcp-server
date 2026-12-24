@@ -26734,11 +26734,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns. setting_validation is taken from GitLab 19.6 and ai_tool_call_control from 19.7. calendar and environment are taken before GitLab 19.7 alone: 19.7 still lists both and refuses a policy written with either",
                 "enum": [
                   "custom",
                   "setting_validation",
-                  "ai_tool_call_control"
+                  "ai_tool_call_control",
+                  "calendar",
+                  "environment"
                 ],
                 "type": "string"
               },
@@ -26761,12 +26763,15 @@
           "type": "string"
         },
         "trigger_type": {
-          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes the deployment and environment triggers, which carry no group, on GitLab 19.5 alone",
           "enum": [
             "project.before_settings_update",
             "project.after_create",
             "project.after_transfer",
-            "ai_agent.before_tool_call"
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
           ],
           "type": "string"
         }
@@ -27523,11 +27528,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns. setting_validation is taken from GitLab 19.6 and ai_tool_call_control from 19.7. calendar and environment are taken before GitLab 19.7 alone: 19.7 still lists both and refuses a policy written with either",
                 "enum": [
                   "custom",
                   "setting_validation",
-                  "ai_tool_call_control"
+                  "ai_tool_call_control",
+                  "calendar",
+                  "environment"
                 ],
                 "type": "string"
               },
@@ -27553,12 +27560,15 @@
           ]
         },
         "trigger_type": {
-          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes the deployment and environment triggers, which carry no group, on GitLab 19.5 alone",
           "enum": [
             "project.before_settings_update",
             "project.after_create",
             "project.after_transfer",
-            "ai_agent.before_tool_call"
+            "ai_agent.before_tool_call",
+            "deployment_requested",
+            "environment_advanced",
+            "deployment_promoted"
           ],
           "type": [
             "null",
@@ -27798,11 +27808,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns. setting_validation is taken from GitLab 19.6 and ai_tool_call_control from 19.7. calendar and environment are taken before GitLab 19.7 alone: 19.7 still lists both and refuses a policy written with either",
                 "enum": [
                   "custom",
                   "setting_validation",
-                  "ai_tool_call_control"
+                  "ai_tool_call_control",
+                  "calendar",
+                  "environment"
                 ],
                 "type": "string"
               },
@@ -27825,7 +27837,7 @@
           "type": "string"
         },
         "trigger_type": {
-          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "description": "Trigger the policy responds to, one ID compliance_policy.store_trigger_list returns. A group policy takes the deployment and environment triggers, which carry no group, on GitLab 19.5 alone",
           "enum": [
             "project.before_settings_update",
             "project.after_create",
@@ -28588,11 +28600,13 @@
             "additionalProperties": false,
             "properties": {
               "type": {
-                "description": "Rule kind, one ID compliance_policy.store_rule_list returns: custom, setting_validation or, from GitLab 19.7, ai_tool_call_control. GitLab 19.7 still lists calendar and environment and refuses a policy written with either",
+                "description": "Rule kind, one ID compliance_policy.store_rule_list returns. setting_validation is taken from GitLab 19.6 and ai_tool_call_control from 19.7. calendar and environment are taken before GitLab 19.7 alone: 19.7 still lists both and refuses a policy written with either",
                 "enum": [
                   "custom",
                   "setting_validation",
-                  "ai_tool_call_control"
+                  "ai_tool_call_control",
+                  "calendar",
+                  "environment"
                 ],
                 "type": "string"
               },
@@ -28618,7 +28632,7 @@
           ]
         },
         "trigger_type": {
-          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes none of the deployment and environment triggers, which carry no group",
+          "description": "New trigger, one ID compliance_policy.store_trigger_list returns. A group policy takes the deployment and environment triggers, which carry no group, on GitLab 19.5 alone",
           "enum": [
             "project.before_settings_update",
             "project.after_create",
@@ -64474,7 +64488,7 @@
     },
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }
@@ -336186,7 +336200,7 @@
     },
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": true,
+      "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": false
     }
@@ -348623,6 +348637,16 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "capped_severities": {
+          "description": "Severities whose count stopped at 1001 because the call was capped: there are that many or more of each, and total is a lower bound too",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "critical": {
           "type": "integer"
         },
@@ -350098,6 +350122,16 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "capped_severities": {
+          "description": "Severities whose count stopped at 1001 because the call was capped: there are that many or more of each, and total is a lower bound too",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "critical": {
           "type": "integer"
         },
@@ -352767,6 +352801,16 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "capped_severities": {
+          "description": "Severities whose count stopped at 1001 because the call was capped: there are that many or more of each, and total is a lower bound too",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "critical": {
           "type": "integer"
         },

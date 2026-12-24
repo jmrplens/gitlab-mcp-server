@@ -2335,6 +2335,7 @@
       "internal/tools/vulnerabilities | SASTScanOutput | content_type",
       "internal/tools/vulnerabilities | SASTScanOutput | file_path",
       "internal/tools/vulnerabilities | SASTScanOutput | result",
+      "internal/tools/vulnerabilities | SeverityCountOutput | capped_severities",
       "internal/tools/vulnerabilities | SeverityCountOutput | critical",
       "internal/tools/vulnerabilities | SeverityCountOutput | high",
       "internal/tools/vulnerabilities | SeverityCountOutput | info",
