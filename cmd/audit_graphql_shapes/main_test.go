@@ -1766,7 +1766,9 @@ func commandFixture(t *testing.T) string {
 // The last is why the run fails. A fixture module has none of the sends the
 // committed declarations answer, so every one of them is stale there, which is
 // exactly what a run handed the real table and not a fixture's must report;
-// a command wired to no table would pass. The package beside internal/ is the
+// a command wired to no table would pass. The undecided packages are spent
+// there for the same reason, and the fixture's own fields, which no table
+// answers, fail beside them. The package beside internal/ is the
 // patterns' witness: it disagrees with its document, so a run reading it
 // would name it.
 func TestRunMain_EveryFlagReachesTheRun(t *testing.T) {
@@ -1791,8 +1793,9 @@ func TestRunMain_EveryFlagReachesTheRun(t *testing.T) {
 		{name: "-schema", stream: errOut.String(), want: " types from " + schema + ", not the pinned schema)\n"},
 		{
 			name: "the committed declarations", stream: errOut.String(),
-			want: fmt.Sprintf("0 disagreement(s) in 3 pairing(s), 0 unpaired or unreadable, %d stale declaration(s) (", len(declaredSent)),
+			want: fmt.Sprintf("0 disagreement(s) in 3 pairing(s), 0 unpaired or unreadable, %d stale declaration(s), 28 field(s) neither read nor declared (", len(declaredSent)+len(undecidedSent)),
 		},
+		{name: "the committed undecided packages", stream: errOut.String(), want: "sent_declarations.go: " + undecidedSent[0] + " is listed as holding fields nobody has decided about"},
 		{name: "a stale declaration by its key", stream: errOut.String(), want: "sent_declarations.go: " + declaredSent[0].key() + " is declared"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -1864,7 +1867,7 @@ func TestMain_HandsRunMainTheProcessAndExitsWithItsStatus(t *testing.T) {
 	}{
 		{
 			name: "a run", args: []string{"-dir", root, "-v", "-schema", schemaFile(t, testSchema)}, wantStatus: 1,
-			wantOut: "    ok  fixture/internal/pair getProject (", wantErr: " stale declaration(s) (",
+			wantOut: "    ok  fixture/internal/pair getProject (", wantErr: " stale declaration(s), ",
 		},
 		{name: "an unknown flag", args: []string{"-nope"}, wantStatus: 2, wantErr: "flag provided but not defined: -nope\n"},
 	} {

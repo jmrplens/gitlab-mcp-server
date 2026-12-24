@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -25,9 +26,10 @@ type IdentifierItem struct {
 // ScannerItem represents the scanner that detected the vulnerability.
 // ScannerID is the id the report gives the scanner ("semgrep", "zap"), which
 // is GitLab's externalId and what the scanner filter takes, and ID is the
-// scanner's own record, a global ID the scanner_gid filter takes. GitLab keeps
-// one record per project and external ID, so on a group's list the first finds
-// the scanner in every project and the second in one.
+// scanner's own record, a global ID the scanner_gid filter takes
+// ([scannerRecordID]). GitLab keeps one record per project and external ID, so
+// on a group's list the first finds the scanner in every project and the
+// second in one.
 type ScannerItem struct {
 	ID        string `json:"id,omitempty"`
 	Name      string `json:"name"`
@@ -423,12 +425,27 @@ func nodeToItem(n gqlVulnerabilityNode) BaseItem {
 		item.Identifiers = append(item.Identifiers, *identifierToItem(&id))
 	}
 	if n.Scanner != nil {
-		item.Scanner = &ScannerItem{ID: n.Scanner.ID, Name: n.Scanner.Name, Vendor: n.Scanner.Vendor, ScannerID: n.Scanner.ExternalID}
+		item.Scanner = &ScannerItem{ID: scannerRecordID(n.Scanner.ID), Name: n.Scanner.Name, Vendor: n.Scanner.Vendor, ScannerID: n.Scanner.ExternalID}
 	}
 	if n.Project != nil {
 		item.Project = &ProjectItem{ID: n.Project.ID, Name: n.Project.Name, FullPath: n.Project.FullPath}
 	}
 	return item
+}
+
+// scannerRecordID is the global ID of the scanner's record, whatever GitLab
+// typed the one it answered after.
+//
+// A vulnerability answers its scanner inside a wrapper that carries the report
+// type (Representation::VulnerabilityScannerEntry), and GitLab types a global
+// ID after the class of the object it was asked for, so the ID it answers names
+// the wrapper. Its own scannerId argument takes a Vulnerabilities::Scanner and
+// refuses that one. The number is the record's in both.
+func scannerRecordID(gid string) string {
+	if id, wrapped := strings.CutPrefix(gid, "gid://gitlab/Representation::VulnerabilityScannerEntry/"); wrapped {
+		return "gid://gitlab/" + scannerGIDType + "/" + id
+	}
+	return gid
 }
 
 // dismissalReasonWhileDismissed is the dismissal reason GitLab answered, kept
@@ -500,7 +517,7 @@ type ListInput struct {
 // vulnerabilities that are read only on request.
 type PageInput struct {
 	Sort    string   `json:"sort,omitempty" jsonschema:"Sort order: severity_desc, severity_asc, detected_desc, detected_asc"`
-	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits"`
+	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -616,7 +633,7 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 // GetInput is the input for getting a single vulnerability.
 type GetInput struct {
 	ID      string   `json:"id" jsonschema:"Vulnerability GID (e.g. gid://gitlab/Vulnerability/42),required"`
-	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. A collection holds its first 100, and external_issue_links asks the external tracker for each issue"`
+	Include []string `json:"include,omitempty" jsonschema:"Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. A collection holds its first 100, and external_issue_links asks the external tracker for each issue"`
 }
 
 // GetOutput is the output for getting a single vulnerability.

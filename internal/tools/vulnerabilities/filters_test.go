@@ -213,6 +213,73 @@ func TestFilters_EachGiven_IsSentAloneUnderItsOwnArgument(t *testing.T) {
 	}
 }
 
+// TestScannerGID_TheScannerIDAVulnerabilityAnswers_IsTheOneSent reads a
+// vulnerability and filters every action by the scanner.id it answered.
+// GitLab wraps a vulnerability's scanner before it names it, so the ID it
+// answers is typed after the wrapper, and its own scannerId argument takes
+// the record's type alone. A pipeline's finding names the record itself.
+func TestScannerGID_TheScannerIDAVulnerabilityAnswers_IsTheOneSent(t *testing.T) {
+	const record = "gid://gitlab/Vulnerabilities::Scanner/7"
+	for name, answered := range map[string]string{
+		"typed after the wrapper": "gid://gitlab/Representation::VulnerabilityScannerEntry/7",
+		"typed after the record":  record,
+	} {
+		t.Run(name, func(t *testing.T) {
+			get := getScope(`{"id": "gid://gitlab/Vulnerability/42", "scanner": {"id": "` + answered + `", "name": "Semgrep"}}`)
+			read, _, err := runScope(t, get, get.base)
+			if err != nil {
+				t.Fatalf("get error = %v", err)
+			}
+			got, _ := read.(GetOutput)
+			scanner := got.Vulnerability.Scanner
+			if scanner == nil || scanner.ID != record {
+				t.Fatalf("GitLab answered the scanner %q and the vulnerability publishes %+v, want the ID %q", answered, scanner, record)
+			}
+			for _, scope := range filterScopes() {
+				t.Run(scope.action, func(t *testing.T) {
+					_, sent, sendErr := runScope(t, scope, scope.with("scanner_gid", []any{scanner.ID}))
+					if sendErr != nil {
+						t.Fatalf("%s error = %v", scope.action, sendErr)
+					}
+					if want := []any{record}; !reflect.DeepEqual(sent.Variables["scannerId"], want) {
+						t.Errorf("scannerId = %v, want %v", sent.Variables["scannerId"], want)
+					}
+				})
+			}
+		})
+	}
+}
+
+// servedDescription returns the description one property of an action's input
+// is served with.
+func servedDescription(t *testing.T, action, property string) string {
+	t.Helper()
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())) {
+		if spec.Name != action {
+			continue
+		}
+		properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+		schema, _ := properties[property].(map[string]any)
+		description, _ := schema["description"].(string)
+		return description
+	}
+	t.Fatalf("the package has no action %q", action)
+	return ""
+}
+
+// TestSecurityAttributes_Description_NamesTheReleaseItNeeds holds the filter
+// to saying which GitLab has it: 19.5 added securityAttributesFilters to the
+// group's list and to its count, and an older one refuses the whole document.
+func TestSecurityAttributes_Description_NamesTheReleaseItNeeds(t *testing.T) {
+	for _, action := range []string{specGroupList, specGroupSeverityCount} {
+		t.Run(action, func(t *testing.T) {
+			if got := servedDescription(t, action, "security_attributes"); !strings.Contains(got, "GitLab 19.5") {
+				t.Errorf("security_attributes description = %q, want it to name GitLab 19.5", got)
+			}
+		})
+	}
+}
+
 // assertNamesOnly fails unless document declares exactly the variables named
 // and spends each of them once.
 func assertNamesOnly(t *testing.T, document string, names []string) {

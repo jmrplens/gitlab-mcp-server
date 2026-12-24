@@ -662,7 +662,33 @@ func (j *joiner) graphQLOperation(key string, judged *Operation, rules actionRul
 			j.placeElement(index, judged.Mutation, element, rules.elements[i])
 		}
 	}
+	j.checkIncludedSpine(index, judged, rules)
 	return index
+}
+
+// checkIncludedSpine reports each fatal position only some calls ask for that
+// would decide the calls that do not. The table holds one verdict for the
+// document, so a denial there withholds every call, and a permission the rest
+// of the answer does not need is demanded of every call. A position that needs
+// what the rest does, as one its parent authorizes is
+// (Vulnerability.archivalInformation), decides nothing and is let through.
+func (j *joiner) checkIncludedSpine(index int, judged *Operation, rules actionRules) {
+	needed := slices.Clone(j.ops[index].Groups)
+	for _, at := range j.ops[index].Spine {
+		if j.elements[at].Include == "" {
+			needed = append(needed, j.elements[at].Groups...)
+		}
+	}
+	for i, element := range judged.Elements {
+		if element.Skip || element.Include == "" || !rules.elements[i].fatal {
+			continue
+		}
+		adds := slices.ContainsFunc(j.groupsOf(element.Groups, element.Type), func(group uint32) bool { return !slices.Contains(needed, group) })
+		if element.Undeclared || rules.elements[i].unresolvable || adds {
+			j.findings = append(j.findings, fmt.Sprintf("%s: %s is sent only for a call that includes %s, and would decide every call that sends the document; "+
+				"declare its effect, or select it on every call", j.ops[index].Name, element.Path, element.Include))
+		}
+	}
 }
 
 // placeElement files one judged position of an operation: a denial no grant
@@ -717,14 +743,14 @@ func (j *joiner) addOp(key string, op finegrained.Operation) int {
 // element indexes one judged position.
 func (j *joiner) element(element Element) uint32 {
 	groups := j.groupsOf(element.Groups, element.Type)
-	key := fmt.Sprintf("%s|%s|%v|%v|%v|%s", element.Path, element.Type, element.Members, groups, element.Undeclared, element.Effect)
+	key := fmt.Sprintf("%s|%s|%v|%v|%v|%s|%s", element.Path, element.Type, element.Members, groups, element.Undeclared, element.Include, element.Effect)
 	if index, ok := j.elemIndex[key]; ok {
 		return index
 	}
 	index := uint32(len(j.elements)) //#nosec G115 -- a count of the elements one run judges, far below the conversion's range
 	j.elements = append(j.elements, finegrained.Element{
 		Path: element.Path, Type: element.Type, Members: element.Members, Groups: groups,
-		Undeclared: element.Undeclared, Effect: element.Effect,
+		Undeclared: element.Undeclared, Include: element.Include, Effect: element.Effect,
 	})
 	j.elemIndex[key] = index
 	return index

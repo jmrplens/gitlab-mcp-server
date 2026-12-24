@@ -91,12 +91,15 @@ func TestViewActions_RequestsSentOnSomeCallsOnly_AreWordedAndCounted(t *testing.
 }
 
 // TestViewActions_EitherEmptyPart_DegradesTheAction verifies an action is
-// listed as served with a part empty when only a part always empty applies
-// and when only a part empty without more of the grant does, not only when
-// both do.
+// listed as served with a part empty when only a part always empty applies,
+// when only a part empty without more of the grant does and when only a part
+// a call has to ask for does, not only when they come together.
 func TestViewActions_EitherEmptyPart_DegradesTheAction(t *testing.T) {
 	table := fixtureTable()
+	included := uint32(len(table.Elements)) //#nosec G115 -- a handful of fixture elements
+	table.Elements = append(table.Elements, finegrained.Element{Path: "thing.extra", Type: "Extra", Undeclared: true, Include: "extra"})
 	table.Actions = []finegrained.Requirement{
+		{ID: "only.included", Paths: [][]uint32{{0}}, Degraded: []uint32{included}},
 		{ID: "only.always", Paths: [][]uint32{{0}}, Degraded: []uint32{2}},
 		{ID: "only.without", Paths: [][]uint32{{3}}},
 		{ID: "neither", Paths: [][]uint32{{0}}},
@@ -106,8 +109,15 @@ func TestViewActions_EitherEmptyPart_DegradesTheAction(t *testing.T) {
 	for _, degraded := range view.degraded {
 		ids = append(ids, degraded.ID)
 	}
-	if !slices.Equal(ids, []string{"only.always", "only.without"}) {
-		t.Errorf("degraded = %v, want only.always and only.without", ids)
+	if !slices.Equal(ids, []string{"only.included", "only.always", "only.without"}) {
+		t.Fatalf("degraded = %v, want only.included, only.always and only.without", ids)
+	}
+	want := []finegrained.IncludedPosition{{Include: "extra", Selection: "thing { extra }"}}
+	if got := view.degraded[0].EmptyWhenIncluded; !reflect.DeepEqual(got, want) {
+		t.Errorf("the part a call asks for = %+v, want %+v", got, want)
+	}
+	if got := view.grants[0].EmptyWhenIncluded; !reflect.DeepEqual(got, want) {
+		t.Errorf("the grant's part a call asks for = %+v, want %+v", got, want)
 	}
 }
 

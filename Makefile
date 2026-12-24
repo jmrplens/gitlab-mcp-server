@@ -2927,16 +2927,17 @@ audit-graphql-shapes:
 ## the eleven GraphQL-only domains contribute nothing to that record because
 ## their output types pair with no client-go struct. The claim is package-wide
 ## on purpose: a CE and an EE document of one package differ deliberately, and
-## judging each alone reports the sibling's selections as gaps. It REPORTS and
-## does not gate: a field GitLab offers and this server does not surface is a
-## candidate for the surface, and this dimension has no tier and no deprecation
-## oracle to sort the candidates with, both of which the report states. It reads
+## judging each alone reports the sibling's selections as gaps. A field GitLab
+## offers and this server does not surface is a candidate for the surface, and
+## this dimension has no tier and no deprecation oracle to sort the candidates
+## with, both of which the report states. It reads
 ## ./internal/... like check-graphql-documents, so the operations client-go
 ## builds are outside it, and the report names that set from the request
-## inventory rather than leaving it unsaid. The one sub-class that gates, a
-## mutation payload whose errors no field of the decoder reads, gates in the
-## shape check above and so on every run. The record is deliberately not
-## committed and not freshness-gated: a schema re-pin would churn it every time.
+## inventory rather than leaving it unsaid. A field nobody published or declared
+## fails here and in the shape check above, except in the packages
+## sent_undecided.go names, and so does a mutation payload whose errors no field
+## of the decoder reads. The record is deliberately not committed and not
+## freshness-gated: a schema re-pin would churn it every time.
 audit-graphql-sent:
 	@$(call MKDIR_P,plan)
 	go run ./cmd/audit_graphql_shapes/ -report plan/graphql-sent.json

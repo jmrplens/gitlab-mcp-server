@@ -2061,6 +2061,36 @@ func TestTable_CoversTheCatalog(t *testing.T) {
 	}
 }
 
+// TestTable_IncludedParts_AreNamesTheActionTakes holds the include name the
+// generated table marks a part of an answer with to the enum of the action's
+// own include input. The name is read back from the document's flag, and one
+// the action does not take would leave the part out of every note: no call
+// could have asked for it.
+func TestTable_IncludedParts_AreNamesTheActionTakes(t *testing.T) {
+	freshness.SkipIfDeferred(t)
+	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate, IncludeMCP: true})
+	table := actiongrants.Table()
+	marked := 0
+	for _, action := range catalog.Actions() {
+		if action.FineGrained == nil || action.FineGrained.Denied != nil {
+			continue
+		}
+		for _, part := range table.Describe(action.FineGrained).EmptyWhenIncluded {
+			marked++
+			properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+			include, _ := properties[toolutil.GraphQLIncludeParam].(map[string]any)
+			items, _ := include["items"].(map[string]any)
+			names, _ := items["enum"].([]any)
+			if !slices.Contains(names, any(part.Include)) {
+				t.Errorf("%s: %s is marked with include %q, which its include input does not take: %v", action.ID, part.Selection, part.Include, names)
+			}
+		}
+	}
+	if marked == 0 {
+		t.Error("the fine-grained table marks no part with an include, and the vulnerability reads have some; run make gen-action-grants")
+	}
+}
+
 // TestBuildActionCatalog_EveryAction_ResolvesToListDetailOrMutate holds the
 // content kind of every action the server can serve to what the action does
 // (issue 1168): the Ultimate catalog on a self-managed instance and on

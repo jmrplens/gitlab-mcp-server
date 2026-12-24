@@ -277,22 +277,28 @@ func TestNeedText_SaysWhereAPermissionIsOfferedOnlyUnderConditions(t *testing.T)
 // TestServedEmptyText_NamesWhatAGrantStillLeavesOut verifies the parts of an
 // answer a fine-grained token is served empty are named, each as the GraphQL
 // selection the description carries: always, or unless the grant also holds
-// what follows them, in each language, and nothing for an answer served
-// whole.
+// what follows them, with the include value that asks for one not every call
+// does, in each language, and nothing for an answer served whole.
 func TestServedEmptyText_NamesWhatAGrantStillLeavesOut(t *testing.T) {
 	description := finegrained.Description{
 		AlwaysEmpty: []string{"project { branchRules { nodes } }", "vulnerability"},
 		EmptyWithout: []finegrained.Position{{
 			Selection: "issue { author }", Needs: []finegrained.Need{{Permissions: []string{"User: Read"}, At: []string{"user"}}},
 		}},
+		EmptyWhenIncluded: []finegrained.IncludedPosition{
+			{Include: "tracked_ref", Selection: "vulnerability { trackedRef }"},
+			{Include: "owner", Selection: "issue { owner }", Needs: []finegrained.Need{{Permissions: []string{"User: Read"}, At: []string{"user"}}}},
+		},
 	}
 	cases := []struct {
 		name  string
 		words *Words
 		want  string
 	}{
-		{"English", English(), "`project { branchRules { nodes } }` (always), `vulnerability` (always), `issue { author }` (without User: Read at user)"},
-		{"Spanish", Spanish(), "`project { branchRules { nodes } }` (siempre), `vulnerability` (siempre), `issue { author }` (sin User: Read en usuario)"},
+		{"English", English(), "`project { branchRules { nodes } }` (always), `vulnerability` (always), `issue { author }` (without User: Read at user), " +
+			"`vulnerability { trackedRef }` (with `include: tracked_ref`, always), `issue { owner }` (with `include: owner`, without User: Read at user)"},
+		{"Spanish", Spanish(), "`project { branchRules { nodes } }` (siempre), `vulnerability` (siempre), `issue { author }` (sin User: Read en usuario), " +
+			"`vulnerability { trackedRef }` (con `include: tracked_ref`, siempre), `issue { owner }` (con `include: owner`, sin User: Read en usuario)"},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

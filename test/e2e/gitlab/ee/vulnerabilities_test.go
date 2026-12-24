@@ -641,6 +641,7 @@ func assertEveryScopeReports(e *harness.Env, s *harness.Session, f groupVulnerab
 				e.T.Errorf("the %s counts %d critical of %d with %v, want %d of both", scope.name, counted.Critical, counted.Total, filter.params, filter.want)
 			}
 		}
+		assertScannerFindsItsVulnerabilities(e, s, scope.name, scope.list, scope.count, scope.params)
 	}
 
 	for _, scope := range []struct {
@@ -654,6 +655,26 @@ func assertEveryScopeReports(e *harness.Env, s *harness.Session, f groupVulnerab
 		if len(listed.Vulnerabilities) != 1 || listed.Vulnerabilities[0].PrimaryID == nil || listed.Vulnerabilities[0].PrimaryID.Name != sastIdentifiers[0] {
 			e.T.Errorf("%s with identifier_name %s answered %+v, want the one vulnerability that carries it", scope.action, sastIdentifiers[0], listed.Vulnerabilities)
 		}
+	}
+}
+
+// assertScannerFindsItsVulnerabilities filters a scope's list and count by the
+// scanner.id its own list answered. The report has one scanner, so the ID must
+// find all it reported. GitLab answers the ID typed after a wrapper its
+// argument refuses, so publishing it as it came would fail here.
+func assertScannerFindsItsVulnerabilities(e *harness.Env, s *harness.Session, scope string, list, count harness.ActionID, params map[string]any) {
+	e.T.Helper()
+	listed := harness.Do[vulnerabilities.ListOutput](s, list, params)
+	if len(listed.Vulnerabilities) == 0 || listed.Vulnerabilities[0].Scanner == nil || listed.Vulnerabilities[0].Scanner.ID == "" {
+		e.T.Errorf("the %s lists no vulnerability with the ID of its scanner: %+v", scope, listed.Vulnerabilities)
+		return
+	}
+	byScanner := withParams(params, map[string]any{"scanner_gid": []string{listed.Vulnerabilities[0].Scanner.ID}})
+	if found := harness.Do[vulnerabilities.ListOutput](s, list, byScanner); len(found.Vulnerabilities) != sastFindingCount {
+		e.T.Errorf("the %s lists %d vulnerabilities with scanner_gid %v, want the %d its scanner reported", scope, len(found.Vulnerabilities), byScanner["scanner_gid"], sastFindingCount)
+	}
+	if counted := harness.Do[vulnerabilities.SeverityCountOutput](s, count, byScanner); counted.Total != sastFindingCount {
+		e.T.Errorf("the %s counts %d vulnerabilities with scanner_gid %v, want the %d its scanner reported", scope, counted.Total, byScanner["scanner_gid"], sastFindingCount)
 	}
 }
 

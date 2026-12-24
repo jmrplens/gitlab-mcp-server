@@ -58,7 +58,8 @@ const pageInfoType = "PageInfo"
 const mutationIDField = "clientMutationId"
 
 // errorsField is the user-facing error list every GitLab mutation payload
-// carries. It is the one field of this whole dimension that gates.
+// carries. It is the one field of this whole dimension that no declaration and
+// no undecided package answers.
 const errorsField = "errors"
 
 // connectionPlumbing are the field names that move a connection rather than

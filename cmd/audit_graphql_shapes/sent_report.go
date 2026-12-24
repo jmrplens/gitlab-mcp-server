@@ -43,18 +43,22 @@ func deprecationOracleReason() string {
 		"exists, a deprecated field is answered by a declaration citing GitLab's own documentation."
 }
 
-// gatingReason says which sub-class of this dimension fails a build, since
-// every other finding is a candidate for the surface rather than a defect in
-// it.
+// gatingReason says what of this dimension fails a build and how a field left
+// out is caught from here on, since a finding on its own is a candidate for the
+// surface rather than a defect in it.
 func gatingReason() string {
-	return "This dimension reports and does not gate: a field GitLab offers and this server does not " +
-		"surface is a candidate for the surface, GitLab adds fields weekly, and gating would break the build on " +
-		"every re-pin over findings the missing tier and deprecation oracles cannot fully classify. One sub-class " +
-		"gates, in the sibling shape check rather than here: a mutation payload whose errors no field of the " +
-		"decoder reads, which drops GitLab's account of a refused mutation and reports success. The condition is " +
-		"the decoder and not the document, since a payload that selects its errors and decodes none loses them " +
-		"just as completely, while a decoder field the document never selects is already a hard failure of the " +
-		"always-empty leg."
+	return "A field GitLab offers and this server does not surface is a candidate for the surface and not a " +
+		"defect, so what fails the run is a field nobody decided about: every finding has to be published or " +
+		"answered by a declaration, on every run and not only under -report, except in the packages " +
+		"sent_undecided.go still names, whose findings are only reported here until they are decided. A re-pin " +
+		"that adds a field to an object a decided package decodes fails until somebody reads it, unless a " +
+		"declaration answers the whole type with *. A declaration that answers nothing and an undecided package " +
+		"with nothing left to decide fail as well. The arguments a document leaves out are not asked about here. " +
+		"One sub-class fails in every package, in the sibling shape check: a mutation payload whose errors no " +
+		"field of the decoder reads, which drops GitLab's account of a refused mutation and reports success. The " +
+		"condition is the decoder and not the document, since a payload that selects its errors and decodes none " +
+		"loses them just as completely, while a decoder field the document never selects is already a hard " +
+		"failure of the always-empty leg."
 }
 
 // sentOracles records what this check could not consult, once on the check

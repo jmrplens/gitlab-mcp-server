@@ -4,6 +4,7 @@
 package finegrained
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -45,7 +46,7 @@ func TestAuthority_DegradedNote_NamesEachEmptyPartAndWhy(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := authority.DegradedNote(tc.decision)
+			got := authority.DegradedNote(tc.decision, nil)
 			if len(tc.want) == 0 && got != "" {
 				t.Errorf("DegradedNote = %q, want none", got)
 			}
@@ -56,6 +57,46 @@ func TestAuthority_DegradedNote_NamesEachEmptyPartAndWhy(t *testing.T) {
 			}
 			if strings.Contains(got, "gitlab_") || strings.Contains(got, "vulnerability.") {
 				t.Errorf("DegradedNote names a tool or a dotted path: %s", got)
+			}
+		})
+	}
+}
+
+// TestAuthority_DegradedNote_LeavesOutWhatTheCallDidNotAskFor verifies a part
+// a document selects only for a call that includes it is named for that call
+// alone: a call that included nothing, or something else, is told of the
+// parts every call asks for, and gets no note when there are none, since
+// GitLab was never asked for the rest.
+func TestAuthority_DegradedNote_LeavesOutWhatTheCallDidNotAskFor(t *testing.T) {
+	const always, tracked, dismissal = "issueLinks", "trackedRef", "dismissal"
+	table := testTable()
+	first := uint32(len(table.Elements)) //#nosec G115 -- a handful of fixture elements
+	table.Elements = append(table.Elements,
+		Element{Path: "project." + tracked, Type: "TrackedRef", Undeclared: true, Include: "tracked_ref", Effect: EffectNull},
+		Element{Path: "project." + dismissal, Type: "Dismissal", Groups: []uint32{1}, Include: "dismissal", Effect: EffectNull},
+	)
+	authority := Unevaluated(table, FallbackNone, "")
+	cases := []struct {
+		name     string
+		degraded []uint32
+		included []string
+		want     []string
+	}{
+		{name: "nothing included", degraded: []uint32{1, first, first + 1}, want: []string{always}},
+		{name: "one included", degraded: []uint32{1, first, first + 1}, included: []string{"tracked_ref"}, want: []string{always, tracked}},
+		{name: "every one included", degraded: []uint32{1, first, first + 1}, included: []string{"dismissal", "tracked_ref"}, want: []string{always, tracked, dismissal}},
+		{name: "none left", degraded: []uint32{first}, included: []string{"dismissal"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := authority.DegradedNote(Decision{Degraded: tc.degraded}, tc.included)
+			if len(tc.want) == 0 && got != "" {
+				t.Errorf("DegradedNote = %q, want none", got)
+			}
+			for _, part := range []string{always, tracked, dismissal} {
+				if named := strings.Contains(got, part); named != slices.Contains(tc.want, part) {
+					t.Errorf("DegradedNote names %s: %v, want the parts %v:\n%s", part, named, tc.want, got)
+				}
 			}
 		})
 	}

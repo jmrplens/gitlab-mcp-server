@@ -162,6 +162,23 @@ func TestInclude_UnknownField_IsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+// TestInclude_Description_NamesTheReleaseOfEachNewerField holds the four
+// inputs to saying which GitLab each field newer than 18.10 needs, since an
+// older one refuses the whole document. ai_workflows is among them for a
+// field below it: aiWorkflows is older, and the webUrl of its workflow came
+// with 19.0, when GitLab's DuoWorkflow took the Todoable interface.
+func TestInclude_Description_NamesTheReleaseOfEachNewerField(t *testing.T) {
+	const want = "due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, " +
+		"validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7"
+	for _, action := range []string{"get", "list", specGroupList, specInstanceList} {
+		t.Run(action, func(t *testing.T) {
+			if got := servedDescription(t, action, "include"); !strings.Contains(got, want) {
+				t.Errorf("include description = %q, want it to hold %q", got, want)
+			}
+		})
+	}
+}
+
 // optionalNode is a vulnerability GitLab answered with every optional field.
 const optionalNode = `{
   "id": "gid://gitlab/Vulnerability/42", "title": "Leaked token", "severity": "HIGH", "state": "DISMISSED",

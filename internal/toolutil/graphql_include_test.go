@@ -7,6 +7,7 @@ package toolutil
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -52,6 +53,51 @@ func TestGraphQLOptionalFields_Override_PublishesTheNames(t *testing.T) {
 	want := SchemaItemsOverride("include", map[string]any{"enum": []any{"due_date", "flags"}})
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Override() = %+v, want %+v", got, want)
+	}
+}
+
+// TestGraphQLIncludeName_UndoesTheFlag verifies the name a flag was made from
+// is read back from it, for a name of one word and of several, and that a
+// variable that is no flag has none.
+func TestGraphQLIncludeName_UndoesTheFlag(t *testing.T) {
+	for _, name := range []string{"flags", "due_date", "external_issue_links"} {
+		t.Run(name, func(t *testing.T) {
+			if got := GraphQLIncludeName(GraphQLOptionalField{Name: name}.flag()); got != name {
+				t.Errorf("GraphQLIncludeName of the flag of %s = %q", name, got)
+			}
+		})
+	}
+	for _, variable := range []string{"", "with", "first", "fullPath"} {
+		t.Run("no flag "+variable, func(t *testing.T) {
+			if got := GraphQLIncludeName(variable); got != "" {
+				t.Errorf("GraphQLIncludeName(%q) = %q, want none", variable, got)
+			}
+		})
+	}
+}
+
+// TestGraphQLIncluded_ReadsEachShapeAHandlerAccepts verifies the names of a
+// call's include input are read in every shape a handler decodes it from, and
+// that anything else names nothing.
+func TestGraphQLIncluded_ReadsEachShapeAHandlerAccepts(t *testing.T) {
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   []string
+	}{
+		{name: "no params"},
+		{name: "not given", params: map[string]any{"id": "1"}},
+		{name: "a JSON list", params: map[string]any{"include": []any{"flags", 7, "due_date"}}, want: []string{"flags", "due_date"}},
+		{name: "a list of strings", params: map[string]any{"include": []string{"flags"}}, want: []string{"flags"}},
+		{name: "one name", params: map[string]any{"include": "flags"}, want: []string{"flags"}},
+		{name: "another type", params: map[string]any{"include": true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := graphQLIncluded(tt.params); !slices.Equal(got, tt.want) {
+				t.Errorf("graphQLIncluded(%v) = %q, want %q", tt.params, got, tt.want)
+			}
+		})
 	}
 }
 

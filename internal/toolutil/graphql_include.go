@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // GraphQLIncludeParam is the input a caller names optional fields in.
@@ -40,6 +41,48 @@ func (f GraphQLOptionalField) flag() string {
 		b.WriteString(strings.ToUpper(word[:1]) + word[1:])
 	}
 	return b.String()
+}
+
+// GraphQLIncludeName returns the name a call asks for the fields behind flag
+// by, tracked_ref for withTrackedRef, or "" for a variable that is not named
+// as an optional field's flag. It undoes [GraphQLOptionalField.flag], for a
+// reader that has the document and not the fields it was written for.
+func GraphQLIncludeName(flag string) string {
+	words, named := strings.CutPrefix(flag, "with")
+	if !named {
+		return ""
+	}
+	var b strings.Builder
+	for i, r := range words {
+		if i > 0 && unicode.IsUpper(r) {
+			b.WriteByte('_')
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// graphQLIncluded returns the names a call gave in its include input, in
+// either shape [UnmarshalParams] takes a list of strings in: a list, or one
+// name on its own. It judges nothing, since a name that is no field was
+// refused before there was an answer to ask this about.
+func graphQLIncluded(params map[string]any) []string {
+	switch given := params[GraphQLIncludeParam].(type) {
+	case string:
+		return []string{given}
+	case []string:
+		return given
+	case []any:
+		names := make([]string, 0, len(given))
+		for _, value := range given {
+			if name, ok := value.(string); ok {
+				names = append(names, name)
+			}
+		}
+		return names
+	default:
+		return nil
+	}
 }
 
 // names returns what a caller asks for the fields by.

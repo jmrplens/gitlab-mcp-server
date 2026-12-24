@@ -98,7 +98,7 @@ func (f ProjectFilterInput) variables(vars map[string]any) error {
 // GroupFilterInput holds the filters only a group takes.
 type GroupFilterInput struct {
 	ProjectFilterInput
-	SecurityAttributes []SecurityAttributeFilterInput `json:"security_attributes,omitempty" jsonschema:"Only the vulnerabilities of projects whose security attributes match every one of these filters, at most 20. Needs advanced search"`
+	SecurityAttributes []SecurityAttributeFilterInput `json:"security_attributes,omitempty" jsonschema:"Only the vulnerabilities of projects whose security attributes match every one of these filters, at most 20. Needs advanced search and GitLab 19.5"`
 }
 
 // variables adds the filters the caller gave to vars.

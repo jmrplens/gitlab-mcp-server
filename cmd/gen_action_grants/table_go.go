@@ -133,6 +133,9 @@ func renderTable(table *finegrained.Table) []byte {
 		}
 		writeIndices(&b, "Groups", e.Groups)
 		writeFlag(&b, "Undeclared", e.Undeclared)
+		if e.Include != "" {
+			fmt.Fprintf(&b, ", Include: %q", e.Include)
+		}
 		fmt.Fprintf(&b, ", Effect: %s},\n", constantOf(effectConstants, e.Effect))
 	}
 	b.WriteString("},\n")

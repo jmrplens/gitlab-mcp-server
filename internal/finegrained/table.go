@@ -165,6 +165,11 @@ type Element struct {
 	// abstract position, when any member is one): no fine-grained token
 	// passes it.
 	Undeclared bool
+	// Include is the name a call asks for the position by in its include
+	// input, for one the document selects only then, and "" for one every
+	// call asks for. The table judges a document whole, so a position another
+	// call asked for is told from the answer's own by this alone.
+	Include string
 	// Effect is what a denial here does to the answer.
 	Effect Effect
 }

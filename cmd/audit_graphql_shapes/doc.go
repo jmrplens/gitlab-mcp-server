@@ -103,13 +103,16 @@
 // committed request inventory, and the client-go run below asks the same
 // questions of it.
 //
-// It reports and does not gate. A field GitLab offers that this server does
-// not surface is a candidate for the surface rather than a defect in it,
-// GitLab adds fields weekly, and this dimension has neither a tier oracle nor
-// a deprecation oracle to sort the candidates with, both of which the report
-// states rather than leaving a reader to notice. One sub-class does gate, and
-// on every run rather than only under -report: a mutation payload whose errors
-// no field of the decoder reads, which drops GitLab's account of a refused
+// It gates on the decision and not on the field. A field GitLab offers that
+// this server does not surface is a candidate for the surface rather than a
+// defect in it, and this dimension has neither a tier oracle nor a deprecation
+// oracle to sort the candidates with, both of which the report states rather
+// than leaving a reader to notice. So a finding fails the run, with -report or
+// without, until the field is published or a declaration says why it is not.
+// The packages sent_undecided.go names have not read theirs yet and are only
+// reported; a package with nothing left to decide fails until its line goes.
+// One sub-class fails in every package: a mutation payload whose errors no
+// field of the decoder reads, which drops GitLab's account of a refused
 // mutation and reports success. What the document asks for is not the
 // condition, since a payload that selects its errors and decodes none loses
 // them just as completely; the reverse, a decoder field the document never

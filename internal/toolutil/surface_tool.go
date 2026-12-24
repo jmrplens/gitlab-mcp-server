@@ -92,7 +92,7 @@ func surfaceToolHandler(toolName string, route ActionRoute, formatResult FormatR
 		if err != nil {
 			return nil, nil, FineGrainedErrorNote(ctx, route.ActionID, err)
 		}
-		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, formatResult(result), result), result, route, input)
+		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, input, formatResult(result), result), result, route, input)
 		if callResult.IsError {
 			return callResult, nil, nil
 		}

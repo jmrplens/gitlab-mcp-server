@@ -2604,7 +2604,7 @@ func MakeMetaHandler(toolName string, routes ActionMap, formatResult FormatResul
 			}
 			return nil, nil, FineGrainedErrorNote(ctx, route.ActionID, err)
 		}
-		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, formatResult(result), result), result, route, input.Params)
+		callResult, structured := FinishToolResult(FineGrainedNotes(ctx, route.ActionID, input.Params, formatResult(result), result), result, route, input.Params)
 		return callResult, structured, nil
 	}
 }
