@@ -60,8 +60,8 @@ var (
 )
 
 // optionalFlags declares the flag of every optional field, and optionalSelection
-// selects each behind its own. A line of its own for each is what
-// [toolutil.TrimGraphQLDocument] takes out.
+// selects each behind its own, which is what [toolutil.TrimGraphQLDocument]
+// takes a field out by.
 const (
 	optionalFlags = `
   $withDueDate: Boolean = false
