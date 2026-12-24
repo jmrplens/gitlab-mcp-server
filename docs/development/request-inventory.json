@@ -4622,7 +4622,9 @@
       "operation": "query ciCatalogResource",
       "variables": [
         "fullPath",
-        "id"
+        "id",
+        "version",
+        "versionSearch"
       ]
     },
     {
@@ -4634,11 +4636,16 @@
       "variables": [
         "after",
         "before",
+        "excludeVerificationLevel",
         "first",
+        "groupIds",
         "last",
+        "minAccessLevel",
         "scope",
         "search",
-        "sort"
+        "sort",
+        "topics",
+        "verificationLevel"
       ]
     },
     {
@@ -7104,6 +7111,7 @@
         "search",
         "sort",
         "source_branch",
+        "source_project_id",
         "state",
         "target_branch",
         "updated_after",
@@ -7974,10 +7982,12 @@
       "operation": "query namespace",
       "variables": [
         "after",
+        "filter",
         "first",
         "fullPath",
         "iid",
-        "notesAfter"
+        "notesAfter",
+        "sort"
       ]
     },
     {
@@ -8041,7 +8051,8 @@
         "first",
         "fullPath",
         "iid",
-        "last"
+        "last",
+        "state"
       ]
     },
     {
@@ -8095,10 +8106,12 @@
       "operation": "query namespace",
       "variables": [
         "after",
+        "filter",
         "first",
         "fullPath",
         "iid",
-        "notesAfter"
+        "notesAfter",
+        "sort"
       ]
     },
     {
@@ -10339,11 +10352,15 @@
       "method": "GET",
       "path": "/groups/:group_id/iterations",
       "query": [
+        "in[]",
         "include_ancestors",
+        "include_descendants",
         "page",
         "per_page",
         "search",
-        "state"
+        "state",
+        "updated_after",
+        "updated_before"
       ],
       "identifiers": {
         ":group_id": 3
@@ -10398,6 +10415,11 @@
       "kind": "rest",
       "method": "GET",
       "path": "/groups/:group_id/labels/:label_id",
+      "query": [
+        "include_ancestor_groups",
+        "include_descendant_groups",
+        "only_group_labels"
+      ],
       "identifiers": {
         ":group_id": 2,
         ":label_id": 2
@@ -11480,14 +11502,24 @@
         "default_branch_protection",
         "default_branch_protection_defaults",
         "description",
+        "duo_auto_mode_availability",
         "duo_availability",
+        "duo_code_suggestions_availability",
+        "duo_custom_agents_availability",
+        "duo_custom_flows_availability",
+        "duo_external_agents_availability",
+        "duo_foundational_flows_availability",
         "duo_remote_flows_availability",
+        "duo_scheduled_automations_availability",
         "emails_disabled",
         "emails_enabled",
         "enabled_git_access_protocol",
         "experiment_features_enabled",
         "extra_shared_runners_minutes_limit",
+        "ldap_access",
+        "ldap_cn",
         "lfs_enabled",
+        "lock_resource_access_token_notify_inherited",
         "membership_lock",
         "mentions_disabled",
         "name",
@@ -11497,9 +11529,11 @@
         "project_creation_level",
         "request_access_enabled",
         "require_two_factor_authentication",
+        "resource_access_token_notify_inherited",
         "share_with_group_lock",
         "shared_runners_minutes_limit",
         "subgroup_creation_level",
+        "tool_approval_for_session_availability",
         "two_factor_grace_period",
         "visibility",
         "wiki_access_level"
@@ -11563,41 +11597,67 @@
       "path": "/groups/:group_id",
       "body": [
         "ai_audit_events_storage_enabled",
+        "ai_governance_dap_dashboard_enabled",
         "ai_governance_enabled",
+        "ai_governance_external_agents_dashboard_enabled",
+        "ai_governance_mcp_auditing_enabled",
         "ai_settings_attributes",
         "allow_merge_on_skipped_pipeline",
         "allow_personal_snippets",
         "allowed_email_domains_list",
+        "amazon_q_auto_review_enabled",
         "auto_ban_user_on_excessive_projects_download",
         "auto_devops_enabled",
+        "auto_duo_code_review_enabled",
         "avatar",
         "built_in_project_templates_enabled",
+        "create_code_review_flow_consent",
         "crm_enabled",
         "default_branch",
         "default_branch_protection",
         "default_branch_protection_defaults",
         "description",
+        "duo_auto_mode_availability",
         "duo_availability",
+        "duo_code_review_decisions_enabled",
+        "duo_code_review_default_level",
+        "duo_code_review_level_allowed",
+        "duo_code_suggestions_availability",
+        "duo_core_features_enabled",
+        "duo_custom_agents_availability",
+        "duo_custom_flows_availability",
+        "duo_external_agents_availability",
         "duo_features_enabled",
+        "duo_foundational_flows_availability",
+        "duo_namespace_access_rules",
         "duo_remote_flows_availability",
+        "duo_scheduled_automations_availability",
+        "duo_template_project_id",
         "emails_disabled",
         "emails_enabled",
+        "enabled_foundational_flows",
         "enabled_git_access_protocol",
         "experiment_features_enabled",
         "extra_shared_runners_minutes_limit",
         "file_template_project_id",
+        "foundational_agents_statuses",
         "ip_restriction_ranges",
         "lfs_enabled",
         "lock_ai_audit_events_storage_enabled",
+        "lock_ai_governance_dap_dashboard_enabled",
         "lock_ai_governance_enabled",
+        "lock_ai_governance_external_agents_dashboard_enabled",
+        "lock_ai_governance_mcp_auditing_enabled",
         "lock_built_in_project_templates_enabled",
         "lock_duo_features_enabled",
         "lock_math_rendering_limits_enabled",
         "lock_require_sha_for_merge",
+        "lock_resource_access_token_notify_inherited",
         "math_rendering_limits_enabled",
         "max_artifacts_size",
         "membership_lock",
         "mentions_disabled",
+        "model_prompt_cache_enabled",
         "name",
         "only_allow_merge_if_all_discussions_are_resolved",
         "only_allow_merge_if_pipeline_succeeds",
@@ -11608,12 +11668,15 @@
         "request_access_enabled",
         "require_sha_for_merge",
         "require_two_factor_authentication",
+        "resource_access_token_notify_inherited",
         "service_access_tokens_expiration_enforced",
         "share_with_group_lock",
         "shared_runners_minutes_limit",
         "shared_runners_setting",
+        "show_diff_preview_in_email",
         "step_up_auth_required_oauth_provider",
         "subgroup_creation_level",
+        "tool_approval_for_session_availability",
         "two_factor_grace_period",
         "unique_project_download_limit",
         "unique_project_download_limit_alertlist",
@@ -11646,10 +11709,15 @@
         "default_branch_protection_defaults[allowed_to_push]",
         "default_branch_protection_defaults[allowed_to_push][][access_level]",
         "default_branch_protection_defaults[code_owner_approval_required]",
-        "default_branch_protection_defaults[developer_can_initial_push]"
+        "default_branch_protection_defaults[developer_can_initial_push]",
+        "duo_namespace_access_rules[][features]",
+        "duo_namespace_access_rules[][through_namespace]",
+        "duo_namespace_access_rules[][through_namespace][id]",
+        "foundational_agents_statuses[][enabled]",
+        "foundational_agents_statuses[][reference]"
       ],
       "identifiers": {
-        ":group_id": 4
+        ":group_id": 5
       }
     },
     {
@@ -11745,11 +11813,14 @@
         "custom_webhook_template",
         "deployment_events",
         "description",
+        "duo_flow_callback_enabled",
         "emoji_events",
         "enable_ssl_verification",
         "feature_flag_events",
         "issues_events",
         "job_events",
+        "log_failed_deliveries",
+        "log_successful_deliveries",
         "member_events",
         "merge_requests_events",
         "milestone_events",
@@ -11777,7 +11848,7 @@
         "url_variables[][value]"
       ],
       "identifiers": {
-        ":group_id": 2
+        ":group_id": 3
       }
     },
     {
@@ -11813,11 +11884,14 @@
         "custom_webhook_template",
         "deployment_events",
         "description",
+        "duo_flow_callback_enabled",
         "emoji_events",
         "enable_ssl_verification",
         "feature_flag_events",
         "issues_events",
         "job_events",
+        "log_failed_deliveries",
+        "log_successful_deliveries",
         "member_events",
         "merge_requests_events",
         "milestone_events",
@@ -11845,8 +11919,8 @@
         "url_variables[][value]"
       ],
       "identifiers": {
-        ":group_id": 4,
-        ":hook_id": 4
+        ":group_id": 5,
+        ":hook_id": 5
       }
     },
     {
@@ -12210,10 +12284,12 @@
         "per_page",
         "query",
         "show_seat_info",
-        "user_ids[]"
+        "skip_users[]",
+        "user_ids[]",
+        "with_saml_identity"
       ],
       "identifiers": {
-        ":group_id": 3
+        ":group_id": 4
       }
     },
     {
@@ -12226,10 +12302,11 @@
         "per_page",
         "query",
         "show_seat_info",
+        "state",
         "user_ids[]"
       ],
       "identifiers": {
-        ":group_id": 2
+        ":group_id": 3
       }
     },
     {
@@ -12240,8 +12317,11 @@
       "query": [
         "active",
         "archived",
+        "custom_attributes[location]",
+        "custom_attributes[team]",
         "id_after",
         "id_before",
+        "include_ancestor_groups",
         "include_subgroups",
         "min_access_level",
         "order_by",
@@ -12262,7 +12342,7 @@
         "with_shared"
       ],
       "identifiers": {
-        ":group_id": 2
+        ":group_id": 3
       }
     },
     {
@@ -12282,6 +12362,8 @@
       "path": "/groups/:group_id/projects/shared",
       "query": [
         "archived",
+        "custom_attributes[location]",
+        "custom_attributes[team]",
         "min_access_level",
         "order_by",
         "page",
@@ -12296,7 +12378,7 @@
         "with_merge_requests_enabled"
       ],
       "identifiers": {
-        ":group_id": 1
+        ":group_id": 2
       }
     },
     {
@@ -15065,7 +15147,8 @@
       "method": "PUT",
       "path": "/projects/:project_id/issues/:issue_id/discussions/abc123/notes/:note_id",
       "body": [
-        "body"
+        "body",
+        "resolved"
       ],
       "identifiers": {
         ":issue_id": 1,
@@ -15217,6 +15300,7 @@
       "method": "GET",
       "path": "/projects/:project_id/issues/:issue_id/notes",
       "query": [
+        "activity_filter",
         "order_by",
         "page",
         "per_page",
@@ -15435,11 +15519,13 @@
       "method": "POST",
       "path": "/projects/:project_id/issues",
       "body": [
+        "add_labels",
         "assignee_id",
         "assignee_ids",
         "confidential",
         "created_at",
         "description",
+        "discussion_locked",
         "discussion_to_resolve",
         "due_date",
         "epic_id",
@@ -15449,6 +15535,7 @@
         "merge_request_to_resolve_discussions_of",
         "milestone",
         "milestone_id",
+        "remove_labels",
         "severity",
         "start_date",
         "title",
@@ -15754,14 +15841,32 @@
         "confidential",
         "created_after",
         "created_before",
+        "epic_id",
+        "health_status",
         "iids[]",
+        "in",
+        "iteration_id",
+        "iteration_title",
         "labels",
         "milestone",
+        "milestone_id",
         "my_reaction_emoji",
+        "not[assignee_id]",
+        "not[assignee_username][]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[iids][]",
+        "not[iteration_id]",
+        "not[iteration_title]",
+        "not[labels][]",
+        "not[milestone]",
+        "not[milestone_id]",
+        "not[weight]",
         "scope",
         "search",
         "updated_after",
-        "updated_before"
+        "updated_before",
+        "weight"
       ],
       "identifiers": {
         ":group_id": 4
@@ -15792,15 +15897,32 @@
         "confidential",
         "created_after",
         "created_before",
+        "epic_id",
+        "health_status",
         "iids[]",
         "in",
+        "iteration_id",
+        "iteration_title",
         "labels",
         "milestone",
+        "milestone_id",
         "my_reaction_emoji",
+        "not[assignee_id]",
+        "not[assignee_username][]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[iids][]",
+        "not[iteration_id]",
+        "not[iteration_title]",
+        "not[labels][]",
+        "not[milestone]",
+        "not[milestone_id]",
+        "not[weight]",
         "scope",
         "search",
         "updated_after",
-        "updated_before"
+        "updated_before",
+        "weight"
       ]
     },
     {
@@ -15816,14 +15938,32 @@
         "confidential",
         "created_after",
         "created_before",
+        "epic_id",
+        "health_status",
         "iids[]",
+        "in",
+        "iteration_id",
+        "iteration_title",
         "labels",
         "milestone",
+        "milestone_id",
         "my_reaction_emoji",
+        "not[assignee_id]",
+        "not[assignee_username][]",
+        "not[author_id]",
+        "not[author_username]",
+        "not[iids][]",
+        "not[iteration_id]",
+        "not[iteration_title]",
+        "not[labels][]",
+        "not[milestone]",
+        "not[milestone_id]",
+        "not[weight]",
         "scope",
         "search",
         "updated_after",
-        "updated_before"
+        "updated_before",
+        "weight"
       ],
       "identifiers": {
         ":project_id": 2
@@ -16573,6 +16713,9 @@
       "kind": "rest",
       "method": "GET",
       "path": "/projects/:project_id/labels/bug",
+      "query": [
+        "include_ancestor_groups"
+      ],
       "identifiers": {
         ":project_id": 2
       }
@@ -17156,6 +17299,7 @@
         "search",
         "sort",
         "source_branch",
+        "source_project_id",
         "state",
         "target_branch",
         "updated_after",
@@ -17232,6 +17376,7 @@
         "search",
         "sort",
         "source_branch",
+        "source_project_id",
         "state",
         "target_branch",
         "updated_after",
@@ -17251,7 +17396,9 @@
       "method": "POST",
       "path": "/projects/:project_id/merge_requests",
       "body": [
+        "add_labels",
         "allow_collaboration",
+        "approval_rules_attributes",
         "approvals_before_merge",
         "assignee_id",
         "assignee_ids",
@@ -17260,6 +17407,7 @@
         "merge_after",
         "milestone",
         "milestone_id",
+        "remove_labels",
         "remove_source_branch",
         "reviewer_ids",
         "source_branch",
@@ -17267,6 +17415,9 @@
         "target_branch",
         "target_project_id",
         "title"
+      ],
+      "members": [
+        "approval_rules_attributes[][approvals_required]"
       ],
       "identifiers": {
         ":project_id": 1
@@ -17305,6 +17456,8 @@
       "body": [
         "add_labels",
         "allow_collaboration",
+        "approval_rules_attributes",
+        "approvals_before_merge",
         "assignee_id",
         "assignee_ids",
         "description",
@@ -17321,6 +17474,10 @@
         "state_event",
         "target_branch",
         "title"
+      ],
+      "members": [
+        "approval_rules_attributes[][approvals_required]",
+        "approval_rules_attributes[][id]"
       ],
       "identifiers": {
         ":merge_request_id": 1,
@@ -17347,6 +17504,8 @@
       "method": "POST",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/approve",
       "body": [
+        "approval_password",
+        "publish_review",
         "sha"
       ],
       "identifiers": {
@@ -17492,6 +17651,7 @@
         "merge_when_pipeline_succeeds",
         "sha",
         "should_remove_source_branch",
+        "skip_merge_train",
         "squash",
         "squash_commit_message"
       ],
@@ -17543,6 +17703,9 @@
       "kind": "rest",
       "method": "POST",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/pipelines",
+      "body": [
+        "async"
+      ],
       "identifiers": {
         ":merge_request_id": 1,
         ":project_id": 1
@@ -18070,7 +18233,8 @@
         "approvals_required",
         "group_ids",
         "name",
-        "user_ids"
+        "user_ids",
+        "usernames"
       ],
       "identifiers": {
         ":merge_request_id": 2,
@@ -18108,7 +18272,9 @@
         "approvals_required",
         "group_ids",
         "name",
-        "user_ids"
+        "remove_hidden_groups",
+        "user_ids",
+        "usernames"
       ],
       "identifiers": {
         ":approval_rule_id": 2,
@@ -18734,6 +18900,7 @@
       "method": "POST",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/draft_notes/bulk_publish",
       "body": [
+        "ids",
         "internal",
         "note",
         "reviewer_state"
@@ -18755,6 +18922,7 @@
       "method": "GET",
       "path": "/projects/:project_id/merge_requests/:merge_request_id/notes",
       "query": [
+        "activity_filter",
         "order_by",
         "page",
         "per_page",
@@ -19088,6 +19256,7 @@
       "path": "/graphql",
       "operation": "mutation OrbitUpdateSettings userPreferencesUpdate",
       "variables": [
+        "governingNamespaceId",
         "orbitSettings"
       ]
     },
@@ -21297,11 +21466,15 @@
       "method": "GET",
       "path": "/projects/:project_id/iterations",
       "query": [
+        "in[]",
         "include_ancestors",
+        "include_descendants",
         "page",
         "per_page",
         "search",
-        "state"
+        "state",
+        "updated_after",
+        "updated_before"
       ],
       "identifiers": {
         ":project_id": 4
@@ -21552,6 +21725,7 @@
         "auto_cancel_pending_pipelines",
         "auto_devops_deploy_strategy",
         "auto_devops_enabled",
+        "auto_duo_code_review_enabled",
         "autoclose_referenced_issues",
         "avatar",
         "build_git_strategy",
@@ -21564,6 +21738,7 @@
         "container_registry_enabled",
         "default_branch",
         "description",
+        "duo_remote_flows_enabled",
         "emails_disabled",
         "emails_enabled",
         "enforce_auth_checks_on_uploads",
@@ -21592,6 +21767,7 @@
         "model_experiments_access_level",
         "model_registry_access_level",
         "monitor_access_level",
+        "mr_default_target_self",
         "mr_default_title_template",
         "name",
         "namespace_id",
@@ -21602,6 +21778,7 @@
         "packages_enabled",
         "pages_access_level",
         "path",
+        "prevent_merge_without_jira_issue",
         "printing_merge_request_link_enabled",
         "public_builds",
         "public_jobs",
@@ -21617,8 +21794,10 @@
         "service_desk_enabled",
         "shared_runners_enabled",
         "show_default_award_emojis",
+        "show_diff_preview_in_email",
         "snippets_access_level",
         "snippets_enabled",
+        "spp_repository_pipeline_access",
         "squash_commit_template",
         "squash_option",
         "suggestion_commit_message",
@@ -21706,6 +21885,7 @@
         "container_registry_enabled",
         "default_branch",
         "description",
+        "duo_dependency_bump_breaking_changes_enabled",
         "duo_sast_fp_detection_enabled",
         "duo_sast_vr_workflow_enabled",
         "duo_secret_detection_fp_enabled",
@@ -21714,6 +21894,7 @@
         "enforce_auth_checks_on_uploads",
         "environments_access_level",
         "external_authorization_classification_label",
+        "fallback_approvals_required",
         "feature_flags_access_level",
         "forking_access_level",
         "group_runners_enabled",
@@ -21773,9 +21954,11 @@
         "restrict_user_defined_variables",
         "reviewer_assignment_strategy",
         "security_and_compliance_access_level",
+        "security_policy_pipeline_must_succeed",
         "service_desk_enabled",
         "shared_runners_enabled",
         "show_default_award_emojis",
+        "show_diff_preview_in_email",
         "snippets_access_level",
         "snippets_enabled",
         "squash_commit_template",
@@ -21820,13 +22003,18 @@
       "body": [
         "applies_to_all_protected_branches",
         "approvals_required",
+        "coverage_minimum_threshold",
         "group_ids",
         "name",
         "protected_branch_ids",
         "report_type",
         "rule_type",
+        "scanners",
+        "severity_levels",
         "user_ids",
-        "usernames"
+        "usernames",
+        "vulnerabilities_allowed",
+        "vulnerability_states"
       ],
       "identifiers": {
         ":project_id": 1
@@ -21860,11 +22048,17 @@
       "body": [
         "applies_to_all_protected_branches",
         "approvals_required",
+        "coverage_minimum_threshold",
         "group_ids",
         "name",
         "protected_branch_ids",
+        "remove_hidden_groups",
+        "scanners",
+        "severity_levels",
         "user_ids",
-        "usernames"
+        "usernames",
+        "vulnerabilities_allowed",
+        "vulnerability_states"
       ],
       "identifiers": {
         ":approval_rule_id": 2,
@@ -22122,11 +22316,14 @@
         "custom_webhook_template",
         "deployment_events",
         "description",
+        "duo_flow_callback_enabled",
         "emoji_events",
         "enable_ssl_verification",
         "feature_flag_events",
         "issues_events",
         "job_events",
+        "log_failed_deliveries",
+        "log_successful_deliveries",
         "merge_requests_events",
         "milestone_events",
         "name",
@@ -22188,11 +22385,14 @@
         "custom_webhook_template",
         "deployment_events",
         "description",
+        "duo_flow_callback_enabled",
         "emoji_events",
         "enable_ssl_verification",
         "feature_flag_events",
         "issues_events",
         "job_events",
+        "log_failed_deliveries",
+        "log_successful_deliveries",
         "merge_requests_events",
         "milestone_events",
         "name",
@@ -22218,7 +22418,7 @@
         "url_variables[][value]"
       ],
       "identifiers": {
-        ":hook_id": 3,
+        ":hook_id": 4,
         ":project_id": 1
       }
     },
@@ -22360,6 +22560,9 @@
       "kind": "rest",
       "method": "POST",
       "path": "/projects/:project_id/housekeeping",
+      "body": [
+        "task"
+      ],
       "identifiers": {
         ":project_id": 1
       }
@@ -22414,6 +22617,9 @@
       "kind": "rest",
       "method": "POST",
       "path": "/projects/:project_id/mirror/pull",
+      "body": [
+        "force"
+      ],
       "identifiers": {
         ":project_id": 1
       }
@@ -22529,7 +22735,8 @@
       "body": [
         "expires_at",
         "group_access",
-        "group_id"
+        "group_id",
+        "member_role_id"
       ],
       "identifiers": {
         ":project_id": 2
@@ -22661,6 +22868,7 @@
         "auto_cancel_pending_pipelines",
         "auto_devops_deploy_strategy",
         "auto_devops_enabled",
+        "auto_duo_code_review_enabled",
         "autoclose_referenced_issues",
         "avatar",
         "build_git_strategy",
@@ -22673,6 +22881,7 @@
         "container_registry_enabled",
         "default_branch",
         "description",
+        "duo_remote_flows_enabled",
         "emails_disabled",
         "emails_enabled",
         "enforce_auth_checks_on_uploads",
@@ -22701,6 +22910,7 @@
         "model_experiments_access_level",
         "model_registry_access_level",
         "monitor_access_level",
+        "mr_default_target_self",
         "mr_default_title_template",
         "name",
         "namespace_id",
@@ -22711,6 +22921,7 @@
         "packages_enabled",
         "pages_access_level",
         "path",
+        "prevent_merge_without_jira_issue",
         "printing_merge_request_link_enabled",
         "public_builds",
         "public_jobs",
@@ -22726,8 +22937,10 @@
         "service_desk_enabled",
         "shared_runners_enabled",
         "show_default_award_emojis",
+        "show_diff_preview_in_email",
         "snippets_access_level",
         "snippets_enabled",
+        "spp_repository_pipeline_access",
         "squash_commit_template",
         "squash_option",
         "suggestion_commit_message",
@@ -22750,7 +22963,7 @@
         "container_expiration_policy_attributes[older_than]"
       ],
       "identifiers": {
-        ":user_id": 2
+        ":user_id": 3
       }
     },
     {
@@ -25330,6 +25543,16 @@
       "kind": "graphql",
       "method": "POST",
       "path": "/graphql",
+      "operation": "mutation securityScanProfileAttach",
+      "variables": [
+        "input"
+      ]
+    },
+    {
+      "package": "internal/tools/securityscanprofiles",
+      "kind": "graphql",
+      "method": "POST",
+      "path": "/graphql",
       "operation": "query project",
       "variables": [
         "fullPath"
@@ -26483,7 +26706,8 @@
       "variables": [
         "after",
         "first",
-        "fullPath"
+        "fullPath",
+        "name"
       ]
     },
     {
@@ -30652,7 +30876,10 @@
         "first",
         "fullPath",
         "id",
-        "last"
+        "last",
+        "search",
+        "sort",
+        "subscribedOnly"
       ]
     },
     {

@@ -834,7 +834,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_epic_get: Get a single epic from a group by epic IID.
 - gitlab_epic_get_links: List child epics linked to a parent epic.
 - gitlab_epic_issue_assign: Assign an existing project issue as a child of a group epic.
-- gitlab_epic_issue_list: List the issues linked to a group epic via the Work Items hierarchy.
+- gitlab_epic_issue_list: List the issues linked to a group epic via the Work Items hierarchy, in either state or in the one asked for.
 - gitlab_epic_issue_remove: Unlink a child issue from a group epic (destructive.
 - gitlab_epic_issue_update: Reorder an issue within a group epic by moving it before or after another linked issue.
 - gitlab_epic_list: List epics in a group with filtering and pagination.
@@ -845,7 +845,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_epic_note_emoji_get: Get a single emoji reaction on a group epic note by award id.
 - gitlab_epic_note_emoji_list: List all emoji reactions on a group epic note (comment).
 - gitlab_epic_note_get: Get a single epic note by its ID.
-- gitlab_epic_note_list: List all notes (comments) on an epic.
+- gitlab_epic_note_list: List the notes (comments) on an epic: all of them, or only the comments or the activity, by the oldest or the newest thread first.
 - gitlab_epic_note_update: Update an epic note's body.
 - gitlab_epic_related_create: Create a two-way relation between two epics.
 - gitlab_epic_related_delete: Delete a two-way relation between two epics.
@@ -884,7 +884,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_get_broadcast_message: Get a broadcast message by id.
 - gitlab_get_bulk_import: Get a bulk import by id.
 - gitlab_get_bulk_import_entity: Get a bulk import entity.
-- gitlab_get_catalog_resource: Get a single CI/CD Catalog resource by GID or full path.
+- gitlab_get_catalog_resource: Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds.
 - gitlab_get_ci_yml_template: Get a single GitLab CI/CD pipeline YAML template by key.
 - gitlab_get_cluster_agent: Get a cluster agent.
 - gitlab_get_cluster_agent_token: Get a cluster agent token.
@@ -1316,7 +1316,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_list_bulk_import_entities: List bulk import entities.
 - gitlab_list_bulk_import_entity_failures: List bulk import entity failures.
 - gitlab_list_bulk_imports: List bulk imports.
-- gitlab_list_catalog_resources: List published CI/CD Catalog resources (component projects) with optional search, scope, and sort.
+- gitlab_list_catalog_resources: List published CI/CD Catalog resources (component projects) with optional search, scope, sort, topic, verification level, role and group filters.
 - gitlab_list_ci_yml_templates: List the GitLab-provided CI/CD pipeline YAML templates.
 - gitlab_list_cluster_agent_tokens: List cluster agent tokens.
 - gitlab_list_cluster_agents: List project cluster agents.
@@ -1328,7 +1328,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_list_emails: List the current user's email addresses.
 - gitlab_list_emails_for_user: List the email addresses registered to a specific user account.
 - gitlab_list_enterprise_users: List enterprise users for a top-level group with filtering and pagination.
-- gitlab_list_epic_discussions: List discussion threads on a group epic with cursor-based keyset pagination.
+- gitlab_list_epic_discussions: List discussion threads on a group epic, all of them or only the comments or the activity, oldest or newest first, with cursor-based keyset pagination.
 - gitlab_list_error_tracking_client_keys: List error-tracking client keys.
 - gitlab_list_feature_definitions: List feature flag definitions.
 - gitlab_list_features: List instance feature flags.
@@ -1425,7 +1425,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_mr_commits: List the commits that make up a merge request. Returns: commit SHAs, titles, authors, and timestamps with pagination metadata.
 - gitlab_mr_create: Open a new merge request from a source branch into a target branch.
 - gitlab_mr_create_ci_config: Open a merge request that adds GitLab's Getting-Started CI/CD configuration to a project without one.
-- gitlab_mr_create_pipeline: Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL.
+- gitlab_mr_create_pipeline: Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL, or with async creation_queued true and e...
 - gitlab_mr_create_todo: Create a to-do for a merge request for the caller.
 - gitlab_mr_delete: Delete a merge request permanently.
 - gitlab_mr_dependencies_list: List a merge request's blocking dependencies.
@@ -1969,7 +1969,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_update_group_scim_identity: Update the extern_uid of an existing group SCIM identity.
 - gitlab_update_group_secret_push_protection: Enable or disable secret push protection for a whole group, inherited by its projects (Ultimate).
 - gitlab_update_instance_service_account: Update an instance-level service account.
-- gitlab_update_issue_discussion_note: Update the body of a note in an issue discussion thread.
+- gitlab_update_issue_discussion_note: Update the body of a note in an issue discussion thread, or resolve or reopen the note.
 - gitlab_update_package_protection_rule: Update an existing package protection rule by its id.
 - gitlab_update_project_external_status_check: Update a project external status check service.
 - gitlab_update_project_mr_approval_settings: Update the merge request approval settings of a project.
@@ -2114,7 +2114,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation
 - gitlab_work_item_saved_view_create: Create a work item saved view under a namespace.
 - gitlab_work_item_saved_view_delete: Delete a work item saved view permanently by numeric ID.
 - gitlab_work_item_saved_view_get: Get a single work item saved view by namespace path and numeric ID.
-- gitlab_work_item_saved_view_list: List work item saved views for a group or project namespace with cursor pagination.
+- gitlab_work_item_saved_view_list: List work item saved views for a group or project namespace, with an optional search, subscription filter and sort, and cursor pagination.
 - gitlab_work_item_saved_view_subscribe: Subscribe the authenticated user to a work item saved view.
 - gitlab_work_item_saved_view_unsubscribe: Unsubscribe the authenticated user from a work item saved view.
 - gitlab_work_item_saved_view_update: Update a work item saved view by numeric ID.
