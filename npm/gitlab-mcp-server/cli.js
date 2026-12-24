@@ -37,6 +37,13 @@
 // watch.
 "use strict";
 
+// The process that started the launcher, read before anything else, the
+// modules below included, and above all before the server is started. Whoever
+// stops npx may do it as soon as the server answers, and a parent read after
+// npm's shell died is whoever adopted the launcher, which never changes: the
+// server would be left running.
+const PARENT = process.ppid;
+
 const { spawn } = require("node:child_process");
 const { writeSync } = require("node:fs");
 const os = require("node:os");
@@ -147,11 +154,10 @@ try {
 
 // npm sets npm_lifecycle_event for whatever it runs, npx included ("npx"),
 // and runs it through a shell whose death is the only sign the launcher gets
-// that npm was told to stop. The parent is read once, now, and polled.
+// that npm was told to stop.
 if (FORWARDED.length > 0 && process.env.npm_lifecycle_event) {
-  const parent = process.ppid;
   const watch = setInterval(() => {
-    if (process.ppid === parent) return;
+    if (process.ppid === PARENT) return;
     clearInterval(watch);
     child.kill("SIGTERM");
   }, PARENT_POLL_MS);

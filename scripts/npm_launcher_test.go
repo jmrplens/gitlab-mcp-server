@@ -437,12 +437,12 @@ func TestNpmCLI_SignalToTheLauncher_ReachesTheServer(t *testing.T) {
 }
 
 // shellAroundTheLauncher runs the launcher under a shell that does not exec
-// it, as npm does, and returns the shell, the server's PID and the
-// launcher's.
-func (n *npmTree) shellAroundTheLauncher(t *testing.T, npm bool) (shell *background, server, launcher int) {
+// it, as npm does, with extra in its environment, and returns the shell, the
+// server's PID and the launcher's.
+func (n *npmTree) shellAroundTheLauncher(t *testing.T, npm bool, extra map[string]string) (shell *background, server, launcher int) {
 	t.Helper()
 	node := requireTool(t, "node")
-	shell = startBackground(t, []string{"/bin/sh", "-c", shellQuote(node) + ` "$0"; :`, n.cli}, n.env("wait", npm, nil))
+	shell = startBackground(t, []string{"/bin/sh", "-c", shellQuote(node) + ` "$0"; :`, n.cli}, n.env("wait", npm, extra))
 	server, launcher = n.stubPIDs(t)
 	return shell, server, launcher
 }
@@ -452,7 +452,14 @@ func (n *npmTree) shellAroundTheLauncher(t *testing.T, npm bool) (shell *backgro
 func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
 	requirePOSIXSignals(t)
 	tree := newNpmTree(t)
-	shell, server, launcher := tree.shellAroundTheLauncher(t, true)
+	shell, server, launcher := tree.shellAroundTheLauncher(t, true, nil)
+	tree.wantStoppedWithTheShell(t, shell, server, launcher)
+}
+
+// wantStoppedWithTheShell ends the shell npm would run the launcher through
+// and fails the test unless the launcher then stops the server and ends.
+func (n *npmTree) wantStoppedWithTheShell(t *testing.T, shell *background, server, launcher int) {
+	t.Helper()
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("signaling the shell: %v", err)
 	}
@@ -460,12 +467,43 @@ func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
 	if !waitFor(npmWatchPeriod+npmSoon, func() bool { return !alive(server) }) {
 		t.Fatal("the server outlived the shell it was started under")
 	}
-	if logged := tree.logged(t); !slices.Contains(logged, "TERM") {
+	if logged := n.logged(t); !slices.Contains(logged, "TERM") {
 		t.Errorf("the server logged %q, not the TERM the launcher should send", logged)
 	}
 	if !waitFor(npmSoon, func() bool { return !alive(launcher) }) {
 		t.Error("the launcher outlived its server")
 	}
+}
+
+// npmHeldInSpawn is a module node loads before the launcher. It keeps the
+// launcher inside the call that starts the server until the launcher's
+// parent has changed, as a loaded machine does when it gives the launcher no
+// processor from there until the server is up and npm was told to stop. It
+// gives up after 20 seconds, longer than the case waits for the shell.
+const npmHeldInSpawn = `const childProcess = require("node:child_process");
+const { spawn } = childProcess;
+childProcess.spawn = (...args) => {
+  const parent = process.ppid;
+  const child = spawn(...args);
+  const never = new Int32Array(new SharedArrayBuffer(4));
+  for (let i = 0; i < 2000 && process.ppid === parent; i++) Atomics.wait(never, 0, 0, 10);
+  return child;
+};
+`
+
+// TestNpmCLI_ShellGoneByTheTimeTheServerIsUp_StopsTheServer verifies that
+// the launcher knows its parent before it starts the server. A server that
+// answers is what a supervisor, and the stop check of release_packages
+// validate-npm, takes as the sign that it can signal npx; a launcher that
+// read its parent after starting the server could read whoever adopted it,
+// which never changes, and leave the server running for good.
+func TestNpmCLI_ShellGoneByTheTimeTheServerIsUp_StopsTheServer(t *testing.T) {
+	requirePOSIXSignals(t)
+	tree := newNpmTree(t)
+	held := filepath.Join(tree.work, "held-in-spawn.js")
+	writeFile(t, held, npmHeldInSpawn, 0o644)
+	shell, server, launcher := tree.shellAroundTheLauncher(t, true, map[string]string{"NODE_OPTIONS": "--require=" + held})
+	tree.wantStoppedWithTheShell(t, shell, server, launcher)
 }
 
 // TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning verifies that
@@ -476,7 +514,7 @@ func TestNpmCLI_ShellNpmRunsItThroughDies_StopsTheServer(t *testing.T) {
 func TestNpmCLI_ParentDiesOutsideNpm_LeavesTheServerRunning(t *testing.T) {
 	requirePOSIXSignals(t)
 	tree := newNpmTree(t)
-	shell, server, launcher := tree.shellAroundTheLauncher(t, false)
+	shell, server, launcher := tree.shellAroundTheLauncher(t, false, nil)
 	if err := shell.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatalf("signaling the shell: %v", err)
 	}
