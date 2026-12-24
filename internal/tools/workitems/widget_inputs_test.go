@@ -50,7 +50,7 @@ func TestCreate_UnmodeledInputs_ReachTheWire(t *testing.T) {
 			"discussionsToResolve",
 			map[string]any{"noteableId": "gid://gitlab/MergeRequest/3", "discussionId": "6a9c"},
 		},
-		{"vulnerability_id", CreateWidgetInputs{VulnerabilityID: 5}, "vulnerabilityId", "gid://gitlab/Vulnerability/5"},
+		{"vulnerability_id", CreateWidgetInputs{VulnerabilityID: new(int64(5))}, "vulnerabilityId", "gid://gitlab/Vulnerability/5"},
 		{
 			"custom_fields",
 			CreateWidgetInputs{CustomFields: []toolutil.WorkItemCustomFieldValue{{CustomFieldID: 1, TextValue: new("Docs")}}},
@@ -96,34 +96,34 @@ func TestCreate_VulnerabilityNotLinked_SaysWhetherTheItemExists(t *testing.T) {
 	)
 	cases := []struct {
 		name            string
-		vulnerabilityID int64
+		vulnerabilityID *int64
 		status          int
 		response        string
 		want            []string
 		reject          string
 	}{
 		{
-			"created and not linked", 5, http.StatusOK, unlinked,
+			"created and not linked", new(int64(5)), http.StatusOK, unlinked,
 			[]string{"Issue has already been linked", "IID 7", "https://gitlab.example.com/ns/proj/-/work_items/7", "Do not create it again", "vulnerability.issue_link_create"},
 			"may exist",
 		},
 		{
-			"created with an error about something else", 5, http.StatusOK, partial,
+			"created with an error about something else", new(int64(5)), http.StatusOK, partial,
 			[]string{"a field could not be resolved", "IID 7", "https://gitlab.example.com/ns/proj/-/work_items/7", "Do not create it again", "issue.work_item_get"},
 			"vulnerability",
 		},
 		{
-			"created, not linked and with an error about something else", 5, http.StatusOK, both,
+			"created, not linked and with an error about something else", new(int64(5)), http.StatusOK, both,
 			[]string{"a field could not be resolved", "Issue has already been linked", "IID 7", "Do not create it again", "vulnerability.issue_link_create"},
 			"may exist",
 		},
-		{"not created", 5, http.StatusOK, refused, []string{"Title is too long"}, "vulnerability"},
+		{"not created", new(int64(5)), http.StatusOK, refused, []string{"Title is too long"}, "vulnerability"},
 		{
-			"server error", 5, http.StatusInternalServerError, crashed,
+			"server error", new(int64(5)), http.StatusInternalServerError, crashed,
 			[]string{"may exist", "issue.work_item_list", "vulnerability.issue_link_create"},
 			"Do not create it again",
 		},
-		{"server error with no vulnerability", 0, http.StatusInternalServerError, crashed, nil, "may exist"},
+		{"server error with no vulnerability", nil, http.StatusInternalServerError, crashed, nil, "may exist"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -277,7 +277,8 @@ func TestWrites_IncompleteInputs_AreRefusedBeforeAnyRequest(t *testing.T) {
 		{"create development with no merge request", create(CreateInput{Development: &DevelopmentInput{LinkType: "CLOSES"}}), "development.merge_request_ids needs"},
 		{"create development with a bad merge request", create(CreateInput{Development: &DevelopmentInput{MergeRequestIDs: []int64{0}}}), "development.merge_request_ids"},
 		{"create threads of no merge request", create(CreateInput{DiscussionsToResolve: &DiscussionsToResolveInput{DiscussionID: "6a9c"}}), "discussions_to_resolve.merge_request_id"},
-		{"create from a negative vulnerability", create(CreateInput{VulnerabilityID: -1}), "vulnerability_id"},
+		{"create from a negative vulnerability", create(CreateInput{VulnerabilityID: new(int64(-1))}), "vulnerability_id"},
+		{"create from the vulnerability zero", create(CreateInput{VulnerabilityID: new(int64(0))}), "vulnerability_id must be the numeric ID of a vulnerability, got 0"},
 		{"update custom field with no value", update(UpdateInput{WorkItemContentInputs: fields}), "custom_fields[0] names no value"},
 		{"update derived dates with a start date", update(UpdateInput{StartDate: new(""), WorkItemContentInputs: derived}), "dates_fixed false"},
 		{"update derived dates with a due date", update(UpdateInput{DueDate: new("2026-01-01"), WorkItemContentInputs: derived}), "dates_fixed false"},

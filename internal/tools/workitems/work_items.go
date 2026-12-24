@@ -590,7 +590,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	wi, resp, err := client.GL().WorkItems.CreateWorkItem(input.FullPath, gl.WorkItemTypeID(input.WorkItemTypeID), opts, gl.WithContext(ctx),
 		toolutil.WorkItemStatusNameOption(input.StatusName), widgets)
 	if err != nil {
-		if input.VulnerabilityID > 0 {
+		if input.VulnerabilityID != nil {
 			if unlinked := unlinkedCreation(capture, err); unlinked != nil {
 				return GetOutput{}, unlinked
 			}

@@ -74,7 +74,7 @@ const noTimeEstimate = "0"
 // WorkItemTodoChange is one change of the caller's to-dos on an item.
 type WorkItemTodoChange struct {
 	Action string `json:"action" jsonschema:"ADD or MARK_AS_DONE,required"`
-	TodoID int64  `json:"todo_id,omitempty" jsonschema:"Numeric ID of the to-do to mark as done. Without it every pending to-do of the user on the item is marked. An ID that is not one of those changes nothing, with no error. Refused with ADD"`
+	TodoID *int64 `json:"todo_id,omitempty" jsonschema:"Numeric ID of the to-do to mark as done. Without it every pending to-do of the user on the item is marked. An ID that is not one of those changes nothing, with no error. Refused with ADD"`
 }
 
 // WorkItemTimelog is one entry of time spent.
@@ -202,11 +202,8 @@ func (c *WorkItemTodoChange) addTo(params UnmodeledParams) error {
 	if c.Action == "" {
 		return errors.New("current_user_todos needs an action, ADD or MARK_AS_DONE")
 	}
-	if c.TodoID < 0 {
-		return fmt.Errorf("current_user_todos.todo_id must be the numeric ID of a to-do, got %d", c.TodoID)
-	}
 	params["currentUserTodosWidget[action]"] = c.Action
-	if c.TodoID == 0 {
+	if c.TodoID == nil {
 		return nil
 	}
 	// GitLab adds the to-do and drops the ID, which reads as if it had been
@@ -214,7 +211,11 @@ func (c *WorkItemTodoChange) addTo(params UnmodeledParams) error {
 	if c.Action == workItemTodoAdd {
 		return errors.New("current_user_todos.todo_id goes with the action MARK_AS_DONE: leave it out to add a to-do")
 	}
-	params["currentUserTodosWidget[todoId]"] = FormatGID("Todo", c.TodoID)
+	// Read as left out, a zero would mark every to-do on the item as done.
+	if *c.TodoID <= 0 {
+		return fmt.Errorf("current_user_todos.todo_id must be the numeric ID of a to-do, got %d: leave it out to mark every one on the item", *c.TodoID)
+	}
+	params["currentUserTodosWidget[todoId]"] = FormatGID("Todo", *c.TodoID)
 	return nil
 }
 

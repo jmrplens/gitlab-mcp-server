@@ -26,7 +26,7 @@ type CreateWidgetInputs struct {
 	TriageInputs
 	Development          *DevelopmentInput          `json:"development,omitempty" jsonschema:"Merge requests to link to the new work item. Needs GitLab 19.2 or later"`
 	DiscussionsToResolve *DiscussionsToResolveInput `json:"discussions_to_resolve,omitempty" jsonschema:"Threads of a merge request to resolve in favor of the new work item, which records them"`
-	VulnerabilityID      int64                      `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so"`
+	VulnerabilityID      *int64                     `json:"vulnerability_id,omitempty" tier:"ultimate" jsonschema:"Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so"`
 }
 
 // UpdateWidgetInputs are the inputs of an update client-go has no field for.
@@ -169,11 +169,12 @@ func createWidgetOption(input CreateInput) (gl.RequestOptionFunc, error) {
 		params["discussionsToResolve[noteableId]"] = toolutil.FormatGID("MergeRequest", threads.MergeRequestID)
 		params["discussionsToResolve[discussionId]"] = threads.DiscussionID
 	}
-	if input.VulnerabilityID < 0 {
-		return nil, fmt.Errorf("vulnerability_id must be the numeric ID of a vulnerability, got %d", input.VulnerabilityID)
-	}
-	if input.VulnerabilityID > 0 {
-		params["vulnerabilityId"] = toolutil.FormatGID("Vulnerability", input.VulnerabilityID)
+	if input.VulnerabilityID != nil {
+		// Read as left out, a zero would create the item and link nothing.
+		if *input.VulnerabilityID <= 0 {
+			return nil, fmt.Errorf("vulnerability_id must be the numeric ID of a vulnerability, got %d", *input.VulnerabilityID)
+		}
+		params["vulnerabilityId"] = toolutil.FormatGID("Vulnerability", *input.VulnerabilityID)
 	}
 	return toolutil.SendWorkItemInput(params), nil
 }
