@@ -443,7 +443,13 @@ type source struct {
 // named by the caller, and the pairing is completed there. A call is a
 // document assembled at run time, read through the rendering the document
 // inventory makes of it (see [program.assembled]).
+//
+// A document handed through toolutil.TrimGraphQLDocument is the one it was
+// handed: the call takes out what the caller did not ask for and adds
+// nothing, so the document it was given is the most GitLab is ever sent and
+// what the decoder has to agree with.
 func (p *program) documentSources(pkg *packages.Package, fn *ast.FuncDecl, expr ast.Expr) []source {
+	expr = untrimmed(pkg.TypesInfo, expr)
 	switch e := expr.(type) {
 	case *ast.Ident:
 		if index, isParam := parameterIndex(pkg, fn, e); isParam {
@@ -473,6 +479,7 @@ func (p *program) documentSources(pkg *packages.Package, fn *ast.FuncDecl, expr 
 // constant is an identifier and a selector as much as a parameter or a local
 // is, and a constant expression may be written as a call (a conversion).
 func (p *program) valueSource(pkg *packages.Package, fn *ast.FuncDecl, value ast.Expr) source {
+	value = untrimmed(pkg.TypesInfo, value)
 	if folded, ok := foldDocument(pkg, value); ok {
 		return folded
 	}
@@ -480,6 +487,20 @@ func (p *program) valueSource(pkg *packages.Package, fn *ast.FuncDecl, value ast
 		return p.assembled(pkg, fn, call)
 	}
 	return unfolded(value)
+}
+
+// trimSuffix ends the full name of the function that trims a document to what
+// one call asks for. It is matched by its end so a fixture module can stand in
+// for the package, as [queryTypeName] is.
+const trimSuffix = "/internal/toolutil.TrimGraphQLDocument"
+
+// untrimmed reads through a call that trims a document to the document it was
+// given, and leaves any other expression as it is.
+func untrimmed(info *types.Info, expr ast.Expr) ast.Expr {
+	if call, isCall := ast.Unparen(expr).(*ast.CallExpr); isCall && strings.HasSuffix(calleeName(info, call), trimSuffix) {
+		return call.Args[0]
+	}
+	return expr
 }
 
 // The calls an assembled document is read through, by their full names as the

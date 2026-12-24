@@ -140,6 +140,76 @@ func TestRun_FixtureWhoseDocumentsAreAssembled_JudgesWhatTheCallSends(t *testing
 	}
 }
 
+// trimmedFixture hands its documents through toolutil's trimming the three
+// ways a send can reach one: at the call, through a local, and through a
+// wrapper that trims what it was given.
+const trimmedFixture = `package trimmed
+
+import (
+	"fixture/gql"
+	"fixture/internal/toolutil"
+)
+
+const atTheCall = @@query { project(fullPath: "x") { name } }@@
+
+const throughALocal = @@query { project(fullPath: "y") { name } }@@
+
+const throughAWrapper = @@query { project(fullPath: "z") { name } }@@
+
+type response struct {
+	Data struct {
+		Project *struct {
+			Name string @@json:"name"@@
+		} @@json:"project"@@
+	} @@json:"data"@@
+}
+
+func call(service gql.Service, vars map[string]any) {
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: toolutil.TrimGraphQLDocument(atTheCall, vars)}, &resp)
+}
+
+func local(service gql.Service, vars map[string]any) {
+	document := toolutil.TrimGraphQLDocument(throughALocal, vars, "name")
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
+}
+
+func wrapper(service gql.Service, document string) {
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: toolutil.TrimGraphQLDocument(document, nil)}, &resp)
+}
+
+func caller(service gql.Service) { wrapper(service, throughAWrapper) }
+`
+
+// trimmingFixture stands in for the package that declares the trimming.
+const trimmingFixture = `package toolutil
+
+func TrimGraphQLDocument(document string, variables map[string]any, include ...string) string {
+	return document
+}
+`
+
+// TestRun_FixtureWhoseDocumentsAreTrimmed_JudgesTheWholeDocument verifies that
+// a document trimmed to what a call asked for is judged as the document it
+// was trimmed from. Reading it as one built at run time, which is what the
+// call is to a walk that does not know it, would leave the decoder of every
+// filtered list judged by nobody.
+func TestRun_FixtureWhoseDocumentsAreTrimmed_JudgesTheWholeDocument(t *testing.T) {
+	status, out, errOut := runFixture(t, map[string]string{"trimmed": trimmedFixture, "internal/toolutil": trimmingFixture}, true)
+	if status != 0 {
+		t.Fatalf("run() = %d, want 0; stdout:\n%s\nstderr:\n%s", status, out, errOut)
+	}
+	for _, name := range []string{"atTheCall", "throughALocal", "throughAWrapper"} {
+		t.Run(name, func(t *testing.T) {
+			if !strings.Contains(out, "    ok  fixture/trimmed "+name+" (") {
+				t.Errorf("run() stdout names no pairing of %s:\n%s", name, out)
+			}
+		})
+	}
+}
+
 // brokenAssemblyFixture is every way an assembled document cannot be paired,
 // each of which must be reported with its reason rather than read as a
 // document built at run time for no stated cause: a format the inventory
