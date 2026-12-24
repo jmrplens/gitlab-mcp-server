@@ -83,33 +83,6 @@ type WorkItemItem struct {
 	ClosedAt     string                         `json:"closed_at,omitempty"`
 }
 
-// mapStatusToID maps a human-readable status string to the GitLab WorkItemStatusID GID.
-func mapStatusToID(s string) gl.WorkItemStatusID {
-	switch s {
-	case "TODO":
-		return gl.WorkItemStatusToDo
-	case "IN_PROGRESS":
-		return gl.WorkItemStatusInProgress
-	case "DONE":
-		return gl.WorkItemStatusDone
-	case "WONT_DO":
-		return gl.WorkItemStatusWontDo
-	case "DUPLICATE":
-		return gl.WorkItemStatusDuplicate
-	default:
-		return gl.WorkItemStatusID(s)
-	}
-}
-
-// checkStatusInputs refuses a status sent both by its ID and by its name,
-// which GitLab's status widget takes one of.
-func checkStatusInputs(status, name string) error {
-	if status != "" && name != "" {
-		return errors.New("status and status_name cannot be sent together: send status for one of the five default statuses, or status_name for any status of the namespace by its name")
-	}
-	return nil
-}
-
 // workItemToItem maps work item to item between API and evaluator models.
 func workItemToItem(wi *gl.WorkItem) WorkItemItem {
 	item := WorkItemItem{
@@ -293,7 +266,8 @@ type ListInput struct {
 	// decides which fields of each matching work item come back, and no work
 	// item is included or excluded by it. Naming a subset makes a listing
 	// smaller and cheaper; naming none asks for the per-tier default set.
-	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets"`
+	ReturnedFields []string `json:"returned_fields,omitempty" jsonschema:"Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there"`
+	FilterInputs
 	toolutil.GraphQLCursorPaginationInput
 }
 
@@ -310,7 +284,8 @@ const errHintWorkItemsFullPath = "verify full_path with project.list or group.li
 //
 // Every filter [gl.ListWorkItemsOptions] accepts is exposed, and client-go
 // declares a GraphQL variable and passes an argument for each one it finds
-// set, so nothing here needs a document of its own.
+// set, so nothing here needs a document of its own. The filters it has no
+// field for are added to that document by [filterOption].
 //
 // The cursor arrives already resolved, so exactly one of first and last
 // reaches GitLab: the cursor picks the direction and the count only sizes the
@@ -534,8 +509,12 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, fmt.Errorf("list_work_items: %w", err)
 	}
 	opts.ReturnedFields = listReturnedFields(client, input)
+	filters, err := filterOption(input)
+	if err != nil {
+		return ListOutput{}, fmt.Errorf("list_work_items: %w", err)
+	}
 
-	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx))
+	items, resp, err := client.GL().WorkItems.ListWorkItems(input.FullPath, opts, gl.WithContext(ctx), filters)
 	if err != nil {
 		// A query-level failure arrives as GraphQLResponseError with HTTP 200,
 		// so the status-keyed hint would never fire for it.
@@ -639,7 +618,7 @@ func pagination(resp *gl.Response) toolutil.GraphQLPaginationOutput {
 // that owns it, global ID wrapping included, so every field here is a plain
 // numeric ID or a plain string.
 func buildCreateOptions(input CreateInput) (*gl.CreateWorkItemOptions, error) {
-	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
 		return nil, err
 	}
 	opts := &gl.CreateWorkItemOptions{
@@ -675,7 +654,7 @@ func applyCreateCore(opts *gl.CreateWorkItemOptions, input CreateInput) {
 		opts.Confidential = input.Confidential
 	}
 	if input.Status != "" {
-		status := mapStatusToID(input.Status)
+		status := toolutil.WorkItemStatusGID(input.Status)
 		opts.Status = &status
 	}
 	// The three id lists are handed over as the caller gave them, for the
@@ -806,7 +785,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // since the description widget takes "" and client-go sends whatever pointer
 // it is handed.
 func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.RequestOptionFunc, error) {
-	if err := checkStatusInputs(input.Status, input.StatusName); err != nil {
+	if err := toolutil.CheckWorkItemStatus(input.Status, input.StatusName); err != nil {
 		return nil, nil, err
 	}
 	opts := &gl.UpdateWorkItemOptions{Description: input.Description, LockVersion: input.LockVersion}
@@ -851,7 +830,7 @@ func buildUpdateOptions(input UpdateInput) (*gl.UpdateWorkItemOptions, gl.Reques
 		opts.Color = &input.Color
 	}
 	if input.Status != "" {
-		status := mapStatusToID(input.Status)
+		status := toolutil.WorkItemStatusGID(input.Status)
 		opts.Status = &status
 	}
 	return opts, removals, nil

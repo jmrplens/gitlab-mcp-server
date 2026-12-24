@@ -85,6 +85,7 @@ func FormatOutputMarkdown(e Output) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Epic &%d: %s", e.IID, e.Title))
 	c.Markdown("State", stateCell(e.State))
+	c.Field("Status", e.Status)
 	c.Markdown("Author", toolutil.MdUserHandle(userName(e.Author)))
 	c.Markdown("Assignees", handleList(userNames(e.Assignees)))
 	c.Flag(toolutil.EmojiConfidential, "Confidential", e.Confidential)

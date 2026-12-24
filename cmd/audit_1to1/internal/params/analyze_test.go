@@ -1132,7 +1132,7 @@ func witnessCases() []witnessCase {
 	for _, route := range []string{"GET /issues_statistics", "GET /groups/:id/issues_statistics", "GET /projects/:id/issues_statistics"} {
 		cases = append(cases, want{route, "not[author_id]", ClassUnmodeled, categoryUpstream})
 	}
-	cases = append(cases, want{"GET /groups/:id/epics", "not[author_id]", ClassUnmodeled, categoryUpstream})
+	cases = append(cases, want{"GET /groups/:id/epics", "not[author_id]", witnessCovered, ""})
 	for _, route := range []string{"POST /projects", "POST /projects/user/:user_id"} {
 		for _, param := range []string{
 			"duo_dependency_bump_breaking_changes_enabled", "duo_sast_fp_detection_enabled",

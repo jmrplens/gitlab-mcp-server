@@ -88,6 +88,65 @@ func TestEpics_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 	})
 }
 
+// filteredEpics is a group with a parent epic of 2026 and its child of 2027.
+type filteredEpics struct {
+	group         fixture.Group
+	parent, child epics.Output
+}
+
+// TestEpics_List_FiltersBothAPIsAnswer lists a parent epic and its child
+// through the filters client-go has no field for, on every surface: by their
+// parent, by the period their dates overlap and by their status, given by its
+// ID and by its name, which the Work Items API answers, and by the author
+// excluded, which the REST endpoint answers with its page numbers. The one
+// exclusion only REST takes is refused beside a filter only the Work Items API
+// does.
+func TestEpics_List_FiltersBothAPIsAnswer(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) filteredEpics {
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("epicfilters"))
+		s := e.On(harness.SurfaceDynamic)
+		parent := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
+			"full_path": group.Path, "title": e.Name("parent"), "start_date": "2026-02-01", "due_date": "2026-03-01", "status": "IN_PROGRESS",
+		})
+		if parent.Status != "In progress" {
+			e.T.Errorf("epic_create with status IN_PROGRESS answered the status %q, want In progress", parent.Status)
+		}
+		child := harness.Do[epics.Output](s, actionEpicCreate, map[string]any{
+			"full_path": group.Path, "title": e.Name("child"), "start_date": "2027-02-01", "due_date": "2027-03-01", "parent_id": parent.ID,
+		})
+		if parent.Author == nil {
+			e.T.Fatalf("epic_create answered %+v, want the author the exclusion below names", parent)
+		}
+		return filteredEpics{group: group, parent: parent, child: child}
+	}, func(e *harness.Env, surface harness.Surface, world filteredEpics) {
+		s := e.On(surface)
+		params := map[string]any{"full_path": world.group.Path}
+		// sequential: one session asks one list after another, and each answer is named in its own failure.
+		for _, asked := range []struct {
+			filter map[string]any
+			want   []int64
+		}{
+			{map[string]any{"parent_wildcard_id": "NONE"}, []int64{world.parent.IID}},
+			{map[string]any{"parent_wildcard_id": "ANY"}, []int64{world.child.IID}},
+			{map[string]any{"timeframe": map[string]any{"start": "2027-01-01", "end": "2027-12-31"}}, []int64{world.child.IID}},
+			{map[string]any{"status": "IN_PROGRESS"}, []int64{world.parent.IID}},
+			{map[string]any{"status_name": "To do"}, []int64{world.child.IID}},
+			{map[string]any{"not_author_username": []string{world.parent.Author.Username}, "per_page": int64(5)}, []int64{}},
+		} {
+			listed := harness.Do[epics.ListOutput](s, actionEpicList, withParams(params, asked.filter))
+			if got := epicIIDs(listed.Epics); !slices.Equal(got, asked.want) {
+				e.T.Errorf("epic_list with %v answered %v, want %v", asked.filter, got, asked.want)
+			}
+		}
+
+		refused := harness.ExpectToolError(s, actionEpicList,
+			withParams(params, map[string]any{"not_author_id": int64(1), "or_label_names": []string{"a"}}), "not_author_username")
+		e.T.Logf("the REST exclusion beside a Work Items filter was refused: %s", firstLine(refused))
+	})
+}
+
 // TestEpics_Update_RefusesAnImpossibleDateAndRemovesDatesAndHealthStatus
 // creates an epic with a start date, a due date and a health status on every
 // surface, asks the update for a date that does not exist and holds it to a

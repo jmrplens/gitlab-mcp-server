@@ -378,6 +378,54 @@ func TestSecurityScanProfileGroup_Description_OffersTheNamesTheirReleasesAndTheR
 	}
 }
 
+// neededRelease matches the sentence an input names a GitLab release in, and
+// releaseNumber each release it names.
+var (
+	neededRelease = regexp.MustCompile(`Needs GitLab [^"]*`)
+	releaseNumber = regexp.MustCompile(`\b(\d+)\.(\d+)\b`)
+)
+
+// TestWorkItemInputs_NamedRelease_IsOneTheRequestRunsOn holds every release an
+// input of these actions names to one the request it goes in can run on.
+// client-go reads the item with WorkItem.features, which GitLab has from 18.9,
+// so an older GitLab refuses the whole request whatever release the input
+// itself arrived in. A filter both lists share may name an older one for the
+// work item list, which reaches it when returned_fields asks for no widget,
+// as long as it names the one the epic list needs too.
+func TestWorkItemInputs_NamedRelease_IsOneTheRequestRunsOn(t *testing.T) {
+	const featuresMajor, featuresMinor = 18, 9
+	specsByTool, err := actionSpecGroupsByTool(CollectActionSpecs(newGitLabDotComClient(t)))
+	if err != nil {
+		t.Fatalf("actionSpecGroupsByTool() error = %v", err)
+	}
+	for tool, actions := range map[string][]string{
+		"gitlab_issue": {"work_item_get", "work_item_create", "work_item_update"},
+		"gitlab_group": {"epic_list", "epic_get", "epic_create", "epic_update"},
+	} {
+		for _, action := range actions {
+			t.Run(tool+"/"+action, func(t *testing.T) {
+				index := slices.IndexFunc(specsByTool[tool], func(spec toolutil.ActionSpec) bool { return spec.Name == action })
+				if index < 0 {
+					t.Fatalf("%s has no action %q", tool, action)
+				}
+				schema, marshalErr := json.Marshal(specsByTool[tool][index].Route.InputSchema)
+				if marshalErr != nil {
+					t.Fatalf("marshal the input schema: %v", marshalErr)
+				}
+				for _, sentence := range neededRelease.FindAllString(string(schema), -1) {
+					if !slices.ContainsFunc(releaseNumber.FindAllStringSubmatch(sentence, -1), func(release []string) bool {
+						major, _ := strconv.Atoi(release[1])
+						minor, _ := strconv.Atoi(release[2])
+						return major > featuresMajor || major == featuresMajor && minor >= featuresMinor
+					}) {
+						t.Errorf("an input says %q, and the request it goes in needs GitLab %d.%d", sentence, featuresMajor, featuresMinor)
+					}
+				}
+			})
+		}
+	}
+}
+
 // sourceToolPackageNames supports source tool package names assertions in tools tests.
 func sourceToolPackageNames(t *testing.T) map[string]struct{} {
 	t.Helper()
@@ -1423,6 +1471,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.epic_update.add_label_ids":                          clearNotStored(reasonLabelOperation),
 	"group.epic_update.color":                                  clearRequired(reasonWorkItemColor),
 	"group.epic_update.remove_label_ids":                       clearNotStored(reasonLabelOperation),
+	"group.epic_update.status_name":                            clearRequired("an epic always has a status, so there is none to clear it to"),
 	"group.epic_update.title":                                  clearRequired("an epic has a title"),
 	"group.group_board_update.name":                            clearRequired("a board has a name"),
 	"group.group_label_update.color":                           clearRequired("a label has a color"),
@@ -2277,6 +2326,11 @@ var presenceBeside = map[string]map[string]any{
 	}},
 	"*.response_format": {"response_format": "raw"},
 	"*.approval_rules":  {"approval_rules": []any{map[string]any{"access_level": 40, "required_approvals": 2}}},
+	// A filter on a custom field takes the field and its options, each by its
+	// IDs or by its names, so neither one member nor all four reach GitLab.
+	"*.custom_field":     {"custom_field": presenceCustomField},
+	"*.not_custom_field": {"not_custom_field": presenceCustomField},
+	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},
@@ -2294,6 +2348,10 @@ var presenceBeside = map[string]map[string]any{
 	},
 	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
 }
+
+// presenceCustomField is one filter on a custom field, as every one of the
+// list's three takes it.
+var presenceCustomField = []any{map[string]any{"custom_field_id": 7, "selected_option_ids": []any{7}}}
 
 // TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost holds every action
 // of the Ultimate catalog, GitLab.com's own included, to telling an optional

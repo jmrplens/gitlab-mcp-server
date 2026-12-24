@@ -42,8 +42,6 @@ func contentDeclarations() []paramDeclaration {
 			"one group label"
 		reasonProjectLabelGet = "GetLabel takes no option struct, so it cannot send include_ancestor_groups, which " +
 			"lib/api/labels.rb:57 declares on the read of one project label"
-		reasonEpicNot = "ListGroupEpicsOptions lacks not, the hash of negated filters ee/lib/api/epics.rb:129 declares on the " +
-			"list of a group's epics"
 		reasonIterationListFilters = "ListGroupIterationsOptions and ListProjectIterationsOptions lack in, include_descendants, " +
 			"updated_after and updated_before, which ee/lib/api/iterations.rb:27-48 declares in list_params on the list of " +
 			"a group's and a project's iterations"
@@ -71,6 +69,5 @@ func contentDeclarations() []paramDeclaration {
 	add(categoryDeclaredNotApplied, reasonPagesDomainRename, "POST /projects/:id/pages/domains", "user_provided_certificate", "user_provided_key")
 	add(categoryUpstream, reasonGroupLabelGet, "GET /groups/:id/labels/:name", "include_ancestor_groups", "include_descendant_groups", "only_group_labels")
 	add(categoryUpstream, reasonProjectLabelGet, "GET /projects/:id/labels/:name", "include_ancestor_groups")
-	add(categoryUpstream, reasonEpicNot, "GET /groups/:id/epics", "not")
 	return declared
 }

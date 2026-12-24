@@ -194,6 +194,41 @@ func workItemNullOption(nulls []workItemNull) gl.RequestOptionFunc {
 	return workItemValueOption(values)
 }
 
+// WorkItemStatusGID is the global ID of one of the five statuses GitLab
+// defines, by the name the status inputs publish it under. Anything else is
+// taken for a global ID and returned as it is.
+func WorkItemStatusGID(status string) gl.WorkItemStatusID {
+	switch status {
+	case "TODO":
+		return gl.WorkItemStatusToDo
+	case "IN_PROGRESS":
+		return gl.WorkItemStatusInProgress
+	case "DONE":
+		return gl.WorkItemStatusDone
+	case "WONT_DO":
+		return gl.WorkItemStatusWontDo
+	case "DUPLICATE":
+		return gl.WorkItemStatusDuplicate
+	default:
+		return gl.WorkItemStatusID(status)
+	}
+}
+
+// CheckWorkItemStatus refuses a status sent both by its ID and by its name,
+// which GitLab's status widget and its status filter take one of.
+func CheckWorkItemStatus(status, name string) error {
+	if status != "" && name != "" {
+		return errors.New("status and status_name cannot be sent together: send status for one of the five default statuses, or status_name for any status of the namespace by its name")
+	}
+	return nil
+}
+
+// WorkItemStatusOverride publishes the names [WorkItemStatusGID] reads as the
+// values of an action's status input.
+func WorkItemStatusOverride() InputSchemaOverride {
+	return SchemaEnumOverride("status", "TODO", "IN_PROGRESS", "DONE", "WONT_DO", "DUPLICATE")
+}
+
 // WorkItemStatusNameOption returns the request option that sets a work item's
 // status by its name in the mutation input client-go has encoded, nil for an
 // empty name. GitLab takes the name beside the status ID from 19.1 and

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -1531,7 +1532,7 @@ func TestCreate_AllOptions(t *testing.T) {
 
 // TestCreate_WithStatus verifies that Create maps a documented status string
 // (e.g. "IN_PROGRESS") to the corresponding GitLab work item status GID via
-// mapStatusToID and forwards it in the CreateWorkItem request. No other
+// toolutil.WorkItemStatusGID and forwards it in the CreateWorkItem request. No other
 // Create test sets input.Status, so a regression that dropped or
 // mis-mapped the status would go unnoticed and silently create work items
 // with the wrong initial status.
@@ -2191,29 +2192,6 @@ func TestUpdate_StatusNotSet(t *testing.T) {
 	}
 	if out.WorkItem.Title != "No status" {
 		t.Errorf("Title = %q", out.WorkItem.Title)
-	}
-}
-
-// TestMapStatusToID verifies all known status strings and a fallback.
-func TestMapStatusToID(t *testing.T) {
-	tests := []struct {
-		input string
-		want  gl.WorkItemStatusID
-	}{
-		{"TODO", gl.WorkItemStatusToDo},
-		{"IN_PROGRESS", gl.WorkItemStatusInProgress},
-		{"DONE", gl.WorkItemStatusDone},
-		{"WONT_DO", gl.WorkItemStatusWontDo},
-		{"DUPLICATE", gl.WorkItemStatusDuplicate},
-		{"custom-gid", gl.WorkItemStatusID("custom-gid")},
-	}
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got := mapStatusToID(tt.input)
-			if got != tt.want {
-				t.Errorf("mapStatusToID(%q) = %q, want %q", tt.input, got, tt.want)
-			}
-		})
 	}
 }
 
@@ -3188,6 +3166,29 @@ func TestList_ReturnedFields_SelectTheFragment(t *testing.T) {
 		t.Run("omits "+unwanted, func(t *testing.T) {
 			if strings.Contains(got.Query, unwanted) {
 				t.Errorf("query still asks for %q:\n%s", unwanted, got.Query)
+			}
+		})
+	}
+}
+
+// TestList_ReturnedFields_NamesTheOnesAnOlderGitLabRefuses holds the fields
+// the description says a GitLab older than 18.9 refuses to the ones client-go
+// asks for inside WorkItem.features, which is the field that release added.
+// Without them the list runs from 18.1, so the older releases its filters name
+// are reached only by a caller told which fields to leave out.
+func TestList_ReturnedFields_NamesTheOnesAnOlderGitLabRefuses(t *testing.T) {
+	description, _ := schemaProperty(t, workItemToolProperties(t, "gitlab_list_work_items"), "returned_fields")["description"].(string)
+	_, refused, _ := strings.Cut(description, "A GitLab older than 18.9 refuses")
+	words := strings.FieldsFunc(refused, func(r rune) bool { return !unicode.IsLetter(r) })
+	for _, field := range gl.WorkItemDefaultListFields() {
+		t.Run(field, func(t *testing.T) {
+			var got graphQLRequest
+			client := testutil.NewTestClient(t, recordGraphQL(t, &got, emptyWorkItemsResponse))
+			if _, err := List(t.Context(), client, ListInput{FullPath: testFullPath, ReturnedFields: []string{field}}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if asked := strings.Contains(got.Query, "features {"); slices.Contains(words, field) != asked {
+				t.Errorf("described as %q, want %s among the fields refused: %t", description, field, asked)
 			}
 		})
 	}

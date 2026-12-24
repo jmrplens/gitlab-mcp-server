@@ -62,10 +62,12 @@ func TestCreateTodo_NotModified_AnswersAlreadyPending(t *testing.T) {
 }
 
 // TestCreateTodo_UndecodableCapture_IsAnError holds a to-do whose captured
-// author cannot be read to an error rather than to a half-filled answer.
+// author cannot be read to an error rather than to a half-filled answer. The
+// key that does not decode is one client-go's Todo has no field for, so the
+// SDK reads the answer and the capture is what refuses it.
 func TestCreateTodo_UndecodableCapture_IsAnError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusCreated, `{"id":31,"author":"not an object"}`)
+		testutil.RespondJSON(w, http.StatusCreated, `{"id":31,"author":{"id":1,"public_email":{"not":"a string"}}}`)
 	}))
 	if _, err := CreateTodo(t.Context(), client, TodoInput{FullPath: "g", IID: 2}); err == nil {
 		t.Fatal("CreateTodo() error = nil, want the undecodable answer refused")

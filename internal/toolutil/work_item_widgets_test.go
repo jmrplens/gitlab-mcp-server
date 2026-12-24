@@ -421,6 +421,56 @@ func TestWorkItemNullOption_UnreadableBody_IsAnError(t *testing.T) {
 	})
 }
 
+// TestWorkItemStatusGID_NamesTheDefaultStatuses verifies each of the five
+// names is read as the status GitLab defines, that the enum an action
+// publishes holds those five, and that a global ID is left as it is.
+func TestWorkItemStatusGID_NamesTheDefaultStatuses(t *testing.T) {
+	want := map[string]gl.WorkItemStatusID{
+		"TODO":        gl.WorkItemStatusToDo,
+		"IN_PROGRESS": gl.WorkItemStatusInProgress,
+		"DONE":        gl.WorkItemStatusDone,
+		"WONT_DO":     gl.WorkItemStatusWontDo,
+		"DUPLICATE":   gl.WorkItemStatusDuplicate,
+	}
+	published, _ := WorkItemStatusOverride().Values["enum"].([]any)
+	if len(published) != len(want) {
+		t.Errorf("the published statuses are %v, want the %d GitLab defines", published, len(want))
+	}
+	for _, value := range published {
+		status, _ := value.(string)
+		t.Run(status, func(t *testing.T) {
+			if got := WorkItemStatusGID(status); want[status] == "" || got != want[status] {
+				t.Errorf("WorkItemStatusGID(%q) = %q, want %q", status, got, want[status])
+			}
+		})
+	}
+	t.Run("a global ID", func(t *testing.T) {
+		if got := WorkItemStatusGID("custom-gid"); got != "custom-gid" {
+			t.Errorf("WorkItemStatusGID(custom-gid) = %q, want it as given", got)
+		}
+	})
+}
+
+// TestCheckWorkItemStatus_RefusesBoth verifies the two ways of naming a status
+// are refused together alone.
+func TestCheckWorkItemStatus_RefusesBoth(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, statusName string
+		refused                  bool
+	}{
+		{name: "neither"},
+		{name: "the status", status: "DONE"},
+		{name: "the name", statusName: "Done"},
+		{name: "both", status: "DONE", statusName: "Done", refused: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := CheckWorkItemStatus(tc.status, tc.statusName); (err != nil) != tc.refused {
+				t.Errorf("CheckWorkItemStatus(%q, %q) = %v, want refused %t", tc.status, tc.statusName, err, tc.refused)
+			}
+		})
+	}
+}
+
 // TestWorkItemStatusNameOption_ReachesTheStatusWidget verifies a status name
 // is written into the status widget of the mutation client-go sends, beside
 // the rest of its input, and that no name asks for no option at all.

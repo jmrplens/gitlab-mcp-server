@@ -7,9 +7,12 @@ package epics
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +21,7 @@ import (
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/finegrained"
+	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -93,6 +97,7 @@ const (
 			"startAndDueDate":{"startDate":"2026-01-01","dueDate":"2026-03-31"},
 			"color":{"color":"#FF0000","textColor":"#FFFFFF"},
 			"healthStatus":{"healthStatus":"onTrack"},
+			"status":{"status":{"name":"In progress"}},
 			"weight":{"weight":5}
 		},
 		"createdAt":"2026-01-01T00:00:00Z",
@@ -177,7 +182,7 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		query := r.URL.Query()
 		for _, key := range []string{
 			"state", "search", "labels", "sort", "order_by", "author_id",
-			"author_username", "confidential",
+			"author_username", "confidential", "not[author_id]",
 			"my_reaction_emoji", "created_after", "created_before",
 			"updated_after", "updated_before", "with_labels_details",
 			"include_ancestor_groups", "include_descendant_groups", "per_page",
@@ -198,6 +203,7 @@ func TestList_RESTFilterOptions(t *testing.T) {
 		State:              "opened",
 		Search:             "planning",
 		AuthorID:           &authorID,
+		NotAuthorID:        new(int64(8)),
 		AuthorUsername:     "alice",
 		Confidential:       &include,
 		LabelName:          []string{"urgent"},
@@ -292,6 +298,9 @@ func TestGet_Success(t *testing.T) {
 	}
 	if len(out.LabelDetails) != 1 || out.LabelDetails[0].Color != "#428BCA" || out.LabelDetails[0].TextColor != "#FFFFFF" {
 		t.Errorf("LabelDetails = %+v, want the planning label with its colors", out.LabelDetails)
+	}
+	if out.Status != "In progress" {
+		t.Errorf("Status = %q, want the name GitLab answered", out.Status)
 	}
 }
 
@@ -866,6 +875,9 @@ func assertEpicOutputTimelineFields(t *testing.T, out Output) {
 	if out.HealthStatus != "onTrack" {
 		t.Errorf("HealthStatus = %q, want onTrack", out.HealthStatus)
 	}
+	if out.Status != "IN_PROGRESS" {
+		t.Errorf("Status = %q, want IN_PROGRESS", out.Status)
+	}
 	if out.StartDate != "2026-01-01" {
 		t.Errorf("StartDate = %q, want 2026-01-01", out.StartDate)
 	}
@@ -1241,8 +1253,8 @@ func TestList_OrderingOutsideTheVocabulary_IsRefused(t *testing.T) {
 // TestList_WorkItems_RequestsEEFields verifies the work-items list path opts
 // into the EE work-item fields the epic output maps, and into no others. As of
 // client-go v2.49.0 ListWorkItems returns only CE fields unless ReturnedFields
-// is set, so without the opt-in epic weight/color/health_status would silently
-// be empty; status and iteration are the other direction, widgets an Epic does
+// is set, so without the opt-in epic weight/color/health_status/status would
+// silently be empty; iteration is the other direction, a widget an Epic does
 // not carry and the query has no reason to select.
 func TestList_WorkItems_RequestsEEFields(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1253,20 +1265,18 @@ func TestList_WorkItems_RequestsEEFields(t *testing.T) {
 			return
 		}
 		query := string(body)
-		for _, field := range []string{"weight", "healthStatus", "color"} {
+		for _, field := range []string{"weight", "healthStatus", "color", "status {"} {
 			t.Run(field, func(t *testing.T) {
 				if !strings.Contains(query, field) {
 					t.Errorf("GraphQL query missing EE field %q; ReturnedFields opt-in not applied\nquery: %s", field, query)
 				}
 			})
 		}
-		for _, widget := range []string{"status {", "iteration {"} {
-			t.Run("no "+widget, func(t *testing.T) {
-				if strings.Contains(query, widget) {
-					t.Errorf("GraphQL query selects %q, a widget an Epic does not carry\nquery: %s", widget, query)
-				}
-			})
-		}
+		t.Run("no iteration", func(t *testing.T) {
+			if strings.Contains(query, "iteration {") {
+				t.Errorf("GraphQL query selects iteration, a widget an Epic does not carry\nquery: %s", query)
+			}
+		})
 		testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
 	}))
 	// An assignee filter routes List through the work-items (GraphQL) path.
@@ -1403,6 +1413,73 @@ func assertCreateWidgetPayloads(t *testing.T, input map[string]any) {
 	})
 }
 
+// recordMutationInput answers the named mutation with an epic and stores the
+// input it was sent, and answers the lookup an update makes first with a GID.
+func recordMutationInput(t *testing.T, mutation string, input *map[string]any) http.Handler {
+	t.Helper()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode GraphQL request: %v", err)
+		}
+		if !strings.Contains(body.Query, mutation) {
+			testutil.RespondJSON(w, http.StatusOK, deleteGIDResponseJSON)
+			return
+		}
+		*input, _ = body.Variables["input"].(map[string]any)
+		testutil.RespondJSON(w, http.StatusOK, `{"data":{"`+mutation+`":{"workItem":`+workItemEpicJSON+`}}}`)
+	})
+}
+
+// TestWrites_Status_ReachesTheWire verifies the create and the update send a
+// status in the one field of GitLab's status widget that takes it, the ID for
+// a default status and the name for any other, and send no widget without one.
+func TestWrites_Status_ReachesTheWire(t *testing.T) {
+	writes := map[string]func(*gitlabclient.Client, string, string) error{
+		"workItemCreate": func(c *gitlabclient.Client, status, name string) error {
+			_, err := Create(t.Context(), c, CreateInput{FullPath: testFullPath, Title: "T", Status: status, StatusName: name})
+			return err
+		},
+		"workItemUpdate": func(c *gitlabclient.Client, status, name string) error {
+			_, err := Update(t.Context(), c, UpdateInput{FullPath: testFullPath, IID: 1, Title: "T", Status: status, StatusName: name})
+			return err
+		},
+	}
+	for mutation, write := range writes {
+		for _, tc := range []struct {
+			name, status, statusName string
+			want                     any
+		}{
+			{"status", "DONE", "", map[string]any{"status": string(gl.WorkItemStatusDone)}},
+			{"status_name", "", "In review", map[string]any{"name": "In review"}},
+			{"neither", "", "", nil},
+		} {
+			t.Run(mutation+" "+tc.name, func(t *testing.T) {
+				var input map[string]any
+				client := testutil.NewTestClient(t, recordMutationInput(t, mutation, &input))
+				if err := write(client, tc.status, tc.statusName); err != nil {
+					t.Fatalf(fmtUnexpErr, err)
+				}
+				if input["title"] != "T" {
+					t.Errorf("input = %v, want the title sent", input)
+				}
+				if got := input["statusWidget"]; !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("statusWidget = %#v, want %#v", got, tc.want)
+				}
+			})
+		}
+		t.Run(mutation+" both", func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			if err := write(client, "DONE", "Done"); err == nil || !strings.Contains(err.Error(), "status and status_name cannot be sent together") {
+				t.Errorf("error = %v, want a refusal naming status and status_name", err)
+			}
+		})
+	}
+}
+
 // TestCreate_CancelledContext verifies the Create_CancelledContext handler.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that a canceled context aborts the call without contacting GitLab.
@@ -1433,13 +1510,6 @@ func assertUpdateWidgets(t *testing.T, input map[string]any) {
 			}
 		})
 	}
-	// An Epic carries no STATUS widget, so the mutation refuses the field
-	// however it is spelled.
-	t.Run("no status widget", func(t *testing.T) {
-		if _, exists := input["statusWidget"]; exists {
-			t.Errorf("GraphQL input carries statusWidget: %v", input["statusWidget"])
-		}
-	})
 	t.Run("milestone id is a global id", func(t *testing.T) {
 		widget, isObject := input["milestoneWidget"].(map[string]any)
 		if !isObject {
@@ -1648,6 +1718,7 @@ func TestFormatOutputMarkdown_FullFields(t *testing.T) {
 		Assignees:    []*BasicUserOutput{{Username: "bob"}, {Username: "carol"}},
 		Confidential: true,
 		Labels:       []string{"planning", "urgent"},
+		Status:       "In progress",
 		HealthStatus: "onTrack",
 		Weight:       &w,
 		StartDate:    "2026-01-01",
@@ -1665,6 +1736,7 @@ func TestFormatOutputMarkdown_FullFields(t *testing.T) {
 	}
 	want := "## Epic &1: Full Epic\n\n" +
 		"- **State**: 🔴 CLOSED\n" +
+		"- **Status**: In progress\n" +
 		"- **Author**: @alice\n" +
 		"- **Assignees**: @bob, @carol\n" +
 		"- 🔒 **Confidential**\n" +
@@ -1802,6 +1874,13 @@ func TestList_WorkItemsOnlyFilters_RouteToTheWorkItemsPath(t *testing.T) {
 		{"weight", func(in *ListInput) { in.Weight = "5" }},
 		{"weight_wildcard_id", func(in *ListInput) { in.WeightWildcardID = "NONE" }},
 		{"subscribed", func(in *ListInput) { in.Subscribed = "EXPLICITLY_SUBSCRIBED" }},
+		{"status", func(in *ListInput) { in.Status = "DONE" }},
+		{"status_name", func(in *ListInput) { in.StatusName = "In review" }},
+		{"not_parent_ids", func(in *ListInput) { in.NotParentIDs = []string{"gid://gitlab/WorkItem/9"} }},
+		{"parent_wildcard_id", func(in *ListInput) { in.ParentWildcardID = "ANY" }},
+		{"include_descendant_work_items", func(in *ListInput) { in.IncludeDescendantWorkItems = new(false) }},
+		{"a filter both lists share", func(in *ListInput) { in.OrLabelNames = []string{"bug"} }},
+		{"two excluded authors", func(in *ListInput) { in.NotAuthorUsername = []string{"alice", "bob"} }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1822,6 +1901,145 @@ func TestList_WorkItemsOnlyFilters_RouteToTheWorkItemsPath(t *testing.T) {
 	}
 }
 
+// TestList_RESTPath_SendsTheExclusions verifies what the REST endpoint can
+// exclude leaves the listing there, page parameters included, and is sent in
+// the not hash GitLab reads.
+func TestList_RESTPath_SendsTheExclusions(t *testing.T) {
+	var query url.Values
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query()
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	input := ListInput{
+		FullPath:          testFullPath,
+		NotAuthorUsername: []string{"alice"},
+		NotLabelName:      []string{"bug", "wontfix"},
+		Page:              2,
+	}
+	if _, err := List(t.Context(), client, input); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for name, want := range map[string]string{"not[author_username]": "alice", "not[labels]": "bug,wontfix", "page": "2"} {
+		t.Run(name, func(t *testing.T) {
+			if got := query.Get(name); got != want {
+				t.Errorf("%s = %q, want %q", name, got, want)
+			}
+		})
+	}
+}
+
+// TestList_UnmodeledFilters_ReachTheWire verifies the filters client-go has
+// no field for go out on the document it builds, beside the one that keeps
+// the list to epics.
+func TestList_UnmodeledFilters_ReachTheWire(t *testing.T) {
+	var body struct {
+		Variables map[string]any `json:"variables"`
+	}
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode GraphQL request: %v", err)
+		}
+		testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
+	}))
+	input := ListInput{
+		FullPath: testFullPath, ParentIDs: []string{"gid://gitlab/WorkItem/9"}, IncludeDescendantWorkItems: new(true),
+		NotParentIDs:      []string{"gid://gitlab/WorkItem/8"},
+		NotAuthorUsername: []string{"alice"},
+		OrLabelNames:      []string{"a", "b"},
+		Timeframe:         &toolutil.WorkItemTimeframe{Start: "2026-01-01", End: "2026-06-30"},
+	}
+	if _, err := List(t.Context(), client, input); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for name, want := range map[string]any{
+		"types":                      []any{"EPIC"},
+		"parentIds":                  []any{"gid://gitlab/WorkItem/9"},
+		"includeDescendantWorkItems": true,
+		"not":                        map[string]any{"parentIds": []any{"gid://gitlab/WorkItem/8"}, "authorUsername": []any{"alice"}},
+		"or":                         map[string]any{"labelNames": []any{"a", "b"}},
+		"timeframe":                  map[string]any{"start": "2026-01-01", "end": "2026-06-30"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := body.Variables[name]; !reflect.DeepEqual(got, want) {
+				t.Errorf("variable %s = %#v, want %#v", name, got, want)
+			}
+		})
+	}
+}
+
+// TestList_StatusFilters_ReachTheWire verifies each way of naming a status
+// goes out as the one field of GitLab's status filter that takes it.
+func TestList_StatusFilters_ReachTheWire(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input ListInput
+		want  map[string]any
+	}{
+		{"status", ListInput{FullPath: testFullPath, Status: "DONE"}, map[string]any{"id": string(gl.WorkItemStatusDone)}},
+		{"status_name", ListInput{FullPath: testFullPath, StatusName: "In review"}, map[string]any{"name": "In review"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body struct {
+				Variables map[string]any `json:"variables"`
+			}
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode GraphQL request: %v", err)
+				}
+				testutil.RespondJSON(w, http.StatusOK, listResponseJSON)
+			}))
+			out, err := List(t.Context(), client, tc.input)
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got := body.Variables["status"]; !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("variable status = %#v, want %#v", got, tc.want)
+			}
+			if len(out.Epics) != 1 || out.Epics[0].Status != "In progress" {
+				t.Errorf("epics = %+v, want the one GitLab answered with its status", out.Epics)
+			}
+		})
+	}
+}
+
+// TestList_UnmodeledFilters_RefusedBeforeTheRequest verifies a filter only
+// one of the two APIs takes and a pair GitLab takes one of are refused in
+// words that name the inputs, with nothing sent.
+func TestList_UnmodeledFilters_RefusedBeforeTheRequest(t *testing.T) {
+	cases := []struct {
+		name  string
+		apply func(*ListInput)
+		want  string
+	}{
+		{"not_author_id beside a Work Items filter", func(in *ListInput) {
+			in.NotAuthorID, in.OrLabelNames = new(int64(7)), []string{"bug"}
+		}, "not_author_id cannot be combined with or_label_names"},
+		{"an author excluded twice", func(in *ListInput) {
+			in.NotAuthorID, in.NotAuthorUsername = new(int64(7)), []string{"alice"}
+		}, "not_author_id and not_author_username cannot be sent together"},
+		{"a status named twice", func(in *ListInput) {
+			in.Status, in.StatusName = "DONE", "Done"
+		}, "status and status_name cannot be sent together"},
+		{"parent_ids beside parent_wildcard_id", func(in *ListInput) {
+			in.ParentIDs, in.ParentWildcardID = []string{"gid://gitlab/WorkItem/9"}, "ANY"
+		}, "parent_ids and parent_wildcard_id cannot be sent together"},
+		{"a date twice", func(in *ListInput) {
+			in.CreatedAfter = "2026-01-01"
+			in.RelativeDateFilters = &toolutil.WorkItemRelativeDates{CreatedAfter: &toolutil.WorkItemRelativeDate{Unit: "DAY"}}
+		}, "created_after and relative_date_filters.created_after cannot be sent together"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			input := ListInput{FullPath: testFullPath}
+			tc.apply(&input)
+			if _, err := List(t.Context(), client, input); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error = %v, want a refusal that says %q", err, tc.want)
+			}
+		})
+	}
+}
+
 // TestList_RESTOnlyFilters_StayOnTheRESTPath verifies that a request naming
 // only what the REST epics endpoint accepts is still served by it, so the
 // routing added for the Work Items filters does not move existing callers.
@@ -1835,6 +2053,7 @@ func TestList_RESTOnlyFilters_StayOnTheRESTPath(t *testing.T) {
 	}{
 		{"no filters at all", func(*ListInput) {}},
 		{"author_id", func(in *ListInput) { in.AuthorID = &authorID }},
+		{"not_author_id", func(in *ListInput) { in.NotAuthorID = &authorID }},
 		{"author_username", func(in *ListInput) { in.AuthorUsername = "alice" }},
 		{"confidential", func(in *ListInput) { in.Confidential = &yes }},
 		{"order_by", func(in *ListInput) { in.OrderBy = "created_at" }},
