@@ -140,9 +140,14 @@ func TestRun_FixtureWhoseDocumentsAreAssembled_JudgesWhatTheCallSends(t *testing
 	}
 }
 
-// trimmedFixture hands its documents through toolutil's trimming the three
-// ways a send can reach one: at the call, through a local, and through a
-// wrapper that trims what it was given.
+// trimmedFixture hands its documents through toolutil's trimming the ways a
+// send can reach one: at the call, through a local, through a wrapper that
+// trims what it was given, through one that keeps the result first, from a
+// parameter or from a field of one, and through a local trimmed in place.
+//
+// Each document puts stars behind a flag no call names, and the decoder reads
+// it. A field nothing selects is a disagreement, so a walk that judged only
+// what a call asked for would fail every one of them.
 const trimmedFixture = `package trimmed
 
 import (
@@ -150,19 +155,28 @@ import (
 	"fixture/internal/toolutil"
 )
 
-const atTheCall = @@query { project(fullPath: "x") { name } }@@
+const atTheCall = @@query($withStars: Boolean = false) { project(fullPath: "a") { name stars @include(if: $withStars) } }@@
 
-const throughALocal = @@query { project(fullPath: "y") { name } }@@
+const throughALocal = @@query($withStars: Boolean = false) { project(fullPath: "b") { name stars @include(if: $withStars) } }@@
 
-const throughAWrapper = @@query { project(fullPath: "z") { name } }@@
+const throughAWrapper = @@query($withStars: Boolean = false) { project(fullPath: "c") { name stars @include(if: $withStars) } }@@
+
+const throughAWrappersLocal = @@query($withStars: Boolean = false) { project(fullPath: "d") { name stars @include(if: $withStars) } }@@
+
+const throughAFieldsLocal = @@query($withStars: Boolean = false) { project(fullPath: "e") { name stars @include(if: $withStars) } }@@
+
+const inPlace = @@query($withStars: Boolean = false) { project(fullPath: "f") { name stars @include(if: $withStars) } }@@
 
 type response struct {
 	Data struct {
 		Project *struct {
-			Name string @@json:"name"@@
+			Name  string @@json:"name"@@
+			Stars int    @@json:"stars"@@
 		} @@json:"project"@@
 	} @@json:"data"@@
 }
+
+type operation struct{ Document string }
 
 func call(service gql.Service, vars map[string]any) {
 	var resp response
@@ -170,7 +184,7 @@ func call(service gql.Service, vars map[string]any) {
 }
 
 func local(service gql.Service, vars map[string]any) {
-	document := toolutil.TrimGraphQLDocument(throughALocal, vars, "name")
+	document := toolutil.TrimGraphQLDocument(toolutil.TrimGraphQLDocument(throughALocal, vars), nil, "withName")
 	var resp response
 	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
 }
@@ -180,7 +194,60 @@ func wrapper(service gql.Service, document string) {
 	_, _ = service.Do(gql.GraphQLQuery{Query: toolutil.TrimGraphQLDocument(document, nil)}, &resp)
 }
 
-func caller(service gql.Service) { wrapper(service, throughAWrapper) }
+func wrapperKeepingIt(service gql.Service, given string) {
+	document := toolutil.TrimGraphQLDocument(given, nil)
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
+}
+
+func wrapperKeepingAField(service gql.Service, given operation) {
+	document := toolutil.TrimGraphQLDocument(given.Document, nil)
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
+}
+
+func trimmedInPlace(service gql.Service, vars map[string]any) {
+	document := inPlace
+	document = toolutil.TrimGraphQLDocument(document, vars)
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
+}
+
+func caller(service gql.Service) {
+	wrapper(service, throughAWrapper)
+	wrapperKeepingIt(service, throughAWrappersLocal)
+	wrapperKeepingAField(service, operation{Document: throughAFieldsLocal})
+}
+`
+
+// circularFixture sends a local whose only value is itself, trimmed, and one
+// of two that are each given the other: a walk that follows locals ends on
+// both, and neither leads to a document.
+const circularFixture = `package circular
+
+import (
+	"fixture/gql"
+	"fixture/internal/toolutil"
+)
+
+type response struct {
+	Data struct{} @@json:"data"@@
+}
+
+func itself(service gql.Service) {
+	var document string
+	document = toolutil.TrimGraphQLDocument(document, nil)
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: document}, &resp)
+}
+
+func eachOther(service gql.Service) {
+	var one, other string
+	one = other
+	other = one
+	var resp response
+	_, _ = service.Do(gql.GraphQLQuery{Query: one}, &resp)
+}
 `
 
 // trimmingFixture stands in for the package that declares the trimming.
@@ -201,10 +268,31 @@ func TestRun_FixtureWhoseDocumentsAreTrimmed_JudgesTheWholeDocument(t *testing.T
 	if status != 0 {
 		t.Fatalf("run() = %d, want 0; stdout:\n%s\nstderr:\n%s", status, out, errOut)
 	}
-	for _, name := range []string{"atTheCall", "throughALocal", "throughAWrapper"} {
+	for _, name := range []string{"atTheCall", "throughALocal", "throughAWrapper", "throughAWrappersLocal", "throughAFieldsLocal", "inPlace"} {
 		t.Run(name, func(t *testing.T) {
 			if !strings.Contains(out, "    ok  fixture/trimmed "+name+" (") {
 				t.Errorf("run() stdout names no pairing of %s:\n%s", name, out)
+			}
+		})
+	}
+}
+
+// TestRun_FixtureWhoseLocalsLeadToNoDocument_ReportsEachSend verifies that
+// following a local through what it is assigned ends when it comes back to a
+// local already followed, and that a send this leads to no document is
+// reported rather than dropped with it.
+func TestRun_FixtureWhoseLocalsLeadToNoDocument_ReportsEachSend(t *testing.T) {
+	status, _, errOut := runFixture(t, map[string]string{"circular": circularFixture, "internal/toolutil": trimmingFixture}, true)
+	if status != 1 {
+		t.Fatalf("run() = %d, want 1; stderr:\n%s", status, errOut)
+	}
+	for _, want := range []string{
+		"fixture/circular (circular/circular.go:16): the document is built at run time, from document, so nothing can be judged before a request is made\n",
+		"fixture/circular (circular/circular.go:24): the document is built at run time, from one, so nothing can be judged before a request is made\n",
+	} {
+		t.Run(strings.TrimSpace(want), func(t *testing.T) {
+			if !strings.Contains("\n"+errOut, "\n"+want) {
+				t.Errorf("run() stderr lacks %q:\n%s", want, errOut)
 			}
 		})
 	}

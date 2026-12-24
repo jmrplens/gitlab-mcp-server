@@ -549,6 +549,11 @@ type ListOutput struct {
 	// a page answered whole. It is the formatter's to name in a next step and
 	// no part of the published answer.
 	partial string
+
+	// acrossProjects is whether the page can mix projects, as a group's and
+	// the dashboard's do, so that the table says which each row belongs to.
+	// The published answer names it in every vulnerability.
+	acrossProjects bool
 }
 
 // List retrieves project vulnerabilities via the GitLab GraphQL API.
@@ -578,7 +583,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list_vulnerabilities", err, "verify the project fullPath is correct and your token has access to security features")
+		return ListOutput{}, toolutil.WrapErrWithMessage("list_vulnerabilities", err)
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors

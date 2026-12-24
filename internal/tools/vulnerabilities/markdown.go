@@ -37,7 +37,9 @@ const (
 // FormatListMarkdown renders a page of vulnerabilities as a Markdown table: a
 // collection of objects that share columns. The ID is a column because it is
 // what every other vulnerability action takes, and the list used to be a page
-// a model could read and not act on.
+// a model could read and not act on. A page that can mix projects names each
+// row's, without which two rows of one title could not be told apart, and what
+// the call asked to include is under the table.
 func FormatListMarkdown(out ListOutput) string {
 	if len(out.Vulnerabilities) == 0 {
 		return toolutil.EmptyMessage("vulnerabilities")
@@ -47,7 +49,11 @@ func FormatListMarkdown(out ListOutput) string {
 	// is shown and says whether more follows, which is all the response knows.
 	toolutil.WriteListHeading(&b, "Vulnerabilities", len(out.Vulnerabilities),
 		toolutil.PaginationOutput{HasMore: out.Pagination.HasNextPage})
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Severity", "Title", "State", "Scanner", labelReportType, "Detected"))
+	columns := []string{"ID", "Severity", "Title", labelState, "Scanner", labelReportType, "Detected"}
+	if out.acrossProjects {
+		columns = slices.Insert(columns, 1, "Project")
+	}
+	b.WriteString(toolutil.MarkdownTableHeader(columns...))
 	// Whether the footer asks for links to be kept is read off the rows that
 	// were written, not decided in advance. The schema types webUrl non-null,
 	// so in practice every row carries one; a response that sent none would
@@ -56,7 +62,7 @@ func FormatListMarkdown(out ListOutput) string {
 	linked := false
 	for _, v := range out.Vulnerabilities {
 		linked = linked || toolutil.LinkableDestination(v.WebURL)
-		b.WriteString(toolutil.MarkdownTableRow(
+		cells := []string{
 			toolutil.MdCodeSpanCell(v.ID),
 			toolutil.SeverityBadge(v.Severity),
 			// The title carries the vulnerability's own page, which is what a
@@ -68,8 +74,13 @@ func FormatListMarkdown(out ListOutput) string {
 			toolutil.EscapeMdTableCell(scannerName(v.Scanner)),
 			toolutil.EscapeMdTableCell(v.ReportType),
 			toolutil.FormatTime(v.DetectedAt),
-		))
+		}
+		if out.acrossProjects {
+			cells = slices.Insert(cells, 1, toolutil.EscapeMdTableCell(projectPath(v.Project)))
+		}
+		b.WriteString(toolutil.MarkdownTableRow(cells...))
 	}
+	writeIncluded(&b, out.Vulnerabilities)
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.Vulnerabilities))
 	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked,
 		toolutil.HintPreserveLinks,
@@ -88,6 +99,14 @@ func listTitle(v Item) string {
 		return v.Title
 	}
 	return fmt.Sprintf("%s (%s)", v.Title, v.PrimaryID.Name)
+}
+
+// projectPath is the project's full path, or "" when GitLab sent no project.
+func projectPath(p *ProjectItem) string {
+	if p == nil {
+		return ""
+	}
+	return p.FullPath
 }
 
 // scannerName is the scanner's name, or "" when GitLab sent no scanner.
@@ -164,7 +183,7 @@ func writeVulnerabilityRows(c *toolutil.Card, v BaseItem) {
 	c.Bool("Has Issues", v.HasIssues)
 	c.Bool("Has Merge Request", v.HasMR)
 	if mr := v.MergeRequest; mr != nil {
-		c.Link("Merge Request", referenceLabel("!", mr), mr.WebURL)
+		c.Link("Merge Request", mr.Label("!"), mr.WebURL)
 	}
 	c.Bool("Has Remediations", v.HasRemediations)
 	c.Count("User Notes", int64(v.UserNotesCount))
@@ -263,16 +282,6 @@ func dependencyLabel(d *toolutil.VulnerableDependencyOutput) string {
 	return d.PackageName + "@" + d.Version
 }
 
-// referenceLabel names a linked issue or merge request by its reference and
-// title, the way GitLab writes one in prose.
-func referenceLabel(sigil string, r *ReferenceItem) string {
-	label := sigil + strconv.FormatInt(r.IID, 10)
-	if r.Title != "" {
-		label += " " + r.Title
-	}
-	return label
-}
-
 // writeVulnerabilityCollections writes the nested collections of the detail
 // view after its rows and its identifiers: the CVSS assessments, the report's
 // links, the linked issues, and the fuzzer's stack trace.
@@ -298,16 +307,7 @@ func writeVulnerabilityCollections(c *toolutil.Card, v BaseItem) {
 			table.Row(toolutil.MdTitleLink(linkName(link), link.URL), toolutil.EscapeMdTableCell(link.URL))
 		}
 	}
-	if len(v.IssueLinks) > 0 {
-		table := c.Table("Linked Issues", "Issue", "State", labelLinkType)
-		for _, link := range v.IssueLinks {
-			issue, state, url := "", "", ""
-			if link.Issue != nil {
-				issue, state, url = referenceLabel("#", link.Issue), link.Issue.State, link.Issue.WebURL
-			}
-			table.Row(toolutil.MdTitleLink(issue, url), toolutil.EscapeMdTableCell(state), toolutil.EscapeMdTableCell(link.LinkType))
-		}
-	}
+	toolutil.WriteVulnerabilityIssueLinks(c, v.IssueLinks)
 	if v.Location != nil {
 		c.Fence("Stack Trace", "", v.Location.StacktraceSnippet)
 	}
@@ -415,22 +415,39 @@ func FormatMutationMarkdown(out MutationOutput, action string) string {
 // FormatSeverityCountMarkdown renders the project's vulnerability counts as
 // the card of one object: one row per severity, each labeled with the badge
 // the security domains share, and the total last. Every count is written, zero
-// included: "no criticals" is the answer a reader came for.
+// included: "no criticals" is the answer a reader came for. One GitLab
+// stopped counting is written as the lower bound it is, and so is the total.
 func FormatSeverityCountMarkdown(out SeverityCountOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Vulnerability Severity Counts")
-	c.Int(toolutil.SeverityBadge("CRITICAL"), int64(out.Critical))
-	c.Int(toolutil.SeverityBadge("HIGH"), int64(out.High))
-	c.Int(toolutil.SeverityBadge("MEDIUM"), int64(out.Medium))
-	c.Int(toolutil.SeverityBadge("LOW"), int64(out.Low))
-	c.Int(toolutil.SeverityBadge("INFO"), int64(out.Info))
-	c.Int(toolutil.SeverityBadge("UNKNOWN"), int64(out.Unknown))
-	c.Int("Total", int64(out.Total))
+	for _, severity := range []struct {
+		name  string
+		count int
+	}{
+		{"critical", out.Critical},
+		{"high", out.High},
+		{"medium", out.Medium},
+		{"low", out.Low},
+		{"info", out.Info},
+		{"unknown", out.Unknown},
+	} {
+		c.Field(toolutil.SeverityBadge(strings.ToUpper(severity.name)), countText(severity.count, slices.Contains(out.CappedSeverities, severity.name)))
+	}
+	c.Field("Total", countText(out.Total, len(out.CappedSeverities) > 0))
 	c.End(
 		toolutil.HintAction(actionVulnList, "read the vulnerabilities behind these counts"),
 		toolutil.HintAction(actionVulnPipelineSummary, "see what one pipeline's scanners reported"),
 	)
 	return b.String()
+}
+
+// countText is a count as a card shows it, saying so when it is only the
+// least there are.
+func countText(count int, stopped bool) string {
+	if stopped {
+		return strconv.Itoa(count) + " or more"
+	}
+	return strconv.Itoa(count)
 }
 
 // FormatPipelineSecuritySummaryMarkdown renders one pipeline's security report

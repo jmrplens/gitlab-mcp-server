@@ -363,3 +363,88 @@ func TestFormatGetMarkdown_OptionalFields_RenderAfterTheirKind(t *testing.T) {
 		})
 	}
 }
+
+// TestInclude_NullEntriesOfACollection_AreLeftOut verifies that an entry
+// GitLab answered null, which its schema allows in every one of these
+// collections, is left out rather than published as an empty record: an
+// override of no severity by nobody, or a dependency with no name. A
+// collection with nothing else in it is left out whole.
+func TestInclude_NullEntriesOfACollection_AreLeftOut(t *testing.T) {
+	const (
+		around  = `{"id": "gid://gitlab/Vulnerability/42", "title": "t", `
+		nothing = `{"nodes": [null, null]}`
+	)
+	collections := []struct {
+		field, entry string
+		published    func(DetailItem) int
+	}{
+		{"stateTransitions", `{"fromState": "DETECTED", "toState": "RESOLVED"}`, func(v DetailItem) int { return len(v.StateTransitions) }},
+		{"severityOverrides", `{"originalSeverity": "LOW", "newSeverity": "HIGH"}`, func(v DetailItem) int { return len(v.SeverityOverrides) }},
+		{"mergeRequests", `{"iid": "34"}`, func(v DetailItem) int { return len(v.MergeRequests) }},
+		{"flags", `{"id": "gid://gitlab/Vulnerabilities::Flag/5"}`, func(v DetailItem) int { return len(v.Flags) }},
+		{"aiWorkflows", `{"workflowName": "SAST_FP_DETECTION"}`, func(v DetailItem) int { return len(v.AIWorkflows) }},
+		{"externalIssueLinks", `{"id": "gid://gitlab/Vulnerabilities::ExternalIssueLink/1"}`, func(v DetailItem) int { return len(v.ExternalIssueLinks) }},
+		{"dependencies", `{"id": "gid://gitlab/Sbom::Occurrence/1", "name": "left-pad"}`, func(v DetailItem) int { return len(v.Dependencies) }},
+		{"issueLinks", `{"linkType": "CREATED", "issue": null}`, func(v DetailItem) int { return len(v.IssueLinks) }},
+	}
+	for _, collection := range collections {
+		t.Run(collection.field, func(t *testing.T) {
+			for answer, want := range map[string]int{`{"nodes": [null, ` + collection.entry + `, null]}`: 1, nothing: 0} {
+				scope := getScope(around + `"` + collection.field + `": ` + answer + `}`)
+				out, _, err := runScope(t, scope, scope.with("include", names(getOptionalFields)))
+				if err != nil {
+					t.Fatalf("get error = %v", err)
+				}
+				vulnerability := out.(GetOutput).Vulnerability
+				if got := collection.published(vulnerability); got != want {
+					t.Errorf("%s publishes %d entries, want %d", answer, got, want)
+				}
+				if collection.field == "issueLinks" && vulnerability.HasIssues != (want > 0) {
+					t.Errorf("has_issues = %v for %d issues", vulnerability.HasIssues, want)
+				}
+			}
+		})
+	}
+}
+
+// TestFormatListMarkdown_IncludedFields_AreUnderTheTable verifies that what a
+// list was asked to include reaches a reader of the text: one section for
+// each vulnerability GitLab answered any for, naming it by the ID the table
+// does, and none for the others.
+func TestFormatListMarkdown_IncludedFields_AreUnderTheTable(t *testing.T) {
+	const plain = `{"id": "gid://gitlab/Vulnerability/7", "title": "Nothing asked for", "severity": "LOW", "state": "DETECTED"}`
+	for _, list := range filterScopes() {
+		if !list.list {
+			continue
+		}
+		t.Run(list.action, func(t *testing.T) {
+			list.answer = strings.Replace(list.answer, `"nodes": []`, `"nodes": [`+plain+`, `+optionalNode+`]`, 1)
+			params := list.with("include", names(optionalFields))
+			params["first"] = float64(1)
+			page, _, err := runScope(t, list, params)
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			text := FormatListMarkdown(page.(ListOutput))
+			_, sections, _ := strings.Cut(text, "\n\n### ")
+			for _, want := range []string{
+				"Vulnerability: Leaked token\n\n- **ID**: `gid://gitlab/Vulnerability/42`\n- **Due Date**: 15 Jan 2027\n- **Custom Risk Score**: 7.5\n",
+				"\n#### State Transitions\n",
+				"| LOW | HIGH | [@ana](https://gitlab.example.com/ana) | 2 Feb 2026 00:00 UTC |",
+				"[!34 Revoke it](https://gitlab.example.com/g/p/-/merge_requests/34)",
+				"\n#### Flags\n",
+				"\n#### AI Workflows\n",
+				"\n\nShowing 2 items | no more pages\n",
+			} {
+				t.Run(want, func(t *testing.T) {
+					if !strings.Contains(sections, want) {
+						t.Errorf("the sections lack %q:\n%s", want, text)
+					}
+				})
+			}
+			if strings.Contains(sections, "Vulnerability/7") {
+				t.Errorf("a vulnerability with nothing included has a section:\n%s", text)
+			}
+		})
+	}
+}

@@ -168,7 +168,7 @@ func TestVulnerabilityShapes_NothingAnswered_IsLeftOut(t *testing.T) {
 // TestVulnerabilityShapes_Answered_ArePublishedWhole converts one issue link
 // and one severity change.
 func TestVulnerabilityShapes_Answered_ArePublishedWhole(t *testing.T) {
-	links := (&GraphQLVulnerabilityIssueLinks{Nodes: []GraphQLVulnerabilityIssueLink{
+	links := (&GraphQLVulnerabilityIssueLinks{Nodes: []*GraphQLVulnerabilityIssueLink{
 		{LinkType: "CREATED", Issue: &GraphQLVulnerabilityReference{IID: "7", Title: "t", State: "opened", WebURL: "https://gitlab.example.com/i/7"}},
 		{LinkType: "RELATED"},
 	}}).Output()
@@ -179,7 +179,7 @@ func TestVulnerabilityShapes_Answered_ArePublishedWhole(t *testing.T) {
 	if !reflect.DeepEqual(links, wantLinks) {
 		t.Errorf("issue links = %+v, want %+v", links, wantLinks)
 	}
-	overrides := (&GraphQLVulnerabilitySeverityOverrides{Nodes: []GraphQLVulnerabilitySeverityOverride{
+	overrides := (&GraphQLVulnerabilitySeverityOverrides{Nodes: []*GraphQLVulnerabilitySeverityOverride{
 		{OriginalSeverity: "LOW", NewSeverity: "HIGH", CreatedAt: "2026-01-01T00:00:00Z", Author: &GraphQLUserCoreRef{Username: "ana"}},
 	}}).Output()
 	wantOverrides := []VulnerabilitySeverityOverrideOutput{

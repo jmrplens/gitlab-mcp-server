@@ -367,6 +367,8 @@ A document no test drives still ships, so the transport alone is not enough. `ma
 
 It cannot check variables: a document read out of the source has no request behind it.
 
+It judges a document as it is written, and `toolutil.TrimGraphQLDocument` sends a call only the part of one it asked for: no argument for an input left out, unless its variable has a default, and no optional field nobody named. The test that trims every document of the inventory in `cmd/internal/graphqldocs` (`TestCollect_EveryDocumentOfTheRepository_StaysValidTrimmed`) holds what is left to the same schema, for a call that asks for nothing optional, for each `@include` flag alone and for all of them.
+
 It reads `./internal/...`, which holds every document this repository writes, and judges against the gitlab.com pin nothing of client-go, which builds another 42 of its own for the achievements, work item, security attribute and terraform state services among others. Those reach GitLab through this server too; against the gitlab.com pin the test transport judges whichever ones a test happens to drive, and R-PATH reports one the pin refuses as client-go's to fix. The release pass below judges every one of them. The audit's first count is this repository's documents, not the server's whole GraphQL surface.
 
 ### The release pin

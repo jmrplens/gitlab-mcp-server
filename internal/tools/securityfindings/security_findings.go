@@ -671,7 +671,10 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint("list_security_findings", err, "verify the project fullPath and pipeline_iid are correct. Requires Ultimate license")
+		// Neither the path, nor the pipeline, nor a license is blamed here:
+		// GitLab answers a project or a pipeline it does not find with the
+		// nulls read below, and a request that failed says nothing of them.
+		return ListOutput{}, toolutil.WrapErrWithMessage("list_security_findings", err)
 	}
 
 	// GitLab answers a rejected document with HTTP 200 and a top-level errors

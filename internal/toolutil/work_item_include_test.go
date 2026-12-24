@@ -229,6 +229,35 @@ func TestWorkItemInclude_Answer_IsPublishedAsNamed(t *testing.T) {
 	}
 }
 
+// TestWorkItemFeaturePage_NullEntries_AreLeftOut verifies that an entry of a
+// collection GitLab answered null is not published as an empty record, that a
+// page of nothing else is an empty one, and that a page it does not decode
+// from fails the read.
+func TestWorkItemFeaturePage_NullEntries_AreLeftOut(t *testing.T) {
+	tests := []struct{ name, items, want string }{
+		{"one beside nulls", `[null, {"username": "ana", "name": "Ana"}, null]`, `[{"username":"ana","name":"Ana"}]`},
+		{"nulls alone", `[null]`, `[]`},
+		{"no entry", `[]`, `[]`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			features, _, _ := readWorkItemIncluding(t, `{"participants": {"participants": {"items": `+tt.items+`, "page_info": {"has_next_page": true}}}}`, "participants")
+			got, err := json.Marshal(features.Participants.Participants)
+			if err != nil {
+				t.Fatalf("Marshal: %v", err)
+			}
+			if want := `{"items":` + tt.want + `,"page_info":{"has_next_page":true}}`; string(got) != want {
+				t.Errorf("published %s, want %s", got, want)
+			}
+		})
+	}
+	t.Run("not a page", func(t *testing.T) {
+		if err := json.Unmarshal([]byte(`{"items": 7}`), new(WorkItemFeaturePage[WorkItemFeatureUser])); err == nil {
+			t.Error("error = nil, want the page refused")
+		}
+	})
+}
+
 // TestWorkItemVerificationStatusFeature_DescribesTheValuesGitLabAnswers
 // verifies the published values are the ones a read answers. GitLab maps a
 // passed test report to satisfied (STATUS_MAP in

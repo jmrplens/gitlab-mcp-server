@@ -1205,14 +1205,31 @@ func TestActionSpecs_CallRoute(t *testing.T) {
 	}
 }
 
-// TestList_APIError verifies that List wraps HTTP errors properly.
+// TestList_APIError verifies that List reports an HTTP failure without blaming
+// it on a license or on the arguments, of which a failed request says nothing.
 func TestList_APIError(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"internal server error"}`)
-	}))
-	_, err := List(context.Background(), client, ListInput{ProjectPath: "g/p", PipelineIID: "1"})
-	if err == nil {
-		t.Fatal("expected error for 500 response")
+	tests := []struct {
+		name, body string
+		status     int
+	}{
+		{"an account GitLab does not serve", `{"errors":[{"message":"API not accessible for user"}]}`, http.StatusForbidden},
+		{"an outage", `{"message":"500 Internal Server Error"}`, http.StatusInternalServerError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tt.status, tt.body)
+			}))
+			_, err := List(t.Context(), client, ListInput{ProjectPath: "g/p", PipelineIID: "1"})
+			if err == nil {
+				t.Fatal("error = nil, want the failure reported")
+			}
+			for _, blamed := range []string{"Ultimate", "pipeline_iid"} {
+				if strings.Contains(err.Error(), blamed) {
+					t.Errorf("error = %v, which blames %q for it", err, blamed)
+				}
+			}
+		})
 	}
 }
 

@@ -4,6 +4,7 @@
 package virtualregistry
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,7 +13,9 @@ import (
 )
 
 // TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes holds the days between
-// two runs of a cleanup policy to the five its create and its update declare.
+// two runs of a cleanup policy to the five its create and its update declare,
+// each an integer: AssertInputEnums compares the members as text, and an enum
+// of "7" would refuse the 7 a caller sends.
 func TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes(t *testing.T) {
 	schemas := map[string]map[string]any{}
 	for _, spec := range ActionSpecs(nil) {
@@ -23,6 +26,21 @@ func TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes(t *testing.T) {
 		"cleanup_policy_create.cadence": cadence,
 		"cleanup_policy_update.cadence": cadence,
 	})
+	for _, name := range []string{"cleanup_policy_create", "cleanup_policy_update"} {
+		t.Run(name+" as integers", func(t *testing.T) {
+			properties, _ := schemas[name]["properties"].(map[string]any)
+			property, _ := properties["cadence"].(map[string]any)
+			members, _ := property["enum"].([]any)
+			if len(members) != len(cadence) {
+				t.Fatalf("the enum is %#v, want a list of %d members", property["enum"], len(cadence))
+			}
+			for _, member := range members {
+				if !reflect.ValueOf(member).CanInt() {
+					t.Errorf("the enum holds %#v, a %T, want an integer", member, member)
+				}
+			}
+		})
+	}
 }
 
 // TestActionSpecs_Cadence_ProseNamesEveryDayPublished holds the sentences a

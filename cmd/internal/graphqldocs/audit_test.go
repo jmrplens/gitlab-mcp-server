@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // acceptedFixture holds a document the pinned schema accepts.
@@ -407,6 +409,54 @@ func TestAudit_NoPatterns_ReadsWhatTheRepositoryKeepsItsDocumentsUnder(t *testin
 	}
 	if len(result.Documents) != 1 || result.Documents[0].Name != "get.graphql" {
 		t.Errorf("Audit() read %+v, want the one standalone document under internal/", result.Documents)
+	}
+}
+
+// includedOn matches the directive that puts a selection behind a flag.
+var includedOn = regexp.MustCompile(`@include\(if: \$(\w+)\)`)
+
+// TestCollect_EveryDocumentOfTheRepository_StaysValidTrimmed verifies that
+// [toolutil.TrimGraphQLDocument] leaves every document the repository writes
+// one the pinned schema accepts, for a call that gives nothing optional, for
+// one that asks for a single flag and for one that asks for all of them.
+//
+// The schema gate judges a document as it is written, and a call that trims it
+// sends another one, which until this only the tests of that domain validated,
+// each for the inputs it happened to give. Every document is held to it rather
+// than the ones a call trims today, so one can start being trimmed without a
+// shape here that the trimming cannot take apart, which is a fragment whose
+// only spread is behind a flag.
+func TestCollect_EveryDocumentOfTheRepository_StaysValidTrimmed(t *testing.T) {
+	documents, err := Collect(repoRoot(t), DefaultPatterns(), nil)
+	if err != nil {
+		t.Fatalf("Collect() error = %v, want nil", err)
+	}
+	optional := 0
+	for _, document := range documents {
+		var flags []string
+		for _, match := range includedOn.FindAllStringSubmatch(document.Text, -1) {
+			if !slices.Contains(flags, match[1]) {
+				flags = append(flags, match[1])
+			}
+		}
+		if len(flags) > 0 {
+			optional++
+		}
+		asked := map[string][]string{"nothing": nil, "everything": flags}
+		for _, flag := range flags {
+			asked[flag] = []string{flag}
+		}
+		for name, include := range asked {
+			t.Run(document.Package+"."+document.Label()+" asked for "+name, func(t *testing.T) {
+				trimmed := toolutil.TrimGraphQLDocument(document.Text, nil, include...)
+				if refusal := graphqlschema.ValidateDocument(trimmed); refusal != nil {
+					t.Errorf("the document trimmed is refused: %v\n%s", refusal, trimmed)
+				}
+			})
+		}
+	}
+	if optional == 0 {
+		t.Error("no document puts a selection behind a flag, so nothing optional was judged")
 	}
 }
 

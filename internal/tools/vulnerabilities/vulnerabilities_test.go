@@ -2295,7 +2295,7 @@ func TestNodeToItem_LocationPrefersTheFileOverPathAndImage(t *testing.T) {
 func TestNodeToItem_EmptyIssueLinksIsNotAnIssue(t *testing.T) {
 	item := nodeToItem(gqlVulnerabilityNode{
 		ID:         "gid://gitlab/Vulnerability/4",
-		IssueLinks: &toolutil.GraphQLVulnerabilityIssueLinks{Nodes: []toolutil.GraphQLVulnerabilityIssueLink{}},
+		IssueLinks: &toolutil.GraphQLVulnerabilityIssueLinks{Nodes: []*toolutil.GraphQLVulnerabilityIssueLink{}},
 	})
 	if item.HasIssues {
 		t.Error("HasIssues = true for a connection carrying no links, want false")

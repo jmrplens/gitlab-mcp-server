@@ -128,7 +128,10 @@ func workItemCreateSpec(name string, route toolutil.ActionRoute, individualTool 
 	return toolutil.NewCreateActionSpec(name, route, opts)
 }
 
-// workItemUpdateSpec builds the canonical update spec for a work item tool.
+// workItemUpdateSpec builds the canonical update spec for a work item tool. It
+// is additive although most of its fields set a value: a repeated call logs the
+// time of timelog again and flips a reaction award_emoji toggled, and the one
+// hint covers every call of the action.
 func workItemUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	opts := workItemOptions(individualTool)
 	opts.Usage = "Update an existing work item's fields, status, labels, or hierarchy. Provide full_path plus work_item_iid. Set state_event to CLOSE or REOPEN to change state, and supply only the widget-supported fields you want to change. status takes one of the five default statuses and status_name any status of the namespace by its name, and the two are refused together. Send the lock_version " + actionWorkItemGet + " returned to have GitLab 19.7 or later refuse a title or description somebody else changed after that read. The type is changed with " + actionWorkItemConvert + ". Set custom_fields one entry per field, log time with timelog and set the estimate with time_estimate, react with award_emoji, change the user's to-dos with current_user_todos and notifications with subscribed, and lock comments with discussion_locked. severity and escalation_status belong to an incident, progress to an objective or a key result, and verification_status to a requirement. To remove a value, send 0 for milestone_id, parent_id or iteration_id, an empty string for start_date, due_date or description, and clear_health_status true for the health status, which is refused beside health_status. parent_id 0 takes the item out of its parent and requires confirm=true (or an approved elicitation prompt). assignee_ids and crm_contact_ids replace the whole list: send an empty array to remove every entry, and omit the field to leave it untouched. crm_contacts_operation_mode APPEND or REMOVE adds or takes away only the contacts named. An ID of 0 or below in either list is refused before any request. An empty assignee_ids, unless the item has no assignees, and an empty crm_contact_ids always, require confirm=true (or an approved elicitation prompt)."
@@ -136,7 +139,7 @@ func workItemUpdateSpec(name string, route toolutil.ActionRoute, individualTool 
 	opts.RelatedActions = []string{actionWorkItemGet, actionWorkItemConvert, actionWorkItemDelete, actionWorkItemList}
 	opts.IndividualTool.Description = "Update an existing work item by namespace path and IID. Returns: the updated work item with id, iid, type, state, status, title, description, assignees, labels, linked items, parent and child work items, milestone, iteration, weight, health status, color, start and due dates, and web URL. Experimental. See also: gitlab_get_work_item, gitlab_delete_work_item, gitlab_list_work_items."
 	opts.InputSchemaOverrides = workItemUpdateEnumOverrides()
-	return toolutil.NewUpdateActionSpec(name, route, opts)
+	return toolutil.NewAdditiveActionSpec(name, route, opts)
 }
 
 // workItemConvertSpec builds the canonical spec for a work item's change of

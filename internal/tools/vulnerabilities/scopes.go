@@ -156,12 +156,19 @@ func GroupList(ctx context.Context, client *gitlabclient.Client, input GroupList
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint(op, err, "verify group_path is the group's full path and your token can read its vulnerabilities, which needs the Developer role on the group")
+		return ListOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
 	if resp.Data.Group == nil {
 		return ListOutput{}, groupNotFound(op, input.GroupPath, resp.Errors)
 	}
-	return listPage(op, "the group's vulnerabilities", resp.Data.Group.Vulnerabilities, resp.Errors)
+	return acrossProjects(listPage(op, "the group's vulnerabilities", resp.Data.Group.Vulnerabilities, resp.Errors))
+}
+
+// acrossProjects marks a page as holding vulnerabilities of more than one
+// project, which its table then names beside each.
+func acrossProjects(out ListOutput, err error) (ListOutput, error) {
+	out.acrossProjects = true
+	return out, err
 }
 
 // groupNotFound reports a group GitLab answered null for: with GitLab's own
@@ -203,14 +210,10 @@ func InstanceList(ctx context.Context, client *gitlabclient.Client, input Instan
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithHint(op, err, instanceDashboardHint)
+		return ListOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	return listPage(op, "the vulnerabilities of your instance Security Dashboard", resp.Data.Vulnerabilities, resp.Errors)
+	return acrossProjects(listPage(op, "the vulnerabilities of your instance Security Dashboard", resp.Data.Vulnerabilities, resp.Errors))
 }
-
-// instanceDashboardHint names what the instance scope needs, which is not an
-// administrator's role: the dashboard is the caller's own list of projects.
-const instanceDashboardHint = "the instance Security Dashboard needs GitLab Ultimate and holds only the projects you added to it; use vulnerability.group_list or vulnerability.list for others"
 
 // GroupSeverityCountInput is the input for counting a group's vulnerabilities
 // by severity.
@@ -246,12 +249,12 @@ func GroupSeverityCount(ctx context.Context, client *gitlabclient.Client, input 
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return SeverityCountOutput{}, toolutil.WrapErrWithHint(op, err, "verify group_path is the group's full path and your token can read its vulnerabilities, which needs the Developer role on the group")
+		return SeverityCountOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
 	if resp.Data.Group == nil {
 		return SeverityCountOutput{}, groupNotFound(op, input.GroupPath, resp.Errors)
 	}
-	return severityCounts(op, fmt.Sprintf("group %q", input.GroupPath), resp.Data.Group, resp.Errors)
+	return severityCounts(op, fmt.Sprintf("group %q", input.GroupPath), countRefused, input.CappedInput, resp.Data.Group, resp.Errors)
 }
 
 // InstanceSeverityCountInput is the input for counting the vulnerabilities of
@@ -283,7 +286,7 @@ func InstanceSeverityCount(ctx context.Context, client *gitlabclient.Client, inp
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return SeverityCountOutput{}, toolutil.WrapErrWithHint(op, err, instanceDashboardHint)
+		return SeverityCountOutput{}, toolutil.WrapErrWithMessage(op, err)
 	}
-	return severityCounts(op, "your instance Security Dashboard", resp.Data.Dashboard, resp.Errors)
+	return severityCounts(op, "your instance Security Dashboard", "", input.CappedInput, resp.Data.Dashboard, resp.Errors)
 }

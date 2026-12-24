@@ -5,6 +5,7 @@ package vulnerabilities
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -60,8 +61,8 @@ var (
 )
 
 // optionalFlags declares the flag of every optional field, and optionalSelection
-// selects each behind its own. A line of its own for each is what
-// [toolutil.TrimGraphQLDocument] takes out.
+// selects each behind its own, which is what [toolutil.TrimGraphQLDocument]
+// takes a field out by.
 const (
 	optionalFlags = `
   $withDueDate: Boolean = false
@@ -227,9 +228,11 @@ type gqlOptionalFields struct {
 	AIWorkflows               *gqlNodes[gqlAIWorkflow]                          `json:"aiWorkflows"`
 }
 
-// gqlNodes is a connection read for its first page alone.
+// gqlNodes is a connection read for its first page alone. The nodes are
+// pointers because the schema lets each be null, which is how GitLab answers
+// one the credential may not read.
 type gqlNodes[N any] struct {
-	Nodes []N `json:"nodes"`
+	Nodes []*N `json:"nodes"`
 }
 
 type gqlArchivalInformation struct {
@@ -526,17 +529,14 @@ func (f gqlOptionalFields) item() OptionalItem {
 	}
 }
 
-// convertNodes converts the nodes of a connection, and answers nil for none so
-// the field is left out rather than written as an empty list.
+// convertNodes converts the nodes of a connection, leaving out a null one, and
+// answers nil for none so the field is left out rather than written as an
+// empty list.
 func convertNodes[N, I any](connection *gqlNodes[N], convert func(N) I) []I {
-	if connection == nil || len(connection.Nodes) == 0 {
+	if connection == nil {
 		return nil
 	}
-	out := make([]I, 0, len(connection.Nodes))
-	for _, node := range connection.Nodes {
-		out = append(out, convert(node))
-	}
-	return out
+	return toolutil.NestedNodes(connection.Nodes, convert)
 }
 
 // item converts a pipeline, and answers nil for none.
@@ -588,6 +588,22 @@ func dependencyToItem(d gqlDependency) DependencyItem {
 		item.Path, item.BlobPath = d.Location.Path, d.Location.BlobPath
 	}
 	return item
+}
+
+// writeIncluded writes what a list was asked to include, which its table has
+// no columns for: a section for each vulnerability GitLab answered any of it
+// for, naming the vulnerability by the title and the ID its row carries.
+func writeIncluded(b *strings.Builder, vulnerabilities []Item) {
+	page := toolutil.NewCard(b, "")
+	for _, v := range vulnerabilities {
+		if reflect.ValueOf(v.OptionalItem).IsZero() {
+			continue
+		}
+		section := page.Section(vulnerabilityHeading(v.Title))
+		section.Code("ID", v.ID)
+		writeOptionalRows(section, v.OptionalItem)
+		writeOptionalCollections(section, DetailItem{Item: v})
+	}
 }
 
 // writeOptionalRows writes the fields the caller asked for that are one value
@@ -653,17 +669,11 @@ func writeHistory(c *toolutil.Card, v OptionalItem) {
 	if len(v.StateTransitions) > 0 {
 		table := c.Table("State Transitions", "From", "To", labelBy, labelWhen, "Reason", "Comment")
 		for _, t := range v.StateTransitions {
-			table.Row(toolutil.EscapeMdTableCell(t.FromState), toolutil.EscapeMdTableCell(t.ToState), userCell(t.Author),
+			table.Row(toolutil.EscapeMdTableCell(t.FromState), toolutil.EscapeMdTableCell(t.ToState), t.Author.Cell(),
 				toolutil.FormatTime(t.CreatedAt), toolutil.EscapeMdTableCell(t.DismissalReason), toolutil.EscapeMdTableCell(t.Comment))
 		}
 	}
-	if len(v.SeverityOverrides) > 0 {
-		table := c.Table("Severity Overrides", "From", "To", labelBy, labelWhen)
-		for _, s := range v.SeverityOverrides {
-			table.Row(toolutil.EscapeMdTableCell(s.OriginalSeverity), toolutil.EscapeMdTableCell(s.NewSeverity), userCell(s.Author),
-				toolutil.FormatTime(s.CreatedAt))
-		}
-	}
+	toolutil.WriteVulnerabilitySeverityOverrides(c, v.SeverityOverrides)
 	if len(v.Flags) > 0 {
 		table := c.Table("Flags", labelStatus, "Confidence", "Origin", "Description", labelWhen)
 		for _, f := range v.Flags {
@@ -690,7 +700,7 @@ func writeRelated(c *toolutil.Card, v DetailItem) {
 		table := c.Table("Merge Requests", "Merge Request", labelState)
 		for i := range v.MergeRequests {
 			mr := &v.MergeRequests[i]
-			table.Row(toolutil.MdTitleLink(referenceLabel("!", mr), mr.WebURL), toolutil.EscapeMdTableCell(mr.State))
+			table.Row(toolutil.MdTitleLink(mr.Label("!"), mr.WebURL), toolutil.EscapeMdTableCell(mr.State))
 		}
 	}
 	if len(v.ExternalIssueLinks) > 0 {
@@ -711,13 +721,4 @@ func writeRelated(c *toolutil.Card, v DetailItem) {
 				toolutil.EscapeMdTableCell(d.Path))
 		}
 	}
-}
-
-// userCell names a person in a table cell, linked to their profile, and is
-// empty when GitLab recorded nobody.
-func userCell(user *toolutil.UserCoreRefOutput) string {
-	if user == nil {
-		return ""
-	}
-	return toolutil.MdTitleLink("@"+user.Username, user.WebURL)
 }

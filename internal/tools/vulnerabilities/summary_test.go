@@ -7,8 +7,10 @@ package vulnerabilities
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -426,6 +428,65 @@ func TestPipelineSecuritySummary_NullScannedResources_AreLeftOut(t *testing.T) {
 	}
 	if !reflect.DeepEqual(out.Dast, want) {
 		t.Errorf("DAST = %+v, want %+v", out.Dast, want)
+	}
+}
+
+// TestPipelineSecuritySummary_NullScans_AreLeftOut verifies the same of a
+// scan, which GitLab authorizes on its own: a null one is no scan with an
+// empty name and status.
+func TestPipelineSecuritySummary_NullScans_AreLeftOut(t *testing.T) {
+	out, err := PipelineSecuritySummary(t.Context(), answering(t, http.StatusOK, `{"data": {"project": {"pipeline": {"securityReportSummary": {
+		"sast": {"vulnerabilitiesCount": 2, "scans": {"nodes": [null, {"name": "semgrep-sast", "status": "SUCCEEDED", "errors": [], "warnings": []}]}}
+	}}}}}`), PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
+	if err != nil {
+		t.Fatalf("PipelineSecuritySummary() error = %v", err)
+	}
+	if out.Sast == nil || len(out.Sast.Scans) != 1 || out.Sast.Scans[0].Name != "semgrep-sast" {
+		t.Errorf("SAST = %+v, want the one scan GitLab answered", out.Sast)
+	}
+}
+
+// TestSeverityCounts_Capped_SayWhichCountsStopped counts with and without
+// capped at every scope. GitLab stops each severity at 1001 and says nothing
+// of it, so the count that stopped, and the total it is part of, have to be
+// told from exact ones. A count above the cap was counted whole: GitLab
+// ignores capped beside a filter that needs advanced search.
+func TestSeverityCounts_Capped_SayWhichCountsStopped(t *testing.T) {
+	const stopped = `{"critical": 1001, "high": 1000, "medium": 1002, "low": 1001, "info": 0, "unknown": 3}`
+	cases := []struct {
+		name, counts string
+		params       map[string]any
+		want         []string
+		rows         string
+	}{
+		{"stopped", stopped, map[string]any{"capped": true}, []string{"critical", "low"}, "- **🔴 CRITICAL**: 1001 or more\n- **🟠 HIGH**: 1000\n- **🟡 MEDIUM**: 1002\n- **🔵 LOW**: 1001 or more\n- **ℹ️ INFO**: 0\n- **❓ UNKNOWN**: 3\n- **Total**: 4007 or more\n"},
+		{"below the cap", countsAnswer, map[string]any{"capped": true}, nil, "- **Total**: 21\n"},
+		{"capped false", stopped, map[string]any{"capped": false}, nil, "- **🔴 CRITICAL**: 1001\n"},
+		{"not capped", stopped, nil, nil, "- **Total**: 4007\n"},
+	}
+	for _, scope := range filterScopes() {
+		if scope.list {
+			continue
+		}
+		for _, tc := range cases {
+			t.Run(scope.action+", "+tc.name, func(t *testing.T) {
+				counting := scope
+				counting.answer = strings.Replace(scope.answer, countsAnswer, tc.counts, 1)
+				params := maps.Clone(scope.base)
+				maps.Copy(params, tc.params)
+				answered, _, err := runScope(t, counting, params)
+				if err != nil {
+					t.Fatalf("error = %v", err)
+				}
+				out := answered.(SeverityCountOutput)
+				if !slices.Equal(out.CappedSeverities, tc.want) {
+					t.Errorf("capped_severities = %v, want %v", out.CappedSeverities, tc.want)
+				}
+				if card := FormatSeverityCountMarkdown(out); !strings.Contains(card, tc.rows) {
+					t.Errorf("the card lacks %q:\n%s", tc.rows, card)
+				}
+			})
+		}
 	}
 }
 

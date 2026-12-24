@@ -9,11 +9,13 @@ package vulnerabilities
 import (
 	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // answering returns a client whose GitLab answers every request with status
@@ -118,16 +120,16 @@ func TestScopes_NothingFound_IsAnErrorAndNeverAnEmptyAnswer(t *testing.T) {
 		call   func(*gitlabclient.Client) error
 		want   string
 	}{
-		{"group list, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, groupList, "Developer role"},
+		{"group list, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, groupList, "403 Forbidden"},
 		{"group list, no group", http.StatusOK, `{"data": {"group": null}}`, groupList, `group "g" not found, or this token cannot read it`},
 		{"group list, no group and a reason", http.StatusOK, `{"data": {"group": null}, ` + boom + `}`, groupList, "boom"},
 		{"group list, null list", http.StatusOK, `{"data": {"group": {"vulnerabilities": null}}}`, groupList, "unknown rather than none"},
-		{"group count, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, groupCount, "Developer role"},
+		{"group count, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, groupCount, "403 Forbidden"},
 		{"group count, no group", http.StatusOK, `{"data": {"group": null}}`, groupCount, `group "g" not found, or this token cannot read it`},
 		{"group count, null count", http.StatusOK, `{"data": {"group": {"vulnerabilitySeveritiesCount": null}}}`, groupCount, "unknown rather than zero"},
-		{"instance list, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, instanceList, "vulnerability.group_list"},
+		{"instance list, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, instanceList, "403 Forbidden"},
 		{"instance list, null list", http.StatusOK, `{"data": {"vulnerabilities": null}}`, instanceList, "unknown rather than none"},
-		{"instance count, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, instanceCount, "vulnerability.group_list"},
+		{"instance count, transport", http.StatusForbidden, `{"message": "403 Forbidden"}`, instanceCount, "403 Forbidden"},
 		{"instance count, no dashboard", http.StatusOK, `{"data": {"instanceSecurityDashboard": null}}`, instanceCount, "your instance Security Dashboard not found"},
 		{"instance count, no dashboard and a reason", http.StatusOK, `{"data": {"instanceSecurityDashboard": null}, ` + boom + `}`, instanceCount, "boom"},
 		{"project count, null count", http.StatusOK, `{"data": {"project": {"vulnerabilitySeveritiesCount": null}}}`, projectCount, "unknown rather than zero"},
@@ -138,6 +140,109 @@ func TestScopes_NothingFound_IsAnErrorAndNeverAnEmptyAnswer(t *testing.T) {
 			err := tt.call(answering(t, tt.status, tt.body))
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("error = %v, want one holding %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestScopes_FailedRequest_IsNotBlamedOnTheCallersAccess fails each list and
+// count the ways a request fails, none of which says anything of the caller's
+// role or of the license: GitLab's GraphQL endpoint answers a caller without
+// them with HTTP 200. Naming them sent the caller of a GitLab that was down
+// after access it had.
+func TestScopes_FailedRequest_IsNotBlamedOnTheCallersAccess(t *testing.T) {
+	failures := []struct {
+		name, body string
+		status     int
+	}{
+		{"an outage", `{"message": "500 Internal Server Error"}`, http.StatusInternalServerError},
+		{"a refused token", `{"errors": [{"message": "Invalid token"}]}`, http.StatusUnauthorized},
+		{"an account GitLab does not serve", `{"errors": [{"message": "API not accessible for user"}]}`, http.StatusForbidden},
+	}
+	for _, scope := range filterScopes() {
+		for _, failure := range failures {
+			t.Run(scope.action+", "+failure.name, func(t *testing.T) {
+				specs := ActionSpecs(answering(t, failure.status, failure.body))
+				called := slices.IndexFunc(specs, func(spec toolutil.ActionSpec) bool { return spec.Name == scope.action })
+				if called < 0 {
+					t.Fatalf("the package has no action %q", scope.action)
+				}
+				_, err := specs[called].Route.Handler(t.Context(), scope.base)
+				if err == nil {
+					t.Fatal("error = nil, want the failure reported")
+				}
+				for _, blamed := range []string{"Developer role", "Ultimate", "security features"} {
+					if strings.Contains(err.Error(), blamed) {
+						t.Errorf("error = %v, which blames %q for it", err, blamed)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestSeverityCounts_NullCount_NamesTheRoleWhereOneIsNeeded holds the advice
+// about a role and a license to the answer that means one is missing. Any
+// user may count their own dashboard, so a null count of it is unexplained,
+// and only a project has a security feature somebody can turn off, which an
+// owner on Ultimate must not read as a role or a license they lack.
+func TestSeverityCounts_NullCount_NamesTheRoleWhereOneIsNeeded(t *testing.T) {
+	for _, scope := range filterScopes() {
+		if scope.list {
+			continue
+		}
+		t.Run(scope.action, func(t *testing.T) {
+			scope.answer = strings.Replace(scope.answer, countsAnswer, "null", 1)
+			_, _, err := runScope(t, scope, scope.base)
+			if err == nil {
+				t.Fatal("error = nil, want the count reported as unknown")
+			}
+			if named := strings.Contains(err.Error(), "Developer or Security Manager role"); named == scope.instance {
+				t.Errorf("error = %v, naming the role is %v", err, named)
+			}
+			project := !scope.group && !scope.instance
+			if named := strings.Contains(err.Error(), "Security and compliance feature is turned off"); named != project {
+				t.Errorf("error = %v, naming the feature is %v", err, named)
+			}
+		})
+	}
+}
+
+// TestFormatListMarkdown_ProjectColumn_IsWhereProjectsMix lists two projects'
+// vulnerabilities of one title at each scope. Only a project's own list can
+// leave the project out: at the other two, rows from different projects
+// would read alike.
+func TestFormatListMarkdown_ProjectColumn_IsWhereProjectsMix(t *testing.T) {
+	const (
+		nodes = `"nodes": [
+			{"id": "gid://gitlab/Vulnerability/1", "title": "XSS", "project": {"id": "gid://gitlab/Project/1", "name": "App", "fullPath": "g/app"}},
+			{"id": "gid://gitlab/Vulnerability/2", "title": "XSS", "project": {"id": "gid://gitlab/Project/2", "name": "Web", "fullPath": "g/a|b"}},
+			{"id": "gid://gitlab/Vulnerability/3", "title": "XSS", "severity": "LOW", "project": null}]`
+		header = "| ID | Project | Severity | Title | State |"
+	)
+	for _, scope := range filterScopes() {
+		if !scope.list {
+			continue
+		}
+		t.Run(scope.action, func(t *testing.T) {
+			scope.answer = strings.Replace(scope.answer, `"nodes": []`, nodes, 1)
+			out, _, err := runScope(t, scope, scope.base)
+			if err != nil {
+				t.Fatalf("error = %v", err)
+			}
+			card := FormatListMarkdown(out.(ListOutput))
+			mixed := scope.group || scope.instance
+			for _, want := range []string{
+				header,
+				"| `gid://gitlab/Vulnerability/1` | g/app |",
+				"| `gid://gitlab/Vulnerability/2` | g/a&#124;b |",
+				"| `gid://gitlab/Vulnerability/3` |  |",
+			} {
+				t.Run(want, func(t *testing.T) {
+					if got := strings.Contains(card, want); got != mixed {
+						t.Errorf("the list holding %q is %v, want %v:\n%s", want, got, mixed, card)
+					}
+				})
 			}
 		})
 	}
