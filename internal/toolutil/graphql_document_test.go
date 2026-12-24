@@ -306,6 +306,36 @@ func TestTrimGraphQLDocument_AnyLayout_LeavesAValidDocument(t *testing.T) {
 			document: "query($f: Boolean = false) { a\n b @include(if: $f)",
 			want:     "query { a\n",
 		},
+		{
+			name:     "a byte order mark is a blank",
+			document: "\uFEFFquery($n:Int) { projects(first:\uFEFF$n) { nodes { id } } }",
+			want:     "\uFEFFquery { projects { nodes { id } } }",
+		},
+		{
+			name:     "byte order marks around what goes",
+			document: "query($n: Int, $f: Boolean = false) {\n  a(\uFEFFn: $n\uFEFF, m: 1)\n\uFEFF  b @include(if: $f)\uFEFF # the last\n  c\n}",
+			want:     "query {\n  a(\uFEFFm: 1)\n  c\n}",
+		},
+		{
+			name:     "a carriage return ends a comment",
+			document: "query($p:ID!) { #note\r project(fullPath:$p){id} }",
+			want:     "query($p:ID!) { #note\r project(fullPath:$p){id} }",
+		},
+		{
+			name:     "a carriage return ends the comment after what goes",
+			document: "query($f: Boolean = false) {\n  a @include(if: $f) #x\r  b\n}",
+			want:     "query {\n  b\n}",
+		},
+		{
+			name:     "lines that end at a carriage return",
+			document: "query($n: Int, $f: Boolean = false) {\r  a @include(if: $f)\r  b(\r    n: $n # the page\r    m: 1\r  )\r}",
+			want:     "query {\r  b(\r    m: 1\r  )\r}",
+		},
+		{
+			name:     "lines that end at a carriage return and a line feed",
+			document: "query($n: Int, $f: Boolean = false) {\r\n  a @include(if: $f)\r\n  b(\r\n    n: $n # the page\r\n    m: 1\r\n  )\r\n}",
+			want:     "query {\r\n  b(\r\n    m: 1\r\n  )\r\n}",
+		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			got := TrimGraphQLDocument(testCase.document, testCase.variables, testCase.include...)
@@ -325,13 +355,17 @@ func TestGraphQLTokens_EachKindOfToken_IsReadWhole(t *testing.T) {
 		document string
 		want     []string
 	}{
-		{name: "nothing", document: " \t\r\n,", want: nil},
+		{name: "nothing", document: " \t\r\n,\uFEFF", want: nil},
 		{name: "names and punctuators", document: "a_1:$B!&|=@é", want: []string{"a_1", ":", "$", "B", "!", "&", "|", "=", "@", "\xc3", "\xa9"}},
 		{name: "numbers", document: "0.5 9.5 -12 1.5e+3 -2E-4x/3", want: []string{"0.5", "9.5", "-12", "1.5e+3", "-2E-4x", "/", "3"}},
 		{name: "a name before dots", document: "id...F -...", want: []string{"id", "...", "F", "-..."}},
 		{name: "dots", document: "...on . ..", want: []string{"...", "on", ".", ".", "."}},
 		{name: "a comment before a line", document: "a#b \"\nc", want: []string{"a", "c"}},
+		{name: "a comment before a carriage return", document: "a#b \"\uFEFF\rc#\r\nd", want: []string{"a", "c", "d"}},
 		{name: "a comment at the end", document: "a # b", want: []string{"a"}},
+		{name: "a byte order mark between tokens", document: "a\uFEFFb:\uFEFF1\uFEFF\"\"", want: []string{"a", "b", ":", "1", `""`}},
+		{name: "half a byte order mark", document: "a\xef\xbb", want: []string{"a", "\xef", "\xbb"}},
+		{name: "marks and carriage returns in strings", document: "\"\uFEFF#\" \"\"\"\uFEFF#\r,\"\"\"\rb", want: []string{"\"\uFEFF#\"", "\"\"\"\uFEFF#\r,\"\"\"", "b"}},
 		{name: "strings", document: `"" "a\"b" "\\"c`, want: []string{`""`, `"a\"b"`, `"\\"`, "c"}},
 		{name: "a string nothing closes", document: `a "b c`, want: []string{"a", `"b c`}},
 		{name: "a string cut at an escape", document: `a "b\`, want: []string{"a", `"b\`}},

@@ -8,11 +8,17 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
-// graphQLLineRest matches what may follow the last token of a line: the blanks
-// and commas GraphQL reads as nothing, and a comment.
-var graphQLLineRest = regexp.MustCompile(`^[ \t\r,]*(?:#[^\n]*)?`)
+// graphQLBlanks are what GraphQL reads as nothing inside a line: blanks, commas
+// and the byte order mark, which it takes anywhere between two tokens.
+const graphQLBlanks = " \t,\uFEFF"
+
+// graphQLLineRest matches what may follow the last token of a line: blanks, a
+// comment and a carriage return, which ends the line whether or not a line
+// feed follows it.
+var graphQLLineRest = regexp.MustCompile("^[" + graphQLBlanks + "]*(?:#[^\r\n]*)?\r?")
 
 // TrimGraphQLDocument returns the part of document one call sends: the
 // variables it gives a value to, the arguments that spend them, and the
@@ -66,19 +72,18 @@ type graphQLSpan struct {
 }
 
 // graphQLTokens returns the tokens of a document: everything but its blanks,
-// its commas and its comments. A string is one token whatever it holds, so
+// its line ends and its comments. A string is one token whatever it holds, so
 // nothing written inside one is read as GraphQL.
 func graphQLTokens(document string) []graphQLSpan {
 	var tokens []graphQLSpan
 	for i := 0; i < len(document); {
 		start := i
-		switch document[i] {
-		case ' ', '\t', '\r', '\n', ',':
-			i++
+		switch r, size := utf8.DecodeRuneInString(document[i:]); r {
+		case ' ', '\t', '\r', '\n', ',', '\uFEFF':
+			i += size
 			continue
 		case '#':
-			comment, _, _ := strings.Cut(document[i:], "\n")
-			i += len(comment)
+			i += len(graphQLLineRest.FindString(document[i:]))
 			continue
 		case '"':
 			i = graphQLStringEnd(document, i)
@@ -401,18 +406,21 @@ func (t *graphQLTrimmer) text() string {
 
 // edges returns the bytes a cut takes out and what goes in their place. A cut
 // that leaves nothing on its lines takes the lines, and any other takes the
-// blanks and commas on one side of it, so the rest reads as if the document
-// had been written without what was cut.
+// blanks on one side of it, so the rest reads as if the document had been
+// written without what was cut.
 func (t *graphQLTrimmer) edges(cut graphQLCut) (from, to int, put string) {
 	start, end := t.tokens[cut.from].start, t.tokens[min(cut.to, len(t.tokens))-1].end
 	if cut.put != "" {
 		return start, end, cut.put
 	}
-	before := strings.TrimRight(t.document[:start], " \t,")
+	before := strings.TrimRight(t.document[:start], graphQLBlanks)
 	rest := end + len(graphQLLineRest.FindString(t.document[end:]))
-	if before == "" || strings.HasSuffix(before, "\n") {
+	if before == "" || strings.HasSuffix(before, "\n") || strings.HasSuffix(before, "\r") {
 		if rest == len(t.document) || t.document[rest] == '\n' {
 			return len(before), min(rest+1, len(t.document)), ""
+		}
+		if t.document[rest-1] == '\r' {
+			return len(before), rest, ""
 		}
 		return start, rest, ""
 	}
