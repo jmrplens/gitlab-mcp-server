@@ -11,6 +11,7 @@ package toolutil
 
 import (
 	"bytes"
+	"encoding/json"
 	"strconv"
 	"strings"
 )
@@ -60,6 +61,22 @@ type WorkItemFeatures struct {
 type WorkItemFeaturePage[T any] struct {
 	Items    []T                     `json:"items" gql:"nodes"`
 	PageInfo WorkItemFeaturePageInfo `json:"page_info"`
+}
+
+// UnmarshalJSON reads the page, leaving out each entry GitLab answered null,
+// which it does for one the credential may not read: decoded in place, it
+// would be published as an entry of empty values.
+func (p *WorkItemFeaturePage[T]) UnmarshalJSON(data []byte) error {
+	var page struct {
+		Items    []*T                    `json:"items"`
+		PageInfo WorkItemFeaturePageInfo `json:"page_info"`
+	}
+	if err := json.Unmarshal(data, &page); err != nil {
+		return err
+	}
+	p.Items, _ = NodesAnswered(page.Items, func(item T) T { return item })
+	p.PageInfo = page.PageInfo
+	return nil
 }
 
 // WorkItemFeaturePageInfo says whether the page is the whole collection.

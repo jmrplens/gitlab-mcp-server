@@ -166,3 +166,80 @@ func TestList_IncludedFields_ArePublishedUnderTheNamesAskedFor(t *testing.T) {
 		t.Errorf("findings = %+v, want one with %+v", out.Findings, want)
 	}
 }
+
+// TestFormatListMarkdown_IncludedFields_AreUnderTheTable verifies that what
+// the list was asked to include reaches a reader of the text, in a section of
+// its own for each finding GitLab answered any for and in none for the rest,
+// and that the links in it are asked to be kept.
+func TestFormatListMarkdown_IncludedFields_AreUnderTheTable(t *testing.T) {
+	yes, no := true, false
+	out := ListOutput{Findings: []FindingItem{
+		{UUID: "u-1", Title: "Plain", Severity: "LOW", State: "DETECTED"},
+		{
+			UUID: "u-2", Title: "Leaked | token", Severity: "HIGH", State: "DETECTED",
+			Unverified: &yes, ValidityDisplayState: "ACTIVE",
+			AIResolution:      &toolutil.AIResolutionOutput{Available: &yes, Enabled: &no},
+			SeverityOverrides: []toolutil.VulnerabilitySeverityOverrideOutput{{OriginalSeverity: "LOW", NewSeverity: "HIGH", CreatedAt: "2026-02-02T00:00:00Z"}},
+			IssueLinks: []toolutil.VulnerabilityIssueLinkOutput{
+				{LinkType: "RELATED", Issue: &toolutil.VulnerabilityReferenceOutput{IID: 7, Title: "Fix it", State: "opened", WebURL: "https://gitlab.example.com/g/p/-/issues/7"}},
+				{LinkType: "CREATED"},
+			},
+			MergeRequest: &toolutil.VulnerabilityReferenceOutput{IID: 8, Title: "Fix", State: "merged", WebURL: "https://gitlab.example.com/g/p/-/merge_requests/8"},
+		},
+	}}
+	want := "| 🟠 HIGH | Leaked &#124; token |  |  |  | DETECTED |\n\n" +
+		"### Finding: Leaked | token\n\n" +
+		"- **UUID**: `u-2`\n" +
+		"- **Unverified**: ✅\n" +
+		"- **Validity**: ACTIVE\n" +
+		"- **AI Resolution Available**: ✅\n" +
+		"- **AI Resolution Enabled**: ❌\n" +
+		"- **Merge Request**: [!8 Fix](https://gitlab.example.com/g/p/-/merge_requests/8)\n\n" +
+		"#### Severity Overrides\n\n" +
+		"| From | To | By | When |\n| --- | --- | --- | --- |\n" +
+		"| LOW | HIGH |  | 2 Feb 2026 00:00 UTC |\n\n" +
+		"#### Linked Issues\n\n" +
+		"| Issue | State | Link Type |\n| --- | --- | --- |\n" +
+		"| [#7 Fix it](https://gitlab.example.com/g/p/-/issues/7) | opened | RELATED |\n" +
+		"|  |  | CREATED |\n\n" +
+		"Showing 2 items | no more pages\n" +
+		"\n---\n💡 **Next steps:**\n- " + toolutil.HintPreserveLinks + "\n"
+	got := FormatListMarkdown(out)
+	if !strings.Contains(got, want) {
+		t.Errorf("FormatListMarkdown() =\n%s\nwant it to hold:\n%s", got, want)
+	}
+	if strings.Contains(got, "Finding: Plain") {
+		t.Errorf("a finding with nothing included has a section:\n%s", got)
+	}
+}
+
+// TestFormatListMarkdown_LinksOfAnIncludedIssue_AreAskedToBeKept verifies the
+// instruction follows a link wherever it stands, and that a reference GitLab
+// sent with no address is no link to keep.
+func TestFormatListMarkdown_LinksOfAnIncludedIssue_AreAskedToBeKept(t *testing.T) {
+	const address = "https://gitlab.example.com/g/p/-/issues/7"
+	tests := []struct {
+		name     string
+		included OptionalItem
+		want     bool
+	}{
+		{"an issue", OptionalItem{IssueLinks: []toolutil.VulnerabilityIssueLinkOutput{{Issue: &toolutil.VulnerabilityReferenceOutput{IID: 7, WebURL: address}}}}, true},
+		{"an issue with no address", OptionalItem{IssueLinks: []toolutil.VulnerabilityIssueLinkOutput{{Issue: &toolutil.VulnerabilityReferenceOutput{IID: 7}}}}, false},
+		{"an issue GitLab hid", OptionalItem{IssueLinks: []toolutil.VulnerabilityIssueLinkOutput{{LinkType: "CREATED"}}}, false},
+		{"a merge request with no address", OptionalItem{MergeRequest: &toolutil.VulnerabilityReferenceOutput{IID: 8}}, false},
+		{"who overrode the severity", OptionalItem{SeverityOverrides: []toolutil.VulnerabilitySeverityOverrideOutput{{Author: &toolutil.UserCoreRefOutput{Username: "ana", WebURL: "https://gitlab.example.com/ana"}}}}, true},
+		{"somebody with no address", OptionalItem{SeverityOverrides: []toolutil.VulnerabilitySeverityOverrideOutput{{Author: &toolutil.UserCoreRefOutput{Username: "ana"}}}}, false},
+		{"an override by nobody", OptionalItem{SeverityOverrides: []toolutil.VulnerabilitySeverityOverrideOutput{{NewSeverity: "LOW"}}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FormatListMarkdown(ListOutput{Findings: []FindingItem{
+				{UUID: "u", Title: "t", OptionalItem: tt.included},
+				{UUID: "v", Title: "one with no link", ValidityDisplayState: "ACTIVE"},
+			}})
+			if strings.Contains(got, toolutil.HintPreserveLinks) != tt.want {
+				t.Errorf("asking for the links to be kept, want %v:\n%s", tt.want, got)
+			}
+		})
+	}
+}

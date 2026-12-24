@@ -707,6 +707,18 @@ func NodesAnswered[N, I any](nodes []*N, convert func(N) I) (items []I, nulled i
 	return items, nulled
 }
 
+// NestedNodes converts the nodes of a connection nested in an object, leaving
+// out each one GitLab answered null, as [NodesAnswered] does for a page. It
+// answers nil when nothing is left, so the field is left out of the object
+// rather than published as an empty list.
+func NestedNodes[N, I any](nodes []*N, convert func(N) I) []I {
+	items, _ := NodesAnswered(nodes, convert)
+	if len(items) == 0 {
+		return nil
+	}
+	return items
+}
+
 // PartialPageHint is the next step a list card adds when GitLab answered its
 // page in part, naming the account [GraphQLPartialPage] gave, and empty for a
 // page answered whole. The account carries GitLab's own messages, so it is

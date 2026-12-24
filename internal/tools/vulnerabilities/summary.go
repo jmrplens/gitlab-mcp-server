@@ -103,9 +103,11 @@ type gqlScannerSummary struct {
 	ScannedResources        *gqlScannedResourcesConnection `json:"scannedResources"`
 }
 
-// gqlScanConnection holds the scans that ran for one scan type.
+// gqlScanConnection holds the scans that ran for one scan type. A node is null
+// where the credential may not read the scan, as one of
+// [gqlScannedResourcesConnection] is.
 type gqlScanConnection struct {
-	Nodes []gqlScan `json:"nodes"`
+	Nodes []*gqlScan `json:"nodes"`
 }
 
 // gqlScan is one security scan a pipeline ran: normally one per job that
@@ -178,16 +180,21 @@ type CappedInput struct {
 	Capped *bool `json:"capped,omitempty" jsonschema:"Stop counting each severity at 1001, which answers a large project or group faster: 1001 then means more than 1000. GitLab ignores it beside a filter that needs advanced search"`
 }
 
+// severityCountCap is where GitLab stops counting a severity for a call that
+// caps it (Vulnerabilities::Read::SEVERITY_COUNT_LIMIT).
+const severityCountCap = 1001
+
 // SeverityCountOutput contains vulnerability counts grouped by severity level.
 type SeverityCountOutput struct {
 	toolutil.HintableOutput
-	Critical int `json:"critical"`
-	High     int `json:"high"`
-	Medium   int `json:"medium"`
-	Low      int `json:"low"`
-	Info     int `json:"info"`
-	Unknown  int `json:"unknown"`
-	Total    int `json:"total"`
+	Critical         int      `json:"critical"`
+	High             int      `json:"high"`
+	Medium           int      `json:"medium"`
+	Low              int      `json:"low"`
+	Info             int      `json:"info"`
+	Unknown          int      `json:"unknown"`
+	Total            int      `json:"total"`
+	CappedSeverities []string `json:"capped_severities,omitempty" jsonschema:"Severities whose count stopped at 1001 because the call was capped: there are that many or more of each, and total is a lower bound too"`
 }
 
 // SeverityCount retrieves vulnerability severity counts for a project via GraphQL.
@@ -214,14 +221,32 @@ func SeverityCount(ctx context.Context, client *gitlabclient.Client, input Sever
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return SeverityCountOutput{}, toolutil.WrapErrWithHint("vulnerability_severity_count", err, "verify the project fullPath is correct and your token has access to security features")
+		return SeverityCountOutput{}, toolutil.WrapErrWithMessage("vulnerability_severity_count", err)
 	}
-	return severityCounts("vulnerability_severity_count", fmt.Sprintf("project %q", input.ProjectPath), resp.Data.Project, resp.Errors)
+	return severityCounts("vulnerability_severity_count", fmt.Sprintf("project %q", input.ProjectPath), projectCountRefused, input.CappedInput, resp.Data.Project, resp.Errors)
 }
 
+// countRefused says what a null count of a project or a group means. GitLab
+// authorizes the count by read_security_resource, which it grants to the
+// Developer and Security Manager roles where the security dashboard is
+// licensed, and answers null with no error to anybody else. Any user may
+// count their own instance Security Dashboard, so it is not said of that one.
+const countRefused = ". That is what GitLab answers a caller without the Developer or Security Manager role on it, or without an Ultimate license"
+
+// projectCountRefused adds the cause only a project has: with its Security and
+// compliance feature turned off, GitLab withholds read_security_resource from
+// every role, its owner's included.
+const projectCountRefused = countRefused + ", and anybody when the project's Security and compliance feature is turned off"
+
 // severityCounts reads the count GitLab answered for subject, whose owner is
-// nil when GitLab did not find it, and the errors beside it.
-func severityCounts(op, subject string, owner *gqlSeverityCountOwner, responseErrors []toolutil.GraphQLError) (SeverityCountOutput, error) {
+// nil when GitLab did not find it, and the errors beside it. capped is what
+// the call asked for, without which a count at the cap is exact.
+//
+// nullMeans is what to add for a count GitLab answered null, which is where a
+// missing role or license shows. A request that failed says nothing of either,
+// and naming them there sent the caller of a GitLab that was down after access
+// it had.
+func severityCounts(op, subject, nullMeans string, capped CappedInput, owner *gqlSeverityCountOwner, responseErrors []toolutil.GraphQLError) (SeverityCountOutput, error) {
 	if owner == nil || owner.VulnerabilitySeveritiesCount == nil {
 		if err := filterRefusal(op, responseErrors); err != nil {
 			return SeverityCountOutput{}, err
@@ -229,7 +254,7 @@ func severityCounts(op, subject string, owner *gqlSeverityCountOwner, responseEr
 		if owner == nil {
 			return SeverityCountOutput{}, fmt.Errorf("%s: %s not found", op, subject)
 		}
-		return SeverityCountOutput{}, fmt.Errorf("%s: GitLab answered the counts of %s as null with no error, so they are unknown rather than zero", op, subject)
+		return SeverityCountOutput{}, fmt.Errorf("%s: GitLab answered the counts of %s as null with no error, so they are unknown rather than zero%s", op, subject, nullMeans)
 	}
 	c := owner.VulnerabilitySeveritiesCount
 	return SeverityCountOutput{
@@ -240,7 +265,37 @@ func severityCounts(op, subject string, owner *gqlSeverityCountOwner, responseEr
 		Info:     c.Info,
 		Unknown:  c.Unknown,
 		Total:    c.Critical + c.High + c.Medium + c.Low + c.Info + c.Unknown,
+
+		CappedSeverities: capped.stopped(*c),
 	}, nil
+}
+
+// stopped names the severities GitLab stopped counting, which is what a count
+// at the cap means in a capped call and nothing in the answer says. A count
+// above it was not capped: GitLab ignores the argument when it counts through
+// advanced search. One that is exactly the cap may be exact there, and is
+// still that many or more.
+func (i CappedInput) stopped(c gqlSeverityCount) []string {
+	if i.Capped == nil || !*i.Capped {
+		return nil
+	}
+	var stopped []string
+	for _, severity := range []struct {
+		name  string
+		count int
+	}{
+		{"critical", c.Critical},
+		{"high", c.High},
+		{"medium", c.Medium},
+		{"low", c.Low},
+		{"info", c.Info},
+		{"unknown", c.Unknown},
+	} {
+		if severity.count == severityCountCap {
+			stopped = append(stopped, severity.name)
+		}
+	}
+	return stopped
 }
 
 // Pipeline security summary types.
@@ -384,7 +439,9 @@ func gqlToScannerSummary(s *gqlScannerSummary) *ScannerSummaryItem {
 	}
 	if s.Scans != nil {
 		for _, scan := range s.Scans.Nodes {
-			item.Scans = append(item.Scans, ScanItem(scan))
+			if scan != nil {
+				item.Scans = append(item.Scans, ScanItem(*scan))
+			}
 		}
 	}
 	if s.ScannedResources != nil {

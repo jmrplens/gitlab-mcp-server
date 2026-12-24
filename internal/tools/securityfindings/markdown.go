@@ -5,6 +5,8 @@ package securityfindings
 
 import (
 	"fmt"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -38,15 +40,57 @@ func FormatListMarkdown(out ListOutput) string {
 			toolutil.EscapeMdTableCell(f.State),
 		))
 	}
+	linked := writeIncluded(&b, out.Findings)
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.Findings))
-	// The table carries no link, so the footer carries no instruction to keep
-	// the links of a table that has none.
-	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
+	// The table carries no link, so the footer asks for links to be kept only
+	// when what the call asked to include brought one.
+	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, linked,
+		toolutil.HintPreserveLinks,
 		toolutil.PartialPageHint(out.partial),
 		toolutil.HintAction(actionVulnList, "read the project's vulnerabilities, which is what a confirmed finding becomes"),
 		toolutil.HintAction(actionVulnPipelineSummary, "see how many findings each scanner reported in this pipeline"),
 	)
 	return b.String()
+}
+
+// writeIncluded writes what the call asked to include, which the table has no
+// columns for: a section for each finding GitLab answered any of it for,
+// naming the finding by its title and by the UUID its record carries. It
+// reports whether any of it is a link.
+func writeIncluded(b *strings.Builder, findings []FindingItem) (linked bool) {
+	page := toolutil.NewCard(b, "")
+	for _, f := range findings {
+		v := f.OptionalItem
+		if reflect.ValueOf(v).IsZero() {
+			continue
+		}
+		linked = linked || v.linked()
+		section := page.Section("Finding: " + f.Title)
+		section.Code("UUID", f.UUID)
+		section.BoolPtr("Unverified", v.Unverified)
+		section.Field("Validity", v.ValidityDisplayState)
+		if r := v.AIResolution; r != nil {
+			section.BoolPtr("AI Resolution Available", r.Available)
+			section.BoolPtr("AI Resolution Enabled", r.Enabled)
+		}
+		if mr := v.MergeRequest; mr != nil {
+			section.Link("Merge Request", mr.Label("!"), mr.WebURL)
+		}
+		toolutil.WriteVulnerabilitySeverityOverrides(section, v.SeverityOverrides)
+		toolutil.WriteVulnerabilityIssueLinks(section, v.IssueLinks)
+	}
+	return linked
+}
+
+// linked reports whether any of the fields is written as a link.
+func (v OptionalItem) linked() bool {
+	return v.MergeRequest != nil && toolutil.LinkableDestination(v.MergeRequest.WebURL) ||
+		slices.ContainsFunc(v.SeverityOverrides, func(o toolutil.VulnerabilitySeverityOverrideOutput) bool {
+			return o.Author != nil && toolutil.LinkableDestination(o.Author.WebURL)
+		}) ||
+		slices.ContainsFunc(v.IssueLinks, func(l toolutil.VulnerabilityIssueLinkOutput) bool {
+			return l.Issue != nil && toolutil.LinkableDestination(l.Issue.WebURL)
+		})
 }
 
 // formatLocation renders a security finding's file location as a
