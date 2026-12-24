@@ -150,6 +150,10 @@ func securityArgumentDeclarations() []argumentDeclaration {
 		instanceReason = "GitLab does not support it on the instance Security Dashboard: the filter needs advanced " +
 			"vulnerability management, which GitLab checks against a project or a group and never grants the dashboard " +
 			"(ee/app/graphql/resolvers/vulnerability_filterable.rb). The project and the group take it."
+		instanceIdentifierReason = "GitLab refuses it on the instance Security Dashboard by a check of its own " +
+			"(validate_identifier_name! in ee/app/graphql/resolvers/vulnerability_filterable.rb), whatever the " +
+			"dashboard's features: on a project or a group GitLab also searches identifiers without advanced " +
+			"vulnerability management. The project and the group take it."
 		instanceImageReason = "GitLab ignores it on the instance Security Dashboard (filter_by_container_image? in " +
 			"ee/app/finders/security/vulnerability_reads_finder.rb), so the answer would read as filtered when it is " +
 			"not. The project and the group take image."
@@ -201,7 +205,7 @@ func securityArgumentDeclarations() []argumentDeclaration {
 		{"InstanceSecurityDashboard", severitiesCount},
 	} {
 		for _, argument := range []string{
-			"identifierName", "owaspTopTen2021", "owaspTopTen2025", "reachability", "validityCheck",
+			"owaspTopTen2021", "owaspTopTen2025", "reachability", "validityCheck",
 			"policyViolations", "policyAutoDismissed", "falsePositive", "malware",
 			"dueDateAfter", "dueDateBefore", "dueDateWildcard", "trackedRefIds", "trackedRefsScope",
 			"securityBoundary", "authentication", "authorization", "sensitiveData", securityAttributeFilter,
@@ -212,6 +216,9 @@ func securityArgumentDeclarations() []argumentDeclaration {
 			})
 		}
 		declarations = append(declarations, argumentDeclaration{
+			Package: vulnerabilitiesPackage, SchemaType: place.owner, Field: place.field, Argument: "identifierName",
+			Category: categoryNeverSentHere, Reason: instanceIdentifierReason,
+		}, argumentDeclaration{
 			Package: vulnerabilitiesPackage, SchemaType: place.owner, Field: place.field, Argument: "image",
 			Category: categoryNeverSentHere, Reason: instanceImageReason,
 		})
