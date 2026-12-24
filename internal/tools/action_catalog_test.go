@@ -2356,6 +2356,51 @@ func TestActionAnnotations_AdditiveActionsAreNotIdempotent(t *testing.T) {
 	t.Logf("checked %d additive action(s)", checked)
 }
 
+// TestActionAnnotations_UpdatesThatAccumulate_AreNotIdempotent holds the same
+// hint to what an action takes, since an update that sets most of its fields
+// can still add through one of them and its name does not say so. The hint
+// covers every call of the action, so one input that logs time again or
+// flips a reaction back is enough to make it false.
+func TestActionAnnotations_UpdatesThatAccumulate_AreNotIdempotent(t *testing.T) {
+	catalog := mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate})
+
+	accumulating := map[string]int{}
+	for _, action := range catalog.Actions() {
+		if action.ReadOnly {
+			continue
+		}
+		properties, _ := action.Route.InputSchema["properties"].(map[string]any)
+		for name, property := range properties {
+			if name != "timelog" && !offersToggle(property) {
+				continue
+			}
+			accumulating[name]++
+			if action.Idempotent {
+				t.Errorf("%s is annotated idempotent and takes %s, which a repeated call applies again", action.ID, name)
+			}
+		}
+	}
+	for _, name := range []string{"timelog", "award_emoji"} {
+		t.Run(name, func(t *testing.T) {
+			if accumulating[name] == 0 {
+				t.Errorf("no action takes %s, so the rule was not exercised on it", name)
+			}
+		})
+	}
+}
+
+// offersToggle reports whether an input schema, or one of an object's own
+// properties, takes TOGGLE, which GitLab answers by undoing the call before.
+func offersToggle(schema any) bool {
+	property, _ := schema.(map[string]any)
+	values, _ := property["enum"].([]any)
+	if slices.Contains(values, any("TOGGLE")) {
+		return true
+	}
+	fields, _ := property["properties"].(map[string]any)
+	return slices.ContainsFunc(slices.Collect(maps.Values(fields)), offersToggle)
+}
+
 // Shared catalog memoization for this package's tests: building the full
 // catalog resolves and validates ~850 action schemas (~2s), and the result
 // depends only on the projection options, so tests share one build per

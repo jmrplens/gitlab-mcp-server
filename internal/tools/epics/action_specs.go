@@ -115,10 +115,13 @@ func epicCreateSpec(name string, route toolutil.ActionRoute, individualTool stri
 	return toolutil.NewCreateActionSpec(name, route, opts)
 }
 
+// epicUpdateSpec builds the canonical update spec for an epic tool. It is
+// additive for the timelog and award_emoji it shares with the work item update:
+// a repeated call logs the time again and flips a toggled reaction.
 func epicUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	opts := epicOptions(individualTool)
 	opts.InputSchemaOverrides = epicUpdateEnumOverrides()
-	return toolutil.NewUpdateActionSpec(name, route, opts)
+	return toolutil.NewAdditiveActionSpec(name, route, opts)
 }
 
 func epicDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
