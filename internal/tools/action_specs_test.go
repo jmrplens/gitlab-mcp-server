@@ -2235,6 +2235,7 @@ var sentWhenLeftOut = map[string]string{
 	"package.publish_and_link.link_name":                                            "a release link needs a name, and the package's file name is the documented one",
 	"package.publish_and_link.link_type":                                            "the link leads to the package just published, so package is the documented type in place of GitLab's other",
 	"issue.work_item_saved_view_create.filters":                                     "the mutation requires the argument (app/graphql/mutations/work_items/saved_views/create.rb), and {} is a view that filters nothing",
+	"issue.work_item_update.crm_contacts_operation_mode":                            "what is sent is the list of crm_contact_ids, which REMOVE sends with one contact twice when it names them all, since GitLab compares the list with the current contacts before it reads the mode (app/services/work_items/callbacks/crm_contacts.rb)",
 	"project.delete.full_path":                                                      "client-go writes the nil path as an empty text, and GitLab reads it only beside permanently_remove (lib/api/projects.rb)",
 	"project.delete.permanently_remove":                                             "client-go writes the nil flag as an empty text, which GitLab reads as not given",
 	"project.export_schedule.upload":                                                reasonExportUpload,
@@ -2348,6 +2349,8 @@ var presenceBeside = map[string]map[string]any{
 	"*.custom_field":     {"custom_field": presenceCustomField},
 	"*.not_custom_field": {"not_custom_field": presenceCustomField},
 	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
+	// A to-do is named to mark it as done, never to add one.
+	"*.current_user_todos.todo_id": {"current_user_todos": map[string]any{"action": "MARK_AS_DONE", "todo_id": 7}},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},
