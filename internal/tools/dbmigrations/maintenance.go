@@ -55,7 +55,7 @@ var adminRefusals = refusals{permission: hintDatabaseAdmin, badRequest: hintData
 
 // PendingInput names the database whose pending migrations are listed.
 type PendingInput struct {
-	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database to read the migrations of, such as main or ci. Defaults to main"`
+	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database to read the migrations of. Defaults to main"`
 }
 
 // PendingMigration is one migration not yet run, as Database::
@@ -94,13 +94,13 @@ func ListPending(ctx context.Context, client *gitlabclient.Client, input Pending
 
 // DictionaryListInput names the database whose dictionary tables are listed.
 type DictionaryListInput struct {
-	DatabaseName string `json:"database_name"        url:"-"                    jsonschema:"Database whose tables are listed, such as main or ci,required"`
+	DatabaseName string `json:"database_name"        url:"-"                    jsonschema:"Database whose tables are listed,required"`
 	TableSize    string `json:"table_size,omitempty" url:"table_size,omitempty" jsonschema:"Return only tables of this size classification: small, medium, large or over_limit"`
 }
 
 // DictionaryGetInput names one table of a database's dictionary.
 type DictionaryGetInput struct {
-	DatabaseName string `json:"database_name" jsonschema:"Database the table belongs to: main or ci,required"`
+	DatabaseName string `json:"database_name" jsonschema:"Database the table belongs to,required"`
 	TableName    string `json:"table_name"    jsonschema:"Name of the table, such as projects,required"`
 }
 

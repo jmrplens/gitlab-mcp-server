@@ -103,7 +103,7 @@ type AddInput struct {
 	SigningToken           string `json:"signing_token,omitempty"   jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool  `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name)"`
-	BranchFilterStrategy   string `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy: wildcard, regex, or all_branches"`
+	BranchFilterStrategy   string `json:"branch_filter_strategy,omitempty" jsonschema:"How push_events_branch_filter is read. all_branches ignores it. Defaults to wildcard"`
 	CustomWebhookTemplate  string `json:"custom_webhook_template,omitempty" jsonschema:"Custom payload template (JSON) sent instead of the default webhook body"`
 	TagPushEvents          *bool  `json:"tag_push_events,omitempty"         jsonschema:"Trigger on tag push events"`
 	MergeRequestsEvents    *bool  `json:"merge_requests_events,omitempty"   jsonschema:"Trigger on merge request events"`
@@ -132,7 +132,7 @@ type EditInput struct {
 	SigningToken           string  `json:"signing_token,omitempty"   jsonschema:"Updated write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool   `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name). Pass an empty string to remove it. Omit the field to leave it untouched"`
-	BranchFilterStrategy   string  `json:"branch_filter_strategy,omitempty" jsonschema:"Branch filter strategy: wildcard, regex, or all_branches"`
+	BranchFilterStrategy   string  `json:"branch_filter_strategy,omitempty" jsonschema:"How push_events_branch_filter is read. all_branches ignores it"`
 	CustomWebhookTemplate  *string `json:"custom_webhook_template,omitempty" jsonschema:"Updated custom payload template (JSON) sent instead of the default webhook body. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	TagPushEvents          *bool   `json:"tag_push_events,omitempty"         jsonschema:"Trigger on tag push events"`
 	MergeRequestsEvents    *bool   `json:"merge_requests_events,omitempty"   jsonschema:"Trigger on merge request events"`

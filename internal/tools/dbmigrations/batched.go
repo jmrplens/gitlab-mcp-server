@@ -52,14 +52,14 @@ const (
 // BatchedListInput filters a list of batched background migrations or
 // operations. GitLab answers twenty at most, newest first.
 type BatchedListInput struct {
-	Database     string `json:"database,omitempty"       url:"database,omitempty"       jsonschema:"Database to read, such as main or ci. Defaults to main"`
+	Database     string `json:"database,omitempty"       url:"database,omitempty"       jsonschema:"Database to read. Defaults to main"`
 	JobClassName string `json:"job_class_name,omitempty" url:"job_class_name,omitempty" jsonschema:"Return only those of this job class, such as CopyColumnUsingBackgroundMigrationJob"`
 }
 
 // BatchedMigrationInput names one batched background migration.
 type BatchedMigrationInput struct {
 	ID       int64  `json:"id"                 url:"-"                  jsonschema:"Batched background migration ID, as admin.batched_background_migration_list returns it,required"`
-	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database the migration runs on, such as main or ci. Defaults to main"`
+	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database the migration runs on. Defaults to main"`
 }
 
 // BatchedOperationInput names one batched background operation by its
@@ -68,7 +68,7 @@ type BatchedMigrationInput struct {
 // trailing number alone.
 type BatchedOperationInput struct {
 	ID       int64  `json:"id"                 url:"-"                  jsonschema:"Batched background operation numeric ID: the trailing number of the id admin.batched_background_operation_list shows, 1 for cell_local:1:1,required"`
-	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database the operation runs on, such as main or ci. Defaults to main"`
+	Database string `json:"database,omitempty" url:"database,omitempty" jsonschema:"Database the operation runs on. Defaults to main"`
 }
 
 // BatchedMigration is one batched background migration as API::Entities::

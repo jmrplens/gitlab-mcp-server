@@ -1888,7 +1888,7 @@ type InvitedListInput struct {
 	GroupID              toolutil.StringOrInt `json:"group_id"                 jsonschema:"Group ID or URL-encoded path,required"`
 	Search               string               `json:"search,omitempty"         jsonschema:"Filter invited groups by name or path"`
 	MinAccessLevel       int                  `json:"min_access_level,omitempty" jsonschema:"Minimum access level the invitation grants (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
-	Relation             []string             `json:"relation,omitempty"       jsonschema:"Filter by relation (direct, inherited)"`
+	Relation             []string             `json:"relation,omitempty"       jsonschema:"Filter by relation: a group invited to this one directly, or inherited from a group above it"`
 	WithCustomAttributes bool                 `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response"`
 	toolutil.PaginationInput
 }

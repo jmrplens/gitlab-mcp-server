@@ -153,6 +153,21 @@ func TestActionSpecs_PrimaryMetadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ClosedInputs_PublishTheirValues holds the two inputs issue
+// 1223's sweep read: an invited group's relation, which GitLab closes to two
+// values, and a hook event's status, which stays open because GitLab reads
+// its codes from the Rack release it runs.
+func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"invited_groups.relation": {"direct", "inherited"},
+		"hook_event_list.status":  nil,
+	})
+}
+
 // TestActionSpecs_GetNotFound validates the GetNotFound route through the catalog surface.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

@@ -1300,7 +1300,6 @@ func clearUnexercised(reason string) clearingDeclaration {
 
 // The reasons several declarations share.
 const (
-	reasonAccessLevelChoice = "one of disabled, private, enabled or public"
 	reasonAccessRuleEntries = "each entry adds, changes or removes one access rule, so an empty list changes nothing and is not a clear"
 	reasonAdminMoment       = "a moment only an administrator may set, not a value an update empties"
 	reasonAvatarUpload      = "part of an image upload, not a stored value"
@@ -1318,7 +1317,6 @@ const (
 	reasonBroadcastWindow   = "System::BroadcastMessage validates the presence of its start and its end (app/models/system/broadcast_message.rb)"
 	reasonHookHeaders       = "lib/api/helpers/web_hooks_helpers.rb merges the headers given into the stored ones and ignores an empty list, so an empty list changes nothing; a header is removed by the custom header delete route"
 	reasonSnippetContent    = "Snippet validates the presence of its content (app/models/snippet.rb)"
-	reasonDatabaseSelector  = "names the database the migration or operation runs on, which GitLab defaults to main, not a value stored on it"
 	// reasonServiceAccountEmail is GitLab's answer to an empty address on
 	// the three service account updates: 200 with the address kept, empty
 	// and null alike, where a 400 would say so (measured on 19.5.0-ee).
@@ -1386,16 +1384,11 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"admin.appearance_update.header_logo":                      clearNotStored(reasonAvatarUpload),
 	"admin.appearance_update.logo":                             clearNotStored(reasonAvatarUpload),
 	"admin.appearance_update.pwa_icon":                         clearNotStored(reasonAvatarUpload),
-	"admin.batched_background_migration_pause.database":        clearNotStored(reasonDatabaseSelector),
-	"admin.batched_background_migration_resume.database":       clearNotStored(reasonDatabaseSelector),
-	"admin.batched_background_operation_restart.database":      clearNotStored(reasonDatabaseSelector),
-	"admin.batched_background_operation_stop.database":         clearNotStored(reasonDatabaseSelector),
 	"admin.broadcast_message_update.ends_at":                   clearRequired(reasonBroadcastWindow),
 	"admin.broadcast_message_update.message":                   clearRequired("a broadcast message has a message"),
 	"admin.broadcast_message_update.starts_at":                 clearRequired(reasonBroadcastWindow),
 	"admin.data_management_checksum_all.identifiers":           clearNotStored("a filter of the records whose checksums are recalculated, which no record stores; leaving it out recalculates every record"),
 	"admin.sidekiq_concurrency_limit_set.ttl":                  clearNotStored("the lifetime of the override the call sets, which GitLab takes as 1800 seconds when left out; a zero lifetime is no override, and sidekiq_concurrency_limit_delete is what removes one"),
-	"admin.system_hook_edit.branch_filter_strategy":            clearOneOf("one of wildcard, regex or all_branches"),
 	"admin.system_hook_edit.signing_token":                     clearNotStored(reasonHookSecret),
 	"admin.system_hook_edit.token":                             clearNotStored(reasonHookSecret),
 	"admin.system_hook_edit.url":                               clearRequired(reasonWebhookURL),
@@ -1512,7 +1505,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.badge_edit.image_url":                             clearRequired(reasonBadgeURL),
 	"project.badge_edit.link_url":                              clearRequired(reasonBadgeURL),
 	"project.board_update.name":                                clearRequired("a board has a name"),
-	"project.hook_edit.branch_filter_strategy":                 clearOneOf("one of wildcard, regex or all_branches"),
 	"project.hook_edit.custom_headers":                         clearNotStored(reasonHookHeaders),
 	"project.hook_edit.signing_token":                          clearNotStored(reasonHookSecret),
 	"project.hook_edit.token":                                  clearNotStored(reasonHookSecret),
@@ -1525,32 +1517,12 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.service_account_update.email":                     clearRequired(reasonServiceAccountEmail),
 	"project.service_account_update.name":                      clearRequired(reasonServiceAccount),
 	"project.service_account_update.username":                  clearRequired(reasonServiceAccount),
-	"project.update.analytics_access_level":                    clearOneOf(reasonAccessLevelChoice),
-	"project.update.builds_access_level":                       clearOneOf(reasonAccessLevelChoice),
 	"project.update.ci_id_token_sub_claim_components":          clearRequired("GitLab refuses an empty list with 400 ci_cd_settings.id_token_sub_claim_components is too short (minimum is 1 character) and the first element of the sub claim must be one of: project_path, project_id, job_project_path, job_project_id, source_project_path, source_project_id (measured on 19.5.0-ee)"),
-	"project.update.container_registry_access_level":           clearOneOf(reasonAccessLevelChoice),
 	"project.update.default_branch":                            clearRequired("a project's default branch names a branch"),
-	"project.update.environments_access_level":                 clearOneOf(reasonAccessLevelChoice),
-	"project.update.feature_flags_access_level":                clearOneOf(reasonAccessLevelChoice),
-	"project.update.forking_access_level":                      clearOneOf(reasonAccessLevelChoice),
 	"project.update.import_url":                                clearNotStored("starts an import from the address, not a value an update empties"),
-	"project.update.infrastructure_access_level":               clearOneOf(reasonAccessLevelChoice),
-	"project.update.issues_access_level":                       clearOneOf(reasonAccessLevelChoice),
-	"project.update.merge_requests_access_level":               clearOneOf(reasonAccessLevelChoice),
-	"project.update.model_experiments_access_level":            clearOneOf(reasonAccessLevelChoice),
-	"project.update.model_registry_access_level":               clearOneOf(reasonAccessLevelChoice),
-	"project.update.monitor_access_level":                      clearOneOf(reasonAccessLevelChoice),
 	"project.update.name":                                      clearRequired("a project has a name"),
-	"project.update.package_registry_access_level":             clearOneOf(reasonAccessLevelChoice),
-	"project.update.pages_access_level":                        clearOneOf(reasonAccessLevelChoice),
 	"project.update.path":                                      clearRequired("a project has a path"),
-	"project.update.releases_access_level":                     clearOneOf(reasonAccessLevelChoice),
-	"project.update.repository_access_level":                   clearOneOf(reasonAccessLevelChoice),
 	"project.update.repository_storage":                        clearNotStored("moves the repository to another storage, not a value an update empties"),
-	"project.update.requirements_access_level":                 clearOneOf(reasonAccessLevelChoice),
-	"project.update.security_and_compliance_access_level":      clearOneOf(reasonAccessLevelChoice),
-	"project.update.snippets_access_level":                     clearOneOf(reasonAccessLevelChoice),
-	"project.update.wiki_access_level":                         clearOneOf(reasonAccessLevelChoice),
 	"release.update.released_at":                               clearRequired(reasonReleasedAt),
 	"repository.file_update.author_email":                      clearNotStored(reasonCommitMetadata),
 	"repository.file_update.author_name":                       clearNotStored(reasonCommitMetadata),

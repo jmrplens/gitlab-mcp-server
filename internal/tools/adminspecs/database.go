@@ -62,6 +62,13 @@ const (
 	toolDataChecksumAll    = "gitlab_admin_data_management_checksum_all"
 )
 
+// databaseNames are the databases GitLab's code knows, which is what its
+// database parameters take: Gitlab::Database.all_database_names reads
+// db/database_connections and its ee sibling at GitLab 19.7.0-ee rather than
+// the instance's configuration, so every instance takes the same list whether
+// or not it keeps a database apart.
+var databaseNames = []string{"main", "ci", "sec", "pm", "mr_diff", "geo", "embedding"}
+
 // databaseSpecs returns the admin actions of database and background
 // maintenance issue 1948 reached: the pending migrations, the batched
 // background migrations and operations, the database dictionary, the Sidekiq
@@ -123,7 +130,7 @@ func adminConfirmedUpdateSpec(name, owner string, route toolutil.ActionRoute, in
 var (
 	guidanceDatabase = toolutil.ParameterGuidance{
 		SemanticRole:   "database_name",
-		ValueSource:    "Name of one of the instance's databases: main, or ci on an instance with a separate CI database.",
+		ValueSource:    "Name of one of the instance's databases: main, or another such as ci on an instance that keeps it apart.",
 		ExampleBinding: `params.database:"main"`,
 	}
 	guidanceBBMID = toolutil.ParameterGuidance{

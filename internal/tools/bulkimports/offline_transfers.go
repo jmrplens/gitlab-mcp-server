@@ -164,14 +164,14 @@ type OfflineImportCreateInput struct {
 
 // OfflineExportListInput selects one page of the caller's exports.
 type OfflineExportListInput struct {
-	Status string `json:"status,omitempty" jsonschema:"Return only the exports in this status: created, started, finished, failed or, from GitLab 19.7, canceled"`
+	Status string `json:"status,omitempty" jsonschema:"Return only the exports in this status. canceled is taken from GitLab 19.7"`
 	Sort   string `json:"sort,omitempty"   jsonschema:"Order of the exports by creation date: desc (the default) or asc"`
 	toolutil.PaginationInput
 }
 
 // OfflineImportListInput selects one page of the caller's imports.
 type OfflineImportListInput struct {
-	Status string `json:"status,omitempty" jsonschema:"Return only the imports in this status: created, started, finished, timeout, failed or canceled"`
+	Status string `json:"status,omitempty" jsonschema:"Return only the imports in this status"`
 	Sort   string `json:"sort,omitempty"   jsonschema:"Order of the imports by creation date: desc (the default) or asc"`
 	toolutil.PaginationInput
 }
