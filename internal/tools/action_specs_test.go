@@ -2495,6 +2495,16 @@ func TestPresenceReport_Judge_TellsLeftOutFromZeroFromSet(t *testing.T) {
 			live: map[string]liveParam{"x": {Default: "100", ValuesRule: "0..1000"}}, body: needed,
 		},
 		{
+			name: "an input every call has to give and nothing moves", field: property("boolean"),
+			live: map[string]liveParam{"x": {Default: "true"}}, unprobed: []string{"thing.do.x"},
+			body: func(params map[string]any) (map[string]any, error) {
+				if _, err := needed(params); err != nil {
+					return nil, err
+				}
+				return map[string]any{}, nil
+			},
+		},
+		{
 			name: "a zero lost by a member that needs another", live: map[string]liveParam{"x[y]": {Default: "true"}}, lost: []string{"thing.do.x.y"},
 			field: map[string]any{"type": "object", "properties": map[string]any{"y": property("boolean"), "z": property("string")}},
 			body:  guardedBesideZ,
@@ -2829,7 +2839,7 @@ func (r *presenceReport) judgeField(t *testing.T, probe *clearingProbe, action s
 	if len(field.path) > 1 {
 		name += "[" + strings.Join(field.path[1:], "][") + "]"
 	}
-	for request := range sent.absent {
+	for request := range sent.unmoved() {
 		param := sentParam{method: request.method, path: request.path, name: name}
 		if fallback, differs := r.live.defaultBesides(param, zero); differs {
 			r.note(&r.unprobed, key, fmt.Sprintf("no value moves %s on %s %s, whose default is %s", name, param.method, param.path, fallback))
@@ -2857,6 +2867,15 @@ type drivenField struct {
 // compared reports whether the calls answer the gate's question: a request
 // without the input, and another that is not the same with it.
 func (d drivenField) compared() bool { return len(d.absent) > 0 && len(d.moved) > 0 }
+
+// unmoved is what tells whether a value moves a param: the request without the
+// input, or the one at its zero when the handler refuses the call without it.
+func (d drivenField) unmoved() map[sentParam]string {
+	if len(d.absent) == 0 {
+		return d.atZero
+	}
+	return d.absent
+}
 
 // drive calls an action with one input left out, at its zero and set, on the
 // first base where the three can be compared: the first given, the bases
@@ -2901,11 +2920,7 @@ func (p *clearingProbe) driveField(t *testing.T, route toolutil.ActionRoute, bas
 	driven.zeroRefused = driven.refusal != nil && len(driven.atZero) == 0
 	driven.reached = len(driven.atZero) > 0 && !maps.Equal(driven.atZero, driven.absent)
 	driven.given = append(driven.given, driven.atZero)
-	without := driven.absent
-	if len(without) == 0 {
-		// Refused without the input, so what it moves is told from its zero.
-		without = driven.atZero
-	}
+	unmoved := driven.unmoved()
 	values := presenceValues(field.schema, base.text)
 	if value, given := givenAt(base.params, field.path); given {
 		values = append([]any{value}, values...)
@@ -2918,7 +2933,7 @@ func (p *clearingProbe) driveField(t *testing.T, route toolutil.ActionRoute, bas
 		}
 		driven.reached = driven.reached || len(sent) > 0
 		for param, text := range sent {
-			if before, has := without[param]; !has || before != text {
+			if before, has := unmoved[param]; !has || before != text {
 				driven.moved[param] = true
 			}
 		}

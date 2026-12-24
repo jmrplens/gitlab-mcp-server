@@ -260,14 +260,6 @@ type orbitInput struct {
 	overrides []toolutil.InputSchemaOverride
 }
 
-// The response formats GitLab's Orbit routes take (ee/lib/api/orbit/data.rb at
-// 19.7.0-ee), the graph pattern table a query's alone, and json, which
-// their descriptions named before the enums did and the handler sends as raw.
-var (
-	contentFormats = []string{"raw", "llm", "json"}
-	queryFormats   = []string{"raw", "llm", "gql", "json"}
-)
-
 // queryInput is what orbit.query says about its parameters: its guidance, the
 // formats it takes, and an override of the query property whose one example
 // is a GQL statement, which reflection has no way to offer.
