@@ -130,7 +130,8 @@ type gqlFilterIssue struct {
 }
 
 // gqlSavedViewPage is the page [queryListSavedViews] answers. A null node is a
-// view the credential may not read.
+// view GitLab could not resolve: one the caller may not read is left out of the
+// connection rather than answered null.
 type gqlSavedViewPage struct {
 	Nodes    []*gqlSavedView             `json:"nodes"`
 	PageInfo toolutil.GraphQLRawPageInfo `json:"pageInfo"`
@@ -143,11 +144,11 @@ type gqlSavedViewMatch struct {
 
 // savedViewsResponse is the answer to either document: the namespace, null for
 // one GitLab does not find or does not show the caller, and its views as the
-// document selects them.
+// document selects them, null when GitLab could not resolve them.
 type savedViewsResponse[V any] struct {
 	Data struct {
 		Namespace *struct {
-			SavedViews V `json:"savedViews"`
+			SavedViews *V `json:"savedViews"`
 		} `json:"namespace"`
 	} `json:"data"`
 	Errors []toolutil.GraphQLError `json:"errors"`
@@ -190,61 +191,78 @@ func gidNumber(gid string) int64 {
 	return id
 }
 
-// readSavedViews sends one of the two documents and returns the views it
-// answers. GitLab answers a document it refused with HTTP 200 and a top-level
-// errors array, and a namespace it does not find or does not show the caller
-// with null, which is reported as client-go reports it, by [gl.ErrNotFound].
-func readSavedViews[V any](ctx context.Context, client *gitlabclient.Client, operation, document string, vars map[string]any) (V, error) {
-	var (
-		resp savedViewsResponse[V]
-		none V
-	)
+// readSavedViews sends one of the two documents and returns the views of the
+// namespace it answers, null included, with what GitLab said beside them.
+// GitLab answers a document it refused with HTTP 200 and a top-level errors
+// array, and a namespace it does not find or does not show the caller with
+// null, which is reported as client-go reports it, by [gl.ErrNotFound], with
+// the hint of the read that asked. A request that failed over HTTP says nothing
+// of the namespace or the view, so it carries no hint.
+func readSavedViews[V any](ctx context.Context, client *gitlabclient.Client, operation, document, missingHint string, vars map[string]any) (*V, []toolutil.GraphQLError, error) {
+	var resp savedViewsResponse[V]
 	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: document, Variables: vars}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return none, wrapLookupErr(operation, err)
-	}
-	if refused := toolutil.GraphQLTopLevelError(operation, resp.Errors); refused != nil {
-		return none, refused
+		return nil, nil, toolutil.WrapErr(operation, err)
 	}
 	if resp.Data.Namespace == nil {
-		return none, wrapLookupErr(operation, gl.ErrNotFound)
+		if refused := toolutil.GraphQLTopLevelError(operation, resp.Errors); refused != nil {
+			return nil, nil, refused
+		}
+		return nil, nil, toolutil.WrapErrWithHint(operation, gl.ErrNotFound, missingHint)
 	}
-	return resp.Data.Namespace.SavedViews, nil
+	return resp.Data.Namespace.SavedViews, resp.Errors, nil
 }
 
-// getView reads one view with its filters.
+// getView reads one view with its filters. An error beside the view is the
+// read's own: a view published without the field GitLab could not resolve would
+// read as one that has none.
 func getView(ctx context.Context, client *gitlabclient.Client, namespacePath string, id int64) (Item, error) {
-	match, err := readSavedViews[gqlSavedViewMatch](ctx, client, operationGet, queryGetSavedView, map[string]any{
+	match, said, err := readSavedViews[gqlSavedViewMatch](ctx, client, operationGet, queryGetSavedView, notFoundHint, map[string]any{
 		"fullPath": namespacePath,
 		"id":       toolutil.FormatGID("WorkItems::SavedViews::SavedView", id),
 	})
 	if err != nil {
 		return Item{}, err
 	}
-	if len(match.Nodes) == 0 || match.Nodes[0] == nil {
-		return Item{}, wrapLookupErr(operationGet, gl.ErrNotFound)
+	if refused := toolutil.GraphQLTopLevelError(operationGet, said); refused != nil {
+		return Item{}, refused
+	}
+	if match == nil || len(match.Nodes) == 0 || match.Nodes[0] == nil {
+		return Item{}, toolutil.WrapErrWithHint(operationGet, gl.ErrNotFound, notFoundHint)
 	}
 	return match.Nodes[0].item(), nil
 }
 
-// listViews reads one page of a namespace's views.
+// listViews reads one page of a namespace's views, less any GitLab answered
+// null, which the card names. A connection answered null is an error: read as a
+// page, it would say the namespace has no views.
 func listViews(ctx context.Context, client *gitlabclient.Client, namespacePath string, input ListInput) (ListOutput, error) {
 	vars, err := input.listVariables(queryListSavedViews)
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("%s: %w", operationList, err)
 	}
 	vars["fullPath"] = namespacePath
-	page, err := readSavedViews[gqlSavedViewPage](ctx, client, operationList, queryListSavedViews, vars)
+	page, said, err := readSavedViews[gqlSavedViewPage](ctx, client, operationList, queryListSavedViews, namespaceNotFoundHint, vars)
 	if err != nil {
 		return ListOutput{}, err
 	}
-	out := ListOutput{NamespacePath: namespacePath, SavedViews: make([]Item, 0, len(page.Nodes)), Pagination: toolutil.PageInfoToOutput(page.PageInfo)}
-	for _, node := range page.Nodes {
-		if node != nil {
-			out.SavedViews = append(out.SavedViews, node.item())
+	if page == nil {
+		if refused := toolutil.GraphQLTopLevelError(operationList, said); refused != nil {
+			return ListOutput{}, refused
 		}
+		return ListOutput{}, fmt.Errorf("%s: GitLab answered the namespace's savedViews as null with no error, so its views are unknown rather than none", operationList)
 	}
-	return out, nil
+	views, nulled := toolutil.NodesAnswered(page.Nodes, gqlSavedView.item)
+	partial, err := toolutil.GraphQLPartialPage(operationList, said, len(views), nulled)
+	if err != nil {
+		return ListOutput{}, err
+	}
+	return ListOutput{
+		NamespacePath: namespacePath,
+		SavedViews:    views,
+		Pagination:    toolutil.PageInfoToOutput(page.PageInfo),
+		partial:       partial,
+	}, nil
 }
 
 // listVariables is the page and the filters the caller set. The relative

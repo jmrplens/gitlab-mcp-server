@@ -66,7 +66,9 @@ func FormatListMarkdown(out ListOutput) string {
 		))
 	}
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.SavedViews))
-	toolutil.WriteHints(&b, toolutil.HintAction(actionGet, "read the filters this table omits, with an ID from it"))
+	toolutil.WriteHints(&b,
+		toolutil.PartialPageHint(out.partial),
+		toolutil.HintAction(actionGet, "read the filters this table omits, with an ID from it"))
 	return b.String()
 }
 

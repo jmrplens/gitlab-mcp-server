@@ -6,7 +6,6 @@ package workitemsavedviews
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -35,6 +34,11 @@ var emptyDisplaySettings = json.RawMessage(`{}`)
 // and the mutation gate reports its operators as not covered; a test holds
 // the literal to actionList instead.
 const notFoundHint = "verify saved_view_id is the view's numeric ID (from issue.work_item_saved_view_list) and that namespace_path is the full group or project path"
+
+// namespaceNotFoundHint is what a caller of the list can check when GitLab
+// answers no namespace. It is not [notFoundHint], which names saved_view_id, an
+// input the list does not take.
+const namespaceNotFoundHint = "verify namespace_path is the full group or project path; GitLab answers no namespace for a path that does not exist and for one the token cannot see"
 
 // objectSavedView is what the four writes that answer with a saved view
 // return, in a reader's words, for the answer a fine-grained session gets
@@ -156,6 +160,10 @@ type ListOutput struct {
 	NamespacePath string                           `json:"namespace_path"`
 	SavedViews    []Item                           `json:"saved_views"`
 	Pagination    toolutil.GraphQLPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of a page it answered in part, empty for a
+	// page answered whole, and the formatter's to name.
+	partial string
 }
 
 // CreateInput holds the fields of a new saved view. It mirrors
@@ -420,14 +428,4 @@ func encodeDisplaySettings(settings map[string]any) (json.RawMessage, error) {
 		return nil, fmt.Errorf("display_settings must be a JSON object: %w", err)
 	}
 	return encoded, nil
-}
-
-// wrapLookupErr turns the SDK's not-found sentinel into an actionable message.
-// The saved view endpoints are GraphQL, so a missing view arrives as
-// [gl.ErrNotFound] rather than an HTTP 404 the status helpers can classify.
-func wrapLookupErr(operation string, err error) error {
-	if errors.Is(err, gl.ErrNotFound) {
-		return toolutil.WrapErrWithHint(operation, err, notFoundHint)
-	}
-	return toolutil.WrapErr(operation, err)
 }

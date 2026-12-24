@@ -350,7 +350,8 @@ func TestList_Cursors(t *testing.T) {
 }
 
 // TestList_Errors verifies that a missing namespace path is rejected locally and
-// that an unknown namespace is wrapped with the identifier hint.
+// that an unknown namespace is wrapped with a hint naming the path alone, since
+// the list takes no saved_view_id to check.
 func TestList_Errors(t *testing.T) {
 	client := testutil.NewTestClient(t, refusingHandler(t))
 	if _, err := List(context.Background(), client, ListInput{}); err == nil ||
@@ -364,8 +365,8 @@ func TestList_Errors(t *testing.T) {
 		},
 	}))
 	if _, err := List(context.Background(), missing, ListInput{NamespacePath: "nope"}); err == nil ||
-		!strings.Contains(err.Error(), "namespace_path") {
-		t.Errorf("List() error = %v, want the not-found hint", err)
+		!strings.Contains(err.Error(), "namespace_path") || strings.Contains(err.Error(), "saved_view_id") {
+		t.Errorf("List() error = %v, want the not-found hint about the path alone", err)
 	}
 }
 
