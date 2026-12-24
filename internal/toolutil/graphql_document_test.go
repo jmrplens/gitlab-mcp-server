@@ -134,6 +134,11 @@ func TestTrimGraphQLDocument_KeepsOnlyWhatTheCallSends(t *testing.T) {
 			document: "query { currentUser { id } }",
 			want:     "query { currentUser { id } }",
 		},
+		{
+			name:     "a parenthesis nothing opened stays, for GitLab to refuse",
+			document: ") {\n  currentUser { id }\n}",
+			want:     ") {\n  currentUser { id }\n}",
+		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			got := TrimGraphQLDocument(testCase.document, testCase.variables, testCase.include...)
