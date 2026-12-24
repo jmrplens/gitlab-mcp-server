@@ -72,9 +72,12 @@ func TestEpics_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 			e.T.Errorf("the group's epics do not hold the created epic %d: %v", epic.IID, epicIIDs(listed.Epics))
 		}
 
-		got := harness.Do[epics.Output](s, actionEpicGet, epicParams(epic))
+		got := harness.Do[epics.ReadOutput](s, actionEpicGet, withParams(epicParams(epic), map[string]any{"include": []string{"participants", "notifications"}}))
 		if got.IID != epic.IID || got.Title != title {
 			e.T.Errorf("epic_get answered epic %d %q, want %d %q", got.IID, got.Title, epic.IID, title)
+		}
+		if got.Features == nil || got.Features.Participants == nil || got.Features.Notifications == nil {
+			e.T.Errorf("epic_get answered the features %+v, want the participants and the notifications of the epic", got.Features)
 		}
 
 		updated := harness.Do[epics.Output](s, actionEpicUpdate, withParams(epicParams(epic), map[string]any{"description": "updated by the e2e suite"}))

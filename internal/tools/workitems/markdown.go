@@ -24,6 +24,12 @@ import (
 // description as quoted prose, then the hierarchy and the links it carries as
 // nested collections.
 func FormatGetMarkdown(out GetOutput) *mcp.CallToolResult {
+	return FormatReadMarkdown(ReadOutput{GetOutput: out})
+}
+
+// FormatReadMarkdown renders one work item as [FormatGetMarkdown] does, with
+// the widgets the read named after it.
+func FormatReadMarkdown(out ReadOutput) *mcp.CallToolResult {
 	wi := out.WorkItem
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Work Item #%d: %s", wi.IID, wi.Title))
@@ -43,6 +49,7 @@ func FormatGetMarkdown(out GetOutput) *mcp.CallToolResult {
 	c.Text("Description", wi.Description)
 	writeLinkedItems(c, wi)
 	writeChildren(c, wi)
+	toolutil.WriteWorkItemFeatures(c, out.Features)
 	c.End(toolutil.HintAction(actionWorkItemUpdate, "modify this work item"))
 	return toolutil.ToolResultWithMarkdown(b.String())
 }
@@ -263,6 +270,7 @@ func FormatWorkItemTypeListMarkdown(out WorkItemTypeListOutput) *mcp.CallToolRes
 
 func init() {
 	toolutil.RegisterMarkdownResult(FormatGetMarkdown)
+	toolutil.RegisterMarkdownResult(FormatReadMarkdown)
 	toolutil.RegisterMarkdownResult(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatConvertMarkdown)
 	toolutil.RegisterMarkdownResult(FormatWorkItemTypeListMarkdown)

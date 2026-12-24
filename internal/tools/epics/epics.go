@@ -551,6 +551,26 @@ func workItemsSort(orderBy, sort string) *string {
 type GetInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the group (e.g. my-group),required"`
 	IID      int64  `json:"epic_iid" jsonschema:"Epic IID within the group,required"`
+
+	Include []string `json:"include,omitempty" jsonschema:"Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. ai_session needs GitLab 19.7 or later, and an older one refuses the whole read over it"`
+}
+
+// epicFeatures are the features an epic has among the ones a read can name,
+// by the widgets GitLab gives the type (ee/app/models/work_items/
+// types_framework/system_defined/definitions/epic.rb, at v19.7.0-ee). That
+// list has verification_status too, which is left out because it reads the
+// requirement of the work item and an epic has none, so GitLab answers
+// unverified for every epic (ee/app/models/work_items/widgets/
+// verification_status.rb).
+var epicFeatures = []string{
+	"ai_session", "award_emoji", "current_user_todos", "custom_fields", "description",
+	"notes", "notifications", "participants", "time_tracking",
+}
+
+// ReadOutput is a single epic with the widgets the read named.
+type ReadOutput struct {
+	Output
+	Features *toolutil.WorkItemFeatures `json:"features,omitempty" jsonschema:"The widgets include named"`
 }
 
 // GetLinksInput defines parameters for listing child epics (REST).
@@ -1328,22 +1348,33 @@ func applyWorkItemsTimeFilters(opts *gl.ListWorkItemsOptions, input ListInput) e
 }
 
 // Get retrieves a single epic by its IID using the Work Items API.
-func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Output, error) {
+func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (ReadOutput, error) {
 	if err := ctx.Err(); err != nil {
-		return Output{}, err
+		return ReadOutput{}, err
 	}
 	if input.FullPath == "" {
-		return Output{}, errors.New("epicGet: full_path is required. Use group.list to find the group path first")
+		return ReadOutput{}, errors.New("epicGet: full_path is required. Use group.list to find the group path first")
 	}
 	if input.IID <= 0 {
-		return Output{}, toolutil.ErrRequiredInt64("epicGet", "epic_iid")
+		return ReadOutput{}, toolutil.ErrRequiredInt64("epicGet", "epic_iid")
 	}
-	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx))
+	ctx, included, err := toolutil.IncludeWorkItemFeatures(ctx, input.Include, epicFeatures)
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithStatusHint("epicGet", err, http.StatusNotFound,
+		return ReadOutput{}, fmt.Errorf("epicGet: %w", err)
+	}
+	wi, _, err := client.GL().WorkItems.GetWorkItem(input.FullPath, input.IID, gl.WithContext(ctx), toolutil.SendWorkItemInclude(included))
+	if err != nil {
+		if hint := included.Hint(err); hint != "" {
+			return ReadOutput{}, toolutil.WrapErrWithHint("epicGet", err, hint)
+		}
+		return ReadOutput{}, toolutil.WrapErrWithStatusHint("epicGet", err, http.StatusNotFound,
 			"verify iid with group.epic_list; full_path must be the group path (e.g. group/subgroup) where the epic lives")
 	}
-	return toOutput(wi), nil
+	features, err := included.Features()
+	if err != nil {
+		return ReadOutput{}, toolutil.WrapErr("epicGet", err)
+	}
+	return ReadOutput{Output: toOutput(wi), Features: features}, nil
 }
 
 // GetLinks retrieves all child epics of a parent epic.

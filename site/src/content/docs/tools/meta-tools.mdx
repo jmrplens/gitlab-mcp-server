@@ -490,19 +490,19 @@ The nine Premium meta-tools, which Ultimate keeps, with the actions a self-manag
 
 The eleven Ultimate meta-tools, none of which the scope filter withholds for want of `admin_mode`. `gitlab_compliance_policy` calls an `/admin` route, though, so GitLab answers it only for an administrator:
 
-| Meta-tool                      | Actions | Covers                                                                                                                                                             |
-| ------------------------------ | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gitlab_attestation`           |       3 | Build attestations (SLSA provenance) and the certificates they were signed with                                                                                    |
-| `gitlab_compliance_policy`     |      16 | Security policy configuration settings and the policy store of a group or an organization                                                                          |
-| `gitlab_dependency`            |       6 | The dependency list and its exports                                                                                                                                |
-| `gitlab_dora_metrics`          |       3 | DORA metrics of a project or a group, and a project's deployment frequency                                                                                         |
-| `gitlab_external_status_check` |       8 | External status checks of a project and of its merge requests                                                                                                      |
-| `gitlab_member_role`           |       9 | Custom member roles of a group or the instance, and the instance's admin roles                                                                                     |
-| `gitlab_security_attribute`    |       5 | Security attributes and their assignment to projects (GraphQL)                                                                                                     |
-| `gitlab_security_category`     |       3 | Security categories (GraphQL)                                                                                                                                      |
-| `gitlab_security_finding`      |       1 | A pipeline's security findings (GraphQL)                                                                                                                           |
-| `gitlab_security_scan_profile` |       3 | Attaching and detaching security scan profiles, and a project's statuses (GraphQL)                                                                                 |
-| `gitlab_vulnerability`         |      28 | Vulnerabilities and their state (GraphQL), the creation of one from a finding, a pipeline's security summary, and a vulnerability's issue links, notes and exports |
+| Meta-tool                      | Actions | Covers                                                                                                                                                                                                   |
+| ------------------------------ | ------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitlab_attestation`           |       3 | Build attestations (SLSA provenance) and the certificates they were signed with                                                                                                                          |
+| `gitlab_compliance_policy`     |      16 | Security policy configuration settings and the policy store of a group or an organization                                                                                                                |
+| `gitlab_dependency`            |       6 | The dependency list and its exports                                                                                                                                                                      |
+| `gitlab_dora_metrics`          |       3 | DORA metrics of a project or a group, and a project's deployment frequency                                                                                                                               |
+| `gitlab_external_status_check` |       8 | External status checks of a project and of its merge requests                                                                                                                                            |
+| `gitlab_member_role`           |       9 | Custom member roles of a group or the instance, and the instance's admin roles                                                                                                                           |
+| `gitlab_security_attribute`    |       5 | Security attributes and their assignment to projects (GraphQL)                                                                                                                                           |
+| `gitlab_security_category`     |       3 | Security categories (GraphQL)                                                                                                                                                                            |
+| `gitlab_security_finding`      |       1 | A pipeline's security findings (GraphQL)                                                                                                                                                                 |
+| `gitlab_security_scan_profile` |       3 | Attaching and detaching security scan profiles, and a project's statuses (GraphQL)                                                                                                                       |
+| `gitlab_vulnerability`         |      32 | Vulnerabilities and their state in a project, a group or the instance (GraphQL), the creation of one from a finding, a pipeline's security summary, and a vulnerability's issue links, notes and exports |
 
 `gitlab_orbit` holds different actions on each instance class: the three administrator writes GitLab serves on a self-managed instance, which its row counts, and eighteen on GitLab.com ([Orbit](/gitlab-mcp-server/tools/orbit/)).
 

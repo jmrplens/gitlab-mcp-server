@@ -85,13 +85,14 @@ func deprecatedField(service, schemaType, field, source, replacement string) sen
 	}
 }
 
-// workItemThirdPartyFeature is why a work item feature belongs to a part of
-// GitLab this server serves no tool for.
-func workItemThirdPartyFeature(feature, what string) sentDeclaration {
+// workItemIncludedFeature declares a work item feature client-go's documents
+// leave out and a read answers when its caller names it.
+func workItemIncludedFeature(feature, what string) sentDeclaration {
 	return sentDeclaration{
-		Package: workItemsService, SchemaType: "WorkItemFeatures", Field: feature, Category: categoryOutsideSurface,
-		Reason: "The widget is " + what + ", a part of GitLab this server serves no tool for, so a work item tool " +
-			"answering with it would start that surface inside another domain.",
+		Package: workItemsService, SchemaType: "WorkItemFeatures", Field: feature, Category: categorySeparateAction,
+		Reason: "The widget is " + what + ", which client-go's documents leave out and most callers have no use for. " +
+			"The work item read answers with it when its include names it, in a selection toolutil adds to " +
+			"client-go's document.",
 	}
 }
 
@@ -486,19 +487,19 @@ func workItemWidgetsSDKSent() []sentDeclaration {
 		weightSource    = "ee/app/graphql/types/work_items/widgets/weight_type.rb"
 	)
 	declarations := []sentDeclaration{
-		workItemThirdPartyFeature("agentPlan", "a Duo agent's plan"),
-		workItemThirdPartyFeature("aiSession", "a Duo agent session"),
-		workItemThirdPartyFeature("crmContacts", "the customer relations contacts of the work item"),
-		workItemThirdPartyFeature("designs", "design management"),
-		workItemThirdPartyFeature("emailParticipants", "the Service Desk email participants"),
-		workItemThirdPartyFeature("escalationPolicy",
+		workItemIncludedFeature("agentPlan", "a Duo agent's plan"),
+		workItemIncludedFeature("aiSession", "a Duo agent session"),
+		workItemIncludedFeature("crmContacts", "the customer relations contacts of the work item"),
+		workItemIncludedFeature("designs", "design management"),
+		workItemIncludedFeature("emailParticipants", "the Service Desk email participants"),
+		workItemIncludedFeature("escalationPolicy",
 			"the escalation policy an incident pages its on-call schedules through (GitLab 19.5, Enterprise only)"),
-		workItemThirdPartyFeature("escalationStatus",
+		workItemIncludedFeature("escalationStatus",
 			"an incident's escalation status, whether its paging is triggered, acknowledged, resolved or ignored (GitLab 19.5)"),
-		workItemThirdPartyFeature("linkedResources", "the incident linked resources (Zoom and similar links)"),
-		workItemThirdPartyFeature("requirementLegacy", "the legacy requirements identifier"),
-		workItemThirdPartyFeature("testReports", "the requirement test reports"),
-		workItemThirdPartyFeature("verificationStatus", "the requirement verification status"),
+		workItemIncludedFeature("linkedResources", "the incident linked resources (Zoom and similar links)"),
+		workItemIncludedFeature("requirementLegacy", "the legacy requirements identifier"),
+		workItemIncludedFeature("testReports", "the requirement test reports"),
+		workItemIncludedFeature("verificationStatus", "the requirement verification status"),
 		{
 			Package: workItemsService, SchemaType: "WorkItemFeatures", Field: "awardEmoji", Category: categorySeparateAction,
 			Reason: "The emoji reactions, a list a caller pages through and changes with mutations of its own, which the " +

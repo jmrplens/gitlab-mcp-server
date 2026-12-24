@@ -2299,6 +2299,71 @@ func TestGet_HierarchyAndWidgetIDs_RoundTrip(t *testing.T) {
 	})
 }
 
+// TestGet_Include_AsksForTheWidgetsAndPublishesThem verifies include adds the
+// widgets it names to the query, and that they come back beside the epic, in
+// the answer and in the card.
+func TestGet_Include_AsksForTheWidgetsAndPublishesThem(t *testing.T) {
+	var query string
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read request body: %v", err)
+		}
+		query = string(raw)
+		testutil.RespondJSON(w, http.StatusOK, `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/7","iid":"7","title":"Plan","included":{`+
+			`"notifications":{"subscribed":true,"email_enabled":true}}}}}}`)
+	}))
+	out, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 7, Include: []string{"notifications"}})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if !strings.Contains(query, "included: features { notifications {") {
+		t.Errorf("the query asks for other widgets than include names: %s", query)
+	}
+	if out.IID != 7 || out.Features == nil || out.Features.Notifications == nil || !out.Features.Notifications.Subscribed {
+		t.Errorf("read %+v with features %+v, want the notifications of the epic", out.Output, out.Features)
+	}
+	text := FormatReadMarkdown(out)
+	for _, want := range []string{"## Epic &7: Plan", "### Included widgets", `"subscribed": true`} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(text, want) {
+				t.Errorf("the card does not show it:\n%s", text)
+			}
+		})
+	}
+}
+
+// TestGet_Include_Refusals verifies a widget no epic has is refused before any
+// request, and that a refusal include brings about says what to leave out
+// where one of the epic itself still says how to find it.
+func TestGet_Include_Refusals(t *testing.T) {
+	tests := []struct {
+		name    string
+		include []string
+		answer  string
+		want    string
+	}{
+		{"widget no epic has", []string{"severity"}, "", `invalid include "severity"`},
+		{"too complex", []string{"notes"}, `{"errors":[{"message":"Query has complexity of 300, which exceeds max complexity of 250"}]}`, "name fewer widgets"},
+		{"unreadable widget", []string{"notes"}, `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/7","iid":"7","included":{"notes":7}}}}}`, "epicGet"},
+		{"no such epic", []string{"notes"}, `{"data":{"namespace":{"workItem":null}}}`, "group.epic_list"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tt.answer == "" {
+					t.Error("a request was sent")
+				}
+				testutil.RespondJSON(w, http.StatusOK, tt.answer)
+			}))
+			_, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 7, Include: tt.include})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one holding %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestFormatOutputMarkdown_HierarchyAndWidgetIDs verifies the detail view
 // renders the child table and the milestone id.
 func TestFormatOutputMarkdown_HierarchyAndWidgetIDs(t *testing.T) {

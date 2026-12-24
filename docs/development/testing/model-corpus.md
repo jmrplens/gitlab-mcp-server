@@ -25,7 +25,7 @@ which is the ground the boundary test sanctions it on.
 | ---------------------- | ----------: |
 | Cases                  |         258 |
 | Steps declared         |         464 |
-| Catalog actions named  | 313 of 1620 |
+| Catalog actions named  | 313 of 1624 |
 | Catalog domains named  |    42 of 49 |
 | Standalone tools named |           5 |
 | Worlds asked for       |    74 of 74 |
@@ -74,7 +74,7 @@ which is the ground the boundary test sanctions it on.
 | tag                   |             3 |                      9 |
 | template              |             1 |                     12 |
 | user                  |             5 |                    102 |
-| vulnerability         |             5 |                     28 |
+| vulnerability         |             5 |                     32 |
 | wiki                  |             5 |                     11 |
 
 ## Actions the corpus names

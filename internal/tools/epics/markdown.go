@@ -82,6 +82,12 @@ func normalizedState(state string) string {
 // the description as quoted prose, then the hierarchy it carries as nested
 // collections.
 func FormatOutputMarkdown(e Output) string {
+	return FormatReadMarkdown(ReadOutput{Output: e})
+}
+
+// FormatReadMarkdown renders a single epic as [FormatOutputMarkdown] does,
+// with the widgets the read named after it.
+func FormatReadMarkdown(e ReadOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, fmt.Sprintf("Epic &%d: %s", e.IID, e.Title))
 	c.Markdown("State", stateCell(e.State))
@@ -113,6 +119,7 @@ func FormatOutputMarkdown(e Output) string {
 	c.Text("Description", e.Description)
 	writeLinkedItems(c, e.LinkedItems)
 	writeChildren(c, e.Children)
+	toolutil.WriteWorkItemFeatures(c, e.Features)
 	c.End(
 		toolutil.HintAction(actionEpicUpdate, "modify this epic"),
 		toolutil.HintAction(actionEpicGetLinks, "see child epics"),
@@ -327,6 +334,7 @@ func FormatTodoMarkdown(out TodoOutput) string {
 
 func init() {
 	toolutil.RegisterMarkdown(FormatOutputMarkdown)
+	toolutil.RegisterMarkdown(FormatReadMarkdown)
 	toolutil.RegisterMarkdown(FormatListMarkdown)
 	toolutil.RegisterMarkdown(FormatLinksMarkdown)
 	toolutil.RegisterMarkdown(FormatRelatedListMarkdown)

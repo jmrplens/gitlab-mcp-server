@@ -14378,6 +14378,8 @@
             "namespace.workItems.nodes.features.milestone",
             "namespace.workItems.nodes.features.milestone.milestone",
             "namespace.workItems.nodes.features.startAndDueDate",
+            "namespace.workItems.nodes.features.status",
+            "namespace.workItems.nodes.features.status.status",
             "namespace.workItems.nodes.features.weight",
             "namespace.workItems.nodes.workItemType",
             "namespace.workItems.pageInfo"
@@ -43178,21 +43180,29 @@
             "project.pipeline.securityReportFindings.nodes.evidence.supportingMessages.response.headers",
             "project.pipeline.securityReportFindings.nodes.findingTokenStatus",
             "project.pipeline.securityReportFindings.nodes.identifiers",
+            "project.pipeline.securityReportFindings.nodes.issueLinks",
+            "project.pipeline.securityReportFindings.nodes.issueLinks.nodes",
+            "project.pipeline.securityReportFindings.nodes.issueLinks.nodes.issue",
             "project.pipeline.securityReportFindings.nodes.links",
             "project.pipeline.securityReportFindings.nodes.location",
             "project.pipeline.securityReportFindings.nodes.location.dependency",
             "project.pipeline.securityReportFindings.nodes.location.dependency.package",
             "project.pipeline.securityReportFindings.nodes.location.kubernetesResource",
             "project.pipeline.securityReportFindings.nodes.location.kubernetesResource.agent",
+            "project.pipeline.securityReportFindings.nodes.mergeRequest",
             "project.pipeline.securityReportFindings.nodes.remediations",
             "project.pipeline.securityReportFindings.nodes.scanner",
+            "project.pipeline.securityReportFindings.nodes.severityOverrides",
+            "project.pipeline.securityReportFindings.nodes.severityOverrides.nodes",
+            "project.pipeline.securityReportFindings.nodes.severityOverrides.nodes.author",
             "project.pipeline.securityReportFindings.nodes.vulnerability",
             "project.pipeline.securityReportFindings.pageInfo"
           ],
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
-            "securityfindings.List"
+            "securityfindings.List",
+            "securityfindings.ListInput.variables"
           ]
         },
         {
@@ -50703,15 +50713,30 @@
           ],
           "positions": [
             "vulnerability",
+            "vulnerability.aiWorkflows",
+            "vulnerability.aiWorkflows.nodes",
+            "vulnerability.aiWorkflows.nodes.workflow",
+            "vulnerability.archivalInformation",
+            "vulnerability.ascpComponent",
             "vulnerability.confirmedBy",
             "vulnerability.cveEnrichment",
             "vulnerability.cvss",
+            "vulnerability.dependencies",
+            "vulnerability.dependencies.nodes",
+            "vulnerability.dependencies.nodes.location",
             "vulnerability.dismissedBy",
+            "vulnerability.externalIssueLinks",
+            "vulnerability.externalIssueLinks.nodes",
+            "vulnerability.externalIssueLinks.nodes.externalIssue",
             "vulnerability.findingTokenStatus",
+            "vulnerability.flags",
+            "vulnerability.flags.nodes",
             "vulnerability.identifiers",
+            "vulnerability.initialDetectedPipeline",
             "vulnerability.issueLinks",
             "vulnerability.issueLinks.nodes",
             "vulnerability.issueLinks.nodes.issue",
+            "vulnerability.latestDetectedPipeline",
             "vulnerability.links",
             "vulnerability.location",
             "vulnerability.location.dependency",
@@ -50719,15 +50744,226 @@
             "vulnerability.location.kubernetesResource",
             "vulnerability.location.kubernetesResource.agent",
             "vulnerability.mergeRequest",
+            "vulnerability.mergeRequests",
+            "vulnerability.mergeRequests.nodes",
             "vulnerability.primaryIdentifier",
             "vulnerability.project",
+            "vulnerability.representationInformation",
             "vulnerability.resolvedBy",
-            "vulnerability.scanner"
+            "vulnerability.scanner",
+            "vulnerability.severityOverrides",
+            "vulnerability.severityOverrides.nodes",
+            "vulnerability.severityOverrides.nodes.author",
+            "vulnerability.stateTransitions",
+            "vulnerability.stateTransitions.nodes",
+            "vulnerability.stateTransitions.nodes.author",
+            "vulnerability.trackedRef"
           ],
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
             "vulnerabilities.Get"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.group_list",
+      "handlers": [
+        "vulnerabilities.GroupList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryListGroupVulnerabilities)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "group",
+            "group.vulnerabilities",
+            "group.vulnerabilities.nodes",
+            "group.vulnerabilities.nodes.aiWorkflows",
+            "group.vulnerabilities.nodes.aiWorkflows.nodes",
+            "group.vulnerabilities.nodes.aiWorkflows.nodes.workflow",
+            "group.vulnerabilities.nodes.archivalInformation",
+            "group.vulnerabilities.nodes.ascpComponent",
+            "group.vulnerabilities.nodes.confirmedBy",
+            "group.vulnerabilities.nodes.cveEnrichment",
+            "group.vulnerabilities.nodes.cvss",
+            "group.vulnerabilities.nodes.dismissedBy",
+            "group.vulnerabilities.nodes.findingTokenStatus",
+            "group.vulnerabilities.nodes.flags",
+            "group.vulnerabilities.nodes.flags.nodes",
+            "group.vulnerabilities.nodes.identifiers",
+            "group.vulnerabilities.nodes.initialDetectedPipeline",
+            "group.vulnerabilities.nodes.issueLinks",
+            "group.vulnerabilities.nodes.issueLinks.nodes",
+            "group.vulnerabilities.nodes.issueLinks.nodes.issue",
+            "group.vulnerabilities.nodes.latestDetectedPipeline",
+            "group.vulnerabilities.nodes.links",
+            "group.vulnerabilities.nodes.location",
+            "group.vulnerabilities.nodes.location.dependency",
+            "group.vulnerabilities.nodes.location.dependency.package",
+            "group.vulnerabilities.nodes.location.kubernetesResource",
+            "group.vulnerabilities.nodes.location.kubernetesResource.agent",
+            "group.vulnerabilities.nodes.mergeRequest",
+            "group.vulnerabilities.nodes.mergeRequests",
+            "group.vulnerabilities.nodes.mergeRequests.nodes",
+            "group.vulnerabilities.nodes.primaryIdentifier",
+            "group.vulnerabilities.nodes.project",
+            "group.vulnerabilities.nodes.representationInformation",
+            "group.vulnerabilities.nodes.resolvedBy",
+            "group.vulnerabilities.nodes.scanner",
+            "group.vulnerabilities.nodes.severityOverrides",
+            "group.vulnerabilities.nodes.severityOverrides.nodes",
+            "group.vulnerabilities.nodes.severityOverrides.nodes.author",
+            "group.vulnerabilities.nodes.stateTransitions",
+            "group.vulnerabilities.nodes.stateTransitions.nodes",
+            "group.vulnerabilities.nodes.stateTransitions.nodes.author",
+            "group.vulnerabilities.nodes.trackedRef",
+            "group.vulnerabilities.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.GroupList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.group_severity_count",
+      "handlers": [
+        "vulnerabilities.GroupSeverityCount"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query group (queryGroupSeverityCount)",
+          "root_fields": [
+            "group"
+          ],
+          "positions": [
+            "group",
+            "group.vulnerabilitySeveritiesCount"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.GroupSeverityCount"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.instance_list",
+      "handlers": [
+        "vulnerabilities.InstanceList"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query vulnerabilities (queryListInstanceVulnerabilities)",
+          "root_fields": [
+            "vulnerabilities"
+          ],
+          "positions": [
+            "vulnerabilities",
+            "vulnerabilities.nodes",
+            "vulnerabilities.nodes.aiWorkflows",
+            "vulnerabilities.nodes.aiWorkflows.nodes",
+            "vulnerabilities.nodes.aiWorkflows.nodes.workflow",
+            "vulnerabilities.nodes.archivalInformation",
+            "vulnerabilities.nodes.ascpComponent",
+            "vulnerabilities.nodes.confirmedBy",
+            "vulnerabilities.nodes.cveEnrichment",
+            "vulnerabilities.nodes.cvss",
+            "vulnerabilities.nodes.dismissedBy",
+            "vulnerabilities.nodes.findingTokenStatus",
+            "vulnerabilities.nodes.flags",
+            "vulnerabilities.nodes.flags.nodes",
+            "vulnerabilities.nodes.identifiers",
+            "vulnerabilities.nodes.initialDetectedPipeline",
+            "vulnerabilities.nodes.issueLinks",
+            "vulnerabilities.nodes.issueLinks.nodes",
+            "vulnerabilities.nodes.issueLinks.nodes.issue",
+            "vulnerabilities.nodes.latestDetectedPipeline",
+            "vulnerabilities.nodes.links",
+            "vulnerabilities.nodes.location",
+            "vulnerabilities.nodes.location.dependency",
+            "vulnerabilities.nodes.location.dependency.package",
+            "vulnerabilities.nodes.location.kubernetesResource",
+            "vulnerabilities.nodes.location.kubernetesResource.agent",
+            "vulnerabilities.nodes.mergeRequest",
+            "vulnerabilities.nodes.mergeRequests",
+            "vulnerabilities.nodes.mergeRequests.nodes",
+            "vulnerabilities.nodes.primaryIdentifier",
+            "vulnerabilities.nodes.project",
+            "vulnerabilities.nodes.representationInformation",
+            "vulnerabilities.nodes.resolvedBy",
+            "vulnerabilities.nodes.scanner",
+            "vulnerabilities.nodes.severityOverrides",
+            "vulnerabilities.nodes.severityOverrides.nodes",
+            "vulnerabilities.nodes.severityOverrides.nodes.author",
+            "vulnerabilities.nodes.stateTransitions",
+            "vulnerabilities.nodes.stateTransitions.nodes",
+            "vulnerabilities.nodes.stateTransitions.nodes.author",
+            "vulnerabilities.nodes.trackedRef",
+            "vulnerabilities.pageInfo"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.InstanceList"
+          ]
+        }
+      ],
+      "paths": [
+        [
+          0
+        ]
+      ]
+    },
+    {
+      "id": "vulnerability.instance_severity_count",
+      "handlers": [
+        "vulnerabilities.InstanceSeverityCount"
+      ],
+      "classic": "read_api",
+      "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query instanceSecurityDashboard (queryInstanceSeverityCount)",
+          "root_fields": [
+            "instanceSecurityDashboard"
+          ],
+          "positions": [
+            "instanceSecurityDashboard",
+            "instanceSecurityDashboard.vulnerabilitySeveritiesCount"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "vulnerabilities.InstanceSeverityCount"
           ]
         }
       ],
@@ -50826,15 +51062,24 @@
             "project",
             "project.vulnerabilities",
             "project.vulnerabilities.nodes",
+            "project.vulnerabilities.nodes.aiWorkflows",
+            "project.vulnerabilities.nodes.aiWorkflows.nodes",
+            "project.vulnerabilities.nodes.aiWorkflows.nodes.workflow",
+            "project.vulnerabilities.nodes.archivalInformation",
+            "project.vulnerabilities.nodes.ascpComponent",
             "project.vulnerabilities.nodes.confirmedBy",
             "project.vulnerabilities.nodes.cveEnrichment",
             "project.vulnerabilities.nodes.cvss",
             "project.vulnerabilities.nodes.dismissedBy",
             "project.vulnerabilities.nodes.findingTokenStatus",
+            "project.vulnerabilities.nodes.flags",
+            "project.vulnerabilities.nodes.flags.nodes",
             "project.vulnerabilities.nodes.identifiers",
+            "project.vulnerabilities.nodes.initialDetectedPipeline",
             "project.vulnerabilities.nodes.issueLinks",
             "project.vulnerabilities.nodes.issueLinks.nodes",
             "project.vulnerabilities.nodes.issueLinks.nodes.issue",
+            "project.vulnerabilities.nodes.latestDetectedPipeline",
             "project.vulnerabilities.nodes.links",
             "project.vulnerabilities.nodes.location",
             "project.vulnerabilities.nodes.location.dependency",
@@ -50842,10 +51087,20 @@
             "project.vulnerabilities.nodes.location.kubernetesResource",
             "project.vulnerabilities.nodes.location.kubernetesResource.agent",
             "project.vulnerabilities.nodes.mergeRequest",
+            "project.vulnerabilities.nodes.mergeRequests",
+            "project.vulnerabilities.nodes.mergeRequests.nodes",
             "project.vulnerabilities.nodes.primaryIdentifier",
             "project.vulnerabilities.nodes.project",
+            "project.vulnerabilities.nodes.representationInformation",
             "project.vulnerabilities.nodes.resolvedBy",
             "project.vulnerabilities.nodes.scanner",
+            "project.vulnerabilities.nodes.severityOverrides",
+            "project.vulnerabilities.nodes.severityOverrides.nodes",
+            "project.vulnerabilities.nodes.severityOverrides.nodes.author",
+            "project.vulnerabilities.nodes.stateTransitions",
+            "project.vulnerabilities.nodes.stateTransitions.nodes",
+            "project.vulnerabilities.nodes.stateTransitions.nodes.author",
+            "project.vulnerabilities.nodes.trackedRef",
             "project.vulnerabilities.pageInfo"
           ],
           "class": "mandatory",
