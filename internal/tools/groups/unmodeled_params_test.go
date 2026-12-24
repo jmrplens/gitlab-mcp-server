@@ -22,6 +22,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // sentRequest runs call against a GitLab that answers with response and
@@ -94,14 +95,14 @@ var updateSettingsCases = map[string]struct {
 	"duo_code_review_default_level":     {UpdateSettingsInput{DuoCodeReviewDefaultLevel: "standard"}, `"standard"`},
 	"duo_core_features_enabled":         {UpdateSettingsInput{DuoCoreFeaturesEnabled: new(false)}, `false`},
 	"model_prompt_cache_enabled":        {UpdateSettingsInput{ModelPromptCacheEnabled: new(false)}, `false`},
-	"duo_template_project_id":           {UpdateSettingsInput{DuoTemplateProjectID: new(int64(42))}, `42`},
+	"duo_template_project_id":           {UpdateSettingsInput{DuoTemplateProjectID: toolutil.NullableOf(int64(42))}, `42`},
 	"enabled_foundational_flows":        {UpdateSettingsInput{EnabledFoundationalFlows: []string{"developer/v1", "fix_pipeline/v1"}}, `["developer/v1","fix_pipeline/v1"]`},
 	"foundational_agents_statuses": {
 		UpdateSettingsInput{FoundationalAgentsStatuses: []FoundationalAgentStatusInput{{Reference: "duo_planner", Enabled: new(false)}, {Reference: "analytics_agent", Enabled: new(true)}}},
 		`[{"reference":"duo_planner","enabled":false},{"reference":"analytics_agent","enabled":true}]`,
 	},
 	"duo_namespace_access_rules": {
-		UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: 7, Features: []string{"duo_classic", "duo_agent_platform"}}, {Features: []string{"duo_classic"}}}},
+		UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: new(int64(7)), Features: []string{"duo_classic", "duo_agent_platform"}}, {Features: []string{"duo_classic"}}}},
 		`[{"through_namespace":{"id":7},"features":["duo_classic","duo_agent_platform"]},{"features":["duo_classic"]}]`,
 	},
 	"ai_governance_dap_dashboard_enabled":                  {UpdateSettingsInput{GovernanceDuoDashboard: new(false)}, `false`},
@@ -171,6 +172,18 @@ func TestUpdate_EmptyLists_AreSentAsEmpty(t *testing.T) {
 	assertBody(t, body, `{"enabled_foundational_flows":[],"foundational_agents_statuses":[],"duo_namespace_access_rules":[]}`)
 }
 
+// TestUpdate_TemplateProjectNull_IsSentAsNull verifies that a null, which
+// removes the template project of the group, is told from one left out:
+// ee/app/services/ee/groups/update_service.rb stores what the key carries and
+// refuses 0 as a project it cannot find.
+func TestUpdate_TemplateProjectNull_IsSentAsNull(t *testing.T) {
+	_, body := sentRequest(t, `{"id":1,"name":"g"}`, func(client *gitlabclient.Client) error {
+		_, err := Update(t.Context(), client, UpdateInput{GroupID: "1", DuoTemplateProjectID: toolutil.NullableNull[int64]()})
+		return err
+	})
+	assertBody(t, body, `{"duo_template_project_id":null}`)
+}
+
 // TestUpdate_CodeReviewFlowConsent_GoesWithTheFlows verifies that the consent
 // is sent beside the flow selection GitLab reads it with.
 func TestUpdate_CodeReviewFlowConsent_GoesWithTheFlows(t *testing.T) {
@@ -195,8 +208,9 @@ func TestUpdate_SettingsGitLabWouldNotApply_AreRefusedBeforeAnyRequest(t *testin
 		{"a consent without the flows", UpdateSettingsInput{CreateCodeReviewFlowConsent: new(true)}, "Send the whole flow selection with it, code_review/v1 included"},
 		{"an agent without its state", UpdateSettingsInput{FoundationalAgentsStatuses: []FoundationalAgentStatusInput{{Reference: "duo_planner", Enabled: new(true)}, {Reference: "analytics_agent"}}}, "foundational_agents_statuses[1] needs both reference and enabled"},
 		{"an agent without its reference", UpdateSettingsInput{FoundationalAgentsStatuses: []FoundationalAgentStatusInput{{Enabled: new(true)}}}, "foundational_agents_statuses[0] needs both reference and enabled"},
-		{"a rule without its features", UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: 7}}}, "duo_namespace_access_rules[0] names no feature, and GitLab drops such a rule. Leave the rule out"},
-		{"a rule with no feature, which alone would lift every limit", UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: 7, Features: []string{"duo_classic"}}, {Features: []string{}}}}, "duo_namespace_access_rules[1] names no feature"},
+		{"a rule without its features", UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: new(int64(7))}}}, "duo_namespace_access_rules[0] names no feature, and GitLab drops such a rule. Leave the rule out"},
+		{"a rule with no feature, which alone would lift every limit", UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{ThroughNamespaceID: new(int64(7)), Features: []string{"duo_classic"}}, {Features: []string{}}}}, "duo_namespace_access_rules[1] names no feature"},
+		{"a rule for the subgroup 0, which is not the rule for everybody", UpdateSettingsInput{DuoNamespaceAccessRules: []DuoNamespaceAccessRuleInput{{Features: []string{"duo_classic"}}, {ThroughNamespaceID: new(int64(0)), Features: []string{"duo_classic"}}}}, "duo_namespace_access_rules[1] has through_namespace_id 0, which is no subgroup"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))

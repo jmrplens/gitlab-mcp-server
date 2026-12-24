@@ -56,7 +56,7 @@ type FoundationalAgentStatusInput struct {
 // DuoNamespaceAccessRuleInput says which GitLab Duo features the direct
 // members of one subgroup, or everybody, may use.
 type DuoNamespaceAccessRuleInput struct {
-	ThroughNamespaceID int64    `json:"through_namespace_id,omitempty" jsonschema:"ID of the direct subgroup whose direct members the rule is for. Omit it for the default rule, which is for everybody. GitLab drops a rule for a group that is not a direct subgroup"`
+	ThroughNamespaceID *int64   `json:"through_namespace_id,omitempty" jsonschema:"ID of the direct subgroup whose direct members the rule is for. Omit it for the default rule, which is for everybody. GitLab drops a rule for a group that is not a direct subgroup"`
 	Features           []string `json:"features"                       jsonschema:"Features the rule allows: duo_classic, duo_agent_platform. Name at least one. While a rule stands, whoever no rule names may use none,required"`
 }
 
@@ -72,7 +72,7 @@ type UpdateSettingsInput struct {
 	DuoCodeReviewDefaultLevel     string                         `json:"duo_code_review_default_level,omitempty"     jsonschema:"Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one"`
 	DuoCoreFeaturesEnabled        *bool                          `json:"duo_core_features_enabled,omitempty"         jsonschema:"Turn GitLab Duo Core on. Top-level groups only: GitLab refuses it on a subgroup. GitLab drops it where the group has no GitLab Duo"`
 	ModelPromptCacheEnabled       *bool                          `json:"model_prompt_cache_enabled,omitempty"        jsonschema:"Let the model provider cache GitLab Duo prompts. GitLab drops it where the group has no GitLab Duo"`
-	DuoTemplateProjectID          *int64                         `json:"duo_template_project_id,omitempty"           jsonschema:"ID of a project of this group or a subgroup whose custom instructions GitLab Duo Code Review follows in every project of the group. GitLab drops it where the group has no GitLab Duo"`
+	DuoTemplateProjectID          toolutil.Nullable[int64]       `json:"duo_template_project_id,omitzero"            jsonschema:"ID of a project of this group or a subgroup whose custom instructions GitLab Duo Code Review follows in every project of the group. Pass null to remove it. GitLab drops it where the group has no GitLab Duo. Omit the field to leave it untouched"`
 	EnabledFoundationalFlows      []string                       `json:"enabled_foundational_flows,omitempty"        jsonschema:"References of the GitLab-shipped flows that stay on, such as code_review/v1, developer/v1, fix_pipeline/v1 or sast_fp_detection/v1. Set it on the top-level group, whose selection its subgroups follow. Replaces the whole selection, and [] turns every flow off. GitLab drops a reference it does not know, and the whole field where the group has no GitLab Duo. Omit the field to leave the selection untouched"`
 	CreateCodeReviewFlowConsent   *bool                          `json:"create_code_review_flow_consent,omitempty"   jsonschema:"Record the group's consent to route code reviews through the code review flow, for a top-level group with GitLab Duo Enterprise. Send it with an enabled_foundational_flows that names code_review/v1"`
 	FoundationalAgentsStatuses    []FoundationalAgentStatusInput `json:"foundational_agents_statuses,omitempty"      jsonschema:"Which GitLab-shipped agents are on, for a top-level group. Replaces every stored status: an agent left out goes back to the group's default, and [] sends all of them there. GitLab drops it where the group has no GitLab Duo. Omit the field to leave them untouched"`
@@ -157,7 +157,9 @@ func updateSettings(input UpdateSettingsInput) toolutil.UnmodeledParams {
 
 // checkUpdateSettings refuses under op the settings GitLab would take without
 // doing what they ask: a consent with no flow selection beside it, which it
-// skips, and a list entry without the value that says what it does.
+// skips, a list entry without the value that says what it does, and an access
+// rule for the subgroup 0, which there is none of: read as one left out, it
+// would be a rule for everybody.
 func checkUpdateSettings(op string, input UpdateSettingsInput) error {
 	if input.CreateCodeReviewFlowConsent != nil && input.EnabledFoundationalFlows == nil {
 		return fmt.Errorf("%s: create_code_review_flow_consent is read only beside enabled_foundational_flows. Send the whole flow selection with it, code_review/v1 included", op)
@@ -170,6 +172,9 @@ func checkUpdateSettings(op string, input UpdateSettingsInput) error {
 	for i, rule := range input.DuoNamespaceAccessRules {
 		if len(rule.Features) == 0 {
 			return fmt.Errorf("%s: duo_namespace_access_rules[%d] names no feature, and GitLab drops such a rule. Leave the rule out: while another rule stands, whoever no rule names may use no feature", op, i)
+		}
+		if id := rule.ThroughNamespaceID; id != nil && *id == 0 {
+			return fmt.Errorf("%s: duo_namespace_access_rules[%d] has through_namespace_id 0, which is no subgroup, and GitLab drops such a rule. Send the ID of a direct subgroup, or leave through_namespace_id out for the default rule, which is for everybody", op, i)
 		}
 	}
 	return nil
@@ -196,8 +201,8 @@ func accessRules(rules []DuoNamespaceAccessRuleInput) []sentAccessRule {
 	sent := make([]sentAccessRule, len(rules))
 	for i, rule := range rules {
 		sent[i].Features = rule.Features
-		if rule.ThroughNamespaceID != 0 {
-			sent[i].ThroughNamespace = &sentThroughNamespace{ID: rule.ThroughNamespaceID}
+		if id := rule.ThroughNamespaceID; id != nil {
+			sent[i].ThroughNamespace = &sentThroughNamespace{ID: *id}
 		}
 	}
 	return sent
