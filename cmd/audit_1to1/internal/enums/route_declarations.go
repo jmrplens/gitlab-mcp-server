@@ -162,13 +162,14 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonUntestableHook, "trigger", untestableHooks, "group.hook_test")
 	deliberate(reasonGroupDeployToken, "trigger", []string{"resource_deploy_token_events"}, "group.hook_test")
 	deliberate(reasonContributedSimilarity, "order_by", []string{"similarity"}, "project.list_user_contributed")
-	projectIntegrations := []string{"project.integration_get", "project.integration_delete"}
+	const projectIntegrationDelete = "project.integration_delete"
+	projectIntegrations := []string{"project.integration_get", projectIntegrationDelete}
 	groupIntegrations := []string{"project.integration_get_group", "project.integration_delete_group"}
 	deliberate(reasonProjectIntegration, "slug",
 		[]string{"apple-app-store", "github", "google-cloud-platform-artifact-registry", "google-play", "jenkins"}, groupIntegrations...)
 	deliberate(reasonGroupIntegration, "slug", []string{"workday"}, projectIntegrations...)
 	deliberate(reasonZentao, "slug", []string{"zentao"}, projectIntegrations...)
-	deliberate(reasonJiraCloudApp, "slug", []string{"jira-cloud-app"}, "project.integration_delete", "project.integration_delete_group")
+	deliberate(reasonJiraCloudApp, "slug", []string{"jira-cloud-app"}, projectIntegrationDelete, "project.integration_delete_group")
 	deliberate(reasonProjectMinimalAccess, "access_level", []string{"5"}, "access.invite_project")
 
 	// What the inputs offer that the recorded routes do not list.
@@ -177,7 +178,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		"group.service_account_pat_create", "project.service_account_pat_create",
 		"user.create_personal_access_token")
 	offered(reasonSlackSlashCommands, "slug", []string{"slack-slash-commands"}, slices.Concat(projectIntegrations, groupIntegrations)...)
-	offered(reasonSlackApplication, "slug", []string{"slack-application"}, "project.integration_delete")
+	offered(reasonSlackApplication, "slug", []string{"slack-application"}, projectIntegrationDelete)
 	offered(reasonOrbitJSON, "response_format", []string{"json"}, "orbit.query", "orbit.named_query", "orbit.context", "orbit.grep")
 	offered(reasonOffsetPagination, "pagination", []string{"offset"}, "repository.commit_list", "repository.file_history", "repository.tree")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")

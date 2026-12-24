@@ -521,10 +521,12 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 				"description": "Color theme, banners only: indigo (default), light-indigo, blue, light-blue, green, light-green, red, light-red, dark, or light.",
 			}),
 		}
-	case "gitlab_list_bulk_imports", "gitlab_list_bulk_import_entities":
+	case "gitlab_list_bulk_imports", "gitlab_list_bulk_import_entities", toolOfflineImportList:
 		// Docs: https://docs.gitlab.com/api/bulk_imports/ say only "Import status";
 		// API: lib/api/bulk_imports.rb enforces BulkImport.all_human_statuses and
-		// BulkImports::Entity.all_human_statuses, the same six states in both.
+		// BulkImports::Entity.all_human_statuses, and an offline import takes
+		// Import::Offline::Import.all_human_statuses at GitLab 19.7, the same six
+		// states in all three.
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("status", "created", "started", "finished", "timeout", "failed", "canceled"),
 		}
@@ -586,11 +588,6 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		// API: Import::Offline::Export.all_human_statuses at GitLab 19.7.
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("status", "created", "started", "finished", "failed", "canceled"),
-		}
-	case toolOfflineImportList:
-		// API: Import::Offline::Import.all_human_statuses at GitLab 19.7.
-		return []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("status", "created", "started", "finished", "timeout", "failed", "canceled"),
 		}
 	case "gitlab_add_system_hook", "gitlab_edit_system_hook":
 		// API: lib/api/system_hooks.rb takes WebHook.branch_filter_strategies.
