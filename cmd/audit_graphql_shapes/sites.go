@@ -432,8 +432,9 @@ type source struct {
 }
 
 // documentSources folds the expression holding the document, or traces it to
-// where it comes from: a local variable the function gives one or more
-// constants, or a parameter the caller fills.
+// where it comes from: a constant, a parameter the caller fills, or a local
+// variable the function gives one or more of either, directly or through
+// another local.
 //
 // Constants are folded by the type checker, so a document assembled from a
 // shared fragment constant is read as the one string GitLab receives. A local
@@ -445,20 +446,37 @@ type source struct {
 // inventory makes of it (see [program.assembled]).
 //
 // A document handed through toolutil.TrimGraphQLDocument is the one it was
-// handed: the call takes out what the caller did not ask for and adds
-// nothing, so the document it was given is the most GitLab is ever sent and
-// what the decoder has to agree with.
+// handed: the call takes out what the caller did not ask for and adds nothing
+// a decoder reads, so the document it was given is the most GitLab is ever
+// sent and what the decoder has to agree with.
 func (p *program) documentSources(pkg *packages.Package, fn *ast.FuncDecl, expr ast.Expr) []source {
+	sources := p.tracedSources(pkg, fn, expr, map[types.Object]bool{})
+	if len(sources) == 0 {
+		return []source{unfolded(expr)}
+	}
+	return sources
+}
+
+// tracedSources is [program.documentSources] with the locals already
+// followed. One met again adds nothing, since each of its values was read the
+// first time, which is what lets a local be trimmed in place. It returns no
+// source for locals that are only ever given one another.
+func (p *program) tracedSources(pkg *packages.Package, fn *ast.FuncDecl, expr ast.Expr, followed map[types.Object]bool) []source {
 	expr = untrimmed(pkg.TypesInfo, expr)
 	switch e := expr.(type) {
 	case *ast.Ident:
 		if index, isParam := parameterIndex(pkg, fn, e); isParam {
 			return []source{{viaParam: true, param: index}}
 		}
-		if values := localValues(pkg, fn, pkg.TypesInfo.ObjectOf(e)); len(values) > 0 {
-			sources := make([]source, 0, len(values))
+		local := pkg.TypesInfo.ObjectOf(e)
+		if followed[local] {
+			return nil
+		}
+		if values := localValues(pkg, fn, local); len(values) > 0 {
+			followed[local] = true
+			var sources []source
 			for _, value := range values {
-				sources = append(sources, p.valueSource(pkg, fn, value))
+				sources = append(sources, p.tracedSources(pkg, fn, value, followed)...)
 			}
 			return sources
 		}
@@ -479,7 +497,6 @@ func (p *program) documentSources(pkg *packages.Package, fn *ast.FuncDecl, expr 
 // constant is an identifier and a selector as much as a parameter or a local
 // is, and a constant expression may be written as a call (a conversion).
 func (p *program) valueSource(pkg *packages.Package, fn *ast.FuncDecl, value ast.Expr) source {
-	value = untrimmed(pkg.TypesInfo, value)
 	if folded, ok := foldDocument(pkg, value); ok {
 		return folded
 	}
@@ -495,12 +512,16 @@ func (p *program) valueSource(pkg *packages.Package, fn *ast.FuncDecl, value ast
 const trimSuffix = "/internal/toolutil.TrimGraphQLDocument"
 
 // untrimmed reads through a call that trims a document to the document it was
-// given, and leaves any other expression as it is.
+// given, however many times it was trimmed, and leaves any other expression as
+// it is.
 func untrimmed(info *types.Info, expr ast.Expr) ast.Expr {
-	if call, isCall := ast.Unparen(expr).(*ast.CallExpr); isCall && strings.HasSuffix(calleeName(info, call), trimSuffix) {
-		return call.Args[0]
+	for {
+		call, isCall := ast.Unparen(expr).(*ast.CallExpr)
+		if !isCall || !strings.HasSuffix(calleeName(info, call), trimSuffix) {
+			return expr
+		}
+		expr = call.Args[0]
 	}
-	return expr
 }
 
 // The calls an assembled document is read through, by their full names as the
