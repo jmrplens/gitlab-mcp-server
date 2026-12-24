@@ -2490,6 +2490,29 @@ func TestListWorkItemTypes_NotFound(t *testing.T) {
 	}
 }
 
+// TestListWorkItemTypes_OnlyAvailable_TellsFalseFromLeftOut holds
+// only_available to the three things a caller can say. Left out, GitLab answers
+// the types the namespace's license and flags serve, and false asks for every
+// type unfiltered, which a dropped false answered with the first.
+func TestListWorkItemTypes_OnlyAvailable_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"full_path": testFullPath}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"onlyAvailable": ""}},
+		{Name: "every type", Params: map[string]any{"only_available": false}, Want: map[string]string{"onlyAvailable": "false"}},
+		{Name: "the caller's types", Params: map[string]any{"only_available": true}, Want: map[string]string{"onlyAvailable": "true"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListWorkItemTypesInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"data":{"namespace":{"workItemTypes":{"nodes":[],"pageInfo":{}}}}}`)
+		if _, err = ListWorkItemTypes(t.Context(), client, input); err != nil {
+			t.Fatalf("ListWorkItemTypes() error: %v", err)
+		}
+		return recorder.Variable
+	})
+}
+
 // TestListWorkItemTypes_WithOptions verifies ListWorkItemTypes passes name,
 // onlyAvailable and the forward cursor pair to the API.
 //
@@ -2515,7 +2538,7 @@ func TestListWorkItemTypes_WithOptions(t *testing.T) {
 	out, err := ListWorkItemTypes(t.Context(), client, ListWorkItemTypesInput{
 		FullPath:      testFullPath,
 		Name:          "Issue",
-		OnlyAvailable: true,
+		OnlyAvailable: new(true),
 		First:         new(10),
 		After:         "cursor-abc",
 	})

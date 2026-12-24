@@ -5587,7 +5587,7 @@ func TestCommitCreate_ContextCancelled(t *testing.T) {
 	}))
 	ctx := testutil.CancelledCtx(t)
 
-	_, err := commits.Create(ctx, client, commits.CreateInput{ProjectID: "42", Branch: "main", CommitMessage: "test", Actions: []commits.Action{{Action: "create", FilePath: "f.txt", Content: "x"}}})
+	_, err := commits.Create(ctx, client, commits.CreateInput{ProjectID: "42", Branch: "main", CommitMessage: "test", Actions: []commits.Action{{Action: "create", FilePath: "f.txt", Content: new("x")}}})
 	if err == nil {
 		t.Fatal(msgCancelledCtxErr)
 	}
@@ -6056,7 +6056,7 @@ func TestCommitCreate_AllOptionalParams(t *testing.T) {
 		AuthorEmail:   testCustomEmail,
 		AuthorName:    "Custom Author",
 		Actions: []commits.Action{
-			{Action: "create", FilePath: "new.txt", Content: "hello"},
+			{Action: "create", FilePath: "new.txt", Content: new("hello")},
 			{Action: "move", FilePath: "moved.txt", PreviousPath: "old.txt"},
 		},
 	})
@@ -6186,7 +6186,7 @@ func TestCommitToOutput_NilDate(t *testing.T) {
 		ProjectID:     "42",
 		Branch:        "main",
 		CommitMessage: "t",
-		Actions:       []commits.Action{{Action: "create", FilePath: "f.txt", Content: "x"}},
+		Actions:       []commits.Action{{Action: "create", FilePath: "f.txt", Content: new("x")}},
 	})
 	if err != nil {
 		t.Fatalf("commits.Create() unexpected error: %v", err)

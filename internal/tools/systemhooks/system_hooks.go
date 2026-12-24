@@ -128,7 +128,7 @@ type EditInput struct {
 	URL                    string  `json:"url,omitempty"             jsonschema:"Updated hook URL. A change clears the hook's secret token unless the same edit sends token, and clears every custom header" secret:"true"`
 	Name                   *string `json:"name,omitempty"            jsonschema:"Updated hook name. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description            *string `json:"description,omitempty"     jsonschema:"Updated hook description. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                  string  `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation. GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)" secret:"true"`
+	Token                  *string `json:"token,omitempty"           jsonschema:"Updated secret token for payload validation. Pass an empty string to remove it. Omit the field to leave it untouched, except that GitLab clears it when url changes, so send it again with a new url if the hook has one (token_present)" secret:"true"`
 	SigningToken           string  `json:"signing_token,omitempty"   jsonschema:"Updated write-only signing token for webhook signature validation" secret:"true"`
 	PushEvents             *bool   `json:"push_events,omitempty"             jsonschema:"Trigger on push events"`
 	PushEventsBranchFilter *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events (wildcard, regex, or branch name). Pass an empty string to remove it. Omit the field to leave it untouched"`
@@ -147,7 +147,7 @@ type EditInput struct {
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead.
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the system hook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the system hook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a hook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 }
 
 // EditOutput wraps the edited hook.
@@ -294,7 +294,6 @@ func hookOptionsFromAdd(input AddInput) hookOptions {
 func hookOptionsFromEdit(input EditInput) hookOptions {
 	return hookOptions{
 		URL:                    input.URL,
-		Token:                  input.Token,
 		SigningToken:           input.SigningToken,
 		PushEvents:             input.PushEvents,
 		BranchFilterStrategy:   input.BranchFilterStrategy,
@@ -362,6 +361,7 @@ func hookEditOptions(input EditInput) *gl.EditHookOptions {
 	// name's length only, so an empty name is one GitLab stores.
 	editOptions.Name = input.Name
 	editOptions.Description = input.Description
+	editOptions.Token = input.Token
 	editOptions.PushEventsBranchFilter = input.PushEventsBranchFilter
 	editOptions.CustomWebhookTemplate = input.CustomWebhookTemplate
 	return &editOptions
@@ -430,9 +430,9 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (AddO
 	return AddOutput{Hook: item}, nil
 }
 
-// Edit updates an existing system hook. An edit that redirects the hook or
-// replaces a secret of its own is confirmed first, as [confirmHookChange]
-// describes.
+// Edit updates an existing system hook. An edit that redirects the hook,
+// removes its token or replaces a secret of its own is confirmed first, as
+// [confirmHookChange] describes.
 //
 // Custom headers beside a URL are refused: GitLab clears every custom header
 // of a hook whose address changes, the ones of the same request included
@@ -450,9 +450,9 @@ func Edit(ctx context.Context, client *gitlabclient.Client, input EditInput) (Ed
 		return EditOutput{}, errors.New("system_hook_edit: custom_headers cannot be sent with url, since GitLab clears every custom header when the address changes: send the url first, then custom_headers in a second edit, or leave url out if it does not change")
 	}
 	edit := toolutil.HookEdit{
-		URL: input.URL, Token: input.Token != "", SigningToken: input.SigningToken != "",
+		URL: input.URL, SigningToken: input.SigningToken != "",
 		URLVariableKeys: keys.variables, CustomHeaderKeys: keys.headers,
-	}
+	}.WithToken(input.Token)
 	err = confirmHookChange(ctx, client, "system_hook_edit", input.ID, edit)
 	if err != nil {
 		return EditOutput{}, err

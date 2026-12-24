@@ -27,7 +27,7 @@ type CreateInput struct {
 	Name        string               `json:"name"                  jsonschema:"Label name,required"`
 	Color       string               `json:"color"                 jsonschema:"Label color in hex format (e.g. #FF0000),required"`
 	Description string               `json:"description,omitempty" jsonschema:"Label description"`
-	Priority    int64                `json:"priority,omitempty"    jsonschema:"Label priority (lower is higher priority, 0 means no priority)"`
+	Priority    *int64               `json:"priority,omitempty"    jsonschema:"Label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Omit it for a label with no priority"`
 	Archived    *bool                `json:"archived,omitempty"    jsonschema:"Whether to create the label in archived state"`
 }
 
@@ -39,13 +39,10 @@ type UpdateInput struct {
 	NewName     string               `json:"new_name,omitempty"    jsonschema:"New label name"`
 	Color       string               `json:"color,omitempty"       jsonschema:"New label color in hex format"`
 	Description *string              `json:"description,omitempty" jsonschema:"New label description. Pass an empty string to remove it. Omit the field to leave it untouched"`
-	// A pointer so that "not given" and "given as zero" are different
-	// requests. The schema has always promised that zero removes the priority,
-	// and with a plain int64 that promise could not be kept: encoding/json
-	// omits a zero under omitempty, so the handler could not tell a caller
-	// asking for removal from one saying nothing at all.
-	Priority *int64 `json:"priority,omitempty"    jsonschema:"New label priority, where 0 removes the priority GitLab has"`
-	Archived *bool  `json:"archived,omitempty"    jsonschema:"Set true to archive, false to unarchive"`
+	// Not given, null and 0 are three requests: GitLab removes the priority on
+	// null alone, and 0 is the highest priority a label can have.
+	Priority toolutil.Nullable[int64] `json:"priority,omitzero"     jsonschema:"New label priority, 0 or higher. A lower number is a higher priority and 0 is the highest. Pass null to remove the priority. Omit the field to leave it untouched"`
+	Archived *bool                    `json:"archived,omitempty"    jsonschema:"Set true to archive, false to unarchive"`
 }
 
 // DeleteInput defines parameters for deleting a label.
@@ -72,7 +69,7 @@ type ListInput struct {
 	ProjectID             toolutil.StringOrInt `json:"project_id"                       jsonschema:"Project ID or URL-encoded path,required"`
 	Search                string               `json:"search,omitempty"                 jsonschema:"Filter labels by keyword search"`
 	WithCounts            bool                 `json:"with_counts,omitempty"            jsonschema:"Include issue and merge request counts"`
-	IncludeAncestorGroups bool                 `json:"include_ancestor_groups,omitempty" jsonschema:"Include labels from ancestor groups"`
+	IncludeAncestorGroups *bool                `json:"include_ancestor_groups,omitempty" jsonschema:"Include labels from ancestor groups (default true). Pass false for the project's own labels only"`
 	Archived              *bool                `json:"archived,omitempty"               jsonschema:"Filter by archived state: true returns only archived labels, false only active labels. Omit for both"`
 	toolutil.PaginationInput
 }
@@ -156,8 +153,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if input.Description != "" {
 		opts.Description = new(input.Description)
 	}
-	if input.Priority > 0 {
-		opts.Priority = gl.NewNullableWithValue(input.Priority)
+	if input.Priority != nil {
+		opts.Priority = gl.NewNullableWithValue(*input.Priority)
 	}
 	if input.Archived != nil {
 		opts.Archived = input.Archived
@@ -190,6 +187,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if input.LabelID == "" && input.Name == "" {
 		return Output{}, errors.New("labelUpdate: label_id or name is required to select the label")
 	}
+	if priority := input.Priority.Ptr(); priority != nil && *priority < 0 {
+		return Output{}, errors.New("labelUpdate: priority must be zero or greater, where 0 is the highest. Pass null to remove the label's priority")
+	}
 	opts := &gl.UpdateLabelOptions{}
 	if input.Name != "" {
 		opts.Name = new(input.Name)
@@ -203,13 +203,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	// Presence decides, never emptiness: an empty description is the caller
 	// removing it (issue 1306).
 	opts.Description = input.Description
-	if input.Priority != nil {
-		priority, err := updatedPriority(*input.Priority)
-		if err != nil {
-			return Output{}, err
-		}
-		opts.Priority = priority
-	}
+	opts.Priority = updatedPriority(input.Priority)
 	if input.Archived != nil {
 		opts.Archived = input.Archived
 	}
@@ -248,22 +242,17 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 }
 
 // updatedPriority is the priority an update sends for the one a caller asked
-// for. Early returns rather than a tagless switch, so the mutation tool, which
+// for, and nil, which client-go leaves out of the body, for one it did not
+// name. Early returns rather than a tagless switch, so the mutation tool, which
 // cannot see a case expression, measures each condition.
-func updatedPriority(priority int64) (gl.Nullable[int64], error) {
-	if priority > 0 {
-		return gl.NewNullableWithValue(priority), nil
+func updatedPriority(priority toolutil.Nullable[int64]) gl.Nullable[int64] {
+	if priority.IsNull() {
+		return gl.NewNullNullable[int64]()
 	}
-	if priority == 0 {
-		// Zero is the removal the schema promises, and it goes out as an
-		// explicit null: sending the number 0 would set a priority of zero,
-		// which is a priority rather than the absence of one.
-		return gl.NewNullNullable[int64](), nil
+	if value := priority.Ptr(); value != nil {
+		return gl.NewNullableWithValue(*value)
 	}
-	// A negative is neither a priority GitLab accepts nor the removal zero
-	// asks for, and treating it as removal would perform a change the caller
-	// did not ask for on a value they got wrong.
-	return nil, errors.New("labelUpdate: priority must be zero or greater. Pass 0 to remove the label's priority, or a positive number to set one")
+	return nil
 }
 
 // labelSelector is the label argument client-go takes for an update or a

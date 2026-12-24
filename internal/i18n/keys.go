@@ -296,6 +296,10 @@ const (
 	// ConfirmHookToken names the write-only {token} a call replaces: token
 	// or signing_token, the parameter's own name.
 	ConfirmHookToken Key = "confirm.hook.token"
+	// ConfirmHookTokenRemoved says that a call removes the token of a
+	// webhook. The signing token has no such call, since GitLab refuses an
+	// empty one.
+	ConfirmHookTokenRemoved Key = "confirm.hook.token_removed"
 	// ConfirmHookValue names the entry {key} of the write-only map {field},
 	// url_variables or custom_headers, that a call replaces.
 	ConfirmHookValue Key = "confirm.hook.value"
@@ -312,14 +316,18 @@ const (
 	// the origin {url}.
 	ConfirmExportUpload Key = "confirm.export.upload"
 	// ConfirmStatusCheck asks before an edit changes where external status
-	// check {check} in {target} sends merge requests or replaces its shared
-	// secret, {changes} each a sentence fragment that continues "This call".
+	// check {check} in {target} sends merge requests, or replaces or removes
+	// its shared secret, {changes} each a sentence fragment that continues
+	// "This call".
 	ConfirmStatusCheck Key = "confirm.status_check.delivery"
 	// ConfirmStatusCheckURL names the origin {url} an edit points an external
 	// status check at.
 	ConfirmStatusCheckURL Key = "confirm.status_check.url"
 	// ConfirmStatusCheckSecret names the shared secret an edit replaces.
 	ConfirmStatusCheckSecret Key = "confirm.status_check.secret"
+	// ConfirmStatusCheckSecretRemoved says that an edit removes the shared
+	// secret of an external status check.
+	ConfirmStatusCheckSecretRemoved Key = "confirm.status_check.secret_removed"
 	// ConfirmQuickActions asks before a note body or a description is sent
 	// that carries quick actions GitLab runs when it saves the text,
 	// {effects} each a sentence fragment that continues "this call" and

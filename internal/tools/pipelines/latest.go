@@ -89,7 +89,7 @@ type GetLatestInput struct {
 	SHA           string               `json:"sha,omitempty"           jsonschema:"Filter by commit SHA. Applies to the list fallback."`
 	Name          string               `json:"name,omitempty"          jsonschema:"Filter by pipeline name. Applies to the list fallback."`
 	Username      string               `json:"username,omitempty"      jsonschema:"Filter by username that triggered the pipeline. Applies to the list fallback."`
-	YamlErrors    bool                 `json:"yaml_errors,omitempty"   jsonschema:"Return only pipelines with YAML errors. Applies to the list fallback."`
+	YamlErrors    *bool                `json:"yaml_errors,omitempty"   jsonschema:"True for only the pipelines with YAML errors, false for only those without. Left out: both. Applies to the list fallback."`
 	OrderBy       string               `json:"order_by,omitempty"      jsonschema:"Order by field (id, status, ref, updated_at, user_id). Applies to the list fallback."`
 	Sort          string               `json:"sort,omitempty"          jsonschema:"Sort direction (asc, desc). Applies to the list fallback."`
 	CreatedAfter  string               `json:"created_after,omitempty" jsonschema:"Return pipelines created after date (ISO 8601 format). Applies to the list fallback."`

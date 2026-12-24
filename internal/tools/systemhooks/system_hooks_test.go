@@ -341,7 +341,7 @@ func TestEdit_AllOptionalFields(t *testing.T) {
 		URL:                    "https://example.com/hook2",
 		Name:                   new("Named Hook"),
 		Description:            new("Hook desc"),
-		Token:                  "secret-token",
+		Token:                  new("secret-token"),
 		SigningToken:           "signing-secret",
 		PushEvents:             &f,
 		PushEventsBranchFilter: new("main"),
@@ -853,7 +853,7 @@ var hookRequestStrings = []struct {
 }{
 	{"name", "named-hook", func(i *AddInput, v string) { i.Name = v }, func(i *EditInput, v string) { i.Name = new(v) }},
 	{"description", "described-hook", func(i *AddInput, v string) { i.Description = v }, func(i *EditInput, v string) { i.Description = new(v) }},
-	{"token", "token-value", func(i *AddInput, v string) { i.Token = v }, func(i *EditInput, v string) { i.Token = v }},
+	{"token", "token-value", func(i *AddInput, v string) { i.Token = v }, func(i *EditInput, v string) { i.Token = new(v) }},
 	{"signing_token", "signing-value", func(i *AddInput, v string) { i.SigningToken = v }, func(i *EditInput, v string) { i.SigningToken = v }},
 	{"push_events_branch_filter", "release/*", func(i *AddInput, v string) { i.PushEventsBranchFilter = v }, func(i *EditInput, v string) { i.PushEventsBranchFilter = new(v) }},
 	{"branch_filter_strategy", "wildcard", func(i *AddInput, v string) { i.BranchFilterStrategy = v }, func(i *EditInput, v string) { i.BranchFilterStrategy = v }},

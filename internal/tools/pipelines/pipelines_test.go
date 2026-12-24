@@ -907,7 +907,7 @@ func TestBuildListOpts_AllFilters(t *testing.T) {
 		SHA:           "abc123",
 		Name:          "Build",
 		Username:      "testuser",
-		YamlErrors:    true,
+		YamlErrors:    new(true),
 		OrderBy:       "updated_at",
 		Sort:          "desc",
 		CreatedAfter:  "2026-01-01T00:00:00Z",
@@ -2463,6 +2463,33 @@ func TestGet_EmbeddedUser_IsPublishedWhole(t *testing.T) {
 	})
 }
 
+// yamlErrorsCases are the three things a caller can say with yaml_errors.
+// GitLab keeps the pipelines with YAML errors for true, those without for
+// false, and both when it is left out, so a false the handler dropped listed
+// the ones the caller asked to leave out.
+var yamlErrorsCases = []testutil.PresenceCase{
+	{Name: "left out", Want: map[string]string{"yaml_errors": ""}},
+	{Name: "without errors", Params: map[string]any{"yaml_errors": false}, Want: map[string]string{"yaml_errors": "false"}},
+	{Name: "with errors", Params: map[string]any{"yaml_errors": true}, Want: map[string]string{"yaml_errors": "true"}},
+}
+
+// TestPipelineList_YamlErrors_TellsFalseFromLeftOut holds the filter of the
+// pipeline list to [yamlErrorsCases].
+func TestPipelineList_YamlErrors_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42"}, yamlErrorsCases, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf("List() error: %v", err)
+		}
+		return recorder.Param
+	})
+}
+
 // TestPipelineList_EveryOfferedFilter_ReachesTheQuery sends every filter and
 // the page pipeline.list offers in one call (the ordering keys are held by the
 // tests of the list's order) and asserts that each reaches the query of
@@ -2480,7 +2507,7 @@ func TestPipelineList_EveryOfferedFilter_ReachesTheQuery(t *testing.T) {
 
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42", Scope: "finished", Status: statusSuccess, Source: "push", Ref: "main",
-		SHA: "abc123", Name: "Build", Username: "testuser", YamlErrors: true,
+		SHA: "abc123", Name: "Build", Username: "testuser", YamlErrors: new(true),
 		CreatedAfter: "2026-01-01T00:00:00Z", CreatedBefore: "2026-12-31T23:59:59Z",
 		UpdatedAfter: "2026-06-01T00:00:00Z", UpdatedBefore: "2026-12-31T00:00:00Z",
 		Page: 2, PerPage: 50,

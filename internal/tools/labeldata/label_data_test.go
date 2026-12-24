@@ -176,11 +176,26 @@ func TestOutput_JSON_CountsOnlyWhenSent(t *testing.T) {
 // TestListOptions_ApplyFilters verifies shared option builders set pagination
 // and label-specific filters for project and group list requests.
 func TestListOptions_ApplyFilters(t *testing.T) {
-	project := NewProjectListOptions(2, 50, "bug", true, true)
+	project := NewProjectListOptions(2, 50, "bug", true, new(true))
 	assertProjectListOptions(t, project)
 
-	group := NewGroupListOptions(3, 25, "feature", true, true, true, true)
+	group := NewGroupListOptions(3, 25, "feature", true, new(true), true, new(true))
 	assertGroupListOptions(t, group)
+}
+
+// TestListOptions_FiltersTurnedOff_AreSent verifies that a false given for a
+// filter GitLab defaults to true reaches the options, each on its own field:
+// left unset, GitLab would keep the filter on.
+func TestListOptions_FiltersTurnedOff_AreSent(t *testing.T) {
+	project := NewProjectListOptions(0, 0, "", false, new(false))
+	if project.IncludeAncestorGroups == nil || *project.IncludeAncestorGroups {
+		t.Errorf("NewProjectListOptions() IncludeAncestorGroups = %v, want false", project.IncludeAncestorGroups)
+	}
+
+	group := NewGroupListOptions(0, 0, "", false, new(false), false, new(true))
+	if group.IncludeAncestorGroups == nil || *group.IncludeAncestorGroups || group.OnlyGroupLabels == nil || !*group.OnlyGroupLabels {
+		t.Errorf("NewGroupListOptions() = %+v, want the ancestors off and the group labels only", group)
+	}
 }
 
 func assertProjectListOptions(t *testing.T, project *gl.ListLabelsOptions) {
@@ -208,15 +223,15 @@ func assertGroupListOptions(t *testing.T, group *gl.ListGroupLabelsOptions) {
 // The `if` around each assignment is the whole mechanism, and until this test
 // existed no case exercised the side of it that writes nothing.
 func TestListOptions_NothingAsked_LeavesEveryOptionUnset(t *testing.T) {
-	project := NewProjectListOptions(0, 0, "", false, false)
+	project := NewProjectListOptions(0, 0, "", false, nil)
 	if project.Page != 0 || project.PerPage != 0 || project.Search != nil || project.WithCounts != nil || project.IncludeAncestorGroups != nil {
-		t.Errorf("NewProjectListOptions(0, 0, \"\", false, false) = %+v, want every field unset", project)
+		t.Errorf("NewProjectListOptions(0, 0, \"\", false, nil) = %+v, want every field unset", project)
 	}
 
-	group := NewGroupListOptions(0, 0, "", false, false, false, false)
+	group := NewGroupListOptions(0, 0, "", false, nil, false, nil)
 	if group.Page != 0 || group.PerPage != 0 || group.Search != nil || group.WithCounts != nil ||
 		group.IncludeAncestorGroups != nil || group.IncludeDescendantGroups != nil || group.OnlyGroupLabels != nil {
-		t.Errorf("NewGroupListOptions(0, 0, \"\", false, false, false, false) = %+v, want every field unset", group)
+		t.Errorf("NewGroupListOptions(0, 0, \"\", false, nil, false, nil) = %+v, want every field unset", group)
 	}
 }
 
@@ -228,12 +243,12 @@ func TestListOptions_NothingAsked_LeavesEveryOptionUnset(t *testing.T) {
 // and is refused, turning a caller's arithmetic slip into a failed request
 // instead of the first page.
 func TestListOptions_NegativePagination_IsNeverSent(t *testing.T) {
-	project := NewProjectListOptions(-1, -20, "", false, false)
+	project := NewProjectListOptions(-1, -20, "", false, nil)
 	if project.Page != 0 || project.PerPage != 0 {
 		t.Errorf("NewProjectListOptions(-1, -20, ...) pagination = (%d, %d), want (0, 0)", project.Page, project.PerPage)
 	}
 
-	group := NewGroupListOptions(-1, -20, "", false, false, false, false)
+	group := NewGroupListOptions(-1, -20, "", false, nil, false, nil)
 	if group.Page != 0 || group.PerPage != 0 {
 		t.Errorf("NewGroupListOptions(-1, -20, ...) pagination = (%d, %d), want (0, 0)", group.Page, group.PerPage)
 	}

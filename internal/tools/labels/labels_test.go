@@ -37,6 +37,75 @@ func TestUpdate_EmptyDescription_ReachesTheBody(t *testing.T) {
 	recorder.AssertMembers(t, map[string]string{"description": `""`})
 }
 
+// TestCreate_Priority_TellsZeroFromLeftOut holds a new label's priority to the
+// three things a caller can say. GitLab orders by it from 0 up, so 0 is the
+// highest priority there is and a label with none is sorted after every label
+// that has one, while the handler read 0 as none.
+func TestCreate_Priority_TellsZeroFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "name": "bug", "color": "#d9534f"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"priority": ""}},
+		{Name: "the highest priority", Params: map[string]any{"priority": 0}, Want: map[string]string{"priority": "0"}},
+		{Name: "another priority", Params: map[string]any{"priority": 3}, Want: map[string]string{"priority": "3"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[CreateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"id":1,"name":"bug"}`)
+		if _, err = Create(t.Context(), client, input); err != nil {
+			t.Fatalf("Create() error: %v", err)
+		}
+		return recorder.Member
+	})
+}
+
+// TestUpdate_Priority_TellsZeroFromNullAndLeftOut holds an update's priority
+// to the four things a caller can say: null is what removes a priority, and 0
+// is the highest one, which the handler used to send as the removal.
+func TestUpdate_Priority_TellsZeroFromNullAndLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "label_id": "1", "new_name": "defect"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"priority": ""}},
+		{Name: "removed", Params: map[string]any{"priority": nil}, Want: map[string]string{"priority": "null"}},
+		{Name: "the highest priority", Params: map[string]any{"priority": 0}, Want: map[string]string{"priority": "0"}},
+		{Name: "another priority", Params: map[string]any{"priority": 3}, Want: map[string]string{"priority": "3"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[UpdateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, `{"id":1,"name":"defect"}`)
+		if _, err = Update(t.Context(), client, input); err != nil {
+			t.Fatalf("Update() error: %v", err)
+		}
+		return recorder.Member
+	})
+}
+
+// TestList_IncludeAncestorGroups_TellsFalseFromLeftOut holds the ancestor
+// filter to the three things a caller can say: GitLab includes the labels of
+// the ancestor groups unless it is told false, so a false the handler dropped
+// returned them all the same.
+func TestList_IncludeAncestorGroups_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"include_ancestor_groups": ""}},
+		{Name: "the project's own", Params: map[string]any{"include_ancestor_groups": false}, Want: map[string]string{"include_ancestor_groups": "false"}},
+		{Name: "with the ancestors", Params: map[string]any{"include_ancestor_groups": true}, Want: map[string]string{"include_ancestor_groups": "true"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf("List() error: %v", err)
+		}
+		return recorder.Param
+	})
+}
+
 const (
 	// pathProjectLabels identifies the path project labels constant used by this package.
 	pathProjectLabels = "/api/v4/projects/42/labels"
@@ -455,9 +524,8 @@ func TestLabelCreate_ArchivedFlag(t *testing.T) {
 // "the caller said nothing" and "the caller asked for the zero value", and
 // nothing in the response can show which happened: GitLab answers a create with
 // the label it made, so a test reading only the answer passes whatever the
-// handler sent. An empty description sent as a value would be a description, and
-// a priority of 0 sent as a value would pin the label above every prioritized
-// one in the project.
+// handler sent. A priority of 0 sent for one the caller never named would pin
+// the label above every prioritized one in the project.
 func TestLabelCreate_OptionalFields_ReachTheBodyOnlyWhenSupplied(t *testing.T) {
 	archived := true
 	cases := []struct {
@@ -468,18 +536,13 @@ func TestLabelCreate_OptionalFields_ReachTheBodyOnlyWhenSupplied(t *testing.T) {
 	}{
 		{
 			name:     "every optional field supplied",
-			input:    CreateInput{ProjectID: "42", Name: "bug", Color: "#d9534f", Description: "Bug report", Priority: 5, Archived: &archived},
+			input:    CreateInput{ProjectID: "42", Name: "bug", Color: "#d9534f", Description: "Bug report", Priority: new(int64(5)), Archived: &archived},
 			contains: []string{`"description":"Bug report"`, `"priority":5`, `"archived":true`},
 		},
 		{
 			name:  "no optional field supplied",
 			input: CreateInput{ProjectID: "42", Name: "bug", Color: "#d9534f"},
 			omits: []string{`"description"`, `"priority"`, `"archived"`},
-		},
-		{
-			name:  "priority zero is no priority",
-			input: CreateInput{ProjectID: "42", Name: "bug", Color: "#d9534f", Priority: 0},
-			omits: []string{`"priority"`},
 		},
 	}
 
@@ -652,12 +715,10 @@ func TestLabelUpdate_NameBodyField(t *testing.T) {
 // TestLabelUpdate_NegativePriority_IsRefusedWithoutReachingGitLab verifies that
 // a priority below zero is a parameter error rather than a removal.
 //
-// Zero is the removal the schema documents, and the handler sends it as an
-// explicit null. A negative is neither that nor a priority GitLab accepts, and
-// the tempting reading — anything not positive means remove — would perform a
-// change on a value the caller got wrong, silently dropping a priority they
-// never asked to drop. The request count is what the test asserts alongside the
-// message, because a refusal that still reaches GitLab is not a refusal.
+// Null is the removal the schema documents, and a negative is no priority
+// GitLab accepts: the refusal says what a caller may pass instead. The request
+// count is what the test asserts alongside the message, because a refusal that
+// still reaches GitLab is not a refusal.
 func TestLabelUpdate_NegativePriority_IsRefusedWithoutReachingGitLab(t *testing.T) {
 	var requests int
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -665,7 +726,7 @@ func TestLabelUpdate_NegativePriority_IsRefusedWithoutReachingGitLab(t *testing.
 		testutil.RespondJSON(w, http.StatusOK, `{"id":1,"name":"bug"}`)
 	}))
 
-	_, err := Update(t.Context(), client, UpdateInput{ProjectID: "42", LabelID: "bug", Priority: new(int64(-1))})
+	_, err := Update(t.Context(), client, UpdateInput{ProjectID: "42", LabelID: "bug", Priority: toolutil.NullableOf(int64(-1))})
 
 	if err == nil {
 		t.Fatal("Update() error = nil, want a negative priority refused")
@@ -683,9 +744,8 @@ func TestLabelUpdate_NegativePriority_IsRefusedWithoutReachingGitLab(t *testing.
 // on a create, because GitLab applies what an update sends and leaves the rest
 // alone: a guard that let an unsupplied field through would send the Go zero and
 // blank the label's description or rename it to the empty string, and the answer
-// a test reads back would still be a label. The two priority cases separate the
-// meanings the field carries: unset leaves the label's own priority alone, and
-// zero travels as an explicit null, which is how GitLab removes one.
+// a test reads back would still be a label. What null and 0 do to the priority
+// is [TestUpdate_Priority_TellsZeroFromNullAndLeftOut].
 func TestLabelUpdate_OptionalFields_ReachTheBodyOnlyWhenSupplied(t *testing.T) {
 	archived := true
 	cases := []struct {
@@ -698,7 +758,7 @@ func TestLabelUpdate_OptionalFields_ReachTheBodyOnlyWhenSupplied(t *testing.T) {
 			name: "every optional field supplied",
 			input: UpdateInput{
 				ProjectID: "42", LabelID: "bug", Name: "bug", NewName: "defect",
-				Color: "#00FF00", Description: new("Bug report"), Priority: new(int64(5)), Archived: &archived,
+				Color: "#00FF00", Description: new("Bug report"), Priority: toolutil.NullableOf(int64(5)), Archived: &archived,
 			},
 			contains: []string{
 				`"name":"bug"`, `"new_name":"defect"`, `"color":"#00FF00"`,
@@ -710,16 +770,6 @@ func TestLabelUpdate_OptionalFields_ReachTheBodyOnlyWhenSupplied(t *testing.T) {
 			input:    UpdateInput{ProjectID: "42", LabelID: "bug", NewName: "defect"},
 			contains: []string{`"new_name":"defect"`},
 			omits:    []string{`"name"`, `"color"`, `"description"`, `"priority"`, `"archived"`},
-		},
-		{
-			// Zero is the removal the schema promises, and GitLab performs it
-			// on an explicit null rather than on the number 0, which would set
-			// a priority of zero. Omitting the key would leave the priority
-			// the label already has, which is the one thing a caller passing
-			// zero is asking not to happen.
-			name:     "priority zero asks GitLab to remove the priority",
-			input:    UpdateInput{ProjectID: "42", LabelID: "bug", NewName: "defect", Priority: new(int64(0))},
-			contains: []string{`"new_name":"defect"`, `"priority":null`},
 		},
 		{
 			name:     "priority unset leaves the label's own priority alone",
@@ -1114,7 +1164,7 @@ func TestList_IncludeAncestorGroups(t *testing.T) {
 		}
 		testutil.RespondJSON(w, http.StatusOK, covLabelListJSON)
 	}))
-	_, err := List(context.Background(), client, ListInput{ProjectID: "42", IncludeAncestorGroups: true})
+	_, err := List(context.Background(), client, ListInput{ProjectID: "42", IncludeAncestorGroups: new(true)})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
@@ -1196,7 +1246,7 @@ func TestCreate_WithPriority(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	out, err := Create(context.Background(), client, CreateInput{
-		ProjectID: "42", Name: "critical", Color: "#FF0000", Description: "Critical", Priority: 5,
+		ProjectID: "42", Name: "critical", Color: "#FF0000", Description: "Critical", Priority: new(int64(5)),
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -1243,7 +1293,7 @@ func TestUpdate_WithDescAndPriority(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	out, err := Update(context.Background(), client, UpdateInput{
-		ProjectID: "42", LabelID: "bug", Description: new("Critical"), Priority: new(int64(5)),
+		ProjectID: "42", LabelID: "bug", Description: new("Critical"), Priority: toolutil.NullableOf(int64(5)),
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

@@ -55,7 +55,7 @@ const (
 	// HookAddUsage is what the three actions that add a webhook say.
 	HookAddUsage = "Destructive: from then on GitLab posts the events the hook subscribes to, to the host named in url, and deleting the hook does not recall what was sent, so confirm with the user first."
 	// HookEditUsage is what the three webhook edits say.
-	HookEditUsage = "An edit that points the hook at another url, sends a token or signing token, or replaces a URL variable or custom header the hook already has changes where its events go or loses a secret that cannot be read back, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit of events, name, description, branch filter or SSL verification asks nothing."
+	HookEditUsage = "An edit that points the hook at another url, sends a token (an empty one removes it) or signing token, or replaces a URL variable or custom header the hook already has changes where its events go or loses a secret that cannot be read back, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit of events, name, description, branch filter or SSL verification asks nothing."
 	// HookSetValueUsage is what the calls that set one URL variable or one
 	// custom header say.
 	HookSetValueUsage = "Replacing a key the hook already has loses its current value, which cannot be read back, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. A new key asks nothing."

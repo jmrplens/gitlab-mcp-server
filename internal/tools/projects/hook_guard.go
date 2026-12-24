@@ -57,11 +57,7 @@ func hookState(hook *projectHookAPI) *toolutil.HookState {
 
 // hookEdit restates the edit in the terms the shared rule reads.
 func (input EditHookInput) hookEdit() toolutil.HookEdit {
-	edit := toolutil.HookEdit{
-		URL:          input.URL,
-		Token:        input.Token != "",
-		SigningToken: input.SigningToken != "",
-	}
+	edit := toolutil.HookEdit{URL: input.URL, SigningToken: input.SigningToken != ""}.WithToken(input.Token)
 	for _, variable := range input.URLVariables {
 		edit.URLVariableKeys = append(edit.URLVariableKeys, variable.Key)
 	}

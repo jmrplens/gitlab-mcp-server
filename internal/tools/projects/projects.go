@@ -1939,7 +1939,7 @@ type ForkInput struct {
 	NamespaceID                   int64                `json:"namespace_id,omitempty" jsonschema:"Namespace ID to fork into"`
 	NamespacePath                 string               `json:"namespace_path,omitempty" jsonschema:"Namespace path to fork into"`
 	Namespace                     string               `json:"namespace,omitempty" jsonschema:"Namespace ID or path to fork into (deprecated: use namespace_id or namespace_path)"`
-	Description                   string               `json:"description,omitempty" jsonschema:"Description for the forked project"`
+	Description                   *string              `json:"description,omitempty" jsonschema:"Description for the forked project. Omit it to copy the upstream project's. An empty string leaves the fork with none"`
 	Visibility                    string               `json:"visibility,omitempty" jsonschema:"Visibility level (private, internal, public)"`
 	Branches                      string               `json:"branches,omitempty" jsonschema:"Branches to fork (empty=all)"`
 	MergeRequestDefaultTargetSelf *bool                `json:"mr_default_target_self,omitempty" jsonschema:"MR default target is the fork itself instead of upstream"`
@@ -1953,7 +1953,7 @@ func Fork(ctx context.Context, client *gitlabclient.Client, input ForkInput) (Ou
 	if input.ProjectID == "" {
 		return Output{}, errors.New("projectFork: project_id is required. Use project.list to find the ID, then pass it as project_id")
 	}
-	opts := &gl.ForkProjectOptions{}
+	opts := &gl.ForkProjectOptions{Description: input.Description}
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}
@@ -1968,9 +1968,6 @@ func Fork(ctx context.Context, client *gitlabclient.Client, input ForkInput) (Ou
 	}
 	if input.Namespace != "" {
 		opts.Namespace = new(input.Namespace) //nolint:staticcheck // 1:1 SDK parity; prefer namespace_id or namespace_path.
-	}
-	if input.Description != "" {
-		opts.Description = new(input.Description)
 	}
 	if input.Visibility != "" {
 		v := gl.VisibilityValue(input.Visibility)
@@ -2504,7 +2501,7 @@ func GetHook(ctx context.Context, client *gitlabclient.Client, input GetHookInpu
 type HookOptionsInput struct {
 	Name                      *string `json:"name,omitempty" jsonschema:"Webhook name. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	Description               *string `json:"description,omitempty" jsonschema:"Webhook description. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
-	Token                     string  `json:"token,omitempty" jsonschema:"Secret token for validation" secret:"true"`
+	Token                     *string `json:"token,omitempty" jsonschema:"Secret token for validation. On an edit, pass an empty string to remove it. Omit the field to leave it untouched" secret:"true"`
 	SigningToken              string  `json:"signing_token,omitempty" jsonschema:"Write-only signing token for webhook signature validation" secret:"true"`
 	PushEventsBranchFilter    *string `json:"push_events_branch_filter,omitempty" jsonschema:"Branch filter for push events. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
 	CustomWebhookTemplate     *string `json:"custom_webhook_template,omitempty" jsonschema:"Custom webhook payload template. On an edit, pass an empty string to remove it. Omit the field to leave it untouched"`
@@ -2582,16 +2579,14 @@ func applyProjectHookOptions(url string, input HookOptionsInput, opts *gl.AddPro
 	if url != "" {
 		opts.URL = new(url)
 	}
-	// The name, description, branch filter and custom template go through as
-	// given: on an edit an empty one is the caller removing it (issue 1306),
-	// and WebHooks::Hook validates a name's length only.
+	// The name, description, token, branch filter and custom template go
+	// through as given: on an edit an empty one is the caller removing it
+	// (issue 1306), and WebHooks::Hook validates a name's length only.
 	opts.Name = input.Name
 	opts.Description = input.Description
+	opts.Token = input.Token
 	opts.PushEventsBranchFilter = input.PushEventsBranchFilter
 	opts.CustomWebhookTemplate = input.CustomWebhookTemplate
-	if input.Token != "" {
-		opts.Token = new(input.Token)
-	}
 	if input.SigningToken != "" {
 		opts.SigningToken = new(input.SigningToken)
 	}
@@ -2694,7 +2689,7 @@ type EditHookInput struct {
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead.
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the webhook at another URL or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms an edit that points the webhook at another URL, removes its token, or replaces a secret that cannot be read back: its token, its signing token, or a URL variable or custom header it already has. Pass true only after the user approves that. Only required when the call does one of those, or sends a URL, a URL variable or a custom header to a webhook that cannot be read. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 }
 
 // EditHook edits an existing project webhook. An edit that redirects the

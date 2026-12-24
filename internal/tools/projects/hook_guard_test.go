@@ -105,8 +105,12 @@ func hookCallCases() []struct {
 			op: "projectEditHook", reads: 1, want: "points it at `https[:]//new.example/...` instead of `https[:]//old.example/...`",
 		},
 		{
-			name: "an edit that sends a token", call: edit(EditHookInput{Token: "t"}),
+			name: "an edit that sends a token", call: edit(EditHookInput{Token: new("t")}),
 			op: "projectEditHook", want: "replaces its token, which cannot be read back",
+		},
+		{
+			name: "an edit that sends an empty token", call: edit(EditHookInput{Token: new("")}),
+			op: "projectEditHook", want: "removes its token, which cannot be read back, so its deliveries stop carrying one",
 		},
 		{
 			name: "an edit that sends a signing token", call: edit(EditHookInput{SigningToken: "s"}),
@@ -256,6 +260,29 @@ func TestProjectHookGuard_AHookThatCannotBeRead_IsAskedAbout(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestEditHook_Token_TellsAnEmptyOneFromLeftOut holds the token of an edit to
+// the three things a caller can say. An empty one removes it, and dropping it
+// answered success with the old token still sent on every delivery.
+func TestEditHook_Token_TellsAnEmptyOneFromLeftOut(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	testutil.AssertPresence(t, map[string]any{"project_id": "42", "hook_id": 7, "push_events": true}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"token": ""}},
+		{Name: "removed", Params: map[string]any{"token": ""}, Want: map[string]string{"token": `""`}},
+		{Name: "replaced", Params: map[string]any{"token": "t"}, Want: map[string]string{"token": `"t"`}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[EditHookInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, storedHook, storedHook)
+		if _, err = EditHook(t.Context(), client, input); err != nil {
+			t.Fatalf("EditHook() error: %v", err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestProjectHookGuard_TheRead_CarriesTheCallersContext proves the guard's

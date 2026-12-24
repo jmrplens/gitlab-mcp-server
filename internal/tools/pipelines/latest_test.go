@@ -359,6 +359,20 @@ func TestGetLatest_FallbackFilters(t *testing.T) {
 	}
 }
 
+// TestGetLatest_FallbackYamlErrors_TellsFalseFromLeftOut holds the filter the
+// fallback lists with to [yamlErrorsCases].
+func TestGetLatest_FallbackYamlErrors_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"project_id": "42"}, yamlErrorsCases, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[GetLatestInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		query := fallbackListQuery(t, input)
+		return func(name string) (string, bool) { return query.Get(name), query.Has(name) }
+	})
+}
+
 // TestGetLatest_TheListAddsMergeRequestRefs_ShowsThePipelineOnTheRefItself
 // verifies what the fallback keeps of a list asked for a branch. GitLab adds
 // to it the pipelines on the refs of every merge request the branch is the
@@ -626,6 +640,7 @@ func TestGetLatest_NoPipelineUnderTheFilters_SaysToDropThem(t *testing.T) {
 		filtered bool
 	}{
 		{name: "status", input: GetLatestInput{Status: "success"}, filtered: true},
+		{name: "only pipelines without YAML errors", input: GetLatestInput{YamlErrors: new(false)}, filtered: true},
 		{name: "created after", input: GetLatestInput{CreatedAfter: "2026-01-01T00:00:00Z"}, filtered: true},
 		{name: "a later page", input: GetLatestInput{PaginationInput: toolutil.PaginationInput{Page: 2}}, filtered: true},
 		{name: "the first page", input: GetLatestInput{PaginationInput: toolutil.PaginationInput{Page: 1, PerPage: 50}}, filtered: false},

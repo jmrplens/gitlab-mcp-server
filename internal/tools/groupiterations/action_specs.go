@@ -22,7 +22,7 @@ func IssueActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 					"current group iteration",
 				},
 				Tags:           []string{"issue", "iteration"},
-				Usage:          "List a group's iterations (sprints) with optional state, search, and ancestor filters, ordered by due date and paged with page and per_page. Use state='current' to find the active sprint.",
+				Usage:          "List a group's iterations (sprints) with optional state and search filters, ordered by due date and paged with page and per_page. Those of ancestor groups are included unless include_ancestors is false. Use state='current' to find the active sprint.",
 				RelatedActions: []string{"group.get", "group.list", "issue.list"},
 				ParameterGuidance: map[string]toolutil.ParameterGuidance{
 					"group_id": {
@@ -50,7 +50,7 @@ func IssueActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				IndividualTool: toolutil.IndividualToolSpec{
 					Name:        "gitlab_list_group_iterations",
 					Title:       toolutil.TitleFromName("gitlab_list_group_iterations"),
-					Description: "List a group's iterations (sprints), optionally filtered by state, search term, or ancestor groups. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.",
+					Description: "List a group's iterations (sprints), optionally filtered by state or search term, those of ancestor groups included unless include_ancestors is false. Returns: iterations with sequence, title, description, state, start and due dates, web URL, and pagination metadata. See also: gitlab_group_get, gitlab_issue_list_group, gitlab_list_project_iterations.",
 				},
 			}),
 	}

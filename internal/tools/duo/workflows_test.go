@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // The routes the workflow actions send, for workflow 42 and file 3.
@@ -141,6 +143,37 @@ func TestCreateWorkflow_RefusesWhatGitLabRefuses(t *testing.T) {
 	if got.method != "" {
 		t.Errorf("a refused create reached GitLab: %s %s", got.method, got.path)
 	}
+}
+
+// TestCreateWorkflow_Privileges_TellNoneFromLeftOut holds the two privilege
+// lists to the three things a caller can say. GitLab reads a list left out as
+// its defaults, which let the agent write, so an empty one the handler dropped
+// started a flow with the privileges the caller meant to withhold.
+func TestCreateWorkflow_Privileges_TellNoneFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"goal": "Read the code"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"agent_privileges": "", "pre_approved_agent_privileges": ""}},
+		{
+			Name:   "none",
+			Params: map[string]any{"agent_privileges": []any{}, "pre_approved_agent_privileges": []any{}},
+			Want:   map[string]string{"agent_privileges": "[]", "pre_approved_agent_privileges": "[]"},
+		},
+		{
+			Name:   "some, none of them pre-approved",
+			Params: map[string]any{"agent_privileges": []any{1, 2}, "pre_approved_agent_privileges": []any{}},
+			Want:   map[string]string{"agent_privileges": "[1,2]", "pre_approved_agent_privileges": "[]"},
+		},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[WorkflowCreateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, workflowAnswer)
+		if _, err = CreateWorkflow(t.Context(), client, input); err != nil {
+			t.Fatalf("CreateWorkflow() error: %v", err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestRestartWorkflow_SendsTheRouteAndDecodesTheNewSession asserts that a
@@ -513,17 +546,20 @@ func TestToWorkflowOutput_AbsentListsAreEmpty(t *testing.T) {
 }
 
 // TestSubset_TreatsNoGrantAsEveryPrivilege asserts that pre-approved
-// privileges are judged against the granted ones, and that none granted
-// stands for all of them, GitLab's default.
+// privileges are judged against the granted ones, that a grant left out leaves
+// the judgment to GitLab, whose defaults this server does not know, and that an
+// empty one grants nothing to pre-approve.
 func TestSubset_TreatsNoGrantAsEveryPrivilege(t *testing.T) {
 	cases := map[string]struct {
 		part, whole []int64
 		want        bool
 	}{
-		"no grant":   {part: []int64{9}, whole: nil, want: true},
-		"inside":     {part: []int64{1}, whole: []int64{1, 2}, want: true},
-		"outside":    {part: []int64{3}, whole: []int64{1, 2}, want: false},
-		"empty part": {part: nil, whole: []int64{1}, want: true},
+		"no grant":                        {part: []int64{9}, whole: nil, want: true},
+		"inside":                          {part: []int64{1}, whole: []int64{1, 2}, want: true},
+		"outside":                         {part: []int64{3}, whole: []int64{1, 2}, want: false},
+		"empty part":                      {part: nil, whole: []int64{1}, want: true},
+		"none granted, one pre-approved":  {part: []int64{1}, whole: []int64{}, want: false},
+		"none granted, none pre-approved": {part: []int64{}, whole: []int64{}, want: true},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

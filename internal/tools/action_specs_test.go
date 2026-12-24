@@ -1296,7 +1296,7 @@ const (
 	reasonAdminMoment       = "a moment only an administrator may set, not a value an update empties"
 	reasonAvatarUpload      = "part of an image upload, not a stored value"
 	reasonCommitMetadata    = "describes the commit the update makes, not a value stored on the object"
-	reasonHookSecret        = "a secret GitLab only ever replaces"
+	reasonHookSigningToken  = "WebHooks::Hook holds a signing token to its format and allows only nil besides (app/models/concerns/web_hooks/hook.rb), so GitLab refuses an empty one"
 	reasonHookURLVariables  = "each entry sets one URL variable, which lib/api/helpers/web_hooks_helpers.rb merges into the hook's own and skips when the list is empty, so an empty list changes nothing and is not a clear; hook_delete_url_variable removes one"
 	reasonLabelOperation    = "labels to add or remove, an operation rather than a stored list"
 	reasonMilestoneTitle    = "a title lib/api/helpers/milestones_helpers.rb resolves to a milestone and skips when blank, so an empty one names nothing; milestone_id 0 is what unassigns the milestone"
@@ -1381,8 +1381,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"admin.broadcast_message_update.starts_at":                 clearRequired(reasonBroadcastWindow),
 	"admin.data_management_checksum_all.identifiers":           clearNotStored("a filter of the records whose checksums are recalculated, which no record stores; leaving it out recalculates every record"),
 	"admin.sidekiq_concurrency_limit_set.ttl":                  clearNotStored("the lifetime of the override the call sets, which GitLab takes as 1800 seconds when left out; a zero lifetime is no override, and sidekiq_concurrency_limit_delete is what removes one"),
-	"admin.system_hook_edit.signing_token":                     clearNotStored(reasonHookSecret),
-	"admin.system_hook_edit.token":                             clearNotStored(reasonHookSecret),
+	"admin.system_hook_edit.signing_token":                     clearRequired(reasonHookSigningToken),
 	"admin.system_hook_edit.url":                               clearRequired(reasonWebhookURL),
 	"admin.terraform_state_protection_rule_update.state_name":  clearRequired("a Terraform state protection rule names the state it protects"),
 	"admin.topic_update.name":                                  clearRequired("a topic has a name"),
@@ -1406,7 +1405,6 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"environment.update.name":                                  clearRequired("an environment has a name"),
 	"external_status_check.update_project.external_url":        clearRequired("a status check calls its external URL"),
 	"external_status_check.update_project.name":                clearRequired("a status check has a name"),
-	"external_status_check.update_project.shared_secret":       clearNotStored(reasonHookSecret),
 	"feature_flags.feature_flag_update.new_name":               clearRequired("a feature flag has a name"),
 	"feature_flags.feature_flag_update.strategies":             clearNotStored("each entry changes or removes one strategy by its ID, so an empty list changes nothing"),
 	"feature_flags.ff_user_list_update.name":                   clearRequired("a user list has a name"),
@@ -1434,8 +1432,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.group_label_update_by_body.new_name":                clearRequired("a label has a name"),
 	"group.group_milestone_update.title":                       clearRequired("a milestone has a title"),
 	"group.hook_edit.custom_headers":                           clearNotStored(reasonHookHeaders),
-	"group.hook_edit.signing_token":                            clearNotStored(reasonHookSecret),
-	"group.hook_edit.token":                                    clearNotStored(reasonHookSecret),
+	"group.hook_edit.signing_token":                            clearRequired(reasonHookSigningToken),
 	"group.hook_edit.url":                                      clearRequired(reasonWebhookURL),
 	"group.hook_edit.url_variables":                            clearNotStored(reasonHookURLVariables),
 	"group.protected_branch_update.allowed_to_merge":           clearNotStored(reasonAccessRuleEntries),
@@ -1498,8 +1495,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"project.badge_edit.link_url":                              clearRequired(reasonBadgeURL),
 	"project.board_update.name":                                clearRequired("a board has a name"),
 	"project.hook_edit.custom_headers":                         clearNotStored(reasonHookHeaders),
-	"project.hook_edit.signing_token":                          clearNotStored(reasonHookSecret),
-	"project.hook_edit.token":                                  clearNotStored(reasonHookSecret),
+	"project.hook_edit.signing_token":                          clearRequired(reasonHookSigningToken),
 	"project.hook_edit.url":                                    clearRequired(reasonWebhookURL),
 	"project.hook_edit.url_variables":                          clearNotStored(reasonHookURLVariables),
 	"project.label_update.color":                               clearRequired("a label has a color"),
@@ -1532,7 +1528,7 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"user.modify.email":                                        clearRequired("a user has a primary email"),
 	"user.modify.extern_uid":                                   clearNotStored("links an external identity, an operation rather than a stored value"),
 	"user.modify.name":                                         clearRequired("a user has a name"),
-	"user.modify.password":                                     clearNotStored(reasonHookSecret),
+	"user.modify.password":                                     clearNotStored("a secret GitLab only ever replaces"),
 	"user.modify.provider":                                     clearNotStored("links an external identity, an operation rather than a stored value"),
 	"user.modify.username":                                     clearRequired("a user has a username"),
 	"user.update_service_account.email":                        clearRequired(reasonServiceAccountEmail),

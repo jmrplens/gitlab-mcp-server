@@ -108,6 +108,15 @@ func TestHookEdit_Changes_ByWhatTheHookHolds(t *testing.T) {
 			want: []string{"replaces its token, which cannot be read back", "replaces its signing_token, which cannot be read back"},
 		},
 		{
+			name: "an empty token removes it, without a read", edit: HookEdit{}.WithToken(new("")),
+			want: []string{"removes its token, which cannot be read back, so its deliveries stop carrying one"},
+		},
+		{
+			name: "a token given replaces it", edit: HookEdit{}.WithToken(new("t")),
+			want: []string{"replaces its token, which cannot be read back"},
+		},
+		{name: "a token left out", edit: HookEdit{}.WithToken(nil)},
+		{
 			name: "keys the hook does not have", current: heldHook(),
 			edit: HookEdit{URLVariableKeys: []string{"region"}, CustomHeaderKeys: []string{"X-Fresh"}},
 		},

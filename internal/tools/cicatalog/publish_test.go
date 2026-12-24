@@ -66,8 +66,8 @@ func TestPublish_ProjectPath_IsOneEscapedSegment(t *testing.T) {
 // GitLab requires: the version always, and the metadata always, as an empty
 // object when the caller gave no components, which is what asks GitLab to
 // read them from the repository, and with the components as given otherwise.
-// A components list left empty is not sent either, since GitLab would publish
-// a version with no component rather than read them.
+// An empty components list is sent too: GitLab publishes a version with no
+// component for it, where a list left out has it read them.
 func TestPublish_Body_CarriesTheVersionAndTheMetadata(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -75,7 +75,8 @@ func TestPublish_Body_CarriesTheVersionAndTheMetadata(t *testing.T) {
 		wantMetadata string
 	}{
 		{name: "no metadata", metadata: nil, wantMetadata: `{}`},
-		{name: "metadata without components", metadata: &PublishMetadata{Components: []PublishComponent{}}, wantMetadata: `{}`},
+		{name: "metadata without components", metadata: &PublishMetadata{}, wantMetadata: `{}`},
+		{name: "metadata with no component", metadata: &PublishMetadata{Components: []PublishComponent{}}, wantMetadata: `{"components":[]}`},
 		{
 			name: "metadata with components",
 			metadata: &PublishMetadata{Components: []PublishComponent{{

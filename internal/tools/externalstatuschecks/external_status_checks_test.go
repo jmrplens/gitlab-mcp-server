@@ -20,6 +20,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 const fmtUnexpErr = "unexpected error: %v"
@@ -120,12 +121,17 @@ func TestUpdateProjectExternalStatusCheck_AddressOrSecret_IsRefusedBeforeAnyRequ
 		},
 		{
 			name:  "a shared secret",
-			input: UpdateProjectInput{SharedSecret: "s3cret"},
+			input: UpdateProjectInput{SharedSecret: new("s3cret")},
 			want:  refusal("replaces its shared secret, which cannot be read back"),
 		},
 		{
+			name:  "an empty shared secret",
+			input: UpdateProjectInput{SharedSecret: new("")},
+			want:  refusal("removes its shared secret, which cannot be read back, so its requests stop being signed"),
+		},
+		{
 			name:  "both, beside a new name",
-			input: UpdateProjectInput{Name: "renamed", ExternalURL: "https://checks.example.com", SharedSecret: "s3cret"},
+			input: UpdateProjectInput{Name: "renamed", ExternalURL: "https://checks.example.com", SharedSecret: new("s3cret")},
 			want:  refusal("points it at `https[:]//checks.example.com` and replaces its shared secret, which cannot be read back"),
 		},
 	}
@@ -160,6 +166,30 @@ func TestUpdateProjectExternalStatusCheck_NameAndBranches_AskNothing(t *testing.
 	if err != nil || out.Name != "renamed" {
 		t.Errorf("UpdateProjectExternalStatusCheck() = %+v, %v, want the update written unasked", out, err)
 	}
+}
+
+// TestUpdateProjectExternalStatusCheck_SharedSecret_TellsAnEmptyOneFromLeftOut
+// holds the shared secret of an update to the three things a caller can say.
+// An empty one removes it, and dropping it answered success with the old
+// secret still signing every call.
+func TestUpdateProjectExternalStatusCheck_SharedSecret_TellsAnEmptyOneFromLeftOut(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	testutil.AssertPresence(t, map[string]any{"project_id": "1", "check_id": 42, "name": "Updated"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"shared_secret": ""}},
+		{Name: "removed", Params: map[string]any{"shared_secret": ""}, Want: map[string]string{"shared_secret": `""`}},
+		{Name: "replaced", Params: map[string]any{"shared_secret": "s"}, Want: map[string]string{"shared_secret": `"s"`}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[UpdateProjectInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordWrites(t, `{}`, projectStatusCheckJSON)
+		if _, err = UpdateProjectExternalStatusCheck(t.Context(), client, input); err != nil {
+			t.Fatalf("UpdateProjectExternalStatusCheck() error: %v", err)
+		}
+		return recorder.Member
+	})
 }
 
 // TestListProjectStatusChecks_MissingProjectID verifies that ListProjectStatusChecks_MissingProjectID returns a wrapped error when the GitLab API responds with an error status.
@@ -426,7 +456,7 @@ func TestUpdateProjectExternalStatusCheck_WithAllFields(t *testing.T) {
 		CheckID:            42,
 		Name:               "Updated",
 		ExternalURL:        "https://new.example.com",
-		SharedSecret:       "newsecret",
+		SharedSecret:       new("newsecret"),
 		ProtectedBranchIDs: []int64{100, 200},
 	})
 	if err != nil {

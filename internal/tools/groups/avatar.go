@@ -56,12 +56,22 @@ func openAvatar(op string, in *AvatarInput) (*gl.GroupAvatar, func(), error) {
 // attachAvatar puts an avatar on the create options. With one, client-go
 // sends the create as a multipart upload (UploadRequest), and refuses it
 // before sending when a branch protection rule names more than one access
-// level for allowed_to_push or allowed_to_merge.
-func attachAvatar(opts *gl.CreateGroupOptions, avatar *gl.GroupAvatar) {
+// level for allowed_to_push or allowed_to_merge. An empty list has no spelling
+// in a form at all and client-go drops it, so it is refused here.
+func attachAvatar(opts *gl.CreateGroupOptions, avatar *gl.GroupAvatar) error {
 	if avatar == nil {
-		return
+		return nil
+	}
+	if d := opts.DefaultBranchProtectionDefaults; d != nil && (isEmptyList(d.AllowedToPush) || isEmptyList(d.AllowedToMerge)) {
+		return errors.New("groupCreate: an empty allowed_to_push or allowed_to_merge cannot be sent beside an avatar. Create the group without the avatar and add it with group.upload_avatar")
 	}
 	opts.Avatar = avatar
+	return nil
+}
+
+// isEmptyList reports a list that was given with nothing in it.
+func isEmptyList(levels []*gl.GroupAccessLevel) bool {
+	return levels != nil && len(levels) == 0
 }
 
 // UploadAvatar uploads or replaces the avatar for a group.

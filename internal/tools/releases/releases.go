@@ -20,7 +20,7 @@ import (
 type CreateInput struct {
 	ProjectID   toolutil.StringOrInt `json:"project_id"            jsonschema:"Project ID or URL-encoded path,required"`
 	TagName     string               `json:"tag_name"              jsonschema:"Tag name associated with the release,required"`
-	Name        string               `json:"name,omitempty"        jsonschema:"Release title"`
+	Name        *string              `json:"name,omitempty"        jsonschema:"Release title. Omit it to take the tag name. An empty string leaves the release with no title"`
 	Description string               `json:"description,omitempty" jsonschema:"Release notes (Markdown supported)"`
 	ReleasedAt  string               `json:"released_at,omitempty" jsonschema:"Date of the release in ISO 8601 format"`
 	Ref         string               `json:"ref,omitempty"         jsonschema:"Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref"`
@@ -156,9 +156,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	opts := &gl.CreateReleaseOptions{
 		TagName: new(input.TagName),
-	}
-	if input.Name != "" {
-		opts.Name = new(input.Name)
+		Name:    input.Name,
 	}
 	if input.Description != "" {
 		opts.Description = new(toolutil.NormalizeText(input.Description))

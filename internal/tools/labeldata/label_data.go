@@ -121,30 +121,25 @@ func withUsageCounts(out Output, openIssues, closedIssues, openMergeRequests int
 	return out
 }
 
-// NewProjectListOptions builds GitLab options for listing project labels.
-func NewProjectListOptions(page, perPage int, search string, withCounts, includeAncestorGroups bool) *gl.ListLabelsOptions {
-	opts := &gl.ListLabelsOptions{}
+// NewProjectListOptions builds GitLab options for listing project labels. The
+// ancestor filter is a pointer because GitLab defaults it to true: nil leaves
+// it to GitLab, and false is what a caller sends to turn it off.
+func NewProjectListOptions(page, perPage int, search string, withCounts bool, includeAncestorGroups *bool) *gl.ListLabelsOptions {
+	opts := &gl.ListLabelsOptions{IncludeAncestorGroups: includeAncestorGroups}
 	applyCommonListOptions(&opts.ListOptions, page, perPage)
 	applyCommonLabelFilters(&opts.Search, &opts.WithCounts, search, withCounts)
-	if includeAncestorGroups {
-		opts.IncludeAncestorGroups = new(true)
-	}
 	return opts
 }
 
-// NewGroupListOptions builds GitLab options for listing group labels.
-func NewGroupListOptions(page, perPage int, search string, withCounts, includeAncestorGroups, includeDescendantGroups, onlyGroupLabels bool) *gl.ListGroupLabelsOptions {
-	opts := &gl.ListGroupLabelsOptions{}
+// NewGroupListOptions builds GitLab options for listing group labels. The two
+// filters GitLab defaults to true are pointers, as in [NewProjectListOptions],
+// and the descendant filter, which it defaults to false, is not.
+func NewGroupListOptions(page, perPage int, search string, withCounts bool, includeAncestorGroups *bool, includeDescendantGroups bool, onlyGroupLabels *bool) *gl.ListGroupLabelsOptions {
+	opts := &gl.ListGroupLabelsOptions{IncludeAncestorGroups: includeAncestorGroups, OnlyGroupLabels: onlyGroupLabels}
 	applyCommonListOptions(&opts.ListOptions, page, perPage)
 	applyCommonLabelFilters(&opts.Search, &opts.WithCounts, search, withCounts)
-	if includeAncestorGroups {
-		opts.IncludeAncestorGroups = new(true)
-	}
 	if includeDescendantGroups {
 		opts.IncludeDescendantGroups = new(true)
-	}
-	if onlyGroupLabels {
-		opts.OnlyGroupLabels = new(true)
 	}
 	return opts
 }

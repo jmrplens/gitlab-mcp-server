@@ -41,7 +41,7 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 			"show project sprints",
 			"project iteration cadences",
 		},
-		Usage:          "List the iterations (time-boxed sprints) scoped to one project, including those inherited from ancestor groups when include_ancestors is set. Use this when the prompt asks for a project's sprints, current iteration, or upcoming cadences. Filter by state (opened, upcoming, current, closed, all) and search by title. Iterations are a Premium/Ultimate feature: a 404 usually means the instance or project tier lacks iteration support, not that the project is missing.",
+		Usage:          "List the iterations (time-boxed sprints) scoped to one project, including those inherited from ancestor groups unless include_ancestors is false. Use this when the prompt asks for a project's sprints, current iteration, or upcoming cadences. Filter by state (opened, upcoming, current, closed, all) and search by title. Iterations are a Premium/Ultimate feature: a 404 usually means the instance or project tier lacks iteration support, not that the project is missing.",
 		Tags:           []string{"issue", "iteration", "sprint"},
 		RelatedActions: []string{actionListGroup, actionIssueList, actionMilestoneList},
 		ParameterGuidance: map[string]toolutil.ParameterGuidance{
@@ -49,7 +49,7 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 				SemanticRole:     "scope_project",
 				ValueSource:      "Project ID or URL-encoded namespace path whose iterations should be listed.",
 				ExampleBinding:   `params.project_id:"group/project"`,
-				CommonConfusions: []string{"Iterations are defined at the group level. Pass the project here and set include_ancestors to surface group-defined iterations."},
+				CommonConfusions: []string{"Iterations are defined at the group level. Pass the project here: the list holds those of its group and of that group's ancestors."},
 			},
 			"state": {
 				ValueSource:      "Iteration lifecycle filter requested by the user: opened, upcoming, current, closed, or all.",
@@ -57,8 +57,8 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 				CommonConfusions: []string{"Use current (singular) for the active iteration. There is no active or in_progress value."},
 			},
 			"include_ancestors": {
-				ValueSource:    "Set true to include iterations defined on ancestor groups, not only those declared directly on the project.",
-				ExampleBinding: "params.include_ancestors:true",
+				ValueSource:    "Pass false to leave out the iterations of the ancestors of the project's group, which GitLab includes otherwise.",
+				ExampleBinding: "params.include_ancestors:false",
 			},
 		},
 		// https://docs.gitlab.com/api/iterations/#list-project-iterations
@@ -71,7 +71,7 @@ func issueIterationReadSpec(name string, route toolutil.ActionRoute, individualT
 		IndividualTool: toolutil.IndividualToolSpec{
 			Name:        individualTool,
 			Title:       toolutil.TitleFromName(individualTool),
-			Description: "List iterations (sprints) for a project, optionally including ancestor-group iterations. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.",
+			Description: "List iterations (sprints) for a project, those of ancestor groups included unless include_ancestors is false. Returns: iterations with id, iid, sequence, group_id, title, description, state, start/due dates, timestamps, web URL, and pagination metadata. See also: gitlab_list_group_iterations, gitlab_issue_list, gitlab_milestone_list.",
 		},
 	}
 	return toolutil.NewReadActionSpec(name, route, options)

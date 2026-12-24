@@ -20,9 +20,9 @@ type ListInput struct {
 	GroupID                 toolutil.StringOrInt `json:"group_id"                          jsonschema:"Group ID or URL-encoded path,required"`
 	Search                  string               `json:"search,omitempty"                  jsonschema:"Filter labels by keyword search"`
 	WithCounts              bool                 `json:"with_counts,omitempty"             jsonschema:"Include issue and merge request counts"`
-	IncludeAncestorGroups   bool                 `json:"include_ancestor_groups,omitempty"  jsonschema:"Include labels from ancestor groups"`
+	IncludeAncestorGroups   *bool                `json:"include_ancestor_groups,omitempty"  jsonschema:"Include labels from ancestor groups (default true). Pass false to leave them out"`
 	IncludeDescendantGroups bool                 `json:"include_descendant_groups,omitempty" jsonschema:"Include labels from descendant groups"`
-	OnlyGroupLabels         bool                 `json:"only_group_labels,omitempty"       jsonschema:"Only return group-level labels (exclude project labels)"`
+	OnlyGroupLabels         *bool                `json:"only_group_labels,omitempty"       jsonschema:"Only return group-level labels (default true). Pass false to include the labels of the group's projects"`
 	Archived                *bool                `json:"archived,omitempty"                jsonschema:"Filter by archived state: true returns only archived labels, false only active labels. Omit for both"`
 	toolutil.PaginationInput
 }

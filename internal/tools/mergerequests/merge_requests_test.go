@@ -6952,35 +6952,30 @@ func TestMerge_MergeWhenPipelineSucceeds_ReachRequest(t *testing.T) {
 	}
 }
 
-// TestCreate_ApprovalsBeforeMerge_ReachRequest verifies approvals_before_merge
-// reaches the create request body.
-func TestCreate_ApprovalsBeforeMerge_ReachRequest(t *testing.T) {
-	var body string
-	client := testutil.NewTestClient(t, func() http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost && r.URL.Path == pathMRs {
-				b, _ := io.ReadAll(r.Body)
-				body = string(b)
-				testutil.RespondJSON(w, http.StatusCreated, mrJSONCoverage)
-				return
-			}
-			http.NotFound(w, r)
+// TestCreate_ApprovalsBeforeMerge_TellsZeroFromLeftOut holds
+// approvals_before_merge to the three things a caller can say. Left out, the
+// merge request takes the project's approval rules, and 0 sets its rule for any
+// eligible user to no approval, which a dropped 0 left at the project's number.
+// The named rules GitLab copies from the project are kept either way.
+func TestCreate_ApprovalsBeforeMerge_TellsZeroFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{
+		"project_id": testProjectID, "source_branch": testBranchFeat, "target_branch": testBranchMain, "title": "MR with approvals",
+	}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"approvals_before_merge": ""}},
+		{Name: "none", Params: map[string]any{"approvals_before_merge": 0}, Want: map[string]string{"approvals_before_merge": "0"}},
+		{Name: "three", Params: map[string]any{"approvals_before_merge": 3}, Want: map[string]string{"approvals_before_merge": "3"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[CreateInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
 		}
-	}())
-
-	_, err := Create(context.Background(), client, CreateInput{
-		ProjectID:            testProjectID,
-		SourceBranch:         testBranchFeat,
-		TargetBranch:         testBranchMain,
-		Title:                "MR with approvals",
-		ApprovalsBeforeMerge: 3,
+		client, recorder := testutil.RecordWrites(t, `{}`, mrJSONCoverage)
+		if _, err = Create(t.Context(), client, input); err != nil {
+			t.Fatalf("Create() error: %v", err)
+		}
+		return recorder.Member
 	})
-	if err != nil {
-		t.Fatalf("Create() unexpected error: %v", err)
-	}
-	if !strings.Contains(body, `"approvals_before_merge":3`) {
-		t.Errorf("create body missing approvals_before_merge: %s", body)
-	}
 }
 
 // TestListGlobalAndGroup_ApproverFilterInvalid_ReturnsError verifies that the
@@ -7684,7 +7679,7 @@ func TestCreate_OptionalFields_ReachTheBody(t *testing.T) {
 	}{
 		{"every optional field", CreateInput{
 			Description: "Full desc", AssigneeID: 7, AssigneeIDs: []int64{8, 9}, ReviewerIDs: []int64{10},
-			Labels: []string{testLabelBug, "critical"}, MilestoneID: 11, TargetProjectID: 12, ApprovalsBeforeMerge: 13,
+			Labels: []string{testLabelBug, "critical"}, MilestoneID: 11, TargetProjectID: 12, ApprovalsBeforeMerge: new(int64(13)),
 			RemoveSourceBranch: new(true), Squash: new(false), AllowCollaboration: new(true),
 		}, map[string]string{
 			"description": `"Full desc"`, "assignee_id": "7", "assignee_ids": "[8,9]", "reviewer_ids": "[10]",

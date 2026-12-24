@@ -65,8 +65,8 @@ type ListOutput struct {
 type ProtectInput struct {
 	ProjectID                 toolutil.StringOrInt    `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
 	BranchName                string                  `json:"branch_name"                         jsonschema:"Branch name or wildcard (e.g. 'main' or 'release/*'),required"`
-	PushAccessLevel           int                     `json:"push_access_level,omitempty"         jsonschema:"Access level for push (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed)"`
-	MergeAccessLevel          int                     `json:"merge_access_level,omitempty"        jsonschema:"Access level for merge (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed)"`
+	PushAccessLevel           *int                    `json:"push_access_level,omitempty"         jsonschema:"Access level for push (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the allowed_to_push entries when any is given"`
+	MergeAccessLevel          *int                    `json:"merge_access_level,omitempty"        jsonschema:"Access level for merge (0=No access 30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). Left out: Maintainer, or only the allowed_to_merge entries when any is given"`
 	UnprotectAccessLevel      int                     `json:"unprotect_access_level,omitempty"    jsonschema:"Access level allowed to unprotect (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). 0 (No access) is not valid here"`
 	AllowForcePush            *bool                   `json:"allow_force_push,omitempty"          jsonschema:"Allow force push to this branch"`
 	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Fine-grained push access entries (by user, group, custom role, deploy key, or access level)"`
@@ -131,8 +131,9 @@ func ProtectedToOutput(b *gl.ProtectedBranch, extra toolutil.ProtectedBranchExtr
 }
 
 // Protect protects a branch in the specified GitLab project by calling
-// the Protected Branches API. It configures push and merge access levels and
-// optionally enables force push. Returns an error if the API call fails.
+// the Protected Branches API. It configures the push and merge access levels
+// the call names and optionally enables force push. Returns an error if the
+// API call fails.
 func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInput) (ProtectedOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ProtectedOutput{}, err
@@ -144,9 +145,16 @@ func Protect(ctx context.Context, client *gitlabclient.Client, input ProtectInpu
 		return ProtectedOutput{}, toolutil.ErrRequiredString("branchProtect", "branch_name")
 	}
 	opts := &gl.ProtectRepositoryBranchesOptions{
-		Name:             new(input.BranchName),
-		PushAccessLevel:  new(gl.AccessLevelValue(input.PushAccessLevel)),
-		MergeAccessLevel: new(gl.AccessLevelValue(input.MergeAccessLevel)),
+		Name: new(input.BranchName),
+	}
+	// A level left out stays out: GitLab then gives it Maintainer, or no role
+	// at all beside allowed_to_push or allowed_to_merge entries, while the 0 of
+	// "No access" would admit nobody.
+	if input.PushAccessLevel != nil {
+		opts.PushAccessLevel = new(gl.AccessLevelValue(*input.PushAccessLevel))
+	}
+	if input.MergeAccessLevel != nil {
+		opts.MergeAccessLevel = new(gl.AccessLevelValue(*input.MergeAccessLevel))
 	}
 	if input.UnprotectAccessLevel != 0 {
 		opts.UnprotectAccessLevel = new(gl.AccessLevelValue(input.UnprotectAccessLevel))

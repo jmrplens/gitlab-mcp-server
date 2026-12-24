@@ -419,26 +419,27 @@ type UpdateProjectInput struct {
 	CheckID            int64                `json:"check_id"              jsonschema:"External status check ID to update,required"`
 	Name               string               `json:"name,omitempty"        jsonschema:"Updated name"`
 	ExternalURL        string               `json:"external_url,omitempty" jsonschema:"Updated external URL"`
-	SharedSecret       string               `json:"shared_secret,omitempty" jsonschema:"Updated shared secret for HMAC verification" secret:"true"`
+	SharedSecret       *string              `json:"shared_secret,omitempty" jsonschema:"Updated shared secret for HMAC verification. Pass an empty string to remove it, after which GitLab stops signing its requests. Omit the field to leave it untouched" secret:"true"`
 	ProtectedBranchIDs []int64              `json:"protected_branch_ids,omitempty" jsonschema:"Updated protected branch IDs. Pass [] to scope the check to every branch again. Omit the field to leave them untouched"`
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
 	// the caller's confirmation from the raw request instead.
-	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms pointing the check at the host external_url names, or replacing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
+	Confirm bool `json:"confirm,omitempty" jsonschema:"Confirms pointing the check at the host external_url names, or replacing or removing its shared secret. Pass true only after the user approves that. Only required when the call sends external_url or shared_secret. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked"`
 }
 
 // confirmStatusCheckDelivery asks the caller to confirm an update that
-// points an external status check at a host or replaces its shared secret,
-// and returns nil when the update may proceed.
+// points an external status check at a host, or replaces or removes its shared
+// secret, and returns nil when the update may proceed.
 //
 // Updating a check is not destructive by itself, and is deliberately not
 // classified as such: its name and the branches it covers are undone by the
 // same action. Two settings are not. external_url is where GitLab sends
 // every merge request of the project from then on, which is what creating
 // the check does and why that is destructive. And shared_secret is
-// write-only: GitLab never returns it, so the one an update replaces is gone
-// unless the caller kept it.
+// write-only: GitLab never returns it, so the one an update replaces or
+// removes is gone unless the caller kept it, and without one GitLab stops
+// signing what it sends the check.
 //
 // The arguments alone decide. GitLab publishes no route for one check, only
 // the project's list, so telling an address that differs from the current
@@ -450,8 +451,12 @@ func confirmStatusCheckDelivery(ctx context.Context, input UpdateProjectInput) e
 	if input.ExternalURL != "" {
 		changes = append(changes, i18n.New(i18n.ConfirmStatusCheckURL, i18n.S("url", toolutil.ConsentURLOrigin(input.ExternalURL))))
 	}
-	if input.SharedSecret != "" {
-		changes = append(changes, i18n.New(i18n.ConfirmStatusCheckSecret))
+	if input.SharedSecret != nil {
+		if *input.SharedSecret == "" {
+			changes = append(changes, i18n.New(i18n.ConfirmStatusCheckSecretRemoved))
+		} else {
+			changes = append(changes, i18n.New(i18n.ConfirmStatusCheckSecret))
+		}
 	}
 	if len(changes) == 0 {
 		return nil
@@ -487,11 +492,10 @@ func UpdateProjectExternalStatusCheck(ctx context.Context, client *gitlabclient.
 	if input.ExternalURL != "" {
 		opts.ExternalURL = new(input.ExternalURL)
 	}
-	if input.SharedSecret != "" {
-		opts.SharedSecret = new(input.SharedSecret)
-	}
-	// Presence decides, never emptiness: [] takes every protected branch off
-	// the check, which GitLab stores (measured on 19.5.0-ee, issue 1306).
+	// Presence decides, never emptiness: "" removes the shared secret, and []
+	// takes every protected branch off the check, which GitLab stores (measured
+	// on 19.5.0-ee, issue 1306).
+	opts.SharedSecret = input.SharedSecret
 	if input.ProtectedBranchIDs != nil {
 		opts.ProtectedBranchIDs = &input.ProtectedBranchIDs
 	}

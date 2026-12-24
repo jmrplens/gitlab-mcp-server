@@ -141,6 +141,29 @@ func TestList_ValidationError_MissingGroupID(t *testing.T) {
 	}
 }
 
+// TestList_IncludeAncestors_TellsFalseFromLeftOut holds the ancestor filter to
+// the three things a caller can say: GitLab lists the ancestor groups'
+// iterations unless it is told false, so a false the handler dropped listed
+// them all the same.
+func TestList_IncludeAncestors_TellsFalseFromLeftOut(t *testing.T) {
+	testutil.AssertPresence(t, map[string]any{"group_id": "5"}, []testutil.PresenceCase{
+		{Name: "left out", Want: map[string]string{"include_ancestors": ""}},
+		{Name: "the group's own", Params: map[string]any{"include_ancestors": false}, Want: map[string]string{"include_ancestors": "false"}},
+		{Name: "with the ancestors", Params: map[string]any{"include_ancestors": true}, Want: map[string]string{"include_ancestors": "true"}},
+	}, func(t *testing.T, params map[string]any) testutil.Carried {
+		t.Helper()
+		input, err := toolutil.UnmarshalParams[ListInput](params)
+		if err != nil {
+			t.Fatalf("UnmarshalParams() error: %v", err)
+		}
+		client, recorder := testutil.RecordQueries(t, `[]`)
+		if _, err = List(t.Context(), client, input); err != nil {
+			t.Fatalf("List() error: %v", err)
+		}
+		return recorder.Param
+	})
+}
+
 // TestList_QueryParams verifies that List_QueryParams forwards pagination parameters to the GitLab API and parses the response metadata.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the response metadata is propagated to the [toolutil.PaginationOutput].
@@ -158,7 +181,7 @@ func TestList_QueryParams(t *testing.T) {
 		GroupID:          "5",
 		State:            "opened",
 		Search:           "sprint",
-		IncludeAncestors: true,
+		IncludeAncestors: new(true),
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)

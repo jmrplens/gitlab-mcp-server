@@ -539,7 +539,7 @@ func TestUpdate_WithAllOptions(t *testing.T) {
 		Description: new("new desc"),
 		ContentBody: "puts 'new'",
 		Visibility:  "public",
-		Files:       []UpdateFileInput{{Action: "update", FilePath: "new.rb", Content: "puts 'x'", PreviousPath: "old.rb"}},
+		Files:       []UpdateFileInput{{Action: "update", FilePath: "new.rb", Content: new("puts 'x'"), PreviousPath: "old.rb"}},
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpectedErr, err)
@@ -640,7 +640,7 @@ func TestProjectUpdate_AllOptions(t *testing.T) {
 		Visibility:  "public",
 		FileName:    "b.rb",
 		ContentBody: "y",
-		Files:       []UpdateFileInput{{Action: "update", FilePath: "b.rb", Content: "y", PreviousPath: "a.rb"}},
+		Files:       []UpdateFileInput{{Action: "update", FilePath: "b.rb", Content: new("y"), PreviousPath: "a.rb"}},
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpectedErr, err)
@@ -1093,7 +1093,7 @@ func TestProjectList_SendsNoOrdering(t *testing.T) {
 func TestBuildProjectUpdateOptions_SendsOnlyWhatTheCallerGave(t *testing.T) {
 	opts := buildProjectUpdateOptions(ProjectUpdateInput{
 		ProjectID: "42", SnippetID: 7, Title: "Renamed", Description: new("desc"), Visibility: "public",
-		Files:       []UpdateFileInput{{Action: "update", FilePath: "new.go", Content: "x", PreviousPath: "old.go"}},
+		Files:       []UpdateFileInput{{Action: "update", FilePath: "new.go", Content: new("x"), PreviousPath: "old.go"}},
 		FileName:    "ignored.go",
 		ContentBody: "ignored",
 	})

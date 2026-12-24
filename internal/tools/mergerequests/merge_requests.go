@@ -75,7 +75,7 @@ type CreateInput struct {
 	TargetProjectID int64 `json:"target_project_id,omitempty" jsonschema:"Target project ID (for cross-project/fork MRs)"`
 
 	// Deprecated approvals control (use the Merge Request Approvals API instead)
-	ApprovalsBeforeMerge int64 `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before this MR can be merged (deprecated. Use the approval rules API)"`
+	ApprovalsBeforeMerge *int64 `json:"approvals_before_merge,omitempty" tier:"premium" jsonschema:"Number of approvals required before this MR can be merged (deprecated. Use the approval rules API). Where the project lets merge requests override its approval rules, sets the approvals this MR needs from any eligible user, 0 for none, in place of the project's number. The project's named rules still apply. Omit to keep the project's rules"`
 
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
@@ -767,9 +767,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if input.TargetProjectID != 0 {
 		opts.TargetProjectID = new(input.TargetProjectID)
 	}
-	if input.ApprovalsBeforeMerge != 0 {
-		opts.ApprovalsBeforeMerge = new(input.ApprovalsBeforeMerge) //nolint:staticcheck // SA1019: mirrored for 1:1 SDK fidelity; no replacement on CreateMergeRequestOptions.
-	}
+	opts.ApprovalsBeforeMerge = input.ApprovalsBeforeMerge //nolint:staticcheck // SA1019: mirrored for 1:1 SDK fidelity; no replacement on CreateMergeRequestOptions.
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	mr, _, err := client.GL().MergeRequests.CreateMergeRequest(string(input.ProjectID), opts, gl.WithContext(ctx))
 	if err != nil {

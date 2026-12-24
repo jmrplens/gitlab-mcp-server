@@ -26,7 +26,7 @@ type ListInput struct {
 	OrderBy              string            `json:"order_by,omitempty"              jsonschema:"Order groups by field (name, path, id, similarity)"`
 	Sort                 string            `json:"sort,omitempty"                  jsonschema:"Sort direction (asc, desc)"`
 	Visibility           string            `json:"visibility,omitempty"            jsonschema:"Filter by visibility (public, internal, private)"`
-	AllAvailable         bool              `json:"all_available,omitempty"         jsonschema:"Show all groups accessible by the authenticated user"`
+	AllAvailable         *bool             `json:"all_available,omitempty"         jsonschema:"True for every group the authenticated user can access, false for only the groups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence"`
 	Statistics           bool              `json:"statistics,omitempty"            jsonschema:"Include group statistics (storage, counts)"`
 	WithCustomAttributes bool              `json:"with_custom_attributes,omitempty" jsonschema:"Include custom attributes in the response"`
 	CustomAttributes     map[string]string `json:"custom_attributes,omitempty" jsonschema:"Filter groups by custom attribute key/value pairs (administrators only). Distinct from with_custom_attributes, which only includes them in the response"`
@@ -356,7 +356,7 @@ type MemberListOutput struct {
 type SubgroupsListInput struct {
 	GroupID              toolutil.StringOrInt `json:"group_id"                jsonschema:"Group ID or URL-encoded path,required"`
 	Search               string               `json:"search,omitempty"        jsonschema:"Filter subgroups by name or path"`
-	AllAvailable         bool                 `json:"all_available,omitempty" jsonschema:"Show all subgroups accessible by the authenticated user"`
+	AllAvailable         *bool                `json:"all_available,omitempty" jsonschema:"True for every subgroup the authenticated user can access, false for only the subgroups they are a member of. Left out: true for an administrator, false for anyone else. owned and min_access_level take precedence"`
 	Owned                bool                 `json:"owned,omitempty"         jsonschema:"Limit to subgroups explicitly owned by the authenticated user"`
 	MinAccessLevel       int                  `json:"min_access_level,omitempty" jsonschema:"Minimum access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner)"`
 	OrderBy              string               `json:"order_by,omitempty"      jsonschema:"Order subgroups by field (name, path, id, similarity)"`
@@ -790,9 +790,7 @@ func listGroupsOptions(input ListInput) (*gl.ListGroupsOptions, error) {
 	if input.Visibility != "" {
 		opts.Visibility = new(gl.VisibilityValue(input.Visibility))
 	}
-	if input.AllAvailable {
-		opts.AllAvailable = new(true)
-	}
+	opts.AllAvailable = input.AllAvailable
 	if input.Statistics {
 		opts.Statistics = new(true)
 	}
@@ -977,9 +975,7 @@ func subgroupsListOptions(input SubgroupsListInput) (*gl.ListDescendantGroupsOpt
 	if input.Search != "" {
 		opts.Search = new(input.Search)
 	}
-	if input.AllAvailable {
-		opts.AllAvailable = new(true)
-	}
+	opts.AllAvailable = input.AllAvailable
 	if input.Owned {
 		opts.Owned = new(true)
 	}
@@ -1036,11 +1032,15 @@ func subgroupsListOptions(input SubgroupsListInput) (*gl.ListDescendantGroupsOpt
 // BranchProtectionDefaultsInput mirrors gl.DefaultBranchProtectionDefaultsOptions
 // (the default_branch_protection_defaults object on create/update). Access
 // levels in allowed_to_push / allowed_to_merge are given as a list of integer
-// access levels; GitLab applies the highest provided level.
+// access levels; GitLab applies the lowest provided level
+// (Projects::ProtectDefaultBranchService), and Admin when the list names none.
+// GitLab.com refuses the Admin level, so the protection is never saved there,
+// and Gitlab::Access::DefaultBranchProtection#any? skips the protection where
+// force push is allowed and neither list names a level other than Developer.
 type BranchProtectionDefaultsInput struct {
-	AllowedToPush             []int `json:"allowed_to_push,omitempty"              jsonschema:"Access levels allowed to push (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the highest provided"`
+	AllowedToPush             []int `json:"allowed_to_push,omitempty"              jsonschema:"Access levels allowed to push (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30"`
 	AllowForcePush            *bool `json:"allow_force_push,omitempty"             jsonschema:"Allow force push on the default branch"`
-	AllowedToMerge            []int `json:"allowed_to_merge,omitempty"             jsonschema:"Access levels allowed to merge (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the highest provided"`
+	AllowedToMerge            []int `json:"allowed_to_merge,omitempty"             jsonschema:"Access levels allowed to merge (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the lowest provided. An empty list admits administrators only, except that it leaves the default branch unprotected on GitLab.com, and anywhere when allow_force_push is true and neither list names a level other than 30"`
 	DeveloperCanInitialPush   *bool `json:"developer_can_initial_push,omitempty"   jsonschema:"Allow developers to make the initial push to the default branch"`
 	CodeOwnerApprovalRequired *bool `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval before merging into the default branch"`
 }
@@ -1055,20 +1055,18 @@ func (b *BranchProtectionDefaultsInput) toOptions() *gl.DefaultBranchProtectionD
 		AllowForcePush:            b.AllowForcePush,
 		DeveloperCanInitialPush:   b.DeveloperCanInitialPush,
 		CodeOwnerApprovalRequired: b.CodeOwnerApprovalRequired,
-	}
-	if levels := accessLevelOptions(b.AllowedToPush); levels != nil {
-		opts.AllowedToPush = levels
-	}
-	if levels := accessLevelOptions(b.AllowedToMerge); levels != nil {
-		opts.AllowedToMerge = levels
+		AllowedToPush:             accessLevelOptions(b.AllowedToPush),
+		AllowedToMerge:            accessLevelOptions(b.AllowedToMerge),
 	}
 	return opts
 }
 
 // accessLevelOptions converts integer access levels into the SDK
-// []*gl.GroupAccessLevel slice shape.
+// []*gl.GroupAccessLevel slice shape. A list never given stays nil, which
+// client-go leaves out of the body, and an empty one stays empty, which it
+// sends.
 func accessLevelOptions(levels []int) []*gl.GroupAccessLevel {
-	if len(levels) == 0 {
+	if levels == nil {
 		return nil
 	}
 	out := make([]*gl.GroupAccessLevel, len(levels))
@@ -1401,7 +1399,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return DetailOutput{}, err
 	}
 	defer release()
-	attachAvatar(opts, avatar)
+	if attachErr := attachAvatar(opts, avatar); attachErr != nil {
+		return DetailOutput{}, attachErr
+	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	g, _, err := client.GL().Groups.CreateGroup(opts, gl.WithContext(ctx))

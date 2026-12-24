@@ -79,8 +79,8 @@ type WorkflowCreateInput struct {
 	AICatalogItemConsumerID    *int64               `json:"ai_catalog_item_consumer_id,omitempty"   jsonschema:"ID of the AI Catalog item consumer that configures which catalog item to run. Needs project_id"`
 	AICatalogItemVersionID     *int64               `json:"ai_catalog_item_version_id,omitempty"    jsonschema:"ID of the AI Catalog item version that sourced the flow configuration"`
 	StartWorkflow              *bool                `json:"start_workflow,omitempty"                jsonschema:"When true, starts the flow right after creating it"`
-	AgentPrivileges            []int64              `json:"agent_privileges,omitempty"              jsonschema:"Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. GitLab defaults to all of them"`
-	PreApprovedAgentPrivileges []int64              `json:"pre_approved_agent_privileges,omitempty" jsonschema:"Privilege IDs the agent may use without asking for approval, a subset of agent_privileges"`
+	AgentPrivileges            []int64              `json:"agent_privileges,omitempty"              jsonschema:"Privilege IDs the agent may use, from duo.workflow_agent_privilege_list. Left out: the privileges the namespace's governance rules allow, or GitLab's defaults. An empty list grants none, and needs an empty pre_approved_agent_privileges beside it"`
+	PreApprovedAgentPrivileges []int64              `json:"pre_approved_agent_privileges,omitempty" jsonschema:"Privilege IDs the agent may use without asking for approval, a subset of agent_privileges. Left out: GitLab pre-approves its own choice of them. An empty list beside agent_privileges makes the agent ask for each"`
 	AllowAgentToRequestUser    *bool                `json:"allow_agent_to_request_user,omitempty"   jsonschema:"When true (GitLab's default), the agent may pause to ask the user questions. When false it runs to completion without input"`
 	AdditionalContext          []ContextInput       `json:"additional_context,omitempty"            jsonschema:"Additional context for the flow, each element with a Category and a Content"`
 	IssueID                    *int64               `json:"issue_id,omitempty"                      jsonschema:"IID of the issue to associate the flow with. Needs project_id"`
@@ -268,7 +268,9 @@ type workflowResponse struct {
 }
 
 // workflowCreateBody is the documented POST body, sent as JSON so the
-// context keeps GitLab's capitalized keys.
+// context keeps GitLab's capitalized keys. The two privilege lists are left
+// out only when the caller left them out: an empty one withholds what GitLab
+// grants by default.
 type workflowCreateBody struct {
 	Goal                       string         `json:"goal,omitempty"`
 	ProjectID                  string         `json:"project_id,omitempty"`
@@ -277,8 +279,8 @@ type workflowCreateBody struct {
 	AICatalogItemConsumerID    *int64         `json:"ai_catalog_item_consumer_id,omitempty"`
 	AICatalogItemVersionID     *int64         `json:"ai_catalog_item_version_id,omitempty"`
 	StartWorkflow              *bool          `json:"start_workflow,omitempty"`
-	AgentPrivileges            []int64        `json:"agent_privileges,omitempty"`
-	PreApprovedAgentPrivileges []int64        `json:"pre_approved_agent_privileges,omitempty"`
+	AgentPrivileges            []int64        `json:"agent_privileges,omitzero"`
+	PreApprovedAgentPrivileges []int64        `json:"pre_approved_agent_privileges,omitzero"`
 	AllowAgentToRequestUser    *bool          `json:"allow_agent_to_request_user,omitempty"`
 	AdditionalContext          []ContextInput `json:"additional_context,omitempty"`
 	IssueID                    *int64         `json:"issue_id,omitempty"`
@@ -527,11 +529,11 @@ func checkSessionFile(op string, in SessionFileGetInput) error {
 	return nil
 }
 
-// subset reports whether every element of part is in whole. An empty whole
-// stands for every privilege, GitLab's default, so anything is a subset of
-// it.
+// subset reports whether every element of part is in whole. A nil whole is a
+// grant the caller left to GitLab, so whether part fits it is GitLab's to
+// judge, while an empty one grants nothing.
 func subset(part, whole []int64) bool {
-	if len(whole) == 0 {
+	if whole == nil {
 		return true
 	}
 	in := make(map[int64]bool, len(whole))

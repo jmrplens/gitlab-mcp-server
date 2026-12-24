@@ -243,12 +243,12 @@ func TestOutputConverters_NilInput(t *testing.T) {
 // TestListOptions_ApplyFilters verifies shared option builders set pagination
 // and optional filters for both project and group iteration list requests.
 func TestListOptions_ApplyFilters(t *testing.T) {
-	group := NewGroupListOptions(2, 50, "opened", "sprint", true)
+	group := NewGroupListOptions(2, 50, "opened", "sprint", new(true))
 	if group.Page != 2 || group.PerPage != 50 || group.State == nil || *group.State != "opened" || group.Search == nil || *group.Search != "sprint" || group.IncludeAncestors == nil || !*group.IncludeAncestors {
 		t.Fatalf("NewGroupListOptions() = %+v, want pagination and filters", group)
 	}
 
-	project := NewProjectListOptions(3, 25, "current", "release", true)
+	project := NewProjectListOptions(3, 25, "current", "release", new(true))
 	if project.Page != 3 || project.PerPage != 25 || project.State == nil || *project.State != "current" || project.Search == nil || *project.Search != "release" || project.IncludeAncestors == nil || !*project.IncludeAncestors {
 		t.Fatalf("NewProjectListOptions() = %+v, want pagination and filters", project)
 	}
@@ -265,7 +265,7 @@ func TestListOptions_ApplyFilters(t *testing.T) {
 // nil pointer omits the parameter, which is what an unfiltered list needs.
 func TestListOptions_NoFilters_LeavesTheOptionalFiltersUnset(t *testing.T) {
 	t.Run("group", func(t *testing.T) {
-		opts := NewGroupListOptions(1, 20, "", "", false)
+		opts := NewGroupListOptions(1, 20, "", "", nil)
 
 		if opts.Page != 1 || opts.PerPage != 20 {
 			t.Errorf("NewGroupListOptions() paged with page %d and per_page %d, want 1 and 20", opts.Page, opts.PerPage)
@@ -282,7 +282,7 @@ func TestListOptions_NoFilters_LeavesTheOptionalFiltersUnset(t *testing.T) {
 	})
 
 	t.Run("project", func(t *testing.T) {
-		opts := NewProjectListOptions(1, 20, "", "", false)
+		opts := NewProjectListOptions(1, 20, "", "", nil)
 
 		if opts.Page != 1 || opts.PerPage != 20 {
 			t.Errorf("NewProjectListOptions() paged with page %d and per_page %d, want 1 and 20", opts.Page, opts.PerPage)
