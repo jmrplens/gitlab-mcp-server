@@ -19,6 +19,8 @@ import (
 	"strings"
 	"testing"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -170,25 +172,81 @@ func TestAttach_Mode_IsSentBesideTheTargets(t *testing.T) {
 	}
 }
 
-// TestAttach_ModeRefused_SaysWhichReleaseTakesIt verifies the three ways a
+// TestMutations_FailedRequest_BlamesNoRoleNorLicense verifies that a mutation
+// GitLab failed over HTTP is reported with its status alone. GitLab refuses a
+// caller without the role or the license with HTTP 200, so a failed request
+// says nothing about either, nor about the profile, the targets or the mode.
+func TestMutations_FailedRequest_BlamesNoRoleNorLicense(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	tests := []struct {
+		name string
+		call func() (MutationOutput, error)
+	}{
+		{"attach", func() (MutationOutput, error) {
+			return Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}})
+		}},
+		{"attach with a mode", func() (MutationOutput, error) {
+			return Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: "APPEND"})
+		}},
+		{"detach", func() (MutationOutput, error) {
+			return Detach(t.Context(), client, DetachInput{SecurityScanProfileID: "31", ProjectIDs: []int64{7}})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := tt.call()
+			if !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+				t.Fatalf("error = %v, want GitLab's 404", err)
+			}
+			for _, unwanted := range []string{"Maintainer", "Ultimate", "GitLab 19.6", "group namespace"} {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want no %q in it", err, unwanted)
+				}
+			}
+		})
+	}
+}
+
+// TestRequestFailed_OnlyAnAnswerIsARefusal verifies that no response at all and
+// a response of any status but 200 are both a request that failed.
+func TestRequestFailed_OnlyAnAnswerIsARefusal(t *testing.T) {
+	tests := []struct {
+		name string
+		resp *gl.Response
+		want bool
+	}{
+		{"no response", nil, true},
+		{"failed status", &gl.Response{Response: &http.Response{StatusCode: http.StatusBadGateway}}, true},
+		{"answered", &gl.Response{Response: &http.Response{StatusCode: http.StatusOK}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := requestFailed(tt.resp); got != tt.want {
+				t.Errorf("requestFailed() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestAttach_ModeRefused_SaysWhichReleaseTakesIt verifies the two ways a
 // mutation carrying a mode is refused before its payload says why: by the
-// request, by the document (how a release before 19.6 answers a mode), and by
-// an answer with no payload.
+// document (how a release before 19.6 answers a mode), and by an answer with
+// no payload.
 func TestAttach_ModeRefused_SaysWhichReleaseTakesIt(t *testing.T) {
 	tests := []struct {
-		name   string
-		status int
-		body   string
-		want   string
+		name string
+		body string
+		want string
 	}{
-		{"request", http.StatusForbidden, `{"message":"403 Forbidden"}`, "403"},
-		{"document", http.StatusOK, `{"errors":[{"message":"mode (Field is not defined on SecurityScanProfileAttachInput)"}]}`, "Field is not defined"},
-		{"no payload", http.StatusOK, `{"data":{"securityScanProfileAttach":null}}`, "without the result"},
+		{"document", `{"errors":[{"message":"mode (Field is not defined on SecurityScanProfileAttachInput)"}]}`, "Field is not defined"},
+		{"no payload", `{"data":{"securityScanProfileAttach":null}}`, "without the result"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				testutil.RespondJSON(w, tt.status, tt.body)
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
 			}))
 			_, err := Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: "APPEND"})
 			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "mode needs GitLab 19.6") {

@@ -6,6 +6,7 @@ package securityscanprofiles
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -267,7 +268,10 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 		DefaultProfileFloors + "; " + RefusedByName + "; targets must belong to a group namespace " +
 		"(not a personal namespace) and share one root namespace; requires Maintainer or Owner on the targets and Ultimate"
 	if input.Mode != "" {
-		if err := attachWithMode(ctx, client, input); err != nil {
+		if resp, err := attachWithMode(ctx, client, input); err != nil {
+			if requestFailed(resp) {
+				return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
+			}
 			return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err,
 				"mode needs GitLab 19.6, and an older one refuses it: omit it there; "+hint)
 		}
@@ -279,10 +283,21 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
 	}
-	if _, err := client.GL().SecurityScanProfiles.AttachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+	if resp, err := client.GL().SecurityScanProfiles.AttachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+		if requestFailed(resp) {
+			return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
+		}
 		return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err, hint)
 	}
 	return attachedOutput(input), nil
+}
+
+// requestFailed reports whether a mutation got no answer from GitLab's GraphQL
+// endpoint, which answers what it refuses, a role or a license among it, with
+// HTTP 200. The hint about the profile, the targets and the role explains a
+// refusal, so a request that failed goes without it.
+func requestFailed(resp *gl.Response) bool {
+	return resp == nil || resp.StatusCode != http.StatusOK
 }
 
 // attachMutation is client-go's attach mutation, sent by this package only to
@@ -295,8 +310,8 @@ mutation($input: SecurityScanProfileAttachInput!) {
 }`
 
 // attachWithMode attaches a profile saying what becomes of the others of its
-// scan type.
-func attachWithMode(ctx context.Context, client *gitlabclient.Client, input AttachInput) error {
+// scan type, returning GitLab's response beside the error as client-go does.
+func attachWithMode(ctx context.Context, client *gitlabclient.Client, input AttachInput) (*gl.Response, error) {
 	projects := make([]string, 0, len(input.ProjectIDs))
 	for _, id := range input.ProjectIDs {
 		projects = append(projects, toolutil.FormatGID("Project", id))
@@ -305,7 +320,7 @@ func attachWithMode(ctx context.Context, client *gitlabclient.Client, input Atta
 	for _, id := range input.GroupIDs {
 		groups = append(groups, toolutil.FormatGID("Group", id))
 	}
-	var resp struct {
+	var answer struct {
 		Data struct {
 			Attach *struct {
 				Errors []string `json:"errors"`
@@ -313,7 +328,7 @@ func attachWithMode(ctx context.Context, client *gitlabclient.Client, input Atta
 		} `json:"data"`
 		Errors []toolutil.GraphQLError `json:"errors"`
 	}
-	_, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
+	resp, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
 		Query: attachMutation,
 		Variables: map[string]any{"input": map[string]any{
 			"securityScanProfileId": resolveScanProfileGID(input.SecurityScanProfileID),
@@ -321,17 +336,17 @@ func attachWithMode(ctx context.Context, client *gitlabclient.Client, input Atta
 			"groupIds":              groups,
 			"mode":                  input.Mode,
 		}},
-	}, &resp, gl.WithContext(ctx))
+	}, &answer, gl.WithContext(ctx))
 	if err != nil {
-		return err
+		return resp, err
 	}
-	if refusal := toolutil.GraphQLTopLevelError(attachOperation, resp.Errors); refusal != nil {
-		return refusal
+	if refusal := toolutil.GraphQLTopLevelError(attachOperation, answer.Errors); refusal != nil {
+		return resp, refusal
 	}
-	if resp.Data.Attach == nil {
-		return errors.New("GitLab answered without the result of the attach")
+	if answer.Data.Attach == nil {
+		return resp, errors.New("GitLab answered without the result of the attach")
 	}
-	return toolutil.GraphQLMutationError(attachOperation, resp.Data.Attach.Errors)
+	return resp, toolutil.GraphQLMutationError(attachOperation, answer.Data.Attach.Errors)
 }
 
 // attachedOutput confirms an attach, echoing its targets.
@@ -362,7 +377,10 @@ func Detach(ctx context.Context, client *gitlabclient.Client, input DetachInput)
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
 	}
-	if _, err := client.GL().SecurityScanProfiles.DetachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+	if resp, err := client.GL().SecurityScanProfiles.DetachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+		if requestFailed(resp) {
+			return MutationOutput{}, toolutil.WrapErrWithMessage("detach security scan profile", err)
+		}
 		return MutationOutput{}, toolutil.WrapErrWithHint("detach security scan profile", err,
 			"detach requires the persisted profile's numeric ID (from security_scan_profile.list_project_statuses), not a scan-type name; targets must belong to a group namespace and share one root namespace; requires Maintainer or Owner and Ultimate")
 	}

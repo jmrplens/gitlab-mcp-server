@@ -108,19 +108,25 @@ func TestListProjectStatuses_Release190_IsAskedAgainWithoutTheSettings(t *testin
 	}
 }
 
-// TestListProjectStatuses_Refusals_CarryGitLabsWordsAndTheHint verifies that a
-// refused request, a refused document and an older release are each reported
-// with what GitLab said and with what the path has to be.
-func TestListProjectStatuses_Refusals_CarryGitLabsWordsAndTheHint(t *testing.T) {
+// TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered verifies that
+// a refused document, an older release and a project GitLab does not answer are
+// each reported with what the path has to be, that a null in place of the
+// statuses is reported as the missing role or license it means, and that a
+// request that failed over HTTP blames none of them.
+func TestListProjectStatuses_Refusals_ExplainOnlyWhatGitLabAnswered(t *testing.T) {
+	const pathHint, roleOrLicense = "namespace/project path", "Security Manager role on it, or without an Ultimate license"
 	tests := []struct {
-		name   string
-		status int
-		body   string
-		want   string
+		name     string
+		status   int
+		body     string
+		want     []string
+		unwanted []string
 	}{
-		{"request refused", http.StatusForbidden, `{"message":"403 Forbidden"}`, "403"},
-		{"document refused", http.StatusOK, `{"errors":[{"message":"Query is too complex"}]}`, "Query is too complex"},
-		{"release with no statuses", http.StatusOK, undefinedFieldBody, "doesn't exist on type"},
+		{"request failed", http.StatusNotFound, `{"message":"404 Not Found"}`, []string{"404"}, []string{pathHint, "role", "Ultimate"}},
+		{"document refused", http.StatusOK, `{"errors":[{"message":"Query is too complex"}]}`, []string{"Query is too complex", pathHint}, []string{"role", "Ultimate"}},
+		{"release with no statuses", http.StatusOK, undefinedFieldBody, []string{"doesn't exist on type", pathHint}, []string{"role", "Ultimate"}},
+		{"no project", http.StatusOK, `{"data":{"project":null}}`, []string{pathHint}, []string{"role", "Ultimate"}},
+		{"no statuses", http.StatusOK, `{"data":{"project":{"scanProfileStatuses":null}}}`, []string{`"group/project"`, roleOrLicense}, []string{pathHint}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -128,8 +134,18 @@ func TestListProjectStatuses_Refusals_CarryGitLabsWordsAndTheHint(t *testing.T) 
 				testutil.RespondJSON(w, tt.status, tt.body)
 			}))
 			_, err := ListProjectStatuses(t.Context(), client, ListProjectStatusesInput{ProjectFullPath: "group/project"})
-			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "namespace/project path") {
-				t.Errorf("error = %v, want it to carry %q and the hint about the path", err, tt.want)
+			if err == nil {
+				t.Fatal("ListProjectStatuses() error = nil, want one")
+			}
+			for _, want := range append(tt.want, listOperation) {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error = %q, want it to carry %q", err, want)
+				}
+			}
+			for _, unwanted := range tt.unwanted {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want no %q in it", err, unwanted)
+				}
 			}
 		})
 	}

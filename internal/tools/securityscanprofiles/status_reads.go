@@ -256,15 +256,17 @@ func ListProjectStatuses(ctx context.Context, client *gitlabclient.Client, input
 		statuses, err = readStatuses[profileNode190](ctx, client, statusesQuery190, fullPath)
 	}
 	if err != nil {
-		return ListProjectStatusesOutput{}, toolutil.WrapErrWithHint(listOperation, err,
-			fmt.Sprintf("verify project_full_path %q is the full namespace/project path (not a numeric ID); requires the feature enabled (Ultimate)", fullPath))
+		return ListProjectStatusesOutput{}, err
 	}
 	return ListProjectStatusesOutput{ProjectFullPath: fullPath, Statuses: statuses}, nil
 }
 
 // readStatuses sends document and decodes each profile as P, the shape it
 // selects. A project GitLab does not find, or does not show the caller, is
-// null, which is client-go's not-found too.
+// null, which is client-go's not-found too, and a caller who may not read the
+// statuses is answered null in their place, which read as an empty list would
+// say the project carries no profile. A request that failed over HTTP says
+// neither, so it carries no hint.
 func readStatuses[P profileConverter](ctx context.Context, client *gitlabclient.Client, document, fullPath string) ([]ScanProfileStatus, error) {
 	var resp struct {
 		Data struct {
@@ -279,13 +281,18 @@ func readStatuses[P profileConverter](ctx context.Context, client *gitlabclient.
 		Variables: map[string]any{"fullPath": fullPath},
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return nil, err
+		return nil, toolutil.WrapErrWithMessage(listOperation, err)
 	}
-	if refusal := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); refusal != nil {
-		return nil, refusal
+	refusal := toolutil.GraphQLTopLevelError(listOperation, resp.Errors)
+	if refusal == nil && resp.Data.Project == nil {
+		refusal = gl.ErrNotFound
 	}
-	if resp.Data.Project == nil {
-		return nil, gl.ErrNotFound
+	if refusal != nil {
+		return nil, toolutil.WrapErrWithHint(listOperation, refusal,
+			fmt.Sprintf("verify project_full_path %q is the full namespace/project path (not a numeric ID)", fullPath))
+	}
+	if resp.Data.Project.ScanProfileStatuses == nil {
+		return nil, fmt.Errorf("%s: GitLab answered null in place of the statuses of project %q. That is what it answers a caller without the Developer or Security Manager role on it, or without an Ultimate license", listOperation, fullPath)
 	}
 	out := make([]ScanProfileStatus, 0, len(resp.Data.Project.ScanProfileStatuses))
 	for _, status := range resp.Data.Project.ScanProfileStatuses {
