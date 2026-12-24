@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/validator"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -412,8 +414,34 @@ func TestAudit_NoPatterns_ReadsWhatTheRepositoryKeepsItsDocumentsUnder(t *testin
 	}
 }
 
-// includedOn matches the directive that puts a selection behind a flag.
-var includedOn = regexp.MustCompile(`@include\(if: \$(\w+)\)`)
+// includeFlags returns the variables a document puts a selection behind, each
+// once. It asks the parser the schema gate uses, so the flags do not depend on
+// how the document is laid out or on the trimming under test.
+func includeFlags(t *testing.T, document string) []string {
+	t.Helper()
+	schema, err := graphqlschema.Schema()
+	if err != nil {
+		t.Fatalf("Schema() error = %v, want nil", err)
+	}
+	parsed, err := graphqlschema.ParseAgainst(schema, document)
+	if err != nil {
+		t.Errorf("the document as written is refused: %v\n%s", err, document)
+		return nil
+	}
+	var flags []string
+	var events validator.Events
+	events.OnDirective(func(_ *validator.Walker, directive *ast.Directive) {
+		if directive.Name != "include" {
+			return
+		}
+		condition := directive.Arguments.ForName("if").Value
+		if condition.Kind == ast.Variable && !slices.Contains(flags, condition.Raw) {
+			flags = append(flags, condition.Raw)
+		}
+	})
+	validator.Walk(schema, parsed, &events)
+	return flags
+}
 
 // TestCollect_EveryDocumentOfTheRepository_StaysValidTrimmed verifies that
 // [toolutil.TrimGraphQLDocument] leaves every document the repository writes
@@ -431,14 +459,20 @@ func TestCollect_EveryDocumentOfTheRepository_StaysValidTrimmed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Collect() error = %v, want nil", err)
 	}
+	t.Run("the flags are found however a document is laid out", func(t *testing.T) {
+		const document = "query($a: Boolean = false, $b: Boolean = false, $c: Boolean!) {\n" +
+			"  # not @include(if: $c)\n" +
+			"  currentUser { id @include ( if : $a, ) name @include(if:$b) username @skip(if: $c) }\n" +
+			"  ... on Query @include(\n    if: # the second\r $b\n  ) { echo(text: \"@include(if: $c)\") }\n" +
+			"  metadata { ...M @include(if: true) }\n}\n" +
+			"fragment M on Metadata { version @include(if:\uFEFF$a) }"
+		if got, want := includeFlags(t, document), []string{"a", "b"}; !slices.Equal(got, want) {
+			t.Errorf("includeFlags() = %v, want %v", got, want)
+		}
+	})
 	optional := 0
 	for _, document := range documents {
-		var flags []string
-		for _, match := range includedOn.FindAllStringSubmatch(document.Text, -1) {
-			if !slices.Contains(flags, match[1]) {
-				flags = append(flags, match[1])
-			}
-		}
+		flags := includeFlags(t, document.Text)
 		if len(flags) > 0 {
 			optional++
 		}
