@@ -313,6 +313,50 @@ func workItemRemovalsOnCommunity(e *harness.Env, surface harness.Surface, projec
 	})
 }
 
+// TestWorkItems_Update_WidgetsClientGoHasNoFieldFor sends one update with
+// inputs this server adds to the mutation client-go builds, on every surface:
+// confidentiality, the lock on comments, a reaction, an estimate and time
+// spent. The answer selects none but the first, so the rest are read back
+// through the REST API, which shows the issue the work item is.
+//
+// On a Community image the update document is refused whatever it carries, so
+// it holds that refusal instead.
+func TestWorkItems_Update_WidgetsClientGoHasNoFieldFor(t *testing.T) {
+	e := harness.New(t)
+
+	harness.SurfacesWith(e, func(e *harness.Env) fixture.Project {
+		return fixture.NewProject(e, fixture.WithNamePrefix("wiwidgets"))
+	}, func(e *harness.Env, surface harness.Surface, project fixture.Project) {
+		s := e.On(surface)
+		issue := fixture.NewIssue(e, project, e.Name("item"))
+		params := map[string]any{
+			"full_path": project.Path, "work_item_iid": issue.IID,
+			"confidential": true, "discussion_locked": true, "subscribed": true,
+			"award_emoji":   map[string]any{"action": "ADD", "name": "thumbsup"},
+			"time_estimate": "3h", "timelog": map[string]any{"time_spent": "1h 30m", "summary": "first pass"},
+		}
+		if !e.Runtime().Enterprise {
+			assertCommunityWidgetRefusal(e, s, actionWorkItemUpdate, params)
+			return
+		}
+
+		updated := harness.Do[workitems.GetOutput](s, actionWorkItemUpdate, params)
+		if !updated.WorkItem.Confidential {
+			e.T.Errorf("work_item_update answered %+v, want a confidential work item", updated.WorkItem)
+		}
+		read, _, err := e.Client().GL().Issues.GetIssue(project.ID, issue.IID, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("reading issue #%d back: %v", issue.IID, err)
+		}
+		if !read.DiscussionLocked || !read.Subscribed || read.Upvotes != 1 {
+			e.T.Errorf("the issue reads locked %t, subscribed %t, %d upvotes, want locked and subscribed with one", read.DiscussionLocked, read.Subscribed, read.Upvotes)
+		}
+		if read.TimeStats == nil || read.TimeStats.TimeEstimate != 3*60*60 || read.TimeStats.TotalTimeSpent != 90*60 {
+			e.T.Errorf("the issue reads the time %+v, want 3h estimated and 1h 30m spent", read.TimeStats)
+		}
+	})
+}
+
 // labeledItems is a project with two issues, the first of them labeled.
 type labeledItems struct {
 	project          fixture.Project

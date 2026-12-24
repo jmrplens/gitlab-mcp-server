@@ -1350,9 +1350,14 @@ const (
 	reasonVariableFilter    = "chooses which variable of the key is updated, not a value stored on it"
 	reasonIntegrationConfig = "is sent as the request body itself, so each of its fields is emptied under its own name and an empty one changes none"
 	reasonCommitMetadata    = "describes the commit the update makes, not a value stored on the object"
+	reasonCustomFieldValues = "each entry sets or empties one custom field, and GitLab changes only the fields listed (ee/app/services/work_items/callbacks/custom_fields.rb), so an empty list changes nothing; TestSendWorkItemInput_EachInput_ReachesItsWidget in toolutil holds the entry that empties one"
+	reasonEmptyEstimate     = "GitLab refuses an empty estimate as badly formatted (app/services/issuable/callbacks/time_tracking.rb) and removes the estimate on 0, which is what an empty one is sent as; TestSendWorkItemInput_EachInput_ReachesItsWidget in toolutil holds it"
 	reasonHookSigningToken  = "WebHooks::Hook holds a signing token to its format and allows only nil besides (app/models/concerns/web_hooks/hook.rb), so GitLab refuses an empty one"
 	reasonHookURLVariables  = "each entry sets one URL variable, which lib/api/helpers/web_hooks_helpers.rb merges into the hook's own and skips when the list is empty, so an empty list changes nothing and is not a clear; hook_delete_url_variable removes one"
 	reasonLabelOperation    = "labels to add or remove, an operation rather than a stored list"
+	reasonReactionChange    = "a reaction to add, remove or toggle, an operation rather than a stored value; GitLab requires its action and its name (app/graphql/types/work_items/widgets/award_emoji_update_input_type.rb)"
+	reasonTimeSpent         = "an entry added to the time already logged, not a stored value; GitLab requires the time of one (app/graphql/types/work_items/widgets/time_tracking/timelog_input_type.rb)"
+	reasonTodoChange        = "a to-do to add or to mark as done, an operation rather than a stored value; GitLab requires its action (app/services/work_items/callbacks/current_user_todos.rb)"
 	reasonMilestoneTitle    = "a title lib/api/helpers/milestones_helpers.rb resolves to a milestone and skips when blank, so an empty one names nothing; milestone_id 0 is what unassigns the milestone"
 	reasonWorkItemColor     = "WorkItems::Color validates the presence of its color (ee/app/models/work_items/color.rb), and an epic or a work item goes back to the default one by naming it"
 	reasonWebhookURL        = "a webhook delivers to its URL, which GitLab requires"
@@ -1469,9 +1474,14 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"group.badge_edit.link_url":                                clearRequired(reasonBadgeURL),
 	"group.epic_issue_update.adjacent_id":                      clearNotStored("the issue the moved one is placed beside, not a stored value"),
 	"group.epic_update.add_label_ids":                          clearNotStored(reasonLabelOperation),
+	"group.epic_update.award_emoji":                            clearNotStored(reasonReactionChange),
 	"group.epic_update.color":                                  clearRequired(reasonWorkItemColor),
+	"group.epic_update.current_user_todos":                     clearNotStored(reasonTodoChange),
+	"group.epic_update.custom_fields":                          clearNotStored(reasonCustomFieldValues),
 	"group.epic_update.remove_label_ids":                       clearNotStored(reasonLabelOperation),
 	"group.epic_update.status_name":                            clearRequired("an epic always has a status, so there is none to clear it to"),
+	"group.epic_update.time_estimate":                          clearUnseen(reasonEmptyEstimate),
+	"group.epic_update.timelog":                                clearNotStored(reasonTimeSpent),
 	"group.epic_update.title":                                  clearRequired("an epic has a title"),
 	"group.group_board_update.name":                            clearRequired("a board has a name"),
 	"group.group_label_update.color":                           clearRequired("a label has a color"),
@@ -1503,10 +1513,17 @@ var clearingDeclarations = map[string]clearingDeclaration{
 	"issue.update.updated_at":                                  clearNotStored(reasonAdminMoment),
 	"issue.work_item_saved_view_update.name":                   clearRequired("a saved view has a name"),
 	"issue.work_item_update.add_label_ids":                     clearNotStored(reasonLabelOperation),
+	"issue.work_item_update.agent_plan":                        clearNotStored("each part of the plan is emptied under its own name and an object with none changes nothing (ee/app/services/work_items/callbacks/agent_plan.rb), so it is refused; TestUpdate_UnmodeledInputs_ReachTheWire in the workitems package holds the empty content that removes the plan"),
+	"issue.work_item_update.award_emoji":                       clearNotStored(reasonReactionChange),
 	"issue.work_item_update.color":                             clearRequired(reasonWorkItemColor),
 	"issue.work_item_update.crm_contact_ids":                   clearUnseen("the mutation names it contactIds; TestUpdate_AnEmptyList_ReachesGitLabAsAnEmptyArray in the workitems package holds its clear"),
+	"issue.work_item_update.current_user_todos":                clearNotStored(reasonTodoChange),
+	"issue.work_item_update.custom_fields":                     clearNotStored(reasonCustomFieldValues),
+	"issue.work_item_update.progress":                          clearRequired("GitLab requires the current value of a progress (ee/app/graphql/types/work_items/widgets/progress_input_type.rb), so it is set back to 0 rather than emptied"),
 	"issue.work_item_update.remove_label_ids":                  clearNotStored(reasonLabelOperation),
 	"issue.work_item_update.status_name":                       clearRequired("a work item of a type that has statuses always has one, so there is none to clear it to"),
+	"issue.work_item_update.time_estimate":                     clearUnseen(reasonEmptyEstimate),
+	"issue.work_item_update.timelog":                           clearNotStored(reasonTimeSpent),
 	"issue.work_item_update.title":                             clearRequired("a work item has a title"),
 	"merge_request.approval_rule_update.name":                  clearRequired("an approval rule has a name"),
 	"merge_request.merge.merge_commit_message":                 clearNotStored("describes the commit the merge makes, not a value stored on the merge request"),
@@ -2218,6 +2235,7 @@ var sentWhenLeftOut = map[string]string{
 	"package.publish_and_link.link_name":                                            "a release link needs a name, and the package's file name is the documented one",
 	"package.publish_and_link.link_type":                                            "the link leads to the package just published, so package is the documented type in place of GitLab's other",
 	"issue.work_item_saved_view_create.filters":                                     "the mutation requires the argument (app/graphql/mutations/work_items/saved_views/create.rb), and {} is a view that filters nothing",
+	"issue.work_item_update.crm_contacts_operation_mode":                            "what is sent is the list of crm_contact_ids, whose first contact REMOVE always sends twice, since GitLab compares the list with the current contacts before it reads the mode and removes none when the two are equal (app/services/work_items/callbacks/crm_contacts.rb)",
 	"project.delete.full_path":                                                      "client-go writes the nil path as an empty text, and GitLab reads it only beside permanently_remove (lib/api/projects.rb)",
 	"project.delete.permanently_remove":                                             "client-go writes the nil flag as an empty text, which GitLab reads as not given",
 	"project.export_schedule.upload":                                                reasonExportUpload,
@@ -2331,6 +2349,8 @@ var presenceBeside = map[string]map[string]any{
 	"*.custom_field":     {"custom_field": presenceCustomField},
 	"*.not_custom_field": {"not_custom_field": presenceCustomField},
 	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
+	// A to-do is named to mark it as done, never to add one.
+	"*.current_user_todos.todo_id": {"current_user_todos": map[string]any{"action": "MARK_AS_DONE", "todo_id": 7}},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},

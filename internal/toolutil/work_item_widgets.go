@@ -9,8 +9,6 @@
 package toolutil
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -243,33 +241,8 @@ func WorkItemStatusNameOption(name string) gl.RequestOptionFunc {
 
 // workItemValueOption returns the request option that writes each value into
 // its widget field of the work item mutation input client-go has encoded.
-//
-// client-go hands the same options to the global-ID lookup it sends before
-// an update, so a request whose variables carry no input object is left as
-// it is. A body the option cannot read fails the request rather than letting
-// the mutation go out without what it was asked for.
 func workItemValueOption(values []workItemWidgetValue) gl.RequestOptionFunc {
-	return func(req *retryablehttp.Request) error {
-		raw, err := req.BodyBytes()
-		if err != nil {
-			return fmt.Errorf("read the work item mutation to complete it: %w", err)
-		}
-		if len(raw) == 0 {
-			return nil
-		}
-		var body map[string]any
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		// Numbers stay as written, so a weight beside a removal is sent as
-		// the caller gave it rather than through a float64.
-		decoder.UseNumber()
-		if err = decoder.Decode(&body); err != nil {
-			return fmt.Errorf("decode the work item mutation to complete it: %w", err)
-		}
-		variables, _ := body["variables"].(map[string]any)
-		input, ok := variables["input"].(map[string]any)
-		if !ok {
-			return nil
-		}
+	return editWorkItemInput(func(input map[string]any) error {
 		for _, value := range values {
 			widget, _ := input[value.widget].(map[string]any)
 			if widget == nil {
@@ -278,11 +251,40 @@ func workItemValueOption(values []workItemWidgetValue) gl.RequestOptionFunc {
 			}
 			widget[value.field] = value.value
 		}
-		// A map of what encoding/json decoded marshals without error, and
-		// SetBody takes a byte slice without one; both are joined rather than
-		// branched on so that neither impossible failure is left untested.
-		rewritten, marshalErr := json.Marshal(body)
-		return errors.Join(marshalErr, req.SetBody(rewritten))
+		return nil
+	})
+}
+
+// editWorkItemInput returns the request option that hands edit the input
+// object of the work item mutation client-go has encoded, and sends what edit
+// leaves in it.
+//
+// client-go hands the same options to the global-ID lookup it sends before
+// an update, so a request whose variables carry no input object is left as
+// it is. A body the option cannot read fails the request rather than letting
+// the mutation go out without what it was asked for.
+func editWorkItemInput(edit func(input map[string]any) error) gl.RequestOptionFunc {
+	return func(req *retryablehttp.Request) error {
+		raw, err := req.BodyBytes()
+		if err != nil {
+			return fmt.Errorf("read the work item mutation to complete it: %w", err)
+		}
+		// Numbers stay as written, so a weight beside a removal is sent as
+		// the caller gave it rather than through a float64.
+		body, err := decodeBodyObject(raw)
+		if err != nil {
+			return fmt.Errorf("complete the work item mutation: %w", err)
+		}
+		variables, _ := body["variables"].(map[string]any)
+		input, ok := variables["input"].(map[string]any)
+		if !ok {
+			return nil
+		}
+		err = edit(input)
+		if err != nil {
+			return err
+		}
+		return setJSONBody(req, body)
 	}
 }
 

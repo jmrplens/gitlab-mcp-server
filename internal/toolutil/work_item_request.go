@@ -67,8 +67,7 @@ var workItemListArgumentTypes = map[string]string{
 // given, so an instance older than the argument refuses only the call that
 // asks for it.
 func SendWorkItemFilters(filters UnmodeledParams) gl.RequestOptionFunc {
-	given := maps.Clone(filters)
-	maps.DeleteFunc(given, func(_ string, value any) bool { return leftOut(value) || hasNoEntry(value) })
+	given := withoutUngiven(filters)
 	if len(given) == 0 {
 		return nil
 	}
@@ -81,6 +80,14 @@ func SendWorkItemFilters(filters UnmodeledParams) gl.RequestOptionFunc {
 			return addListArguments(query, variables, arguments)
 		})
 	}
+}
+
+// withoutUngiven are the params the caller gave: neither left out, by the
+// rule [UnmodeledParams] states, nor a list with nothing in it.
+func withoutUngiven(params UnmodeledParams) UnmodeledParams {
+	given := maps.Clone(params)
+	maps.DeleteFunc(given, func(_ string, value any) bool { return leftOut(value) || hasNoEntry(value) })
+	return given
 }
 
 // hasNoEntry reports whether value is a list with no entry in it.
