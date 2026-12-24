@@ -31,12 +31,15 @@ type closedBlanksInput struct {
 	Options struct {
 		Mode string `json:"mode,omitempty"`
 	} `json:"options,omitzero"`
-	Count int64              `json:"count,omitempty"`
-	Self  *closedBlanksInput `json:"self,omitempty"`
+	Count int64                        `json:"count,omitempty"`
+	Reset Nullable[[]closedBlanksLink] `json:"reset,omitzero"`
+	Self  *closedBlanksInput           `json:"self,omitempty"`
 }
 
 // closedBlanksFixture reads the blanks of closedBlanksInput from a schema
-// that closes every parameter of it but free and count.
+// that closes every parameter of it but free and count. The list of reset is
+// decoded by a type that reads its own JSON, so what an element's blank means
+// there is that type's to say.
 func closedBlanksFixture() ClosedBlanks {
 	closed := func() map[string]any { return map[string]any{"enum": []any{"a", "b"}} }
 	object := func(name string) map[string]any {
@@ -51,6 +54,7 @@ func closedBlanksFixture() ClosedBlanks {
 				"free":    map[string]any{"type": "string"},
 				"scope":   map[string]any{"items": closed()},
 				"links":   map[string]any{"items": object("kind")},
+				"reset":   map[string]any{"items": object("kind")},
 				"options": object("mode"),
 				"count":   map[string]any{"enum": []any{1, 2}},
 			},
@@ -75,8 +79,10 @@ func TestClosedBlanks_LeaveOut_DropsWhatDecodesToAnAbsence(t *testing.T) {
 		{"a parameter of a named string type", `{"level":""}`, `{}`},
 		{"a list where one value belongs", `{"sort":[""]}`, `{"sort":[""]}`},
 		{"an element of a list", `{"scope":["a",""]}`, `{"scope":["a",""]}`},
+		{"two blanks in one object", `{"must":"a","sort":"","level":""}`, `{"must":"a"}`},
 		{"a field of an object", `{"options":{"mode":"","x":1}}`, `{"options":{"x":1}}`},
 		{"a field of an object in a list", `{"links":[{"kind":"a"},{"kind":""},{"kind":""}]}`, `{"links":[{"kind":"a"},{},{}]}`},
+		{"a list its own type decodes", `{"reset":[{"kind":""}]}`, `{"reset":[{"kind":""}]}`},
 		{"nothing blank below", `{"links":[{"kind":"a"}],"options":{"mode":"b"},"free":""}`, `{"links":[{"kind":"a"}],"options":{"mode":"b"},"free":""}`},
 		{"an unknown key, a large number and markup", `{"sort":"","other":"","id":12345678901234567890,"free":"<b>"}`, `{"free":"<b>","id":12345678901234567890,"other":""}`},
 	}

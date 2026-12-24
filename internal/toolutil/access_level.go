@@ -56,8 +56,6 @@ type AccessLevelSet struct {
 	// to; anywhere else GitLab refuses it or, on an approval, leaves the
 	// request pending.
 	minimalOnTopLevelGroupOnly bool
-	// adminOnSelfManagedOnly says that GitLab.com refuses the set's Admin.
-	adminOnSelfManagedOnly bool
 }
 
 // everyRole is every membership role from Guest to Owner,
@@ -127,12 +125,12 @@ var (
 	// which leaves Admin out on GitLab.com.
 	ProtectedRefAccessLevels = AccessLevelSet{levels: []gl.AccessLevelValue{
 		gl.NoPermissions, gl.DeveloperPermissions, gl.MaintainerPermissions, gl.AdminPermissions,
-	}, adminOnSelfManagedOnly: true}
+	}}
 	// UnprotectAccessLevels is what a protected branch takes for who may
 	// unprotect it: ProtectedRefAccessLevels without No access.
 	UnprotectAccessLevels = AccessLevelSet{levels: []gl.AccessLevelValue{
 		gl.DeveloperPermissions, gl.MaintainerPermissions, gl.AdminPermissions,
-	}, adminOnSelfManagedOnly: true}
+	}}
 )
 
 // Levels returns the set's levels in GitLab's order, as a slice of the
@@ -148,8 +146,10 @@ func (s AccessLevelSet) Accepts(level int) bool {
 
 // Choices renders the set as the descriptions and refusals offer it, each
 // level as N=Role in GitLab's order, with where Minimal access is granted
-// when that is only a top-level group and where Admin is when that is only
-// outside GitLab.com.
+// when that is only a top-level group, and with Admin marked as refused on
+// GitLab.com. Admin is a level of protected refs alone, whose
+// ProtectedRefAccess leaves it out there for every set that holds it, so the
+// mark follows the level rather than the set.
 func (s AccessLevelSet) Choices() string {
 	choices := make([]string, 0, len(s.levels))
 	for _, level := range s.levels {
@@ -157,7 +157,7 @@ func (s AccessLevelSet) Choices() string {
 		if level == gl.MinimalAccessPermissions && s.minimalOnTopLevelGroupOnly {
 			choice += " (only on a top-level group with a Premium or Ultimate license)"
 		}
-		if level == gl.AdminPermissions && s.adminOnSelfManagedOnly {
+		if level == gl.AdminPermissions {
 			choice += " (not on GitLab.com)"
 		}
 		choices = append(choices, choice)

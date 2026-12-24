@@ -61,15 +61,15 @@ func blankNodeOf(schema map[string]any, target reflect.Type) *blankNode {
 		if !served {
 			continue
 		}
-		child := blankNodeOf(property, fieldType)
 		if ServableEnum(property["enum"]) && !slices.Contains(required, name) {
-			if child == nil {
-				child = &blankNode{}
+			// A set of strings closes one value, with nothing below it to read.
+			node.properties[name] = &blankNode{
+				text: fieldType.Kind() == reflect.String,
+				null: fieldType.Kind() == reflect.Pointer,
 			}
-			child.text = fieldType.Kind() == reflect.String
-			child.null = fieldType.Kind() == reflect.Pointer
+			continue
 		}
-		if child != nil {
+		if child := blankNodeOf(property, fieldType); child != nil {
 			node.properties[name] = child
 		}
 	}
@@ -111,13 +111,13 @@ func (c ClosedBlanks) LeaveOutOf(arguments json.RawMessage) json.RawMessage {
 		return arguments
 	}
 	kept, changed := c.root.leaveOut(params)
+	if !changed {
+		return arguments
+	}
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)
-	// What a decoder just read always encodes, so the error is not expected.
-	if !changed || encoder.Encode(kept) != nil {
-		return arguments
-	}
+	_ = encoder.Encode(kept) //nolint:errchkjson // what a decoder just read always encodes, and a buffer takes every write
 	return bytes.TrimSpace(encoded.Bytes())
 }
 
