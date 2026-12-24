@@ -75,29 +75,40 @@ func TestReads_PublishTheLockTheAuthorsAndTheVersions(t *testing.T) {
 
 // TestReads_NullEntries_AreLeftOutAndNamed verifies that a state or a version
 // GitLab answered null is left out rather than published as one of empty
-// values, that the list's card says so, and that a page of nothing but nulls is
-// an error rather than a project with no states.
+// values, that the list's card says so, with GitLab's reason when errors[]
+// carries one, and that a page of nothing but nulls is an error rather than a
+// project with no states.
 func TestReads_NullEntries_AreLeftOutAndNamed(t *testing.T) {
-	t.Run("list", func(t *testing.T) {
-		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformStates":{"count":2,"nodes":[null,{`+fullStateJSON+`}]}}}}`))
-		out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
-		if err != nil {
-			t.Fatalf(fmtUnexpErr, err)
-		}
-		if want := []StateItem{fullState()}; !reflect.DeepEqual(out.States, want) {
-			t.Errorf("States = %+v, want %+v", out.States, want)
-		}
-		if card := FormatListMarkdown(out); !strings.Contains(card, "answered 1 of the page's items null") {
-			t.Errorf("card = %q, want it to name the state left out", card)
-		}
-	})
-	t.Run("list of nulls alone", func(t *testing.T) {
-		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformStates":{"count":1,"nodes":[null]}}}}`))
-		out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
-		if err == nil || !strings.Contains(err.Error(), "gitlab_list_terraform_states: GitLab answered 1") {
-			t.Errorf("List() = %+v, %v, want an error naming the null state", out, err)
-		}
-	})
+	const reason = `,"errors":[{"message":"Internal server error","path":["project","terraformStates","nodes",0]}]`
+	answer := func(nodes, errs string) string {
+		return `{"data":{"project":{"terraformStates":{"count":2,"nodes":[` + nodes + `]}}}` + errs + `}`
+	}
+	tests := []struct{ name, errs, account string }{
+		{"without a reason", "", "answered 1 of the page's items null"},
+		{"with GitLab's reason", reason, "Internal server error"},
+	}
+	for _, tt := range tests {
+		t.Run("list "+tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, answering(answer(`null,{`+fullStateJSON+`}`, tt.errs)))
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if want := []StateItem{fullState()}; !reflect.DeepEqual(out.States, want) {
+				t.Errorf("States = %+v, want %+v", out.States, want)
+			}
+			if card := FormatListMarkdown(out); !strings.Contains(card, "answered this page in part") || !strings.Contains(card, tt.account) {
+				t.Errorf("card = %q, want it to name the state left out by %q", card, tt.account)
+			}
+		})
+		t.Run("list of nulls alone "+tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, answering(answer("null", tt.errs)))
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+			if err == nil || !strings.HasPrefix(err.Error(), "gitlab_list_terraform_states") || !strings.Contains(err.Error(), tt.account) {
+				t.Errorf("List() = %+v, %v, want an error naming the null state by %q", out, err, tt.account)
+			}
+		})
+	}
 	t.Run("get", func(t *testing.T) {
 		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{`+fullStateJSON+
 			`,"versions":{"nodes":[null,`+versionJSON+`]}}}}}`))

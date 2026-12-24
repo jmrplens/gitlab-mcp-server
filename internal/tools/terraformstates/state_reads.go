@@ -311,13 +311,15 @@ func listPage[N stateConverter](ctx context.Context, client *gitlabclient.Client
 // turn into an error, and a project it does not find or does not show the
 // caller with a null project, which is reported the way a 404 is, hint
 // included, since that is what client-go's list reported it as. A request that
-// failed over HTTP says neither, so it carries no hint.
+// failed over HTTP says neither, so it carries no hint. Errors beside a project
+// it did answer are about a state or a field it could not resolve, which costs
+// the page that alone.
 func listOutput[N stateConverter](resp listStatesResponse[N]) (ListOutput, error) {
-	if err := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); err != nil {
-		return ListOutput{}, err
-	}
 	project := resp.Data.Project
 	if project == nil {
+		if refusal := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); refusal != nil {
+			return ListOutput{}, refusal
+		}
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, gl.ErrNotFound, http.StatusNotFound, listNotFoundHint)
 	}
 	items, nulled := toolutil.NodesAnswered(project.TerraformStates.Nodes, N.item)
