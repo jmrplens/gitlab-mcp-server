@@ -176,6 +176,10 @@ func TestWorkItemParentFilters_AddTo(t *testing.T) {
 	if err := filters.AddTo(UnmodeledParams{}); err == nil || !strings.Contains(err.Error(), "parent_ids and parent_wildcard_id") {
 		t.Errorf("AddTo beside parent_ids = %v, want a refusal that names both", err)
 	}
+	filters.ParentWildcardID = ""
+	if err := filters.AddTo(UnmodeledParams{}); err != nil {
+		t.Errorf("AddTo with parent_ids and no wildcard = %v, want it taken", err)
+	}
 }
 
 // TestWorkItemFilterOverrides_EveryPath_ReachesTheSchema verifies the closed
