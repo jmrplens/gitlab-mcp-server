@@ -39,8 +39,8 @@ const fmtUnexpErr = "unexpected error: %v"
 // four values that could trade places, and a hint taken from the source it is
 // checking against cannot notice that; written out, a crossing fails.
 const (
-	wantListNotFoundHint = "verify project_path with project.get; uses GraphQL. " +
-		"Terraform states require Maintainer role to view"
+	wantListNotFoundHint = "verify project_path with project.get; GitLab answers no project " +
+		"for a path that does not exist and for a project the token cannot see"
 	wantGetNotFoundHint     = "verify state name with admin.terraform_state_list; the state may not exist for this project"
 	wantDeleteForbiddenHint = "deleting Terraform states requires Maintainer role; deletion is irreversible. " +
 		"All versions are removed"
@@ -66,19 +66,42 @@ func TestList(t *testing.T) {
 	}
 }
 
-// TestList_Error verifies List when error: the 404 carries the hint that names
-// what a caller can actually check, the project path and the Maintainer role,
-// rather than whichever hint a sibling handler happens to hold.
-func TestList_Error(t *testing.T) {
+// TestReads_FailedRequest_BlamesNeitherTheProjectNorARole verifies that a
+// request GitLab failed over HTTP is reported with its status alone. GitLab
+// answers a project or a state it does not find with HTTP 200 and a null, so a
+// failed status says nothing about the path, the name or the caller's role.
+func TestReads_FailedRequest_BlamesNeitherTheProjectNorARole(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	_, err := List(t.Context(), client, ListInput{ProjectPath: "x"})
-	if err == nil {
-		t.Fatal(errExpectedErr)
+	tests := []struct {
+		name, operation string
+		read            func() error
+	}{
+		{"list", "gitlab_list_terraform_states", func() error {
+			_, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+			return err
+		}},
+		{"get", "gitlab_get_terraform_state", func() error {
+			_, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
+			return err
+		}},
 	}
-	if !strings.Contains(err.Error(), wantListNotFoundHint) {
-		t.Errorf("error = %q, want it to carry %q", err.Error(), wantListNotFoundHint)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.read()
+			if err == nil {
+				t.Fatal(errExpectedErr)
+			}
+			if !strings.HasPrefix(err.Error(), tt.operation) || !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+				t.Errorf("error = %q, want the 404 under %s", err, tt.operation)
+			}
+			for _, unwanted := range []string{"role", "verify project_path", "verify state name"} {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want no %q in it", err, unwanted)
+				}
+			}
+		})
 	}
 }
 
@@ -549,22 +572,6 @@ func TestGet(t *testing.T) {
 	}
 	if out.LatestSerial != 3 {
 		t.Errorf("expected serial 3, got %d", out.LatestSerial)
-	}
-}
-
-// TestGet_Error verifies Get when error: the 404 carries the hint about the
-// state name, which is the one thing a caller of this handler chose beyond the
-// project, and not the list handler's hint about the project itself.
-func TestGet_Error(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
-	}))
-	_, err := Get(t.Context(), client, GetInput{ProjectPath: "x", Name: "y"})
-	if err == nil {
-		t.Fatal(errExpectedErr)
-	}
-	if !strings.Contains(err.Error(), wantGetNotFoundHint) {
-		t.Errorf("error = %q, want it to carry %q", err.Error(), wantGetNotFoundHint)
 	}
 }
 

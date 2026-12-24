@@ -72,6 +72,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// response above its own table header, and they ask for the links to be
 	// kept only when a section below the table rendered one.
 	hints := []string{
+		toolutil.PartialPageHint(out.partial),
 		toolutil.HintAction(actionBranchGetProtected, "see one rule's protection settings in full"),
 		toolutil.HintAction(actionBranchProtect, "change what a branch pattern requires"),
 	}

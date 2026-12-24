@@ -73,6 +73,44 @@ func TestReads_PublishTheLockTheAuthorsAndTheVersions(t *testing.T) {
 	})
 }
 
+// TestReads_NullEntries_AreLeftOutAndNamed verifies that a state or a version
+// GitLab answered null is left out rather than published as one of empty
+// values, that the list's card says so, and that a page of nothing but nulls is
+// an error rather than a project with no states.
+func TestReads_NullEntries_AreLeftOutAndNamed(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformStates":{"count":2,"nodes":[null,{`+fullStateJSON+`}]}}}}`))
+		out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+		if err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		if want := []StateItem{fullState()}; !reflect.DeepEqual(out.States, want) {
+			t.Errorf("States = %+v, want %+v", out.States, want)
+		}
+		if card := FormatListMarkdown(out); !strings.Contains(card, "answered 1 of the page's items null") {
+			t.Errorf("card = %q, want it to name the state left out", card)
+		}
+	})
+	t.Run("list of nulls alone", func(t *testing.T) {
+		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformStates":{"count":1,"nodes":[null]}}}}`))
+		out, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+		if err == nil || !strings.Contains(err.Error(), "gitlab_list_terraform_states: GitLab answered 1") {
+			t.Errorf("List() = %+v, %v, want an error naming the null state", out, err)
+		}
+	})
+	t.Run("get", func(t *testing.T) {
+		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{`+fullStateJSON+
+			`,"versions":{"nodes":[null,`+versionJSON+`]}}}}}`))
+		out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
+		if err != nil {
+			t.Fatalf(fmtUnexpErr, err)
+		}
+		if len(out.Versions) != 1 || out.Versions[0].Serial != 11 {
+			t.Errorf("Versions = %+v, want the one GitLab answered", out.Versions)
+		}
+	})
+}
+
 // answering answers every request with body.
 func answering(body string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

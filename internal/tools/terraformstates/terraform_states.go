@@ -96,14 +96,19 @@ type ListOutput struct {
 	States     []StateItem                             `json:"states"`
 	Count      int                                     `json:"count"`
 	Pagination toolutil.GraphQLForwardPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of a page it answered in part, empty for a
+	// page answered whole, and the formatter's to name.
+	partial string
 }
 
 // listOperation labels every error the list reports.
 const listOperation = "gitlab_list_terraform_states"
 
-// listNotFoundHint is what a caller can check when GitLab finds no project or
-// shows the caller none of its states.
-const listNotFoundHint = "verify project_path with project.get; uses GraphQL. Terraform states require Maintainer role to view"
+// listNotFoundHint is what a caller can check when GitLab answers no project.
+// It names no role: GitLab answers a caller who may not read the states of a
+// project with an empty list rather than with no project.
+const listNotFoundHint = "verify project_path with project.get; GitLab answers no project for a path that does not exist and for a project the token cannot see"
 
 // Get.
 

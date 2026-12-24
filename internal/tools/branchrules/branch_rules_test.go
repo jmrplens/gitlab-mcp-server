@@ -491,6 +491,75 @@ func TestListWith_UndeclaredPaginationVariable(t *testing.T) {
 	}
 }
 
+// TestList_NullEntries_AreLeftOutAndNamed verifies that a rule, a grant, an
+// approval rule, an approver and a status check GitLab answered null are each
+// left out rather than published as one of empty values, and that the card says
+// the page was answered in part, with GitLab's reason when it gave one.
+func TestList_NullEntries_AreLeftOutAndNamed(t *testing.T) {
+	const data = `"data":{"project":{"branchRules":{"nodes":[null,{
+		"id":"gid://gitlab/Projects::BranchRule/9","name":"main","isDefault":true,"isProtected":true,
+		"branchProtection":{
+			"pushAccessLevels":{"nodes":[null,{"accessLevel":40,"accessLevelDescription":"Maintainers"}]},
+			"mergeAccessLevels":{"nodes":[null]},
+			"unprotectAccessLevels":{"nodes":[null]}
+		},
+		"approvalRules":{"nodes":[null,{"id":"gid://gitlab/ApprovalProjectRule/1","name":"QA","approvalsRequired":1,"eligibleApprovers":{"nodes":[null]}}]},
+		"externalStatusChecks":{"nodes":[null]}
+	}],"pageInfo":{"hasNextPage":false}}}}`
+	tests := []struct {
+		name, body, want string
+	}{
+		{"without a reason", `{` + data + `}`, "answered 1 of the page's items null"},
+		{"with GitLab's reason", `{` + data + `,"errors":[{"message":"Internal server error","path":["project","branchRules","nodes",0]}]}`, "Internal server error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, tt.body)
+				},
+			}))
+			client.SetEnterprise(true)
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			if len(out.Rules) != 1 || out.Rules[0].BranchProtection == nil {
+				t.Fatalf("Rules = %+v, want the one rule GitLab answered with its protection", out.Rules)
+			}
+			rule := out.Rules[0]
+			grant := PushAccess{AccessLevel: 40, AccessLevelDescription: "Maintainers"}
+			if got := rule.BranchProtection; !reflect.DeepEqual(got.PushAccessLevels, []PushAccess{grant}) || len(got.MergeAccessLevels)+len(got.UnprotectAccessLevels) != 0 {
+				t.Errorf("BranchProtection = %+v, want the one push grant and no other", got)
+			}
+			if len(rule.ApprovalRules) != 1 || rule.ApprovalRules[0].Name != "QA" || len(rule.ApprovalRules[0].EligibleApprovers) != 0 {
+				t.Errorf("ApprovalRules = %+v, want the one rule, with no approver", rule.ApprovalRules)
+			}
+			if len(rule.ExternalStatusChecks) != 0 {
+				t.Errorf("ExternalStatusChecks = %+v, want none", rule.ExternalStatusChecks)
+			}
+			if card := FormatListMarkdown(out); !strings.Contains(card, "in part") || !strings.Contains(card, tt.want) {
+				t.Errorf("card = %q, want it to name a page answered in part with %q", card, tt.want)
+			}
+		})
+	}
+}
+
+// TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage verifies that a page whose
+// every rule GitLab answered null is reported, since read as an empty page it
+// says the project protects nothing.
+func TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage(t *testing.T) {
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+		"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":{"branchRules":{"nodes":[null]}}}}`)
+		},
+	}))
+	out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+	if err == nil || !strings.Contains(err.Error(), "list_branch_rules: GitLab answered 1") {
+		t.Errorf("List() = %+v, %v, want an error naming the null rule", out, err)
+	}
+}
+
 // TestList_ServerError verifies that List_ServerError returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

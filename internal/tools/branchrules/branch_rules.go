@@ -467,9 +467,11 @@ const (
 // Community, an Enterprise and a newest Enterprise decoder too.
 
 // gqlNodes is a connection read through its nodes alone: the lists a branch
-// rule carries are short, and none of them is paged by this action.
+// rule carries are short, and none of them is paged by this action. The nodes
+// are pointers because the schema lets each be null, which GitLab answers for
+// one it could not resolve.
 type gqlNodes[T any] struct {
-	Nodes []T `json:"nodes"`
+	Nodes []*T `json:"nodes"`
 }
 
 // gqlUserRef decodes a user reference: an AccessLevelUser, or an approval
@@ -681,18 +683,16 @@ type branchRuleConverter interface {
 	item() BranchRuleItem
 }
 
-// convertNodes converts the nodes of a connection, answering nil for one
-// GitLab sent as null. An empty connection converts to an empty list, which
-// every list field of the output omits just as it omits nil.
+// convertNodes converts the nodes of a connection, leaving out a null one,
+// which would read as a grant or a rule of empty values, and answers nil for a
+// connection GitLab sent as null. An empty connection converts to an empty
+// list, which every list field of the output omits just as it omits nil.
 func convertNodes[T, R any](connection *gqlNodes[T], convert func(T) R) []R {
 	if connection == nil {
 		return nil
 	}
-	out := make([]R, 0, len(connection.Nodes))
-	for _, node := range connection.Nodes {
-		out = append(out, convert(node))
-	}
-	return out
+	items, _ := toolutil.NodesAnswered(connection.Nodes, convert)
+	return items
 }
 
 // userRef converts a decoded user reference.
@@ -937,6 +937,10 @@ type ListOutput struct {
 	toolutil.HintableOutput
 	Rules      []BranchRuleItem                        `json:"rules"`
 	Pagination toolutil.GraphQLForwardPaginationOutput `json:"pagination"`
+
+	// partial is GitLab's account of a page it answered in part, empty for a
+	// page answered whole, and the formatter's to name.
+	partial string
 }
 
 // List retrieves branch rules for a project via the GitLab GraphQL API.
@@ -1001,7 +1005,7 @@ func listWith[N branchRuleConverter](ctx context.Context, client *gitlabclient.C
 // Pagination is the forward half alone, because every document selects that
 // half alone: Project.branchRules accepts first and after and nothing else.
 type gqlBranchRulesConnection[N branchRuleConverter] struct {
-	Nodes    []N                                `json:"nodes"`
+	Nodes    []*N                               `json:"nodes"`
 	PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
 }
 
@@ -1041,13 +1045,15 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 		return ListOutput{}, fmt.Errorf("list_branch_rules: project %q not found", projectPath)
 	}
 
-	items := make([]BranchRuleItem, 0, len(resp.Data.Project.BranchRules.Nodes))
-	for _, n := range resp.Data.Project.BranchRules.Nodes {
-		items = append(items, n.item())
+	items, nulled := toolutil.NodesAnswered(resp.Data.Project.BranchRules.Nodes, N.item)
+	partial, err := toolutil.GraphQLPartialPage("list_branch_rules", resp.Errors, len(items), nulled)
+	if err != nil {
+		return ListOutput{}, err
 	}
 
 	return ListOutput{
 		Rules:      items,
 		Pagination: toolutil.ForwardPageInfoToOutput(resp.Data.Project.BranchRules.PageInfo),
+		partial:    partial,
 	}, nil
 }

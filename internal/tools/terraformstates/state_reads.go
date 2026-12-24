@@ -178,7 +178,7 @@ type stateNode struct {
 type stateDetailNode struct {
 	stateNode
 	Versions struct {
-		Nodes    []versionNode                      `json:"nodes"`
+		Nodes    []*versionNode                     `json:"nodes"`
 		PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
 	} `json:"versions"`
 }
@@ -251,12 +251,11 @@ func (n stateNode) item() StateItem {
 	return item
 }
 
-// item converts a state read on its own, with its page of versions.
+// item converts a state read on its own, with its page of versions, less any
+// version GitLab answered null.
 func (n stateDetailNode) item() StateItem {
 	item := n.stateNode.item()
-	for _, version := range n.Versions.Nodes {
-		item.Versions = append(item.Versions, version.item())
-	}
+	item.Versions = toolutil.NestedNodes(n.Versions.Nodes, versionNode.item)
 	item.VersionsPagination = new(toolutil.ForwardPageInfoToOutput(n.Versions.PageInfo))
 	return item
 }
@@ -271,7 +270,7 @@ type listStatesResponse[N stateConverter] struct {
 		Project *struct {
 			TerraformStates struct {
 				Count    int                                `json:"count"`
-				Nodes    []N                                `json:"nodes"`
+				Nodes    []*N                               `json:"nodes"`
 				PageInfo toolutil.GraphQLRawForwardPageInfo `json:"pageInfo"`
 			} `json:"terraformStates"`
 		} `json:"project"`
@@ -302,7 +301,7 @@ func listPage[N stateConverter](ctx context.Context, client *gitlabclient.Client
 		Variables: toolutil.MergeVariables(pageVars, map[string]any{"fullPath": input.ProjectPath}),
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, err, http.StatusNotFound, listNotFoundHint)
+		return ListOutput{}, toolutil.WrapErrWithMessage(listOperation, err)
 	}
 	return listOutput(resp)
 }
@@ -311,7 +310,8 @@ func listPage[N stateConverter](ctx context.Context, client *gitlabclient.Client
 // refused with HTTP 200 and a top-level errors array, which client-go does not
 // turn into an error, and a project it does not find or does not show the
 // caller with a null project, which is reported the way a 404 is, hint
-// included, since that is what client-go's list reported it as.
+// included, since that is what client-go's list reported it as. A request that
+// failed over HTTP says neither, so it carries no hint.
 func listOutput[N stateConverter](resp listStatesResponse[N]) (ListOutput, error) {
 	if err := toolutil.GraphQLTopLevelError(listOperation, resp.Errors); err != nil {
 		return ListOutput{}, err
@@ -320,14 +320,16 @@ func listOutput[N stateConverter](resp listStatesResponse[N]) (ListOutput, error
 	if project == nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(listOperation, gl.ErrNotFound, http.StatusNotFound, listNotFoundHint)
 	}
-	items := make([]StateItem, 0, len(project.TerraformStates.Nodes))
-	for _, node := range project.TerraformStates.Nodes {
-		items = append(items, node.item())
+	items, nulled := toolutil.NodesAnswered(project.TerraformStates.Nodes, N.item)
+	partial, err := toolutil.GraphQLPartialPage(listOperation, resp.Errors, len(items), nulled)
+	if err != nil {
+		return ListOutput{}, err
 	}
 	return ListOutput{
 		States:     items,
 		Count:      project.TerraformStates.Count,
 		Pagination: toolutil.ForwardPageInfoToOutput(project.TerraformStates.PageInfo),
+		partial:    partial,
 	}, nil
 }
 
@@ -372,7 +374,7 @@ func getState[N stateConverter](ctx context.Context, client *gitlabclient.Client
 		Variables: toolutil.MergeVariables(pageVars, map[string]any{"fullPath": input.ProjectPath, "name": input.Name}),
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
-		return StateItem{}, toolutil.WrapErrWithStatusHint(getOperation, err, http.StatusNotFound, getNotFoundHint)
+		return StateItem{}, toolutil.WrapErrWithMessage(getOperation, err)
 	}
 	if refusal := toolutil.GraphQLTopLevelError(getOperation, resp.Errors); refusal != nil {
 		return StateItem{}, refusal

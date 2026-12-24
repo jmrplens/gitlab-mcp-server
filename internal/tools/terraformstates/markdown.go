@@ -58,6 +58,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// the links of a table that has none. The cursor line above is the page's
 	// whole pagination, so the footer is handed none of its own.
 	toolutil.WriteListFooter(&sb, toolutil.PaginationOutput{}, false,
+		toolutil.PartialPageHint(out.partial),
 		"Use `admin.terraform_state_get` to view details of a specific state")
 	return sb.String()
 }
