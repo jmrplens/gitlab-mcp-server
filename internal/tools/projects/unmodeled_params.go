@@ -37,19 +37,19 @@ type UpdateSettingsInput struct {
 	ShowDiffPreviewInEmail            *bool  `json:"show_diff_preview_in_email,omitempty"                   jsonschema:"Include the diff in merge request notification emails. The project's group can turn it off for all its projects"`
 }
 
-// ApprovalRuleReportInput holds what an approval rule stores about the report
-// it reads, embedded in [CreateApprovalRuleInput] and
-// [UpdateApprovalRuleInput].
+// ApprovalRuleReportInput holds the security report values an approval rule
+// stores, embedded in [CreateApprovalRuleInput] and
+// [UpdateApprovalRuleInput]. The coverage threshold is a field of each, since
+// the update alone removes one.
 //
-// GitLab stores the four security report values on any rule and applies them
-// to the scan_finding rules it generates from a merge request approval policy
-// alone, which neither route creates or edits, so each description says so.
+// GitLab stores the four on any rule and applies them to the scan_finding
+// rules it generates from a merge request approval policy alone, which neither
+// route creates or edits, so each description says so.
 type ApprovalRuleReportInput struct {
-	CoverageMinimumThreshold *float64 `json:"coverage_minimum_threshold,omitempty" jsonschema:"Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default"`
-	Scanners                 []string `json:"scanners,omitempty"                   jsonschema:"Security scanners stored on the rule and shown by project.approval_setting_get. GitLab applies them only to the rules it generates from a merge request approval policy. To act on scan results, write a policy instead"`
-	SeverityLevels           []string `json:"severity_levels,omitempty"            jsonschema:"Severity levels stored on the rule. Applied as scanners is"`
-	VulnerabilityStates      []string `json:"vulnerability_states,omitempty"       jsonschema:"Vulnerability states stored on the rule. Applied as scanners is"`
-	VulnerabilitiesAllowed   *int64   `json:"vulnerabilities_allowed,omitempty"    jsonschema:"Number of vulnerabilities the rule allows, 0 or more. Applied as scanners is"`
+	Scanners               []string `json:"scanners,omitempty"                jsonschema:"Security scanners stored on the rule and shown by project.approval_setting_get. GitLab applies them only to the rules it generates from a merge request approval policy. To act on scan results, write a policy instead"`
+	SeverityLevels         []string `json:"severity_levels,omitempty"         jsonschema:"Severity levels stored on the rule. Applied as scanners is"`
+	VulnerabilityStates    []string `json:"vulnerability_states,omitempty"    jsonschema:"Vulnerability states stored on the rule. Applied as scanners is"`
+	VulnerabilitiesAllowed *int64   `json:"vulnerabilities_allowed,omitempty" jsonschema:"Number of vulnerabilities the rule allows, 0 or more. Applied as scanners is"`
 }
 
 // AddHookDeliveryInput holds what a new project hook records and which GitLab
@@ -99,17 +99,16 @@ func updateSettings(input UpdateSettingsInput) toolutil.UnmodeledParams {
 // rule stores.
 func approvalRuleReport(input ApprovalRuleReportInput) toolutil.UnmodeledParams {
 	return toolutil.UnmodeledParams{
-		"coverage_minimum_threshold": input.CoverageMinimumThreshold,
-		"scanners":                   input.Scanners,
-		"severity_levels":            input.SeverityLevels,
-		"vulnerability_states":       input.VulnerabilityStates,
-		"vulnerabilities_allowed":    input.VulnerabilitiesAllowed,
+		"scanners":                input.Scanners,
+		"severity_levels":         input.SeverityLevels,
+		"vulnerability_states":    input.VulnerabilityStates,
+		"vulnerabilities_allowed": input.VulnerabilitiesAllowed,
 	}
 }
 
 // checkApprovalRuleReport refuses the numbers GitLab answers with a 400.
-func checkApprovalRuleReport(input ApprovalRuleReportInput) error {
-	if threshold := input.CoverageMinimumThreshold; threshold != nil && (*threshold < 0 || *threshold > 100) {
+func checkApprovalRuleReport(threshold *float64, input ApprovalRuleReportInput) error {
+	if threshold != nil && (*threshold < 0 || *threshold > 100) {
 		return fmt.Errorf("coverage_minimum_threshold is a percentage from 0 to 100, got %v", *threshold)
 	}
 	if allowed := input.VulnerabilitiesAllowed; allowed != nil && *allowed < 0 {
@@ -125,7 +124,7 @@ func checkCreateApprovalRule(input CreateApprovalRuleInput) error {
 	if input.CoverageMinimumThreshold != nil && input.ReportType != approvalReportCoverage {
 		return errors.New("coverage_minimum_threshold is for a coverage rule. Send report_type code_coverage with it, or leave it out")
 	}
-	return checkApprovalRuleReport(input.ApprovalRuleReportInput)
+	return checkApprovalRuleReport(input.CoverageMinimumThreshold, input.ApprovalRuleReportInput)
 }
 
 // checkUpdateApprovalRule refuses an update whose report values GitLab would
@@ -134,7 +133,7 @@ func checkUpdateApprovalRule(input UpdateApprovalRuleInput) error {
 	if input.RemoveHiddenGroups != nil && input.GroupIDs == nil {
 		return errors.New("remove_hidden_groups is read only beside group_ids. Send group_ids with the visible groups to keep, or [] to remove those as well")
 	}
-	return checkApprovalRuleReport(input.ApprovalRuleReportInput)
+	return checkApprovalRuleReport(input.CoverageMinimumThreshold.Ptr(), input.ApprovalRuleReportInput)
 }
 
 // approvalReportCoverage is the one report type a caller may give an approval

@@ -249,6 +249,7 @@ type CreateApprovalRuleInput struct {
 	ProtectedBranchIDs            []int64              `json:"protected_branch_ids,omitempty" jsonschema:"Protected branch IDs to scope the rule to"`
 	Usernames                     []string             `json:"usernames,omitempty" jsonschema:"Usernames to assign as approvers"`
 	AppliesToAllProtectedBranches *bool                `json:"applies_to_all_protected_branches,omitempty" jsonschema:"Apply this rule to all protected branches"`
+	CoverageMinimumThreshold      *float64             `json:"coverage_minimum_threshold,omitempty" jsonschema:"Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default"`
 	ApprovalRuleReportInput
 }
 
@@ -293,7 +294,8 @@ func CreateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rule, _, err := client.GL().Projects.CreateProjectApprovalRule(string(input.ProjectID), opts, gl.WithContext(ctx),
-		toolutil.SendUnmodeledParams(approvalRuleReport(input.ApprovalRuleReportInput)))
+		toolutil.SendUnmodeledParams(approvalRuleReport(input.ApprovalRuleReportInput)),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"coverage_minimum_threshold": input.CoverageMinimumThreshold}))
 	if err != nil {
 		return ApprovalRuleOutput{}, toolutil.WrapErrWithStatusHint("projectCreateApprovalRule", err, http.StatusBadRequest,
 			"requires Maintainer role + Premium/Ultimate; rule_type must be 'regular' or 'any_approver', or 'report_approver' with report_type 'code_coverage' and the name Coverage-Check; user_ids/group_ids must reference existing project members; protected_branch_ids require Premium")
@@ -313,6 +315,10 @@ type UpdateApprovalRuleInput struct {
 	Usernames                     []string             `json:"usernames,omitempty" jsonschema:"Updated usernames to assign as approvers. Pass [] to take every user off the rule. Omit the field to leave them untouched"`
 	AppliesToAllProtectedBranches *bool                `json:"applies_to_all_protected_branches,omitempty" jsonschema:"Apply this rule to all protected branches"`
 	RemoveHiddenGroups            *bool                `json:"remove_hidden_groups,omitempty" jsonschema:"Drop the groups the caller cannot see when the rule's groups are replaced. Send it with group_ids, which lists the visible groups to keep. group_ids [] with it removes the visible groups as well"`
+	// CoverageMinimumThreshold is removed with null, which GitLab stores and
+	// reads as no threshold (ee/app/models/approval_project_rule.rb), while 0
+	// is a threshold no coverage falls below.
+	CoverageMinimumThreshold toolutil.Nullable[float64] `json:"coverage_minimum_threshold,omitzero" jsonschema:"Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. Pass null to remove it, which goes back to any drop. Omit the field to leave it untouched. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default"`
 	ApprovalRuleReportInput
 }
 
@@ -357,7 +363,9 @@ func UpdateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	rule, _, err := client.GL().Projects.UpdateProjectApprovalRule(string(input.ProjectID), input.RuleID, opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(approvalRuleReport(input.ApprovalRuleReportInput)),
-		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"remove_hidden_groups": input.RemoveHiddenGroups}))
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"coverage_minimum_threshold": input.CoverageMinimumThreshold, "remove_hidden_groups": input.RemoveHiddenGroups,
+		}))
 	if err != nil {
 		return ApprovalRuleOutput{}, toolutil.WrapErrWithStatusHint("projectUpdateApprovalRule", err, http.StatusNotFound,
 			"verify approval_rule_id with project.approval_rule_list; requires Maintainer role; cannot change rule_type after creation")

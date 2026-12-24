@@ -23,6 +23,7 @@ import (
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // createSettingsCases are the settings the two project creates send ahead of
@@ -168,12 +169,11 @@ func TestApprovalRules_ReportParams_AreSentUnderTheirOwnKey(t *testing.T) {
 // holds.
 func TestApprovalRules_CoverageThreshold_KeepsItsFraction(t *testing.T) {
 	const answer = `{"id":10,"name":"Coverage-Check","report_type":"code_coverage","coverage_minimum_threshold":80.5}`
-	report := ApprovalRuleReportInput{CoverageMinimumThreshold: new(80.5)}
 	t.Run("create", func(t *testing.T) {
 		client := bodyAssertingClient(t, http.MethodPost, pathProject42ApprovalRules,
 			`{"name":"Coverage-Check","approvals_required":1,"rule_type":"report_approver","report_type":"code_coverage","coverage_minimum_threshold":80.5}`, http.StatusCreated, answer)
 		out, err := CreateApprovalRule(t.Context(), client, CreateApprovalRuleInput{
-			ProjectID: "42", Name: "Coverage-Check", ApprovalsRequired: 1, RuleType: "report_approver", ReportType: "code_coverage", ApprovalRuleReportInput: report,
+			ProjectID: "42", Name: "Coverage-Check", ApprovalsRequired: 1, RuleType: "report_approver", ReportType: "code_coverage", CoverageMinimumThreshold: new(80.5),
 		})
 		if err != nil || out.CoverageMinimumThreshold == nil || *out.CoverageMinimumThreshold != 80.5 {
 			t.Fatalf("CreateApprovalRule() = %v, %v; want the threshold 80.5", out.CoverageMinimumThreshold, err)
@@ -181,11 +181,30 @@ func TestApprovalRules_CoverageThreshold_KeepsItsFraction(t *testing.T) {
 	})
 	t.Run("update", func(t *testing.T) {
 		client := bodyAssertingClient(t, http.MethodPut, pathProject42ApprovalRules+"/10", `{"coverage_minimum_threshold":80.5}`, http.StatusOK, answer)
-		out, err := UpdateApprovalRule(t.Context(), client, UpdateApprovalRuleInput{ProjectID: "42", RuleID: 10, ApprovalRuleReportInput: report})
+		out, err := UpdateApprovalRule(t.Context(), client, UpdateApprovalRuleInput{ProjectID: "42", RuleID: 10, CoverageMinimumThreshold: toolutil.NullableOf(80.5)})
 		if err != nil || out.CoverageMinimumThreshold == nil || *out.CoverageMinimumThreshold != 80.5 {
 			t.Fatalf("UpdateApprovalRule() = %v, %v; want the threshold 80.5", out.CoverageMinimumThreshold, err)
 		}
 	})
+}
+
+// TestUpdateApprovalRule_CoverageThreshold_NullRemovesItAndZeroIsOne verifies
+// that the update tells a null, which removes the threshold, from 0, which is
+// a threshold, and from one left out.
+func TestUpdateApprovalRule_CoverageThreshold_NullRemovesItAndZeroIsOne(t *testing.T) {
+	for want, threshold := range map[string]toolutil.Nullable[float64]{
+		`{"coverage_minimum_threshold":null}`: toolutil.NullableNull[float64](),
+		`{"coverage_minimum_threshold":0}`:    toolutil.NullableOf(0.0),
+		`{}`:                                  {},
+	} {
+		t.Run(want, func(t *testing.T) {
+			client := bodyAssertingClient(t, http.MethodPut, pathProject42ApprovalRules+"/10", want, http.StatusOK, approvalRuleJSON)
+			_, err := UpdateApprovalRule(t.Context(), client, UpdateApprovalRuleInput{ProjectID: "42", RuleID: 10, CoverageMinimumThreshold: threshold})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+		})
+	}
 }
 
 // TestUpdateApprovalRule_EmptyReportLists_ClearThem verifies that an empty
@@ -237,7 +256,7 @@ func TestApprovalRules_ParamsGitLabWouldNotApply_AreRefusedBeforeAnyRequest(t *t
 	}{
 		{"a threshold on a rule that reads no coverage", create(CreateApprovalRuleInput{CoverageMinimumThreshold: new(80.0)}), "projectCreateApprovalRule: coverage_minimum_threshold is for a coverage rule. Send report_type code_coverage with it"},
 		{"a create over a hundred", create(CreateApprovalRuleInput{ReportType: "code_coverage", CoverageMinimumThreshold: new(100.5)}), "projectCreateApprovalRule: coverage_minimum_threshold is a percentage from 0 to 100, got 100.5"},
-		{"an update below zero", update(UpdateApprovalRuleInput{CoverageMinimumThreshold: new(-1.0)}), "projectUpdateApprovalRule: coverage_minimum_threshold is a percentage from 0 to 100, got -1"},
+		{"an update below zero", update(UpdateApprovalRuleInput{CoverageMinimumThreshold: toolutil.NullableOf(-1.0)}), "projectUpdateApprovalRule: coverage_minimum_threshold is a percentage from 0 to 100, got -1"},
 		{"a negative allowance", update(UpdateApprovalRuleInput{VulnerabilitiesAllowed: new(int64(-1))}), "projectUpdateApprovalRule: vulnerabilities_allowed is 0 or more, got -1"},
 		{"hidden groups alone", update(UpdateApprovalRuleInput{RemoveHiddenGroups: new(true)}), "projectUpdateApprovalRule: remove_hidden_groups is read only beside group_ids"},
 	} {
