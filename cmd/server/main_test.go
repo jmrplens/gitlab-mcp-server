@@ -3246,6 +3246,153 @@ func TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums(t *testing.T) {
 	})
 }
 
+// TestCreateServer_ClosedInputs_ServeTheirValuesOnEverySurface verifies that
+// the values GitLab closes a parameter to reach a client through the schema
+// each surface serves: the tool's own on the individual surface, the action's
+// under $defs in the compact and full modes of the meta surface, and what
+// gitlab_find_action answers on the dynamic one. It reads a parameter that
+// takes one value and one that takes a list, whose values sit on its elements,
+// which the compact mode dropped. Where the surface holds a call to its
+// schema, a value outside the set is refused there with the set, before
+// anything is asked of GitLab: the mock answers every request with a 404, so a
+// call that got through would say so instead.
+func TestCreateServer_ClosedInputs_ServeTheirValuesOnEverySurface(t *testing.T) {
+	client := newMockGitLabClient(t)
+	links := []any{"relates_to", "blocks", "is_blocked_by"}
+	statuses := []any{
+		"created", "waiting_for_resource", "preparing", "waiting_for_callback", "pending", "running",
+		"success", "failed", "canceling", "canceled", "skipped", "manual", "scheduled",
+	}
+	wrongLink := map[string]any{"project_id": "1", "issue_iid": 1, "target_project_id": "2", "target_issue_iid": "3", "link_type": "duplicates"}
+	individual := func(tool string) func(*testing.T, *mcp.ClientSession) map[string]any {
+		return func(t *testing.T, session *mcp.ClientSession) map[string]any {
+			t.Helper()
+			return listedInputSchema(t, session, tool)
+		}
+	}
+	defined := func(tool, action string) func(*testing.T, *mcp.ClientSession) map[string]any {
+		return func(t *testing.T, session *mcp.ClientSession) map[string]any {
+			t.Helper()
+			definitions, _ := listedInputSchema(t, session, tool)["$defs"].(map[string]any)
+			definition, _ := definitions[action].(map[string]any)
+			return definition
+		}
+	}
+	found := func(action string) func(*testing.T, *mcp.ClientSession) map[string]any {
+		return func(t *testing.T, session *mcp.ClientSession) map[string]any {
+			t.Helper()
+			return foundInputSchema(t, session, action)
+		}
+	}
+	metaLink := &mcp.CallToolParams{Name: "gitlab_issue", Arguments: map[string]any{"action": "link_create", "params": wrongLink}}
+	for _, tc := range []struct {
+		name       string
+		cfg        config.ServerConfig
+		link, jobs func(*testing.T, *mcp.ClientSession) map[string]any
+		wrong      *mcp.CallToolParams
+	}{
+		{
+			name: "individual", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual},
+			link: individual("gitlab_issue_link_create"), jobs: individual("gitlab_job_list"),
+			wrong: &mcp.CallToolParams{Name: "gitlab_issue_link_create", Arguments: wrongLink},
+		},
+		{
+			name: "meta compact", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact},
+			link: defined("gitlab_issue", "link_create"), jobs: defined("gitlab_job", "list"), wrong: metaLink,
+		},
+		{
+			name: "meta full", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull},
+			link: defined("gitlab_issue", "link_create"), jobs: defined("gitlab_job", "list"), wrong: metaLink,
+		},
+		{
+			name: "dynamic", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceDynamic},
+			link: found("issue.link_create"), jobs: found("job.list"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := newInMemorySession(t, mustCreateServer(t, client, &tc.cfg))
+			if got := servedEnum(tc.link(t, session), "link_type"); !reflect.DeepEqual(got, links) {
+				t.Errorf("link_type is served with %v, want %v", got, links)
+			}
+			if got := servedEnum(tc.jobs(t, session), "scope"); !reflect.DeepEqual(got, statuses) {
+				t.Errorf("the elements of scope are served with %v, want %v", got, statuses)
+			}
+			if tc.wrong == nil {
+				return
+			}
+			result, err := session.CallTool(t.Context(), tc.wrong)
+			if refusal := answeredText(result, err); !strings.Contains(refusal, "duplicates does not equal any of") {
+				t.Errorf("link_type duplicates was answered %q, want the schema's refusal", refusal)
+			}
+		})
+	}
+}
+
+// listedInputSchema returns the input schema a session lists for one tool.
+func listedInputSchema(t *testing.T, session *mcp.ClientSession, name string) map[string]any {
+	t.Helper()
+	listed, err := session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("ListTools() error = %v", err)
+	}
+	for _, tool := range listed.Tools {
+		if tool.Name == name {
+			schema, _ := tool.InputSchema.(map[string]any)
+			return schema
+		}
+	}
+	t.Fatalf("%s is not listed", name)
+	return nil
+}
+
+// foundInputSchema returns the input schema gitlab_find_action answers for an
+// action asked for by its ID.
+func foundInputSchema(t *testing.T, session *mcp.ClientSession, action string) map[string]any {
+	t.Helper()
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "gitlab_find_action", Arguments: map[string]any{"query": action}})
+	if err != nil {
+		t.Fatalf("gitlab_find_action %s: %v", action, err)
+	}
+	output, _ := result.StructuredContent.(map[string]any)
+	results, _ := output["results"].([]any)
+	for _, entry := range results {
+		match, _ := entry.(map[string]any)
+		if match["id"] == action {
+			schema, _ := match["input_schema"].(map[string]any)
+			return schema
+		}
+	}
+	t.Fatalf("gitlab_find_action did not answer %s", action)
+	return nil
+}
+
+// servedEnum returns the values a served schema closes a parameter to, read
+// from its elements when it takes a list.
+func servedEnum(schema map[string]any, name string) []any {
+	properties, _ := schema["properties"].(map[string]any)
+	property, _ := properties[name].(map[string]any)
+	if items, isList := property["items"].(map[string]any); isList {
+		property = items
+	}
+	values, _ := property["enum"].([]any)
+	return values
+}
+
+// answeredText returns what a call answered, whether the refusal came back as
+// a protocol error or as an error result.
+func answeredText(result *mcp.CallToolResult, err error) string {
+	if err != nil {
+		return err.Error()
+	}
+	var text strings.Builder
+	for _, content := range result.Content {
+		if block, isText := content.(*mcp.TextContent); isText {
+			text.WriteString(block.Text)
+		}
+	}
+	return text.String()
+}
+
 // forEachServedListing lists the tools of a server built for every surface,
 // tier and meta parameter-schema mode, on a self-managed instance and on
 // GitLab.com, and with safe mode wrapping the individual tools, and hands each

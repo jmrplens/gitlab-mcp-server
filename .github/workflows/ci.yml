@@ -296,9 +296,10 @@ jobs:
         run: make audit-1to1-routes
       # Every string enum an input publishes, held to the values Grape
       # declares on each route the action sends it to. It fails on a
-      # difference no declaration answers and on a declaration that answers
-      # nothing. It reads the request record the derivation commits, so it
-      # is deferred with R-GRANT, unlike the client-go half below.
+      # difference no declaration answers, on a closed field published with
+      # no enum and on a declaration that answers nothing. It reads the
+      # request record the derivation commits, so it is deferred with
+      # R-GRANT, unlike the client-go half below.
       - name: Check the enum values every action offers against its routes (R-ENUM)
         if: env.FRESHNESS == 'checked'
         run: make audit-1to1-enum-routes

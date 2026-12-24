@@ -21,6 +21,10 @@ const (
 	// on the recorded instance, an older release this server also serves takes
 	// it, or the handler sends it as something else.
 	categoryOffered = "offered"
+	// categoryOpen is a field the input offers without an enum though a route
+	// closes it, because the values it takes are more than the record lists or
+	// are not one list to publish; its description says what they are.
+	categoryOpen = "open"
 	// categoryNotSent is a route the action sends that declares a param of
 	// the field's name, when the field is not what the action sends it: the
 	// route is a lookup the handler makes with values of its own.
@@ -53,9 +57,11 @@ type routeEnumDeclaration struct {
 	Reason   string
 }
 
-// routeTables are the two declaration tables a run reads.
+// routeTables are the three declaration tables a run reads. open is keyed by
+// a whole field.
 type routeTables struct {
 	values  map[valueKey]routeEnumDeclaration
+	open    map[valueKey]string
 	notSent map[routeKey]string
 }
 
@@ -168,6 +174,21 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_delete", []string{""}, "package.protection_rule_update")
 	return table
+}
+
+// declaredOpenFields is the table of fields an input leaves open though a
+// route closes them, each with its reason. An entry whose field publishes an
+// enum, or that no route closes any more, is stale and fails the gate.
+func declaredOpenFields() map[valueKey]string {
+	const (
+		hookStatus = "the route takes every HTTP status Rack names (Rack::Utils::HTTP_STATUS_CODES in lib/api/hooks/events.rb at v19.7.0-ee) beside three words, a list that is Rack's and moves with its version; the description gives the range and the words"
+		grepScopes = "GitLab reads aliases before it checks the list, a node type such as MergeRequest or a word such as mr or comment (GrepService.normalize_scopes in ee/lib/api/orbit/data.rb at v19.7.0-ee), and an enum of the ten scopes would refuse them"
+	)
+	return map[valueKey]string{
+		{action: "group.hook_event_list", field: "status", whole: true}:   hookStatus,
+		{action: "project.hook_event_list", field: "status", whole: true}: hookStatus,
+		{action: "orbit.grep", field: "scopes", whole: true}:              grepScopes,
+	}
 }
 
 // declaredNotSent is the table of routes an action sends whose param of a

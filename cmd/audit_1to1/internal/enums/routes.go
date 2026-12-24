@@ -19,7 +19,8 @@ import (
 
 // RouteReport is the JSON document of the route half of R-ENUM
 // (-scope=enum-routes): every string enum an action's input publishes, held
-// to the values its route declares with Grape's `values:` (issue 1882).
+// to the values its route declares with Grape's `values:` (issue 1882), and
+// every string it offers without one where a route declares such a set.
 //
 // The SDK half holds a published enum to the constants client-go declares
 // for the field's type, and is blind wherever client-go models the field as a
@@ -42,11 +43,15 @@ type RouteReport struct {
 	// Stale are declarations that answer no difference.
 	Stale []string `json:"stale_declarations"`
 	// Unpublished lists the fields an input offers as a free string whose
-	// route declares a finite set of values: a model has to guess what GitLab
-	// takes there. It is report-only: -gaps-only drops it and nothing gates on
-	// it, since nothing the surface offers is refused for being offered.
-	Unpublished []UnpublishedField `json:"unpublished,omitempty"`
-	Summary     RouteSummary       `json:"summary"`
+	// route declares a finite set of values, where a model has to guess what
+	// GitLab takes: each needs the enum or a declaration, and gates like a
+	// finding. It holds what publishes no enum of strings, one with a null or
+	// a number among its values included.
+	Unpublished []UnpublishedField `json:"unpublished"`
+	// Open lists the ones a declaration keeps open, each with its reason. It
+	// is report-only, and -gaps-only drops it.
+	Open    []UnpublishedField `json:"declared_open,omitempty"`
+	Summary RouteSummary       `json:"summary"`
 }
 
 // RouteFinding is one published enum whose values differ from those a route
@@ -70,12 +75,14 @@ type RouteFinding struct {
 }
 
 // UnpublishedField is one field offered without an enum whose route declares
-// a finite set of values.
+// a finite set of values, with the reason of the declaration that keeps it
+// open when one does.
 type UnpublishedField struct {
 	Action      string   `json:"action"`
 	Field       string   `json:"field"`
 	Route       string   `json:"route"`
 	RouteValues []string `json:"route_values"`
+	Reason      string   `json:"reason,omitempty"`
 }
 
 // RouteSummary counts what the parts hold.
@@ -94,15 +101,19 @@ type RouteSummary struct {
 	Declared    int `json:"declared"`
 	Stale       int `json:"stale_declarations"`
 	Unpublished int `json:"unpublished_fields"`
+	Open        int `json:"declared_open_fields"`
 }
 
 // clean reports whether the gate passes.
-func (s *RouteSummary) clean() bool { return s.Findings == 0 && s.Stale == 0 }
+func (s *RouteSummary) clean() bool {
+	return s.Findings == 0 && s.Stale == 0 && s.Unpublished == 0
+}
 
 // RouteOptions is what a run of the route half needs beyond the tree.
 type RouteOptions struct {
-	// GapsOnly drops the report-only list, keeping the findings, the
-	// declared ones and the stale declarations.
+	// GapsOnly drops the fields a declaration keeps open, keeping the
+	// findings, the declared ones, the unpublished fields and the stale
+	// declarations.
 	GapsOnly bool
 }
 
@@ -115,7 +126,7 @@ var (
 		return apilive.Read(filepath.Join(root, apilive.DefaultDir))
 	}
 	routeDeclarations = func() routeTables {
-		return routeTables{values: declaredRouteEnums(), notSent: declaredNotSent()}
+		return routeTables{values: declaredRouteEnums(), open: declaredOpenFields(), notSent: declaredNotSent()}
 	}
 )
 
@@ -153,7 +164,7 @@ func buildRouteReport(root string, opts RouteOptions) (RouteReport, error) {
 	report.Record = filepath.ToSlash(apilive.Path(apilive.DefaultDir))
 	report.Release = live.Source.Version
 	if opts.GapsOnly {
-		report.Unpublished = nil
+		report.Open = nil
 	}
 	return report, nil
 }
@@ -263,7 +274,10 @@ const (
 // judgeRouteEnums holds every published string enum of every action to the
 // routes it is sent to, and assembles the report.
 func judgeRouteEnums(fields map[string]map[string]publishedField, record actionrequests.Record, liveRoutes []apilive.Route, tables routeTables) RouteReport {
-	report := RouteReport{SchemaVersion: shared.SchemaVersion, Findings: []RouteFinding{}, Stale: []string{}}
+	report := RouteReport{
+		SchemaVersion: shared.SchemaVersion,
+		Findings:      []RouteFinding{}, Stale: []string{}, Unpublished: []UnpublishedField{},
+	}
 	routes := make(map[string]*apilive.Route, len(liveRoutes))
 	for index := range liveRoutes {
 		routes[apilive.RouteName(&liveRoutes[index])] = &liveRoutes[index]
@@ -280,7 +294,7 @@ func judgeRouteEnums(fields map[string]map[string]publishedField, record actionr
 			if !field.text {
 				continue
 			}
-			state := report.holdField(fieldRef{action: action.ID, field: name, published: field}, sent[name], tables.values, usage)
+			state := report.holdField(fieldRef{action: action.ID, field: name, published: field}, sent[name], tables, usage)
 			if field.enum != nil {
 				report.Summary.count(state)
 			}
@@ -289,13 +303,13 @@ func judgeRouteEnums(fields map[string]map[string]publishedField, record actionr
 	report.Stale = usage.stale(tables)
 	slices.SortFunc(report.Findings, compareRouteFindings)
 	slices.SortFunc(report.Declared, compareRouteFindings)
-	slices.SortFunc(report.Unpublished, func(a, b UnpublishedField) int {
-		return cmp.Or(cmp.Compare(a.Action, b.Action), cmp.Compare(a.Field, b.Field), cmp.Compare(a.Route, b.Route))
-	})
+	slices.SortFunc(report.Unpublished, compareUnpublished)
+	slices.SortFunc(report.Open, compareUnpublished)
 	report.Summary.Findings = len(report.Findings)
 	report.Summary.Declared = len(report.Declared)
 	report.Summary.Stale = len(report.Stale)
 	report.Summary.Unpublished = len(report.Unpublished)
+	report.Summary.Open = len(report.Open)
 	return report
 }
 
@@ -369,8 +383,9 @@ type fieldRef struct {
 // holdField compares one field with every route it is sent to and files what
 // it finds: a difference, as declared when declarations answer every value of
 // it or as a finding with the values they leave; and, for a field published
-// without an enum, each route that declares a finite set, as unpublished.
-func (r *RouteReport) holdField(ref fieldRef, sent []sentParam, declared map[valueKey]routeEnumDeclaration, usage *routeUsage) routeFieldState {
+// without an enum, each route that declares a finite set, as open when a
+// declaration keeps the field so and as unpublished otherwise.
+func (r *RouteReport) holdField(ref fieldRef, sent []sentParam, tables routeTables, usage *routeUsage) routeFieldState {
 	state := fieldNotOnRoute
 	for _, on := range sent {
 		if len(on.param.Values) == 0 {
@@ -386,7 +401,15 @@ func (r *RouteReport) holdField(ref fieldRef, sent []sentParam, declared map[val
 		sort.Strings(routeValues)
 		routeValues = slices.Compact(routeValues)
 		if ref.published.enum == nil {
-			r.Unpublished = append(r.Unpublished, UnpublishedField{Action: ref.action, Field: ref.field, Route: on.route, RouteValues: routeValues})
+			unpublished := UnpublishedField{Action: ref.action, Field: ref.field, Route: on.route, RouteValues: routeValues}
+			key := valueKey{action: ref.action, field: ref.field, whole: true}
+			if reason, isOpen := tables.open[key]; isOpen {
+				usage.open[key] = true
+				unpublished.Reason = reason
+				r.Open = append(r.Open, unpublished)
+				continue
+			}
+			r.Unpublished = append(r.Unpublished, unpublished)
 			continue
 		}
 		finding := RouteFinding{
@@ -398,7 +421,7 @@ func (r *RouteReport) holdField(ref fieldRef, sent []sentParam, declared map[val
 		if len(finding.Missing) == 0 && len(finding.Extra) == 0 {
 			continue
 		}
-		finding.answer(declared, usage)
+		finding.answer(tables.values, usage)
 		if len(finding.Missing) == 0 && len(finding.Extra) == 0 {
 			r.Declared = append(r.Declared, finding)
 			continue
@@ -444,21 +467,28 @@ func (f *RouteFinding) answer(declared map[valueKey]routeEnumDeclaration, usage 
 // routeUsage records which declarations answered something.
 type routeUsage struct {
 	values  map[valueKey]bool
+	open    map[valueKey]bool
 	notSent map[routeKey]bool
 }
 
 func newRouteUsage() *routeUsage {
-	return &routeUsage{values: map[valueKey]bool{}, notSent: map[routeKey]bool{}}
+	return &routeUsage{values: map[valueKey]bool{}, open: map[valueKey]bool{}, notSent: map[routeKey]bool{}}
 }
 
 // stale names, sorted, every declaration that answered nothing: a value or
-// field declaration no difference used, and a not-sent declaration whose
-// route the action does not send, or sends without values for the field.
+// field declaration no difference used, an open one whose field publishes an
+// enum or is closed by no route, and a not-sent declaration whose route the
+// action does not send, or sends without values for the field.
 func (u *routeUsage) stale(tables routeTables) []string {
 	stale := []string{}
 	for key, answer := range tables.values {
 		if !u.values[key] {
 			stale = append(stale, fmt.Sprintf("%s (%s): answers no difference between the published enum and its routes' values", key, answer.Category))
+		}
+	}
+	for key := range tables.open {
+		if !u.open[key] {
+			stale = append(stale, fmt.Sprintf("%s (%s): the input publishes an enum for the field, or no route the action sends closes it", key, categoryOpen))
 		}
 	}
 	for key := range tables.notSent {
@@ -488,6 +518,11 @@ func (d routeEnumDeclaration) String() string {
 
 // compareRouteFindings orders findings by action, field and route.
 func compareRouteFindings(a, b RouteFinding) int {
+	return cmp.Or(cmp.Compare(a.Action, b.Action), cmp.Compare(a.Field, b.Field), cmp.Compare(a.Route, b.Route))
+}
+
+// compareUnpublished orders unpublished and open fields the same way.
+func compareUnpublished(a, b UnpublishedField) int {
 	return cmp.Or(cmp.Compare(a.Action, b.Action), cmp.Compare(a.Field, b.Field), cmp.Compare(a.Route, b.Route))
 }
 
