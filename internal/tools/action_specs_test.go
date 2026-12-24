@@ -2326,6 +2326,11 @@ var presenceBeside = map[string]map[string]any{
 	}},
 	"*.response_format": {"response_format": "raw"},
 	"*.approval_rules":  {"approval_rules": []any{map[string]any{"access_level": 40, "required_approvals": 2}}},
+	// A filter on a custom field takes the field and its options, each by its
+	// IDs or by its names, so neither one member nor all four reach GitLab.
+	"*.custom_field":     {"custom_field": presenceCustomField},
+	"*.not_custom_field": {"not_custom_field": presenceCustomField},
+	"*.or_custom_field":  {"or_custom_field": presenceCustomField},
 	"feature_flags.feature_flag_update.strategies.scopes": {"strategies": []any{map[string]any{
 		"name": "default", "scopes": []any{map[string]any{"id": 7, "environment_scope": "x"}},
 	}}},
@@ -2343,6 +2348,10 @@ var presenceBeside = map[string]map[string]any{
 	},
 	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
 }
+
+// presenceCustomField is one filter on a custom field, as every one of the
+// list's three takes it.
+var presenceCustomField = []any{map[string]any{"custom_field_id": 7, "selected_option_ids": []any{7}}}
 
 // TestEveryAction_AnInputLeftOutIsNotSentAndAZeroIsNotLost holds every action
 // of the Ultimate catalog, GitLab.com's own included, to telling an optional
