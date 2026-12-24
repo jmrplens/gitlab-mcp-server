@@ -543,21 +543,27 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 	})
 }
 
-// includedVulnerabilityFields are the fields the lists answer on request. Every
-// one is asked for, because GitLab refuses a document that names a single field
-// it does not serve, and a unit test can only hold them to a schema.
-var includedVulnerabilityFields = []string{
-	"due_date", "custom_risk_score", "malware", "reachability", "unverified", "validity_display_state",
-	"policy_violations", "policy_auto_dismissed", "ai_explanation_available", "ai_resolution",
-	"archival_information", "representation_information", "tracked_ref", "ascp_component",
-	"initial_detected_pipeline", "latest_detected_pipeline", "state_transitions", "severity_overrides",
-	"merge_requests", "flags", "ai_workflows",
-}
+// includedVulnerabilityFields are the fields the lists answer on request, and
+// includedFindingFields the ones a pipeline's findings do. Every one is asked
+// for, because GitLab refuses a document that names a single field it does not
+// serve, and a unit test can only hold them to a schema.
+var (
+	includedVulnerabilityFields = []string{
+		"due_date", "custom_risk_score", "malware", "reachability", "unverified", "validity_display_state",
+		"policy_violations", "policy_auto_dismissed", "ai_explanation_available", "ai_resolution",
+		"archival_information", "representation_information", "tracked_ref", "ascp_component",
+		"initial_detected_pipeline", "latest_detected_pipeline", "state_transitions", "severity_overrides",
+		"merge_requests", "flags", "ai_workflows",
+	}
+	includedFindingFields = []string{
+		"unverified", "validity_display_state", "severity_overrides", "issue_links", "merge_request", "ai_resolution",
+	}
+)
 
-// assertIncludedFields asks the get and a list for every field each answers on
-// request, for a vulnerability the scenario has just dismissed. The dismissal is
-// the newest entry of its history, and the one pipeline of the project is both
-// the first and the last that detected it.
+// assertIncludedFields asks the get, a list and the findings list for every
+// field each answers on request, for a vulnerability the scenario has just
+// dismissed. The dismissal is the newest entry of its history, and the one
+// pipeline of the project is both the first and the last that detected it.
 func assertIncludedFields(e *harness.Env, s *harness.Session, f groupVulnerabilityFixture, id string) {
 	e.T.Helper()
 
@@ -591,6 +597,10 @@ func assertIncludedFields(e *harness.Env, s *harness.Session, f groupVulnerabili
 		return
 	}
 	assertDetail("the group list", listed.Vulnerabilities[at].OptionalItem)
+
+	assertSASTFindings(e, "the findings with every field asked for", harness.Do[securityfindings.ListOutput](s, actionSecurityFindingList, map[string]any{
+		"project_path": f.project.Path, "pipeline_iid": f.pipelineIID, "state": everyFindingState, "first": 10, "include": includedFindingFields,
+	}), sastFindingCount)
 }
 
 // assertEveryScopeReports reads the fixture's three vulnerabilities through

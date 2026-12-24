@@ -1433,7 +1433,8 @@ func assertPartialPage(t *testing.T, tc partialPageCase, items int, card func() 
 // to be measured again.
 func TestQueryListFindings_LargestPage_StaysWithinWhatGitLabAllows(t *testing.T) {
 	const want = 203
-	got, err := testutil.GitLabQueryComplexity(queryListFindings, map[string]any{"projectPath": "g/p", "pipelineIID": "1", "first": 100})
+	variables := map[string]any{"projectPath": "g/p", "pipelineIID": "1", "first": 100}
+	got, err := testutil.GitLabQueryComplexity(toolutil.TrimGraphQLDocument(queryListFindings, variables), variables)
 	if err != nil {
 		t.Fatalf("GitLabQueryComplexity() error = %v", err)
 	}
