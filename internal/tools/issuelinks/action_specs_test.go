@@ -17,6 +17,16 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_LinkType_PublishesTheThreeRelations holds the link a create
+// makes to the relations GitLab has between two issues.
+func TestActionSpecs_LinkType_PublishesTheThreeRelations(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{"link_create.link_type": {"relates_to", "blocks", "is_blocked_by"}})
+}
+
 // TestActionSpecs_CallAllRoutes exercises every issue link tool through its canonical route.
 func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	byTool := issueLinkSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, issueLinksActionHandler())))

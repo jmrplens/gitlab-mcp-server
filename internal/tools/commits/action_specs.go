@@ -83,6 +83,11 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 	}
 
 	switch actionName {
+	case "commit_list", "file_history":
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaPaginationOverride("")}
+	}
+
+	switch actionName {
 	case "commit_list":
 		options.Usage = "List commits for a project/ref with date, path, and author filters plus offset or keyset pagination. Use this to inspect history before selecting a commit for diff, comments, statuses, or revert/cherry-pick workflows."
 		options.Aliases = []string{"list commits", "show commit history", "find commits", "git log"}

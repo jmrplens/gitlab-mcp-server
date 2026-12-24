@@ -88,7 +88,7 @@ type WorkflowCreateInput struct {
 	SourceBranch               string               `json:"source_branch,omitempty"                 jsonschema:"Source branch of the CI pipeline the flow runs in. GitLab defaults to the branch the goal names or the default branch"`
 	Image                      string               `json:"image,omitempty"                         jsonschema:"Container image the flow runs in when it runs in a CI pipeline"`
 	Environment                string               `json:"environment,omitempty"                   jsonschema:"Execution environment of the flow"`
-	Source                     string               `json:"source,omitempty"                        jsonschema:"Where the session was triggered from: a GitLab feature entry point such as merge_request_code_conflict, or a client surface such as ide_extension"`
+	Source                     string               `json:"source,omitempty"                        jsonschema:"Where the session was triggered from: a GitLab feature or a client surface. GitLab records what the caller says"`
 	CallbackHookID             *int64               `json:"callback_hook_id,omitempty"              jsonschema:"ID of a webhook with Duo flow callbacks turned on, which GitLab sends the flow's lifecycle events to"`
 	ClientReference            string               `json:"client_reference,omitempty"              jsonschema:"Opaque string, at most 255 characters, echoed back in every callback payload. No effect without callback_hook_id"`
 }

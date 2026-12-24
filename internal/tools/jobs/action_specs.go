@@ -240,6 +240,13 @@ func jobDeleteSpec(name string, route toolutil.ActionRoute, individualTool strin
 	return toolutil.NewDeleteActionSpec(name, route, jobOptionsForAction(individualTool, extraTags...))
 }
 
+// jobStatuses are the statuses the three job lists filter by, the
+// CommitStatus::AVAILABLE_STATUSES lib/api/ci/jobs.rb takes a scope from.
+var jobStatuses = []string{
+	"created", "waiting_for_resource", "preparing", "waiting_for_callback", "pending", "running",
+	"success", "failed", "canceling", "canceled", "skipped", "manual", "scheduled",
+}
+
 // jobOptionsForAction returns the base [toolutil.ActionSpecOptions] for
 // the jobs action behind one individual tool, layering the ci/job tags
 // and any per-action extras, and customizing the Usage/Aliases/Description
@@ -253,6 +260,11 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		OpenWorld:      true,
 		OwnerPackage:   "jobs",
 		IndividualTool: toolutil.IndividualToolSpec{Name: individualTool, Title: toolutil.TitleFromName(individualTool)},
+	}
+
+	switch individualTool {
+	case "gitlab_job_list", "gitlab_job_list_project", "gitlab_job_list_bridges":
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaItemsEnumOverride("scope", jobStatuses...)}
 	}
 
 	switch individualTool {

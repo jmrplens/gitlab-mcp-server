@@ -20,6 +20,17 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_CreateRunnerAccessLevel_PublishesBothOfThem holds the
+// access level of a runner created for the token's user to the two GitLab
+// has.
+func TestActionSpecs_CreateRunnerAccessLevel_PublishesBothOfThem(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(newUserActionSpecClient(t)) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{"create_runner.access_level": {"not_protected", "ref_protected"}})
+}
+
 // TestActionSpecs_CreateAndModify_OfferNoParamGitLabIgnores verifies that the
 // user create and modify inputs offer neither skype nor job_title: lib/api/
 // users.rb declares neither on POST /users or PUT /users/:id, so Grape drops

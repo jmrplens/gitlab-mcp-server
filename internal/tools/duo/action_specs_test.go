@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -16,6 +17,25 @@ var duoReads = map[string]bool{
 	"workflow_trace": true, "workflow_tool_list": true, "workflow_agent_privilege_list": true,
 	"workflow_session_file_get": true, "workflow_session_file_download": true, "git_command": true,
 	"code_completion": true, "code_suggestions_enabled": true, "agent_session_list": true,
+}
+
+// TestActionSpecs_SourceAndGenerationType_PublishTheirValues holds what
+// started a flow and what triggered a generation to the values GitLab takes.
+func TestActionSpecs_SourceAndGenerationType_PublishTheirValues(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"code_completion.generation_type": {"comment", "empty_function", "small_file"},
+		"workflow_create.source": {
+			"merge_request_code_conflict", "merge_request_dependency_bump", "merge_request_fix_pipeline",
+			"merge_request_resolve_discussion", "work_item_to_merge_request", "work_item_plan_to_merge_request",
+			"work_item_update_implementation", "fix_pipeline", "convert_platform_ci_pipeline",
+			"vulnerability_leaked_token_rotation", "duo_cli_interactive", "duo_cli_run", "duo_cli_acp",
+			"ide_extension", "web_chat", "mobile_chat",
+		},
+	})
 }
 
 // TestActionSpecs_EveryActionIsPremiumAndDescribed asserts that every action

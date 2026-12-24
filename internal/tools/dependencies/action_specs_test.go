@@ -19,6 +19,16 @@ const (
 	registerExportJSON  = `{"id":1,"has_finished":false,"self":"https://gitlab.example.com/api/v4/dependency_list_exports/1","download":""}`
 )
 
+// TestActionSpecs_ExportType_PublishesTheOneAPipelineExportHas holds the
+// pipeline export to sbom, the one format its route takes.
+func TestActionSpecs_ExportType_PublishesTheOneAPipelineExportHas(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{"export_create.export_type": {"sbom"}})
+}
+
 // TestActionSpecs_Metadata validates the Metadata route through the catalog surface.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the route returns the expected error or result.

@@ -21,6 +21,20 @@ import (
 
 const registerMetricsJSON = `[{"date":"2026-01-01","value":42.5}]`
 
+// TestActionSpecs_EnvironmentTiers_PublishEveryTier holds both scopes to the
+// five tiers an environment can have, on the elements of the list.
+func TestActionSpecs_EnvironmentTiers_PublishEveryTier(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	tiers := []string{"production", "staging", "testing", "development", "other"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"project.environment_tiers": tiers,
+		"group.environment_tiers":   tiers,
+	})
+}
+
 // TestActionSpecs_CallRoutes validates the CallRoutes route through the catalog surface.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts the route returns the expected error or result.
@@ -177,8 +191,8 @@ func TestActionSpecs_ScopeProse(t *testing.T) {
 
 // TestDoraMetricReadSpec_ScopeDecidesTheProseAndNothingElse pins what the scope
 // switch does and does not settle. Tags, edition, owner package, individual
-// tool and the metric and interval enums are the same whatever the scope, and
-// only the usage, the related action and the description are per scope, so a
+// tool and the metric, interval and tier enums are the same whatever the
+// scope, and only the usage, the related action and the description are per scope, so a
 // scope the switch has no case for publishes a tool that is registered and
 // gated correctly and explains nothing, which is the state a third scope added
 // without its case would ship in.
@@ -187,7 +201,7 @@ func TestActionSpecs_ScopeProse(t *testing.T) {
 // toolutil.TitleFromName of either argument: the scope name and the tool name
 // are both strings in scope at that one call, so restating the call would pass
 // with the arguments exchanged, which serves "Instance" as the title of a tool
-// whose purpose the title is the only short statement of. The two enum lists
+// whose purpose the title is the only short statement of. The enum lists
 // are compared whole for the same reason, since each is a list of strings the
 // other property would accept.
 func TestDoraMetricReadSpec_ScopeDecidesTheProseAndNothingElse(t *testing.T) {
@@ -215,6 +229,9 @@ func TestDoraMetricReadSpec_ScopeDecidesTheProseAndNothingElse(t *testing.T) {
 		}},
 		{PropertyPath: "interval", Values: map[string]any{
 			"enum": []any{"daily", "monthly", "all"},
+		}},
+		{PropertyPath: "environment_tiers", Items: true, Values: map[string]any{
+			"enum": []any{"production", "staging", "testing", "development", "other"},
 		}},
 	}
 	if !reflect.DeepEqual(spec.InputSchemaOverrides, wantOverrides) {

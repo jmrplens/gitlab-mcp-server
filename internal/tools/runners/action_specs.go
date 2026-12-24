@@ -243,6 +243,8 @@ func runnerListInputSchemaOverrides(actionName string) []toolutil.InputSchemaOve
 		return append(runnerListFilterOverrides(), toolutil.SchemaEnumOverride("scope", runnerAllScopes...))
 	case "list_group":
 		return runnerListFilterOverrides()
+	case "register", "update":
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("access_level", "not_protected", "ref_protected")}
 	default:
 		return nil
 	}

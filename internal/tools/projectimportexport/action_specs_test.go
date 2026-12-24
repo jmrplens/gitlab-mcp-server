@@ -30,6 +30,18 @@ import (
 // [toolutil.HintAction] renders, which is "Use action 'id' to purpose".
 var hintActionPattern = regexp.MustCompile(`Use action '([^']+)' to `)
 
+// TestActionSpecs_Relation_PublishesTheFourAnImportRestores holds the
+// relation a single import restores to the four GitLab has one for.
+func TestActionSpecs_Relation_PublishesTheFourAnImportRestores(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range projectimportexport.ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"relation_import.relation": {"issues", "merge_requests", "milestones", "ci_pipelines"},
+	})
+}
+
 // TestPublishedActionIDs_NameActionsTheCatalogHolds holds every canonical ID
 // this package offers a model to the catalog that has to resolve it.
 //

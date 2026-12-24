@@ -260,14 +260,22 @@ type orbitInput struct {
 	overrides []toolutil.InputSchemaOverride
 }
 
-// queryInput is what orbit.query says about its parameters: its guidance, and
-// an override of the query property whose one example is a GQL statement,
-// which reflection has no way to offer.
+// The response formats GitLab's Orbit routes take (ee/lib/api/orbit/data.rb at
+// 19.7.0-ee): the graph pattern table is a query's alone.
+var (
+	contentFormats = []string{"raw", "llm"}
+	queryFormats   = []string{"raw", "llm", "gql"}
+)
+
+// queryInput is what orbit.query says about its parameters: its guidance, the
+// formats it takes, and an override of the query property whose one example
+// is a GQL statement, which reflection has no way to offer.
 func queryInput() orbitInput {
 	return orbitInput{
 		guidance: queryGuidance(),
 		overrides: []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("query", map[string]any{"examples": []any{queryExampleGQL}}),
+			toolutil.SchemaEnumOverride("response_format", queryFormats...),
 		},
 	}
 }

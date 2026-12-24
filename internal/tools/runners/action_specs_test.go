@@ -29,6 +29,20 @@ const (
 	actionSpecRunnerRegTokenJSON = `{"token":"reg-tok-new","token_expires_at":"2026-12-01T00:00:00Z"}`
 )
 
+// TestActionSpecs_AccessLevel_PublishesBothOfThem holds a runner's access
+// level to the two GitLab has, on the registration and on the update.
+func TestActionSpecs_AccessLevel_PublishesBothOfThem(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	levels := []string{"not_protected", "ref_protected"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"register.access_level": levels,
+		"update.access_level":   levels,
+	})
+}
+
 // TestDecorateRunnerMeta_UnknownToolIsNoOp verifies decorateRunnerMeta leaves
 // the options untouched for a tool name that has no metadata entry, and applies
 // the description for a known tool.

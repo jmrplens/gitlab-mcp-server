@@ -454,7 +454,7 @@ type UpdateInput struct {
 	TagList         []string `json:"tag_list,omitempty"           jsonschema:"List of runner tags. Pass [] to remove every tag. Omit the field to leave them untouched"`
 	RunUntagged     *bool    `json:"run_untagged,omitempty"       jsonschema:"Whether to run untagged jobs"`
 	Locked          *bool    `json:"locked,omitempty"             jsonschema:"Whether runner is locked to current project"`
-	AccessLevel     string   `json:"access_level,omitempty"       jsonschema:"Access level: not_protected, ref_protected"`
+	AccessLevel     string   `json:"access_level,omitempty"       jsonschema:"Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone"`
 	MaximumTimeout  *int64   `json:"maximum_timeout,omitempty"    jsonschema:"Maximum job timeout in seconds"`
 	MaintenanceNote *string  `json:"maintenance_note,omitempty"   jsonschema:"Maintenance note for the runner. Pass an empty string to remove it. Omit the field to leave it untouched"`
 	Active          *bool    `json:"active,omitempty"             jsonschema:"Deprecated: runner active state. Prefer paused instead"`
@@ -754,7 +754,7 @@ type RegisterInput struct {
 	Locked          *bool              `json:"locked,omitempty"           jsonschema:"Lock runner to current project"`
 	RunUntagged     *bool              `json:"run_untagged,omitempty"     jsonschema:"Whether to run untagged jobs"`
 	TagList         []string           `json:"tag_list,omitempty"         jsonschema:"List of runner tags"`
-	AccessLevel     string             `json:"access_level,omitempty"     jsonschema:"Access level: not_protected, ref_protected"`
+	AccessLevel     string             `json:"access_level,omitempty"     jsonschema:"Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone"`
 	MaximumTimeout  *int64             `json:"maximum_timeout,omitempty"  jsonschema:"Maximum job timeout in seconds"`
 	MaintenanceNote string             `json:"maintenance_note,omitempty" jsonschema:"Maintenance note"`
 	Active          *bool              `json:"active,omitempty"           jsonschema:"Deprecated: registration active state. Prefer paused instead"`

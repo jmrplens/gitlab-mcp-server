@@ -244,6 +244,11 @@ var projectImportExportMeta = map[string]projectImportExportMetaEntry{
 			},
 		},
 		description: "Import one relation of a project export into an existing project. Returns: the import's id, relation and status. See also: gitlab_project_relation_import_status.",
+		// Projects::ImportExport::RelationImport's relations, which
+		// lib/api/project_import.rb takes the parameter from.
+		overrides: []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("relation", "issues", "merge_requests", "milestones", "ci_pipelines"),
+		},
 	},
 	toolRelationImportStatus: {
 		usage:       "List the relation imports of a project, each with its relation and status, after project.relation_import.",

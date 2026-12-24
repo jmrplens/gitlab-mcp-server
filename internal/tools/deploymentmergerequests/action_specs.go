@@ -22,6 +22,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 				toolutil.SchemaEnumOverride("state", "opened", "closed", "locked", "merged", "all"),
 				toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at", "merged_at", "label_priority", "priority", "milestone_due", "popularity", "title"),
 				toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "reviews_for_me", "all"),
+				toolutil.SchemaEnumOverride("wip", "yes", "no"),
 			},
 			IndividualTool: toolutil.IndividualToolSpec{
 				Name:        "gitlab_list_deployment_merge_requests",

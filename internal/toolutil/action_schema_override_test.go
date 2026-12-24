@@ -713,6 +713,37 @@ func TestSchemaItemsEnumOverride_StatesTheValuesOfEachElement(t *testing.T) {
 	}
 }
 
+// TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes
+// verifies the pagination of a route that refuses offset offers legacy and
+// keyset in its place, with the value a route adds and what it means.
+func TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes(t *testing.T) {
+	tests := []struct {
+		name     string
+		override InputSchemaOverride
+		want     []any
+		says     string
+	}{
+		{"the two every such route takes", SchemaPaginationOverride(""), []any{"legacy", "keyset"}, "next_page_token rather than next_page."},
+		{"one more", SchemaPaginationOverride(" none is everything.", "none"), []any{"legacy", "keyset", "none"}, "next_page. none is everything."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema := map[string]any{"properties": map[string]any{
+				"pagination": map[string]any{"type": "string", "description": "Pagination method: 'keyset' or 'offset'"},
+			}}
+			applyInputSchemaOverrides(schema, []InputSchemaOverride{tt.override})
+			property := schema["properties"].(map[string]any)["pagination"].(map[string]any)
+			if !reflect.DeepEqual(property["enum"], tt.want) {
+				t.Errorf("enum = %v, want %v", property["enum"], tt.want)
+			}
+			description, _ := property["description"].(string)
+			if !strings.HasSuffix(description, tt.says) || strings.Contains(description, "offset") {
+				t.Errorf("description = %q, want it to end %q and offer no offset", description, tt.says)
+			}
+		})
+	}
+}
+
 // TestSchemaItemsOverride_NoListAtItsPath_PatchesNothing verifies that an
 // items override names a list or nothing: at the root, at a property that is
 // no list and at a path the schema does not carry, it is skipped rather than

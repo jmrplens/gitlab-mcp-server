@@ -9,8 +9,24 @@ package commits
 import (
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
+
+// TestActionSpecs_Pagination_OffersWhatTheCommitListTakes holds both names of
+// the commit list to the methods its route takes: GitLab calls the default
+// legacy there and answers offset, which the shared parameter offers, with
+// 400.
+func TestActionSpecs_Pagination_OffersWhatTheCommitListTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"commit_list.pagination":  {"legacy", "keyset"},
+		"file_history.pagination": {"legacy", "keyset"},
+	})
+}
 
 // TestActionSpecs_CommitStatusesSHA_IsTheOneHeldToAFullSHA verifies that
 // repository.commit_statuses publishes its sha with

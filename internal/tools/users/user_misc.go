@@ -215,7 +215,7 @@ type CreateUserRunnerInput struct {
 	Locked          *bool    `json:"locked,omitempty" jsonschema:"Whether the runner should be locked"`
 	RunUntagged     *bool    `json:"run_untagged,omitempty" jsonschema:"Whether the runner can run untagged jobs"`
 	TagList         []string `json:"tag_list,omitempty" jsonschema:"List of runner tags"`
-	AccessLevel     string   `json:"access_level,omitempty" jsonschema:"Access level: not_protected or ref_protected"`
+	AccessLevel     string   `json:"access_level,omitempty" jsonschema:"Which jobs the runner takes: not_protected those of every ref, ref_protected those of protected refs alone"`
 	MaximumTimeout  *int64   `json:"maximum_timeout,omitempty" jsonschema:"Maximum timeout for jobs in seconds"`
 	MaintenanceNote string   `json:"maintenance_note,omitempty" jsonschema:"Maintenance note for the runner"`
 }

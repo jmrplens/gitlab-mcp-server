@@ -176,6 +176,22 @@ func SchemaItemsOverride(propertyPath string, values map[string]any) InputSchema
 	return InputSchemaOverride{PropertyPath: strings.TrimSpace(propertyPath), Items: true, Values: cloneSchemaMap(values)}
 }
 
+// SchemaPaginationOverride closes pagination to keyset, legacy and whatever
+// more the route takes, for the routes that refuse the offset
+// [KeysetPaginationInput] offers as the default: GitLab calls it legacy there
+// (lib/api/commits.rb and lib/api/repositories.rb at 19.7.0-ee) and answers
+// offset with 400. extra says in words what a value beyond the two means.
+func SchemaPaginationOverride(extra string, more ...string) InputSchemaOverride {
+	values := make([]any, 0, 2+len(more))
+	for _, value := range slices.Concat([]string{"legacy", "keyset"}, more) {
+		values = append(values, value)
+	}
+	return SchemaPropertyOverride("pagination", map[string]any{
+		"enum":        values,
+		"description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page." + extra,
+	})
+}
+
 // SchemaItemsEnumOverride returns an input-schema override that constrains
 // each element of the string list at propertyPath to a fixed set of values:
 // [SchemaEnumOverride] for a parameter that takes several of them.
