@@ -1,6 +1,6 @@
 # gitlab-mcp-server. Medium Reference
 
-> Version 3.10.1 | up to 1647 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1651 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 Every tool and action with its description, without the per-action JSON schemas.
 Fetch the exact schema for one action from `gitlab://tools/{id}`, or read llms-full.txt for the complete schemas.
@@ -461,11 +461,11 @@ Actions (61): cleanup_policy_create, cleanup_policy_delete, cleanup_policy_get, 
 
 List, triage, and summarize project vulnerabilities (Premium/Ultimate, GraphQL).
 
-Actions (28): ai_detection_update, archive_export_create, archive_export_download, archive_export_get, confirm, create_from_finding, dismiss, export_download, export_get, export_group_create, export_instance_create, export_project_create, get, issue_link_create, issue_link_delete, issue_link_list, list, note_create, note_delete, note_get, note_list, note_update, occurrence_list, pipeline_security_summary, resolve, revert, sast_scan, severity_count
+Actions (32): ai_detection_update, archive_export_create, archive_export_download, archive_export_get, confirm, create_from_finding, dismiss, export_download, export_get, export_group_create, export_instance_create, export_project_create, get, group_list, group_severity_count, instance_list, instance_severity_count, issue_link_create, issue_link_delete, issue_link_list, list, note_create, note_delete, note_get, note_list, note_update, occurrence_list, pipeline_security_summary, resolve, revert, sast_scan, severity_count
 
 ## Individual Tools
 
-Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation.
+Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1651 tools, one per operation.
 
 - gitlab_access_request_approve_group: Approve a pending group access request, granting the user membership at access_level, or Developer when it is left out.
 - gitlab_access_request_approve_project: Approve a pending project access request, granting the user membership at access_level, or Developer when it is left out.
@@ -1388,7 +1388,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_list_topics: List instance project topics.
 - gitlab_list_user_contribution_events: List a user's contribution events by ID or username.
 - gitlab_list_users: List users with filtering and pagination support.
-- gitlab_list_vulnerabilities: List a project's vulnerabilities with severity, state, scanner, and report-type filters plus keyset pagination.
+- gitlab_list_vulnerabilities: List a project's vulnerabilities with filters for severity, state, scanner, report type, identifier, dismissal reason, OWASP category, linked issue or merge req...
 - gitlab_list_work_item_types: List work item types for a namespace.
 - gitlab_list_work_items: List work items in a project or group namespace with filtering and cursor pagination.
 - gitlab_lock_terraform_state: Lock a Terraform state under a lock ID.
@@ -2084,6 +2084,10 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_vulnerability_export_group_create: Create an export of a group's vulnerabilities.
 - gitlab_vulnerability_export_instance_create: Create an export of the caller's instance Security Dashboard projects.
 - gitlab_vulnerability_export_project_create: Create an export of a project's vulnerabilities.
+- gitlab_vulnerability_group_list: List the vulnerabilities of every project below a group, with the filters of a project's list plus projects and security attributes, and keyset pagination.
+- gitlab_vulnerability_group_severity_count: Count the vulnerabilities of every project below a group by severity.
+- gitlab_vulnerability_instance_list: List the vulnerabilities of the projects on the caller's instance Security Dashboard, with keyset pagination.
+- gitlab_vulnerability_instance_severity_count: Count the vulnerabilities of the caller's instance Security Dashboard projects by severity.
 - gitlab_vulnerability_issue_link_create: Relate an issue to a vulnerability.
 - gitlab_vulnerability_issue_link_delete: Remove a link between an issue and a vulnerability.
 - gitlab_vulnerability_issue_link_list: List the issues related to a vulnerability.
@@ -2094,7 +2098,7 @@ Enabled with `GITLAB_MCP_TOOL_SURFACE=individual`: 1647 tools, one per operation
 - gitlab_vulnerability_note_update: Update a vulnerability note's body.
 - gitlab_vulnerability_occurrence_list: List the vulnerabilities of a dependency occurrence.
 - gitlab_vulnerability_sast_scan: Scan a file's content with GitLab's SAST scanner service.
-- gitlab_vulnerability_severity_count: Count a project's vulnerabilities grouped by severity.
+- gitlab_vulnerability_severity_count: Count a project's vulnerabilities grouped by severity, with the filters of a vulnerability list.
 - gitlab_web_commit_public_key: Get the public key GitLab signs web interface commits with.
 - gitlab_wiki_create: Create a new wiki page.
 - gitlab_wiki_delete: Delete a wiki page permanently.

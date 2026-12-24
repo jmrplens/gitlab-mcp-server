@@ -1,10 +1,10 @@
 # gitlab-mcp-server. Individual Tools Reference
 
-> Version 3.10.1 | up to 1647 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
+> Version 3.10.1 | up to 1651 tools | 34 base meta-tools; 54 self-managed enterprise meta-tools; 54 GitLab.com Enterprise meta-tools | 2 dynamic tools | 45 resources | 37 prompts
 
 ## Individual Tools
 
-When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1647 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1621.
+When `GITLAB_MCP_TOOL_SURFACE=individual`, up to 1651 individual tools are registered on GitLab.com Enterprise/Premium; self-managed Enterprise/Premium registers 1625.
 Grouped by domain:
 
 ### access (8 tools)
@@ -3143,6 +3143,7 @@ Create a new work item under a namespace. Returns: the created work item with id
 
 **Parameters:**
 
+- `agent_plan` (object): Plan an agent wrote for an issue or a task, and how ready it is to be carried out. Ignored without an error when the token's user may not edit it. Needs GitLab 19.0 or later
 - `assignee_ids` (array of integers): Global IDs of assignees
 - `color` (string): Color hex code (e.g. #fefefe)
 - `confidential` (boolean): Whether the work item is confidential
@@ -3150,8 +3151,13 @@ Create a new work item under a namespace. Returns: the created work item with id
 - `create_source` (string): Name of whatever triggered the creation. Recorded for tracking and changes nothing about the work item
 - `created_at` (string): Creation timestamp to record instead of now. ISO 8601 date-time such as 2025-01-01T00:00:00Z. GitLab accepts it from instance administrators and project owners only
 - `crm_contact_ids` (array of integers): CRM contact IDs to attach to the new work item
+- `custom_fields` (array of objects): Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata
+- `dates_fixed` (boolean): true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata
 - `description` (string): Description of the work item
+- `development` (object): Merge requests to link to the new work item. Needs GitLab 19.2 or later
+- `discussions_to_resolve` (object): Threads of a merge request to resolve in favor of the new work item, which records them
 - `due_date` (string): Due date (YYYY-MM-DD)
+- `escalation_status` (string): Escalation status of an incident: TRIGGERED, ACKNOWLEDGED, RESOLVED or IGNORED. Ignored without an error when the token's user may not change it. Needs GitLab 19.7 or later
 - `full_path` (string) (required): Full path of the project or group
 - `health_status` (string): Health status (onTrack/needsAttention/atRisk)
 - `iteration_id` (integer): Global ID of the iteration
@@ -3159,10 +3165,12 @@ Create a new work item under a namespace. Returns: the created work item with id
 - `linked_items` (object): Linked work items to add on creation
 - `milestone_id` (integer): Global ID of the milestone
 - `parent_id` (integer): Global ID of the parent work item. Creates the item already under its parent, which otherwise takes a create followed by an update
+- `severity` (string): Severity of an incident: CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 19.6 or later
 - `start_date` (string): Start date (YYYY-MM-DD)
 - `status` (string): Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace
 - `status_name` (string): Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later
 - `title` (string) (required): Title of the work item
+- `vulnerability_id` (integer): Numeric ID of the vulnerability the new work item is about, which links the two. GitLab creates the item first, so a link it refuses leaves the item created and the call answers an error that says so
 - `weight` (integer): Weight of the work item
 - `work_item_type_id` (string) (required): Global ID of work item type (e.g. gid://gitlab/WorkItems::Type/1 for Issue)
 
@@ -4755,6 +4763,8 @@ Create a new epic in a group, optionally under a parent epic and already linked 
 - `confirm` (boolean): Confirms running the quick actions the description carries. Pass true only after the user approves that. Only required when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `create_source` (string): Free-text label recording what triggered the creation. Used by GitLab for tracking only and never shown on the epic
 - `created_at` (string): Creation timestamp to record instead of now (ISO 8601, e.g. 2025-01-01T00:00:00Z, or a date read as midnight UTC). Honored for group owners and administrators only. A value that does not parse is refused
+- `custom_fields` (array of objects): Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata
+- `dates_fixed` (boolean): true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata
 - `description` (string): Epic description (Markdown supported)
 - `due_date` (string): Due date (YYYY-MM-DD)
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
@@ -4764,6 +4774,8 @@ Create a new epic in a group, optionally under a parent epic and already linked 
 - `milestone_id` (integer): Global ID of the milestone to assign to the epic
 - `parent_id` (integer): Global ID of the parent epic, which makes this one a sub-epic in the same call
 - `start_date` (string): Start date (YYYY-MM-DD)
+- `status` (string): One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab gives the epic the default one with no error. Needs GitLab 19.7 or later
+- `status_name` (string): Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later
 - `title` (string) (required): Epic title
 - `weight` (integer): Weight of the epic
 
@@ -4846,12 +4858,13 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_epic_get
 
-Get a single epic from a group by epic IID. Returns: epic metadata, state, labels, author, assignees, start/due dates, health status, weight, parent, and linked items. See also: gitlab_epic_list, gitlab_epic_update, gitlab_epic_get_links, gitlab_epic_delete.
+Get a single epic from a group by epic IID. Returns: epic metadata, state, status, labels, author, assignees, start/due dates, health status, weight, parent, and linked items, and under features the widgets include names. See also: gitlab_epic_list, gitlab_epic_update, gitlab_epic_get_links, gitlab_epic_delete.
 
 **Parameters:**
 
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
+- `include` (array of strings): Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. ai_session needs GitLab 19.7 or later, and an older one refuses the whole read over it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -4939,6 +4952,7 @@ List epics in a group with filtering and pagination. Returns: matching epics wit
 - `confidential` (boolean): Filter by confidentiality
 - `created_after` (string): Return epics created after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `created_before` (string): Return epics created before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)
+- `custom_field` (array of objects): Filter by the options selected in custom fields of the select type
 - `due_after` (string): Return epics due on or after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `due_before` (string): Return epics due on or before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)
 - `first` (integer): Number of items to return (default 20, max 100)
@@ -4948,20 +4962,41 @@ List epics in a group with filtering and pagination. Returns: matching epics wit
 - `iids` (array of strings): Fetch only these epic IIDs, each as a decimal string (e.g. ["12", "34"])
 - `in` (array of strings): Fields the search term is matched against: TITLE, DESCRIPTION, or both. Both are searched when omitted
 - `include_ancestors` (boolean): Include epics from ancestor groups
+- `include_descendant_work_items` (boolean): With parent_ids, match the epics at every level below each parent instead of its direct children only
 - `include_descendants` (boolean): Include epics from descendant groups
 - `label_name` (array of strings): Filter by label names
 - `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
 - `milestone_title` (array of strings): Filter by the titles of the milestones assigned to the epic
 - `milestone_wildcard_id` (string): Filter by milestone assignment rather than by title: ANY, NONE, STARTED, or UPCOMING
 - `my_reaction_emoji` (string): Filter by reaction emoji the authenticated user awarded (e.g. thumbsup or None/Any)
+- `not_assignee_usernames` (array of strings): Exclude items assigned to any of these usernames
+- `not_author_id` (integer): Exclude epics created by the user with this ID. Refused beside not_author_username, and beside a filter only the Work Items API answers, which takes not_author_username alone
+- `not_author_username` (array of strings): Exclude items created by any of these usernames
+- `not_custom_field` (array of objects): Exclude items by the options selected in a custom field. When one of the selected_option_values is not an option of the field, GitLab drops the whole exclusion and returns the list unfiltered by it, with no error. Needs GitLab 18.4 or later, and 18.9 in group.epic_list
+- `not_health_status_filter` (array of strings): Exclude items with any of these health statuses: onTrack, needsAttention or atRisk. An item with no health status is kept
+- `not_label_name` (array of strings): Exclude items that have any of these labels
+- `not_milestone_title` (array of strings): Exclude items in a milestone with any of these titles
+- `not_milestone_wildcard_id` (string): Exclude items by the state of their milestone: STARTED or UPCOMING. Only items in an open milestone with a start date come back: one after today for STARTED, today or earlier for UPCOMING. Refused beside not_milestone_title
+- `not_my_reaction_emoji` (string): Exclude items the authenticated user reacted to with this emoji, e.g. thumbsup
+- `not_parent_ids` (array of strings): Exclude epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form
+- `not_weight` (string): Exclude items with this weight, quoted as a string, e.g. 3
+- `or_assignee_usernames` (array of strings): Items assigned to at least one of these usernames, where assignee_usernames asks for all of them
+- `or_author_usernames` (array of strings): Items created by any of these usernames
+- `or_custom_field` (array of objects): Items with at least one of the options named in a custom field, where custom_field asks for all of them. Needs GitLab 18.4 or later, and 18.9 in group.epic_list
+- `or_label_names` (array of strings): Items with at least one of these labels, where label_name asks for all of them
 - `order_by` (string): Order epics by field (created_at, updated_at, title). Defaults to created_at
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `parent_ids` (array of strings): Return only epics whose parent is one of these global IDs, in full gid://gitlab/WorkItem/123 form
+- `parent_wildcard_id` (string): Filter by whether an epic has a parent epic: ANY or NONE. Refused beside parent_ids
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `relative_date_filters` (object): Date filters relative to today, resolved by GitLab in the instance's time zone. Each is refused beside the absolute filter of the same name. Needs GitLab 19.6 or later
 - `search` (string): Search in title and description
 - `sort` (string): Sort order (asc or desc). Defaults to desc
 - `state` (string): Filter by state (opened/closed/all)
+- `status` (string): Filter by one of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. Needs GitLab 19.7 or later, since an older one gives epics no status
+- `status_name` (string): Filter by a status by the name it has in the namespace, a custom one included. Refused beside status. Needs GitLab 19.7 or later, since an older one gives epics no status
 - `subscribed` (string): Filter by the authenticated user's subscription: EXPLICITLY_SUBSCRIBED or EXPLICITLY_UNSUBSCRIBED
+- `timeframe` (object): Items whose start and due dates overlap this period, of three and a half years at most. Read for a group full_path only: GitLab ignores it for a project
 - `updated_after` (string): Return epics updated on or after date (ISO 8601, e.g. 2025-01-01T00:00:00Z)
 - `updated_before` (string): Return epics updated on or before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)
 - `weight` (string): Filter by weight, as a decimal string (e.g. "5")
@@ -5188,10 +5223,16 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 
 - `add_label_ids` (array of integers): Global IDs of labels to add
 - `assignee_ids` (array of integers): Global IDs of assignees (empty array to remove all). An ID of 0 or below is refused
+- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react
 - `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Epic color (hex format)
+- `confidential` (boolean): Whether the epic is confidential. Ignored without an error when the token's user may not edit the item's metadata
 - `confirm` (boolean): Confirms taking the epic out of its parent epic when parent_id is 0, and removing every current assignee when assignee_ids is []. Also confirms running the quick actions the description carries. Pass true only after the user approves that. Required when one of those fields removes something, or when a line of the description begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `current_user_todos` (object): Adds a to-do on the item for the token's user, or marks the user's to-dos on it as done
+- `custom_fields` (array of objects): Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata
+- `dates_fixed` (boolean): true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata
 - `description` (string): Updated description (Markdown supported). Pass an empty string to remove the description. Omit the field to leave it untouched
+- `discussion_locked` (boolean): true limits comments to project or group members, false opens them again. Ignored without an error when the token's user may not edit the item's metadata
 - `due_date` (string): Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched
 - `epic_iid` (integer) (required): Epic IID within the group
 - `full_path` (string) (required): Full path of the group (e.g. my-group)
@@ -5202,6 +5243,11 @@ Update an existing epic. Supports close/reopen via state_event. Returns: the upd
 - `remove_label_ids` (array of integers): Global IDs of labels to remove
 - `start_date` (string): Start date (YYYY-MM-DD). Pass an empty string to remove the start date. Omit the field to leave it untouched
 - `state_event` (string): State event: CLOSE or REOPEN
+- `status` (string): One of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name. When the namespace does not use the status or the user may not set it, GitLab leaves the epic's status as it was with no error. Needs GitLab 19.7 or later
+- `status_name` (string): Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Needs GitLab 19.7 or later
+- `subscribed` (boolean): Whether the token's user gets notifications of the item. Ignored without an error when the user may not subscribe
+- `time_estimate` (string): Estimate in GitLab's human format, e.g. 1h 30m. Replaces the current one, and an empty string removes it. A plain number is read as seconds. Ignored without an error when the token's user may not edit the item's metadata
+- `timelog` (object): Time spent to add to what is already logged. Ignored without an error when the token's user may not edit the item's metadata
 - `title` (string): Updated epic title
 - `weight` (integer): Weight of the epic, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched
 
@@ -6476,21 +6522,23 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_vulnerability
 
-Get a single vulnerability by global ID. Returns: title, description, severity, state and its comment, report type, scanner, identifiers, CVSS assessments, EPSS and known-exploit data, location, solution, report links, a leaked token's status, who confirmed, dismissed or resolved it, linked issues, and merge request. See also: gitlab_list_vulnerabilities, gitlab_dismiss_vulnerability, gitlab_confirm_vulnerability.
+Get a single vulnerability by global ID. Returns: title, description, severity, state and its comment, report type, scanner, identifiers, CVSS assessments, EPSS and known-exploit data, location, solution, report links, a leaked token's status, who confirmed, dismissed or resolved it, linked issues, and merge request, plus the fields named in include. See also: gitlab_list_vulnerabilities, gitlab_dismiss_vulnerability, gitlab_confirm_vulnerability.
 
 **Parameters:**
 
 - `id` (string) (required): Vulnerability GID (e.g. gid://gitlab/Vulnerability/42)
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. A collection holds its first 100, and external_issue_links asks the external tracker for each issue
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_work_item
 
-Get a single work item by namespace path and IID. Returns: id, iid, type, state, status, title, description, author, assignees, labels, linked items, parent and child work items, milestone, iteration, weight, health status, color, start and due dates, confidentiality, timestamps, and web URL. Experimental. See also: gitlab_list_work_items, gitlab_update_work_item, gitlab_delete_work_item.
+Get a single work item by namespace path and IID. Returns: id, iid, type, state, status, title, description, author, assignees, labels, linked items, parent and child work items, milestone, iteration, weight, health status, color, start and due dates, confidentiality, timestamps, and web URL, and under features the widgets include names. Experimental. See also: gitlab_list_work_items, gitlab_update_work_item, gitlab_delete_work_item.
 
 **Parameters:**
 
 - `full_path` (string) (required): Full path of the project or group (e.g. my-group/my-project)
+- `include` (array of strings): Widgets to read beside the fields always returned, each under its name in features. A collection comes back as its first entries and says whether there are more. agent_plan, ai_session, custom_fields, decision_log and escalation_policy need Premium, and progress, requirement_legacy, test_reports, verification_status and vulnerabilities need Ultimate. A widget the item does not have is left out. An older GitLab refuses the whole read over one that needs a later release: development needs 19.4, escalation_policy, escalation_status and severity 19.5, decision_log and requester 19.6, agent_plan and ai_session 19.7
 - `work_item_iid` (integer) (required): Work item IID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -12221,13 +12269,14 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_security_findings
 
-List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state. See also: gitlab_list_vulnerabilities, gitlab_pipeline_security_summary, gitlab_vulnerability_severity_count.
+List a pipeline's security report findings with severity, scanner, report-type and state filters, severity sorting and keyset pagination. Returns: matching findings with UUID, title, severity and original severity, report type, scanner, identifiers (CVE, CWE, OWASP), location, state, who dismissed it and why, evidence with the recorded HTTP exchange, proposed remediations, report links, and linked vulnerability state, plus the fields named in include. See also: gitlab_list_vulnerabilities, gitlab_pipeline_security_summary, gitlab_vulnerability_severity_count.
 
 **Parameters:**
 
 - `after` (string): Cursor for forward pagination (from previous response end_cursor)
 - `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
 - `first` (integer): Number of items to return (default 20, max 100)
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: unverified needs GitLab 18.11 and validity_display_state 19.5. severity_overrides and issue_links hold the first 100 of a finding and make a large page more than GitLab answers, which is refused naming the page size that fits
 - `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
 - `pipeline_iid` (string) (required): Pipeline IID within the project
 - `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
@@ -12394,22 +12443,49 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_list_vulnerabilities
 
-List a project's vulnerabilities with severity, state, scanner, and report-type filters plus keyset pagination. Returns: matching vulnerabilities with UUID, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, who confirmed, dismissed or resolved each, detection time, and web URL. See also: gitlab_get_vulnerability, gitlab_vulnerability_severity_count, gitlab_list_security_findings.
+List a project's vulnerabilities with filters for severity, state, scanner, report type, identifier, dismissal reason, OWASP category, linked issue or merge request and more, plus keyset pagination. Returns: matching vulnerabilities with UUID, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, who confirmed, dismissed or resolved each, detection time, and web URL. See also: gitlab_get_vulnerability, gitlab_vulnerability_severity_count, gitlab_vulnerability_group_list, gitlab_list_security_findings.
 
 **Parameters:**
 
 - `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `authentication` (array of strings): Filter by whether the component requires authentication. Same needs and limits as security_boundary
+- `authorization` (array of strings): Filter by whether the component requires elevated privileges. Same needs and limits as security_boundary
 - `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `due_date_after` (string): Only vulnerabilities due on or after this date, YYYY-MM-DD. Needs advanced search, GitLab 19.6 and its vulnerability_due_date_filter feature flag
+- `due_date_before` (string): Only vulnerabilities due on or before this date, YYYY-MM-DD. Same needs as due_date_after
+- `due_date_wildcard` (string): ANY for vulnerabilities with a due date, NONE for those without. Cannot be combined with due_date_after or due_date_before. Same needs as due_date_after
+- `false_positive` (boolean): Filter by whether it is flagged as a likely false positive. Needs advanced search and a project in a group
 - `first` (integer): Number of items to return (default 20, max 100)
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
 - `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
 - `has_resolution` (boolean): Filter by whether a resolution exists
+- `identifier_name` (string): Filter by an identifier's exact name, such as CVE-2026-1234 or CWE-89. A group with more than 20,000 vulnerabilities needs advanced search
+- `image` (array of strings): Filter by container image, as location.file names it. Only container and cluster image scans have one
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits
 - `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `malware` (boolean): Filter by whether the vulnerable package is malware. Needs advanced search and GitLab 19.0, and cannot be combined with tracked_refs_scope ALL_REFS
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `owasp_top_ten_2021` (array of strings): Filter by OWASP Top 10 2021 category. NONE is sent alone. Older records carry the unpadded names (A1_2021). Needs advanced search
+- `owasp_top_ten_2025` (array of strings): Filter by OWASP Top 10 2025 category. NONE is sent alone. Needs advanced search and GitLab 19.0
+- `policy_auto_dismissed` (boolean): Filter by whether a security policy dismissed it. Needs advanced search and a project in a group
+- `policy_violations` (array of strings): Filter by security policy violation: DISMISSED_IN_MR, a violation bypassed in its merge request. Needs advanced search
 - `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
+- `reachability` (string): Filter dependency vulnerabilities by whether the code uses the component. Needs advanced search
 - `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
 - `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `security_boundary` (array of strings): Filter by who can reach the vulnerable component. Needs advanced search, GitLab 19.6 and its vulnerability_report_security_context_filters feature flag, and cannot be combined with tracked_refs_scope ALL_REFS
+- `sensitive_data` (array of strings): Filter by whether the component handles sensitive data. Same needs and limits as security_boundary
 - `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
 - `sort` (string): Sort order: severity_desc, severity_asc, detected_desc, detected_asc
 - `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+- `tracked_ref_ids` (array of values): Filter by the tracked branches or tags they were found on: numeric IDs or global IDs (gid://gitlab/Security::ProjectTrackedContext/5). Needs advanced search, GitLab 18.11 and its vulnerabilities_across_contexts feature flag
+- `tracked_refs_scope` (string): DEFAULT_BRANCHES, or ALL_REFS for every tracked branch and tag. Same needs as tracked_ref_ids
+- `validity_check` (array of strings): Filter leaked secrets by whether the token still works. Needs advanced search
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -12447,8 +12523,11 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `created_before` (string): Match work items created before this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
 - `crm_contact_id` (string): Filter by CRM contact numeric ID as a string, e.g. 1. Not a global ID
 - `crm_organization_id` (string): Filter by CRM organization numeric ID as a string, e.g. 1. Not a global ID
+- `custom_field` (array of objects): Filter by the options selected in custom fields of the select type
 - `due_after` (string): Match work items due after this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
 - `due_before` (string): Match work items due before this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
+- `exclude_group_work_items` (boolean): Leave out the items that belong to groups, such as epics, and keep the ones that belong to projects. Read for a group full_path only. Needs GitLab 18.4 or later
+- `exclude_projects` (boolean): Leave out the items that belong to projects and keep the ones that belong to groups. Read for a group full_path only
 - `first` (integer): Number of items to return (default 20, max 100)
 - `full_path` (string) (required): Full path of the project or group
 - `health_status_filter` (string): Filter by health status: onTrack, needsAttention, atRisk, ANY or NONE. Case sensitive
@@ -12456,6 +12535,8 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `iids` (array of strings): Filter by work item internal IDs (IIDs) as strings, e.g. 12
 - `in` (array of strings): Fields the search term is matched against: TITLE or DESCRIPTION. Only meaningful together with search
 - `include_ancestors` (boolean): Include ancestor work items
+- `include_archived` (boolean): Include the items of archived projects. Read for a group full_path only: GitLab ignores it for a project. Needs GitLab 18.5 or later
+- `include_descendant_work_items` (boolean): With parent_ids, match the items at every level below each parent instead of its direct children only. Needs GitLab 18.3 or later
 - `include_descendants` (boolean): Include descendant work items
 - `iteration_cadence_id` (array of strings): Filter by iteration cadence global IDs, each the full gid://gitlab/Iterations::Cadence/<id> form
 - `iteration_id` (array of strings): Filter by iteration global IDs, each the full gid://gitlab/Iteration/<id> form. Unlike the iteration_id create and update take, this one is a list of global IDs rather than a single numeric ID
@@ -12465,19 +12546,46 @@ List work items in a project or group namespace with filtering and cursor pagina
 - `milestone_title` (array of strings): Filter by milestone titles. Titles, not the milestone_id that create and update take
 - `milestone_wildcard_id` (string): Milestone wildcard filter: ANY, NONE, STARTED or UPCOMING
 - `my_reaction_emoji` (string): Filter by the emoji the authenticated user reacted with
+- `not_assignee_usernames` (array of strings): Exclude items assigned to any of these usernames
+- `not_author_username` (array of strings): Exclude items created by any of these usernames
+- `not_custom_field` (array of objects): Exclude items by the options selected in a custom field. When one of the selected_option_values is not an option of the field, GitLab drops the whole exclusion and returns the list unfiltered by it, with no error. Needs GitLab 18.4 or later, and 18.9 in group.epic_list
+- `not_health_status_filter` (array of strings): Exclude items with any of these health statuses: onTrack, needsAttention or atRisk. An item with no health status is kept
+- `not_iteration_id` (array of strings): Exclude items in any of these iterations, each the full gid://gitlab/Iteration/<id> form
+- `not_iteration_wildcard_id` (string): CURRENT excludes the items of the current iteration. To leave out the items with no iteration send iteration_wildcard_id ANY instead, and NONE there to leave out the ones that have one. Refused beside not_iteration_id. Needs GitLab 18.3 or later
+- `not_label_name` (array of strings): Exclude items that have any of these labels
+- `not_milestone_title` (array of strings): Exclude items in a milestone with any of these titles
+- `not_milestone_wildcard_id` (string): Exclude items by the state of their milestone: STARTED or UPCOMING. Only items in an open milestone with a start date come back: one after today for STARTED, today or earlier for UPCOMING. Refused beside not_milestone_title
+- `not_my_reaction_emoji` (string): Exclude items the authenticated user reacted to with this emoji, e.g. thumbsup
+- `not_parent_ids` (array of strings): Exclude items whose parent is one of these global IDs, each the full gid://gitlab/WorkItem/<id> form. Needs GitLab 18.3 or later
+- `not_release_tag` (array of strings): Only items whose milestone belongs to a release other than the ones with these tags. An item with no milestone, or whose milestone belongs to no release, is left out too. For a project full_path: with a group it does not exclude the tags
+- `not_types` (array of strings): Exclude items of these types, IssueType enum values such as ISSUE or TASK
+- `not_weight` (string): Exclude items with this weight, quoted as a string, e.g. 3
+- `not_work_item_type_ids` (array of strings): Exclude items of the types with these global IDs, as issue.work_item_type_list returns them. Refused beside not_types. Needs GitLab 18.10 or later
+- `or_assignee_usernames` (array of strings): Items assigned to at least one of these usernames, where assignee_usernames asks for all of them
+- `or_author_usernames` (array of strings): Items created by any of these usernames
+- `or_custom_field` (array of objects): Items with at least one of the options named in a custom field, where custom_field asks for all of them. Needs GitLab 18.4 or later, and 18.9 in group.epic_list
+- `or_label_names` (array of strings): Items with at least one of these labels, where label_name asks for all of them
 - `parent_ids` (array of strings): Filter by parent work item global IDs, each the full gid://gitlab/WorkItem/<id> form. Pairs with include_descendants
+- `parent_wildcard_id` (string): Filter by whether an item has a parent: ANY or NONE. Refused beside parent_ids. Needs GitLab 18.5 or later
+- `progress` (object): Filter objectives and key results by a range of progress, with at least one bound. Needs GitLab 19.7 or later
+- `relative_date_filters` (object): Date filters relative to today, resolved by GitLab in the instance's time zone. Each is refused beside the absolute filter of the same name. Needs GitLab 19.6 or later
 - `release_tag` (array of strings): Filter by release tags
 - `release_tag_wildcard_id` (string): Release tag wildcard filter: ANY or NONE
-- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets
+- `returned_fields` (array of strings): Fields of each work item the query asks for. Selects what comes back, not which work items match: an unselected field is absent from every item, except id, iid, type, state and title, which every item carries and which read 0 or an empty string when unselected. Omit for the default set, which is every Community Edition field plus the five Enterprise ones on a Premium or Ultimate instance. Naming color, healthStatus, iteration, status or weight against a Community Edition instance fails the whole query, since its schema does not define those widgets. A GitLab older than 18.9 refuses the default set and any list that names assignees, hierarchy, labels, linkedItems, milestone, startAndDueDate or one of those five, so name the others alone there
 - `search` (string): Search in title and description
 - `sort` (string): Sort order, a WorkItemSort enum value such as CREATED_DESC or TITLE_ASC
 - `state` (string): Filter by state (opened/closed/all)
+- `status` (string): Filter by one of the five default statuses: TODO, IN_PROGRESS, DONE, WONT_DO or DUPLICATE. For a status the namespace defines, send status_name
+- `status_name` (string): Filter by a status by the name it has in the namespace, a custom one included. Refused beside status
 - `subscribed` (string): Filter by the authenticated user's subscription: EXPLICITLY_SUBSCRIBED or EXPLICITLY_UNSUBSCRIBED
+- `timeframe` (object): Items whose start and due dates overlap this period, of three and a half years at most. Read for a group full_path only: GitLab ignores it for a project
 - `types` (array of strings): Filter by work item types, IssueType enum values such as ISSUE or TASK
 - `updated_after` (string): Match work items updated after this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
 - `updated_before` (string): Match work items updated before this timestamp. ISO 8601 date-time such as 2025-01-01T00:00:00Z. A bare date is read as midnight UTC
+- `verification_status` (string): Filter requirements by their verification status: PASSED, FAILED or MISSING. Only requirements come back
 - `weight` (string): Filter by weight. GitLab types this filter as a string, so send 3 quoted rather than as a number
 - `weight_wildcard_id` (string): Weight wildcard filter: ANY or NONE
+- `work_item_type_ids` (array of strings): Filter by the global IDs of work item types, as issue.work_item_type_list returns them, a type the namespace defines included. Refused beside types. Needs GitLab 18.10 or later
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -20992,25 +21100,40 @@ Update an existing work item by namespace path and IID. Returns: the updated wor
 **Parameters:**
 
 - `add_label_ids` (array of integers): Global IDs of labels to add
+- `agent_plan` (object): Plan an agent wrote for an issue or a task, and how ready it is to be carried out. Ignored without an error when the token's user may not edit it. Needs GitLab 19.0 or later
 - `assignee_ids` (array of integers): Global IDs of assignees. Replaces the current assignees. Pass an empty array [] to remove every assignee. An ID of 0 or below is refused. Omit the field to leave assignees untouched
+- `award_emoji` (object): Adds, removes or toggles an emoji reaction of the token's user. Ignored without an error when the user may not react
 - `clear_health_status` (boolean): Set true to remove the health status. Refused beside health_status
 - `color` (string): Color hex code (e.g. #fefefe)
+- `confidential` (boolean): Whether the work item is confidential. Ignored without an error when the token's user may not edit the item's metadata
 - `confirm` (boolean): Confirms removing existing assignees or CRM contacts when assignee_ids or crm_contact_ids is an empty array, required only when entries would actually be deleted, and taking the work item out of its parent when parent_id is 0. Also confirms running the quick actions the description carries, required when a line of it begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the text. Pass true only after the user approves
 - `crm_contact_ids` (array of integers): CRM contact IDs. Replaces the current contacts. Pass an empty array [] to remove every contact. An ID of 0 or below is refused. Omit the field to leave contacts untouched
+- `crm_contacts_operation_mode` (string): What crm_contact_ids does to the current contacts: REPLACE (the default), APPEND to add the ones named or REMOVE to take them away. Refused without crm_contact_ids
+- `current_user_todos` (object): Adds a to-do on the item for the token's user, or marks the user's to-dos on it as done
+- `custom_fields` (array of objects): Values to set in custom fields, one entry per field. A field not listed keeps its value. Send the value under the key of the field's own type: GitLab reads no other and empties the field instead. Ignored without an error when the token's user may not edit the item's metadata
+- `dates_fixed` (boolean): true keeps the start and due dates as they are set. false has GitLab derive both from the child items and the milestone, and is refused beside start_date or due_date. Sending a date fixes it already. Ignored without an error when the token's user may not edit the item's metadata
 - `description` (string): New description. Pass an empty string to remove the description. Omit the field to leave it untouched
+- `discussion_locked` (boolean): true limits comments to project or group members, false opens them again. Ignored without an error when the token's user may not edit the item's metadata
 - `due_date` (string): Due date (YYYY-MM-DD). Pass an empty string to remove the due date. Omit the field to leave it untouched
+- `escalation_status` (string): Escalation status of an incident: TRIGGERED, ACKNOWLEDGED, RESOLVED or IGNORED. Ignored without an error when the token's user may not change it. Needs GitLab 19.7 or later
 - `full_path` (string) (required): Full path of the project or group (e.g. my-group/my-project)
 - `health_status` (string): Health status: onTrack, needsAttention or atRisk. Omit the field to leave it untouched, and send clear_health_status true to remove it
 - `iteration_id` (integer): Global ID of the iteration. Pass 0 to remove the work item from its iteration. Omit the field to leave it untouched
 - `lock_version` (integer): The lock_version issue.work_item_get returned, 0 included. A change of the title or description is refused when either changed after that read. Omit the field to skip the check. Needs GitLab 19.7 or later, and an older instance refuses the update that carries it
 - `milestone_id` (integer): Global ID of the milestone. Pass 0 to remove the work item from its milestone. Omit the field to leave it untouched
 - `parent_id` (integer): Global ID of the parent work item. Pass 0 to remove the parent. Omit the field to leave it untouched
+- `progress` (object): Progress of an objective or a key result. Ignored without an error when the token's user may not edit the item's metadata
 - `remove_label_ids` (array of integers): Global IDs of labels to remove
+- `severity` (string): Severity of an incident: CRITICAL, HIGH, MEDIUM, LOW or UNKNOWN. Ignored without an error when the token's user may not edit the item's metadata. Needs GitLab 19.6 or later
 - `start_date` (string): Start date (YYYY-MM-DD). Pass an empty string to remove the start date. Omit the field to leave it untouched
 - `state_event` (string): State event: CLOSE or REOPEN
 - `status` (string): Work item status: TODO, IN_PROGRESS, DONE, WONT_DO, or DUPLICATE. Not available in a personal namespace
 - `status_name` (string): Status by the name it has in the namespace, a custom one included, e.g. In progress. Matched whatever its case. Refused beside status. Not available in a personal namespace. Needs GitLab 19.1 or later
+- `subscribed` (boolean): Whether the token's user gets notifications of the item. Ignored without an error when the user may not subscribe
+- `time_estimate` (string): Estimate in GitLab's human format, e.g. 1h 30m. Replaces the current one, and an empty string removes it. A plain number is read as seconds. Ignored without an error when the token's user may not edit the item's metadata
+- `timelog` (object): Time spent to add to what is already logged. Ignored without an error when the token's user may not edit the item's metadata
 - `title` (string): New title
+- `verification_status` (string): Verification status of a requirement: PASSED or FAILED. Ignored without an error when the token's user may not record a test report
 - `weight` (integer): Weight of the work item, 0 or higher. 0 is a weight of its own. Pass null to remove the weight. Omit the field to leave it untouched
 - `work_item_iid` (integer) (required): Work item IID
 
@@ -22094,7 +22217,7 @@ Remove an npm upstream from a registry, keeping the upstream. Requires confirmat
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
-### vulnerability (21 tools)
+### vulnerability (25 tools)
 
 #### gitlab_vulnerability_ai_detection_update
 
@@ -22210,6 +22333,154 @@ Create an export of a project's vulnerabilities. Returns: the export with ID, fo
 - `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: true for pdf, false for csv)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
+
+#### gitlab_vulnerability_group_list
+
+List the vulnerabilities of every project below a group, with the filters of a project's list plus projects and security attributes, and keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_group_severity_count, gitlab_list_vulnerabilities, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `authentication` (array of strings): Filter by whether the component requires authentication. Same needs and limits as security_boundary
+- `authorization` (array of strings): Filter by whether the component requires elevated privileges. Same needs and limits as security_boundary
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `due_date_after` (string): Only vulnerabilities due on or after this date, YYYY-MM-DD. Needs advanced search, GitLab 19.6 and its vulnerability_due_date_filter feature flag
+- `due_date_before` (string): Only vulnerabilities due on or before this date, YYYY-MM-DD. Same needs as due_date_after
+- `due_date_wildcard` (string): ANY for vulnerabilities with a due date, NONE for those without. Cannot be combined with due_date_after or due_date_before. Same needs as due_date_after
+- `false_positive` (boolean): Filter by whether it is flagged as a likely false positive. Needs advanced search and a project in a group
+- `first` (integer): Number of items to return (default 20, max 100)
+- `group_path` (string) (required): Full path of the group (e.g. my-group/my-subgroup). Every project below it is covered
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
+- `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
+- `has_resolution` (boolean): Filter by whether a resolution exists
+- `identifier_name` (string): Filter by an identifier's exact name, such as CVE-2026-1234 or CWE-89. A group with more than 20,000 vulnerabilities needs advanced search
+- `image` (array of strings): Filter by container image, as location.file names it. Only container and cluster image scans have one
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `malware` (boolean): Filter by whether the vulnerable package is malware. Needs advanced search and GitLab 19.0, and cannot be combined with tracked_refs_scope ALL_REFS
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `owasp_top_ten_2021` (array of strings): Filter by OWASP Top 10 2021 category. NONE is sent alone. Older records carry the unpadded names (A1_2021). Needs advanced search
+- `owasp_top_ten_2025` (array of strings): Filter by OWASP Top 10 2025 category. NONE is sent alone. Needs advanced search and GitLab 19.0
+- `policy_auto_dismissed` (boolean): Filter by whether a security policy dismissed it. Needs advanced search and a project in a group
+- `policy_violations` (array of strings): Filter by security policy violation: DISMISSED_IN_MR, a violation bypassed in its merge request. Needs advanced search
+- `project_id` (array of values): Only the vulnerabilities of these projects: numeric IDs or global IDs (gid://gitlab/Project/42), not paths
+- `reachability` (string): Filter dependency vulnerabilities by whether the code uses the component. Needs advanced search
+- `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
+- `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `security_attributes` (array of objects): Only the vulnerabilities of projects whose security attributes match every one of these filters, at most 20. Needs advanced search and GitLab 19.5
+- `security_boundary` (array of strings): Filter by who can reach the vulnerable component. Needs advanced search, GitLab 19.6 and its vulnerability_report_security_context_filters feature flag, and cannot be combined with tracked_refs_scope ALL_REFS
+- `sensitive_data` (array of strings): Filter by whether the component handles sensitive data. Same needs and limits as security_boundary
+- `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `sort` (string): Sort order: severity_desc, severity_asc, detected_desc, detected_asc
+- `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+- `tracked_ref_ids` (array of values): Filter by the tracked branches or tags they were found on: numeric IDs or global IDs (gid://gitlab/Security::ProjectTrackedContext/5). Needs advanced search, GitLab 18.11 and its vulnerabilities_across_contexts feature flag
+- `tracked_refs_scope` (string): DEFAULT_BRANCHES, or ALL_REFS for every tracked branch and tag. Same needs as tracked_ref_ids
+- `validity_check` (array of strings): Filter leaked secrets by whether the token still works. Needs advanced search
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_group_severity_count
+
+Count the vulnerabilities of every project below a group by severity. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_vulnerability_group_list, gitlab_vulnerability_severity_count.
+
+**Parameters:**
+
+- `authentication` (array of strings): Filter by whether the component requires authentication. Same needs and limits as security_boundary
+- `authorization` (array of strings): Filter by whether the component requires elevated privileges. Same needs and limits as security_boundary
+- `capped` (boolean): Stop counting each severity at 1001, which answers a large project or group faster: 1001 then means more than 1000. GitLab ignores it beside a filter that needs advanced search
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `due_date_after` (string): Only vulnerabilities due on or after this date, YYYY-MM-DD. Needs advanced search, GitLab 19.6 and its vulnerability_due_date_filter feature flag
+- `due_date_before` (string): Only vulnerabilities due on or before this date, YYYY-MM-DD. Same needs as due_date_after
+- `due_date_wildcard` (string): ANY for vulnerabilities with a due date, NONE for those without. Cannot be combined with due_date_after or due_date_before. Same needs as due_date_after
+- `false_positive` (boolean): Filter by whether it is flagged as a likely false positive. Needs advanced search and a project in a group
+- `group_path` (string) (required): Full path of the group (e.g. my-group/my-subgroup). Every project below it is counted
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
+- `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
+- `has_resolution` (boolean): Filter by whether a resolution exists
+- `identifier_name` (string): Filter by an identifier's exact name, such as CVE-2026-1234 or CWE-89. A group with more than 20,000 vulnerabilities needs advanced search
+- `image` (array of strings): Filter by container image, as location.file names it. Only container and cluster image scans have one
+- `malware` (boolean): Filter by whether the vulnerable package is malware. Needs advanced search and GitLab 19.0, and cannot be combined with tracked_refs_scope ALL_REFS
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `owasp_top_ten_2021` (array of strings): Filter by OWASP Top 10 2021 category. NONE is sent alone. Older records carry the unpadded names (A1_2021). Needs advanced search
+- `owasp_top_ten_2025` (array of strings): Filter by OWASP Top 10 2025 category. NONE is sent alone. Needs advanced search and GitLab 19.0
+- `policy_auto_dismissed` (boolean): Filter by whether a security policy dismissed it. Needs advanced search and a project in a group
+- `policy_violations` (array of strings): Filter by security policy violation: DISMISSED_IN_MR, a violation bypassed in its merge request. Needs advanced search
+- `project_id` (array of values): Only the vulnerabilities of these projects: numeric IDs or global IDs (gid://gitlab/Project/42), not paths
+- `reachability` (string): Filter dependency vulnerabilities by whether the code uses the component. Needs advanced search
+- `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
+- `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `security_attributes` (array of objects): Only the vulnerabilities of projects whose security attributes match every one of these filters, at most 20. Needs advanced search and GitLab 19.5
+- `security_boundary` (array of strings): Filter by who can reach the vulnerable component. Needs advanced search, GitLab 19.6 and its vulnerability_report_security_context_filters feature flag, and cannot be combined with tracked_refs_scope ALL_REFS
+- `sensitive_data` (array of strings): Filter by whether the component handles sensitive data. Same needs and limits as security_boundary
+- `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+- `tracked_ref_ids` (array of values): Filter by the tracked branches or tags they were found on: numeric IDs or global IDs (gid://gitlab/Security::ProjectTrackedContext/5). Needs advanced search, GitLab 18.11 and its vulnerabilities_across_contexts feature flag
+- `tracked_refs_scope` (string): DEFAULT_BRANCHES, or ALL_REFS for every tracked branch and tag. Same needs as tracked_ref_ids
+- `validity_check` (array of strings): Filter leaked secrets by whether the token still works. Needs advanced search
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_instance_list
+
+List the vulnerabilities of the projects on the caller's instance Security Dashboard, with keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_instance_severity_count, gitlab_vulnerability_group_list, gitlab_get_vulnerability.
+
+**Parameters:**
+
+- `after` (string): Cursor for forward pagination (from previous response end_cursor)
+- `before` (string): Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `first` (integer): Number of items to return (default 20, max 100)
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
+- `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
+- `has_resolution` (boolean): Filter by whether a resolution exists
+- `include` (array of strings): Fields to answer besides the usual ones, each under the name given here. A field GitLab does not have yet fails the whole call: due_date and unverified need GitLab 18.11, malware and ai_workflows 19.0, ascp_component 19.4, validity_display_state 19.5, ai_explanation_available 19.6 and custom_risk_score 19.7. The collections (state_transitions, severity_overrides, merge_requests, flags, ai_workflows) hold the first 100 and make a large page more than GitLab answers, which is refused naming the page size that fits
+- `last` (integer): Number of items to return from the end of the range (backward pagination). Cannot be combined with first
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `project_id` (array of values): Only the vulnerabilities of these projects: numeric IDs or global IDs (gid://gitlab/Project/42), not paths
+- `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
+- `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `sort` (string): Sort order: severity_desc, severity_asc, detected_desc, detected_asc
+- `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+
+#### gitlab_vulnerability_instance_severity_count
+
+Count the vulnerabilities of the caller's instance Security Dashboard projects by severity. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_vulnerability_instance_list, gitlab_vulnerability_group_severity_count.
+
+**Parameters:**
+
+- `capped` (boolean): Stop counting each severity at 1001, which answers a large project or group faster: 1001 then means more than 1000. GitLab ignores it beside a filter that needs advanced search
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
+- `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
+- `has_resolution` (boolean): Filter by whether a resolution exists
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `project_id` (array of values): Only the vulnerabilities of these projects: numeric IDs or global IDs (gid://gitlab/Project/42), not paths
+- `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
+- `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+
+Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_vulnerability_issue_link_create
 
@@ -22340,11 +22611,44 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_vulnerability_severity_count
 
-Count a project's vulnerabilities grouped by severity. Returns: critical, high, medium, low, info, and unknown counts. See also: gitlab_list_vulnerabilities, gitlab_pipeline_security_summary.
+Count a project's vulnerabilities grouped by severity, with the filters of a vulnerability list. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_list_vulnerabilities, gitlab_vulnerability_group_severity_count, gitlab_pipeline_security_summary.
 
 **Parameters:**
 
+- `authentication` (array of strings): Filter by whether the component requires authentication. Same needs and limits as security_boundary
+- `authorization` (array of strings): Filter by whether the component requires elevated privileges. Same needs and limits as security_boundary
+- `capped` (boolean): Stop counting each severity at 1001, which answers a large project or group faster: 1001 then means more than 1000. GitLab ignores it beside a filter that needs advanced search
+- `cluster_agent_id` (array of values): Filter by the cluster agent that scanned: numeric IDs or global IDs (gid://gitlab/Clusters::Agent/3). Only CLUSTER_IMAGE_SCANNING vulnerabilities have one
+- `dismissal_reason` (array of strings): Filter dismissed vulnerabilities by reason. With state, GitLab answers those in any of the states or dismissed for any of the reasons
+- `due_date_after` (string): Only vulnerabilities due on or after this date, YYYY-MM-DD. Needs advanced search, GitLab 19.6 and its vulnerability_due_date_filter feature flag
+- `due_date_before` (string): Only vulnerabilities due on or before this date, YYYY-MM-DD. Same needs as due_date_after
+- `due_date_wildcard` (string): ANY for vulnerabilities with a due date, NONE for those without. Cannot be combined with due_date_after or due_date_before. Same needs as due_date_after
+- `false_positive` (boolean): Filter by whether it is flagged as a likely false positive. Needs advanced search and a project in a group
+- `has_ai_resolution` (boolean): Filter by whether GitLab Duo can propose a resolution
+- `has_issues` (boolean): Filter by whether a linked issue exists
+- `has_merge_request` (boolean): Filter by whether a linked merge request exists
+- `has_remediations` (boolean): Filter by whether the scanner proposed a fix
+- `has_resolution` (boolean): Filter by whether a resolution exists
+- `identifier_name` (string): Filter by an identifier's exact name, such as CVE-2026-1234 or CWE-89. A group with more than 20,000 vulnerabilities needs advanced search
+- `image` (array of strings): Filter by container image, as location.file names it. Only container and cluster image scans have one
+- `malware` (boolean): Filter by whether the vulnerable package is malware. Needs advanced search and GitLab 19.0, and cannot be combined with tracked_refs_scope ALL_REFS
+- `owasp_top_ten` (array of strings): Filter by OWASP Top 10 2017 category. NONE, sent alone, matches vulnerabilities in no category
+- `owasp_top_ten_2021` (array of strings): Filter by OWASP Top 10 2021 category. NONE is sent alone. Older records carry the unpadded names (A1_2021). Needs advanced search
+- `owasp_top_ten_2025` (array of strings): Filter by OWASP Top 10 2025 category. NONE is sent alone. Needs advanced search and GitLab 19.0
+- `policy_auto_dismissed` (boolean): Filter by whether a security policy dismissed it. Needs advanced search and a project in a group
+- `policy_violations` (array of strings): Filter by security policy violation: DISMISSED_IN_MR, a violation bypassed in its merge request. Needs advanced search
 - `project_path` (string) (required): Full path of the project (e.g. my-group/my-project)
+- `reachability` (string): Filter dependency vulnerabilities by whether the code uses the component. Needs advanced search
+- `report_type` (array of strings): Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC
+- `scanner` (array of strings): Filter by scanner external IDs
+- `scanner_gid` (array of values): Filter by scanner record: numeric IDs or global IDs (gid://gitlab/Vulnerabilities::Scanner/7), the scanner.id of a vulnerability. scanner takes the external ID instead
+- `security_boundary` (array of strings): Filter by who can reach the vulnerable component. Needs advanced search, GitLab 19.6 and its vulnerability_report_security_context_filters feature flag, and cannot be combined with tracked_refs_scope ALL_REFS
+- `sensitive_data` (array of strings): Filter by whether the component handles sensitive data. Same needs and limits as security_boundary
+- `severity` (array of strings): Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN
+- `state` (array of strings): Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED
+- `tracked_ref_ids` (array of values): Filter by the tracked branches or tags they were found on: numeric IDs or global IDs (gid://gitlab/Security::ProjectTrackedContext/5). Needs advanced search, GitLab 18.11 and its vulnerabilities_across_contexts feature flag
+- `tracked_refs_scope` (string): DEFAULT_BRANCHES, or ALL_REFS for every tracked branch and tag. Same needs as tracked_ref_ids
+- `validity_check` (array of strings): Filter leaked secrets by whether the token still works. Needs advanced search
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
