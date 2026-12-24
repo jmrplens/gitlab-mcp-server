@@ -11,7 +11,8 @@ import (
 
 // enumSchemas is one action with a string, a list, a nested object, a list of
 // objects, a free string, a list whose enum sits where no array satisfies it,
-// a string and a list whose enum is a []string, and an enum that is no list.
+// a string and a list whose enum is a []string, an enum that is no list, and
+// a list of objects with an enum on the list as well as on a field.
 func enumSchemas() map[string]map[string]any {
 	enum := func(values ...any) map[string]any { return map[string]any{"type": "string", "enum": values} }
 	return map[string]map[string]any{"create": {"properties": map[string]any{
@@ -24,6 +25,9 @@ func enumSchemas() map[string]map[string]any {
 		"kind":   map[string]any{"type": "string", "enum": []string{"alpha", "beta"}},
 		"kinds":  map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"alpha"}}},
 		"broken": map[string]any{"type": "string", "enum": "alpha"},
+		"rules": map[string]any{"type": "array", "enum": []any{"custom"}, "items": map[string]any{
+			"type": "object", "properties": map[string]any{"type": enum("custom")},
+		}},
 	}}}
 }
 
@@ -62,7 +66,8 @@ func TestAssertInputEnums_ReportsWhatDiffers(t *testing.T) {
 		"unknown action":        {key: "update.status", want: "no action is named update"},
 		"unknown parameter":     {key: "create.state", want: "no parameter at create.state"},
 		"other values":          {key: "create.status", values: []string{"open"}, want: `publishes ["open" "closed"], want ["open"]`},
-		"enum on the list":      {key: "create.wrong", want: "publishes its enum on the list"},
+		"enum on the list":      {key: "create.wrong", want: "create.wrong publishes its enum on the list"},
+		"enum on a list above":  {key: "create.rules.type", values: []string{"custom"}, want: "create.rules publishes its enum on the list"},
 		"a []string wanted nil": {key: "create.kind", want: `publishes ["alpha" "beta"], want []`},
 		"an enum that is none":  {key: "create.broken", want: "publishes an enum of type string, which is no list"},
 	}

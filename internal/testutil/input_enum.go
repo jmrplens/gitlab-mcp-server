@@ -17,8 +17,9 @@ import (
 // "action.object.field", to its values in the order the schema lists them,
 // where object may be a list of objects. A list parameter is read through its
 // items, which is where a client validates each element, and one whose enum
-// sits on the list itself fails, since no array satisfies it. nil means the
-// parameter is there and publishes none.
+// sits on the list itself fails, since no array satisfies it, whether the list
+// is the parameter or an object list on the way to it. nil means the parameter
+// is there and publishes none.
 //
 // It takes schemas rather than specs because toolutil's own tests import this
 // package.
@@ -39,7 +40,8 @@ type inputEnumReporter interface {
 }
 
 // reportInputEnum fails when the parameter key names is missing or publishes
-// other values than want.
+// other values than want, and when a list key passes through publishes an enum
+// of its own.
 func reportInputEnum(t inputEnumReporter, schemas map[string]map[string]any, key string, want []string) {
 	t.Helper()
 	path := strings.Split(key, ".")
@@ -48,21 +50,18 @@ func reportInputEnum(t inputEnumReporter, schemas map[string]map[string]any, key
 		t.Error("no action is named " + path[0])
 		return
 	}
-	for _, name := range path[1:] {
-		if items, isList := node["items"].(map[string]any); isList {
-			node = items
-		}
+	for depth, name := range path[1:] {
 		props, _ := node["properties"].(map[string]any)
 		if node, ok = props[name].(map[string]any); !ok {
 			t.Error("the input schema has no parameter at " + key)
 			return
 		}
-	}
-	if items, isList := node["items"].(map[string]any); isList {
-		if _, onList := node["enum"]; onList {
-			t.Error(key + " publishes its enum on the list, which no array satisfies, instead of on its items")
+		if items, isList := node["items"].(map[string]any); isList {
+			if _, onList := node["enum"]; onList {
+				t.Error(strings.Join(path[:depth+2], ".") + " publishes its enum on the list, which no array satisfies, instead of on its items")
+			}
+			node = items
 		}
-		node = items
 	}
 	var got []string
 	if enum, published := node["enum"]; published {

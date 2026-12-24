@@ -114,9 +114,7 @@ const (
 	// reasonEmptyPackageLevel: the route documents null, which Grape lets
 	// past the values it declares, as what removes a rule's minimum.
 	reasonEmptyPackageLevel = "the handler sends an empty level as null, which the route takes to remove the rule's minimum (lib/api/project_packages_protection_rules.rb at v19.7.0-ee)"
-	// reasonGroupTrigger: the policy repository refuses a group's policy on a
-	// trigger that carries no group hierarchy.
-	reasonGroupTrigger = "GitLab refuses a group policy on a deployment or an environment trigger, which carries no group (Triggers::NAMESPACE_SCOPED_TYPES in gems/gitlab-policy-store at v19.7.0-ee, enforced by its PolicyRepository), though the route declares every trigger"
+	reasonOlderRuleKind     = "GitLab dropped calendar and environment from the rule kinds a policy may be written with in 19.7 (WRITABLE_RULE_TYPES in ee/lib/api/govern/policies.rb at v19.7.0-ee, where v19.6.0-ee declares Rules::ALL), and an instance before that still takes them"
 	// reasonContributedSimilarity: see projectContributedOrderByOverride in
 	// internal/tools/projects (issue 1838).
 	reasonContributedSimilarity = "the route orders by similarity only beside a search, which it never filters by; GitLab.com answered order_by=similarity alone with a 500 and beside a search left the list unordered (issue 1838)"
@@ -172,9 +170,6 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonZentao, "slug", []string{"zentao"}, projectIntegrations...)
 	deliberate(reasonJiraCloudApp, "slug", []string{"jira-cloud-app"}, "project.integration_delete", "project.integration_delete_group")
 	deliberate(reasonProjectMinimalAccess, "access_level", []string{"5"}, "access.invite_project")
-	deliberate(reasonGroupTrigger, "trigger_type",
-		[]string{"deployment_requested", "environment_advanced", "deployment_promoted"},
-		"compliance_policy.store_group_create", "compliance_policy.store_group_update")
 
 	// What the inputs offer that the recorded routes do not list.
 	offered(reasonRegistryScopes, "scopes", []string{"read_registry", "write_registry"},
@@ -187,6 +182,9 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	offered(reasonOffsetPagination, "pagination", []string{"offset"}, "repository.commit_list", "repository.file_history", "repository.tree")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_delete", []string{""}, "package.protection_rule_update")
+	offered(reasonOlderRuleKind, "rules[type]", []string{"calendar", "environment"},
+		"compliance_policy.store_group_create", "compliance_policy.store_group_update",
+		"compliance_policy.store_organization_create", "compliance_policy.store_organization_update")
 	return table
 }
 

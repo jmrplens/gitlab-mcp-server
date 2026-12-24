@@ -5,7 +5,6 @@ package compliancepolicy
 
 import (
 	"maps"
-	"slices"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -121,44 +120,33 @@ var (
 )
 
 // The kinds a rule and an action of a policy may be, which the four writes
-// declare at GitLab 19.7.0-ee. The rule catalog still lists calendar and
-// environment, and GitLab refuses a policy written with either.
+// declare at GitLab 19.7.0-ee, with calendar and environment for an older
+// instance: the writes of 19.3 to 19.6 take both, and those of 19.7 refuse
+// them although the rule catalog still lists them (UNEVALUATED_RULE_TYPES in
+// the policy store's base_service.rb).
 var (
-	policyRuleKinds   = []string{"custom", "setting_validation", "ai_tool_call_control"}
+	policyRuleKinds   = []string{"custom", "setting_validation", "ai_tool_call_control", "calendar", "environment"}
 	policyActionKinds = []string{"block", "require_approval", "set_setting", "log_audit_trail", "ask_user"}
 )
 
-// The triggers a policy responds to, Triggers::ALL of the
-// gitlab-policy-store gem at GitLab 19.7.0-ee. A group policy takes the first
-// list alone (its NAMESPACE_SCOPED_TYPES): the three deployment and
-// environment triggers carry no group, and GitLab refuses a group policy
-// written with one.
-var (
-	policyGroupTriggers = []string{
-		"project.before_settings_update", "project.after_create", "project.after_transfer", "ai_agent.before_tool_call",
-	}
-	policyTriggers = slices.Concat(policyGroupTriggers, []string{
-		"deployment_requested", "environment_advanced", "deployment_promoted",
-	})
-)
-
-// policyWriteTriggers returns the triggers a create or an update takes.
-func policyWriteTriggers(individualTool string) []string {
-	switch individualTool {
-	case toolStoreGroupCreate, toolStoreGroupUpdate:
-		return policyGroupTriggers
-	default:
-		return policyTriggers
-	}
+// policyTriggers are the triggers a policy responds to, Triggers::ALL of the
+// gitlab-policy-store gem at GitLab 19.7.0-ee. The last three carry no group,
+// and GitLab refuses a group policy written with one from 19.6 on
+// (NAMESPACE_SCOPED_TYPES in the gem). The group writes publish them all the
+// same, because 19.5, the first release with those routes, has no other
+// trigger.
+var policyTriggers = []string{
+	"project.before_settings_update", "project.after_create", "project.after_transfer", "ai_agent.before_tool_call",
+	"deployment_requested", "environment_advanced", "deployment_promoted",
 }
 
 // policyWriteOverrides returns the closed values a create and an update
 // share.
-func policyWriteOverrides(individualTool string) []toolutil.InputSchemaOverride {
+func policyWriteOverrides() []toolutil.InputSchemaOverride {
 	return []toolutil.InputSchemaOverride{
 		toolutil.SchemaEnumOverride("mode", policyModes...),
 		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
-		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
+		toolutil.SchemaEnumOverride("trigger_type", policyTriggers...),
 		toolutil.SchemaEnumOverride("rules.type", policyRuleKinds...),
 		toolutil.SchemaEnumOverride("actions.type", policyActionKinds...),
 	}
@@ -184,7 +172,7 @@ func policyStoreListSpec(name string, route toolutil.ActionRoute, individualTool
 // policyStoreCreateSpec builds the creation of a policy.
 func policyStoreCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := policyStoreOptions(individualTool)
-	options.InputSchemaOverrides = policyWriteOverrides(individualTool)
+	options.InputSchemaOverrides = policyWriteOverrides()
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
@@ -193,7 +181,7 @@ func policyStoreCreateSpec(name string, route toolutil.ActionRoute, individualTo
 // (at_least_one_of), so the handler refuses it before sending anything.
 func policyStoreUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := policyStoreOptions(individualTool)
-	options.InputSchemaOverrides = append(policyWriteOverrides(individualTool),
+	options.InputSchemaOverrides = append(policyWriteOverrides(),
 		toolutil.SchemaAnyOfRequired("name", "description", "trigger_type", "rules", "actions", "mode", "lifecycle_state", "policy_scope", "scope_rego"))
 	return toolutil.NewUpdateActionSpec(name, route, options)
 }
@@ -284,7 +272,7 @@ var (
 		ValueSource:    "An id compliance_policy.store_trigger_list returns.",
 		ExampleBinding: `params.trigger_type:"project.after_create"`,
 		CommonConfusions: []string{
-			"A group policy takes only the triggers that carry the group hierarchy: the three project ones and, from GitLab 19.7, the AI agent tool call one.",
+			"From GitLab 19.6 a group policy takes only the triggers that carry the group hierarchy: the three project ones and, from 19.7, the AI agent tool call one. GitLab 19.5 has only the deployment and environment triggers, and takes them on a group policy.",
 			"The AI agent tool call trigger is listed only where the ai_agent_tool_call_policies feature flag is on for the whole instance, and its policies take mode enforce alone.",
 		},
 	}
@@ -294,7 +282,7 @@ var (
 		ExampleBinding: `params.rules:[{"type":"custom","value":"package governance"}]`,
 		CommonConfusions: []string{
 			"At most 5 entries of 4096 bytes each. A custom rule whose Rego does not parse is refused with its position.",
-			"GitLab 19.7 still lists the calendar and environment kinds and refuses a policy written with either. An update of a policy that already has one leaves rules out to keep it.",
+			"Releases before GitLab 19.7 take the calendar and environment kinds. GitLab 19.7 still lists both and refuses a policy written with either, so an update there of a policy that already has one leaves rules out to keep it.",
 			"From GitLab 19.7 an update refuses an empty rules list, which 19.6 stored.",
 		},
 	}
@@ -370,7 +358,7 @@ var policyStoreMeta = map[string]policyStoreActionMeta{
 		guidance:    storeGroupPolicyGuidance,
 	},
 	toolStoreGroupCreate: {
-		usage:       "Create a security policy in a group's policy store: a name, a trigger_type that carries the group hierarchy (Project settings change requested, Project created, Project transferred or, from GitLab 19.7, AI agent tool call requested), at least one rule, and optionally actions, mode (warn by default), lifecycle_state and policy_scope or scope_rego. Requires the Owner role or an administrator. Read the catalogs first for the ids." + policyStoreExperiment,
+		usage:       "Create a security policy in a group's policy store: a name, a trigger_type that carries the group hierarchy (Project settings change requested, Project created, Project transferred or, from GitLab 19.7, AI agent tool call requested) or, on GitLab 19.5 alone, a deployment or environment one, at least one rule, and optionally actions, mode (warn by default), lifecycle_state and policy_scope or scope_rego. Requires the Owner role or an administrator. Read the catalogs first for the ids." + policyStoreExperiment,
 		aliases:     []string{"create group security policy", "add policy to group policy store", "new group policy"},
 		related:     []string{actionStoreTriggerList, actionStoreRuleList, actionStoreActionList, actionStoreGroupList, actionStoreGroupUpdate},
 		description: "Create a policy store security policy in a group. Returns: the created policy with its compiled Rego and version 1. See also: gitlab_compliance_policy_store_trigger_list, gitlab_compliance_policy_store_group_list.",
