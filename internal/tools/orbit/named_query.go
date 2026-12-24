@@ -46,7 +46,7 @@ type NamedQueryInput struct {
 	// the description alone. See [namedQueryParameters] for the ids in them.
 	Parameters map[string]any `json:"parameters,omitempty" jsonschema:"The named query's parameters by name, an object. A template takes none (empty or omitted). The others: context_for_issue, context_for_job, context_for_review, expand_merge_request and expand_work_item take node_ids (a list of ids) and limit, both required; expand_neighbors takes entity, node_ids and limit; definition_callees and definition_references take node_id, a string; file_definitions and file_definition_callers take project_id and file_path; list_nodes takes entity; search_nodes takes entity, field and text. Give an id of 2^53 or beyond, such as a definition's or a file's, as a decimal string: as a number it is refused."`
 	// ResponseFormat is raw, llm or gql, as orbit.query takes it.
-	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default), llm (compact text) or gql (a graph pattern table)."`
+	ResponseFormat string `json:"response_format,omitempty" jsonschema:"Response format: raw (structured JSON, the default), llm (compact text) or gql (a graph pattern table). json is read as raw."`
 }
 
 // namedQueryAnswer is the raw answer of a named query, the envelope POST

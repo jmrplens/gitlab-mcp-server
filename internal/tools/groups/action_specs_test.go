@@ -153,10 +153,11 @@ func TestActionSpecs_PrimaryMetadata(t *testing.T) {
 	}
 }
 
-// TestActionSpecs_ClosedInputs_PublishTheirValues holds the two inputs issue
-// 1223's sweep read: an invited group's relation, which GitLab closes to two
-// values, and a hook event's status, which stays open because GitLab reads
-// its codes from the Rack release it runs.
+// TestActionSpecs_ClosedInputs_PublishTheirValues holds the inputs issue
+// 1223's sweep read: an invited group's relation and what a group's defaults
+// and AI settings may be, which GitLab closes, and a hook event's status,
+// which stays open because GitLab reads its codes from the Rack release it
+// runs.
 func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
 	schemas := map[string]map[string]any{}
 	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
@@ -165,6 +166,15 @@ func TestActionSpecs_ClosedInputs_PublishTheirValues(t *testing.T) {
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
 		"invited_groups.relation": {"direct", "inherited"},
 		"hook_event_list.status":  nil,
+
+		"update.default_branch_protection":                                      {"0", "1", "2", "3", "4"},
+		"update.default_branch_protection_defaults.allowed_to_push":             {"0", "30", "40", "60"},
+		"update.default_branch_protection_defaults.allowed_to_merge":            {"0", "30", "40", "60"},
+		"update.ai_settings_attributes.prompt_injection_protection_level":       {"no_checks", "log_only", "interrupt"},
+		"update.ai_settings_attributes.minimum_access_level_enable_on_projects": {"30", "40", "50"},
+		"update.ai_settings_attributes.minimum_access_level_execute":            {"10", "15", "20", "30", "40", "50"},
+		"update.ai_settings_attributes.minimum_access_level_execute_async":      {"30", "40", "50"},
+		"update.ai_settings_attributes.minimum_access_level_manage":             {"30", "40", "50"},
 	})
 }
 

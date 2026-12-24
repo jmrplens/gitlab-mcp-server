@@ -34,27 +34,33 @@ func restRequest(route string, placeholders ...string) actionrequests.RecordRequ
 	return request
 }
 
-// enumField is a published string field offering values, and freeText one
-// offering none.
-func enumField(values ...string) publishedField { return publishedField{enum: values, text: true} }
+// enumField is a published field offering values, and freeText one offering
+// none.
+func enumField(values ...string) publishedField { return publishedField{enum: values, scalar: true} }
 
-var freeText = publishedField{text: true}
+var freeText = publishedField{scalar: true}
 
 // noTables is a run with nothing declared.
 var noTables = routeTables{values: map[valueKey]routeEnumDeclaration{}, notSent: map[routeKey]string{}}
 
-// TestInputFields_ReadsStringEnumsOfPropertiesAndListItems verifies what a
-// schema publishes: a string enum, sorted and without repeats; a list of
-// strings through its items; a nullable string by its first other type; and
-// nothing for an enum holding a value that is not a string.
-func TestInputFields_ReadsStringEnumsOfPropertiesAndListItems(t *testing.T) {
+// TestInputFields_ReadsTheEnumsOfPropertiesAndListItems verifies what a
+// schema publishes: a string enum, sorted and without repeats; an integer
+// one, each member as the record writes it, whatever Go type holds it; a list
+// through its items; a nullable string by its first other type; and nothing
+// for an enum mixing strings and numbers, or holding a null.
+func TestInputFields_ReadsTheEnumsOfPropertiesAndListItems(t *testing.T) {
 	schema := map[string]any{"properties": map[string]any{
 		"sort":     map[string]any{"type": "string", "enum": []any{"desc", "asc", "asc"}},
 		"scopes":   map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"b", "a"}}},
 		"state":    map[string]any{"type": []any{"null", "string"}, "enum": []any{"opened"}},
 		"kind":     map[string]any{"type": []string{"null", "string"}},
-		"level":    map[string]any{"type": "integer", "enum": []any{float64(10), float64(20)}},
+		"level":    map[string]any{"type": "integer", "enum": []any{float64(30), 5}},
+		"typed":    map[string]any{"type": "integer", "enum": []any{int64(1), int64(0)}},
+		"ratio":    map[string]any{"type": "number"},
+		"levels":   map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
+		"flag":     map[string]any{"type": "boolean", "enum": []any{true}},
 		"mixed":    map[string]any{"type": "string", "enum": []any{"a", float64(1)}},
+		"nullable": map[string]any{"type": []any{"null", "integer"}, "enum": []any{1, nil}},
 		"search":   map[string]any{"type": "string"},
 		"empty":    map[string]any{"type": "string", "enum": []any{}},
 		"untyped":  map[string]any{},
@@ -65,14 +71,19 @@ func TestInputFields_ReadsStringEnumsOfPropertiesAndListItems(t *testing.T) {
 	got := inputFields(schema)
 
 	want := map[string]publishedField{
-		"sort":     {enum: []string{"asc", "desc"}, text: true},
-		"scopes":   {enum: []string{"a", "b"}, text: true},
-		"state":    {enum: []string{"opened"}, text: true},
-		"kind":     {text: true},
-		"level":    {},
-		"mixed":    {text: true},
-		"search":   {text: true},
-		"empty":    {text: true},
+		"sort":     {enum: []string{"asc", "desc"}, scalar: true},
+		"scopes":   {enum: []string{"a", "b"}, scalar: true},
+		"state":    {enum: []string{"opened"}, scalar: true},
+		"kind":     {scalar: true},
+		"level":    {enum: []string{"30", "5"}, scalar: true},
+		"typed":    {enum: []string{"0", "1"}, scalar: true},
+		"ratio":    {scalar: true},
+		"levels":   {scalar: true},
+		"flag":     {},
+		"mixed":    {scalar: true},
+		"nullable": {scalar: true},
+		"search":   {scalar: true},
+		"empty":    {scalar: true},
 		"untyped":  {},
 		"onlynull": {},
 	}
@@ -81,6 +92,33 @@ func TestInputFields_ReadsStringEnumsOfPropertiesAndListItems(t *testing.T) {
 	}
 	if fields := inputFields(map[string]any{}); len(fields) != 0 {
 		t.Errorf("inputFields of a schema without properties = %v, want none", fields)
+	}
+}
+
+// TestInputFields_NestedProperties_AreNamedAsTheRecordNamesThem verifies that
+// the properties of an object, of the objects of a list and of an object
+// inside one are each read under the bracketed name Grape declares the param
+// by, which is what joins them to their route's values.
+func TestInputFields_NestedProperties_AreNamedAsTheRecordNamesThem(t *testing.T) {
+	object := func(properties map[string]any) map[string]any {
+		return map[string]any{"type": "object", "properties": properties}
+	}
+	kind := map[string]any{"type": "string", "enum": []any{"image"}}
+	level := map[string]any{"type": "integer"}
+	schema := object(map[string]any{
+		"assets":   object(map[string]any{"links": map[string]any{"type": []any{"null", "array"}, "items": object(map[string]any{"link_type": kind})}}),
+		"defaults": object(map[string]any{"level": level}),
+	})
+
+	want := map[string]publishedField{
+		"assets":                   {},
+		"assets[links]":            {},
+		"assets[links][link_type]": {enum: []string{"image"}, scalar: true},
+		"defaults":                 {},
+		"defaults[level]":          {scalar: true},
+	}
+	if got := inputFields(schema); !reflect.DeepEqual(got, want) {
+		t.Errorf("inputFields =\n %#v\nwant\n %#v", got, want)
 	}
 }
 
@@ -115,11 +153,10 @@ func catalogWith(t *testing.T, actions ...actioncatalog.Action) *actioncatalog.C
 	return catalog
 }
 
-// TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs walks the shapes a
-// published field and its routes can take, one case each, and holds the
-// whole report a case produces.
-func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
-	routes := []apilive.Route{
+// judgedRoutes are the routes the cases of
+// [TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs] send to.
+func judgedRoutes() []apilive.Route {
+	return []apilive.Route{
 		liveRouteOf("GET", "/things", map[string]apilive.Param{
 			"sort":     {Values: []string{"name_asc", "name_desc"}},
 			"state":    {Values: []string{"opened", "closed", "all"}},
@@ -130,7 +167,19 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 		liveRouteOf("GET", "/things/:id", map[string]apilive.Param{"id": {Values: []string{"1", "2"}}}),
 		liveRouteOf("GET", "/lookup", map[string]apilive.Param{"sort": {Values: []string{"id"}}}),
 		liveRouteOf("GET", "/plain", map[string]apilive.Param{"sort": {}}),
+		liveRouteOf("POST", "/things", map[string]apilive.Param{
+			"filter":        {Type: "Hash"},
+			"filter[kind]":  {Values: []string{"b", "a"}},
+			"filter[level]": {Values: []string{"10", "20"}},
+		}),
 	}
+}
+
+// TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs walks the shapes a
+// published field and its routes can take, one case each, and holds the
+// whole report a case produces.
+func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
+	routes := judgedRoutes()
 	list := func(fields map[string]publishedField) map[string]map[string]publishedField {
 		return map[string]map[string]publishedField{"thing.list": fields}
 	}
@@ -221,6 +270,22 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 			},
 		},
 		{
+			name: "a closed field of a nested object, and an integer one, are held like the others",
+			fields: list(map[string]publishedField{
+				"filter": {}, "filter[kind]": freeText, "filter[level]": enumField("10", "30"),
+			}),
+			record: sending(restRequest("POST /things")),
+			tables: noTables,
+			want: RouteReport{
+				Unpublished: []UnpublishedField{{
+					Action: "thing.list", Field: "filter[kind]", Route: "POST /things", RouteValues: []string{"a", "b"},
+				}},
+				Findings: []RouteFinding{finding("filter[level]", "POST /things", []string{"10", "20"},
+					[]string{"10", "30"}, []string{"20"}, []string{"30"})},
+				Summary: RouteSummary{Fields: 1, Compared: 1, Findings: 1, Unpublished: 1},
+			},
+		},
+		{
 			name:   "a declaration keeps such a field open, with its reason",
 			fields: list(map[string]publishedField{"state": freeText}),
 			record: sending(restRequest("GET /things")),
@@ -253,7 +318,7 @@ func TestJudgeRouteEnums_EachShape_IsFiledWhereItBelongs(t *testing.T) {
 			name: "an enum on a rule, on a param without values and on no route is counted apart",
 			fields: list(map[string]publishedField{
 				"per_page": enumField("20"), "search": enumField("x"), "absent": enumField("y"),
-				"level": {enum: []string{"1"}}, "page": freeText,
+				"flag": {enum: []string{"1"}}, "page": freeText,
 			}),
 			record: sending(restRequest("GET /things")),
 			tables: noTables,

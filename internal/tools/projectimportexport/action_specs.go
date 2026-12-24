@@ -115,13 +115,41 @@ const (
 	actionImportFromURL           = projectDomain + nameImportFromURL
 )
 
-// overrideEnums are the closed value sets of the override_params every
-// import that takes them documents (https://docs.gitlab.com/api/projects/#create-a-project).
-func overrideEnums() []toolutil.InputSchemaOverride {
-	return []toolutil.InputSchemaOverride{
-		toolutil.SchemaEnumOverride("override_params.visibility", "private", "internal", "public"),
-		toolutil.SchemaEnumOverride("override_params.merge_method", "merge", "rebase_merge", "ff"),
+// overrideFeatureAccessLevels are the override_params that set who sees one
+// feature of the imported project, and overridePublicAccessLevels the two of
+// them a project can also open to anyone, beyond its own visibility.
+var (
+	overrideFeatureAccessLevels = []string{
+		"analytics", "builds", "container_registry", "environments", "feature_flags", "forking", "infrastructure",
+		"issues", "merge_requests", "model_experiments", "model_registry", "monitor", "releases", "repository",
+		"requirements", "security_and_compliance", "snippets", "wiki",
 	}
+	overridePublicAccessLevels = []string{"package_registry", "pages"}
+)
+
+// overrideEnums are the closed value sets of the override_params the three
+// imports share, which are those of the create-project attributes
+// (lib/api/helpers/projects_helpers.rb at v19.7.0-ee). The central visibility
+// enum applies to top-level fields only, not to the nested one.
+func overrideEnums() []toolutil.InputSchemaOverride {
+	closed := func(name string, values ...string) toolutil.InputSchemaOverride {
+		return toolutil.SchemaEnumOverride("override_params."+name, values...)
+	}
+	overrides := []toolutil.InputSchemaOverride{
+		closed("visibility", "private", "internal", "public"),
+		closed("merge_method", "merge", "rebase_merge", "ff"),
+		closed("squash_option", "never", "always", "default_on", "default_off"),
+		closed("auto_devops_deploy_strategy", "continuous", "manual", "timed_incremental"),
+		closed("auto_cancel_pending_pipelines", "enabled", "disabled"),
+		closed("build_git_strategy", "fetch", "clone"),
+	}
+	for _, feature := range overrideFeatureAccessLevels {
+		overrides = append(overrides, closed(feature+"_access_level", "disabled", "private", "enabled"))
+	}
+	for _, feature := range overridePublicAccessLevels {
+		overrides = append(overrides, closed(feature+"_access_level", "disabled", "private", "enabled", "public"))
+	}
+	return overrides
 }
 
 // Canonical action IDs used for cross-linking related actions, read by both
@@ -194,14 +222,7 @@ var projectImportExportMeta = map[string]projectImportExportMetaEntry{
 			},
 		},
 		description: "Import a project from an export archive. Overwriting an existing project requires confirmation. Returns: the new project's import status, type, correlation id, any import error, and the relations that failed to import. See also: gitlab_get_project_import_status, gitlab_download_project_export.",
-		// override_params accepts the create-project attributes, whose closed
-		// value sets are documented on the Projects API
-		// (https://docs.gitlab.com/api/projects/#create-a-project). The central
-		// visibility enum applies to top-level fields only, not to this nested one.
-		overrides: []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("override_params.visibility", "private", "internal", "public"),
-			toolutil.SchemaEnumOverride("override_params.merge_method", "merge", "rebase_merge", "ff"),
-		},
+		overrides:   overrideEnums(),
 	},
 	"gitlab_get_project_import_status": {
 		usage:       "Get the import status of a project created by project.import_from_file. Poll until import_status is 'finished' or 'failed'. Inspect import_error on failure. Status values are none, scheduled, started, finished, failed.",
@@ -244,8 +265,8 @@ var projectImportExportMeta = map[string]projectImportExportMetaEntry{
 			},
 		},
 		description: "Import one relation of a project export into an existing project. Returns: the import's id, relation and status. See also: gitlab_project_relation_import_status.",
-		// Projects::ImportExport::RelationImport's relations, which
-		// lib/api/project_import.rb takes the parameter from.
+		// Projects::ImportExport::RelationImportService::IMPORTABLE_RELATIONS,
+		// which lib/api/project_import.rb declares for the parameter.
 		overrides: []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("relation", "issues", "merge_requests", "milestones", "ci_pipelines"),
 		},

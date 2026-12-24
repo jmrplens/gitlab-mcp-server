@@ -54,7 +54,7 @@ const (
 
 // ChatContextInput is one element of a Chat question's additional context.
 type ChatContextInput struct {
-	Category string         `json:"category"           jsonschema:"Category of the context element, such as file, merge_request, issue or snippet,required"`
+	Category string         `json:"category"           jsonschema:"Category of the context element,required"`
 	ID       string         `json:"id"                 jsonschema:"ID of the context element,required"`
 	Content  string         `json:"content"            jsonschema:"Content of the context element,required"`
 	Metadata map[string]any `json:"metadata,omitempty" jsonschema:"Optional metadata of the context element, which depends on its category" secret:"names"`

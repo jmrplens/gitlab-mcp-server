@@ -2496,6 +2496,7 @@ func addMetaTool(server *mcp.Server, name, description string, annotations *mcp.
 	handler := MakeMetaHandler(name, routes, formatResult)
 	if guard := metaParamsGuard(name, envelope, mode); guard != nil {
 		dispatch := handler
+		var blanks OnceMap[string, ClosedBlanks]
 		handler = func(ctx context.Context, req *mcp.CallToolRequest, input MetaToolInput) (*mcp.CallToolResult, any, error) {
 			// A param the action's tier left out is not in the definition
 			// either, so it is answered with its tier before the definition
@@ -2506,6 +2507,9 @@ func addMetaTool(server *mcp.Server, name, description string, annotations *mcp.
 				LogToolRefusal(ctx, req, metaCallName(name, input.Action), RefusalInvalidParams)
 				return refusal, nil, nil
 			}
+			input.Params = blanks.Load(input.Action, func() ClosedBlanks {
+				return ClosedBlanksOf(routes[input.Action])
+			}).LeaveOut(input.Params)
 			if refusal := guard(input); refusal != nil {
 				LogToolRefusal(ctx, req, metaCallName(name, input.Action), RefusalInvalidParams)
 				return refusal, nil, nil

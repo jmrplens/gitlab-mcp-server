@@ -62,11 +62,19 @@ func groupProtectedBranchReadSpec(name string, route toolutil.ActionRoute, indiv
 }
 
 func groupProtectedBranchCreateSpec(name string, route toolutil.ActionRoute, individualTool, description, usage string, aliases, related []string) toolutil.ActionSpec {
-	return toolutil.NewCreateActionSpec(name, route, groupProtectedBranchOptions(individualTool, description, usage, aliases, related))
+	options := groupProtectedBranchOptions(individualTool, description, usage, aliases, related)
+	options.InputSchemaOverrides = append(toolutil.BranchPermissionLevelOverrides(),
+		toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("push_access_level", "Role allowed to push"),
+		toolutil.ProtectedRefAccessLevels.DescribedSchemaOverride("merge_access_level", "Role allowed to merge"),
+		toolutil.UnprotectAccessLevels.DescribedSchemaOverride("unprotect_access_level", "Role allowed to unprotect"),
+	)
+	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
 func groupProtectedBranchUpdateSpec(name string, route toolutil.ActionRoute, individualTool, description, usage string, aliases, related []string) toolutil.ActionSpec {
-	return toolutil.NewUpdateActionSpec(name, route, groupProtectedBranchOptions(individualTool, description, usage, aliases, related))
+	options := groupProtectedBranchOptions(individualTool, description, usage, aliases, related)
+	options.InputSchemaOverrides = toolutil.BranchPermissionLevelOverrides()
+	return toolutil.NewUpdateActionSpec(name, route, options)
 }
 
 func groupProtectedBranchDeleteSpec(name string, route toolutil.ActionRoute, individualTool, description, usage string, aliases, related []string) toolutil.ActionSpec {

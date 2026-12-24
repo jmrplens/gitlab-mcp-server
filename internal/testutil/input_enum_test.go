@@ -9,27 +9,31 @@ import (
 	"testing"
 )
 
-// enumSchemas is one action with a string, a list, a nested object, a free
-// string and a list whose enum sits where no array satisfies it.
+// enumSchemas is one action with a string, a list, a nested object, a list of
+// objects, a free string and a list whose enum sits where no array satisfies
+// it.
 func enumSchemas() map[string]map[string]any {
 	enum := func(values ...any) map[string]any { return map[string]any{"type": "string", "enum": values} }
 	return map[string]map[string]any{"create": {"properties": map[string]any{
 		"status": enum("open", "closed"),
 		"scopes": map[string]any{"type": "array", "items": enum("api")},
 		"rule":   map[string]any{"type": "object", "properties": map[string]any{"access": enum("group")}},
+		"links":  map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"level": enum(0, 30)}}},
 		"name":   map[string]any{"type": "string"},
 		"wrong":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "enum": []any{"api"}},
 	}}}
 }
 
 // TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives verifies the values
-// are read from a string, from the items of a list and from a nested object,
-// and that nil states a parameter that publishes none.
+// are read from a string, from the items of a list, from a nested object and
+// from the objects of a list, and that nil states a parameter that publishes
+// none.
 func TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives(t *testing.T) {
 	AssertInputEnums(t, enumSchemas(), map[string][]string{
 		"create.status":      {"open", "closed"},
 		"create.scopes":      {"api"},
 		"create.rule.access": {"group"},
+		"create.links.level": {"0", "30"},
 		"create.name":        nil,
 	})
 }

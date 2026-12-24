@@ -102,7 +102,14 @@ const (
 	// the group route, and each refuses the integrations of the other scope.
 	reasonProjectIntegration = "GitLab has the integration on a project alone and answers a group with \"Integration not available\" (PROJECT_LEVEL_ONLY_INTEGRATION_NAMES in app/models/concerns/integrations/base/integration.rb and its EE counterpart at v19.7.0-ee)"
 	reasonGroupIntegration   = "GitLab has workday on a group alone (EE_GROUP_LEVEL_ONLY_INTEGRATION_NAMES in ee/app/models/concerns/ee/integrations/base/integration.rb at v19.7.0-ee) and answers a project with 404"
+	reasonZentao             = "GitLab disables zentao on every project (Project#disabled_integrations in app/models/project.rb at v19.7.0-ee) and answers a project with 404"
+	reasonJiraCloudApp       = "GitLab answers the delete of jira-cloud-app with a 422, \"You cannot disable the GitLab for Jira Cloud app integration from the API\" (lib/api/integrations/integratable_operations.rb:156 at v19.7.0-ee), so offering it offers a refusal"
 	reasonSlackSlashCommands = "GitLab dropped slack-slash-commands from the integrations its API takes in 19.0 (lib/api/helpers/integrations_helpers.rb holds it at v18.5.0-ee and not at v19.0.0-ee), and an instance before that still takes it"
+	reasonSlackApplication   = "the only name the project delete of release 3.10.1 took for the GitLab for Slack app, which the handler sends as gitlab-slack-application"
+	// reasonProjectMinimalAccess: ee/lib/ee/api/helpers/members_helpers.rb
+	// adds MINIMAL_ACCESS to member_access_levels for both invitation routes.
+	reasonProjectMinimalAccess = "GitLab declares Minimal access on the invitation of a project as on a group's and refuses it when it builds the project's member, whose level has to be in Gitlab::Access.all_values (access_level_inclusion in app/models/members/project_member.rb at v19.7.0-ee)"
+	reasonOrbitJSON            = "the handler sends json as raw, which is GitLab's name for the structured JSON, and the descriptions offered it before the enum did"
 	// reasonEmptyPackageLevel: the route documents null, which Grape lets
 	// past the values it declares, as what removes a rule's minimum.
 	reasonEmptyPackageLevel = "the handler sends an empty level as null, which the route takes to remove the rule's minimum (lib/api/project_packages_protection_rules.rb at v19.7.0-ee)"
@@ -161,6 +168,9 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonProjectIntegration, "slug",
 		[]string{"apple-app-store", "github", "google-cloud-platform-artifact-registry", "google-play", "jenkins"}, groupIntegrations...)
 	deliberate(reasonGroupIntegration, "slug", []string{"workday"}, projectIntegrations...)
+	deliberate(reasonZentao, "slug", []string{"zentao"}, projectIntegrations...)
+	deliberate(reasonJiraCloudApp, "slug", []string{"jira-cloud-app"}, "project.integration_delete", "project.integration_delete_group")
+	deliberate(reasonProjectMinimalAccess, "access_level", []string{"5"}, "access.invite_project")
 	deliberate(reasonGroupTrigger, "trigger_type",
 		[]string{"deployment_requested", "environment_advanced", "deployment_promoted"},
 		"compliance_policy.store_group_create", "compliance_policy.store_group_update")
@@ -171,6 +181,8 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 		"group.service_account_pat_create", "project.service_account_pat_create",
 		"user.create_personal_access_token")
 	offered(reasonSlackSlashCommands, "slug", []string{"slack-slash-commands"}, slices.Concat(projectIntegrations, groupIntegrations)...)
+	offered(reasonSlackApplication, "slug", []string{"slack-application"}, "project.integration_delete")
+	offered(reasonOrbitJSON, "response_format", []string{"json"}, "orbit.query", "orbit.named_query", "orbit.context", "orbit.grep")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_delete", []string{""}, "package.protection_rule_update")
 	return table

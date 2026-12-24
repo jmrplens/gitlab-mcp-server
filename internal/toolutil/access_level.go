@@ -115,6 +115,22 @@ var (
 		gl.GuestPermissions, gl.PlannerPermissions, gl.ReporterPermissions, gl.SecurityManagerPermissions,
 		gl.DeveloperPermissions, gl.MaintainerPermissions,
 	})}
+	// InvitationUpdateAccessLevels is what the update of a pending
+	// invitation takes, to a project and to a group alike: the route declares
+	// Gitlab::Access.all_values, without the Minimal access the group's
+	// invitation itself adds, so a pending invitation cannot be lowered to it.
+	InvitationUpdateAccessLevels = AccessLevelSet{levels: everyRole}
+	// ProtectedRefAccessLevels is what a protected branch or tag takes for
+	// who may push, merge or create: ProtectedRefAccess.allowed_access_levels,
+	// which leaves Admin out on GitLab.com.
+	ProtectedRefAccessLevels = AccessLevelSet{levels: []gl.AccessLevelValue{
+		gl.NoPermissions, gl.DeveloperPermissions, gl.MaintainerPermissions, gl.AdminPermissions,
+	}}
+	// UnprotectAccessLevels is what a protected branch takes for who may
+	// unprotect it: ProtectedRefAccessLevels without No access.
+	UnprotectAccessLevels = AccessLevelSet{levels: []gl.AccessLevelValue{
+		gl.DeveloperPermissions, gl.MaintainerPermissions, gl.AdminPermissions,
+	}}
 )
 
 // Levels returns the set's levels in GitLab's order, as a slice of the
@@ -130,13 +146,19 @@ func (s AccessLevelSet) Accepts(level int) bool {
 
 // Choices renders the set as the descriptions and refusals offer it, each
 // level as N=Role in GitLab's order, with where Minimal access is granted
-// when that is only a top-level group.
+// when that is only a top-level group, and with Admin marked as refused on
+// GitLab.com. Admin is a level of protected refs alone, whose
+// ProtectedRefAccess leaves it out there for every set that holds it, so the
+// mark follows the level rather than the set.
 func (s AccessLevelSet) Choices() string {
 	choices := make([]string, 0, len(s.levels))
 	for _, level := range s.levels {
 		choice := strconv.Itoa(int(level)) + "=" + AccessLevelDescription(level)
 		if level == gl.MinimalAccessPermissions && s.minimalOnTopLevelGroupOnly {
 			choice += " (only on a top-level group with a Premium or Ultimate license)"
+		}
+		if level == gl.AdminPermissions {
+			choice += " (not on GitLab.com)"
 		}
 		choices = append(choices, choice)
 	}
@@ -159,6 +181,29 @@ func (s AccessLevelSet) enum() []any {
 // level.
 func (s AccessLevelSet) SchemaOverride(propertyPath string) InputSchemaOverride {
 	return SchemaPropertyOverride(propertyPath, map[string]any{"type": "integer", "enum": s.enum()})
+}
+
+// DescribedSchemaOverride returns the override that publishes the parameter at
+// propertyPath as an enum of the set and describes it as what it is, meaning,
+// followed by the set's choices. A client is served no enum of integers, so
+// the description is where it reads them. It leaves the type alone, so a level
+// that reflects as an integer or null still takes the null a caller sends for
+// a value it leaves out.
+func (s AccessLevelSet) DescribedSchemaOverride(propertyPath, meaning string) InputSchemaOverride {
+	return SchemaPropertyOverride(propertyPath, map[string]any{"enum": s.enum(), "description": meaning + ": " + s.Choices() + "."})
+}
+
+// BranchPermissionLevelOverrides returns the overrides of the access_level an
+// entry of allowed_to_push, allowed_to_merge and allowed_to_unprotect may
+// name, which the protect and the update of a project's protected branch and
+// of a group's share. The three lists are of one Go type, so its description
+// cannot say that nobody unprotects at No access.
+func BranchPermissionLevelOverrides() []InputSchemaOverride {
+	return []InputSchemaOverride{
+		ProtectedRefAccessLevels.DescribedSchemaOverride("allowed_to_push.access_level", "Role allowed to push"),
+		ProtectedRefAccessLevels.DescribedSchemaOverride("allowed_to_merge.access_level", "Role allowed to merge"),
+		UnprotectAccessLevels.DescribedSchemaOverride("allowed_to_unprotect.access_level", "Role allowed to unprotect"),
+	}
 }
 
 // SchemaItemsOverride returns the same override for the items of the list

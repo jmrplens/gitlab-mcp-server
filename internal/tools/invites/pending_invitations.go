@@ -48,7 +48,7 @@ type UpdateProjectInvitationInput struct {
 type UpdateGroupInvitationInput struct {
 	GroupID      toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Email        string               `json:"email" jsonschema:"Email address the pending invitation was sent to,required"`
-	AccessLevel  *int                 `json:"access_level,omitempty" jsonschema:"Access level to grant once the invitation is accepted (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level"`
+	AccessLevel  *int                 `json:"access_level,omitempty" jsonschema:"Access level to grant once the invitation is accepted (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Left out, the invitation keeps its current level"`
 	ExpiresAt    *string              `json:"expires_at,omitempty" jsonschema:"Date the membership the invitation grants expires (YYYY-MM-DD). An empty string removes the expiry"`
 	MemberRoleID *int64               `json:"member_role_id,omitempty" jsonschema:"Custom role to assign the invited user (Ultimate only)" tier:"ultimate"`
 }
@@ -175,7 +175,7 @@ func updateInvitation(ctx context.Context, client *gitlabclient.Client, scope in
 	var invitation invitationResponse
 	if _, err = client.GL().Do(req, &invitation); err != nil {
 		return InvitationOutput{}, invitationWriteError(scope, err, http.StatusBadRequest,
-			"access_level must be a level the "+scopeNoun(scope)+" grants ("+inviteLevels(scope.scopeField).Choices()+"), expires_at a date in YYYY-MM-DD form, and member_role_id a custom role whose base level matches")
+			"access_level must be a level the update of an invitation takes ("+toolutil.InvitationUpdateAccessLevels.Choices()+"), expires_at a date in YYYY-MM-DD form, and member_role_id a custom role whose base level matches")
 	}
 	return InvitationOutput{PendingInviteOutput: toPendingInviteOutput(&invitation.PendingInvite, invitation.ExpiresAt, invitation.InviteToken)}, nil
 }
@@ -228,12 +228,4 @@ func invitationWriteError(scope invitationScope, err error, status int, statusHi
 		return toolutil.WrapErrWithHint(scope.operation, err, invitationNotFoundHint)
 	}
 	return toolutil.WrapErrWithStatusHint(scope.operation, err, status, statusHint)
-}
-
-// scopeNoun names the scope a write acts in, for a hint.
-func scopeNoun(scope invitationScope) string {
-	if scope.scopeField == "project_id" {
-		return "project"
-	}
-	return "group"
 }

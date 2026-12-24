@@ -1038,9 +1038,9 @@ func subgroupsListOptions(input SubgroupsListInput) (*gl.ListDescendantGroupsOpt
 // levels in allowed_to_push / allowed_to_merge are given as a list of integer
 // access levels; GitLab applies the highest provided level.
 type BranchProtectionDefaultsInput struct {
-	AllowedToPush             []int `json:"allowed_to_push,omitempty"              jsonschema:"Access levels allowed to push (30=Developer, 40=Maintainer). GitLab applies the highest provided"`
+	AllowedToPush             []int `json:"allowed_to_push,omitempty"              jsonschema:"Access levels allowed to push (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the highest provided"`
 	AllowForcePush            *bool `json:"allow_force_push,omitempty"             jsonschema:"Allow force push on the default branch"`
-	AllowedToMerge            []int `json:"allowed_to_merge,omitempty"             jsonschema:"Access levels allowed to merge (30=Developer, 40=Maintainer). GitLab applies the highest provided"`
+	AllowedToMerge            []int `json:"allowed_to_merge,omitempty"             jsonschema:"Access levels allowed to merge (0=No access, 30=Developer, 40=Maintainer, 60=Admin, not on GitLab.com). GitLab applies the highest provided"`
 	DeveloperCanInitialPush   *bool `json:"developer_can_initial_push,omitempty"   jsonschema:"Allow developers to make the initial push to the default branch"`
 	CodeOwnerApprovalRequired *bool `json:"code_owner_approval_required,omitempty" jsonschema:"Require code owner approval before merging into the default branch"`
 }

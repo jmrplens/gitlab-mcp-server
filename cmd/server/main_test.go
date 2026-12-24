@@ -3328,6 +3328,93 @@ func TestCreateServer_ClosedInputs_ServeTheirValuesOnEverySurface(t *testing.T) 
 	}
 }
 
+// TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut verifies that an empty
+// string, or a null where the parameter reads one, given for an optional
+// parameter with a closed set of values is a parameter left out on every
+// surface, as it was before the set was published: the handler decodes it to
+// the same input, and a client that fills every field of a form sends one. It
+// is so for a parameter of an object in a list, and in safe mode as well. The
+// mock answers every request with a 404, so a call that reached GitLab says
+// so. A required parameter left blank, and a value outside the set, are still
+// refused with the values it takes wherever a surface holds a call to its
+// schema.
+func TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut(t *testing.T) {
+	client := newMockGitLabClient(t)
+	calls := []struct {
+		name, individual, meta, action string
+		params                         map[string]any
+		refused                        string
+	}{
+		{
+			name: "an empty string", individual: "gitlab_issue_link_create", meta: "gitlab_issue", action: "link_create",
+			params: map[string]any{"project_id": "1", "issue_iid": 1, "target_project_id": "2", "target_issue_iid": "3", "link_type": ""},
+		},
+		{
+			name: "an empty string in a list's object", individual: "gitlab_release_create", meta: "gitlab_release", action: "create",
+			params: map[string]any{"project_id": "1", "tag_name": "v1", "assets": map[string]any{
+				"links": []any{map[string]any{"name": "a", "url": "https://example.com/a", "link_type": ""}},
+			}},
+		},
+		{
+			name: "a null", individual: "gitlab_compliance_policy_store_group_update", meta: "gitlab_compliance_policy", action: "store_group_update",
+			params: map[string]any{"group_id": "1", "policy_id": 1, "name": "n", "trigger_type": nil},
+		},
+		{
+			name: "a required one", individual: "gitlab_compliance_policy_store_group_create", meta: "gitlab_compliance_policy", action: "store_group_create",
+			params:  map[string]any{"group_id": "1", "name": "n", "trigger_type": ""},
+			refused: "does not equal any of",
+		},
+		{
+			name: "a value outside the set", individual: "gitlab_commit_list", meta: "gitlab_repository", action: "commit_list",
+			params: map[string]any{"project_id": "1", "pagination": "offset"}, refused: "does not equal any of",
+		},
+	}
+	surfaces := []struct {
+		name string
+		cfg  config.ServerConfig
+	}{
+		{name: "individual", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual}},
+		{name: "individual in safe mode", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual, SafeMode: true}},
+		{name: "meta compact", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact}},
+		{name: "meta full", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull}},
+		{name: "meta opaque", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta}},
+		{name: "dynamic", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceDynamic}},
+	}
+	for _, surface := range surfaces {
+		surface.cfg.Tier = edition.Ultimate
+		held := surface.cfg.ToolSurface == config.ToolSurfaceIndividual && !surface.cfg.SafeMode ||
+			surface.cfg.MetaParamSchema == config.MetaParamSchemaCompact || surface.cfg.MetaParamSchema == config.MetaParamSchemaFull
+		session := newInMemorySession(t, mustCreateServer(t, client, &surface.cfg))
+		for _, call := range calls {
+			t.Run(surface.name+"/"+call.name, func(t *testing.T) {
+				if call.refused != "" && !held {
+					t.Skip("this surface holds no call to a schema before the handler runs")
+				}
+				params := &mcp.CallToolParams{Name: call.individual, Arguments: call.params}
+				switch surface.cfg.ToolSurface {
+				case config.ToolSurfaceMeta:
+					params = &mcp.CallToolParams{Name: call.meta, Arguments: map[string]any{"action": call.action, "params": call.params}}
+				case config.ToolSurfaceDynamic:
+					id := strings.TrimPrefix(call.meta, "gitlab_") + "." + call.action
+					params = &mcp.CallToolParams{Name: "gitlab_execute_action", Arguments: map[string]any{"action": id, "params": call.params}}
+				}
+				want := call.refused
+				switch {
+				case want != "":
+				case surface.cfg.SafeMode:
+					want = "Safe mode blocked"
+				default:
+					want = "404"
+				}
+				result, err := session.CallTool(t.Context(), params)
+				if answer := answeredText(result, err); !strings.Contains(answer, want) {
+					t.Errorf("answered %q, want it to say %q", answer, want)
+				}
+			})
+		}
+	}
+}
+
 // listedInputSchema returns the input schema a session lists for one tool.
 func listedInputSchema(t *testing.T, session *mcp.ClientSession, name string) map[string]any {
 	t.Helper()

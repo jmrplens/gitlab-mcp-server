@@ -66,6 +66,7 @@ type individualCatalogRegisterState struct {
 	excluded   map[string]struct{}
 	registered map[string]struct{}
 	calls      toolutil.ActionCallResolver
+	routes     map[string]toolutil.ActionRoute
 }
 
 // RegisterIndividualCatalogTools registers individual MCP tools by
@@ -79,7 +80,7 @@ func RegisterIndividualCatalogTools(server *mcp.Server, catalog *actioncatalog.C
 	if server == nil || catalog == nil {
 		return
 	}
-	state := individualCatalogRegisterState{opts: opts, allowed: stringSet(opts.AllowedToolNames), excluded: stringSet(opts.ExcludeToolNames), registered: make(map[string]struct{})}
+	state := individualCatalogRegisterState{opts: opts, allowed: stringSet(opts.AllowedToolNames), excluded: stringSet(opts.ExcludeToolNames), registered: make(map[string]struct{}), routes: make(map[string]toolutil.ActionRoute)}
 	// The handlers resolve their next steps only once every tool is
 	// registered, so a step can name a tool registered after the one that
 	// writes it, and one this registration left out is not answered.
@@ -94,6 +95,34 @@ func RegisterIndividualCatalogTools(server *mcp.Server, catalog *actioncatalog.C
 	}
 	for _, group := range catalog.Groups() {
 		registerIndividualCatalogGroup(server, group, state)
+	}
+	server.AddReceivingMiddleware(leaveOutClosedBlanks(state.routes))
+}
+
+// leaveOutClosedBlanks returns the middleware that drops from the call of an
+// individual tool, by its name in routes, the parameters it leaves out by
+// giving them blank although their schema closes them to a set of values
+// ([toolutil.ClosedBlanks]). It has to run before the tool's handler because
+// the SDK holds the arguments to the schema first; the meta-tools do the same
+// in front of their own check.
+func leaveOutClosedBlanks(routes map[string]toolutil.ActionRoute) mcp.Middleware {
+	var blanks toolutil.OnceMap[string, toolutil.ClosedBlanks]
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			call, isCall := req.(*mcp.CallToolRequest)
+			if !isCall {
+				return next(ctx, method, req)
+			}
+			route, projected := routes[call.Params.Name]
+			if !projected {
+				return next(ctx, method, req)
+			}
+			rule := blanks.Load(call.Params.Name, func() toolutil.ClosedBlanks { return toolutil.ClosedBlanksOf(route) })
+			params, given := *call.Params, *call
+			params.Arguments = rule.LeaveOutOf(call.Params.Arguments)
+			given.Params = &params
+			return next(ctx, method, &given)
+		}
 	}
 }
 
@@ -184,6 +213,7 @@ func registerIndividualCatalogAction(server *mcp.Server, group actioncatalog.Gro
 		toolutil.CompileToolSchemas(tool, state.opts.SchemaCacheKey+"|"+toolName)
 	}
 	state.registered[toolName] = struct{}{}
+	state.routes[toolName] = action.Route
 	mcp.AddTool[map[string]any, any](server, tool, individualCatalogHandler(toolName, action, formatResult, state.opts))
 }
 

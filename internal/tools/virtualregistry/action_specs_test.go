@@ -7,8 +7,23 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
+
+// TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes holds the days between
+// two runs of a cleanup policy to the five its create and its update declare.
+func TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	cadence := []string{"1", "7", "14", "30", "90"}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"cleanup_policy_create.cadence": cadence,
+		"cleanup_policy_update.cadence": cadence,
+	})
+}
 
 // TestActionSpecs_EveryAction_IsPremiumAndDescribed asserts that the package
 // declares the sixty-one actions, each Premium, owned here, with its

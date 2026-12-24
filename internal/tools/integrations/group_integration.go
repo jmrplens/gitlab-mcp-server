@@ -152,7 +152,7 @@ func SetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 // DeleteGroupIntegrationInput is the input for disabling a group integration by slug.
 type DeleteGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to disable. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to disable. The API cannot disable jira-cloud-app. slack-slash-commands is taken before GitLab 19.0 alone,required"`
 }
 
 // DeleteGroupIntegration disables/removes a group integration by slug via raw REST DELETE.

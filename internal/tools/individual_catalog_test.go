@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -32,6 +33,62 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/dynamic"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
+
+// TestLeaveOutClosedBlanks_ProjectedCall_IsPassedOnWithoutThem verifies that
+// the call of a tool projected from the catalog reaches the SDK without the
+// parameter it leaves out by giving it blank, in a request of its own: the
+// one the client sent, which the middlewares outside this one hold, keeps its
+// arguments. A tool the catalog does not project, and any other method, are
+// passed on as they came.
+func TestLeaveOutClosedBlanks_ProjectedCall_IsPassedOnWithoutThem(t *testing.T) {
+	type input struct {
+		Sort string `json:"sort,omitempty"`
+	}
+	routes := map[string]toolutil.ActionRoute{"gitlab_widget_list": {
+		InputType: reflect.TypeFor[input](),
+		InputSchema: map[string]any{"properties": map[string]any{
+			"sort": map[string]any{"type": "string", "enum": []any{"asc", "desc"}},
+		}},
+	}}
+	call := func(tool string) mcp.Request {
+		return &mcp.CallToolRequest{Params: &mcp.CallToolParamsRaw{Name: tool, Arguments: json.RawMessage(`{"sort":""}`)}}
+	}
+	cases := []struct {
+		name string
+		req  mcp.Request
+		want string
+	}{
+		{name: "a projected tool", req: call("gitlab_widget_list"), want: `{}`},
+		{name: "a tool registered outside the catalog", req: call("gitlab_server"), want: `{"sort":""}`},
+		{name: "another method", req: &mcp.ListToolsRequest{Params: &mcp.ListToolsParams{}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var passed mcp.Request
+			handler := leaveOutClosedBlanks(routes)(func(_ context.Context, _ string, req mcp.Request) (mcp.Result, error) {
+				passed = req
+				return nil, nil //nolint:nilnil // the middleware reads neither
+			})
+			if _, err := handler(t.Context(), "tools/call", tc.req); err != nil {
+				t.Fatal(err)
+			}
+			sent, isCall := tc.req.(*mcp.CallToolRequest)
+			if !isCall {
+				if passed != tc.req {
+					t.Errorf("passed on %v, want the request as it came", passed)
+				}
+				return
+			}
+			got, _ := passed.(*mcp.CallToolRequest)
+			if got == nil || string(got.Params.Arguments) != tc.want {
+				t.Errorf("passed on %v, want the arguments %s", passed, tc.want)
+			}
+			if arguments := string(sent.Params.Arguments); arguments != `{"sort":""}` {
+				t.Errorf("the client's own request now carries %s", arguments)
+			}
+		})
+	}
+}
 
 // TestRegisterIndividualCatalogTools_GoldenSnapshotParity verifies RegisterIndividualCatalogTools when golden snapshot parity.
 func TestRegisterIndividualCatalogTools_GoldenSnapshotParity(t *testing.T) {

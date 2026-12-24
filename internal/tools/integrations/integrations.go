@@ -238,9 +238,7 @@ var integrationDeleters = map[string]integrationDeleter{
 		_, err := services.DeleteMattermostSlashCommandsService(projectID, gl.WithContext(ctx))
 		return err
 	},
-	// The name this action took for the app before it published GitLab's own,
-	// gitlab-slack-application.
-	"slack-application": func(ctx context.Context, services gl.ServicesServiceInterface, projectID string) error {
+	slugSlackApplication: func(ctx context.Context, services gl.ServicesServiceInterface, projectID string) error {
 		_, err := services.DisableSlackApplication(projectID, gl.WithContext(ctx))
 		return err
 	},
@@ -398,14 +396,14 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 // DeleteInput is the input for deleting/disabling an integration.
 type DeleteInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	Slug      string               `json:"slug" jsonschema:"Integration slug. slack-slash-commands is taken before GitLab 19.0 alone,required"`
+	Slug      string               `json:"slug" jsonschema:"Integration slug. The API cannot disable jira-cloud-app. slack-application is an earlier name of gitlab-slack-application. slack-slash-commands is taken before GitLab 19.0 alone,required"`
 }
 
 // Delete removes/disables a specific integration from a project, reaching it
 // the way [Get] does.
 func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput) error {
 	deleter, typed := integrationDeleters[input.Slug]
-	if !typed && !slices.Contains(projectIntegrationSlugs, input.Slug) {
+	if !typed && !slices.Contains(projectIntegrationDeleteSlugs, input.Slug) {
 		return toolutil.WrapErrWithMessage("delete_integration", fmt.Errorf("unsupported integration slug: %s", input.Slug))
 	}
 	var err error

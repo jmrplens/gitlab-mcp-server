@@ -18,6 +18,20 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// TestActionSpecs_ProtectLevels_PublishWhatGitLabTakes holds who may create a
+// protected tag to the four levels its route declares, No access among them,
+// in the parameter of its own and in an entry of the list.
+func TestActionSpecs_ProtectLevels_PublishWhatGitLabTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(nil) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"protect.create_access_level":            {"0", "30", "40", "60"},
+		"protect.allowed_to_create.access_level": {"0", "30", "40", "60"},
+	})
+}
+
 // TestActionSpecs_SurfaceConfirmDeclined covers generic destructive
 // confirmation for tag delete and unprotect when the user declines.
 func TestActionSpecs_SurfaceConfirmDeclined(t *testing.T) {

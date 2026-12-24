@@ -120,6 +120,14 @@ var (
 	policyModes               = []string{"audit", "warn", "enforce"}
 )
 
+// The kinds a rule and an action of a policy may be, which the four writes
+// declare at GitLab 19.7.0-ee. The rule catalog still lists calendar and
+// environment, and GitLab refuses a policy written with either.
+var (
+	policyRuleKinds   = []string{"custom", "setting_validation", "ai_tool_call_control"}
+	policyActionKinds = []string{"block", "require_approval", "set_setting", "log_audit_trail", "ask_user"}
+)
+
 // The triggers a policy responds to, Triggers::ALL of the
 // gitlab-policy-store gem at GitLab 19.7.0-ee. A group policy takes the first
 // list alone (its NAMESPACE_SCOPED_TYPES): the three deployment and
@@ -144,6 +152,18 @@ func policyWriteTriggers(individualTool string) []string {
 	}
 }
 
+// policyWriteOverrides returns the closed values a create and an update
+// share.
+func policyWriteOverrides(individualTool string) []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("mode", policyModes...),
+		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
+		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
+		toolutil.SchemaEnumOverride("rules.type", policyRuleKinds...),
+		toolutil.SchemaEnumOverride("actions.type", policyActionKinds...),
+	}
+}
+
 // policyStoreReadSpec builds a read of the policy store: a catalog or one
 // policy.
 func policyStoreReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -164,11 +184,7 @@ func policyStoreListSpec(name string, route toolutil.ActionRoute, individualTool
 // policyStoreCreateSpec builds the creation of a policy.
 func policyStoreCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := policyStoreOptions(individualTool)
-	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-		toolutil.SchemaEnumOverride("mode", policyModes...),
-		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
-		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
-	}
+	options.InputSchemaOverrides = policyWriteOverrides(individualTool)
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
@@ -177,12 +193,8 @@ func policyStoreCreateSpec(name string, route toolutil.ActionRoute, individualTo
 // (at_least_one_of), so the handler refuses it before sending anything.
 func policyStoreUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := policyStoreOptions(individualTool)
-	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-		toolutil.SchemaEnumOverride("mode", policyModes...),
-		toolutil.SchemaEnumOverride("lifecycle_state", policyLifecycleStates...),
-		toolutil.SchemaEnumOverride("trigger_type", policyWriteTriggers(individualTool)...),
-		toolutil.SchemaAnyOfRequired("name", "description", "trigger_type", "rules", "actions", "mode", "lifecycle_state", "policy_scope", "scope_rego"),
-	}
+	options.InputSchemaOverrides = append(policyWriteOverrides(individualTool),
+		toolutil.SchemaAnyOfRequired("name", "description", "trigger_type", "rules", "actions", "mode", "lifecycle_state", "policy_scope", "scope_rego"))
 	return toolutil.NewUpdateActionSpec(name, route, options)
 }
 

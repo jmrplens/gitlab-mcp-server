@@ -261,10 +261,11 @@ type orbitInput struct {
 }
 
 // The response formats GitLab's Orbit routes take (ee/lib/api/orbit/data.rb at
-// 19.7.0-ee): the graph pattern table is a query's alone.
+// 19.7.0-ee), the graph pattern table a query's alone, and json, which
+// their descriptions named before the enums did and the handler sends as raw.
 var (
-	contentFormats = []string{"raw", "llm"}
-	queryFormats   = []string{"raw", "llm", "gql"}
+	contentFormats = []string{"raw", "llm", "json"}
+	queryFormats   = []string{"raw", "llm", "gql", "json"}
 )
 
 // queryInput is what orbit.query says about its parameters: its guidance, the

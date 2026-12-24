@@ -574,11 +574,14 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 		// 19.7.
 		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("database_name", "main", "ci")}
 	case "gitlab_get_plan_limits", "gitlab_change_plan_limits":
-		// API: lib/api/admin/plan_limits.rb takes Plan.all_plans, the plans
-		// of GitLab.com and its trials beside default.
+		// API: lib/api/admin/plan_limits.rb takes
+		// GitlabSubscriptions::SystemDefined::Plan.all_plans, the plans of
+		// GitLab.com and its trials beside default.
 		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("plan_name",
 			"default", "free", "bronze", "silver", "premium", "gold", "ultimate",
 			"ultimate_trial", "ultimate_trial_paid_customer", "premium_trial", "opensource")}
+	case toolOfflineImportCreate:
+		return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("entities.source_type", "group_entity", "project_entity")}
 	case toolOfflineExportList:
 		// API: Import::Offline::Export.all_human_statuses at GitLab 19.7.
 		return []toolutil.InputSchemaOverride{

@@ -42,6 +42,41 @@ func TestActionSpecs_Relation_PublishesTheFourAnImportRestores(t *testing.T) {
 	})
 }
 
+// TestActionSpecs_OverrideParams_PublishTheirValuesOnEveryImport holds the
+// closed attributes the three imports override to the values the create of a
+// project declares, the same on each: who sees a feature, with public beside
+// for the two a project opens to anyone, and how it merges and builds.
+func TestActionSpecs_OverrideParams_PublishTheirValuesOnEveryImport(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range projectimportexport.ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	want := map[string][]string{
+		"visibility":                    {"private", "internal", "public"},
+		"merge_method":                  {"merge", "rebase_merge", "ff"},
+		"squash_option":                 {"never", "always", "default_on", "default_off"},
+		"auto_devops_deploy_strategy":   {"continuous", "manual", "timed_incremental"},
+		"auto_cancel_pending_pipelines": {"enabled", "disabled"},
+		"build_git_strategy":            {"fetch", "clone"},
+		"package_registry_access_level": {"disabled", "private", "enabled", "public"},
+		"pages_access_level":            {"disabled", "private", "enabled", "public"},
+	}
+	for _, feature := range []string{
+		"analytics", "builds", "container_registry", "environments", "feature_flags", "forking", "infrastructure",
+		"issues", "merge_requests", "model_experiments", "model_registry", "monitor", "releases", "repository",
+		"requirements", "security_and_compliance", "snippets", "wiki",
+	} {
+		want[feature+"_access_level"] = []string{"disabled", "private", "enabled"}
+	}
+	enums := map[string][]string{}
+	for _, action := range []string{"import_from_file", "import_from_url", "import_from_s3"} {
+		for field, values := range want {
+			enums[action+".override_params."+field] = values
+		}
+	}
+	testutil.AssertInputEnums(t, schemas, enums)
+}
+
 // TestPublishedActionIDs_NameActionsTheCatalogHolds holds every canonical ID
 // this package offers a model to the catalog that has to resolve it.
 //

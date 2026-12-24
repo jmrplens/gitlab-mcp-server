@@ -62,6 +62,9 @@ func TestAccessLevelSets_HoldWhatGitLabAccepts(t *testing.T) {
 		{name: "access tokens", set: AccessTokenAccessLevels, want: []int{10, 15, 20, 25, 30, 40, 50}},
 		{name: "broadcast targets", set: BroadcastTargetAccessLevels, want: []int{10, 15, 20, 30, 40, 50}},
 		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: []int{5, 10, 15, 20, 25, 30, 40}},
+		{name: "invitation updates", set: InvitationUpdateAccessLevels, want: []int{10, 15, 20, 25, 30, 40, 50}},
+		{name: "protected refs", set: ProtectedRefAccessLevels, want: []int{0, 30, 40, 60}},
+		{name: "unprotect", set: UnprotectAccessLevels, want: []int{30, 40, 60}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -107,6 +110,7 @@ func TestAccessLevelSet_Choices_NamesEachLevelOnceAndWhereMinimalAccessIsGranted
 		{name: "ldap", set: LDAPGroupLinkAccessLevels, want: "5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner"},
 		{name: "broadcast targets", set: BroadcastTargetAccessLevels, want: "10=Guest, 15=Planner, 20=Reporter, 30=Developer, 40=Maintainer, 50=Owner"},
 		{name: "custom role bases", set: CustomRoleBaseAccessLevels, want: "5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer"},
+		{name: "protected refs", set: ProtectedRefAccessLevels, want: "0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -137,6 +141,22 @@ func TestAccessLevelSet_SchemaOverride_PublishesTheSetAsAnIntegerEnum(t *testing
 	wantItems := map[string]any{"type": "integer", "enum": []any{10, 15, 20, 30, 40, 50}}
 	if !reflect.DeepEqual(items.Values, wantItems) {
 		t.Errorf("items Values = %#v, want %#v", items.Values, wantItems)
+	}
+}
+
+// TestBranchPermissionLevelOverrides_NameWhatEachListTakes verifies the
+// overrides of the three permission lists: each names its set and says what
+// the level grants, the unprotect one offers no 0, and none sets a type, so a
+// null level stays a level left out.
+func TestBranchPermissionLevelOverrides_NameWhatEachListTakes(t *testing.T) {
+	refs, unprotect := []any{0, 30, 40, 60}, []any{30, 40, 60}
+	want := []InputSchemaOverride{
+		{PropertyPath: "allowed_to_push.access_level", Values: map[string]any{"enum": refs, "description": "Role allowed to push: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com)."}},
+		{PropertyPath: "allowed_to_merge.access_level", Values: map[string]any{"enum": refs, "description": "Role allowed to merge: 0=No access, 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com)."}},
+		{PropertyPath: "allowed_to_unprotect.access_level", Values: map[string]any{"enum": unprotect, "description": "Role allowed to unprotect: 30=Developer, 40=Maintainer, 60=Admin (not on GitLab.com)."}},
+	}
+	if got := BranchPermissionLevelOverrides(); !reflect.DeepEqual(got, want) {
+		t.Errorf("overrides =\n %#v\nwant\n %#v", got, want)
 	}
 }
 

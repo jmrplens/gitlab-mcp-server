@@ -137,7 +137,7 @@ type BranchPermissionInput struct {
 	GroupID      *int64 `json:"group_id,omitempty"       jsonschema:"Grant access to a specific group by ID"`
 	MemberRoleID *int64 `json:"member_role_id,omitempty" jsonschema:"Grant access to a custom member role by ID (Ultimate only)" tier:"ultimate"`
 	DeployKeyID  *int64 `json:"deploy_key_id,omitempty"  jsonschema:"Grant access via a specific deploy key by ID"`
-	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Coarse access level (0=No access, 30=Developer, 40=Maintainer)"`
+	AccessLevel  *int   `json:"access_level,omitempty"   jsonschema:"Role granted the access"`
 	Destroy      *bool  `json:"_destroy,omitempty"       jsonschema:"When true, remove this existing access entry"`
 }
 

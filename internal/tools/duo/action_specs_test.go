@@ -28,6 +28,10 @@ func TestActionSpecs_SourceAndGenerationType_PublishTheirValues(t *testing.T) {
 	}
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
 		"code_completion.generation_type": {"comment", "empty_function", "small_file"},
+		"chat_completion.additional_context.category": {
+			"file", "snippet", "merge_request", "issue", "dependency", "local_git", "terminal", "user_rule", "repository",
+			"directory", "agent_user_environment", "attachments",
+		},
 		"workflow_create.source": {
 			"merge_request_code_conflict", "merge_request_dependency_bump", "merge_request_fix_pipeline",
 			"merge_request_resolve_discussion", "work_item_to_merge_request", "work_item_plan_to_merge_request",
