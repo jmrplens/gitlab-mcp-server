@@ -20,17 +20,17 @@
   "individual": {
     "free": {
       "visible_tools": 1152,
-      "tool_schema_tokens": 731959,
+      "tool_schema_tokens": 731985,
       "reduction_factor_vs_dynamic": 401
     },
     "premium": {
       "visible_tools": 1514,
-      "tool_schema_tokens": 949408,
+      "tool_schema_tokens": 949446,
       "reduction_factor_vs_dynamic": 521
     },
     "ultimate": {
       "visible_tools": 1621,
-      "tool_schema_tokens": 1018711,
+      "tool_schema_tokens": 1018749,
       "reduction_factor_vs_dynamic": 559
     }
   }

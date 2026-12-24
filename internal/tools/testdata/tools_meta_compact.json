@@ -44332,7 +44332,8 @@
             "pagination": {
               "enum": [
                 "legacy",
-                "keyset"
+                "keyset",
+                "offset"
               ],
               "type": "string"
             },
@@ -44841,7 +44842,8 @@
             "pagination": {
               "enum": [
                 "legacy",
-                "keyset"
+                "keyset",
+                "offset"
               ],
               "type": "string"
             },
@@ -45117,7 +45119,8 @@
               "enum": [
                 "legacy",
                 "keyset",
-                "none"
+                "none",
+                "offset"
               ],
               "type": "string"
             },

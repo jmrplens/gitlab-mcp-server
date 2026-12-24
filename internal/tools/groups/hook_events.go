@@ -32,7 +32,7 @@ const redactedHeader = "[REDACTED]"
 type HookEventListInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	HookID  int64                `json:"hook_id" jsonschema:"Group hook ID,required"`
-	Status  []string             `json:"status,omitempty" jsonschema:"Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure"`
+	Status  []string             `json:"status,omitempty" jsonschema:"Response statuses to keep: HTTP status codes that GitLab knows by name, such as 200, 404 or 500 (it refuses any other, such as 299), or the categories successful, client_failure and server_failure"`
 	toolutil.PaginationInput
 }
 

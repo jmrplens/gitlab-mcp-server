@@ -171,7 +171,7 @@ var requiredChoices = map[string][]toolutil.InputSchemaOverride{
 
 // cleanupCadenceEnum is the days between two runs the cleanup policy's
 // create and update declare.
-var cleanupCadenceEnum = toolutil.SchemaPropertyOverride("cadence", map[string]any{"enum": []any{1, 7, 14, 30, 90}})
+var cleanupCadenceEnum = toolutil.SchemaPropertyOverride("cadence", map[string]any{"enum": cadenceEnum()})
 
 // actionMeta is the discovery metadata of one action.
 type actionMeta struct {

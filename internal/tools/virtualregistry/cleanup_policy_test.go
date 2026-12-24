@@ -74,7 +74,7 @@ func TestCleanupPolicy_InvalidInput_IsRefusedBeforeAnyRequest(t *testing.T) {
 		{name: "create without group", want: "group_id", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return ignore(CreateCleanupPolicy(ctx, c, CleanupPolicyCreateInput{}))
 		}},
-		{name: "create with an unknown cadence", want: "cadence 3", call: func(ctx context.Context, c *gitlabclient.Client) error {
+		{name: "create with an unknown cadence", want: "cadence 3 is not one of the days it takes: 1, 7, 14, 30, 90", call: func(ctx context.Context, c *gitlabclient.Client) error {
 			return ignore(CreateCleanupPolicy(ctx, c, CleanupPolicyCreateInput{GroupID: "g", Cadence: &cadence}))
 		}},
 		{name: "update without group", want: "group_id", call: func(ctx context.Context, c *gitlabclient.Client) error {

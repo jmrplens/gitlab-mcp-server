@@ -184,14 +184,18 @@ func SchemaItemsOverride(propertyPath string, values map[string]any) InputSchema
 // v17.11.0-ee already) and on the commit list from 19.2 (lib/api/commits.rb),
 // before which it read no pagination there and ignored offset. extra says in
 // words what a value beyond the two means.
+//
+// offset stays among the values because the releases before the set was
+// published offered it here: the handler sends it as legacy, with
+// [LegacyPagination], so a caller that learned it is answered.
 func SchemaPaginationOverride(extra string, more ...string) InputSchemaOverride {
-	values := make([]any, 0, 2+len(more))
-	for _, value := range slices.Concat([]string{"legacy", "keyset"}, more) {
+	values := make([]any, 0, 3+len(more))
+	for _, value := range slices.Concat([]string{"legacy", "keyset"}, more, []string{offsetPagination}) {
 		values = append(values, value)
 	}
 	return SchemaPropertyOverride("pagination", map[string]any{
 		"enum":        values,
-		"description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page." + extra,
+		"description": "Pagination method: legacy (page and per_page, the default, which offset names too) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page." + extra,
 	})
 }
 

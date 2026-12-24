@@ -187,11 +187,11 @@ func QueryResponseFormat(ctx context.Context, client *gitlabclient.Client, input
 // endpoint: the format the caller named (nil for none), and the one sent,
 // raw when the caller named none.
 func mcpFormat(format string) (named *gl.OrbitResponseFormatValue, sent gl.OrbitResponseFormatValue, err error) {
-	named, _, err = responseFormat(format, "response_format")
+	named, given, err := responseFormat(format, "response_format")
 	if err != nil {
 		return nil, "", err
 	}
-	if named == nil {
+	if !given {
 		return nil, gl.OrbitResponseFormatRaw, nil
 	}
 	return named, *named, nil

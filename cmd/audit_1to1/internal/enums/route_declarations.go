@@ -110,6 +110,7 @@ const (
 	// adds MINIMAL_ACCESS to member_access_levels for both invitation routes.
 	reasonProjectMinimalAccess = "GitLab declares Minimal access on the invitation of a project as on a group's and refuses it when it builds the project's member, whose level has to be in Gitlab::Access.all_values (access_level_inclusion in app/models/members/project_member.rb at v19.7.0-ee)"
 	reasonOrbitJSON            = "the handler sends json as raw, which is GitLab's name for the structured JSON, and the descriptions offered it before the enum did"
+	reasonOffsetPagination     = "the handler sends offset as legacy, the name these routes give the same method (lib/api/repositories.rb and lib/api/commits.rb at v19.7.0-ee), and the descriptions offered offset before the enum did"
 	// reasonEmptyPackageLevel: the route documents null, which Grape lets
 	// past the values it declares, as what removes a rule's minimum.
 	reasonEmptyPackageLevel = "the handler sends an empty level as null, which the route takes to remove the rule's minimum (lib/api/project_packages_protection_rules.rb at v19.7.0-ee)"
@@ -183,6 +184,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	offered(reasonSlackSlashCommands, "slug", []string{"slack-slash-commands"}, slices.Concat(projectIntegrations, groupIntegrations)...)
 	offered(reasonSlackApplication, "slug", []string{"slack-application"}, "project.integration_delete")
 	offered(reasonOrbitJSON, "response_format", []string{"json"}, "orbit.query", "orbit.named_query", "orbit.context", "orbit.grep")
+	offered(reasonOffsetPagination, "pagination", []string{"offset"}, "repository.commit_list", "repository.file_history", "repository.tree")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")
 	offered(reasonEmptyPackageLevel, "minimum_access_level_for_delete", []string{""}, "package.protection_rule_update")
 	return table
@@ -193,7 +195,7 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 // enum, or that no route closes any more, is stale and fails the gate.
 func declaredOpenFields() map[valueKey]string {
 	const (
-		hookStatus = "the route takes every HTTP status Rack names (Rack::Utils::HTTP_STATUS_CODES in lib/api/hooks/events.rb at v19.7.0-ee) beside three words, a list that is Rack's and moves with its version; the description gives the range and the words"
+		hookStatus = "the route takes every HTTP status Rack names (Rack::Utils::HTTP_STATUS_CODES in lib/api/hooks/events.rb at v19.7.0-ee) beside three words, a list that is Rack's and moves with its version; the description says any other code is refused, and gives the words"
 		grepScopes = "GitLab reads aliases before it checks the list, a node type such as MergeRequest or a word such as mr or comment (GrepService.normalize_scopes in ee/lib/api/orbit/data.rb at v19.7.0-ee), and an enum of the ten scopes would refuse them"
 	)
 	return map[valueKey]string{

@@ -2330,6 +2330,11 @@ var presenceBeside = map[string]map[string]any{
 // less, and [presenceBeside] has the params of an input that needs more than
 // that. An entry of any table that answers nothing fails the test too.
 //
+// An input every call has to give, because the action takes one of several or
+// its handler asks for more than its schema does, is driven as well: with no
+// request to compare the call without it to, what a value moves is told from
+// what the zero sends.
+//
 // What it cannot see:
 //
 //   - a default GitLab applies in code and declares nowhere. A pipeline list
@@ -2482,6 +2487,24 @@ func TestPresenceReport_Judge_TellsLeftOutFromZeroFromSet(t *testing.T) {
 			live: map[string]liveParam{"x": {Default: "true"}}, body: notBesideW, lost: []string{"thing.do.x"},
 		},
 		{
+			name: "a zero lost by an input every call has to give", field: property("integer"),
+			live: map[string]liveParam{"x": {Default: "100", ValuesRule: "0..1000"}}, body: guardedAndNeeded, lost: []string{"thing.do.x"},
+		},
+		{
+			name: "a zero sent by an input every call has to give", field: property("integer"),
+			live: map[string]liveParam{"x": {Default: "100", ValuesRule: "0..1000"}}, body: needed,
+		},
+		{
+			name: "an input every call has to give and nothing moves", field: property("boolean"),
+			live: map[string]liveParam{"x": {Default: "true"}}, unprobed: []string{"thing.do.x"},
+			body: func(params map[string]any) (map[string]any, error) {
+				if _, err := needed(params); err != nil {
+					return nil, err
+				}
+				return map[string]any{}, nil
+			},
+		},
+		{
 			name: "a zero lost by a member that needs another", live: map[string]liveParam{"x[y]": {Default: "true"}}, lost: []string{"thing.do.x.y"},
 			field: map[string]any{"type": "object", "properties": map[string]any{"y": property("boolean"), "z": property("string")}},
 			body:  guardedBesideZ,
@@ -2565,6 +2588,23 @@ func notBesideW(params map[string]any) (map[string]any, error) {
 		return nil, errRefused
 	}
 	return guarded(params)
+}
+
+// needed refuses a call without x, which the schema calls optional.
+func needed(params map[string]any) (map[string]any, error) {
+	if _, given := params["x"]; !given {
+		return nil, errRefused
+	}
+	return params, nil
+}
+
+// guardedAndNeeded is [needed], and leaves out every zero.
+func guardedAndNeeded(params map[string]any) (map[string]any, error) {
+	sent, err := needed(params)
+	if err != nil {
+		return nil, err
+	}
+	return guarded(sent)
 }
 
 // guardedBesideZ refuses an x without its z, and leaves out every zero of it.
@@ -2726,13 +2766,13 @@ func (r *presenceReport) judge(t *testing.T, probe *clearingProbe, action string
 		return
 	}
 	for _, field := range presenceFields(route.InputSchema, nil) {
-		usable := bases
-		if len(field.path) == 1 {
-			// An input every base has to give is never left out.
-			usable = slices.DeleteFunc(slices.Clone(bases), func(base probedBase) bool { return base.gives(field.path[0]) })
-			if len(usable) == 0 {
-				continue
-			}
+		// An input is best judged on a base that does not count on it. One every
+		// base gives is driven on them all the same: the handler refuses the call
+		// without it, or a base written by hand has it to spare, and what its zero
+		// does is a question either way.
+		usable := slices.DeleteFunc(slices.Clone(bases), func(base probedBase) bool { return base.gives(field.path[0]) })
+		if len(field.path) > 1 || len(usable) == 0 {
+			usable = bases
 		}
 		r.driven++
 		r.judgeField(t, probe, action, route, usable, field)
@@ -2799,7 +2839,7 @@ func (r *presenceReport) judgeField(t *testing.T, probe *clearingProbe, action s
 	if len(field.path) > 1 {
 		name += "[" + strings.Join(field.path[1:], "][") + "]"
 	}
-	for request := range sent.absent {
+	for request := range sent.unmoved() {
 		param := sentParam{method: request.method, path: request.path, name: name}
 		if fallback, differs := r.live.defaultBesides(param, zero); differs {
 			r.note(&r.unprobed, key, fmt.Sprintf("no value moves %s on %s %s, whose default is %s", name, param.method, param.path, fallback))
@@ -2827,6 +2867,15 @@ type drivenField struct {
 // compared reports whether the calls answer the gate's question: a request
 // without the input, and another that is not the same with it.
 func (d drivenField) compared() bool { return len(d.absent) > 0 && len(d.moved) > 0 }
+
+// unmoved is what tells whether a value moves a param: the request without the
+// input, or the one at its zero when the handler refuses the call without it.
+func (d drivenField) unmoved() map[sentParam]string {
+	if len(d.absent) == 0 {
+		return d.atZero
+	}
+	return d.absent
+}
 
 // drive calls an action with one input left out, at its zero and set, on the
 // first base where the three can be compared: the first given, the bases
@@ -2871,11 +2920,7 @@ func (p *clearingProbe) driveField(t *testing.T, route toolutil.ActionRoute, bas
 	driven.zeroRefused = driven.refusal != nil && len(driven.atZero) == 0
 	driven.reached = len(driven.atZero) > 0 && !maps.Equal(driven.atZero, driven.absent)
 	driven.given = append(driven.given, driven.atZero)
-	without := driven.absent
-	if len(without) == 0 {
-		// Refused without the input, so what it moves is told from its zero.
-		without = driven.atZero
-	}
+	unmoved := driven.unmoved()
 	values := presenceValues(field.schema, base.text)
 	if value, given := givenAt(base.params, field.path); given {
 		values = append([]any{value}, values...)
@@ -2888,7 +2933,7 @@ func (p *clearingProbe) driveField(t *testing.T, route toolutil.ActionRoute, bas
 		}
 		driven.reached = driven.reached || len(sent) > 0
 		for param, text := range sent {
-			if before, has := without[param]; !has || before != text {
+			if before, has := unmoved[param]; !has || before != text {
 				driven.moved[param] = true
 			}
 		}
@@ -3353,6 +3398,48 @@ func readLiveParams(t *testing.T) liveParams {
 		t.Fatal("the live record lists no route")
 	}
 	return live
+}
+
+// TestHookEventList_StatusDescription_OffersOnlyWhatGitLabTakes holds the
+// description of the one param of a hook's events that publishes no enum to
+// the values the live record declares for it: every status and category it
+// offers is one of them, and the status it says GitLab refuses is none. It
+// used to offer every code from 100 to 511, and GitLab refuses the gaps of
+// that range with 400.
+func TestHookEventList_StatusDescription_OffersOnlyWhatGitLabTakes(t *testing.T) {
+	live := readLiveParams(t)
+	routes := map[string]string{
+		"project.hook_event_list": "/api/v4/projects/1/hooks/1/events",
+		"group.hook_event_list":   "/api/v4/groups/1/hooks/1/events",
+	}
+	words := regexp.MustCompile(`\b(?:\d{3}|[a-z]+_failure|successful)\b`)
+	for _, action := range mustBuildActionCatalog(t, nil, ActionCatalogOptions{Tier: edition.Ultimate}).Actions() {
+		path, held := routes[string(action.ID)]
+		if !held {
+			continue
+		}
+		delete(routes, string(action.ID))
+		t.Run(string(action.ID), func(t *testing.T) {
+			status := asMap(asMap(action.Route.InputSchema["properties"])["status"])
+			description, _ := status["description"].(string)
+			values := live.route(http.MethodGet, path)["status"].Values
+			named := words.FindAllString(description, -1)
+			if len(named) != 7 || len(values) == 0 {
+				t.Fatalf("the description names %q and GitLab declares %d values, want three statuses, the one refused and three categories", named, len(values))
+			}
+			for _, value := range named {
+				if refused := value == "299"; slices.Contains(values, value) == refused {
+					t.Errorf("the description says GitLab refuses %s: %t, and its values are %v", value, refused, values)
+				}
+			}
+			if !strings.Contains(description, "it refuses any other, such as 299") {
+				t.Errorf("description = %q, want it to say the rest is refused", description)
+			}
+		})
+	}
+	if len(routes) > 0 {
+		t.Errorf("the catalog has no %v", slices.Sorted(maps.Keys(routes)))
+	}
 }
 
 // defaultBesides returns the default the live record declares for a param

@@ -123,6 +123,19 @@ func TestRepositoryTree_WithOptions(t *testing.T) {
 	}
 }
 
+// TestRepositoryTree_OffsetPagination_IsSentAsLegacy verifies that offset, the
+// name this server gave the default method before it published the route's
+// values, reaches GitLab as legacy, since GitLab answers offset with 400.
+func TestRepositoryTree_OffsetPagination_IsSentAsLegacy(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assertQueryParams(t, r.URL.Query(), map[string]string{"pagination": "legacy"})
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	if _, err := Tree(t.Context(), client, TreeInput{ProjectID: "42", Pagination: "offset"}); err != nil {
+		t.Fatalf("Tree() unexpected error: %v", err)
+	}
+}
+
 // TestRepositoryTree_EmptyProjectID verifies RepositoryTree when empty project ID.
 func TestRepositoryTree_EmptyProjectID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

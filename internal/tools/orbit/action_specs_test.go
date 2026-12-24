@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -372,6 +373,48 @@ func TestActionSpecs_ResponseFormat_PublishesWhatEachRouteTakes(t *testing.T) {
 		"grep.response_format":        {"raw", "llm", "json"},
 		"grep.scopes":                 nil,
 	})
+}
+
+// TestResponseFormats_EveryPublishedOne_IsTheOneTheHandlerTakes holds the
+// formats the schemas publish to the check of the handlers, both ways: each
+// list of a kind of route is sent as GitLab names its values, json as raw, and
+// a format of the other list alone is refused.
+func TestResponseFormats_EveryPublishedOne_IsTheOneTheHandlerTakes(t *testing.T) {
+	content := func(format string) (*gl.OrbitResponseFormatValue, error) {
+		value, _, err := responseFormat(format, "response_format")
+		return value, err
+	}
+	routes := []struct {
+		name      string
+		published []string
+		read      func(string) (*gl.OrbitResponseFormatValue, error)
+	}{
+		{name: "content", published: contentFormats, read: content},
+		{name: "query", published: queryFormats, read: queryResponseFormat},
+	}
+	for _, route := range routes {
+		for _, format := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(contentFormats, queryFormats)))) {
+			t.Run(route.name+" "+format, func(t *testing.T) {
+				value, err := route.read(format)
+				if !slices.Contains(route.published, format) {
+					if err == nil {
+						t.Fatalf("%q is taken as %s and not published", format, *value)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("%q is published and refused: %v", format, err)
+				}
+				want := format
+				if format == jsonFormatSynonym {
+					want = "raw"
+				}
+				if string(*value) != want {
+					t.Errorf("%q is sent as %q, want %q", format, *value, want)
+				}
+			})
+		}
+	}
 }
 
 // TestOrbit_QueryResponseFormat_NamesTheThreeFormats verifies that the schema

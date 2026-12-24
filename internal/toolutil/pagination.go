@@ -71,6 +71,20 @@ func ApplyListOptions(opts *gl.ListOptions, page PaginationInput, keyset KeysetP
 	}
 }
 
+// offsetPagination is the default [KeysetPaginationInput] names, which the
+// routes [SchemaPaginationOverride] closes know as legacy.
+const offsetPagination = "offset"
+
+// LegacyPagination returns keyset with the offset method under the name the
+// routes [SchemaPaginationOverride] closes give it, legacy, since they refuse
+// offset with 400. Every other value is returned as it came.
+func LegacyPagination(keyset KeysetPaginationInput) KeysetPaginationInput {
+	if keyset.Pagination == offsetPagination {
+		keyset.Pagination = "legacy"
+	}
+	return keyset
+}
+
 // PaginationRequestOption carries a caller's page and per_page to a client-go
 // method that takes no options struct to put them in. client-go models
 // several of GitLab's paginated lists that way (a user's GPG keys and emails,

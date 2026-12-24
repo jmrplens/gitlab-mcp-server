@@ -315,7 +315,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	opts := &gl.ListCommitsOptions{}
-	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.LegacyPagination(input.KeysetPaginationInput))
 	if input.RefName != "" {
 		opts.RefName = new(input.RefName)
 	}

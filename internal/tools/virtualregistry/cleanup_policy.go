@@ -33,8 +33,18 @@ const (
 	maxKeepDays = 365
 )
 
-// cleanupCadences are the days between two runs GitLab accepts.
+// cleanupCadences are the days between two runs GitLab accepts, the one list
+// the schemas, the check and its refusal read.
 var cleanupCadences = []int64{1, 7, 14, 30, 90}
+
+// cadenceEnum returns [cleanupCadences] as the members of a schema's enum.
+func cadenceEnum() []any {
+	values := make([]any, len(cleanupCadences))
+	for i, days := range cleanupCadences {
+		values[i] = days
+	}
+	return values
+}
 
 // CleanupPolicyFields are what a cleanup policy is made of. A field left out
 // takes GitLab's default on a creation and stays on an update.
@@ -140,7 +150,7 @@ func DeleteCleanupPolicy(ctx context.Context, client *gitlabclient.Client, in Gr
 // refuse.
 func checkCleanupPolicy(op string, f CleanupPolicyFields) error {
 	if f.Cadence != nil && !slices.Contains(cleanupCadences, *f.Cadence) {
-		return fmt.Errorf("%s: cadence %d is not one of 1, 7, 14, 30 or 90 days", op, *f.Cadence)
+		return fmt.Errorf("%s: cadence %d is not one of the days it takes: %s", op, *f.Cadence, toolutil.EnumValuesText(cadenceEnum()))
 	}
 	if f.KeepNDaysAfterDownload != nil && (*f.KeepNDaysAfterDownload < minKeepDays || *f.KeepNDaysAfterDownload > maxKeepDays) {
 		return fmt.Errorf("%s: keep_n_days_after_download %d is outside %d to %d", op, *f.KeepNDaysAfterDownload, minKeepDays, maxKeepDays)

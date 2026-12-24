@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -627,27 +628,32 @@ func Query(ctx context.Context, client *gitlabclient.Client, input QueryInput) (
 // string, so the value is spelled here.
 const queryFormatGQL gl.OrbitResponseFormatValue = "gql"
 
+// The response formats GitLab's Orbit routes take (ee/lib/api/orbit/data.rb at
+// 19.7.0-ee), the graph pattern table a query's alone, and json, which this
+// server sends as raw. The input schemas publish these lists, and
+// [responseFormat] and [queryResponseFormat] refuse what is not in them.
+var (
+	contentFormats = []string{string(gl.OrbitResponseFormatRaw), string(gl.OrbitResponseFormatLLM), jsonFormatSynonym}
+	queryFormats   = []string{string(gl.OrbitResponseFormatRaw), string(gl.OrbitResponseFormatLLM), string(queryFormatGQL), jsonFormatSynonym}
+)
+
 // errQueryFormat is what [queryResponseFormat] answers for a format the query
 // route does not take.
 var errQueryFormat = errors.New("invalid response_format: use raw, llm or gql")
 
-// queryResponseFormat normalizes the response format of a query: gql, which
-// the query route alone takes, and otherwise what [responseFormat] accepts,
-// raw when the caller chose none (see [Query]). It never answers nil.
+// queryResponseFormat normalizes the response format of a query to one of
+// [queryFormats] as GitLab names it, raw when the caller chose none (see
+// [Query]). It never answers nil without an error.
 func queryResponseFormat(format string) (*gl.OrbitResponseFormatValue, error) {
-	if strings.EqualFold(strings.TrimSpace(format), string(queryFormatGQL)) {
-		value := queryFormatGQL
-		return &value, nil
-	}
-	value, hasFormat, err := responseFormat(format, "response_format")
-	if err != nil {
-		return nil, errQueryFormat
-	}
-	if !hasFormat {
+	normalized := normalizedFormat(format)
+	if normalized == "" {
 		raw := gl.OrbitResponseFormatRaw
 		return &raw, nil
 	}
-	return value, nil
+	if !slices.Contains(queryFormats, normalized) {
+		return nil, errQueryFormat
+	}
+	return sentFormat(normalized), nil
 }
 
 // encodeQuery returns the query as the JSON string the body carries, which
@@ -756,31 +762,38 @@ func schemaResponseFormat(input SchemaInput) (*gl.OrbitResponseFormatValue, erro
 }
 
 // responseFormat normalizes a user-supplied format string to the value
-// GitLab accepts. Returns (nil, false, nil) when the input is empty.
-//
-// GitLab declares "raw" and "llm" and nothing else. "json" is read as "raw"
-// rather than refused, because it was offered here as a value until GitLab's
-// refusal of it was measured and a caller may still send it; anything else is
-// refused here, before a request is made.
+// GitLab accepts. Returns (nil, false, nil) when the input is empty, and
+// refuses what [contentFormats] does not hold before a request is made.
 func responseFormat(format, field string) (*gl.OrbitResponseFormatValue, bool, error) {
-	normalized := strings.ToLower(strings.TrimSpace(format))
+	normalized := normalizedFormat(format)
 	if normalized == "" {
 		return nil, false, nil
 	}
-	switch normalized {
-	case string(gl.OrbitResponseFormatRaw), string(gl.OrbitResponseFormatLLM):
-		value := gl.OrbitResponseFormatValue(normalized)
-		return &value, true, nil
-	case jsonFormatSynonym:
-		value := gl.OrbitResponseFormatRaw
-		return &value, true, nil
-	default:
+	if !slices.Contains(contentFormats, normalized) {
 		return nil, false, errors.New("invalid " + field + ": use raw or llm")
 	}
+	return sentFormat(normalized), true, nil
+}
+
+// normalizedFormat is a format as the published lists spell it.
+func normalizedFormat(format string) string {
+	return strings.ToLower(strings.TrimSpace(format))
+}
+
+// sentFormat is the name GitLab has for a published format: its own, but for
+// [jsonFormatSynonym].
+func sentFormat(published string) *gl.OrbitResponseFormatValue {
+	value := gl.OrbitResponseFormatValue(published)
+	if published == jsonFormatSynonym {
+		value = gl.OrbitResponseFormatRaw
+	}
+	return &value
 }
 
 // jsonFormatSynonym is the one response format this server accepts that
-// GitLab does not, read as raw by [responseFormat].
+// GitLab does not. It is sent as raw rather than refused, because it was
+// offered here as a value until GitLab's refusal of it was measured and a
+// caller may still send it.
 const jsonFormatSynonym = "json"
 
 // responseFormatName returns the string form of a format pointer, or
