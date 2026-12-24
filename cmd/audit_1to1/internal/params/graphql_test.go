@@ -374,7 +374,8 @@ func TestRun_Repository_HoldsTheParamsOfTheRoutesAnsweredOverGraphQL(t *testing.
 		})
 	}
 	for param, argument := range map[string]string{
-		"PATCH /namespaces/:id/-/work_items/:work_item_iid features[progress][start_value]": "WorkItemUpdateInput.progressWidget",
+		routeEpicNotes + " activity_filter": "WorkItemWidgetNotes.discussions(filter)",
+		routeWorkItemChildren + " state":    "WorkItemWidgetHierarchy.children(state)",
 	} {
 		t.Run(param, func(t *testing.T) {
 			if finding := declared[param]; finding.Category != coverNotOfferedYet || finding.Names != argument {
