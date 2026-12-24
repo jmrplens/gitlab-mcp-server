@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"reflect"
 	"strings"
@@ -328,6 +329,7 @@ func TestWriteWorkItemFeatures_CardShowsWhatWasAskedFor(t *testing.T) {
 		{"none there", &WorkItemFeatures{}, "## Card\n\nGitLab answered none of the widgets include names: the item has none of them, or the token may not read them.\n"},
 		{"one", &WorkItemFeatures{Severity: &WorkItemSeverityFeature{Severity: "HIGH"}}, "## Card\n\n### Included widgets\n\n```json\n{\n  \"severity\": {\n    \"severity\": \"HIGH\"\n  }\n}\n```\n"},
 		{"an instant", &WorkItemFeatures{AgentPlan: &WorkItemAgentPlanFeature{UpdatedAt: "2026-12-01T10:30:00Z"}}, "## Card\n\n### Included widgets\n\n```json\n{\n  \"agent_plan\": {\n    \"ai_planning_enabled\": false,\n    \"has_content\": false,\n    \"updated_at\": \"1 Dec 2026 10:30 UTC\"\n  }\n}\n```\n"},
+		{"one JSON has no spelling for", &WorkItemFeatures{CustomFields: &WorkItemCustomFieldsFeature{CustomFieldValues: []WorkItemCustomFieldOutput{{NumberValue: new(math.NaN())}}}}, "## Card\n\n"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
