@@ -56,8 +56,8 @@ func TestGraphQLOptionalFields_Override_PublishesTheNames(t *testing.T) {
 }
 
 // TestGraphQLPageCost_Refuse_NamesTheLargestPageThatFits covers both ways a
-// page is sized, the page that costs exactly what GitLab allows and the one
-// that costs more.
+// page is sized, the page that costs exactly what GitLab allows, the one that
+// costs more, and fields no page is small enough for.
 func TestGraphQLPageCost_Refuse_NamesTheLargestPageThatFits(t *testing.T) {
 	cost := GraphQLPageCost{PerPage: 120}
 	tests := []struct {
@@ -70,6 +70,7 @@ func TestGraphQLPageCost_Refuse_NamesTheLargestPageThatFits(t *testing.T) {
 		{name: "above, forward", variables: map[string]any{"first": 100}, extra: 80, want: "for a page of 100 items: send first 25 or less"},
 		{name: "above, backward", variables: map[string]any{"last": 26}, extra: 80, want: "for a page of 26 items: send last 25 or less"},
 		{name: "at the limit", variables: map[string]any{"last": 25}, extra: 80},
+		{name: "above, with no page that fits", variables: map[string]any{"first": 1}, extra: 200, want: "however small the page: name fewer fields"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,6 +113,9 @@ func TestVulnerabilityShapes_NothingAnswered_IsLeftOut(t *testing.T) {
 	yes := true
 	if got := NewAIResolutionOutput(nil, &yes); got == nil || got.Available != nil || got.Enabled != &yes {
 		t.Errorf("one flag of two = %+v, want the one GitLab answered", got)
+	}
+	if got := NewAIResolutionOutput(&yes, nil); got == nil || got.Available != &yes || got.Enabled != nil {
+		t.Errorf("the other flag of two = %+v, want the one GitLab answered", got)
 	}
 }
 

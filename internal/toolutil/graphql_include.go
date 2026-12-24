@@ -112,6 +112,9 @@ func (c GraphQLPageCost) Refuse(variables map[string]any, extra int) error {
 	for fits > 0 && c.complexity(extra, fits) > graphQLMaxComplexity {
 		fits--
 	}
+	if fits == 0 {
+		return fmt.Errorf("%s asks for more than GitLab answers in one query, however small the page: name fewer fields", GraphQLIncludeParam)
+	}
 	return fmt.Errorf("%s asks for more than GitLab answers in one query for a page of %d items: send %s %d or less, or name fewer fields",
 		GraphQLIncludeParam, size, param, fits)
 }
