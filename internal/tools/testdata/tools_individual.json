@@ -25129,10 +25129,11 @@
           "type": "string"
         },
         "pagination": {
-          "description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page.",
+          "description": "Pagination method: legacy (page and per_page, the default, which offset names too) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page.",
           "enum": [
             "legacy",
-            "keyset"
+            "keyset",
+            "offset"
           ],
           "type": "string"
         },
@@ -88507,7 +88508,7 @@
           "type": "integer"
         },
         "status": {
-          "description": "Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure",
+          "description": "Response statuses to keep: HTTP status codes that GitLab knows by name, such as 200, 404 or 500 (it refuses any other, such as 299), or the categories successful, client_failure and server_failure",
           "items": {
             "type": "string"
           },
@@ -264974,7 +264975,7 @@
           ]
         },
         "status": {
-          "description": "Response statuses to keep: any HTTP status code from 100 to 511, such as 200 or 500, or the categories successful, client_failure and server_failure",
+          "description": "Response statuses to keep: HTTP status codes that GitLab knows by name, such as 200, 404 or 500 (it refuses any other, such as 299), or the categories successful, client_failure and server_failure",
           "items": {
             "type": "string"
           },
@@ -302548,11 +302549,12 @@
           "type": "string"
         },
         "pagination": {
-          "description": "Pagination method: legacy (page and per_page, the default) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page. none returns the whole tree in one answer and needs recursive:true.",
+          "description": "Pagination method: legacy (page and per_page, the default, which offset names too) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page. none returns the whole tree in one answer and needs recursive:true.",
           "enum": [
             "legacy",
             "keyset",
-            "none"
+            "none",
+            "offset"
           ],
           "type": "string"
         },

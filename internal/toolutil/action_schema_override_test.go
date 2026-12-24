@@ -715,7 +715,8 @@ func TestSchemaItemsEnumOverride_StatesTheValuesOfEachElement(t *testing.T) {
 
 // TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes
 // verifies the pagination of a route that refuses offset offers legacy and
-// keyset in its place, with the value a route adds and what it means.
+// keyset, with the value a route adds and what it means, and says that the
+// offset it still takes is legacy.
 func TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -723,8 +724,8 @@ func TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes(t *test
 		want     []any
 		says     string
 	}{
-		{"the two every such route takes", SchemaPaginationOverride(""), []any{"legacy", "keyset"}, "next_page_token rather than next_page."},
-		{"one more", SchemaPaginationOverride(" none is everything.", "none"), []any{"legacy", "keyset", "none"}, "next_page. none is everything."},
+		{"the two every such route takes", SchemaPaginationOverride(""), []any{"legacy", "keyset", "offset"}, "next_page_token rather than next_page."},
+		{"one more", SchemaPaginationOverride(" none is everything.", "none"), []any{"legacy", "keyset", "none", "offset"}, "next_page. none is everything."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -737,8 +738,8 @@ func TestSchemaPaginationOverride_ClosesThePaginationToWhatTheRouteTakes(t *test
 				t.Errorf("enum = %v, want %v", property["enum"], tt.want)
 			}
 			description, _ := property["description"].(string)
-			if !strings.HasSuffix(description, tt.says) || strings.Contains(description, "offset") {
-				t.Errorf("description = %q, want it to end %q and offer no offset", description, tt.says)
+			if !strings.HasSuffix(description, tt.says) || !strings.Contains(description, "legacy (page and per_page, the default, which offset names too)") {
+				t.Errorf("description = %q, want it to end %q and to say offset is legacy", description, tt.says)
 			}
 		})
 	}

@@ -5,6 +5,7 @@ package testutil
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -64,9 +65,17 @@ func reportInputEnum(t inputEnumReporter, schemas map[string]map[string]any, key
 		node = items
 	}
 	var got []string
-	members, _ := node["enum"].([]any)
-	for _, member := range members {
-		got = append(got, fmt.Sprint(member))
+	if enum, published := node["enum"]; published {
+		// A schema holds the list as []any where it was decoded and as the type
+		// of the Go list it was written from elsewhere, []string among them.
+		members := reflect.ValueOf(enum)
+		if members.Kind() != reflect.Slice {
+			t.Error(fmt.Sprintf("%s publishes an enum of type %T, which is no list", key, enum))
+			return
+		}
+		for i := range members.Len() {
+			got = append(got, fmt.Sprint(members.Index(i).Interface()))
+		}
 	}
 	if !slices.Equal(got, want) {
 		t.Error(fmt.Sprintf("%s publishes %q, want %q", key, got, want))

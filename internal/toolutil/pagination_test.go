@@ -336,6 +336,19 @@ func TestApplyListOptions_SetsOffsetAndKeyset(t *testing.T) {
 	}
 }
 
+// TestLegacyPagination_RenamesOffsetAlone verifies offset is the one method
+// renamed, to legacy, and that the page token stays beside it.
+func TestLegacyPagination_RenamesOffsetAlone(t *testing.T) {
+	for given, want := range map[string]string{"offset": "legacy", "legacy": "legacy", "keyset": "keyset", "none": "none", "": ""} {
+		t.Run(given, func(t *testing.T) {
+			got := LegacyPagination(KeysetPaginationInput{Pagination: given, PageToken: "tok"})
+			if got != (KeysetPaginationInput{Pagination: want, PageToken: "tok"}) {
+				t.Errorf("LegacyPagination(%q) = %+v, want %q and the token", given, got, want)
+			}
+		})
+	}
+}
+
 // TestApplyListOptions_OnlyNonZero verifies that zero-valued pagination inputs
 // leave the corresponding gl.ListOptions fields untouched, and that a nil opts
 // pointer is a safe no-op.

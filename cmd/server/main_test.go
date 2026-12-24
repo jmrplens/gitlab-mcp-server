@@ -3366,7 +3366,7 @@ func TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut(t *testing.T) {
 		},
 		{
 			name: "a value outside the set", individual: "gitlab_commit_list", meta: "gitlab_repository", action: "commit_list",
-			params: map[string]any{"project_id": "1", "pagination": "offset"}, refused: "does not equal any of",
+			params: map[string]any{"project_id": "1", "pagination": "cursor"}, refused: "does not equal any of",
 		},
 	}
 	surfaces := []struct {
@@ -3409,6 +3409,87 @@ func TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut(t *testing.T) {
 				result, err := session.CallTool(t.Context(), params)
 				if answer := answeredText(result, err); !strings.Contains(answer, want) {
 					t.Errorf("answered %q, want it to say %q", answer, want)
+				}
+			})
+		}
+	}
+}
+
+// TestCreateServer_ClosedInputs_EarlierNames_ReachGitLabAsItsOwn verifies that
+// a value release 3.10.1 documented under a name GitLab does not have is still
+// taken by every surface once the parameter publishes GitLab's values, the
+// surfaces that hold a call to its schema among them, and reaches GitLab under
+// the name it has there.
+func TestCreateServer_ClosedInputs_EarlierNames_ReachGitLabAsItsOwn(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	var last atomic.Value
+	// Built by hand, as this package's clients are: testutil.NewTestClient
+	// records every request for the request inventory, which holds none under
+	// cmd/server.
+	gitlab := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		last.Store(r.Method + " " + r.URL.Path + " " + r.URL.Query().Get("pagination"))
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	t.Cleanup(gitlab.Close)
+	client, err := gitlabclient.NewClient(&config.Config{GitLabURL: gitlab.URL, GitLabToken: testToken, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("create the GitLab client: %v", err)
+	}
+	calls := []struct {
+		name, individual, meta, action string
+		params                         map[string]any
+		want                           string
+	}{
+		{
+			name: "slack-application", individual: "gitlab_delete_integration", meta: "gitlab_project", action: "integration_delete",
+			params: map[string]any{"project_id": "1", "slug": "slack-application"},
+			want:   "DELETE /api/v4/projects/1/integrations/gitlab-slack-application ",
+		},
+		{
+			name: "offset on a commit list", individual: "gitlab_commit_list", meta: "gitlab_repository", action: "commit_list",
+			params: map[string]any{"project_id": "1", "pagination": "offset"},
+			want:   "GET /api/v4/projects/1/repository/commits legacy",
+		},
+		{
+			name: "offset on a tree", individual: "gitlab_repository_tree", meta: "gitlab_repository", action: "tree",
+			params: map[string]any{"project_id": "1", "pagination": "offset"},
+			want:   "GET /api/v4/projects/1/repository/tree legacy",
+		},
+	}
+	for _, surface := range []struct {
+		name string
+		cfg  config.ServerConfig
+	}{
+		{name: "individual", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceIndividual}},
+		{name: "meta compact", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaCompact}},
+		{name: "meta full", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta, MetaParamSchema: config.MetaParamSchemaFull}},
+		{name: "meta opaque", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceMeta}},
+		{name: "dynamic", cfg: config.ServerConfig{ToolSurface: config.ToolSurfaceDynamic}},
+	} {
+		// Not mustCreateServer, whose servers are shared between tests and ask
+		// the client the first of them was built with.
+		session := newInMemorySession(t, createServerWithin(t, client, &surface.cfg))
+		for _, call := range calls {
+			t.Run(surface.name+"/"+call.name, func(t *testing.T) {
+				last.Store("")
+				params := &mcp.CallToolParams{Name: call.individual, Arguments: call.params}
+				switch surface.cfg.ToolSurface {
+				case config.ToolSurfaceMeta:
+					params = &mcp.CallToolParams{Name: call.meta, Arguments: map[string]any{"action": call.action, "params": call.params}}
+				case config.ToolSurfaceDynamic:
+					id := strings.TrimPrefix(call.meta, "gitlab_") + "." + call.action
+					params = &mcp.CallToolParams{Name: "gitlab_execute_action", Arguments: map[string]any{"action": id, "params": call.params}}
+				}
+				result, callErr := session.CallTool(t.Context(), params)
+				if callErr != nil || result.IsError {
+					t.Fatalf("answered %q, want the call served", answeredText(result, callErr))
+				}
+				if got := last.Load(); got != call.want {
+					t.Errorf("GitLab was asked %q, want %q", got, call.want)
 				}
 			})
 		}

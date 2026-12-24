@@ -25,6 +25,32 @@ func TestActionSpecs_Cadence_PublishesTheDaysGitLabTakes(t *testing.T) {
 	})
 }
 
+// TestActionSpecs_Cadence_ProseNamesEveryDayPublished holds the sentences a
+// constant has to spell the days in, the parameter's description and the two
+// Usage lines, to the list the schemas and the check read.
+func TestActionSpecs_Cadence_ProseNamesEveryDayPublished(t *testing.T) {
+	const days = "1, 7, 14, 30 or 90"
+	listed := strings.ReplaceAll(toolutil.EnumValuesText(cadenceEnum()), ", 90", " or 90")
+	if listed != days {
+		t.Fatalf("the cadences are %q, and the prose below says %q", listed, days)
+	}
+	specs := map[string]toolutil.ActionSpec{}
+	for _, spec := range ActionSpecs(nil) {
+		specs[spec.Name] = spec
+	}
+	for _, name := range []string{"cleanup_policy_create", "cleanup_policy_update"} {
+		t.Run(name, func(t *testing.T) {
+			spec := specs[name]
+			properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+			cadence, _ := properties["cadence"].(map[string]any)
+			description, _ := cadence["description"].(string)
+			if !strings.Contains(description, days) || !strings.Contains(spec.Usage, days) {
+				t.Errorf("description %q and usage %q, want both to name %s", description, spec.Usage, days)
+			}
+		})
+	}
+}
+
 // TestActionSpecs_EveryAction_IsPremiumAndDescribed asserts that the package
 // declares the sixty-one actions, each Premium, owned here, with its
 // individual tool, discovery metadata and a classification that fits what

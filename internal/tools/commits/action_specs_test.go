@@ -14,18 +14,18 @@ import (
 )
 
 // TestActionSpecs_ClosedInputs_OfferWhatTheCommitRoutesTake holds both names
-// of the commit list to the methods its route takes: GitLab calls the default
-// legacy there and answers offset, which the shared parameter offers, with
-// 400. The content of a file an action of a commit writes is one of the two
-// encodings the create declares.
+// of the commit list to the methods its route takes and to offset, the earlier
+// name of legacy, which the handler sends as legacy because GitLab answers it
+// with 400. The content of a file an action of a commit writes is one of the
+// two encodings the create declares.
 func TestActionSpecs_ClosedInputs_OfferWhatTheCommitRoutesTake(t *testing.T) {
 	schemas := map[string]map[string]any{}
 	for _, spec := range ActionSpecs(nil) {
 		schemas[spec.Name] = spec.Route.InputSchema
 	}
 	testutil.AssertInputEnums(t, schemas, map[string][]string{
-		"commit_list.pagination":  {"legacy", "keyset"},
-		"file_history.pagination": {"legacy", "keyset"},
+		"commit_list.pagination":  {"legacy", "keyset", "offset"},
+		"file_history.pagination": {"legacy", "keyset", "offset"},
 
 		"commit_create.actions.encoding": {"text", "base64"},
 	})

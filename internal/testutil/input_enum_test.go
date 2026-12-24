@@ -10,8 +10,8 @@ import (
 )
 
 // enumSchemas is one action with a string, a list, a nested object, a list of
-// objects, a free string and a list whose enum sits where no array satisfies
-// it.
+// objects, a free string, a list whose enum sits where no array satisfies it,
+// a string and a list whose enum is a []string, and an enum that is no list.
 func enumSchemas() map[string]map[string]any {
 	enum := func(values ...any) map[string]any { return map[string]any{"type": "string", "enum": values} }
 	return map[string]map[string]any{"create": {"properties": map[string]any{
@@ -21,13 +21,16 @@ func enumSchemas() map[string]map[string]any {
 		"links":  map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"level": enum(0, 30)}}},
 		"name":   map[string]any{"type": "string"},
 		"wrong":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "enum": []any{"api"}},
+		"kind":   map[string]any{"type": "string", "enum": []string{"alpha", "beta"}},
+		"kinds":  map[string]any{"type": "array", "items": map[string]any{"type": "string", "enum": []string{"alpha"}}},
+		"broken": map[string]any{"type": "string", "enum": "alpha"},
 	}}}
 }
 
 // TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives verifies the values
 // are read from a string, from the items of a list, from a nested object and
-// from the objects of a list, and that nil states a parameter that publishes
-// none.
+// from the objects of a list, whichever Go list holds them, and that nil
+// states a parameter that publishes none.
 func TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives(t *testing.T) {
 	AssertInputEnums(t, enumSchemas(), map[string][]string{
 		"create.status":      {"open", "closed"},
@@ -35,6 +38,8 @@ func TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives(t *testing.T) {
 		"create.rule.access": {"group"},
 		"create.links.level": {"0", "30"},
 		"create.name":        nil,
+		"create.kind":        {"alpha", "beta"},
+		"create.kinds":       {"alpha"},
 	})
 }
 
@@ -54,10 +59,12 @@ func TestAssertInputEnums_ReportsWhatDiffers(t *testing.T) {
 		values []string
 		want   string
 	}{
-		"unknown action":    {key: "update.status", want: "no action is named update"},
-		"unknown parameter": {key: "create.state", want: "no parameter at create.state"},
-		"other values":      {key: "create.status", values: []string{"open"}, want: `publishes ["open" "closed"], want ["open"]`},
-		"enum on the list":  {key: "create.wrong", want: "publishes its enum on the list"},
+		"unknown action":        {key: "update.status", want: "no action is named update"},
+		"unknown parameter":     {key: "create.state", want: "no parameter at create.state"},
+		"other values":          {key: "create.status", values: []string{"open"}, want: `publishes ["open" "closed"], want ["open"]`},
+		"enum on the list":      {key: "create.wrong", want: "publishes its enum on the list"},
+		"a []string wanted nil": {key: "create.kind", want: `publishes ["alpha" "beta"], want []`},
+		"an enum that is none":  {key: "create.broken", want: "publishes an enum of type string, which is no list"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

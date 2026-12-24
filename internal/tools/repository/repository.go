@@ -124,7 +124,7 @@ func Tree(ctx context.Context, client *gitlabclient.Client, input TreeInput) (Tr
 	if input.WithLastCommit {
 		opts.WithLastCommit = new(true)
 	}
-	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
+	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.LegacyPagination(input.KeysetPaginationInput))
 
 	nodes, resp, err := client.GL().Repositories.ListTree(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {

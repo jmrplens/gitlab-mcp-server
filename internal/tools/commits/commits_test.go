@@ -1893,6 +1893,19 @@ func TestCommitList_WithAllOptions(t *testing.T) {
 	}
 }
 
+// TestCommitList_OffsetPagination_IsSentAsLegacy verifies that offset, the
+// name this server gave the default method before it published the route's
+// values, reaches GitLab as legacy, since GitLab answers offset with 400.
+func TestCommitList_OffsetPagination_IsSentAsLegacy(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertQueryParam(t, r, "pagination", "legacy")
+		testutil.RespondJSON(w, http.StatusOK, `[]`)
+	}))
+	if _, err := List(t.Context(), client, ListInput{ProjectID: "42", Pagination: "offset"}); err != nil {
+		t.Fatalf(fmtCommitListErr, err)
+	}
+}
+
 // TestCommitDiff_WithUnidiff verifies the CommitDiff_WithUnidiff handler.
 // The mock GitLab API at /api/v4/projects/42/repository/commits/abc/diff (GET) responds with HTTP OK.
 // It asserts the returned output matches the expected fields.
