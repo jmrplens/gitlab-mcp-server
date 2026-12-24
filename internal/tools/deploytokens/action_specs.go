@@ -130,7 +130,8 @@ func deployTokenOptions(actionName, individualTool string) toolutil.ActionSpecOp
 		// GitLab deploy tokens take a full ISO 8601 timestamp for expires_at
 		// (client-go *time.Time), unlike the date-only canonical default.
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides,
-			toolutil.SchemaFormatOverride("expires_at", "date-time"))
+			toolutil.SchemaFormatOverride("expires_at", "date-time"),
+			toolutil.SchemaItemsEnumOverride("scopes", deployTokenScopes...))
 	}
 
 	decorateDeployTokenMeta(&options, actionName)

@@ -1,0 +1,67 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package testutil
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// enumSchemas is one action with a string, a list, a nested object, a free
+// string and a list whose enum sits where no array satisfies it.
+func enumSchemas() map[string]map[string]any {
+	enum := func(values ...any) map[string]any { return map[string]any{"type": "string", "enum": values} }
+	return map[string]map[string]any{"create": {"properties": map[string]any{
+		"status": enum("open", "closed"),
+		"scopes": map[string]any{"type": "array", "items": enum("api")},
+		"rule":   map[string]any{"type": "object", "properties": map[string]any{"access": enum("group")}},
+		"name":   map[string]any{"type": "string"},
+		"wrong":  map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "enum": []any{"api"}},
+	}}}
+}
+
+// TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives verifies the values
+// are read from a string, from the items of a list and from a nested object,
+// and that nil states a parameter that publishes none.
+func TestAssertInputEnums_ReadsEachParameterWhereItsEnumLives(t *testing.T) {
+	AssertInputEnums(t, enumSchemas(), map[string][]string{
+		"create.status":      {"open", "closed"},
+		"create.scopes":      {"api"},
+		"create.rule.access": {"group"},
+		"create.name":        nil,
+	})
+}
+
+// enumErrors records what the assertion reports.
+type enumErrors struct{ messages []string }
+
+func (e *enumErrors) Helper() {}
+
+func (e *enumErrors) Error(args ...any) { e.messages = append(e.messages, fmt.Sprint(args...)) }
+
+// TestAssertInputEnums_ReportsWhatDiffers verifies each way a schema can fail
+// the assertion is reported, a parameter that is not there among them, so a
+// renamed action cannot pass for one that publishes nothing.
+func TestAssertInputEnums_ReportsWhatDiffers(t *testing.T) {
+	cases := map[string]struct {
+		key    string
+		values []string
+		want   string
+	}{
+		"unknown action":    {key: "update.status", want: "no action is named update"},
+		"unknown parameter": {key: "create.state", want: "no parameter at create.state"},
+		"other values":      {key: "create.status", values: []string{"open"}, want: `publishes ["open" "closed"], want ["open"]`},
+		"enum on the list":  {key: "create.wrong", want: "publishes its enum on the list"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			recorder := &enumErrors{}
+			reportInputEnum(recorder, enumSchemas(), tc.key, tc.values)
+			if len(recorder.messages) != 1 || !strings.Contains(recorder.messages[0], tc.want) {
+				t.Errorf("reported %q, want one message containing %q", recorder.messages, tc.want)
+			}
+		})
+	}
+}

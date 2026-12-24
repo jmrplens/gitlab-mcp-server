@@ -3181,12 +3181,12 @@ func resolveMetaDefinition(definition map[string]any) *jsonschema.Resolved {
 
 // compactParamsSchema returns a reduced copy of a per-action params schema
 // containing only property names with their declared type and (when present)
-// enum values, an enum that is not a list of non-empty strings becoming a
-// description that names its values ([ServableEnum]). Descriptions, required,
-// and $defs are dropped otherwise. A top-level
-// $ref is resolved against the schema's own $defs once, then $defs is
-// discarded. Best-effort: shapes we don't recognize are replaced with an
-// open object schema rather than panicking.
+// enum values, those of a list on its items, an enum that is not a list of
+// non-empty strings becoming a description that names its values
+// ([ServableEnum]). Descriptions, required, and $defs are dropped otherwise.
+// A top-level $ref is resolved against the schema's own $defs once, then
+// $defs is discarded. Best-effort: shapes we don't recognize are replaced
+// with an open object schema rather than panicking.
 func compactParamsSchema(s map[string]any) map[string]any {
 	if s == nil {
 		return nil
@@ -3206,19 +3206,10 @@ func compactParamsSchema(s map[string]any) map[string]any {
 			compact[k] = map[string]any{}
 			continue
 		}
-		entry := map[string]any{}
-		if t, has := pm["type"]; has {
-			entry["type"] = t
-		}
-		if e, has := pm["enum"]; has {
-			if ServableEnum(e) {
-				entry["enum"] = e
-			} else {
-				// An enum no client may be served keeps its values in a
-				// description of its own, which compact otherwise drops.
-				values, _ := enumValues(e)
-				entry["description"] = describeEnumValues("", values)
-			}
+		entry := compactProperty(pm)
+		// The values of a list are its elements', so its enum sits on them.
+		if items, _ := pm["items"].(map[string]any); items["enum"] != nil {
+			entry["items"] = compactProperty(items)
 		}
 		if declaresObjectType(pm) {
 			entry["additionalProperties"] = compactAdditionalProperties(pm)
@@ -3230,6 +3221,26 @@ func compactParamsSchema(s map[string]any) map[string]any {
 		"properties":           compact,
 		"additionalProperties": true,
 	}
+}
+
+// compactProperty is what the compact schema says of one property, or of the
+// elements of a list: its type and the values its enum closes it to.
+func compactProperty(property map[string]any) map[string]any {
+	entry := map[string]any{}
+	if t, has := property["type"]; has {
+		entry["type"] = t
+	}
+	if e, has := property["enum"]; has {
+		if ServableEnum(e) {
+			entry["enum"] = e
+		} else {
+			// An enum no client may be served keeps its values in a
+			// description of its own, which compact otherwise drops.
+			values, _ := enumValues(e)
+			entry["description"] = describeEnumValues("", values)
+		}
+	}
+	return entry
 }
 
 // declaresObjectType reports whether a property schema's type is object, on

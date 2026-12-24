@@ -107,6 +107,22 @@ func TestActionSpecs_OnlyTheListActionConstrainsState(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_CreateScopes_PublishWhatAPersonalTokenTakes holds the
+// administrator's token create and the impersonation one to the same scopes:
+// the first route declares them, and the second refuses any other through the
+// model both tokens are.
+func TestActionSpecs_CreateScopes_PublishWhatAPersonalTokenTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	want := toolutil.PersonalAccessTokenScopes()
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"create_impersonation_token.scopes":   want,
+		"create_personal_access_token.scopes": want,
+	})
+}
+
 // schemaEnum returns the enum values a JSON Schema publishes for property, or
 // nil when the property or its enum is absent.
 func schemaEnum(t *testing.T, schema map[string]any, property string) []string {

@@ -6,6 +6,7 @@ package deploytokens
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -95,13 +96,26 @@ type GetGroupInput struct {
 	DeployTokenID int64                `json:"deploy_token_id" jsonschema:"Deploy token ID,required"`
 }
 
+// deployTokenScopes are the scopes a project or group deploy token can carry
+// (DeployToken::AVAILABLE_SCOPES in app/models/deploy_token.rb at GitLab
+// 19.7.0-ee), which both create routes hold the param to.
+var deployTokenScopes = []string{
+	"read_repository",
+	"read_registry", "write_registry",
+	"read_package_registry", "write_package_registry",
+	"read_virtual_registry", "write_virtual_registry",
+}
+
+// hintDeployTokenScopes names the scopes in the refusal of a create.
+var hintDeployTokenScopes = "scopes must be one of {" + strings.Join(deployTokenScopes, ", ") + "}"
+
 // CreateProjectInput represents parameters for creating a project deploy token.
 type CreateProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Name      string               `json:"name" jsonschema:"Deploy token name,required"`
 	ExpiresAt string               `json:"expires_at,omitempty" jsonschema:"Expiry, an ISO 8601 timestamp such as 2025-01-01T00:00:00Z, or a date such as 2025-01-01 read as midnight UTC"`
 	Username  string               `json:"username,omitempty" jsonschema:"Username for the deploy token"`
-	Scopes    []string             `json:"scopes" jsonschema:"Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry),required"`
+	Scopes    []string             `json:"scopes" jsonschema:"Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy,required"`
 }
 
 // CreateGroupInput represents parameters for creating a group deploy token.
@@ -110,7 +124,7 @@ type CreateGroupInput struct {
 	Name      string               `json:"name" jsonschema:"Deploy token name,required"`
 	ExpiresAt string               `json:"expires_at,omitempty" jsonschema:"Expiry, an ISO 8601 timestamp such as 2025-01-01T00:00:00Z, or a date such as 2025-01-01 read as midnight UTC"`
 	Username  string               `json:"username,omitempty" jsonschema:"Username for the deploy token"`
-	Scopes    []string             `json:"scopes" jsonschema:"Array of scopes (read_repository, read_registry, write_registry, read_package_registry, write_package_registry),required"`
+	Scopes    []string             `json:"scopes" jsonschema:"Scopes of the token. Pushing a container image needs read_registry beside write_registry. The virtual_registry scopes reach the group's dependency proxy and virtual registries, where the instance runs the proxy,required"`
 }
 
 // DeleteProjectInput represents parameters for deleting a project deploy token.
@@ -234,7 +248,7 @@ func CreateProject(ctx context.Context, client *gitlabclient.Client, input Creat
 	return createDeployToken(ctx, input.ProjectID, "project_id", deployTokenCreateRequest{
 		Name: input.Name, Username: input.Username, ExpiresAt: input.ExpiresAt, Scopes: input.Scopes,
 	}, "deploy_token_create_project",
-		"scopes must be one of {read_repository, read_registry, write_registry, read_package_registry, write_package_registry, read_virtual_registry}; name unique within project; requires Maintainer role",
+		hintDeployTokenScopes+"; name unique within project; requires Maintainer role",
 		func(scopeID string, req deployTokenCreateRequest, expiresAt *time.Time) (*gl.DeployToken, *gl.Response, error) {
 			opts := &gl.CreateProjectDeployTokenOptions{Name: new(req.Name), Scopes: &req.Scopes, ExpiresAt: expiresAt}
 			if req.Username != "" {
@@ -249,7 +263,7 @@ func CreateGroup(ctx context.Context, client *gitlabclient.Client, input CreateG
 	return createDeployToken(ctx, input.GroupID, "group_id", deployTokenCreateRequest{
 		Name: input.Name, Username: input.Username, ExpiresAt: input.ExpiresAt, Scopes: input.Scopes,
 	}, "deploy_token_create_group",
-		"scopes must be one of {read_repository, read_registry, write_registry, read_package_registry, write_package_registry, read_virtual_registry}; name unique within group; requires Owner role",
+		hintDeployTokenScopes+"; name unique within group; requires Owner role",
 		func(scopeID string, req deployTokenCreateRequest, expiresAt *time.Time) (*gl.DeployToken, *gl.Response, error) {
 			opts := &gl.CreateGroupDeployTokenOptions{Name: new(req.Name), Scopes: &req.Scopes, ExpiresAt: expiresAt}
 			if req.Username != "" {

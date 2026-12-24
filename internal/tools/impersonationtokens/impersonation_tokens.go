@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -100,7 +101,7 @@ type CreateInput struct {
 	UserID         int64                               `json:"user_id" jsonschema:"GitLab user ID,required"`
 	Name           string                              `json:"name" jsonschema:"Name of the impersonation token,required"`
 	Description    string                              `json:"description,omitempty" jsonschema:"Description of the token, up to 255 characters"`
-	Scopes         []string                            `json:"scopes,omitempty" jsonschema:"Classic scopes of the token (api/read_user/read_api/read_repository/write_repository/read_registry/write_registry/sudo/admin_mode/create_runner/manage_runner/ai_features/k8s_proxy). Send this or granular_scopes, not both"`
+	Scopes         []string                            `json:"scopes,omitempty" jsonschema:"Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing"`
 	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitempty" jsonschema:"Grant of a fine-grained token, one entry per access and its permissions. Send this or scopes, not both"`
 	ExpiresAt      string                              `json:"expires_at,omitempty" jsonschema:"Token expiration date (YYYY-MM-DD)"`
 }
@@ -118,7 +119,7 @@ type RevokeInput struct {
 type CreatePATInput struct {
 	UserID         int64                               `json:"user_id" jsonschema:"GitLab user ID,required"`
 	Name           string                              `json:"name" jsonschema:"Name of the personal access token,required"`
-	Scopes         []string                            `json:"scopes,omitempty" jsonschema:"Classic scopes of the token. Send this or granular_scopes, not both"`
+	Scopes         []string                            `json:"scopes,omitempty" jsonschema:"Classic scopes of the token. Send this or granular_scopes, not both. GitLab refuses the registry scopes where its container registry is off and the virtual_registry ones where its dependency proxy is. granular alone grants nothing"`
 	GranularScopes []tokengrantdata.GranularScopeInput `json:"granular_scopes,omitempty" jsonschema:"Grant of a fine-grained token, one entry per access and its permissions, applied to the user the token is for (GitLab 19.6 and later). Send this or scopes, not both"`
 	Description    string                              `json:"description,omitempty" jsonschema:"Description for the token"`
 	ExpiresAt      string                              `json:"expires_at,omitempty" jsonschema:"Token expiration date (YYYY-MM-DD)"`
@@ -250,7 +251,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	token, _, err := client.GL().Users.CreateImpersonationToken(input.UserID, opts, gl.WithContext(ctx))
 	if err != nil {
 		return Output{}, tokengrantdata.WrapCreateErr("create_impersonation_token", err, granular != nil, toolutil.IsPermissionRefusal,
-			"creating impersonation tokens requires admin token; scopes must be from {api, read_user, read_api, read_repository, write_repository, read_registry, write_registry, sudo, admin_mode, create_runner, manage_runner, ai_features, k8s_proxy}; expires_at format YYYY-MM-DD")
+			"creating impersonation tokens requires admin token; scopes must be from {"+strings.Join(toolutil.PersonalAccessTokenScopes(), ", ")+"}; expires_at format YYYY-MM-DD")
 	}
 	return capturedOutput("create_impersonation_token", token, captured)
 }

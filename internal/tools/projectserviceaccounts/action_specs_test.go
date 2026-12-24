@@ -146,6 +146,17 @@ func TestActionSpecs_ConditionalMetadataReachesOnlyTheActionsThatNeedIt(t *testi
 	}
 }
 
+// TestActionSpecs_PATScopes_PublishWhatAPersonalTokenTakes holds the token
+// create to the scopes of a personal access token, since a service account is
+// a user and its token no project token.
+func TestActionSpecs_PATScopes_PublishWhatAPersonalTokenTakes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{"service_account_pat_create.scopes": toolutil.PersonalAccessTokenScopes()})
+}
+
 // TestActionSpecs_TokenSortEnum_NamesTheEightDocumentedOrders verifies that
 // the token list publishes sort as the eight named orders the route documents
 // (access_token_params in lib/api/helpers/personal_access_tokens_helpers.rb at

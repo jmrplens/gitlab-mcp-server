@@ -30,8 +30,9 @@ const (
 // TestTokenExchange_ArtifactRegistryAudience_MintsAShortLivedJWT exchanges
 // the run's token on every surface and holds the answer to a Bearer JWT,
 // written under both of the names GitLab sends it under, living no longer
-// than was asked; an unknown audience is GitLab's 400, answered with the
-// audience it serves.
+// than was asked; an unknown audience is GitLab's 400 on the surfaces that
+// send it, answered with the audience it serves, and on the individual one
+// the refusal of the tool's own schema, which lists that audience.
 func TestTokenExchange_ArtifactRegistryAudience_MintsAShortLivedJWT(t *testing.T) {
 	e := harness.New(t)
 
@@ -49,7 +50,11 @@ func TestTokenExchange_ArtifactRegistryAudience_MintsAShortLivedJWT(t *testing.T
 			e.T.Errorf("token_exchange granted %d seconds, want from 1 to the %d asked", minted.ExpiresIn, tokenExchangeExpiresIn)
 		}
 
-		refused := harness.Refused(s, actionAccessTokenExchange, map[string]any{"audience": "e2e-unknown-audience"}, harness.FailureToolError)
+		class := harness.FailureToolError
+		if surface == harness.SurfaceIndividual {
+			class = harness.FailureInvalidParams
+		}
+		refused := harness.Refused(s, actionAccessTokenExchange, map[string]any{"audience": "e2e-unknown-audience"}, class)
 		assertMentions(e, "an audience GitLab does not know", refused, tokenExchangeAudience)
 	})
 }

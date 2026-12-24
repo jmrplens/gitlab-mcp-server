@@ -358,6 +358,14 @@ func TestActionSpecs_RotateAndGetAlone_CarryAnIndividualToolDescription(t *testi
 	}
 }
 
+// TestActionSpecs_PATScopes_PublishWhatAPersonalTokenTakes holds the token
+// create to the scopes of a personal access token, since a service account is
+// a user and its token no group token.
+func TestActionSpecs_PATScopes_PublishWhatAPersonalTokenTakes(t *testing.T) {
+	schema := groupServiceAccountMetadataSpecs(t)["gitlab_group_service_account_pat_create"].Route.InputSchema
+	testutil.AssertInputEnums(t, map[string]map[string]any{"create": schema}, map[string][]string{"create.scopes": toolutil.PersonalAccessTokenScopes()})
+}
+
 // TestActionSpecs_TokenStateEnum_IsPublishedOnThePATListingAlone holds the
 // input-schema override branch. `state` is not one of the parameters the
 // central table gives an enum to, so this override is the only thing telling a
@@ -365,15 +373,16 @@ func TestActionSpecs_RotateAndGetAlone_CarryAnIndividualToolDescription(t *testi
 // (access_token_params, lib/api/helpers/personal_access_tokens_helpers.rb:12
 // at v19.6.1-ee); landed on the other actions it would constrain a parameter
 // they do not have and leave the listing taking any string. The account list
-// carries the one other override, its order_by, which GitLab takes as id or
-// username (lib/api/group_service_accounts.rb:94, issue 1670).
+// carries an override of its own for order_by, which GitLab takes as id or
+// username (lib/api/group_service_accounts.rb:94, issue 1670), and the token
+// create one for its scopes.
 func TestActionSpecs_TokenStateEnum_IsPublishedOnThePATListingAlone(t *testing.T) {
 	byTool := groupServiceAccountMetadataSpecs(t)
 
 	got := toolsWhere(byTool, func(spec toolutil.ActionSpec) bool {
 		return len(spec.InputSchemaOverrides) > 0
 	})
-	want := []string{"gitlab_group_service_account_list", "gitlab_group_service_account_pat_list"}
+	want := []string{"gitlab_group_service_account_list", "gitlab_group_service_account_pat_create", "gitlab_group_service_account_pat_list"}
 	if !slices.Equal(got, want) {
 		t.Errorf("tools carrying an input-schema override = %v, want %v", got, want)
 	}

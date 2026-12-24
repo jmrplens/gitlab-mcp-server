@@ -52,6 +52,24 @@ func TestActionSpecs_Metadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_Scopes_PublishEveryDeployTokenScope holds both creates to
+// the seven scopes GitLab takes, write_virtual_registry among them, which
+// neither the description nor the refusal's hint named.
+func TestActionSpecs_Scopes_PublishEveryDeployTokenScope(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	want := []string{
+		"read_repository", "read_registry", "write_registry", "read_package_registry", "write_package_registry",
+		"read_virtual_registry", "write_virtual_registry",
+	}
+	testutil.AssertInputEnums(t, schemas, map[string][]string{
+		"deploy_token_create_project.scopes": want,
+		"deploy_token_create_group.scopes":   want,
+	})
+}
+
 // TestActionSpecs_DeleteErrors validates the DeleteErrors route through the catalog surface.
 // The test exercises the DELETE path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.

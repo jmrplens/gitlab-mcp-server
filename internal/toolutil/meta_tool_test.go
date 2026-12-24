@@ -3541,6 +3541,42 @@ func TestCompactParamsSchema_PropertyWithEnum(t *testing.T) {
 	}
 }
 
+// TestCompactParamsSchema_ListWithAnEnum_KeepsItOnItsElements verifies that a
+// list closed to a set keeps the set where it sits, on its elements: as the
+// enum for strings, as a description that names the values for the integers no
+// client may be served an enum of, and nothing at all for a list that states
+// none, whose elements the compact schema leaves out as before.
+func TestCompactParamsSchema_ListWithAnEnum_KeepsItOnItsElements(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		items map[string]any
+		want  any
+	}{
+		{
+			name:  "strings",
+			items: map[string]any{"type": "string", "enum": []any{"api", "read_api"}, "description": "should be stripped"},
+			want:  map[string]any{"type": "string", "enum": []any{"api", "read_api"}},
+		},
+		{
+			name:  "integers",
+			items: map[string]any{"type": "integer", "enum": []any{10, 20}},
+			want:  map[string]any{"type": "integer", "description": "One of: 10, 20."},
+		},
+		{name: "no enum", items: map[string]any{"type": "string"}, want: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := compactParamsSchema(map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"values": map[string]any{"type": "array", "items": tc.items}},
+			})
+			entry, _ := got["properties"].(map[string]any)["values"].(map[string]any)
+			if entry["type"] != "array" || !reflect.DeepEqual(entry["items"], tc.want) {
+				t.Errorf("values = %#v, want an array of %#v", entry, tc.want)
+			}
+		})
+	}
+}
+
 // TestCompactParamsSchema_ObjectProperty_KeepsItsKeysAccepted asserts that
 // the compact entry of an object-typed property says which keys it accepts,
 // and that the schema lockdown leaves that answer alone: a map stays open and

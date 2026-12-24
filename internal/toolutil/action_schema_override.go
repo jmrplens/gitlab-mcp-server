@@ -176,6 +176,15 @@ func SchemaItemsOverride(propertyPath string, values map[string]any) InputSchema
 	return InputSchemaOverride{PropertyPath: strings.TrimSpace(propertyPath), Items: true, Values: cloneSchemaMap(values)}
 }
 
+// SchemaItemsEnumOverride returns an input-schema override that constrains
+// each element of the string list at propertyPath to a fixed set of values:
+// [SchemaEnumOverride] for a parameter that takes several of them.
+func SchemaItemsEnumOverride(propertyPath string, values ...string) InputSchemaOverride {
+	override := SchemaEnumOverride(propertyPath, values...)
+	override.Items = true
+	return override
+}
+
 // SchemaItemsOneOfRequired returns an items override that requires each
 // element of the list at propertyPath to carry exactly one of propertyNames
 // with a value that is not null: GitLab's ExactlyOnePresentValidator on the
