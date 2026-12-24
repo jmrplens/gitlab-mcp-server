@@ -177,18 +177,9 @@ func securitySentDeclarations() []sentDeclaration {
 }
 
 // scannerDeclarations answers the scanner fields both packages leave out, the
-// same three in each.
+// same ones in each.
 func scannerDeclarations(pkg string) []sentDeclaration {
 	return []sentDeclaration{
-		{
-			Package:    pkg,
-			SchemaType: vulnerabilityScannerType,
-			Field:      "id",
-			Category:   categoryUnusedIdentifier,
-			Reason: "The scanner record's own global id. The scanner filter this server offers takes the id the " +
-				"report gives the scanner (externalId), which is published, and no action takes the global id, so " +
-				"it would be a handle nothing here accepts.",
-		},
 		{
 			Package:    pkg,
 			SchemaType: vulnerabilityScannerType,

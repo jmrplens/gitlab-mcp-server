@@ -503,6 +503,10 @@ const (
 const (
 	actionVulnerabilitySeverityCount           harness.ActionID = "vulnerability.severity_count"
 	actionVulnerabilityList                    harness.ActionID = "vulnerability.list"
+	actionVulnerabilityGroupList               harness.ActionID = "vulnerability.group_list"
+	actionVulnerabilityInstanceList            harness.ActionID = "vulnerability.instance_list"
+	actionVulnerabilityGroupSeverityCount      harness.ActionID = "vulnerability.group_severity_count"
+	actionVulnerabilityInstanceSeverityCount   harness.ActionID = "vulnerability.instance_severity_count"
 	actionVulnerabilityPipelineSecuritySummary harness.ActionID = "vulnerability.pipeline_security_summary"
 	actionVulnerabilityGet                     harness.ActionID = "vulnerability.get"
 	actionVulnerabilityConfirm                 harness.ActionID = "vulnerability.confirm"

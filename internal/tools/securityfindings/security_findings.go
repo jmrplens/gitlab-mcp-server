@@ -53,8 +53,11 @@ type FindingItem struct {
 	VulnState        string                                   `json:"vulnerability_state,omitempty"`
 }
 
-// ScannerItem represents the scanner that produced the finding.
+// ScannerItem represents the scanner that produced the finding. ID is the
+// scanner's own record, a global ID the scanner_gid filter of the
+// vulnerability lists takes, and ExternalID the id the report gives it.
 type ScannerItem struct {
+	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	Vendor     string `json:"vendor,omitempty"`
 	ExternalID string `json:"external_id,omitempty"`
@@ -168,9 +171,10 @@ const (
 // lastVerifiedAt, both added in GitLab 18.5, below the 18.10 the vulnerability
 // documents are held to; unverified, added in 18.11, is left out and declared
 // in cmd/audit_graphql_shapes/sent_declarations_security.go. At first=100 on
-// GitLab.com (19.5-pre) the document costs 201 of the 250 complexity GitLab
-// allows an authenticated caller, against at most 200 before issue 967, and
-// nothing in the unit suite can see that ceiling.
+// GitLab.com (19.5-pre) the document cost 201 of the 250 complexity GitLab
+// allows an authenticated caller, and scanner.id has added one to each node
+// since, which GitLab's own arithmetic makes 203. The tests hold testutil's
+// estimate of that arithmetic to the figure.
 const queryListFindings = `
 query($projectPath: ID!, $pipelineIID: ID!, $first: Int, $after: String, $last: Int, $before: String, $severity: [String!], $scanner: [String!], $reportType: [String!], $state: [VulnerabilityState!], $sort: PipelineSecurityReportFindingSort) {
   project(fullPath: $projectPath) {
@@ -193,6 +197,7 @@ query($projectPath: ID!, $pipelineIID: ID!, $first: Int, $after: String, $last: 
           originalSeverity
           reportType
           scanner {
+            id
             name
             vendor
             externalId
@@ -258,6 +263,7 @@ query($projectPath: ID!, $pipelineIID: ID!, $first: Int, $after: String, $last: 
 // GraphQL response structs (camelCase to match API).
 
 type gqlScanner struct {
+	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Vendor     string `json:"vendor"`
 	ExternalID string `json:"externalId"`
@@ -453,6 +459,7 @@ func nodeToItem(n gqlFindingNode) FindingItem {
 	}
 	if n.Scanner != nil {
 		item.Scanner = &ScannerItem{
+			ID:         n.Scanner.ID,
 			Name:       n.Scanner.Name,
 			Vendor:     n.Scanner.Vendor,
 			ExternalID: n.Scanner.ExternalID,

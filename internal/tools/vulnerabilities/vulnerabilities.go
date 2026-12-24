@@ -24,8 +24,12 @@ type IdentifierItem struct {
 
 // ScannerItem represents the scanner that detected the vulnerability.
 // ScannerID is the id the report gives the scanner ("semgrep", "zap"), which
-// is GitLab's externalId and what the list action's scanner filter takes.
+// is GitLab's externalId and what the scanner filter takes, and ID is the
+// scanner's own record, a global ID the scanner_gid filter takes. GitLab keeps
+// one record per project and external ID, so on a group's list the first finds
+// the scanner in every project and the second in one.
 type ScannerItem struct {
+	ID        string `json:"id,omitempty"`
 	Name      string `json:"name"`
 	Vendor    string `json:"vendor,omitempty"`
 	ScannerID string `json:"scanner_id,omitempty"`
@@ -154,7 +158,7 @@ const referenceSelection = `
 // cmd/audit_graphql_shapes/sent_declarations_security.go:
 //
 //   - a field GitLab's GraphQL reference marks Status: Experiment, which GitLab
-//     may change or remove without notice (dueDate among them);
+//     may change or remove without notice (reachability among them);
 //   - a field newer than GitLab 18.10, the oldest release this selection is
 //     served by. The newest field selected is removedFromCode, added in 18.10;
 //     unverified, added in 18.11, would stop all six actions on every 18.10
@@ -169,10 +173,11 @@ const referenceSelection = `
 // The list sends this selection for up to 100 nodes, and GitLab refuses a
 // query whose complexity exceeds 250 for an authenticated caller, which every
 // call this server makes is (AUTHENTICATED_MAX_COMPLEXITY in GitLab's
-// app/graphql/gitlab_schema.rb). Measured on GitLab.com (19.5-pre),
-// the list at first=100 costs 235, against at most 200 before issue 967, so a
-// field added here is measured against that ceiling first: nothing in the
-// unit suite can see it.
+// app/graphql/gitlab_schema.rb). Measured on GitLab.com (19.5-pre), the list
+// at first=100 cost 235, and scanner.id has added one to each node since,
+// which GitLab's own arithmetic makes 237. The tests hold testutil's estimate
+// of that arithmetic to the figure, so a field added here fails them until it
+// is measured against the ceiling.
 const vulnFields = `
     id
     uuid
@@ -227,6 +232,7 @@ const vulnFields = `
     links {` + toolutil.VulnerabilityLinkSelection + `}
     findingTokenStatus {` + toolutil.VulnerabilityTokenStatusSelection + `}
     scanner {
+      id
       name
       vendor
       externalId
@@ -246,10 +252,22 @@ const vulnFields = `
     mergeRequest {` + referenceSelection + `}
 `
 
-const queryListVulnerabilities = `
-query($projectPath: ID!, $first: Int, $after: String, $last: Int, $before: String, $severity: [VulnerabilitySeverity!], $state: [VulnerabilityState!], $scanner: [String!], $reportType: [VulnerabilityReportType!], $hasIssues: Boolean, $hasResolution: Boolean, $sort: VulnerabilitySort) {
-  project(fullPath: $projectPath) {
-    vulnerabilities(first: $first, after: $after, last: $last, before: $before, severity: $severity, state: $state, scanner: $scanner, reportType: $reportType, hasIssues: $hasIssues, hasResolution: $hasResolution, sort: $sort) {
+// pageVariables and pageArguments page and sort a list, and pageSelection is
+// what every one of them answers.
+const (
+	pageVariables = `
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
+  $sort: VulnerabilitySort`
+	pageArguments = `
+      first: $first
+      after: $after
+      last: $last
+      before: $before
+      sort: $sort`
+	pageSelection = `
       nodes {` + vulnFields + `
       }
       pageInfo {
@@ -257,7 +275,16 @@ query($projectPath: ID!, $first: Int, $after: String, $last: Int, $before: Strin
         hasPreviousPage
         endCursor
         startCursor
-      }
+      }`
+)
+
+const queryListVulnerabilities = `
+query(
+  $projectPath: ID!` + pageVariables + filterVariables + advancedFilterVariables + `
+) {
+  project(fullPath: $projectPath) {
+    vulnerabilities(` + pageArguments + filterArguments + advancedFilterArguments + `
+    ) {` + pageSelection + `
     }
   }
 }
@@ -283,6 +310,7 @@ type gqlIdentifier struct {
 // selected because [ScannerItem] publishes it as scanner_id and no document
 // asked for it, so the field was declared and always empty.
 type gqlScanner struct {
+	ID         string `json:"id"`
 	Name       string `json:"name"`
 	Vendor     string `json:"vendor"`
 	ExternalID string `json:"externalId"`
@@ -381,8 +409,10 @@ type gqlVulnerabilitiesConnection struct {
 	PageInfo toolutil.GraphQLRawPageInfo `json:"pageInfo"`
 }
 
-// gqlProjectVulnerabilities wraps the vulnerabilities connection inside a project.
-type gqlProjectVulnerabilities struct {
+// gqlVulnerabilitiesOwner wraps the vulnerabilities connection inside what it
+// was listed for: a project, a group, or the query itself for the caller's
+// instance Security Dashboard.
+type gqlVulnerabilitiesOwner struct {
 	Vulnerabilities *gqlVulnerabilitiesConnection `json:"vulnerabilities"`
 }
 
@@ -430,7 +460,7 @@ func nodeToItem(n gqlVulnerabilityNode) Item {
 		item.Identifiers = append(item.Identifiers, *identifierToItem(&id))
 	}
 	if n.Scanner != nil {
-		item.Scanner = &ScannerItem{Name: n.Scanner.Name, Vendor: n.Scanner.Vendor, ScannerID: n.Scanner.ExternalID}
+		item.Scanner = &ScannerItem{ID: n.Scanner.ID, Name: n.Scanner.Name, Vendor: n.Scanner.Vendor, ScannerID: n.Scanner.ExternalID}
 	}
 	if n.Project != nil {
 		item.Project = &ProjectItem{ID: n.Project.ID, Name: n.Project.Name, FullPath: n.Project.FullPath}
@@ -526,18 +556,31 @@ func issueLinksToItems(nodes []gqlIssueLinkNode) []IssueLinkItem {
 
 // ListInput is the input for listing project vulnerabilities.
 type ListInput struct {
-	ProjectPath   string   `json:"project_path" jsonschema:"Full path of the project (e.g. my-group/my-project),required"`
-	Severity      []string `json:"severity,omitempty" jsonschema:"Filter by severity: CRITICAL, HIGH, MEDIUM, LOW, INFO, UNKNOWN"`
-	State         []string `json:"state,omitempty" jsonschema:"Filter by state: DETECTED, CONFIRMED, DISMISSED, RESOLVED"`
-	Scanner       []string `json:"scanner,omitempty" jsonschema:"Filter by scanner external IDs"`
-	ReportType    []string `json:"report_type,omitempty" jsonschema:"Filter by report type: SAST, DAST, DEPENDENCY_SCANNING, CONTAINER_SCANNING, CONTAINER_SCANNING_FOR_REGISTRY, SECRET_DETECTION, COVERAGE_FUZZING, API_FUZZING, CLUSTER_IMAGE_SCANNING, SARIF, GENERIC"`
-	HasIssues     *bool    `json:"has_issues,omitempty" jsonschema:"Filter by whether a linked issue exists"`
-	HasResolution *bool    `json:"has_resolution,omitempty" jsonschema:"Filter by whether a resolution exists"`
-	Sort          string   `json:"sort,omitempty" jsonschema:"Sort order: severity_desc, severity_asc, detected_desc, detected_asc"`
+	ProjectPath string `json:"project_path" jsonschema:"Full path of the project (e.g. my-group/my-project),required"`
+	FilterInput
+	AdvancedFilterInput
+	PageInput
+}
+
+// PageInput sorts and pages a vulnerability list.
+type PageInput struct {
+	Sort string `json:"sort,omitempty" jsonschema:"Sort order: severity_desc, severity_asc, detected_desc, detected_asc"`
 	toolutil.GraphQLCursorPaginationInput
 }
 
-// ListOutput is the output for listing project vulnerabilities.
+// variables starts the variables of a list document with its page and its
+// sort order.
+func (p PageInput) variables(document string) (map[string]any, error) {
+	vars, err := p.Variables(document)
+	if err != nil {
+		return nil, err
+	}
+	setText(vars, "sort", p.Sort)
+	return vars, nil
+}
+
+// ListOutput is the output for listing vulnerabilities, of a project, a group
+// or the caller's instance Security Dashboard.
 type ListOutput struct {
 	toolutil.HintableOutput
 	Vulnerabilities []Item                           `json:"vulnerabilities"`
@@ -555,45 +598,24 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, toolutil.ErrRequiredString("list_vulnerabilities", "project_path")
 	}
 
-	pageVars, err := input.Variables(queryListVulnerabilities)
+	vars, err := input.PageInput.variables(queryListVulnerabilities)
+	if err == nil {
+		err = errors.Join(input.FilterInput.variables(vars), input.AdvancedFilterInput.variables(vars))
+	}
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("list_vulnerabilities: %w", err)
 	}
-	vars := toolutil.MergeVariables(
-		pageVars,
-		map[string]any{"projectPath": input.ProjectPath},
-	)
-	if len(input.Severity) > 0 {
-		vars["severity"] = input.Severity
-	}
-	if len(input.State) > 0 {
-		vars["state"] = input.State
-	}
-	if len(input.Scanner) > 0 {
-		vars["scanner"] = input.Scanner
-	}
-	if len(input.ReportType) > 0 {
-		vars["reportType"] = input.ReportType
-	}
-	if input.HasIssues != nil {
-		vars["hasIssues"] = *input.HasIssues
-	}
-	if input.HasResolution != nil {
-		vars["hasResolution"] = *input.HasResolution
-	}
-	if input.Sort != "" {
-		vars["sort"] = input.Sort
-	}
+	vars["projectPath"] = input.ProjectPath
 
 	var resp struct {
 		Data struct {
-			Project *gqlProjectVulnerabilities `json:"project"`
+			Project *gqlVulnerabilitiesOwner `json:"project"`
 		} `json:"data"`
 		Errors []toolutil.GraphQLError `json:"errors"`
 	}
 
 	_, err = client.GL().GraphQL.Do(gl.GraphQLQuery{
-		Query:     queryListVulnerabilities,
+		Query:     toolutil.TrimGraphQLDocument(queryListVulnerabilities, vars),
 		Variables: vars,
 	}, &resp, gl.WithContext(ctx))
 	if err != nil {
@@ -614,24 +636,28 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		}
 		return ListOutput{}, fmt.Errorf("list_vulnerabilities: project %q not found", input.ProjectPath)
 	}
+	return listPage("list_vulnerabilities", "the project's vulnerabilities", resp.Data.Project.Vulnerabilities, resp.Errors)
+}
 
-	// The connection is nullable too, and GitLab nulls it when its resolver
-	// raised or timed out, with the reason in errors[] under its path. Read as
-	// a value it decoded as an empty page, which reported a failed query as a
-	// project with nothing to triage (issue 1298).
-	connection := resp.Data.Project.Vulnerabilities
+// listPage reads one page of vulnerabilities out of the connection GitLab
+// answered with and the errors beside it.
+func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, responseErrors []toolutil.GraphQLError) (ListOutput, error) {
+	// The connection is nullable, and GitLab nulls it when its resolver raised
+	// or timed out, with the reason in errors[] under its path. Read as a
+	// value it decoded as an empty page, which reported a failed query, or a
+	// filter GitLab refused, as nothing to triage (issue 1298).
 	if connection == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError("list_vulnerabilities", resp.Errors); graphQLErr != nil {
+		if graphQLErr := filterRefusal(op, responseErrors); graphQLErr != nil {
 			return ListOutput{}, graphQLErr
 		}
-		return ListOutput{}, errors.New("list_vulnerabilities: GitLab answered the project's vulnerabilities as null with no error, so they are unknown rather than none")
+		return ListOutput{}, fmt.Errorf("%s: GitLab answered %s as null with no error, so they are unknown rather than none", op, subject)
 	}
 
 	// GitLab nulls a node or a field it could not resolve where it sits and
 	// says why in errors[], so a page beside them was answered in part, and
 	// one with no node left is no page at all.
 	items, nulled := toolutil.NodesAnswered(connection.Nodes, nodeToItem)
-	partial, err := toolutil.GraphQLPartialPage("list_vulnerabilities", resp.Errors, len(items), nulled)
+	partial, err := toolutil.GraphQLPartialPage(op, responseErrors, len(items), nulled)
 	if err != nil {
 		return ListOutput{}, err
 	}

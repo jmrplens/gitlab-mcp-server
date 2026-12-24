@@ -750,6 +750,7 @@ var secretNamedFieldExceptions = map[string]string{
 	"cicatalog.PublishComponent.spec":                            "the component's spec header, the input declarations every user of the published component reads",
 	"compliancepolicy.PolicyCreateFields.policy_scope":           "the projects, groups and frameworks a policy applies to, which GitLab compiles into scope_rego",
 	"compliancepolicy.PolicyUpdateFields.policy_scope":           "the projects, groups and frameworks a policy applies to, which GitLab compiles into scope_rego",
+	"vulnerabilities.AdvancedFilterInput.authorization":          "a filter over the privileges a component requires, one of STANDARD, ELEVATED and UNKNOWN",
 	"vulnerabilities.GroupExportCreateInput.report_data":         "the report components a PDF embeds, keys GitLab defines and discards when unknown",
 	"vulnerabilities.ProjectExportCreateInput.report_data":       "the report components a PDF embeds, keys GitLab defines and discards when unknown",
 	"workitemsavedviews.CreateInput.display_settings":            "a saved view's UI layout, whose camelCase keys GitLab validates and refuses when unknown",

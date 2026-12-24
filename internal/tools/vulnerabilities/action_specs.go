@@ -4,6 +4,8 @@
 package vulnerabilities
 
 import (
+	"slices"
+
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
@@ -27,6 +29,13 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		vulnerabilityReadSpec("severity_count", toolutil.RouteAction(client, SeverityCount), "gitlab_vulnerability_severity_count"),
 		// gitlab_pipeline_security_summary — return the security finding summary for a pipeline run.
 		vulnerabilityReadSpec("pipeline_security_summary", toolutil.RouteAction(client, PipelineSecuritySummary), "gitlab_pipeline_security_summary"),
+
+		// The list and the count GitLab answers for a group and for the
+		// caller's instance Security Dashboard as it does for a project.
+		vulnerabilityReadSpec(specGroupList, toolutil.RouteAction(client, GroupList), toolVulnGroupList),
+		vulnerabilityReadSpec(specInstanceList, toolutil.RouteAction(client, InstanceList), toolVulnInstanceList),
+		vulnerabilityReadSpec(specGroupSeverityCount, toolutil.RouteAction(client, GroupSeverityCount), toolVulnGroupSeverityCount),
+		vulnerabilityReadSpec(specInstanceSeverityCount, toolutil.RouteAction(client, InstanceSeverityCount), toolVulnInstanceSeverityCount),
 
 		// The REST routes R-ROUTE's fifth wave reached (issue 1617): a
 		// vulnerability's issue links, its notes, its AI detection flag,
@@ -116,6 +125,31 @@ const (
 	actionIssueGet            = "issue.get"
 	actionGroupGet            = "group.get"
 	actionDependencyList      = "dependency.list"
+)
+
+// The spec names, action IDs and individual tools of the list and the count
+// over a group and over the caller's instance Security Dashboard.
+const (
+	specGroupList             = "group_list"
+	specInstanceList          = "instance_list"
+	specGroupSeverityCount    = "group_severity_count"
+	specInstanceSeverityCount = "instance_severity_count"
+
+	actionVulnGroupList             = vulnerabilityDomain + specGroupList
+	actionVulnInstanceList          = vulnerabilityDomain + specInstanceList
+	actionVulnGroupSeverityCount    = vulnerabilityDomain + specGroupSeverityCount
+	actionVulnInstanceSeverityCount = vulnerabilityDomain + specInstanceSeverityCount
+
+	toolVulnGroupList             = "gitlab_vulnerability_group_list"
+	toolVulnInstanceList          = "gitlab_vulnerability_instance_list"
+	toolVulnGroupSeverityCount    = "gitlab_vulnerability_group_severity_count"
+	toolVulnInstanceSeverityCount = "gitlab_vulnerability_instance_severity_count"
+
+	// vulnerabilityFilterGuidance names the filters every scope takes, and
+	// vulnerabilityAdvancedGuidance the ones a project and a group take
+	// besides.
+	vulnerabilityFilterGuidance   = "Filter by severity, state, scanner, report_type, dismissal_reason, owasp_top_ten, cluster_agent_id, or has_issues, has_merge_request, has_remediations, has_resolution and has_ai_resolution."
+	vulnerabilityAdvancedGuidance = "identifier_name (one CVE or CWE) and image narrow further. The filters whose description says so (reachability, validity_check, due_date_after and others) need advanced search, and GitLab refuses the request on an instance without it."
 )
 
 // The spec names, action IDs and individual tools of the REST actions
@@ -249,6 +283,11 @@ func commentLengthOverride() toolutil.InputSchemaOverride {
 // GitLab API docs: https://docs.gitlab.com/api/graphql/reference/#vulnerabilitysort
 var vulnerabilitySortValues = []string{"severity_desc", "severity_asc", "detected_desc", "detected_asc"}
 
+// sortOverride publishes the sort orders of the three lists.
+func sortOverride() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", vulnerabilitySortValues...)}
+}
+
 // vulnerabilityActionMeta maps each individual vulnerability tool to its
 // discovery metadata. Aliases are natural-language phrases beyond the tool
 // name; related actions are canonical {domain}.{action} IDs that cross-link
@@ -256,11 +295,25 @@ var vulnerabilitySortValues = []string{"severity_desc", "severity_asc", "detecte
 // and project.get.
 var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 	"gitlab_list_vulnerabilities": {
-		usage:       "List a project's detected vulnerabilities. Filter by severity, state, scanner, report_type, has_issues, or has_resolution, and page through results when the prompt asks for a security overview or open findings in a known project.",
+		usage:       "List a project's detected vulnerabilities, and page through results when the prompt asks for a security overview or open findings in a known project. " + vulnerabilityFilterGuidance + " " + vulnerabilityAdvancedGuidance,
 		aliases:     []string{"list project vulnerabilities", "show security vulnerabilities", "find open vulnerabilities", "list security findings for project"},
-		related:     []string{actionVulnGet, actionVulnSeverityCount, actionSecurityFindingList},
-		description: "List a project's vulnerabilities with severity, state, scanner, and report-type filters plus keyset pagination. Returns: matching vulnerabilities with UUID, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, who confirmed, dismissed or resolved each, detection time, and web URL. See also: gitlab_get_vulnerability, gitlab_vulnerability_severity_count, gitlab_list_security_findings.",
-		overrides:   []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", vulnerabilitySortValues...)},
+		related:     []string{actionVulnGet, actionVulnSeverityCount, actionVulnGroupList, actionSecurityFindingList},
+		description: "List a project's vulnerabilities with filters for severity, state, scanner, report type, identifier, dismissal reason, OWASP category, linked issue or merge request and more, plus keyset pagination. Returns: matching vulnerabilities with UUID, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, who confirmed, dismissed or resolved each, detection time, and web URL. See also: gitlab_get_vulnerability, gitlab_vulnerability_severity_count, gitlab_vulnerability_group_list, gitlab_list_security_findings.",
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), sortOverride()),
+	},
+	toolVulnGroupList: {
+		usage:       "List the vulnerabilities of every project below a group, subgroups included, given its group_path. GitLab leaves archived projects out. " + vulnerabilityFilterGuidance + " project_id narrows to some of the projects and security_attributes to the projects carrying them. " + vulnerabilityAdvancedGuidance,
+		aliases:     []string{"list group vulnerabilities", "vulnerabilities across a group", "group vulnerability report", "find a cve in every project of a group"},
+		related:     []string{actionVulnGet, actionVulnGroupSeverityCount, actionVulnList, actionVulnExportGroupCreate},
+		description: "List the vulnerabilities of every project below a group, with the filters of a project's list plus projects and security attributes, and keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_group_severity_count, gitlab_list_vulnerabilities, gitlab_get_vulnerability.",
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), groupFilterEnumOverrides(), sortOverride()),
+	},
+	toolVulnInstanceList: {
+		usage:       "List the vulnerabilities of the projects the caller added to their own instance Security Dashboard, which is a list each user keeps rather than every project of the instance. It is empty until they add one. " + vulnerabilityFilterGuidance + " project_id narrows to some of the projects.",
+		aliases:     []string{"list security dashboard vulnerabilities", "instance vulnerabilities", "vulnerabilities across my projects", "my security dashboard"},
+		related:     []string{actionVulnGet, actionVulnInstanceSeverityCount, actionVulnGroupList, actionVulnExportInstanceCreate},
+		description: "List the vulnerabilities of the projects on the caller's instance Security Dashboard, with keyset pagination. Returns: matching vulnerabilities with their project, title, severity, state, report type, scanner, identifiers, location, CVSS and EPSS data, triage history and web URL. See also: gitlab_vulnerability_instance_severity_count, gitlab_vulnerability_group_list, gitlab_get_vulnerability.",
+		overrides:   slices.Concat(filterEnumOverrides(), sortOverride()),
 	},
 	"gitlab_get_vulnerability": {
 		usage:       "Fetch one vulnerability by its global ID. Use after a list result or when the prompt names a concrete vulnerability ID to read its full detail, identifiers, location, linked issues, and merge request.",
@@ -297,10 +350,25 @@ var vulnerabilityActionMeta = map[string]vulnerabilityActionMetaEntry{
 		overrides:   []toolutil.InputSchemaOverride{commentLengthOverride()},
 	},
 	"gitlab_vulnerability_severity_count": {
-		usage:       "Return a project's vulnerability counts grouped by severity. Use for a quick risk summary before listing individual findings.",
+		usage:       "Return a project's vulnerability counts grouped by severity. Use for a quick risk summary before listing individual findings. With no state it counts dismissed and resolved vulnerabilities too, so send state DETECTED and CONFIRMED for the open ones. It takes the filters of vulnerability.list. " + vulnerabilityAdvancedGuidance,
 		aliases:     []string{"vulnerability counts by severity", "security severity breakdown", "count vulnerabilities by severity"},
-		related:     []string{actionVulnList, actionVulnPipelineSummary, actionProjectGet},
-		description: "Count a project's vulnerabilities grouped by severity. Returns: critical, high, medium, low, info, and unknown counts. See also: gitlab_list_vulnerabilities, gitlab_pipeline_security_summary.",
+		related:     []string{actionVulnList, actionVulnGroupSeverityCount, actionVulnPipelineSummary, actionProjectGet},
+		description: "Count a project's vulnerabilities grouped by severity, with the filters of a vulnerability list. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_list_vulnerabilities, gitlab_vulnerability_group_severity_count, gitlab_pipeline_security_summary.",
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides()),
+	},
+	toolVulnGroupSeverityCount: {
+		usage:       "Return the vulnerability counts of every project below a group grouped by severity, given its group_path. GitLab leaves archived projects out. With no state it counts dismissed and resolved vulnerabilities too, so send state DETECTED and CONFIRMED for the open ones. It takes the filters of vulnerability.group_list. " + vulnerabilityAdvancedGuidance,
+		aliases:     []string{"group vulnerability counts", "count group vulnerabilities by severity", "group security posture"},
+		related:     []string{actionVulnGroupList, actionVulnSeverityCount, actionGroupGet},
+		description: "Count the vulnerabilities of every project below a group by severity. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_vulnerability_group_list, gitlab_vulnerability_severity_count.",
+		overrides:   slices.Concat(filterEnumOverrides(), advancedFilterEnumOverrides(), groupFilterEnumOverrides()),
+	},
+	toolVulnInstanceSeverityCount: {
+		usage:       "Return the vulnerability counts, grouped by severity, of the projects the caller added to their own instance Security Dashboard. With no state it counts dismissed and resolved vulnerabilities too, so send state DETECTED and CONFIRMED for the open ones. It takes the filters of vulnerability.instance_list.",
+		aliases:     []string{"security dashboard counts", "instance vulnerability counts", "count my vulnerabilities by severity"},
+		related:     []string{actionVulnInstanceList, actionVulnGroupSeverityCount},
+		description: "Count the vulnerabilities of the caller's instance Security Dashboard projects by severity. Returns: critical, high, medium, low, info, and unknown counts, and their total. See also: gitlab_vulnerability_instance_list, gitlab_vulnerability_group_severity_count.",
+		overrides:   filterEnumOverrides(),
 	},
 	"gitlab_pipeline_security_summary": {
 		usage:       "Return the security report summary for one pipeline run, broken down by scan type (SAST, DAST, and others). Use to review the security results produced by a specific pipeline.",

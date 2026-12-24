@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,7 +196,12 @@ type vulnerabilityFixture struct {
 // pipeline's commit carries the skip marker, so the push does not run the
 // SAST job a second time beside the pipeline whose findings are read.
 func buildVulnerabilityFixture(e *harness.Env) vulnerabilityFixture {
-	project := fixture.NewProject(e, fixture.WithNamePrefix("vulnlife"))
+	return reportVulnerabilities(e, fixture.NewProject(e, fixture.WithNamePrefix("vulnlife")))
+}
+
+// reportVulnerabilities is [buildVulnerabilityFixture] over a project already
+// created.
+func reportVulnerabilities(e *harness.Env, project fixture.Project) vulnerabilityFixture {
 	fixture.CommitFile(e, project, project.DefaultBranch, "app.py", vulnerableSource, "add the intentionally vulnerable fixture source")
 	fixture.CommitFile(e, project, project.DefaultBranch, fixture.CIFilePath, sastReportPipeline, "add the SAST report publishing pipeline "+fixture.SkipCIMarker)
 
@@ -219,6 +225,33 @@ func buildVulnerabilityFixture(e *harness.Env) vulnerabilityFixture {
 		e.T.Fatalf("GitLab's own report of %s holds %d vulnerabilities, want the %d the fixture published: %+v", project.Path, len(reported), sastFindingCount, reported)
 	}
 	return vulnerabilityFixture{project: project, pipelineIID: strconv.FormatInt(detail.IID, 10), reported: reported}
+}
+
+// groupVulnerabilityFixture is a [vulnerabilityFixture] whose project sits in
+// a group of its own and on the caller's instance Security Dashboard, which
+// is what the group and the instance reads answer from.
+type groupVulnerabilityFixture struct {
+	vulnerabilityFixture
+	group fixture.Group
+}
+
+// addToSecurityDashboard is the mutation behind the Add projects control of
+// the instance Security Dashboard, which no action of this server sends.
+const addToSecurityDashboard = `mutation($id: ProjectID!) {
+  addProjectToSecurityDashboard(input: {id: $id}) { errors }
+}`
+
+// buildGroupVulnerabilityFixture runs the report's pipeline in a project of a
+// new group and adds that project to the caller's Security Dashboard.
+func buildGroupVulnerabilityFixture(e *harness.Env) groupVulnerabilityFixture {
+	group := fixture.NewGroup(e)
+	built := groupVulnerabilityFixture{group: group, vulnerabilityFixture: reportVulnerabilities(e, fixture.NewProject(e, fixture.WithNamePrefix("vulnlife"), fixture.InGroup(group)))}
+
+	added := fixture.ProbeGraphQL(e, fixture.Token{}, addToSecurityDashboard, map[string]any{"id": toolutil.FormatGID("Project", built.project.ID)})
+	if len(added.Errors) > 0 || !strings.Contains(string(added.Data["addProjectToSecurityDashboard"]), `"errors":[]`) {
+		e.T.Fatalf("adding %s to the instance Security Dashboard answered %s %v", built.project.Path, added.Data["addProjectToSecurityDashboard"], added.Errors)
+	}
+	return built
 }
 
 // projectVulnerabilitiesQuery is the document the fixture asks GitLab with,
@@ -426,8 +459,9 @@ func assertStateComment(e *harness.Env, action harness.ActionID, out vulnerabili
 func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedRunner, harness.Tier(edition.Ultimate)), harness.Locks(harness.LockRunner))
 
-	harness.SurfacesWith(e, buildVulnerabilityFixture, func(e *harness.Env, surface harness.Surface, f vulnerabilityFixture) {
+	harness.SurfacesWith(e, buildGroupVulnerabilityFixture, func(e *harness.Env, surface harness.Surface, f groupVulnerabilityFixture) {
 		s := e.On(surface)
+		assertEveryScopeReports(e, s, f)
 		// The surfaces run in order and each ends by dismissing its own
 		// vulnerability, so this one finds the earlier ones' dismissed.
 		earlier := slices.Index(harness.AllSurfaces(), surface)
@@ -506,6 +540,60 @@ func TestVulnerabilityLifecycle_SASTReport_ReadsAndMovesEveryState(t *testing.T)
 			"id": own.ID, "comment": e2eDismissalComment, "dismissal_reason": "USED_IN_TESTS",
 		}), own.ID, stateDismissed)
 	})
+}
+
+// assertEveryScopeReports reads the fixture's three vulnerabilities through
+// the project, the group and the instance Security Dashboard, listed and
+// counted, with the filters GitLab answers from its database on each. Every
+// one of the three is a CRITICAL SAST finding nothing remedied, so those
+// filters must narrow nothing, and their opposites everything. An identifier
+// filter must leave the one finding that carries it.
+func assertEveryScopeReports(e *harness.Env, s *harness.Session, f groupVulnerabilityFixture) {
+	e.T.Helper()
+
+	projectOnly := map[string]any{"project_id": []int64{f.project.ID}}
+	for _, scope := range []struct {
+		name        string
+		list, count harness.ActionID
+		params      map[string]any
+	}{
+		{"project", actionVulnerabilityList, actionVulnerabilitySeverityCount, map[string]any{"project_path": f.project.Path}},
+		{"group", actionVulnerabilityGroupList, actionVulnerabilityGroupSeverityCount, map[string]any{"group_path": f.group.Path}},
+		{"group narrowed to the project", actionVulnerabilityGroupList, actionVulnerabilityGroupSeverityCount, withParams(projectOnly, map[string]any{"group_path": f.group.Path})},
+		{"instance", actionVulnerabilityInstanceList, actionVulnerabilityInstanceSeverityCount, projectOnly},
+	} {
+		for _, filter := range []struct {
+			params map[string]any
+			want   int
+		}{
+			{map[string]any{}, sastFindingCount},
+			{map[string]any{"severity": []string{"CRITICAL"}, "report_type": []string{"SAST"}, "has_remediations": false}, sastFindingCount},
+			{map[string]any{"has_remediations": true}, 0},
+		} {
+			params := withParams(scope.params, filter.params)
+			listed := harness.Do[vulnerabilities.ListOutput](s, scope.list, params)
+			if len(listed.Vulnerabilities) != filter.want {
+				e.T.Errorf("the %s lists %d vulnerabilities with %v, want %d", scope.name, len(listed.Vulnerabilities), filter.params, filter.want)
+			}
+			counted := harness.Do[vulnerabilities.SeverityCountOutput](s, scope.count, params)
+			if counted.Critical != filter.want || counted.Total != filter.want {
+				e.T.Errorf("the %s counts %d critical of %d with %v, want %d of both", scope.name, counted.Critical, counted.Total, filter.params, filter.want)
+			}
+		}
+	}
+
+	for _, scope := range []struct {
+		action harness.ActionID
+		params map[string]any
+	}{
+		{actionVulnerabilityList, map[string]any{"project_path": f.project.Path}},
+		{actionVulnerabilityGroupList, map[string]any{"group_path": f.group.Path}},
+	} {
+		listed := harness.Do[vulnerabilities.ListOutput](s, scope.action, withParams(scope.params, map[string]any{"identifier_name": sastIdentifiers[0]}))
+		if len(listed.Vulnerabilities) != 1 || listed.Vulnerabilities[0].PrimaryID == nil || listed.Vulnerabilities[0].PrimaryID.Name != sastIdentifiers[0] {
+			e.T.Errorf("%s with identifier_name %s answered %+v, want the one vulnerability that carries it", scope.action, sastIdentifiers[0], listed.Vulnerabilities)
+		}
+	}
 }
 
 // assertSASTSummary fails unless a pipeline's security summary carries the

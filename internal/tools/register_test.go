@@ -358,6 +358,8 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		if err != nil {
 			t.Fatalf(fmtListToolsErr, err)
 		}
+		// 1625 = 1621 + the four vulnerability actions
+		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1621 = 1613 + the eight actions of GitLab 19.7
 		// expectedEnterpriseDynamicCatalogActions names. The
 		// 1613 = 1612 + issue.work_item_convert (Free). The
@@ -432,7 +434,7 @@ func TestRegisterAll_ToolCount(t *testing.T) {
 		// 1073 was 1065 + 7 work item saved view actions (get/list/create/
 		// update/delete/subscribe/unsubscribe, Free, client-go v2.62.0)
 		// + 1 Dependency Firewall package evaluation (Premium).
-		const expectedTools = 1621
+		const expectedTools = 1625
 		if len(result.Tools) != expectedTools {
 			t.Errorf("tool count = %d, want %d", len(result.Tools), expectedTools)
 			for _, tool := range result.Tools {

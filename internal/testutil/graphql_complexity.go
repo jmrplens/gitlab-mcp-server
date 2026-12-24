@@ -68,6 +68,25 @@ var gitLabFieldCosts = map[string]gitLabFieldCost{
 	// BaseResolver's default complexity_multiplier of 0.01, so a hundred
 	// groups cost twice what one does.
 	"Query.groups": {own: 2, multiplier: 0.01},
+	// Resolvers::VulnerabilitiesResolver, the one resolver behind all three
+	// lists: a sort argument GitLab always supplies a default for
+	// ("severity_desc"), and BaseResolver's default multiplier.
+	"Project.vulnerabilities": {own: 2, multiplier: 0.01},
+	"Group.vulnerabilities":   {own: 2, multiplier: 0.01},
+	"Query.vulnerabilities":   {own: 2, multiplier: 0.01},
+	// Resolvers::PipelineSecurityReportFindingsResolver, the same shape.
+	"Pipeline.securityReportFindings": {own: 2, multiplier: 0.01},
+	// Resolvers::Ci::ProjectPipelineResolver: calls_gitaly!, and a
+	// resolver_complexity ten below BaseResolver's for a query that names the
+	// pipeline by an argument, which every document here does.
+	"Project.pipeline": {own: -8},
+	// Resolvers::Vulnerabilities::IssueLinksResolver, whose connection the
+	// documents read at GitLab's default page of a hundred.
+	"Vulnerability.issueLinks": {own: 1, multiplier: 0.01},
+	// Types::VulnerabilityType and Types::PipelineSecurityReportFindingType
+	// location, calls_gitaly: true.
+	"Vulnerability.location":                 {own: 2},
+	"PipelineSecurityReportFinding.location": {own: 2},
 }
 
 // complexitySchema is the loader the estimate goes through. It is a variable

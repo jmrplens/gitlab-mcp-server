@@ -233,6 +233,10 @@ var graphqlDecisions = map[string]decision{
 	},
 	"vulnerabilities.Get":                      {Decision: decisionKeep, Reason: "same deprecation; the wrapper has no single-vulnerability read at all, only ListProjectVulnerabilities and CreateVulnerability"},
 	"vulnerabilities.SeverityCount":            {Decision: decisionKeep, Reason: "severity counts are a GraphQL aggregate (vulnerabilitySeveritiesCount) with no REST or wrapper equivalent"},
+	"vulnerabilities.GroupList":                {Decision: decisionKeep, Reason: "a group's vulnerabilities are GraphQL only: the wrapper lists one project's and GitLab mounts no REST route that lists a group's"},
+	"vulnerabilities.InstanceList":             {Decision: decisionKeep, Reason: "the vulnerabilities of the instance Security Dashboard are the GraphQL Query.vulnerabilities, with no REST route and nothing in the wrapper"},
+	"vulnerabilities.GroupSeverityCount":       {Decision: decisionKeep, Reason: "the same aggregate as SeverityCount, asked of a group, with no REST or wrapper equivalent"},
+	"vulnerabilities.InstanceSeverityCount":    {Decision: decisionKeep, Reason: "the same aggregate as SeverityCount, asked of the instance Security Dashboard, with no REST or wrapper equivalent"},
 	"vulnerabilities.PipelineSecuritySummary":  {Decision: decisionKeep, Reason: "the pipeline security report summary is GraphQL-only; the wrapper exposes nothing pipeline-scoped"},
 	"vulnerabilities.runVulnerabilityMutation": {Decision: decisionKeep, Reason: "dismiss/confirm/resolve/revert are GraphQL mutations; the wrapper exposes only CreateVulnerability"},
 

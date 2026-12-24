@@ -2789,7 +2789,7 @@ func TestDependencyLabel_NamesTheVersionOnlyWhenTheReportGaveOne(t *testing.T) {
 	}
 }
 
-// TestDocuments_ReleasePin_AcceptsEveryDocumentThePackageSends holds the eight
+// TestDocuments_ReleasePin_AcceptsEveryDocumentThePackageSends holds the
 // documents of this package to the schema of the GitLab release the REST
 // record is taken from, beside the gitlab.com pin the test transport judges
 // them by. The pin is a pre-release, and GitLab refuses a whole document that
@@ -2808,6 +2808,10 @@ func TestDocuments_ReleasePin_AcceptsEveryDocumentThePackageSends(t *testing.T) 
 	}
 	for _, tc := range []struct{ name, document string }{
 		{"queryListVulnerabilities", queryListVulnerabilities},
+		{"queryListGroupVulnerabilities", queryListGroupVulnerabilities},
+		{"queryListInstanceVulnerabilities", queryListInstanceVulnerabilities},
+		{"queryGroupSeverityCount", queryGroupSeverityCount},
+		{"queryInstanceSeverityCount", queryInstanceSeverityCount},
 		{"queryGetVulnerability", queryGetVulnerability},
 		{"mutationDismiss", mutationDismiss},
 		{"mutationConfirm", mutationConfirm},
