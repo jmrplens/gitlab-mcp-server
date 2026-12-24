@@ -19,10 +19,11 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/i18n"
 )
 
-// Names of the two write-only maps of a webhook, as the question spells them.
+// Names of the two write-only maps of a webhook, as the question and the
+// refusal of an incomplete entry spell them.
 const (
-	hookFieldURLVariables  = "url_variables"
-	hookFieldCustomHeaders = "custom_headers"
+	HookFieldURLVariables  = "url_variables"
+	HookFieldCustomHeaders = "custom_headers"
 )
 
 // HookState is what GitLab publishes of a webhook that the rule reads: the
@@ -54,6 +55,24 @@ func (e HookEdit) WithToken(token *string) HookEdit {
 	e.Token = token != nil && *token != ""
 	e.TokenRemoved = token != nil && *token == ""
 	return e
+}
+
+// RequireHookPair refuses, under operation, an entry of a webhook's
+// url_variables or custom_headers with no key or no value, naming the member
+// that is missing. The two input types require both, but the dynamic surface
+// and an opaque meta-tool hold a call to its top-level params only, so an
+// entry without one arrives here as "", which GitLab refuses for being empty
+// rather than for being absent (web_hooks_url_variables.json and
+// web_hooks_custom_headers.json ask for one character at least).
+func RequireHookPair(operation, field string, index int, key, value string) error {
+	entry := field + "[" + strconv.Itoa(index) + "]"
+	if key == "" {
+		return ErrRequiredString(operation, entry+".key")
+	}
+	if value == "" {
+		return ErrRequiredString(operation, entry+".value")
+	}
+	return nil
 }
 
 // needsRead reports whether the edit sends something only the hook GitLab
@@ -114,8 +133,8 @@ func (e HookEdit) Changes(current *HookState, readErr error) []i18n.Message {
 	if !unread {
 		held = *current
 	}
-	changes = append(changes, hookKeyChanges(hookFieldURLVariables, e.URLVariableKeys, held.URLVariableKeys, unread)...)
-	changes = append(changes, hookKeyChanges(hookFieldCustomHeaders, e.CustomHeaderKeys, held.CustomHeaderKeys, unread)...)
+	changes = append(changes, hookKeyChanges(HookFieldURLVariables, e.URLVariableKeys, held.URLVariableKeys, unread)...)
+	changes = append(changes, hookKeyChanges(HookFieldCustomHeaders, e.CustomHeaderKeys, held.CustomHeaderKeys, unread)...)
 	return changes
 }
 

@@ -89,7 +89,7 @@ The description of each action, and of each of its parameters, is the text the s
 | `assets`      | `object`         | no        | Asset links to attach to the release at creation time                                                                |
 | `description` | `string`         | no        | Release notes (Markdown supported)                                                                                   |
 | `milestones`  | `string[]`       | no        | Milestone titles to associate with the release                                                                       |
-| `name`        | `string`         | no        | Release title                                                                                                        |
+| `name`        | `string`         | no        | Release title. Omit it to take the tag name. An empty string leaves the release with no title                        |
 | `ref`         | `string`         | no        | Branch or commit SHA to create tag from when tag_name does not exist. Include this when the prompt says ref/from ref |
 | `released_at` | `string`         | no        | Date of the release in ISO 8601 format                                                                               |
 | `tag_message` | `string`         | no        | Message to use for the annotated tag (creates annotated tag instead of lightweight)                                  |

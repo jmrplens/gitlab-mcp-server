@@ -47,11 +47,12 @@ const metaEntryPrefix = "gitlab_"
 // that pass the candidate test, are not file names, and are not action IDs.
 // Each entry says what it is instead.
 //
-// They are three shapes. A telemetry or protocol attribute whose leaf happens
+// They are four shapes. A telemetry or protocol attribute whose leaf happens
 // to be an action name (user.id, resources.subscribe). A path into a document
-// or a data file (stats.tools, result.content). And a name that belongs to
+// or a data file (stats.tools, result.content). A name that belongs to
 // somebody else's software, quoted because this documentation is about it
-// (gotest.tools).
+// (gotest.tools). And a value GitLab spells with a dot, which the tool
+// reference lists for the parameter that takes it (project.after_create).
 //
 // An entry that excuses nothing is reported, on the terms every declaration
 // table in this repository is held to.
@@ -70,6 +71,11 @@ var allowedIDs = map[string]string{
 	"user.name":           "the other attribute of that same policy",
 	"issue.close":         "a registered alias, named as an alias by the dynamic tools page that explains what execute accepts",
 	"issue.reopen":        "the other half of that same sentence",
+	// The project triggers of a compliance policy, which the tool reference
+	// lists as the values of trigger_type.
+	"project.after_create":           "a trigger of GitLab's policy store, the creation of a project",
+	"project.after_transfer":         "a trigger of GitLab's policy store, the transfer of a project",
+	"project.before_settings_update": "a trigger of GitLab's policy store, a change of a project's settings",
 }
 
 // exemptID reports whether a dotted documentation token is one of the three

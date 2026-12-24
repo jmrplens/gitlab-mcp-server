@@ -180,7 +180,8 @@ func TestToOutput(t *testing.T) {
 }
 
 // TestBuildNotePosition_Full verifies that buildNotePosition maps a full
-// PositionInput (including a multi-line line range) onto gl.NotePosition.
+// PositionInput onto gl.NotePosition, and leaves its line range to
+// lineRangeEdit, since gl.LineRange sends the members nobody gave.
 func TestBuildNotePosition_Full(t *testing.T) {
 	in := &PositionInput{
 		BaseSHA: "b", StartSHA: "s", HeadSHA: "h",
@@ -195,34 +196,34 @@ func TestBuildNotePosition_Full(t *testing.T) {
 	if pos.BaseSHA != "b" || pos.PositionType != "text" || pos.NewLine != 10 || pos.OldLine != 5 {
 		t.Fatalf("position scalars wrong: %+v", pos)
 	}
-	if pos.LineRange == nil || pos.LineRange.StartRange == nil || pos.LineRange.StartRange.LineCode != "lc1" {
-		t.Fatalf("line range start wrong: %+v", pos.LineRange)
+	if pos.LineRange != nil {
+		t.Errorf("line range = %+v, want none on the SDK's position", pos.LineRange)
 	}
-	if pos.LineRange.EndRange == nil || pos.LineRange.EndRange.NewLine != 4 {
-		t.Fatalf("line range end wrong: %+v", pos.LineRange)
+	if _, edited := lineRangeEdit(in).Set["position"]; !edited {
+		t.Error("the line range is not written into the position")
 	}
 }
 
 // TestBuildNotePosition_Defaults verifies that an empty position_type defaults
-// to "text" and that an empty/absent line range collapses to nil.
+// to "text" and that a position with no line range, or with one that names
+// neither endpoint, is sent as the SDK writes it.
 func TestBuildNotePosition_Defaults(t *testing.T) {
 	pos := buildNotePosition(&PositionInput{BaseSHA: "b"})
 	if pos.PositionType != "text" {
 		t.Errorf("expected default position_type=text, got %q", pos.PositionType)
 	}
-	if pos.LineRange != nil {
-		t.Errorf("expected nil line range, got %+v", pos.LineRange)
-	}
-	// Line range present but both endpoints nil collapses to nil.
-	pos = buildNotePosition(&PositionInput{BaseSHA: "b", PositionType: "image", LineRange: &LineRangeInput{}})
+	pos = buildNotePosition(&PositionInput{BaseSHA: "b", PositionType: "image"})
 	if pos.PositionType != "image" {
 		t.Errorf("expected position_type=image, got %q", pos.PositionType)
 	}
-	if pos.LineRange != nil {
-		t.Errorf("expected nil line range for empty endpoints, got %+v", pos.LineRange)
-	}
-	if buildLineRange(nil) != nil {
-		t.Error("expected nil for nil line range input")
+	for name, in := range map[string]*PositionInput{
+		"no position": nil, "no range": {BaseSHA: "b"}, "neither endpoint": {BaseSHA: "b", LineRange: &LineRangeInput{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if edit := lineRangeEdit(in); len(edit.Set) != 0 || len(edit.Drop) != 0 {
+				t.Errorf("lineRangeEdit(%+v) = %+v, want no edit", in, edit)
+			}
+		})
 	}
 	if buildLinePosition(nil) != nil {
 		t.Error("expected nil for nil line position input")

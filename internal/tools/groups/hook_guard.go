@@ -62,6 +62,22 @@ func hookState(hook *gl.GroupHook) *toolutil.HookState {
 	return state
 }
 
+// requirePairs refuses a URL variable or a custom header given without its
+// key or its value, before anything is sent or asked.
+func (input HookInput) requirePairs(op string) error {
+	for i, variable := range input.URLVariables {
+		if err := toolutil.RequireHookPair(op, toolutil.HookFieldURLVariables, i, variable.Key, variable.Value); err != nil {
+			return err
+		}
+	}
+	for i, header := range input.CustomHeaders {
+		if err := toolutil.RequireHookPair(op, toolutil.HookFieldCustomHeaders, i, header.Key, header.Value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // hookEdit restates the edit in the terms the shared rule reads.
 func (input HookInput) hookEdit() toolutil.HookEdit {
 	edit := toolutil.HookEdit{URL: input.URL, SigningToken: input.SigningToken != ""}.WithToken(input.Token)

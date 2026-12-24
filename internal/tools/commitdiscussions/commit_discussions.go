@@ -183,7 +183,8 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Position = buildNotePosition(input.Position)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	d, resp, err := client.GL().Discussions.CreateCommitDiscussion(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx))
+	d, resp, err := client.GL().Discussions.CreateCommitDiscussion(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx),
+		toolutil.EditJSONBody(lineRangeEdit(input.Position)))
 	if err != nil {
 		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("commit_discussion_create", err, http.StatusBadRequest,
@@ -310,10 +311,10 @@ func validatePosition(pos *PositionInput) error {
 	return nil
 }
 
-// buildNotePosition maps the full [PositionInput] onto the SDK's
-// gl.NotePosition, mirroring every field (base/start/head SHAs, position type,
-// old/new path and line, and a multi-line line range). When position_type is
-// unset it defaults to "text" to preserve line-comment behavior.
+// buildNotePosition maps a [PositionInput] onto the SDK's gl.NotePosition
+// (base/start/head SHAs, position type, old/new path and line), all but its
+// line range, which [lineRangeEdit] writes. When position_type is unset it
+// defaults to "text" to preserve line-comment behavior.
 func buildNotePosition(p *PositionInput) *gl.NotePosition {
 	positionType := p.PositionType
 	if positionType == "" {
@@ -328,36 +329,53 @@ func buildNotePosition(p *PositionInput) *gl.NotePosition {
 		NewLine:      p.NewLine,
 		OldPath:      p.OldPath,
 		OldLine:      p.OldLine,
-		LineRange:    buildLineRange(p.LineRange),
 	}
 }
 
-// buildLineRange maps a [LineRangeInput] onto gl.LineRange, returning nil when
-// both endpoints are absent.
-func buildLineRange(lr *LineRangeInput) *gl.LineRange {
-	if lr == nil {
-		return nil
+// lineRangeEdit writes the position with the line range the caller gave and
+// nothing more, or edits nothing when there is none. gl.LineRange, which
+// gl.NotePosition carries, has no omitempty: it sends every member left out of
+// an endpoint as 0 or "", and an endpoint left out as null. GitLab takes the 0
+// for a line, so the start of a range on an added line, or one given by its
+// line_code alone, is looked for on a line no diff has
+// (Gitlab::Diff::Position#line_range_start_position), and its schema for a
+// note's position (position.json) has no null for an endpoint. The merge
+// request's gl.LineRangeOptions leaves both out.
+func lineRangeEdit(p *PositionInput) toolutil.BodyEdit {
+	if p == nil || p.LineRange == nil || p.LineRange.Start == nil && p.LineRange.End == nil {
+		return toolutil.BodyEdit{}
 	}
-	start := buildLinePosition(lr.Start)
-	end := buildLinePosition(lr.End)
-	if start == nil && end == nil {
-		return nil
-	}
-	return &gl.LineRange{StartRange: start, EndRange: end}
+	return toolutil.BodyEdit{Set: map[string]any{"position": struct {
+		*gl.NotePosition
+		LineRange gl.LineRangeOptions `json:"line_range"`
+	}{
+		NotePosition: buildNotePosition(p),
+		LineRange:    gl.LineRangeOptions{Start: buildLinePosition(p.LineRange.Start), End: buildLinePosition(p.LineRange.End)},
+	}}}
 }
 
-// buildLinePosition maps a [LinePositionInput] onto gl.LinePosition, returning
-// nil when the endpoint is absent.
-func buildLinePosition(p *LinePositionInput) *gl.LinePosition {
+// buildLinePosition maps a [LinePositionInput] onto gl.LinePositionOptions
+// with the members it gives, returning nil when the endpoint is absent.
+func buildLinePosition(p *LinePositionInput) *gl.LinePositionOptions {
 	if p == nil {
 		return nil
 	}
-	return &gl.LinePosition{
-		LineCode: p.LineCode,
-		Type:     p.Type,
-		OldLine:  p.OldLine,
-		NewLine:  p.NewLine,
+	return &gl.LinePositionOptions{
+		LineCode: given(p.LineCode),
+		Type:     given(p.Type),
+		OldLine:  given(p.OldLine),
+		NewLine:  given(p.NewLine),
 	}
+}
+
+// given returns a member of an endpoint to send, or nil for its zero, which no
+// line has: lines count from 1, and neither a line code nor a type is empty.
+func given[T comparable](value T) *T {
+	var zero T
+	if value == zero {
+		return nil
+	}
+	return &value
 }
 
 // Formatters.

@@ -35223,6 +35223,19 @@
           "sdk_methods": [
             "Services.DisableSlackApplication"
           ]
+        },
+        {
+          "kind": "rest",
+          "route": "DELETE /projects/:id/integrations/:slug",
+          "placeholders": {
+            "id": "project_id",
+            "slug": "slug"
+          },
+          "class": "optional",
+          "classic": "api",
+          "sites": [
+            "integrations.deleteIntegrationAt"
+          ]
         }
       ],
       "paths": [
@@ -35607,6 +35620,19 @@
           ],
           "sdk_methods": [
             "Services.GetMattermostSlashCommandsService"
+          ]
+        },
+        {
+          "kind": "rest",
+          "route": "GET /projects/:id/integrations/:slug",
+          "placeholders": {
+            "id": "project_id",
+            "slug": "slug"
+          },
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "integrations.getIntegrationAt"
           ]
         }
       ],

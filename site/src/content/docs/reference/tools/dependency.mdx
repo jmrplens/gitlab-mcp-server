@@ -57,10 +57,10 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Dependency List Export: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
 - **Behavior**: writes, not idempotent
 
-| Parameter     | Type      | Mandatory | Description                             |
-| ------------- | --------- | --------- | --------------------------------------- |
-| `pipeline_id` | `integer` | yes       | Pipeline ID to export dependencies from |
-| `export_type` | `string`  | no        | Export type (default: sbom)             |
+| Parameter     | Type              | Mandatory | Description                                                                        |
+| ------------- | ----------------- | --------- | ---------------------------------------------------------------------------------- |
+| `pipeline_id` | `integer`         | yes       | Pipeline ID to export dependencies from                                            |
+| `export_type` | `string` (`sbom`) | no        | Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default |
 
 ### `dependency.export_download`
 

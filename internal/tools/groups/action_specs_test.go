@@ -399,6 +399,25 @@ func TestGroupRelationMetadata_Discoverability(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_HookCustomHeader_RequiresItsValue verifies that a header of
+// a group webhook is named with its value on the add and on the edit. GitLab
+// refuses one without it, and one whose value is the "" a value left out was
+// sent as.
+func TestActionSpecs_HookCustomHeader_RequiresItsValue(t *testing.T) {
+	byTool := groupSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))
+	for _, tool := range []string{"gitlab_group_hook_add", "gitlab_group_hook_edit"} {
+		t.Run(tool, func(t *testing.T) {
+			properties, _ := byTool[tool].Route.InputSchema["properties"].(map[string]any)
+			headers, _ := properties["custom_headers"].(map[string]any)
+			entry, _ := headers["items"].(map[string]any)
+			required, _ := entry["required"].([]any)
+			if !slices.Contains(required, any("key")) || !slices.Contains(required, any("value")) {
+				t.Errorf("a custom_headers entry requires %v, want key and value", entry["required"])
+			}
+		})
+	}
+}
+
 func hasAliasContaining(aliases []string, sub string) bool {
 	for _, a := range aliases {
 		if strings.Contains(a, sub) {

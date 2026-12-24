@@ -135,6 +135,10 @@ const (
 	// of values, and the handler builds one struct per value, so there is no
 	// struct of the input's to pair it with.
 	categoryScalarList = "scalar-list"
+	// categoryBodyEdit: a body edit writes the struct's part of the request
+	// from another client-go struct, which the input is held to, and a wait
+	// says what client-go has to change for the edit to go.
+	categoryBodyEdit = "body-edit"
 	// categoryDroppedOnPurpose: a copy leaves the field out because the
 	// request it builds must not send it.
 	categoryDroppedOnPurpose = "dropped-on-purpose"
@@ -148,6 +152,7 @@ var structCategories = map[string]string{
 	categorySDKModelsUnused: "every call sends it as nil",
 	categoryConstantLookup:  "",
 	categoryScalarList:      "it carries exactly one field",
+	categoryBodyEdit:        "",
 }
 
 // declarationHolds reports whether what a category requires of a struct is

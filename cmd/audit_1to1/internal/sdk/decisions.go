@@ -297,4 +297,10 @@ var optionStructDeclarations = map[string]optionStructDeclaration{
 	"UpdateSettingsOptions":         {categoryMapInput, "internal/tools/settings.Update decodes the input's settings map into it (json.Unmarshal), after refusing every key the struct does not model or PUT /application/settings does not declare; TestModeledSettingKeys_ReadTheOptionsStructRatherThanAList and TestUndeclaredSettingKeys_AreTheModeledKeysTheUpdateRouteDoesNotDeclare hold those keys to the struct's json tags"},
 	"ListActiveIntegrationsOptions": {categorySDKModelsUnused, "it embeds gl.ListOptions and nothing else, and GET /groups/:id/integrations declares id alone (gitlab-api-live.json, 19.6.1-ee): GitLab answers the whole list unpaged, so internal/tools/integrations.ListGroupIntegrations sends nil"},
 	"GroupAccessLevel":              {categoryScalarList, "DefaultBranchProtectionDefaultsOptions takes allowed_to_push and allowed_to_merge as lists of {access_level}, and groups.BranchProtectionDefaultsInput offers each as []int, one access level per element, which groups.accessLevelOptions turns into one struct each"},
+	"LineRange":                     {categoryBodyEdit, commitLineRangeEdited},
+	"LinePosition":                  {categoryBodyEdit, commitLineRangeEdited},
 }
+
+// commitLineRangeEdited is the shared reason behind the two structs of a
+// commit discussion's line range.
+const commitLineRangeEdited = "commitdiscussions.lineRangeEdit writes the line range of a commit discussion's position from LineRangeOptions and LinePositionOptions, since these two send what the caller left out as null, 0 or an empty text; the wait on commitdiscussions.Create says what client-go has to change"

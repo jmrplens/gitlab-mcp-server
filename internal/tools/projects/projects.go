@@ -2562,6 +2562,9 @@ func AddHook(ctx context.Context, client *gitlabclient.Client, input AddHookInpu
 	if input.URL == "" {
 		return HookOutput{}, errors.New("projectAddHook: url is required. Provide the URL that will receive webhook HTTP POST requests")
 	}
+	if err := input.requirePairs("projectAddHook"); err != nil {
+		return HookOutput{}, err
+	}
 	opts := addProjectHookOptions(input)
 	h, _, err := doProjectRequest[projectHookAPI](ctx, client, http.MethodPost, projectHooksPath(string(input.ProjectID)), opts)
 	if err != nil {
@@ -2704,6 +2707,9 @@ func EditHook(ctx context.Context, client *gitlabclient.Client, input EditHookIn
 	}
 	if input.HookID == 0 {
 		return HookOutput{}, errors.New("projectEditHook: hook_id is required. Use project.hook_list to find webhook IDs for the project")
+	}
+	if err := input.requirePairs("projectEditHook"); err != nil {
+		return HookOutput{}, err
 	}
 	if err := confirmHookChange(ctx, client, "projectEditHook", string(input.ProjectID), input.HookID, input.hookEdit()); err != nil {
 		return HookOutput{}, err

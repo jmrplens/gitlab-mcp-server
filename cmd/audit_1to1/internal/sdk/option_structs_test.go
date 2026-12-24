@@ -852,6 +852,7 @@ func TestRun_Repository_HoldsEveryOptionStructAHandlerSends(t *testing.T) {
 		{"a branch permission", byType["BranchPermissionOptions"], "nested paired    branches.BranchPermissionInput (nested) "},
 		{"a hook URL variable", byType["HookURLVariable"], "nested paired    groups.HookURLVariableInput (nested),projects.HookURLVariableInput (nested) "},
 		{"a group access level", byType["GroupAccessLevel"], "nested declared  scalar-list   "},
+		{"a commit discussion's line range, which a body edit writes", byType["LineRange"], "nested declared  body-edit   "},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -57,7 +57,7 @@ type HookInput struct {
 // requests. It mirrors gl.HookCustomHeader on add/edit.
 type HookCustomHeaderInput struct {
 	Key   string `json:"key"   jsonschema:"Header name,required"`
-	Value string `json:"value,omitempty" jsonschema:"Header value (write-only. Masked on read)" secret:"true"`
+	Value string `json:"value" jsonschema:"Header value (write-only. Not returned by the API),required" secret:"true"`
 }
 
 // HookURLVariableInput is one value of a webhook URL's {name} placeholders,
@@ -460,6 +460,9 @@ func AddHook(ctx context.Context, client *gitlabclient.Client, input AddHookInpu
 	if input.URL == "" {
 		return HookOutput{}, errors.New("AddHook: url is required")
 	}
+	if err := input.requirePairs("AddHook"); err != nil {
+		return HookOutput{}, err
+	}
 
 	hook := input.HookInput
 	hook.URL = input.URL
@@ -486,6 +489,9 @@ func EditHook(ctx context.Context, client *gitlabclient.Client, input EditHookIn
 	}
 	if input.HookID <= 0 {
 		return HookOutput{}, toolutil.ErrRequiredInt64("EditHook", "hook_id")
+	}
+	if err := input.requirePairs("EditHook"); err != nil {
+		return HookOutput{}, err
 	}
 	if err := confirmHookChange(ctx, client, "EditHook", string(input.GroupID), input.HookID, input.hookEdit()); err != nil {
 		return HookOutput{}, err
