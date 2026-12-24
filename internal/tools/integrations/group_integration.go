@@ -83,7 +83,7 @@ func ListGroupIntegrations(ctx context.Context, client *gitlabclient.Client, inp
 // GetGroupIntegrationInput is the input for reading one group integration by slug.
 type GetGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to read (e.g. slack, jira, harbor). See doc/api/group_integrations.md for the supported list,required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to read. slack-slash-commands is taken before GitLab 19.0 alone,required"`
 }
 
 // GetGroupIntegrationOutput is the output for a single group integration.
@@ -152,7 +152,7 @@ func SetGroupIntegration(ctx context.Context, client *gitlabclient.Client, input
 // DeleteGroupIntegrationInput is the input for disabling a group integration by slug.
 type DeleteGroupIntegrationInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
-	Slug    string               `json:"slug" jsonschema:"Integration slug to disable (e.g. slack, jira, harbor),required"`
+	Slug    string               `json:"slug" jsonschema:"Integration slug to disable. slack-slash-commands is taken before GitLab 19.0 alone,required"`
 }
 
 // DeleteGroupIntegration disables/removes a group integration by slug via raw REST DELETE.

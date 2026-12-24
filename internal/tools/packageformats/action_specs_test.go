@@ -14,6 +14,23 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
 )
 
+// TestActionSpecs_ConanFileName_PublishesTheFilesGitLabServes holds the six
+// Conan downloads to the file names their routes take, the recipe's and the
+// package's on each.
+func TestActionSpecs_ConanFileName_PublishesTheFilesGitLabServes(t *testing.T) {
+	schemas := map[string]map[string]any{}
+	for _, spec := range ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))) {
+		schemas[spec.Name] = spec.Route.InputSchema
+	}
+	want := map[string][]string{}
+	for _, action := range []string{nameConanRecipe, nameConanPackage, nameInstanceConanRecipe, nameInstanceConanPackage, nameConanV2Recipe, nameConanV2Package} {
+		want[action+".file_name"] = []string{
+			"conanfile.py", "conanmanifest.txt", "conan_sources.tgz", "conan_export.tgz", "conaninfo.txt", "conan_package.tgz",
+		}
+	}
+	testutil.AssertInputEnums(t, schemas, want)
+}
+
 // TestActionSpecs_NugetProjectID_OffersANumericExample holds every project
 // NuGet action's project_id to a numeric example, which numericProject
 // accepts, and every other action that takes a project_id to none: the type

@@ -92,6 +92,14 @@ const (
 	// v19.7.0-ee), and the instance the record is taken from runs without a
 	// container registry.
 	reasonRegistryScopes = "GitLab lists read_registry and write_registry only where its container registry is enabled (registry_scopes in lib/gitlab/auth.rb at v19.7.0-ee), and the recorded instance runs without one"
+	// The integration slugs. INTEGRATIONS.keys is one list for the project and
+	// the group route, and each refuses the integrations of the other scope.
+	reasonProjectIntegration = "GitLab has the integration on a project alone and answers a group with \"Integration not available\" (PROJECT_LEVEL_ONLY_INTEGRATION_NAMES in app/models/concerns/integrations/base/integration.rb and its EE counterpart at v19.7.0-ee)"
+	reasonGroupIntegration   = "GitLab has workday on a group alone (EE_GROUP_LEVEL_ONLY_INTEGRATION_NAMES in ee/app/models/concerns/ee/integrations/base/integration.rb at v19.7.0-ee) and answers a project with 404"
+	reasonSlackSlashCommands = "GitLab dropped slack-slash-commands from the integrations its API takes in 19.0 (lib/api/helpers/integrations_helpers.rb holds it at v18.5.0-ee and not at v19.0.0-ee), and an instance before that still takes it"
+	// reasonEmptyPackageLevel: the route documents null, which Grape lets
+	// past the values it declares, as what removes a rule's minimum.
+	reasonEmptyPackageLevel = "the handler sends an empty level as null, which the route takes to remove the rule's minimum (lib/api/project_packages_protection_rules.rb at v19.7.0-ee)"
 	// reasonContributedSimilarity: see projectContributedOrderByOverride in
 	// internal/tools/projects (issue 1838).
 	reasonContributedSimilarity = "the route orders by similarity only beside a search, which it never filters by; GitLab.com answered order_by=similarity alone with a 500 and beside a search left the list unordered (issue 1838)"
@@ -139,12 +147,20 @@ func declaredRouteEnums() map[valueKey]routeEnumDeclaration {
 	deliberate(reasonUntestableHook, "trigger", untestableHooks, "group.hook_test")
 	deliberate(reasonGroupDeployToken, "trigger", []string{"resource_deploy_token_events"}, "group.hook_test")
 	deliberate(reasonContributedSimilarity, "order_by", []string{"similarity"}, "project.list_user_contributed")
+	projectIntegrations := []string{"project.integration_get", "project.integration_delete"}
+	groupIntegrations := []string{"project.integration_get_group", "project.integration_delete_group"}
+	deliberate(reasonProjectIntegration, "slug",
+		[]string{"apple-app-store", "github", "google-cloud-platform-artifact-registry", "google-play", "jenkins"}, groupIntegrations...)
+	deliberate(reasonGroupIntegration, "slug", []string{"workday"}, projectIntegrations...)
 
 	// What the inputs offer that the recorded routes do not list.
 	offered(reasonRegistryScopes, "scopes", []string{"read_registry", "write_registry"},
 		"access.token_group_create", "access.token_project_create",
 		"group.service_account_pat_create", "project.service_account_pat_create",
 		"user.create_personal_access_token")
+	offered(reasonSlackSlashCommands, "slug", []string{"slack-slash-commands"}, slices.Concat(projectIntegrations, groupIntegrations)...)
+	offered(reasonEmptyPackageLevel, "minimum_access_level_for_push", []string{""}, "package.protection_rule_update")
+	offered(reasonEmptyPackageLevel, "minimum_access_level_for_delete", []string{""}, "package.protection_rule_update")
 	return table
 }
 

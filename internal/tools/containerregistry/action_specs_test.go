@@ -72,20 +72,28 @@ func TestTagProtectionMetadata_Discoverability(t *testing.T) {
 // repositoryPathPatternForm on the create and the update, the levels of both
 // creates carry the three values GitLab lists, and a repository rule's
 // create names at least one of its two levels, as GitLab's at_least_one_of
-// does, so the example sends one. The updates' levels keep no enum, since an
-// empty string removes one, and no other action carries any of it.
+// does, so the example sends one. The updates' levels carry the empty string
+// that removes one beside the three, and no other action carries any of it.
 func TestActionSpecs_ProtectionRules_StateWhatGitLabChecks(t *testing.T) {
-	levels := "[maintainer owner admin]"
+	levels, updateLevels := "[maintainer owner admin]", "[maintainer owner admin ]"
 	want := map[string]map[string]string{
 		toolRegistryProtCreate: {
 			"repository_path_pattern":         repositoryPathPatternForm,
 			"minimum_access_level_for_push":   levels,
 			"minimum_access_level_for_delete": levels,
 		},
-		toolRegistryProtUpdate: {"repository_path_pattern": repositoryPathPatternForm},
+		toolRegistryProtUpdate: {
+			"repository_path_pattern":         repositoryPathPatternForm,
+			"minimum_access_level_for_push":   updateLevels,
+			"minimum_access_level_for_delete": updateLevels,
+		},
 		toolRegistryTagProtCreate: {
 			"minimum_access_level_for_push":   levels,
 			"minimum_access_level_for_delete": levels,
+		},
+		toolRegistryTagProtUpdate: {
+			"minimum_access_level_for_push":   updateLevels,
+			"minimum_access_level_for_delete": updateLevels,
 		},
 	}
 	for _, spec := range ActionSpecs(nil) {

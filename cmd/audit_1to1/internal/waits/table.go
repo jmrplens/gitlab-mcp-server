@@ -1616,7 +1616,7 @@ var upstreamWaits = []Entry{
 var rawReasons = []Entry{
 	{
 		Category: CategoryGenericSlugDispatch,
-		Sites:    []string{"integrations.GetGroupIntegration", "integrations.SetGroupIntegration", "integrations.DeleteGroupIntegration", "integrations.SetIntegration"},
+		Sites:    []string{"integrations.GetGroupIntegration", "integrations.SetGroupIntegration", "integrations.DeleteGroupIntegration", "integrations.SetIntegration", "integrations.getIntegrationAt", "integrations.deleteIntegrationAt"},
 		Replaces: []string{
 			"Integrations.DeleteGroupMattermostIntegration", "Integrations.DeleteGroupMattermostSlashCommandsIntegration",
 			"Integrations.DisableGroupHarbor", "Integrations.DisableGroupJira", "Integrations.DisableGroupMicrosoftTeamsNotifications",
@@ -1636,7 +1636,7 @@ var rawReasons = []Entry{
 			"Services.SetPipelinesEmailService", "Services.SetRedmineService", "Services.SetSlackApplication", "Services.SetSlackService", "Services.SetSlackSlashCommandsService",
 			"Services.SetTelegramService", "Services.SetYouTrackService",
 		},
-		Reason: "the project integration set and the four group integration actions take the slug from the input and send the raw GET, PUT or DELETE for it, which covers every integration client-go models one method per slug, and the ones it does not",
+		Reason: "the project integration set and the group integration actions take the slug from the input and send the raw GET, PUT or DELETE for it, which covers every integration client-go models one method per slug, and the ones it does not; the project get and delete do the same for the slugs client-go has no method for",
 	},
 	{
 		Category: CategoryStreamedDownload,
