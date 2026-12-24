@@ -2235,7 +2235,7 @@ var sentWhenLeftOut = map[string]string{
 	"package.publish_and_link.link_name":                                            "a release link needs a name, and the package's file name is the documented one",
 	"package.publish_and_link.link_type":                                            "the link leads to the package just published, so package is the documented type in place of GitLab's other",
 	"issue.work_item_saved_view_create.filters":                                     "the mutation requires the argument (app/graphql/mutations/work_items/saved_views/create.rb), and {} is a view that filters nothing",
-	"issue.work_item_update.crm_contacts_operation_mode":                            "what is sent is the list of crm_contact_ids, which REMOVE sends with one contact twice when it names them all, since GitLab compares the list with the current contacts before it reads the mode (app/services/work_items/callbacks/crm_contacts.rb)",
+	"issue.work_item_update.crm_contacts_operation_mode":                            "what is sent is the list of crm_contact_ids, whose first contact REMOVE always sends twice, since GitLab compares the list with the current contacts before it reads the mode and removes none when the two are equal (app/services/work_items/callbacks/crm_contacts.rb)",
 	"project.delete.full_path":                                                      "client-go writes the nil path as an empty text, and GitLab reads it only beside permanently_remove (lib/api/projects.rb)",
 	"project.delete.permanently_remove":                                             "client-go writes the nil flag as an empty text, which GitLab reads as not given",
 	"project.export_schedule.upload":                                                reasonExportUpload,
