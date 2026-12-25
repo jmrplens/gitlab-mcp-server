@@ -1441,3 +1441,29 @@ func TestAuditEventLists_KeysetPage_FollowsTheNextPageToken(t *testing.T) {
 		})
 	}
 }
+
+// TestListInstance_KeysetPageWithAnotherEntity_SendsTheLinkAlone verifies that
+// a page read through a next_page_token is asked for exactly as GitLab's link
+// writes it: an entity the caller changed on the way is not sent, since the
+// cursor belongs to the events of the one the listing began with.
+func TestListInstance_KeysetPageWithAnotherEntity_SendsTheLinkAlone(t *testing.T) {
+	client, sent := testutil.RecordQueries(t, `[]`)
+	_, err := ListInstance(t.Context(), client, ListInstanceInput{
+		EntityType: "User",
+		EntityID:   7,
+		Pagination: "keyset",
+		PageToken:  "https://gitlab.example.com/api/v4/audit_events?cursor=eyJpZCI6IjIifQ&entity_type=Project&pagination=keyset",
+	})
+	if err != nil {
+		t.Fatalf("ListInstance() unexpected error: %v", err)
+	}
+	if got, _ := sent.Param("entity_type"); got != "Project" {
+		t.Errorf("entity_type = %q, want the Project of the link", got)
+	}
+	if got, isSent := sent.Param("entity_id"); isSent {
+		t.Errorf("entity_id = %q was sent, and the link does not carry it", got)
+	}
+	if got, _ := sent.Param("cursor"); got != "eyJpZCI6IjIifQ" {
+		t.Errorf("cursor = %q, want the one of the link", got)
+	}
+}

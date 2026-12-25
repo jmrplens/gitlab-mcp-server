@@ -202,8 +202,11 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	users, resp, err := client.GL().Users.ListUsers(opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput),
-		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_ldap": input.SkipLDAP, "auditors": input.Auditors}))
+	// The continuation goes last: it replaces the whole query with that of
+	// GitLab's own link, which holds the filters the listing began with.
+	users, resp, err := client.GL().Users.ListUsers(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_ldap": input.SkipLDAP, "auditors": input.Auditors}),
+		toolutil.KeysetContinuation(input.KeysetPaginationInput))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_users", err, http.StatusForbidden,
 			"listing all users may require admin token on private instances; use search by username/email/two_factor filters to narrow results")

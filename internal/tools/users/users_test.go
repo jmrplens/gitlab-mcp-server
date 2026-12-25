@@ -2636,6 +2636,32 @@ func TestList_KeysetPage_FollowsTheNextPageToken(t *testing.T) {
 	})
 }
 
+// TestList_KeysetPageWithOtherFilters_SendsTheLinkAlone verifies that a page
+// read through a next_page_token is asked for exactly as GitLab's link writes
+// it: a filter the caller changed or added on the way is not sent, since it
+// would move the cursor's own listing under it.
+func TestList_KeysetPageWithOtherFilters_SendsTheLinkAlone(t *testing.T) {
+	client, sent := testutil.RecordQueries(t, `[]`)
+	_, err := List(t.Context(), client, ListInput{
+		SkipLDAP:   new(false),
+		Auditors:   new(true),
+		Pagination: "keyset",
+		PageToken:  "https://gitlab.example.com/api/v4/users?cursor=eyJpZCI6IjIifQ&pagination=keyset&skip_ldap=true",
+	})
+	if err != nil {
+		t.Fatalf("List() unexpected error: %v", err)
+	}
+	if got, _ := sent.Param("skip_ldap"); got != "true" {
+		t.Errorf("skip_ldap = %q, want the true of the link", got)
+	}
+	if got, isSent := sent.Param("auditors"); isSent {
+		t.Errorf("auditors = %q was sent, and the link does not carry it", got)
+	}
+	if got, _ := sent.Param("cursor"); got != "eyJpZCI6IjIifQ" {
+		t.Errorf("cursor = %q, want the one of the link", got)
+	}
+}
+
 // TestListContributionEvents_EmbeddedAuthor_IsPublishedWhole pins that the
 // author of a user's contribution event, which GitLab renders with UserBasic,
 // carries the public_email and locked client-go's BasicUser does not model.
