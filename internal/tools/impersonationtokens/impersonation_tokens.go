@@ -87,27 +87,34 @@ type ListInput struct {
 	State          string `json:"state,omitempty" jsonschema:"Filter by state: all, active, or inactive"`
 	Search         string `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
-	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
+	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	ExpiresAfter   string `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore  string `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
-	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	Sort           string `json:"sort,omitempty" jsonschema:"Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it"`
 	toolutil.PaginationInput
 }
 
 // unmodeledFilters returns the filters of the list client-go's options do not
-// carry, or the refusal of a date that does not parse.
+// carry, or the refusal of a time or date that does not parse. GitLab declares
+// the creation and last use filters DateTime, so each goes as the instant
+// given, and the expiry ones Date.
 func (input ListInput) unmodeledFilters() (toolutil.UnmodeledParams, error) {
-	var createdAfter, createdBefore, expiresAfter, expiresBefore, lastUsedAfter, lastUsedBefore *gl.ISOTime
+	var createdAfter, createdBefore, lastUsedAfter, lastUsedBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: input.CreatedAfter, Dest: &createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: input.CreatedBefore, Dest: &createdBefore},
+		toolutil.TimeInput{Field: "last_used_after", Value: input.LastUsedAfter, Dest: &lastUsedAfter},
+		toolutil.TimeInput{Field: "last_used_before", Value: input.LastUsedBefore, Dest: &lastUsedBefore},
+	); err != nil {
+		return nil, err
+	}
+	var expiresAfter, expiresBefore *gl.ISOTime
 	if err := toolutil.ParseDateInputs(
-		toolutil.DateInput{Field: "created_after", Value: input.CreatedAfter, Dest: &createdAfter},
-		toolutil.DateInput{Field: "created_before", Value: input.CreatedBefore, Dest: &createdBefore},
 		toolutil.DateInput{Field: "expires_after", Value: input.ExpiresAfter, Dest: &expiresAfter},
 		toolutil.DateInput{Field: "expires_before", Value: input.ExpiresBefore, Dest: &expiresBefore},
-		toolutil.DateInput{Field: "last_used_after", Value: input.LastUsedAfter, Dest: &lastUsedAfter},
-		toolutil.DateInput{Field: "last_used_before", Value: input.LastUsedBefore, Dest: &lastUsedBefore},
 	); err != nil {
 		return nil, err
 	}

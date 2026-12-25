@@ -769,13 +769,15 @@ func TestListPATs_WithRevokedFilter(t *testing.T) {
 // TestListPATs_WithDateFiltersAndSort verifies that ListPATs forwards the
 // created, last-used and expiry date filters, the all state and a named sort order to the
 // GitLab API, and no order_by, which the route does not declare (issue 1670).
+// A creation or last use bound goes as the instant given, offset and all, and
+// a plain date as midnight UTC, while an expiry bound goes as its day.
 func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/manage/personal_access_tokens" {
-			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01")
-			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31")
-			testutil.AssertQueryParam(t, r, "last_used_after", "2026-02-01")
-			testutil.AssertQueryParam(t, r, "last_used_before", "2026-11-30")
+			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01T00:00:00Z")
+			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31T15:00:00+02:00")
+			testutil.AssertQueryParam(t, r, "last_used_after", "2026-02-01T08:30:00-05:00")
+			testutil.AssertQueryParam(t, r, "last_used_before", "2026-11-30T00:00:00Z")
 			testutil.AssertQueryParam(t, r, "expires_after", "2027-01-01")
 			testutil.AssertQueryParam(t, r, "expires_before", "2027-02-01")
 			testutil.AssertQueryParam(t, r, "order_by", "")
@@ -791,8 +793,8 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 		GroupID:        toolutil.StringOrInt("mygroup"),
 		State:          "all",
 		CreatedAfter:   "2026-01-01",
-		CreatedBefore:  "2026-12-31",
-		LastUsedAfter:  "2026-02-01",
+		CreatedBefore:  "2026-12-31T15:00:00+02:00",
+		LastUsedAfter:  "2026-02-01T08:30:00-05:00",
 		LastUsedBefore: "2026-11-30",
 		ExpiresAfter:   "2027-01-01",
 		ExpiresBefore:  "2027-02-01",
@@ -808,13 +810,21 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 // dropped and the inventory answered as though no range had been asked for
 // (issue 1308).
 func TestListPATs_InvalidDate_IsRefused(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	_, err := ListPATs(context.Background(), client, ListPATsInput{
-		GroupID:       toolutil.StringOrInt("mygroup"),
-		LastUsedAfter: "not-a-date",
-	})
-	if err == nil || !strings.Contains(err.Error(), "last_used_after must be a date") {
-		t.Fatalf("ListPATs() error = %v, want the refusal of last_used_after", err)
+	for _, tc := range []struct {
+		name  string
+		input ListPATsInput
+		want  string
+	}{
+		{"a last use bound", ListPATsInput{GroupID: "mygroup", LastUsedAfter: "not-a-date"}, "last_used_after must be an ISO 8601 timestamp"},
+		{"an expiry bound", ListPATsInput{GroupID: "mygroup", ExpiresBefore: "not-a-date"}, "expires_before must be a date"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := ListPATs(t.Context(), client, tc.input)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ListPATs() error = %v, want it to say %q", err, tc.want)
+			}
+		})
 	}
 }
 
@@ -826,21 +836,22 @@ func TestListSSHKeys_InvalidDate_IsRefused(t *testing.T) {
 		GroupID:       toolutil.StringOrInt("mygroup"),
 		ExpiresBefore: "2026-02-30",
 	})
-	if err == nil || !strings.Contains(err.Error(), "expires_before must be a date") {
+	if err == nil || !strings.Contains(err.Error(), "expires_before must be an ISO 8601 timestamp") {
 		t.Fatalf("ListSSHKeys() error = %v, want the refusal of expires_before", err)
 	}
 }
 
 // TestListSSHKeys_WithDateFilters_SendsNoOrdering verifies that ListSSHKeys
 // forwards the created/expires date filters to the GitLab API and no order_by
-// or sort, which the route does not declare (issue 1670).
+// or sort, which the route does not declare (issue 1670). All four go as the
+// instant given, the expiry ones too, since a key expires at an instant.
 func TestListSSHKeys_WithDateFilters_SendsNoOrdering(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v4/groups/mygroup/manage/ssh_keys" {
-			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01")
-			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31")
-			testutil.AssertQueryParam(t, r, "expires_after", "2026-03-01")
-			testutil.AssertQueryParam(t, r, "expires_before", "2026-10-31")
+			testutil.AssertQueryParam(t, r, "created_after", "2026-01-01T00:00:00Z")
+			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31T15:00:00+02:00")
+			testutil.AssertQueryParam(t, r, "expires_after", "2026-03-01T08:30:00-05:00")
+			testutil.AssertQueryParam(t, r, "expires_before", "2026-10-31T23:00:00Z")
 			testutil.AssertQueryParam(t, r, "order_by", "")
 			testutil.AssertQueryParam(t, r, "sort", "")
 			testutil.RespondJSON(w, http.StatusOK, `[]`)
@@ -852,9 +863,9 @@ func TestListSSHKeys_WithDateFilters_SendsNoOrdering(t *testing.T) {
 	_, err := ListSSHKeys(context.Background(), client, ListSSHKeysInput{
 		GroupID:       toolutil.StringOrInt("mygroup"),
 		CreatedAfter:  "2026-01-01",
-		CreatedBefore: "2026-12-31",
-		ExpiresAfter:  "2026-03-01",
-		ExpiresBefore: "2026-10-31",
+		CreatedBefore: "2026-12-31T15:00:00+02:00",
+		ExpiresAfter:  "2026-03-01T08:30:00-05:00",
+		ExpiresBefore: "2026-10-31T23:00:00Z",
 	})
 	if err != nil {
 		t.Fatalf("ListSSHKeys() error: %v", err)

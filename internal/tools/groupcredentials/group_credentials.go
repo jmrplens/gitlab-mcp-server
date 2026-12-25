@@ -5,6 +5,7 @@ package groupcredentials
 
 import (
 	"context"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -34,10 +35,10 @@ type ListPATsInput struct {
 	Search         string               `json:"search,omitempty"          jsonschema:"Filter tokens by name"`
 	State          string               `json:"state,omitempty"           jsonschema:"Filter by token state: all, active or inactive. Omitted, GitLab lists every state"`
 	Revoked        *bool                `json:"revoked,omitempty"         jsonschema:"Filter by revoked status"`
-	CreatedAfter   string               `json:"created_after,omitempty"   jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
-	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	CreatedAfter   string               `json:"created_after,omitempty"   jsonschema:"Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore  string               `json:"created_before,omitempty"  jsonschema:"Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
+	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	ExpiresAfter   string               `json:"expires_after,omitempty"   jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
 	ExpiresBefore  string               `json:"expires_before,omitempty"  jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
 	Sort           string               `json:"sort,omitempty"            jsonschema:"Order of the tokens: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc"`
@@ -47,10 +48,10 @@ type ListPATsInput struct {
 // ListSSHKeysInput holds parameters for listing group SSH keys.
 type ListSSHKeysInput struct {
 	GroupID       toolutil.StringOrInt `json:"group_id"                 jsonschema:"Group ID or URL-encoded path,required"`
-	CreatedAfter  string               `json:"created_after,omitempty"  jsonschema:"Return keys created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return keys created before this date (YYYY-MM-DD)"`
-	ExpiresAfter  string               `json:"expires_after,omitempty"  jsonschema:"Return keys expiring on or after this date (YYYY-MM-DD)"`
-	ExpiresBefore string               `json:"expires_before,omitempty" jsonschema:"Return keys expiring on or before this date (YYYY-MM-DD)"`
+	CreatedAfter  string               `json:"created_after,omitempty"  jsonschema:"Return keys created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return keys created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
+	ExpiresAfter  string               `json:"expires_after,omitempty"  jsonschema:"Return keys that expire at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC"`
+	ExpiresBefore string               `json:"expires_before,omitempty" jsonschema:"Return keys that expire at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC"`
 	toolutil.PaginationInput
 }
 
@@ -173,16 +174,23 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	if in.Revoked != nil {
 		opts.Revoked = in.Revoked
 	}
-	// client-go's options hold every date filter of the route but the two on
-	// the expiry.
-	var expiresAfter, expiresBefore *gl.ISOTime
 	// A filter that does not parse refuses the call: the parser before this
-	// dropped it and the inventory answered unfiltered (issue 1308).
+	// dropped it and the inventory answered unfiltered (issue 1308). GitLab
+	// declares the creation and last use filters DateTime, which client-go's
+	// options carry as dates, so the four go beside the options as the
+	// instants given.
+	var createdAfter, createdBefore, lastUsedAfter, lastUsedBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: in.CreatedAfter, Dest: &createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: in.CreatedBefore, Dest: &createdBefore},
+		toolutil.TimeInput{Field: "last_used_after", Value: in.LastUsedAfter, Dest: &lastUsedAfter},
+		toolutil.TimeInput{Field: "last_used_before", Value: in.LastUsedBefore, Dest: &lastUsedBefore},
+	); err != nil {
+		return PATListOutput{}, err
+	}
+	// The two on the expiry are dates, and client-go's options hold neither.
+	var expiresAfter, expiresBefore *gl.ISOTime
 	if err := toolutil.ParseDateInputs(
-		toolutil.DateInput{Field: "created_after", Value: in.CreatedAfter, Dest: &opts.CreatedAfter},
-		toolutil.DateInput{Field: "created_before", Value: in.CreatedBefore, Dest: &opts.CreatedBefore},
-		toolutil.DateInput{Field: "last_used_after", Value: in.LastUsedAfter, Dest: &opts.LastUsedAfter},
-		toolutil.DateInput{Field: "last_used_before", Value: in.LastUsedBefore, Dest: &opts.LastUsedBefore},
 		toolutil.DateInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &expiresAfter},
 		toolutil.DateInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &expiresBefore},
 	); err != nil {
@@ -190,6 +198,8 @@ func ListPATs(ctx context.Context, client *gitlabclient.Client, in ListPATsInput
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	tokens, resp, err := client.GL().GroupCredentials.ListGroupPersonalAccessTokens(in.GroupID.String(), opts, gl.WithContext(ctx),
+		toolutil.TimestampParam("created_after", createdAfter), toolutil.TimestampParam("created_before", createdBefore),
+		toolutil.TimestampParam("last_used_after", lastUsedAfter), toolutil.TimestampParam("last_used_before", lastUsedBefore),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"expires_after": expiresAfter, "expires_before": expiresBefore}))
 	if err != nil {
 		return PATListOutput{}, wrapInventoryErr("list group PATs", err, groupCredentialInventoryHint)
@@ -216,15 +226,20 @@ func ListSSHKeys(ctx context.Context, client *gitlabclient.Client, in ListSSHKey
 	}
 	opts := &gl.ListGroupSSHKeysOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, in.PaginationInput, toolutil.KeysetPaginationInput{})
-	if err := toolutil.ParseDateInputs(
-		toolutil.DateInput{Field: "created_after", Value: in.CreatedAfter, Dest: &opts.CreatedAfter},
-		toolutil.DateInput{Field: "created_before", Value: in.CreatedBefore, Dest: &opts.CreatedBefore},
-		toolutil.DateInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &opts.ExpiresAfter},
-		toolutil.DateInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &opts.ExpiresBefore},
+	// GitLab declares all four DateTime, the expiry ones included, since an SSH
+	// key expires at an instant, and client-go's options carry them as dates.
+	var createdAfter, createdBefore, expiresAfter, expiresBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: in.CreatedAfter, Dest: &createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: in.CreatedBefore, Dest: &createdBefore},
+		toolutil.TimeInput{Field: "expires_after", Value: in.ExpiresAfter, Dest: &expiresAfter},
+		toolutil.TimeInput{Field: "expires_before", Value: in.ExpiresBefore, Dest: &expiresBefore},
 	); err != nil {
 		return SSHKeyListOutput{}, err
 	}
-	keys, resp, err := client.GL().GroupCredentials.ListGroupSSHKeys(in.GroupID.String(), opts, gl.WithContext(ctx))
+	keys, resp, err := client.GL().GroupCredentials.ListGroupSSHKeys(in.GroupID.String(), opts, gl.WithContext(ctx),
+		toolutil.TimestampParam("created_after", createdAfter), toolutil.TimestampParam("created_before", createdBefore),
+		toolutil.TimestampParam("expires_after", expiresAfter), toolutil.TimestampParam("expires_before", expiresBefore))
 	if err != nil {
 		return SSHKeyListOutput{}, wrapInventoryErr("list group SSH keys", err, groupCredentialInventoryHint)
 	}

@@ -2250,17 +2250,19 @@ func TestProjectList_SortWithoutOrderBy(t *testing.T) {
 // TestProjectList_WithAllFilters_SendsEachUnderItsOwnName verifies that
 // ProjectList sends every filter of its route, eight of which client-go's
 // options do not carry, and that a list asking for none of them sends none:
-// revoked false is a filter of its own, so it is sent when given.
+// revoked false is a filter of its own, so it is sent when given. A creation
+// or last use bound goes as the instant given, offset and all, and a plain
+// date as midnight UTC, while an expiry bound goes as its day.
 func TestProjectList_WithAllFilters_SendsEachUnderItsOwnName(t *testing.T) {
 	filters := map[string]string{
 		"search":           "ci-bot",
 		"revoked":          "false",
-		"created_after":    "2024-01-01",
-		"created_before":   "2024-12-31",
+		"created_after":    "2024-01-01T00:00:00Z",
+		"created_before":   "2024-12-31T15:00:00+02:00",
 		"expires_after":    "2025-01-01",
 		"expires_before":   "2025-12-31",
-		"last_used_after":  "2024-06-01",
-		"last_used_before": "2024-06-30",
+		"last_used_after":  "2024-06-01T08:30:00-05:00",
+		"last_used_before": "2024-06-30T00:00:00Z",
 	}
 	client, sent := testutil.RecordQueries(t, `[]`)
 	_, err := ProjectList(t.Context(), client, ProjectListInput{
@@ -2269,10 +2271,10 @@ func TestProjectList_WithAllFilters_SendsEachUnderItsOwnName(t *testing.T) {
 		Search:         "ci-bot",
 		Revoked:        new(false),
 		CreatedAfter:   "2024-01-01",
-		CreatedBefore:  "2024-12-31",
+		CreatedBefore:  "2024-12-31T15:00:00+02:00",
 		ExpiresAfter:   "2025-01-01",
-		ExpiresBefore:  "2025-12-31",
-		LastUsedAfter:  "2024-06-01",
+		ExpiresBefore:  "2025-12-31T23:00:00Z",
+		LastUsedAfter:  "2024-06-01T08:30:00-05:00",
 		LastUsedBefore: "2024-06-30",
 	})
 	if err != nil {
@@ -2305,18 +2307,31 @@ func TestProjectList_WithAllFilters_SendsEachUnderItsOwnName(t *testing.T) {
 	}
 }
 
-// TestProjectList_InvalidDateFilter_IsRefusedByItsOwnName verifies that a date
-// that does not parse refuses the list, naming the filter, before any request.
+// TestProjectList_InvalidDateFilter_IsRefusedByItsOwnName verifies that a time
+// or a date that does not parse refuses the list, naming the filter and the
+// form it takes, before any request.
 func TestProjectList_InvalidDateFilter_IsRefusedByItsOwnName(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	_, err := ProjectList(t.Context(), client, ProjectListInput{ProjectID: "42", LastUsedBefore: "31-12-2024"})
-	if err == nil || !strings.Contains(err.Error(), "last_used_before must be a date") {
-		t.Fatalf("ProjectList() error = %v, want the refusal of last_used_before", err)
+	for _, tc := range []struct {
+		name  string
+		input ProjectListInput
+		want  string
+	}{
+		{"a last use bound", ProjectListInput{ProjectID: "42", LastUsedBefore: "31-12-2024"}, "last_used_before must be an ISO 8601 timestamp"},
+		{"an expiry bound", ProjectListInput{ProjectID: "42", ExpiresAfter: "soon"}, "expires_after must be a date"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := ProjectList(t.Context(), client, tc.input)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ProjectList() error = %v, want it to say %q", err, tc.want)
+			}
+		})
 	}
 }
 
 // TestGroupList_WithAllFilters verifies that GroupList forwards every list
-// filter (search, revoked, date filters, sort) to the GitLab API.
+// filter (search, revoked, date filters, sort) to the GitLab API, a creation
+// or last use bound as the instant given and an expiry one as its day.
 func TestGroupList_WithAllFilters(t *testing.T) {
 	revoked := true
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2325,12 +2340,12 @@ func TestGroupList_WithAllFilters(t *testing.T) {
 			checks := map[string]string{
 				"search":           "ci-bot",
 				"revoked":          "true",
-				"created_after":    "2024-01-01",
-				"created_before":   "2024-12-31",
+				"created_after":    "2024-01-01T00:00:00Z",
+				"created_before":   "2024-12-31T15:00:00+02:00",
 				"expires_after":    "2025-01-01",
 				"expires_before":   "2025-12-31",
-				"last_used_after":  "2024-06-01",
-				"last_used_before": "2024-06-30",
+				"last_used_after":  "2024-06-01T08:30:00-05:00",
+				"last_used_before": "2024-06-30T00:00:00Z",
 				"sort":             "created_desc",
 				"order_by":         "",
 			}
@@ -2352,10 +2367,10 @@ func TestGroupList_WithAllFilters(t *testing.T) {
 		Search:         "ci-bot",
 		Revoked:        &revoked,
 		CreatedAfter:   "2024-01-01",
-		CreatedBefore:  "2024-12-31",
+		CreatedBefore:  "2024-12-31T15:00:00+02:00",
 		ExpiresAfter:   "2025-01-01",
 		ExpiresBefore:  "2025-12-31",
-		LastUsedAfter:  "2024-06-01",
+		LastUsedAfter:  "2024-06-01T08:30:00-05:00",
 		LastUsedBefore: "2024-06-30",
 		Sort:           "created_desc",
 	})
@@ -2365,7 +2380,7 @@ func TestGroupList_WithAllFilters(t *testing.T) {
 }
 
 // TestGroupList_InvalidDateFilter verifies that GroupList returns a parse error
-// when a date filter is not in YYYY-MM-DD format, without calling the API.
+// when a date filter is in no form the server reads, without calling the API.
 func TestGroupList_InvalidDateFilter(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		t.Error("API should not be called when date filter is invalid")
@@ -2381,7 +2396,8 @@ func TestGroupList_InvalidDateFilter(t *testing.T) {
 }
 
 // TestPersonalList_WithAllFilters verifies that PersonalList forwards every list
-// filter (revoked, date filters, sort) to the GitLab API.
+// filter (revoked, date filters, sort) to the GitLab API, a creation or last
+// use bound as the instant given and an expiry one as its day.
 func TestPersonalList_WithAllFilters(t *testing.T) {
 	revoked := false
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2389,12 +2405,12 @@ func TestPersonalList_WithAllFilters(t *testing.T) {
 			q := r.URL.Query()
 			checks := map[string]string{
 				"revoked":          "false",
-				"created_after":    "2024-01-01",
-				"created_before":   "2024-12-31",
+				"created_after":    "2024-01-01T00:00:00Z",
+				"created_before":   "2024-12-31T15:00:00+02:00",
 				"expires_after":    "2025-01-01",
 				"expires_before":   "2025-12-31",
-				"last_used_after":  "2024-06-01",
-				"last_used_before": "2024-06-30",
+				"last_used_after":  "2024-06-01T08:30:00-05:00",
+				"last_used_before": "2024-06-30T00:00:00Z",
 				"sort":             "name_asc",
 				"order_by":         "",
 			}
@@ -2414,10 +2430,10 @@ func TestPersonalList_WithAllFilters(t *testing.T) {
 	_, err := PersonalList(context.Background(), client, PersonalListInput{
 		Revoked:        &revoked,
 		CreatedAfter:   "2024-01-01",
-		CreatedBefore:  "2024-12-31",
+		CreatedBefore:  "2024-12-31T15:00:00+02:00",
 		ExpiresAfter:   "2025-01-01",
 		ExpiresBefore:  "2025-12-31",
-		LastUsedAfter:  "2024-06-01",
+		LastUsedAfter:  "2024-06-01T08:30:00-05:00",
 		LastUsedBefore: "2024-06-30",
 		Sort:           "name_asc",
 	})
