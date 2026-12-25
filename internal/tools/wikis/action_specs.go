@@ -236,7 +236,7 @@ var wikiActionMeta = map[string]wikiActionMetaEntry{
 		overrides:   wikiFormatOverride(),
 	},
 	"gitlab_wiki_update": {
-		usage:       "Update an existing wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change.",
+		usage:       "Update an existing wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change. For an rdoc, asciidoc or org page, send the page's own format with any change, as wiki.get returns it: GitLab converts the page to Markdown when format is left out.",
 		aliases:     []string{"update wiki page", "edit wiki page", "rename wiki page"},
 		related:     []string{actionWikiGet, actionWikiList, "wiki.delete"},
 		description: "Update an existing wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_wiki_get, gitlab_wiki_delete, gitlab_wiki_list.",

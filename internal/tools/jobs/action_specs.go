@@ -174,6 +174,7 @@ func guidanceByteOffset() toolutil.ParameterGuidance {
 		ExampleBinding: "params.byte_offset:0",
 		CommonConfusions: []string{
 			"It counts bytes of the log as GitLab keeps it, color codes and timestamps included, so take it from next_byte_offset rather than from the length of trace.",
+			"The log so far ends where next_byte_offset is the byte_offset sent, not where trace is empty: a range that holds only the runner's markup answers no text.",
 			"It cannot be combined with tail_lines or around_failures.",
 		},
 	}

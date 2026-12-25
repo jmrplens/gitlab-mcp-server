@@ -209,7 +209,7 @@ func Set(ctx context.Context, client *gitlabclient.Client, input SetInput) (SetO
 	}))
 	if err != nil {
 		return SetOutput{}, toolutil.WrapErrWithStatusHint("feature_set", err, http.StatusBadRequest,
-			"requires administrator access; value can be 0/1, true/false, or 0-100 percentage; key goes with none of feature_group, user, group, namespace, project, repository, organization, runner and endpoint; each of those must name something that exists")
+			"requires administrator access; value can be 0/1, true/false, or 0-100 percentage; key goes with none of feature_group, user, group, namespace, project, repository, organization, runner and endpoint; each of those but feature_group and endpoint must name something that exists")
 	}
 	extra, err := toolutil.CapturedFeature(captured)
 	if err != nil {

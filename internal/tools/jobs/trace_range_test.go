@@ -180,3 +180,38 @@ func TestFormatTraceMarkdown_ByteRange_SaysWhereToReadOn(t *testing.T) {
 		t.Errorf("markdown says the end of the log is shown:\n%s", md)
 	}
 }
+
+// TestFormatTraceMarkdown_EmptyRange_IsTheEndOnlyWhenNothingWasRead verifies
+// that an empty text is called the end of the log only when the range moved
+// no further. A range that holds the runner's markup alone answers no text
+// either, in the middle of a log whose next line is still to be read.
+func TestFormatTraceMarkdown_EmptyRange_IsTheEndOnlyWhenNothingWasRead(t *testing.T) {
+	const log = "section_start:1700000000:prepare_executor\r\x1b[0Kreal line\n"
+	const end = "the end of the log so far"
+	cases := []struct {
+		name   string
+		offset int64
+		limit  int64
+		want   string
+		isEnd  bool
+	}{
+		{"markup alone", 0, 46, "Bytes 0 to 46 of the log. Send byte_offset 46 to read on.", false},
+		{"nothing left", int64(len(log)), 46, "The log holds nothing past byte 56 yet, so this is " + end + ". Send byte_offset 56 again to follow a job that is still running.", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var query string
+			out, err := Trace(t.Context(), serveTraceRange(t, log, &query), TraceInput{ProjectID: "42", JobID: 100, ByteOffset: &tc.offset, ByteLimit: tc.limit})
+			if err != nil {
+				t.Fatalf("Trace() error: %v", err)
+			}
+			if out.Trace != "" {
+				t.Fatalf("Trace = %q, want a range with no text", out.Trace)
+			}
+			md := FormatTraceMarkdown(out)
+			if !strings.Contains(md, tc.want) || strings.Contains(md, end) != tc.isEnd {
+				t.Errorf("markdown does not say %q, or misplaces the end:\n%s", tc.want, md)
+			}
+		})
+	}
+}

@@ -322,9 +322,10 @@ func TestFormatFeatureMarkdown_FullDefinition(t *testing.T) {
 // Set — API error
 // ---------------------------------------------------------------------------.
 
-// TestSet_APIError verifies that Set returns a wrapped error when the GitLab API responds with an error status.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts that the returned error is wrapped and contains a useful hint.
+// TestSet_APIError verifies that Set wraps a 400 from the POST with a hint
+// that tells the scopes GitLab looks up from the two it takes as any text, a
+// feature group and an endpoint: told that those have to exist, a caller
+// would take one GitLab accepted for one it found.
 func TestSet_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"bad request"}`)
@@ -332,6 +333,9 @@ func TestSet_APIError(t *testing.T) {
 	_, err := Set(context.Background(), client, SetInput{Name: "flag", Value: true})
 	if err == nil {
 		t.Fatal("expected API error, got nil")
+	}
+	if want := "each of those but feature_group and endpoint must name something that exists"; !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %q, want it to say %q", err, want)
 	}
 }
 

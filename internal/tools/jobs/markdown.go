@@ -162,7 +162,14 @@ func FormatTraceMarkdown(t TraceOutput) string {
 	}
 	switch {
 	case t.NextByteOffset != nil:
-		c.Note(fmt.Sprintf("Bytes %d to %d of the log. Send byte_offset %d to read on: an empty answer is the end of the log so far.", t.OmittedBytes, *t.NextByteOffset, *t.NextByteOffset))
+		// The text says nothing about where the log ends: a range that holds
+		// the runner's markup alone answers none in the middle of it. A range
+		// that moved no further does.
+		note := fmt.Sprintf("Bytes %d to %d of the log. Send byte_offset %d to read on.", t.OmittedBytes, *t.NextByteOffset, *t.NextByteOffset)
+		if *t.NextByteOffset == int64(t.OmittedBytes) {
+			note = fmt.Sprintf("The log holds nothing past byte %d yet, so this is the end of the log so far. Send byte_offset %d again to follow a job that is still running.", *t.NextByteOffset, *t.NextByteOffset)
+		}
+		c.Note(note)
 		hints = append([]string{toolutil.HintAction(actionJobTrace, fmt.Sprintf("read on with byte_offset %d", *t.NextByteOffset))}, hints...)
 	case t.Truncated:
 		// Saying which part is shown matters: a failure is almost always at

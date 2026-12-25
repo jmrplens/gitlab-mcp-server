@@ -283,7 +283,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Delete a pipeline schedule variable. Returns: a success confirmation naming the key. See also: gitlab_pipeline_schedule_create_variable, gitlab_pipeline_schedule_edit_variable.",
 	},
 	"gitlab_pipeline_schedule_list_triggered_pipelines": {
-		usage:   "List the pipelines that a schedule has triggered. Narrow a long history with status, scope, or the created and updated dates, such as status:\"failed\" for the runs that broke, and page through the rest with offset pagination.",
+		usage:   "List the pipelines that a schedule has triggered. Narrow a long history with status or the created and updated dates (GitLab 18.6 or later), such as status:\"failed\" for the runs that broke, and page through the rest with offset pagination.",
 		aliases: []string{"list pipelines triggered by schedule", "show scheduled pipeline runs", "schedule run history"},
 		related: []string{actionScheduleGet, actionScheduleRun, actionPipelineList},
 		guidance: map[string]toolutil.ParameterGuidance{

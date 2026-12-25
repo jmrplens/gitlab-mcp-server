@@ -198,6 +198,10 @@ var annotationDisagreements = []classicDeclaration{
 		Reason: "it deletes the runner whose authentication token the caller passes, which GitLab authenticates instead of the token this server holds",
 	},
 	{
+		Action: "runner.verify", Category: categoryAnotherCredential,
+		Reason: "it checks the runner authentication token the caller passes, which GitLab authenticates instead of the token this server holds, and authenticate_runner! records the contact and creates the manager system_id names when the runner has none with that ID (lib/api/ci/helpers/runner.rb at v19.7.0-ee), so the catalog classifies it as a write",
+	},
+	{
 		Action: "runner.reset_token_by_token", Category: categoryAnotherCredential,
 		Reason: "it resets the authentication token of the runner whose current token the caller passes, which GitLab authenticates instead of the token this server holds",
 	},

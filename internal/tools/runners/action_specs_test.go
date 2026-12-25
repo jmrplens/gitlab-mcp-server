@@ -229,6 +229,20 @@ func TestActionSpecs_TokenActions_Classification(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_Verify_IsAWrite holds the verification of a token to what
+// GitLab does with it: it records a contact and creates the manager system_id
+// names when the runner has none, a row the caller chooses. Read-only mode
+// has to withhold that and safe mode to preview it. Sending the same call
+// twice leaves what the first one left, and nothing it does loses anything,
+// so it is an idempotent write that asks for no confirmation.
+func TestActionSpecs_Verify_IsAWrite(t *testing.T) {
+	spec := runnerSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, runnerActionHandler())))["gitlab_runner_verify"]
+	if spec.ReadOnly || !spec.Idempotent || spec.Destructive || spec.Route.Destructive {
+		t.Errorf("read-only %v, idempotent %v, destructive %v (route %v), want an idempotent write",
+			spec.ReadOnly, spec.Idempotent, spec.Destructive, spec.Route.Destructive)
+	}
+}
+
 // TestActionSpecs_TokenResets_AreDestructive holds the five resets to the
 // answer a revocation gives. A reset ends the token it replaces: the runner
 // is locked out until it is given the new authentication token, and nobody

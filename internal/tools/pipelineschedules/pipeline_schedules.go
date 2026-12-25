@@ -605,13 +605,13 @@ type ListTriggeredPipelinesInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"  jsonschema:"Project ID or URL-encoded path,required"`
 	ScheduleID int                  `json:"schedule_id" jsonschema:"Pipeline schedule ID,required"`
 	Sort       string               `json:"sort,omitempty"     jsonschema:"Sort direction for triggered pipelines: asc or desc (default asc)"`
-	Scope      string               `json:"scope,omitempty"    jsonschema:"Only the pipelines in this scope: running, pending or finished for their state, branches or tags for the kind of ref they ran on"`
-	Status     string               `json:"status,omitempty"   jsonschema:"Only the pipelines with this status: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled"`
+	Scope      string               `json:"scope,omitempty"    jsonschema:"Only the pipelines in this scope: running, pending or finished for their state, branches or tags for the latest one alone of each branch or tag that still exists, which is one run at most of a schedule that keeps its ref. GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
+	Status     string               `json:"status,omitempty"   jsonschema:"Only the pipelines with this status: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled. GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
 
-	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Only the pipelines created after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
-	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only the pipelines created before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
-	UpdatedAfter  string `json:"updated_after,omitempty"  jsonschema:"Only the pipelines updated after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
-	UpdatedBefore string `json:"updated_before,omitempty" jsonschema:"Only the pipelines updated before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
+	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Only the pipelines created after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
+	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only the pipelines created before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
+	UpdatedAfter  string `json:"updated_after,omitempty"  jsonschema:"Only the pipelines updated after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
+	UpdatedBefore string `json:"updated_before,omitempty" jsonschema:"Only the pipelines updated before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run"`
 	toolutil.PaginationInput
 }
 

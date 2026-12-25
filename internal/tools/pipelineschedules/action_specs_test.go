@@ -80,6 +80,30 @@ func TestActionSpecs_VariableValueGuidance(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_TriggeredPipelineFilters_SayWhatGitLabDoesWithThem verifies
+// that the six filters over a schedule's pipelines name the release that
+// reads them, since an older instance answers every run instead, and that the
+// scope says branches and tags keep one pipeline of each ref: a schedule runs
+// on one ref, so a model told otherwise reads its last run as its history.
+func TestActionSpecs_TriggeredPipelineFilters_SayWhatGitLabDoesWithThem(t *testing.T) {
+	spec := pipelineScheduleSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pipelineScheduleActionHandler())))["gitlab_pipeline_schedule_list_triggered_pipelines"]
+	const release = "GitLab reads it from 18.6, and an older instance ignores it and lists every run"
+	for _, name := range []string{"scope", "status", "created_after", "created_before", "updated_after", "updated_before"} {
+		t.Run(name, func(t *testing.T) {
+			if got := schemaPropertyDescription(t, spec.Route.InputSchema, name); !strings.Contains(got, release) {
+				t.Errorf("%s description = %q, want it to say %q", name, got, release)
+			}
+		})
+	}
+	const latest = "branches or tags for the latest one alone of each branch or tag that still exists"
+	if got := schemaPropertyDescription(t, spec.Route.InputSchema, "scope"); !strings.Contains(got, latest) {
+		t.Errorf("scope description = %q, want it to say %q", got, latest)
+	}
+	if strings.Contains(spec.Usage, "scope") {
+		t.Errorf("Usage = %q, want no advice to narrow the history by scope", spec.Usage)
+	}
+}
+
 // TestActionSpecs_Cron_IsHeldToACronLine verifies that the two actions that
 // send a cron expression publish it with toolutil.CronPattern, so a model
 // reading the schema knows the form GitLab parses, and find's example fills it
