@@ -35,6 +35,8 @@ func sentRequest(t *testing.T, response string, call func(*gitlabclient.Client) 
 		raw, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Errorf("read the request body: %v", err)
+			http.Error(w, "read the request body", http.StatusInternalServerError)
+			return
 		}
 		sent, body = r, string(raw)
 		testutil.RespondJSON(w, http.StatusOK, response)

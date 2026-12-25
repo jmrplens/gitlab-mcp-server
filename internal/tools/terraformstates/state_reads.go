@@ -252,10 +252,15 @@ func (n stateNode) item() StateItem {
 }
 
 // item converts a state read on its own, with its page of versions, less any
-// version GitLab answered null.
+// version GitLab answered null, which it counts: a state read without them
+// would otherwise read as one that has no more than are shown.
 func (n stateDetailNode) item() StateItem {
 	item := n.stateNode.item()
-	item.Versions = toolutil.NestedNodes(n.Versions.Nodes, versionNode.item)
+	versions, nulled := toolutil.NodesAnswered(n.Versions.Nodes, versionNode.item)
+	if len(versions) > 0 {
+		item.Versions = versions
+	}
+	item.versionsNulled = nulled
 	item.VersionsPagination = new(toolutil.ForwardPageInfoToOutput(n.Versions.PageInfo))
 	return item
 }

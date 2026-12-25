@@ -73,12 +73,11 @@ func TestReads_PublishTheLockTheAuthorsAndTheVersions(t *testing.T) {
 	})
 }
 
-// TestReads_NullEntries_AreLeftOutAndNamed verifies that a state or a version
-// GitLab answered null is left out rather than published as one of empty
-// values, that the list's card says so, with GitLab's reason when errors[]
-// carries one, and that a page of nothing but nulls is an error rather than a
-// project with no states.
-func TestReads_NullEntries_AreLeftOutAndNamed(t *testing.T) {
+// TestList_NullStates_AreLeftOutAndNamed verifies that a state GitLab
+// answered null is left out rather than published as one of empty values, that
+// the card says so, with GitLab's reason when errors[] carries one, and that a
+// page of nothing but nulls is an error rather than a project with no states.
+func TestList_NullStates_AreLeftOutAndNamed(t *testing.T) {
 	const reason = `,"errors":[{"message":"Internal server error","path":["project","terraformStates","nodes",0]}]`
 	answer := func(nodes, errs string) string {
 		return `{"data":{"project":{"terraformStates":{"count":2,"nodes":[` + nodes + `]}}}` + errs + `}`
@@ -109,17 +108,47 @@ func TestReads_NullEntries_AreLeftOutAndNamed(t *testing.T) {
 			}
 		})
 	}
-	t.Run("get", func(t *testing.T) {
-		client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{`+fullStateJSON+
-			`,"versions":{"nodes":[null,`+versionJSON+`]}}}}}`))
-		out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
-		if err != nil {
-			t.Fatalf(fmtUnexpErr, err)
-		}
-		if len(out.Versions) != 1 || out.Versions[0].Serial != 11 {
-			t.Errorf("Versions = %+v, want the one GitLab answered", out.Versions)
-		}
-	})
+}
+
+// TestGet_NullVersions_AreLeftOutAndNamed verifies that a version GitLab
+// answered null is left out of a state and named by its card, whether or not
+// any other is left, and that such a state is not said to have no versions.
+func TestGet_NullVersions_AreLeftOutAndNamed(t *testing.T) {
+	const unwritten = `"name":"production","createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-02-03T04:05:06Z","latestVersion":null`
+	tests := []struct {
+		name, state, nodes string
+		serials            []uint64
+		account            string
+	}{
+		{"one of two", fullStateJSON, `null,` + versionJSON, []uint64{11}, "answered 1 of the state's versions null"},
+		{"every one", fullStateJSON, `null,null`, nil, "answered 2 of the state's versions null"},
+		{"every one, and no latest version", unwritten, `null`, nil, "answered 1 of the state's versions null"},
+		{"none", fullStateJSON, versionJSON, []uint64{11}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, answering(`{"data":{"project":{"terraformState":{`+tt.state+
+				`,"versions":{"nodes":[`+tt.nodes+`]}}}}}`))
+			out, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
+			if err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			var serials []uint64
+			for _, version := range out.Versions {
+				serials = append(serials, version.Serial)
+			}
+			if !reflect.DeepEqual(serials, tt.serials) {
+				t.Errorf("serials = %v, want %v", serials, tt.serials)
+			}
+			card := FormatStateMarkdown(out)
+			if named := strings.Contains(card, "do not read what is shown as all there is"); named != (tt.account != "") || !strings.Contains(card, tt.account) {
+				t.Errorf("card = %q, want it to name the versions left out by %q", card, tt.account)
+			}
+			if strings.Contains(card, "recorded no versions") {
+				t.Errorf("card = %q, says the state has no versions, which GitLab did not", card)
+			}
+		})
+	}
 }
 
 // answering answers every request with body.
@@ -138,6 +167,8 @@ func olderRelease(t *testing.T, sent *[]string, body string) http.Handler {
 		var request graphQLRequest
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Errorf("decoding the GraphQL envelope: %v", err)
+			http.Error(w, "decoding the GraphQL envelope", http.StatusInternalServerError)
+			return
 		}
 		*sent = append(*sent, request.Query)
 		if strings.Contains(request.Query, "protectionRuleExists") {

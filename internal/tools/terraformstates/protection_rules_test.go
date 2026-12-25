@@ -111,10 +111,7 @@ func TestProtectionRule_List_Empty_PublishesAnEmptyList(t *testing.T) {
 // TestSendRule_BodyThatDoesNotEncode_SendsNothing holds a body the JSON
 // encoder refuses to an error before any request.
 func TestSendRule_BodyThatDoesNotEncode_SendsNothing(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("sendRule() sent a request for a body that does not encode")
-		w.WriteHeader(http.StatusOK)
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	if err := sendRule(t.Context(), client, opRuleCreate, http.MethodPost, "projects/4/terraform/state_protection_rules", make(chan int), nil); err == nil {
 		t.Error("sendRule() error = nil, want the encoding refused")
 	}

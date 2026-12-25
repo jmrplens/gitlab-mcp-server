@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -36,6 +38,11 @@ type BranchRuleItem struct {
 	BranchProtection      *BranchProtection     `json:"branch_protection,omitempty"`
 	ApprovalRules         []ApprovalRule        `json:"approval_rules,omitempty" tier:"premium"`
 	ExternalStatusChecks  []ExternalStatusCheck `json:"external_status_checks,omitempty" tier:"ultimate"`
+
+	// How many of the rule's approval rules and status checks GitLab answered
+	// null, which the lists above leave out and the card names.
+	approvalRulesNulled int
+	statusChecksNulled  int
 }
 
 // BranchProtection holds protection settings for a branch rule: who may push,
@@ -52,6 +59,12 @@ type BranchProtection struct {
 	PushAccessLevels                      []PushAccess `json:"push_access_levels,omitempty"`
 	MergeAccessLevels                     []Access     `json:"merge_access_levels,omitempty"`
 	UnprotectAccessLevels                 []Access     `json:"unprotect_access_levels,omitempty" tier:"premium"`
+
+	// How many grants of each kind GitLab answered null, which the lists above
+	// leave out and the card names.
+	pushNulled      int
+	mergeNulled     int
+	unprotectNulled int
 }
 
 // Access is one grant on a protected branch: a role, and on Premium and above
@@ -115,6 +128,10 @@ type ApprovalRule struct {
 	Type                     string    `json:"type,omitempty"`
 	CoverageMinimumThreshold *float64  `json:"coverage_minimum_threshold,omitempty" jsonschema:"Coverage percentage below which a coverage rule asks for approval, from GitLab 19.2"`
 	EligibleApprovers        []UserRef `json:"eligible_approvers,omitempty"`
+
+	// approversNulled is how many eligible approvers GitLab answered null,
+	// which EligibleApprovers leaves out and the card names.
+	approversNulled int
 }
 
 // ExternalStatusCheck represents an external status check on a branch rule.
@@ -685,15 +702,38 @@ type branchRuleConverter interface {
 }
 
 // convertNodes converts the nodes of a connection, leaving out a null one,
-// which would read as a grant or a rule of empty values, and answers nil for a
+// which would read as a grant or a rule of empty values, and returns how many
+// it left out: without them a rule reads as one that lets nobody push, or that
+// asks for no approval, and GitLab did not say so. It answers nil for a
 // connection GitLab sent as null. An empty connection converts to an empty
 // list, which every list field of the output omits just as it omits nil.
-func convertNodes[T, R any](connection *gqlNodes[T], convert func(T) R) []R {
+func convertNodes[T, R any](connection *gqlNodes[T], convert func(T) R) (items []R, nulled int) {
 	if connection == nil {
-		return nil
+		return nil, 0
 	}
-	items, _ := toolutil.NodesAnswered(connection.Nodes, convert)
-	return items
+	return toolutil.NodesAnswered(connection.Nodes, convert)
+}
+
+// nulledEntries counts every entry inside the rule GitLab answered null.
+func (r BranchRuleItem) nulledEntries() int {
+	nulled := r.approvalRulesNulled + r.statusChecksNulled
+	if p := r.BranchProtection; p != nil {
+		nulled += p.pushNulled + p.mergeNulled + p.unprotectNulled
+	}
+	for _, rule := range r.ApprovalRules {
+		nulled += rule.approversNulled
+	}
+	return nulled
+}
+
+// nestedAccount names how many entries inside the rules GitLab answered null,
+// and is empty for none.
+func nestedAccount(rules []BranchRuleItem) string {
+	nulled := 0
+	for _, rule := range rules {
+		nulled += rule.nulledEntries()
+	}
+	return toolutil.GraphQLNullEntries("list_branch_rules", "the grants, approval rules, approvers and status checks of the rules it lists", nulled)
 }
 
 // userRef converts a decoded user reference.
@@ -777,22 +817,22 @@ func (a gqlRolePushAccessLevel) pushAccess() PushAccess {
 
 // protection converts the protection every edition reports.
 func (p gqlBranchProtectionCE) protection() *BranchProtection {
-	return &BranchProtection{
-		AllowForcePush:    p.AllowForcePush,
-		PushAccessLevels:  convertNodes(p.PushAccessLevels, gqlPushAccessLevelCE.pushAccess),
-		MergeAccessLevels: convertNodes(p.MergeAccessLevels, gqlAccessLevelCE.access),
-	}
+	out := &BranchProtection{AllowForcePush: p.AllowForcePush}
+	out.PushAccessLevels, out.pushNulled = convertNodes(p.PushAccessLevels, gqlPushAccessLevelCE.pushAccess)
+	out.MergeAccessLevels, out.mergeNulled = convertNodes(p.MergeAccessLevels, gqlAccessLevelCE.access)
+	return out
 }
 
 // protection converts the protection every Enterprise document selects.
 func (p gqlBranchProtectionEEBase[P, A]) protection() *BranchProtection {
-	return &BranchProtection{
+	out := &BranchProtection{
 		AllowForcePush:            p.AllowForcePush,
 		CodeOwnerApprovalRequired: new(p.CodeOwnerApprovalRequired),
-		PushAccessLevels:          convertNodes(p.PushAccessLevels, P.pushAccess),
-		MergeAccessLevels:         convertNodes(p.MergeAccessLevels, A.access),
-		UnprotectAccessLevels:     convertNodes(p.UnprotectAccessLevels, A.access),
 	}
+	out.PushAccessLevels, out.pushNulled = convertNodes(p.PushAccessLevels, P.pushAccess)
+	out.MergeAccessLevels, out.mergeNulled = convertNodes(p.MergeAccessLevels, A.access)
+	out.UnprotectAccessLevels, out.unprotectNulled = convertNodes(p.UnprotectAccessLevels, A.access)
+	return out
 }
 
 // protection converts the protection the 18.8 Enterprise document and the
@@ -812,8 +852,8 @@ func (ar gqlApprovalRule) approvalRule() ApprovalRule {
 		ID:                ar.ID,
 		Name:              ar.Name,
 		ApprovalsRequired: ar.ApprovalsRequired,
-		EligibleApprovers: convertNodes(ar.EligibleApprovers, gqlUserRef.approver),
 	}
+	rule.EligibleApprovers, rule.approversNulled = convertNodes(ar.EligibleApprovers, gqlUserRef.approver)
 	if ar.Type != nil {
 		rule.Type = *ar.Type
 	}
@@ -893,8 +933,8 @@ func (n gqlBranchRuleNodeEELatest) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
-	item.ExternalStatusChecks = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlCoverageApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
 	return item
 }
 
@@ -905,8 +945,8 @@ func (n gqlBranchRuleNodeEEBase) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
-	item.ExternalStatusChecks = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
+	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheckBase.statusCheck)
 	return item
 }
 
@@ -917,8 +957,8 @@ func (n gqlBranchRuleNode) item() BranchRuleItem {
 	if n.BranchProtection != nil {
 		item.BranchProtection = n.BranchProtection.protection()
 	}
-	item.ApprovalRules = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
-	item.ExternalStatusChecks = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
+	item.ApprovalRules, item.approvalRulesNulled = convertNodes(n.ApprovalRules, gqlApprovalRule.approvalRule)
+	item.ExternalStatusChecks, item.statusChecksNulled = convertNodes(n.ExternalStatusChecks, gqlExternalStatusCheck.statusCheck)
 	return item
 }
 
@@ -1050,6 +1090,14 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 	partial, err := toolutil.GraphQLPartialPage("list_branch_rules", resp.Errors, len(items), nulled)
 	if err != nil {
 		return ListOutput{}, err
+	}
+	// GitLab's own errors already account for what it could not resolve inside
+	// a rule. Without any, the entries answered null there are named beside the
+	// rules that were.
+	if len(resp.Errors) == 0 {
+		partial = strings.Join(slices.DeleteFunc([]string{partial, nestedAccount(items)}, func(account string) bool {
+			return account == ""
+		}), "; ")
 	}
 
 	return ListOutput{

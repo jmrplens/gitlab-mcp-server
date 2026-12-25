@@ -4,6 +4,9 @@
 package securityscanprofiles
 
 import (
+	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -59,6 +62,7 @@ func FormatListProjectStatusesMarkdown(out ListProjectStatusesOutput) string {
 			toolutil.EscapeMdTableCell(strings.Join(s.ScanProfile.Triggers, ", ")),
 		))
 	}
+	writeTriggerSettings(&b, out.Statuses)
 	// The table carries no link, so the footer carries no instruction to keep
 	// the links of a table that has none.
 	toolutil.WriteListFooter(&b, toolutil.PaginationOutput{}, false,
@@ -66,6 +70,62 @@ func FormatListProjectStatusesMarkdown(out ListProjectStatusesOutput) string {
 		toolutil.HintAction(actionDetach, "detach one, naming the profile ID above"),
 	)
 	return b.String()
+}
+
+// writeTriggerSettings renders what each trigger of the listed profiles is
+// configured to do as a second table, a row for each trigger a profile sets
+// something on, and nothing when none does, as on every GitLab before 19.7.
+func writeTriggerSettings(b *strings.Builder, statuses []ScanProfileStatus) {
+	var rows strings.Builder
+	for _, s := range statuses {
+		for _, trigger := range s.ScanProfile.TriggerSettings {
+			if len(trigger.Configuration) == 0 {
+				continue
+			}
+			rows.WriteString(toolutil.MarkdownTableRow(
+				toolutil.MdCodeSpanCell(s.ScanProfile.ID),
+				toolutil.EscapeMdTableCell(s.ScanProfile.Name),
+				toolutil.EscapeMdTableCell(trigger.TriggerType),
+				settingsCell(trigger.Configuration),
+			))
+		}
+	}
+	if rows.Len() == 0 {
+		return
+	}
+	b.WriteString("\n### Trigger Settings\n\n")
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Profile", "Trigger", "Settings"))
+	b.WriteString(rows.String())
+}
+
+// settingsCell renders a trigger's settings under GitLab's own names, in name
+// order so the text is the same on every call.
+func settingsCell(configuration map[string]any) string {
+	entries := make([]string, 0, len(configuration))
+	for _, name := range slices.Sorted(maps.Keys(configuration)) {
+		entries = append(entries, toolutil.EscapeMdTableCell(name+": "+settingText(configuration[name])))
+	}
+	return strings.Join(entries, " / ")
+}
+
+// settingText is one setting's value as text: a string as it is, a list as its
+// entries, and a number in full, where printing the decoded float would put a
+// large one in exponent form.
+func settingText(value any) string {
+	switch v := value.(type) {
+	case string:
+		return v
+	case []any:
+		entries := make([]string, len(v))
+		for i, entry := range v {
+			entries[i] = settingText(entry)
+		}
+		return strings.Join(entries, ", ")
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 // joinInts renders a slice of int64 IDs as a comma-separated string.

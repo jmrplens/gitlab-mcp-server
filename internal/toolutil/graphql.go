@@ -711,14 +711,22 @@ func GraphQLPartialPage(operation string, responseErrors []GraphQLError, kept, n
 		}
 		return graphQLErr.Error(), nil
 	}
-	if nulled == 0 {
-		return "", nil
-	}
-	account := fmt.Sprintf("%s: GitLab answered %d of the page's items null with no error", operation, nulled)
-	if kept == 0 {
+	account := GraphQLNullEntries(operation, "the page's items", nulled)
+	if account != "" && kept == 0 {
 		return "", errors.New(account)
 	}
 	return account, nil
+}
+
+// GraphQLNullEntries is the account of entries GitLab answered null with no
+// error beside them, nulled of them among those entries names, and empty for
+// none. An answer that keeps the object such entries are nested in names them
+// with it, since the object alone would read as one that has none.
+func GraphQLNullEntries(operation, entries string, nulled int) string {
+	if nulled == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s: GitLab answered %d of %s null with no error", operation, nulled, entries)
 }
 
 // NodesAnswered converts the nodes of a connection page in order, leaving out
@@ -741,7 +749,10 @@ func NodesAnswered[N, I any](nodes []*N, convert func(N) I) (items []I, nulled i
 // NestedNodes converts the nodes of a connection nested in an object, leaving
 // out each one GitLab answered null, as [NodesAnswered] does for a page. It
 // answers nil when nothing is left, so the field is left out of the object
-// rather than published as an empty list.
+// rather than published as an empty list. It says nothing of what it left
+// out: a list whose absence would be read as an answer of its own, such as who
+// may push to a branch, counts it with [NodesAnswered] and names it with
+// [GraphQLNullEntries].
 func NestedNodes[N, I any](nodes []*N, convert func(N) I) []I {
 	items, _ := NodesAnswered(nodes, convert)
 	if len(items) == 0 {
@@ -760,6 +771,18 @@ func PartialPageHint(account string) string {
 	}
 	return "GitLab answered this page in part (" + EscapeMdTableCell(account) +
 		"), so an item or a field it could not resolve may be missing from it; list again before reading the page as complete"
+}
+
+// NullEntriesHint is the next step the card of one object adds when GitLab
+// answered entries nested in it null, naming the account [GraphQLNullEntries]
+// gave, and empty for an object answered whole. It is [PartialPageHint] for a
+// read that has no page to list again.
+func NullEntriesHint(account string) string {
+	if account == "" {
+		return ""
+	}
+	return EscapeMdTableCell(account) +
+		", which is how it answers an entry the credential may not read. They are left out here, so do not read what is shown as all there is"
 }
 
 // FormatGraphQLPagination renders cursor-based pagination metadata as a

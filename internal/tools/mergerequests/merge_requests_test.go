@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1598,6 +1599,52 @@ func TestMRCreatePipeline_Async_NoAnswer_IsAnErrorAndNotAQueuedCreation(t *testi
 	}
 	if !reflect.DeepEqual(out, CreatePipelineOutput{}) {
 		t.Errorf("CreatePipeline() = %+v, want an empty output beside the error", out)
+	}
+}
+
+// cutShortHandler answers status and closes the connection before the body it
+// announced has arrived, so the read of the answer fails and the status is
+// all a client learns.
+func cutShortHandler(t *testing.T, status int) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, _ *http.Request) {
+		conn, buffered, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Errorf("hijack the connection: %v", err)
+			http.Error(w, "hijack the connection", http.StatusInternalServerError)
+			return
+		}
+		defer func() { _ = conn.Close() }()
+		_, _ = buffered.WriteString("HTTP/1.1 " + strconv.Itoa(status) + " " + http.StatusText(status) +
+			"\r\nContent-Type: application/json\r\nContent-Length: 200\r\n\r\n{\"id\":")
+		_ = buffered.Flush()
+	}
+}
+
+// TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus holds an answer
+// whose body broke off to the status that did arrive: a 202 queued the
+// creation, and reported as a failure it would have a caller ask for a second
+// pipeline, while a 201 cut short leaves the created pipeline unknown and
+// stays an error.
+func TestMRCreatePipeline_AnswerCutShort_IsJudgedByItsStatus(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		status int
+		want   CreatePipelineOutput
+	}{
+		{"accepted", http.StatusAccepted, CreatePipelineOutput{CreationQueued: true}},
+		{"created", http.StatusCreated, CreatePipelineOutput{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, cutShortHandler(t, tt.status))
+			out, err := CreatePipeline(t.Context(), client, CreatePipelineInput{ProjectID: testProjectID, MRIID: 1, Async: new(true)})
+			if failed := err != nil; failed == tt.want.CreationQueued {
+				t.Errorf("CreatePipeline() error = %v, want an error only for an answer that queued nothing", err)
+			}
+			if !reflect.DeepEqual(out, tt.want) {
+				t.Errorf("CreatePipeline() = %+v, want %+v", out, tt.want)
+			}
+		})
 	}
 }
 

@@ -279,6 +279,26 @@ func TestGraphQLPartialPage_ErrorsKeepTheirMessages(t *testing.T) {
 	}
 }
 
+// TestGraphQLNullEntries_NestedNulls_AreCounted holds the account of nested
+// entries GitLab answered null: how many of which, and nothing when it
+// answered them all.
+func TestGraphQLNullEntries_NestedNulls_AreCounted(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		nulled int
+		want   string
+	}{
+		{"none", 0, ""},
+		{"two", 2, "opX: GitLab answered 2 of the rule's grants null with no error"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := GraphQLNullEntries("opX", "the rule's grants", tt.nulled); got != tt.want {
+				t.Errorf("GraphQLNullEntries() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestPartialPageHint holds the next step a card of a page answered in part
 // adds: none for a page answered whole, and one naming the account, escaped
 // as the list value it becomes, otherwise.
@@ -289,6 +309,20 @@ func TestPartialPageHint(t *testing.T) {
 	want := "GitLab answered this page in part (opX GraphQL errors: a &#124; b), so an item or a field it could not resolve may be missing from it; list again before reading the page as complete"
 	if got := PartialPageHint("opX GraphQL errors: a | b"); got != want {
 		t.Errorf("PartialPageHint() = %q, want %q", got, want)
+	}
+}
+
+// TestNullEntriesHint_Account_IsEscapedAndNamed holds the next step the card
+// of an object with nested entries GitLab answered null adds: none for an
+// object answered whole, and one naming the account, escaped as the list value
+// it becomes, otherwise.
+func TestNullEntriesHint_Account_IsEscapedAndNamed(t *testing.T) {
+	if got := NullEntriesHint(""); got != "" {
+		t.Errorf("NullEntriesHint(\"\") = %q, want no hint", got)
+	}
+	want := "opX: a &#124; b, which is how it answers an entry the credential may not read. They are left out here, so do not read what is shown as all there is"
+	if got := NullEntriesHint("opX: a | b"); got != want {
+		t.Errorf("NullEntriesHint() = %q, want %q", got, want)
 	}
 }
 

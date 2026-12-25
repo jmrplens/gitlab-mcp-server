@@ -2035,7 +2035,9 @@ type CreatePipelineOutput struct {
 // CreatePipeline triggers a new pipeline for the specified merge request, or
 // with Async asks GitLab to create it in the background. GitLab answers the
 // second with 202 and no pipeline, which client-go reports as a body it could
-// not decode, so the status is what tells it from a failure.
+// not decode, so the status is what tells it from a failure, also when the
+// body broke off and the status is all that arrived: read as a failure, that
+// answer invites a second request, and so a second pipeline.
 func CreatePipeline(ctx context.Context, client *gitlabclient.Client, input CreatePipelineInput) (CreatePipelineOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return CreatePipelineOutput{}, err
@@ -2052,7 +2054,7 @@ func CreatePipeline(ctx context.Context, client *gitlabclient.Client, input Crea
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	pi, resp, err := client.GL().MergeRequests.CreateMergeRequestPipeline(string(input.ProjectID), input.MRIID, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"async": input.Async}))
-	if resp != nil && resp.StatusCode == http.StatusAccepted {
+	if toolutil.AnsweredStatus(resp, err) == http.StatusAccepted {
 		return CreatePipelineOutput{CreationQueued: true}, nil
 	}
 	if err != nil {

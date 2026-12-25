@@ -169,6 +169,10 @@ func TestRun_Arguments_UndeclaredOneFailsTheRun(t *testing.T) {
 	if !slices.Equal(places, argumentsLeftOut) {
 		t.Errorf("the report holds %q, want %q", places, argumentsLeftOut)
 	}
+	// The report a reader opens after such a run says what failed it.
+	if gating := report.Check.Gating; !strings.Contains(gating, "fails the run in every package") || !strings.Contains(gating, "argument_declarations.go") {
+		t.Errorf("report check gating = %q, want it to say that an undeclared argument fails the run and what answers it", gating)
+	}
 	for _, want := range []string{
 		"sent Project.issues(search), a String: GitLab takes it in first (sent/sent.go:",
 		"sent EditInput.title, a String: GitLab takes it in edit (sent/sent.go:",

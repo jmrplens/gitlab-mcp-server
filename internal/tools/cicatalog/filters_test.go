@@ -215,10 +215,85 @@ func TestGet_VersionNotPublished_SaysWhatToSend(t *testing.T) {
 	if err == nil {
 		t.Fatal("Get() error = nil, want one naming the version")
 	}
-	for _, want := range []string{`"9.9.9"`, "omit version"} {
+	// A name in versions is the release's tag, a leading v included, less its
+	// build metadata, which GitLab does not keep.
+	for _, want := range []string{`"9.9.9"`, "omit version", "1.0.0+build"} {
 		t.Run(want, func(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("Get() error = %v, want it to say %q", err, want)
+			}
+		})
+	}
+}
+
+// TestGet_VersionsAskedForAllNull_AreSaidToBeWithheld verifies that a version
+// asked for by name or by number that GitLab answered null is reported as one
+// the credential may not read, rather than as one the resource does not have.
+func TestGet_VersionsAskedForAllNull_AreSaidToBeWithheld(t *testing.T) {
+	for name, input := range map[string]GetInput{
+		"by name":   {FullPath: "g/r", Version: "1.0.0"},
+		"by number": {FullPath: "g/r", VersionSearch: "1."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var sent []recordedDocument
+			client := testutil.NewTestClient(t, recordDocuments(t, "ciCatalogResource", `{"ciCatalogResource": {
+				"id": "gid://gitlab/Ci::CatalogResource/1", "name": "r", "fullPath": "g/r",
+				"versions": {"nodes": [null]}, "latestVersion": {"nodes": [null]}
+			}}`, &sent))
+			_, err := Get(t.Context(), client, input)
+			if err == nil || !strings.Contains(err.Error(), "answered 1 of the resource's versions and components null") ||
+				strings.Contains(err.Error(), "has no version") {
+				t.Errorf("Get() error = %v, want it to say the version was withheld", err)
+			}
+		})
+	}
+}
+
+// TestGet_NullVersionWithGitLabErrors_NamesGitLabsReason verifies that a
+// version GitLab answered null with a top-level error beside it is accounted
+// for by that error: it is the answer to a call that asked for the version,
+// and the card of one that did not names it, and neither says that GitLab
+// gave no error or that the credential may not read the version.
+func TestGet_NullVersionWithGitLabErrors_NamesGitLabsReason(t *testing.T) {
+	const reason = "Internal server | error"
+	const older = `{"id": "gid://gitlab/Ci::Catalog::Resources::Version/2", "name": "v1.0.0"}`
+	for _, tt := range []struct {
+		name     string
+		input    GetInput
+		versions string
+		// refused is whether the reason is the call's error rather than a
+		// next step of the card.
+		refused bool
+	}{
+		{name: "asked for by name", input: GetInput{FullPath: "g/r", Version: "v1.0.0"}, versions: `{"nodes": [null]}`, refused: true},
+		{name: "asked for by number", input: GetInput{FullPath: "g/r", VersionSearch: "1."}, versions: `null`, refused: true},
+		{name: "one of those found by number", input: GetInput{FullPath: "g/r", VersionSearch: "1."}, versions: `{"nodes": [null, ` + older + `]}`},
+		{name: "not asked for", input: GetInput{FullPath: "g/r"}, versions: `{"nodes": [null]}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				"ciCatalogResource": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, `{"data": {"ciCatalogResource": {
+						"id": "gid://gitlab/Ci::CatalogResource/1", "name": "r", "fullPath": "g/r",
+						"versions": `+tt.versions+`, "latestVersion": {"nodes": [null]}
+					}}, "errors": [{"message": "`+reason+`", "path": ["ciCatalogResource", "versions", "nodes", 0]}]}`)
+				},
+			}))
+			out, err := Get(t.Context(), client, tt.input)
+			if (err != nil) != tt.refused {
+				t.Fatalf("Get() = %+v, error %v, want an error: %t", out, err, tt.refused)
+			}
+			said, want := FormatGetMarkdown(out), "GitLab answered this resource in part (get_catalog_resource GraphQL errors: Internal server &#124; error)"
+			if tt.refused {
+				said, want = err.Error(), "get_catalog_resource GraphQL errors: "+reason
+			}
+			if !strings.Contains(said, want) {
+				t.Errorf("answer = %s\nwant it to say %q", said, want)
+			}
+			for _, wrong := range []string{"with no error", "the credential may not read", "has no version"} {
+				if strings.Contains(said, wrong) {
+					t.Errorf("answer = %s\nwant it not to say %q, which GitLab's error contradicts", said, wrong)
+				}
 			}
 		})
 	}

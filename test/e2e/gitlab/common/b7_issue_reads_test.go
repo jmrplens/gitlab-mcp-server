@@ -157,10 +157,12 @@ func TestIssueStatistics_GlobalGroupAndProject(t *testing.T) {
 			{action: actionIssueStatisticsGetGroup, scope: map[string]any{"group_id": f.group.IDParam()}},
 			{action: actionIssueStatisticsGet, scope: map[string]any{"scope": "created_by_me"}},
 		} {
-			none := harness.Do[issuestatistics.StatisticsOutput](s, read.action, withParams(read.scope, excluded))
-			if none.Statistics.Counts.All != 0 {
-				e.T.Errorf("%s without this user's issues counted %+v, want none", read.action, none.Statistics.Counts)
-			}
+			e.Run(string(read.action)+" without this user's issues", func(e *harness.Env) {
+				none := harness.Do[issuestatistics.StatisticsOutput](s.In(e), read.action, withParams(read.scope, excluded))
+				if none.Statistics.Counts.All != 0 {
+					e.T.Errorf("%s without this user's issues counted %+v, want none", read.action, none.Statistics.Counts)
+				}
+			})
 		}
 	})
 }

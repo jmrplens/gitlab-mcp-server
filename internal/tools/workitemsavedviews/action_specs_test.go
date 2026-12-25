@@ -164,7 +164,8 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 }
 
 // TestActionSpecs_ListSortEnum verifies that the listing constrains its sort to
-// the order GitLab gives saved views rather than to a work item's.
+// the orders GitLab gives saved views rather than to a work item's, and leaves
+// out the creation and update orders the enum inherits and GitLab ignores.
 func TestActionSpecs_ListSortEnum(t *testing.T) {
 	want := []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", "ID", "NAME_ASC", "RELATIVE_POSITION")}
 	if got := specsByName(t)["work_item_saved_view_list"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {

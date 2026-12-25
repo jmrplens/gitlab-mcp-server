@@ -45,6 +45,14 @@ type ResourceDetail struct {
 	ReadmeHTML string          `json:"readme_html,omitempty"`
 	Versions   []VersionItem   `json:"versions,omitempty"`
 	Components []ComponentItem `json:"components,omitempty"`
+
+	// entriesNulled counts the versions, and the components of the versions
+	// read, that GitLab answered null, which are left out and the card names.
+	entriesNulled int
+	// answerErrors is what GitLab's own errors beside the resource say, empty
+	// for none. The card names them in place of the count, which speaks of
+	// nulls GitLab did not explain.
+	answerErrors string
 }
 
 // VersionItem represents a released version of a catalog resource.
@@ -504,23 +512,46 @@ func firstNode[T any](nodes []*T) *T {
 	return nodes[0]
 }
 
+// nullNodes counts the nodes of a list GitLab answered as null.
+func nullNodes[T any](nodes []*T) int {
+	nulled := 0
+	for _, node := range nodes {
+		if node == nil {
+			nulled++
+		}
+	}
+	return nulled
+}
+
+// nullEntries is the account of the versions and components GitLab answered
+// null inside the resource read, and empty for none.
+func (r ResourceDetail) nullEntries() string {
+	return toolutil.GraphQLNullEntries("get_catalog_resource", "the resource's versions and components", r.entriesNulled)
+}
+
 // nodeToResourceDetail converts a catalog resource the get document read into
 // a [ResourceDetail]: its versions, the latest version's components, and the
 // latest version's README from the alias that reads it. A version GitLab
-// answered as null is left out.
+// answered as null is left out and counted, as is a component of one it read.
 func nodeToResourceDetail(n gqlResourceNode) ResourceDetail {
 	var versions []VersionItem
 	var newest *gqlVersion
+	nulled := 0
 	if n.Versions != nil {
+		nulled = nullNodes(n.Versions.Nodes)
 		for _, v := range n.Versions.Nodes {
-			if v != nil {
-				versions = append(versions, versionToItem(*v))
+			if v == nil {
+				continue
+			}
+			versions = append(versions, versionToItem(*v))
+			if v.Components != nil {
+				nulled += nullNodes(v.Components.Nodes)
 			}
 		}
 		newest = firstNode(n.Versions.Nodes)
 	}
 	var latest string
-	detail := ResourceDetail{Versions: versions}
+	detail := ResourceDetail{Versions: versions, entriesNulled: nulled}
 	// The newest version carries the component set shown at detail level,
 	// since the schema moved it from the resource to its versions.
 	if newest != nil {
@@ -801,8 +832,9 @@ func getWith(ctx context.Context, client *gitlabclient.Client, document string, 
 			"verify the resource exists with ci_catalog.list; id must be a GID (gid://gitlab/Ci::CatalogResource/N) or use full_path of the hosting project")
 	}
 
+	graphQLErr := toolutil.GraphQLTopLevelError("get_catalog_resource", resp.Errors)
 	if resp.Data.CiCatalogResource == nil {
-		if graphQLErr := toolutil.GraphQLTopLevelError("get_catalog_resource", resp.Errors); graphQLErr != nil {
+		if graphQLErr != nil {
 			return GetOutput{}, graphQLErr
 		}
 		lookup := input.ID
@@ -814,17 +846,33 @@ func getWith(ctx context.Context, client *gitlabclient.Client, document string, 
 	}
 
 	detail := nodeToResourceDetail(*resp.Data.CiCatalogResource)
-	if input.Version != "" {
-		if len(detail.Versions) == 0 {
-			return GetOutput{}, fmt.Errorf("get_catalog_resource: %q has no version %q the credential may read. Suggestion: a version is named by its release tag, so omit version to read the last ten and take a name from there",
-				detail.FullPath, input.Version)
+	asked := input.Version != "" || input.VersionSearch != ""
+	if asked && len(detail.Versions) == 0 {
+		// Neither message below would be true of a version GitLab failed to
+		// resolve, whose reason is GitLab's own, or of one that is there and
+		// came back null without a reason.
+		if graphQLErr != nil {
+			return GetOutput{}, graphQLErr
 		}
+		if detail.entriesNulled > 0 {
+			return GetOutput{}, errors.New(detail.nullEntries() + ", which is how it answers an entry the credential may not read, so no version asked for can be shown")
+		}
+	}
+	if graphQLErr != nil {
+		detail.answerErrors = graphQLErr.Error()
+	}
+	if input.Version != "" && len(detail.Versions) == 0 {
+		// GitLab matches version against the release's tag and names a version
+		// by the number it parsed from it, its leading v included. The build
+		// metadata is the one part of a tag it does not keep.
+		return GetOutput{}, fmt.Errorf("get_catalog_resource: %q has no version %q the credential may read. Suggestion: a version is named by its release tag, so omit version to read the last ten and take a name from there. Only the build metadata of a tag such as 1.0.0+build is left out of the name, so add it back",
+			detail.FullPath, input.Version)
 	}
 	if input.VersionSearch != "" && len(detail.Versions) == 0 {
 		return GetOutput{}, fmt.Errorf("get_catalog_resource: %q has no version whose number contains %q. Suggestion: the search reads the number alone, without a leading v, so send a shorter part of it, or omit version_search to read the last ten",
 			detail.FullPath, input.VersionSearch)
 	}
-	if input.Version != "" || input.VersionSearch != "" {
+	if asked {
 		// The versions read are the ones asked for, which says nothing of what
 		// the latest is.
 		detail.LatestVersionName = ""
