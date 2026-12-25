@@ -101,6 +101,26 @@ func TestSettingSpec_Describe_SaysWhatItTakesAndNeeds(t *testing.T) {
 				"It counts only while GitLab's enforce_it feature flag is on. GitLab.com only.",
 		},
 		{
+			name: "a flag behind two feature flags", spec: flag("Audits it.").behind("page", "gate").premium(),
+			want: "Takes true or false. Audits it. It counts only while GitLab's page and gate feature flags are on. Premium license.",
+		},
+		{
+			name: "a flag behind three feature flags", spec: flag("Audits it.").behind("page", "gate", "log"),
+			want: "Takes true or false. Audits it. It counts only while GitLab's page, gate and log feature flags are on.",
+		},
+		{
+			name: "a flag GitLab does not read", spec: flag("Meant to audit it.").doesNothing(),
+			want: "Takes true or false. Meant to audit it. GitLab 19.7 saves the value and does nothing with it.",
+		},
+		{
+			name: "a flag written over what others chose", spec: flag("Audits it.").overwrites("group and project").premium(),
+			want: "Takes true or false. Audits it. A change is written over the value of every group and project. Premium license.",
+		},
+		{
+			name: "a flag a group can lock", spec: flag("Audits it.").overwritesUnlocked("group"),
+			want: "Takes true or false. Audits it. A change is written over the value of every group, except where a group locked its own.",
+		},
+		{
 			name: "a closed list with a license", spec: text("Depth.", "lite", "standard").premium(),
 			want: "Takes one of lite, standard. Depth. Premium license.",
 		},
@@ -113,6 +133,189 @@ func TestSettingSpec_Describe_SaysWhatItTakesAndNeeds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.spec.describe(); got != tt.want {
 				t.Errorf("describe() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid pins what GitLab 19.7
+// needs, besides the license, before a setting has an effect: a feature flag
+// that is off by default, a site, another setting, or code that reads it at
+// all. A row that leaves it out describes a setting as working on an instance
+// that saves the value and ignores it.
+func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
+	const (
+		readNowhere = "GitLab 19.7 saves the value and does nothing with it."
+		notOnSaaS   = "Ignored on GitLab.com."
+		perGroup    = "On GitLab.com each top-level group decides instead."
+		governance  = "ai_governance_settings_page and ai_governance_session_gate feature flags"
+		telemetry   = "ci_job_telemetry_settings and ci_job_telemetry feature flags"
+		language    = "only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag"
+	)
+	for name, said := range map[string][]string{
+		"ai_governance_dap_dashboard_enabled":                        {governance, "Needs ai_governance_enabled."},
+		"ai_governance_enabled":                                      {"ai_governance_session_gate feature flag is off"},
+		"ai_governance_external_agents_dashboard_enabled":            {governance, "Needs ai_governance_enabled."},
+		"ai_governance_mcp_auditing_enabled":                         {governance, "Needs ai_governance_enabled."},
+		"allow_application_default_credentials_for_offline_transfer": {"each of which needs a feature flag", "No effect on GitLab.com."},
+		"allow_bypass_placeholder_confirmation":                      {"No effect while user impersonation is off"},
+		"allow_s3_compatible_storage_for_offline_transfer":           {"each of which needs a feature flag"},
+		"built_in_project_templates_enabled":                         {notOnSaaS},
+		"ci_job_telemetry_sampling_rate":                             {telemetry, "Enterprise Edition only."},
+		"ci_runner_manager_cap_cleanup_backlog_limit":                {"enforce_runner_manager_cap feature flag"},
+		"ci_runner_manager_cap_deletions_per_run":                    {"enforce_runner_manager_cap feature flag"},
+		"ci_telemetry_otel_endpoint":                                 {telemetry, "Enterprise Edition only."},
+		"cube_api_base_url":                                          {readNowhere},
+		"cube_api_key":                                               {readNowhere},
+		"deactivation_email_additional_text":                         {"only while user_deactivation_emails_enabled is on"},
+		"delete_merged_branches_limit":                               {"delete_merged_branches_rate_limit feature flag"},
+		"dependency_firewall_policies_per_configuration_limit":       {"dependency_firewall_access feature flag"},
+		"display_gitlab_credits_user_data":                           {perGroup},
+		"duo_agent_platform_concurrent_sessions_limit":               {readNowhere},
+		"duo_agent_platform_enabled":                                 {perGroup},
+		"duo_code_review_decisions_enabled":                          {"duo_foundational_flows_enabled", "instance_level_ai_beta_features_enabled"},
+		"duo_code_review_default_level":                              {"duo_foundational_flows_enabled", "instance_level_ai_beta_features_enabled"},
+		"duo_code_review_level_allowed":                              {"duo_foundational_flows_enabled", "instance_level_ai_beta_features_enabled"},
+		"duo_scheduled_automations_availability":                     {"duo_remote_flows_enabled", "instance_level_ai_beta_features_enabled"},
+		"duo_scheduled_automations_enabled":                          {"duo_remote_flows_enabled", "instance_level_ai_beta_features_enabled"},
+		"duo_workflow_file_attachments_enabled":                      {perGroup},
+		"enable_language_server_restrictions":                        {language},
+		"enforce_pipl_compliance":                                    {"GitLab.com only."},
+		"error_tracking_api_url":                                     {"integrated_error_tracking feature flag"},
+		"error_tracking_enabled":                                     {"gitlab_error_tracking feature flag"},
+		"fetch_observability_alerts_from_cloud":                      {"observability_features feature flag"},
+		"force_pages_access_control":                                 {"No effect while access control is off"},
+		"foundational_agents_default_enabled":                        {perGroup},
+		"foundational_agents_statuses":                               {perGroup},
+		"instance_level_ai_beta_features_enabled":                    {perGroup},
+		"instance_token_prefix":                                      {"custom_prefix_for_all_token_types feature flag"},
+		"invitation_flow_enforcement":                                {readNowhere},
+		"lock_ai_governance_dap_dashboard_enabled":                   {governance},
+		"lock_ai_governance_external_agents_dashboard_enabled":       {governance},
+		"lock_ai_governance_mcp_auditing_enabled":                    {governance},
+		"lock_built_in_project_templates_enabled":                    {notOnSaaS},
+		"mcp_server_enabled":                                         {perGroup},
+		"minimum_language_server_version":                            {language},
+		"ml_experiment_tracking_run_retention_days":                  {"ml_delete_expired_experiment_runs feature flag", "The first deletion comes no earlier than", "an experiment left with no runs"},
+		"observability_backend_ssl_verification_enabled":             {"observability_features feature flag", "Ultimate license."},
+		"offline_transfer_exports_enabled":                           {"offline_transfer_exports feature flag", "offline_transfer_ui"},
+		"offline_transfer_imports_enabled":                           {"offline_transfer_imports feature flag", "offline_transfer_ui"},
+		"orbit_auto_index_root_namespace":                            {notOnSaaS},
+		"orbit_dap_enabled_by_default":                               {notOnSaaS},
+		"pages_extra_deployments_default_expiry_seconds":             {"Premium license."},
+		"policy_store_experiment_enabled":                            {"security_policies_v2 feature flag"},
+		"product_analytics_configurator_connection_string":           {readNowhere},
+		"product_analytics_data_collector_host":                      {readNowhere},
+		"product_analytics_enabled":                                  {"product_analytics_features feature flag"},
+		"protected_paths_for_get_request_raw":                        {"only while throttle_protected_paths_enabled is"},
+		"protected_paths_raw":                                        {"only while throttle_protected_paths_enabled is"},
+		"resource_usage_limits":                                      {"enable_sidekiq_resource_usage_tracking and sidekiq_throttling_middleware feature flags", "GitLab.com only."},
+		"root_moved_permanently_redirection":                         {"a visitor who is not signed in"},
+		"rubygems_package_requests_forwarding":                       {readNowhere, "Premium license."},
+		"secret_detection_service_auth_token":                        {"use_secret_detection_service feature flag", "GitLab.com only."},
+		"secret_detection_service_url":                               {"use_secret_detection_service feature flag", "GitLab.com only."},
+		"sentry_clientside_traces_sample_rate":                       {"while sentry_enabled is on"},
+		"show_migrate_from_jenkins_banner":                           {readNowhere},
+		"top_level_group_creation_enabled":                           {"through the API", "Enterprise Edition only."},
+		"use_nats_for_audit_streaming":                               {"audit_event_streaming_via_nats", "audit_event_streaming_nats_auto_route", "audit_event_streaming_nats_consumer"},
+		"vac_project_ids_raw":                                        {"only on GitLab Dedicated", "vulnerabilities_across_contexts feature flag is off"},
+		"zoekt_auto_index_root_namespace":                            {notOnSaaS},
+	} {
+		t.Run(name, func(t *testing.T) {
+			described := unmodeledSettings[name].describe()
+			for _, part := range said {
+				if !strings.Contains(described, part) {
+					t.Errorf("%s is described as %q, want %q in it", name, described, part)
+				}
+			}
+		})
+	}
+}
+
+// TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid pins what GitLab
+// 19.7 does with a value where the setting's name, or GitLab's own line about
+// it, leaves out who else it reaches or who it does not.
+func TestUnmodeledSettings_WhereItsNameSaysLess_TheEffectIsSaid(t *testing.T) {
+	const ownLimit = "unless its top-level group has a limit of its own"
+	for name, said := range map[string][]string{
+		"allow_possible_spam":                                       {"Lets through everything Akismet or Spamcheck calls spam."},
+		"ci_cd_catalog_projects_allowlist":                          {"regular expressions that match a whole path"},
+		"dependency_firewall_policies_per_configuration_limit":      {ownLimit},
+		"duo_agent_platform_enabled":                                {"written over the values of groups and projects"},
+		"duo_workflows_default_image_registry":                      {"unless the flow or its project names an image", "unless it ends in /"},
+		"enabled_expanded_logging":                                  {"self-hosted or not", "GitLab's own MCP server"},
+		"enforce_email_subaddress_restrictions":                     {"a banned user's or as that of five accounts", "bans every active user who shares that address"},
+		"enforce_pipl_compliance":                                   {"emails the users", "block and then delete them"},
+		"lock_model_prompt_cache_enabled":                           {"Holds every group and project to the instance's"},
+		"lock_require_sha_for_merge":                                {"Holds every group to the instance's", "created later"},
+		"lock_resource_access_token_notify_inherited":               {"Holds every group to the instance's"},
+		"make_profile_private":                                      {"False makes every profile public"},
+		"math_rendering_limits_enabled":                             {"unless its group says otherwise"},
+		"max_github_response_json_value_count":                      {"a GitHub Enterprise server", "github.com is not limited"},
+		"ml_experiment_tracking_run_retention_days":                 {"its creation or its last update"},
+		"orbit_auto_index_root_namespace":                           {"except the ones excluded from it"},
+		"organization_cluster_agent_authorization_enabled":          {"its whole organization", "outside its own top-level group"},
+		"pipeline_execution_policies_per_configuration_limit":       {ownLimit},
+		"require_email_verification_on_account_locked":              {"no second factor and no single sign-on"},
+		"require_sha_for_merge":                                     {"unless its group says otherwise", "turns it off in every group created from then on, unless lock_require_sha_for_merge is on"},
+		"resource_access_token_notify_inherited":                    {"unless its group says otherwise"},
+		"scan_execution_policies_per_configuration_limit":           {ownLimit},
+		"vulnerability_management_policies_per_configuration_limit": {ownLimit},
+		"wiki_asciidoc_allow_uri_includes":                          {"wiki pages and repository files written in AsciiDoc or Markdown"},
+		"zoekt_max_restarts_15m":                                    {"may have before it counts as unhealthy"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			described := unmodeledSettings[name].describe()
+			for _, part := range said {
+				if !strings.Contains(described, part) {
+					t.Errorf("%s is described as %q, want %q in it", name, described, part)
+				}
+			}
+		})
+	}
+}
+
+// TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid pins the
+// settings whose changed value GitLab 19.7 writes into every group, and into
+// every project where they have the setting (CascadeDuoSettingsWorker and
+// CascadeBuiltInProjectTemplatesEnabledWorker), and which of them a group can
+// keep out by locking its own.
+func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) {
+	const (
+		written  = "A change is written over the value of every "
+		unlocked = ", except where a group locked its own."
+	)
+	for name, said := range map[string]string{
+		"ai_audit_events_storage_enabled":                 "changes the setting in all of them",
+		"ai_governance_dap_dashboard_enabled":             "in every group and project" + unlocked,
+		"ai_governance_enabled":                           "in every group and project" + unlocked,
+		"ai_governance_external_agents_dashboard_enabled": "in every group and project" + unlocked,
+		"ai_governance_mcp_auditing_enabled":              "in every group and project" + unlocked,
+		"auto_duo_code_review_enabled":                    written + "group and project.",
+		"built_in_project_templates_enabled":              written + "group.",
+		"duo_auto_mode_availability":                      written + "group and project" + unlocked,
+		"duo_auto_mode_enabled":                           written + "group and project" + unlocked,
+		"duo_availability":                                written + "group and project.",
+		"duo_code_review_default_level":                   written + "group and project.",
+		"duo_code_review_level_allowed":                   written + "group and project.",
+		"duo_code_suggestions_availability":               written + "group and project" + unlocked,
+		"duo_code_suggestions_enabled":                    written + "group and project" + unlocked,
+		"duo_custom_agents_availability":                  written + "group" + unlocked,
+		"duo_custom_agents_enabled":                       written + "group" + unlocked,
+		"duo_custom_flows_availability":                   written + "group" + unlocked,
+		"duo_custom_flows_enabled":                        written + "group" + unlocked,
+		"duo_external_agents_availability":                written + "group" + unlocked,
+		"duo_external_agents_enabled":                     written + "group" + unlocked,
+		"duo_foundational_flows_availability":             written + "group and project" + unlocked,
+		"duo_foundational_flows_enabled":                  written + "group and project" + unlocked,
+		"duo_remote_flows_availability":                   written + "group and project" + unlocked,
+		"duo_remote_flows_enabled":                        written + "group and project" + unlocked,
+		"duo_scheduled_automations_availability":          written + "group and project" + unlocked,
+		"duo_scheduled_automations_enabled":               written + "group and project" + unlocked,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if described := unmodeledSettings[name].describe(); !strings.Contains(described, said) {
+				t.Errorf("%s is described as %q, want %q in it", name, described, said)
 			}
 		})
 	}
