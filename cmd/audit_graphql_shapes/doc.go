@@ -124,6 +124,26 @@
 // here: an excuse that outlives what it excused is a claim about the tree that
 // is no longer true.
 //
+// # What GitLab takes and nobody sends
+//
+// The third question is about the request: the arguments the schema offers on a
+// field a document names, and the fields of an input object a document writes
+// out, that no document of the same package passes. An argument is a filter, an
+// order or a narrowing the action sending the document could offer, so it is
+// filed under the package that sends it, and one that any document of the
+// package passes is not reported, since a package sends an older document
+// where a newer argument is not set. The four paging arguments and the
+// mutation id are never asked about. An input object passed whole as a
+// variable is built in Go this walk does not read, so its fields are not asked
+// about either: that is the one gap of the question.
+//
+// Unlike the fields above, an argument nothing answers fails the run, over our
+// own documents and client-go's alike. The list is short enough to have been
+// triaged whole, and an argument a re-pin adds is a decision to take once: it
+// is offered, or declared in argument_declarations.go with the reason it is
+// not, and a declaration that answers nothing fails too. -v lists the
+// declared ones, and -report writes them all.
+//
 // # Documents assembled before they are sent
 //
 // A document written as the format of a fmt.Sprintf call, or as the text a
@@ -138,7 +158,7 @@
 // # The client-go half
 //
 // -sdk asks the same questions, the three disagreements above and what the
-// schema offers that nothing selects, of the documents client-go builds and
+// schema offers that nothing selects or passes, of the documents client-go builds and
 // the structs it decodes them into, for the client-go go.mod requires, read
 // from the module cache under the environment a load of somebody else's module
 // needs (graphqldocs.ForeignModuleEnv). It asks them only of the sends this
@@ -165,8 +185,9 @@
 // Every finding of the client-go run fails it unless a declaration answers it:
 // a disagreement between a document and its decoder and a reached send whose
 // document cannot be read before a request is made, answered in
-// sdk_declarations.go, and a field nothing selects, answered in
-// sdk_declarations_sent.go. A declaration that answers nothing fails it too.
+// sdk_declarations.go, a field nothing selects, answered in
+// sdk_declarations_sent.go, and an argument nothing passes, answered in
+// argument_declarations.go. A declaration that answers nothing fails it too.
 // That is the difference from the report over our own documents, and it is
 // what makes the one-time triage of issue 1022 persist: the run reads the
 // client-go go.mod requires, so a bump that starts selecting a declared field

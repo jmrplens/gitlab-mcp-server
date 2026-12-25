@@ -25,9 +25,11 @@ const opListWithUser = "pipelineListWithUser"
 const listWithUserNotFoundHint = "verify project_path with project.get; it is the full path, group/project, and never a numeric ID"
 
 // ListWithUserInput defines the filters of Project.pipelines, the GraphQL
-// field client-go's ListProjectPipelinesWithUser reads. It has no name, date
-// of creation, YAML error or ordering filter: the REST list [ListInput]
-// describes has them, and GitLab's field does not.
+// field client-go's ListProjectPipelinesWithUser reads. It has no date of
+// creation, YAML error or ordering filter: the REST list [ListInput] describes
+// has them, and GitLab's field does not. GitLab 19.7 gave the field a name
+// filter as an experiment, which it drops without a word while its flag is
+// off, so a caller filtering by name is sent to that list too.
 type ListWithUserInput struct {
 	ProjectPath   string `json:"project_path"             jsonschema:"Full path of the project (e.g. my-group/my-project). GitLab takes no numeric ID here,required"`
 	Scope         string `json:"scope,omitempty"          jsonschema:"Filter by scope (running, pending, finished, branches, tags)"`

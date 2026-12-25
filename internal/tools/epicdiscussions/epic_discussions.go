@@ -65,13 +65,13 @@ const noteFields = `
 // its notes: the first one, or the one that follows notesAfter when
 // [completeThreads] asks for the rest of the long threads.
 const queryListDiscussions = `
-query($fullPath: ID!, $iid: String!, $first: Int, $after: String, $notesAfter: String) {
+query($fullPath: ID!, $iid: String!, $filter: NotesFilterType, $sort: WorkItemDiscussionsSort, $first: Int, $after: String, $notesAfter: String) {
   namespace(fullPath: $fullPath) {
     workItem(iid: $iid) {
       id
       widgets {
         ... on WorkItemWidgetNotes {
-          discussions(first: $first, after: $after) {
+          discussions(filter: $filter, sort: $sort, first: $first, after: $after) {
             pageInfo {
               hasNextPage
               endCursor
@@ -392,6 +392,8 @@ func resolveWorkItemGID(ctx context.Context, client *gitlabclient.Client, fullPa
 type ListInput struct {
 	FullPath string `json:"full_path" jsonschema:"Full path of the group (e.g. my-group or my-group/sub-group),required"`
 	IID      int64  `json:"epic_iid"       jsonschema:"Epic IID within the group,required"`
+	Filter   string `json:"filter,omitempty" jsonschema:"Which threads to list: ALL_NOTES (GitLab's default), ONLY_COMMENTS for what people wrote, or ONLY_ACTIVITY for the system notes that record changes"`
+	Sort     string `json:"sort,omitempty" jsonschema:"Order by creation date: CREATED_ASC, oldest first (GitLab's default), or CREATED_DESC, newest first"`
 	toolutil.GraphQLPaginationInput
 }
 
@@ -560,6 +562,12 @@ func listWith(ctx context.Context, client *gitlabclient.Client, query string, in
 	}
 	vars["fullPath"] = input.FullPath
 	vars["iid"] = strconv.FormatInt(input.IID, 10)
+	if input.Filter != "" {
+		vars["filter"] = input.Filter
+	}
+	if input.Sort != "" {
+		vars["sort"] = input.Sort
+	}
 	read := discussionsRead{
 		op:       "epicDiscussionList",
 		hint:     "verify full_path (group path) and iid (project-scoped epic IID) with group.epic_list; epics are migrated to Work Items. Premium/Ultimate license required",

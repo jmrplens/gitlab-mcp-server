@@ -68,19 +68,21 @@ type sdkSendDeclaration struct {
 // key names the declaration in a report.
 func (d sdkSendDeclaration) key() string { return d.Method }
 
-// sdkTables are the three tables a client-go run is held to.
+// sdkTables are the four tables a client-go run is held to.
 type sdkTables struct {
-	shapes []sdkShapeDeclaration
-	sends  []sdkSendDeclaration
-	sent   []sentDeclaration
+	shapes    []sdkShapeDeclaration
+	sends     []sdkSendDeclaration
+	sent      []sentDeclaration
+	arguments []argumentDeclaration
 }
 
 // declaredSDK is the committed answer to every finding the client-go run
 // makes against the client-go go.mod requires.
 var declaredSDK = sdkTables{
-	shapes: declaredSDKShapes(),
-	sends:  declaredSDKSends(),
-	sent:   declaredSDKSent(),
+	shapes:    declaredSDKShapes(),
+	sends:     declaredSDKSends(),
+	sent:      declaredSDKSent(),
+	arguments: declaredSDKArguments(),
 }
 
 // classifyShapes attaches the declaration answering each disagreement and

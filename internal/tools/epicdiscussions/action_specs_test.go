@@ -7,6 +7,7 @@ package epicdiscussions
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -36,6 +37,20 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 		t.Run(tool, func(t *testing.T) {
 			assertEpicDiscussionMetadata(t, tool, byTool[tool])
 		})
+	}
+}
+
+// TestActionSpecs_List_PublishesTheGraphQLOrder verifies that the list
+// publishes the filters and orders GitLab's GraphQL enums name. Without them
+// the sort of a REST list would be published, which GitLab refuses here.
+func TestActionSpecs_List_PublishesTheGraphQLOrder(t *testing.T) {
+	byTool := epicDiscussionSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+	want := []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("filter", "ALL_NOTES", "ONLY_COMMENTS", "ONLY_ACTIVITY"),
+		toolutil.SchemaEnumOverride("sort", "CREATED_ASC", "CREATED_DESC"),
+	}
+	if got := byTool["gitlab_list_epic_discussions"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {
+		t.Errorf("InputSchemaOverrides = %+v, want %+v", got, want)
 	}
 }
 

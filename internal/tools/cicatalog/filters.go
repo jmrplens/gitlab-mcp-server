@@ -19,8 +19,9 @@ import (
 // queryListResources for the search, the scope, the sort, the topics and the
 // verification level (18.1, which the selection already needs), and one of the
 // three below for a newer filter. The releases were read from GitLab's
-// resolver at each tag. A caller who sets none of them is sent the document
-// every caller was sent before they existed.
+// resolver at each tag. A caller who sets no filter is sent queryListResources,
+// which names topics and verificationLevel with no value for either, and GitLab
+// reads an argument whose variable is absent as one that was not given.
 
 // queryListResourcesByAccess is queryListResources with the minimum role the
 // caller holds on the resource's project, which GitLab has from 18.8.

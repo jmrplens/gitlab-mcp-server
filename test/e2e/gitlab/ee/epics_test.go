@@ -384,6 +384,14 @@ func TestEpicNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		if !containsID(epicNoteIDs(listed.Notes), created.ID) {
 			e.T.Errorf("the epic's notes do not hold the created note %d: %v", created.ID, epicNoteIDs(listed.Notes))
 		}
+		comments := harness.Do[epicnotes.ListOutput](s, actionEpicNoteList, withParams(params, map[string]any{"filter": "ONLY_COMMENTS", "sort": "CREATED_DESC"}))
+		if !containsID(epicNoteIDs(comments.Notes), created.ID) {
+			e.T.Errorf("the epic's comments do not hold the created note %d: %v", created.ID, epicNoteIDs(comments.Notes))
+		}
+		activity := harness.Do[epicnotes.ListOutput](s, actionEpicNoteList, withParams(params, map[string]any{"filter": "ONLY_ACTIVITY"}))
+		if containsID(epicNoteIDs(activity.Notes), created.ID) {
+			e.T.Errorf("the epic's activity holds the comment %d: %v", created.ID, epicNoteIDs(activity.Notes))
+		}
 		got := harness.Do[epicnotes.Output](s, actionEpicNoteGet, note)
 		if got.ID != created.ID {
 			e.T.Errorf("epic_note_get answered note %d, want %d", got.ID, created.ID)
@@ -461,6 +469,18 @@ func discussionNoteIDs(notes []epicdiscussions.NoteOutput) []int64 {
 	return ids
 }
 
+// assertThreadIsNoActivity lists the epic's activity alone, newest first, and
+// holds it to leaving out the comment thread the test opened.
+func assertThreadIsNoActivity(e *harness.Env, s *harness.Session, params map[string]any, threadID string) {
+	e.T.Helper()
+	activity := harness.Do[epicdiscussions.ListOutput](s, actionEpicDiscussionList, withParams(params, map[string]any{
+		"filter": "ONLY_ACTIVITY", "sort": "CREATED_DESC",
+	}))
+	if slices.ContainsFunc(activity.Discussions, func(d epicdiscussions.Output) bool { return d.ID == threadID }) {
+		e.T.Errorf("the epic's activity holds the created comment thread %s", threadID)
+	}
+}
+
 // TestEpicDiscussions_Lifecycle_ThreadAndReply opens a discussion on the
 // fixture epic per surface, finds it in the listing, reads it back, replies
 // in it, edits the reply, deletes the reply and checks the thread no longer
@@ -490,6 +510,7 @@ func TestEpicDiscussions_Lifecycle_ThreadAndReply(t *testing.T) {
 		if !found {
 			e.T.Errorf("the epic's discussions do not hold the created thread %s among %d", created.ID, len(listed.Discussions))
 		}
+		assertThreadIsNoActivity(e, s, params, created.ID)
 		got := harness.Do[epicdiscussions.Output](s, actionEpicDiscussionGet, thread)
 		if got.ID != created.ID {
 			e.T.Errorf("epic_discussion_get answered thread %s, want %s", got.ID, created.ID)
@@ -608,6 +629,9 @@ func TestEpicIssues_AssignRemoveAndReorder_ChildrenFollow(t *testing.T) {
 		listed := harness.Do[epicissues.ListOutput](s, actionEpicIssueList, params)
 		if _, found := childByIID(listed.Issues, first.IID); !found {
 			e.T.Errorf("the epic's children do not hold issue #%d: %+v", first.IID, listed.Issues)
+		}
+		if closed := harness.Do[epicissues.ListOutput](s, actionEpicIssueList, withParams(params, map[string]any{"state": "CLOSED"})); len(closed.Issues) != 0 {
+			e.T.Errorf("the epic's closed children hold %d open issue(s): %+v", len(closed.Issues), closed.Issues)
 		}
 
 		removed := harness.Do[epicissues.RemoveOutput](s, actionEpicIssueRemove, child(first))

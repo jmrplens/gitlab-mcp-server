@@ -7,6 +7,7 @@ package epicnotes
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -179,6 +180,17 @@ func TestEpicNoteOptions_UnknownTool_KeepsTheGenericDefaults(t *testing.T) {
 // its own would ship the placeholder usage, an empty description and no
 // related actions of its own, and fails here rather than reaching a model.
 func TestActionSpecs_EveryActionCarriesItsOwnMetadata(t *testing.T) {
+	t.Run("the list publishes the GraphQL filters and orders", func(t *testing.T) {
+		byTool := epicNoteSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, testutil.ForbiddenHandler(t))))
+		want := []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("filter", "ALL_NOTES", "ONLY_COMMENTS", "ONLY_ACTIVITY"),
+			toolutil.SchemaEnumOverride("sort", "CREATED_ASC", "CREATED_DESC"),
+		}
+		if got := byTool["gitlab_epic_note_list"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {
+			t.Errorf("InputSchemaOverrides = %+v, want %+v", got, want)
+		}
+	})
+
 	const placeholderUsage = "Use to execute epicnotes domain action."
 
 	wantTools := []string{

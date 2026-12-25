@@ -32,7 +32,7 @@ type BranchRuleItem struct {
 	CreatedAt             string                `json:"created_at,omitempty"`
 	UpdatedAt             string                `json:"updated_at,omitempty"`
 	IsGroupLevel          *bool                 `json:"is_group_level,omitempty" tier:"premium" jsonschema:"Whether the rule was created on a group rather than on this project, from GitLab 19.3"`
-	SquashOption          string                `json:"squash_option,omitempty" jsonschema:"What the rule asks of squashing on a merge request into these branches, when it overrides the project's setting: Do not allow, Allow, Encourage or Require, in the token user's language"`
+	SquashOption          string                `json:"squash_option,omitempty" jsonschema:"What squashing is set to on a merge request into these branches: Do not allow, Allow, Encourage or Require, in the token user's language. On the rule for all branches, which GitLab lists beside the branch rules, it is the project's own setting. On any other rule (Premium and Ultimate) it is that rule's override of the project's setting, absent when the rule sets none"`
 	BranchProtection      *BranchProtection     `json:"branch_protection,omitempty"`
 	ApprovalRules         []ApprovalRule        `json:"approval_rules,omitempty" tier:"premium"`
 	ExternalStatusChecks  []ExternalStatusCheck `json:"external_status_checks,omitempty" tier:"ultimate"`
@@ -598,8 +598,9 @@ type gqlCoverageApprovalRule struct {
 	CoverageMinimumThreshold *float64 `json:"coverageMinimumThreshold"`
 }
 
-// gqlSquashOption is a rule's squash option, or null for a rule that sets
-// none.
+// gqlSquashOption is a rule's squash option: the project's own setting on the
+// rule for all branches (Projects::AllBranchesRule#squash_option), an override
+// of it on any other, and null for a rule that sets none.
 type gqlSquashOption struct {
 	Option string `json:"option"`
 }

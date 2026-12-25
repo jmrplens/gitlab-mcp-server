@@ -34,7 +34,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 // epicIssueListSpec builds the read-only spec for listing issues linked to an epic.
 func epicIssueListSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := epicIssueBaseOptions("gitlab_epic_issue_list")
-	options.Usage = "Use to list issues assigned to an epic. Send full_path for the epic group and epic_iid from the epic_create or epic_get result."
+	options.Usage = "Use to list issues assigned to an epic. Send full_path for the epic group and epic_iid from the epic_create or epic_get result. state=OPEN lists only the open ones, and state=CLOSED only the closed."
+	options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("state", "OPEN", "CLOSED")}
 	options.Aliases = []string{"list epic issues", "show issues in epic", "epic child issues", "issues linked to epic"}
 	options.RelatedActions = []string{actionEpicIssueAssign, actionEpicIssueRemove, "group.epic_issue_update", actionEpicGet, actionIssueGet}
 	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -49,7 +50,7 @@ func epicIssueListSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 			ExampleBinding: `params.epic_iid:5`,
 		},
 	}
-	options.IndividualTool.Description = "List the issues linked to a group epic via the Work Items hierarchy. Returns: child issues with IID, full reference, type, title, description, state, confidentiality, author, labels with their details, web URL, timestamps, and cursor pagination metadata. See also: gitlab_epic_issue_assign, gitlab_epic_issue_remove, gitlab_epic_get."
+	options.IndividualTool.Description = "List the issues linked to a group epic via the Work Items hierarchy, in either state or in the one asked for. Returns: child issues with IID, full reference, type, title, description, state, confidentiality, author, labels with their details, web URL, timestamps, and cursor pagination metadata. See also: gitlab_epic_issue_assign, gitlab_epic_issue_remove, gitlab_epic_get."
 	return toolutil.NewReadActionSpec("epic_issue_list", toolutil.RouteAction(client, List), options)
 }
 

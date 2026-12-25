@@ -106,10 +106,13 @@ type sentSummary struct {
 // sentReport is the whole answer of this dimension, written where a reader of
 // the field-by-field review can open it.
 type sentReport struct {
-	Check              sentOracles `json:"check"`
-	Summary            sentSummary `json:"summary"`
-	Sent               []sentField `json:"sent,omitempty"`
-	UnusedDeclarations []string    `json:"unused_declarations,omitempty"`
+	Check   sentOracles `json:"check"`
+	Summary sentSummary `json:"summary"`
+	Sent    []sentField `json:"sent,omitempty"`
+	// Arguments are the arguments the schema offers that no document of their
+	// package passes, each with the declaration that answers it.
+	Arguments          []argumentGap `json:"arguments,omitempty"`
+	UnusedDeclarations []string      `json:"unused_declarations,omitempty"`
 }
 
 // newSentReport assembles the report from one run's findings.
