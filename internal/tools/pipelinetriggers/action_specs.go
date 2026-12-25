@@ -52,6 +52,11 @@ func pipelineTriggerReadSpec(name string, route toolutil.ActionRoute, individual
 func pipelineTriggerCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := pipelineTriggerOptions(individualTool)
 	toolutil.ApplyActionMeta(&options, pipelineTriggerActionMeta[individualTool])
+	if name == "trigger_create" {
+		// A trigger token expires at an instant (a DateTime in
+		// lib/api/ci/triggers.rb), unlike the date-only canonical default.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaFormatOverride("expires_at", "date-time")}
+	}
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
@@ -108,7 +113,7 @@ var pipelineTriggerActionMeta = map[string]toolutil.ActionMetaEntry{
 		Description: "Get a single pipeline trigger token. Returns: the trigger with id, description, token, owner, and timestamps. See also: gitlab_pipeline_trigger_list, gitlab_pipeline_trigger_update, gitlab_pipeline_trigger_delete.",
 	},
 	"gitlab_pipeline_trigger_create": {
-		Usage:   "Create a new pipeline trigger token on a project so external systems can start pipelines. Provide project_id and a clear description. Requires Maintainer+.",
+		Usage:   "Create a new pipeline trigger token on a project so external systems can start pipelines. Provide project_id and a clear description, and expires_at for a token that should stop working on its own. Requires Maintainer+.",
 		Aliases: []string{"create pipeline trigger", "add trigger token", "generate trigger token"},
 		Related: []string{actionTriggerList, actionTriggerRun, actionTriggerDelete},
 		Guidance: map[string]toolutil.ParameterGuidance{

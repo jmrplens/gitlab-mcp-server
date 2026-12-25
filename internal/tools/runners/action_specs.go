@@ -262,8 +262,8 @@ var runnerAllScopes = []string{
 	"active", "paused", "online", "offline", "stale", "never_contacted",
 }
 
-// runnerListFilterOverrides returns the type and status enum overrides shared
-// by every runner list action.
+// runnerListFilterOverrides returns the overrides shared by every runner list
+// action: the type and status enums and the form of a version prefix.
 func runnerListFilterOverrides() []toolutil.InputSchemaOverride {
 	return []toolutil.InputSchemaOverride{
 		toolutil.SchemaPropertyOverride("type", map[string]any{
@@ -274,6 +274,9 @@ func runnerListFilterOverrides() []toolutil.InputSchemaOverride {
 			"enum":        []any{"online", "offline", "stale", "never_contacted"},
 			"description": "Runner status filter: online, offline, stale, or never_contacted.",
 		}),
+		// GitLab refuses a version_prefix that does not begin so
+		// (lib/api/ci/runners.rb:29 at v19.7.0-ee).
+		toolutil.SchemaPatternOverride("version_prefix", `^[0-9.+]+`),
 	}
 }
 
@@ -352,19 +355,19 @@ func resetScopedRegTokenEntry(scope, scopeParam, relatedFirst, firstTool, relate
 var runnerActionMeta = map[string]runnerActionMetaEntry{
 	// Owned-runner inspection actions.
 	"gitlab_runner_list": {
-		usage:       "List runners owned by the authenticated user. Use type, status, tag_list, and scope filters to narrow results when the prompt asks for the caller's own runners. Prefer runner.list_all for an instance-wide admin view.",
+		usage:       "List runners owned by the authenticated user. Use type, status, tag_list, version_prefix, and scope filters to narrow results when the prompt asks for the caller's own runners. Prefer runner.list_all for an instance-wide admin view.",
 		aliases:     []string{"list owned runners", "my runners", "show my runners", "browse my runners"},
 		related:     []string{actionRunnerListAll, actionRunnerGet, actionRunnerListProject, actionRunnerListGroup},
 		description: "List runners owned by the authenticated user, with type/status/tag/scope filters and pagination. Returns: runners with id, name, type, status, paused/shared/online flags, plus pagination metadata. See also: gitlab_runner_get, gitlab_runner_list_all, gitlab_runner_list_project.",
 	},
 	"gitlab_runner_list_all": {
-		usage:       "List every runner registered on the instance (requires an admin token). Use when the prompt asks for a fleet-wide or instance-level inventory rather than the caller's own runners.",
+		usage:       "List every runner registered on the instance (requires an admin token). Use when the prompt asks for a fleet-wide or instance-level inventory rather than the caller's own runners. version_prefix finds the runners still on an old GitLab Runner release.",
 		aliases:     []string{"list all runners", "instance runners", "show all runners", "browse instance runners"},
 		related:     []string{actionRunnerList, actionRunnerGet},
 		description: "List every runner on the instance (admin token required), with type/status/tag/scope filters and pagination. Returns: runners with id, name, type, status, flags, plus pagination metadata. See also: gitlab_runner_list, gitlab_runner_get.",
 	},
 	"gitlab_runner_get": {
-		usage:       "Get the full configuration of one runner by its numeric runner_id. Use after a runner.list result or when the prompt names a concrete runner to inspect tags, lock state, access level, and timeout.",
+		usage:       "Get the full configuration of one runner by its numeric runner_id. Use after a runner.list result or when the prompt names a concrete runner to inspect tags, lock state, access level, and timeout. Send include_projects:false when the projects it serves are not wanted.",
 		aliases:     []string{"get runner", "runner details", "show runner", "fetch runner"},
 		related:     []string{actionRunnerList, actionRunnerUpdate, actionRunnerJobs, actionRunnerListManagers},
 		description: "Get full configuration for one runner by numeric runner_id. Returns: runner details including tags, locked, access level, maximum timeout, contact time, and associated groups/projects. See also: gitlab_runner_list, gitlab_runner_update, gitlab_runner_jobs.",
@@ -383,7 +386,7 @@ var runnerActionMeta = map[string]runnerActionMetaEntry{
 		description: "Remove (unregister) a runner by numeric runner_id. Returns: a success confirmation. See also: gitlab_runner_disable_project, gitlab_runner_delete_registered, gitlab_runner_get.",
 	},
 	"gitlab_runner_jobs": {
-		usage:       "List the CI jobs processed by a runner, identified by runner_id. Use status, order_by, and sort filters when the prompt asks which jobs a specific runner has executed.",
+		usage:       "List the CI jobs processed by a runner, identified by runner_id. Use status, order_by, and sort filters when the prompt asks which jobs a specific runner has executed, and system_id for the jobs of one of its managers.",
 		aliases:     []string{"runner jobs", "jobs processed by runner", "list jobs for runner", "show runner jobs"},
 		related:     []string{actionRunnerGet, actionRunnerList},
 		description: "List jobs processed by a runner, with status/order/sort filters and pagination. Returns: jobs with id, name, status, stage, ref, and duration, plus pagination metadata. See also: gitlab_runner_get, gitlab_job_get.",
@@ -408,7 +411,7 @@ var runnerActionMeta = map[string]runnerActionMetaEntry{
 		description: "Remove a runner assignment from a project by project_id and runner_id. Returns: a success confirmation. See also: gitlab_runner_enable_project, gitlab_runner_list_project.",
 	},
 	"gitlab_runner_list_group": {
-		usage:       "List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type and status filters when the prompt scopes runners to a group or subgroup.",
+		usage:       "List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type, status, paused, and version_prefix filters when the prompt scopes runners to a group or subgroup.",
 		aliases:     []string{"list group runners", "runners for group", "show group runners", "browse group runners"},
 		related:     []string{actionRunnerList, actionRunnerListProject},
 		description: "List runners available in a group (specific and shared), with type/status/tag filters and pagination. Returns: runners with id, name, type, status, flags, plus pagination metadata. See also: gitlab_runner_list, gitlab_runner_list_project.",
@@ -433,7 +436,7 @@ var runnerActionMeta = map[string]runnerActionMetaEntry{
 		description: "Delete a registered runner by its authentication token. Returns: a success confirmation. See also: gitlab_runner_delete_registered, gitlab_runner_remove.",
 	},
 	"gitlab_runner_verify": {
-		usage:       "Verify that a runner authentication token is valid without registering or modifying anything. Use to check a token before configuring a runner agent or after runner.reset_token.",
+		usage:       "Verify that a runner authentication token is valid. Use to check a token before configuring a runner agent or after runner.reset_token. The runner's configuration is not changed, but GitLab counts the check as a contact from the runner, under the manager system_id names when it is sent.",
 		aliases:     []string{"verify runner token", "validate runner token", "check runner token", "test runner token"},
 		related:     []string{actionRunnerRegister, actionRunnerResetToken},
 		description: "Verify that a runner authentication token is valid. Returns: a success confirmation when the token authenticates. See also: gitlab_runner_register, gitlab_runner_reset_token.",

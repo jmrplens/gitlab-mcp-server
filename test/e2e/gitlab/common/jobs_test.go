@@ -108,6 +108,17 @@ func isJobConflict(err error) bool {
 	return strings.Contains(lowered, "409") || strings.Contains(lowered, "resource lock") || strings.Contains(lowered, "conflict")
 }
 
+// assertRetryReadsInputs retries a job that declares no inputs with one, which
+// GitLab refuses by its name and retries nothing: the proof it read them.
+func assertRetryReadsInputs(e *harness.Env, s *harness.Session, byJob map[string]any) {
+	e.T.Helper()
+	if !e.GitLabAtLeast(18, 10) {
+		return
+	}
+	unknown := harness.ExpectToolError(s, actionJobRetry, withParams(byJob, map[string]any{"inputs": map[string]any{"e2e_unknown": "1"}}), "e2e_unknown")
+	e.T.Logf("a retry with an input the job does not declare is refused: %s", firstLine(unknown))
+}
+
 // cancelRunningJob cancels a job the runner is executing, trying again
 // through the rare lock conflict, and returns what the cancel answered.
 func cancelRunningJob(e *harness.Env, s *harness.Session, byJob map[string]any) jobs.Output {
@@ -280,7 +291,9 @@ func TestJob_Lifecycle_ArtifactsManualPlayCancelRetryAndErase(t *testing.T) {
 		if err != nil || archive.Size == 0 || len(decoded) != archive.Size {
 			e.T.Errorf("the artifact archive of job %d answered %d bytes and %d decoded (%v), want a non-empty archive whose content is its size", build.ID, archive.Size, len(decoded), err)
 		}
-		byRef := harness.Do[jobs.ArtifactsOutput](s, actionJobDownloadArtifacts, withParams(params, map[string]any{"ref_name": project.DefaultBranch, "job": jobLifecycleBuildJob}))
+		byRef := harness.Do[jobs.ArtifactsOutput](s, actionJobDownloadArtifacts, withParams(params, map[string]any{
+			"ref_name": project.DefaultBranch, "job": jobLifecycleBuildJob, "download_mode": "proxy", "search_recent_successful_pipelines": true,
+		}))
 		if byRef.Size != archive.Size {
 			e.T.Errorf("the archive downloaded by ref is %d bytes, and by job %d bytes", byRef.Size, archive.Size)
 		}
@@ -316,6 +329,7 @@ func TestJob_Lifecycle_ArtifactsManualPlayCancelRetryAndErase(t *testing.T) {
 		settled := harness.Eventually(s, actionJobGet, byManual, jobStatusPollInterval, jobSettledWait, jobStatusIn("canceled"))
 		e.T.Logf("the manual job %d is %s", settled.ID, settled.Status)
 
+		assertRetryReadsInputs(e, s, byManual)
 		retried := harness.Do[jobs.Output](s, actionJobRetry, byManual)
 		if retried.ID == 0 || retried.ID == manual.ID {
 			e.T.Fatalf("retry answered %+v, want a new job in place of %d", retried, manual.ID)

@@ -33,6 +33,9 @@ type ListInput struct {
 	CreatedBefore string               `json:"created_before,omitempty" jsonschema:"Return pipelines created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
 	UpdatedAfter  string               `json:"updated_after,omitempty" jsonschema:"Return pipelines updated after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
 	UpdatedBefore string               `json:"updated_before,omitempty" jsonschema:"Return pipelines updated before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
+
+	IDs  []int64 `json:"ids,omitempty"  jsonschema:"Only the pipelines with these IDs, the global ones pipeline_id takes elsewhere. Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline"`
+	IIDs []int64 `json:"iids,omitempty" jsonschema:"Only the pipelines with these project-level numbers (iid). Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline"`
 	toolutil.PaginationInput
 }
 
@@ -145,7 +148,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if err != nil {
 		return ListOutput{}, fmt.Errorf("pipelineList: %w", err)
 	}
-	pipelines, resp, err := client.GL().Pipelines.ListProjectPipelines(string(input.ProjectID), opts, gl.WithContext(ctx))
+	pipelines, resp, err := client.GL().Pipelines.ListProjectPipelines(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"ids": input.IDs, "iids": input.IIDs}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("pipelineList", err, http.StatusNotFound,
 			"verify the project exists with project.get; pipelines require CI/CD enabled and at least one .gitlab-ci.yml run")

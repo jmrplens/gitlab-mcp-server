@@ -20,6 +20,7 @@ package common
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,11 +52,25 @@ func TestRunners_ThrowawayLifecycle(t *testing.T) {
 	runnerA := registerThrowawayRunner(e, s, regToken, "e2e-runner-extras-a")
 	authToken := runnerA.Token
 
-	harness.DoVoid(s, actionRunnerVerify, map[string]any{"token": authToken})
+	const systemID = "s_e2eextrasa01"
+	harness.DoVoid(s, actionRunnerVerify, map[string]any{"token": authToken, "system_id": systemID})
+	managers := harness.Do[runners.ManagerListOutput](s, actionRunnerListManagers, map[string]any{"runner_id": runnerA.ID})
+	if !slices.ContainsFunc(managers.Managers, func(m runners.ManagerOutput) bool { return m.SystemID == systemID }) {
+		e.T.Errorf("the managers of runner %d are %+v, want the one %s the verification named", runnerA.ID, managers.Managers, systemID)
+	}
 
-	jobs := harness.Do[runners.JobListOutput](s, actionRunnerJobs, map[string]any{"runner_id": runnerA.ID})
+	jobs := harness.Do[runners.JobListOutput](s, actionRunnerJobs, map[string]any{"runner_id": runnerA.ID, "system_id": systemID})
 	if len(jobs.Jobs) != 0 {
 		e.T.Errorf("a paused throwaway runner reports %d job(s), want none", len(jobs.Jobs))
+	}
+	if withProjects := harness.Do[runners.DetailsOutput](s, actionRunnerGet, map[string]any{"runner_id": runnerA.ID}); len(withProjects.Projects) != 1 {
+		e.T.Errorf("runner %d answered %d project(s), want the one it was registered for", runnerA.ID, len(withProjects.Projects))
+	}
+	if e.GitLabAtLeast(18, 6) {
+		alone := harness.Do[runners.DetailsOutput](s, actionRunnerGet, map[string]any{"runner_id": runnerA.ID, "include_projects": false})
+		if len(alone.Projects) != 0 {
+			e.T.Errorf("runner %d without its projects answered %+v", runnerA.ID, alone.Projects)
+		}
 	}
 
 	const updatedDescription = "e2e-runner-extras-a-updated"

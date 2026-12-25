@@ -10,11 +10,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1839,6 +1841,74 @@ func TestListProject_AllFilters(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
+	}
+}
+
+// TestRunnerCalls_ParamsClientGoLacks_AreSent verifies each param the handlers
+// add to a client-go call, sent when the caller gives it and absent when it is
+// left out, in the query of a read and in the body of the verification.
+func TestRunnerCalls_ParamsClientGoLacks_AreSent(t *testing.T) {
+	type call func(context.Context, *gitlabclient.Client) error
+	list := func(in ListInput) call {
+		return func(ctx context.Context, c *gitlabclient.Client) error { _, err := List(ctx, c, in); return err }
+	}
+	group := func(in ListGroupInput) call {
+		return func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListGroup(ctx, c, in)
+			return err
+		}
+	}
+	get := func(in GetInput) call {
+		return func(ctx context.Context, c *gitlabclient.Client) error { _, err := Get(ctx, c, in); return err }
+	}
+	verify := func(in VerifyInput) call {
+		return func(ctx context.Context, c *gitlabclient.Client) error { return Verify(ctx, c, in) }
+	}
+	cases := []struct {
+		name   string
+		call   call
+		answer string
+		want   string
+	}{
+		{"owned runners of a version", list(ListInput{VersionPrefix: "18.7."}), `[]`, "/runners?version_prefix=18.7. "},
+		{"owned runners of any version", list(ListInput{}), `[]`, "/runners? "},
+		{"instance runners of a version", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListAll(ctx, c, ListAllInput{VersionPrefix: "17."})
+			return err
+		}, `[]`, "/runners/all?version_prefix=17. "},
+		{"project runners of a version", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListProjectInput{ProjectID: "42", VersionPrefix: "18."})
+			return err
+		}, `[]`, "/projects/42/runners?version_prefix=18. "},
+		{"group runners taking jobs", group(ListGroupInput{GroupID: "7", Paused: new(false), VersionPrefix: "18."}), `[]`, "/groups/7/runners?paused=false&version_prefix=18. "},
+		{"group runners in any state", group(ListGroupInput{GroupID: "7"}), `[]`, "/groups/7/runners? "},
+		{"a runner without its projects", get(GetInput{RunnerID: 10, IncludeProjects: new(false)}), `{"id":10}`, "/runners/10?include_projects=false "},
+		{"a runner as GitLab answers it", get(GetInput{RunnerID: 10}), `{"id":10}`, "/runners/10? "},
+		{"jobs of one manager", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListJobs(ctx, c, ListJobsInput{RunnerID: 10, SystemID: "s_89e5e9956577"})
+			return err
+		}, `[]`, "/runners/10/jobs?system_id=s_89e5e9956577 "},
+		{"a token under its manager", verify(VerifyInput{Token: "glrt-x", SystemID: "s_89e5e9956577"}), `{"id":10}`, `/runners/verify? {"system_id":"s_89e5e9956577","token":"glrt-x"}`},
+		{"a token alone", verify(VerifyInput{Token: "old"}), `{"id":10}`, `/runners/verify? {"token":"old"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Errorf("read body: %v", err)
+				}
+				got.Store(strings.TrimPrefix(r.URL.Path, "/api/v4") + "?" + r.URL.RawQuery + " " + string(body))
+				testutil.RespondJSON(w, http.StatusOK, tc.answer)
+			}))
+			if err := tc.call(t.Context(), client); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got.Load() != tc.want {
+				t.Errorf("request = %v, want %s", got.Load(), tc.want)
+			}
+		})
 	}
 }
 

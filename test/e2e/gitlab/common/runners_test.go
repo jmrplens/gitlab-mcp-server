@@ -52,6 +52,11 @@ func TestRunners_DockerRunner_ListedReadAndNotClaimable(t *testing.T) {
 			e.T.Errorf("the instance listing of %d runner(s) does not hold the Docker runner %d", len(all.Runners), runnerID)
 		}
 
+		ofNoVersion := harness.Do[runners.ListOutput](s, actionRunnerListAll, map[string]any{"version_prefix": "0.0."})
+		if len(ofNoVersion.Runners) != 0 {
+			e.T.Errorf("the instance has %d runner(s) of version 0.0, want none", len(ofNoVersion.Runners))
+		}
+
 		ofProject := harness.Do[runners.ListOutput](s, actionRunnerListProject, map[string]any{"project_id": project.IDParam()})
 		e.T.Logf("project %s sees %d runner(s)", project.Path, len(ofProject.Runners))
 		ofGroup := harness.Do[runners.ListOutput](s, actionRunnerListGroup, map[string]any{"group_id": group.IDParam()})

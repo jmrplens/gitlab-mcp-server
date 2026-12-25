@@ -605,6 +605,13 @@ type ListTriggeredPipelinesInput struct {
 	ProjectID  toolutil.StringOrInt `json:"project_id"  jsonschema:"Project ID or URL-encoded path,required"`
 	ScheduleID int                  `json:"schedule_id" jsonschema:"Pipeline schedule ID,required"`
 	Sort       string               `json:"sort,omitempty"     jsonschema:"Sort direction for triggered pipelines: asc or desc (default asc)"`
+	Scope      string               `json:"scope,omitempty"    jsonschema:"Only the pipelines in this scope: running, pending or finished for their state, branches or tags for the kind of ref they ran on"`
+	Status     string               `json:"status,omitempty"   jsonschema:"Only the pipelines with this status: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled"`
+
+	CreatedAfter  string `json:"created_after,omitempty"  jsonschema:"Only the pipelines created after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
+	CreatedBefore string `json:"created_before,omitempty" jsonschema:"Only the pipelines created before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
+	UpdatedAfter  string `json:"updated_after,omitempty"  jsonschema:"Only the pipelines updated after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z)"`
+	UpdatedBefore string `json:"updated_before,omitempty" jsonschema:"Only the pipelines updated before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
 	toolutil.PaginationInput
 }
 
@@ -647,9 +654,23 @@ func ListTriggeredPipelines(ctx context.Context, client *gitlabclient.Client, in
 	if input.Sort != "" {
 		opts.Sort = input.Sort
 	}
+	var createdAfter, createdBefore, updatedAfter, updatedBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "created_after", Value: input.CreatedAfter, Dest: &createdAfter},
+		toolutil.TimeInput{Field: "created_before", Value: input.CreatedBefore, Dest: &createdBefore},
+		toolutil.TimeInput{Field: "updated_after", Value: input.UpdatedAfter, Dest: &updatedAfter},
+		toolutil.TimeInput{Field: "updated_before", Value: input.UpdatedBefore, Dest: &updatedBefore},
+	); err != nil {
+		return TriggeredPipelinesListOutput{}, fmt.Errorf("list_triggered_pipelines: %w", err)
+	}
 
 	pipelines, resp, err := client.GL().PipelineSchedules.ListPipelinesTriggeredBySchedule(
 		string(input.ProjectID), int64(input.ScheduleID), opts, gitlab.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"scope": input.Scope, "status": input.Status,
+			"created_after": createdAfter, "created_before": createdBefore,
+			"updated_after": updatedAfter, "updated_before": updatedBefore,
+		}),
 	)
 	if err != nil {
 		return TriggeredPipelinesListOutput{}, toolutil.WrapErrWithStatusHint("list_triggered_pipelines", err, http.StatusNotFound,

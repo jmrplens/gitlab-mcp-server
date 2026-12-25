@@ -410,8 +410,8 @@ const (
 // every endpoint, so the format is injected centrally (single source of truth)
 // by [NewActionSpec]. expires_at is date-only (YYYY-MM-DD) for the access
 // tokens, members, service accounts, invites, and share endpoints (client-go
-// *ISOTime); the two deploy endpoints that take a full ISO 8601 timestamp
-// (client-go *time.Time — deploy keys and deploy tokens) override it back to
+// *ISOTime); the endpoints that take a full ISO 8601 timestamp (deploy keys,
+// deploy tokens, SSH keys and pipeline trigger tokens) override it back to
 // date-time per action via [SchemaFormatOverride].
 var canonicalParamFormats = map[string]string{
 	"created_after":        formatDateTime,

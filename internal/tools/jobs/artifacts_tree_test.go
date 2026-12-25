@@ -173,6 +173,18 @@ func TestArtifactsTree_UndecodableAnswer_IsAnError(t *testing.T) {
 	}
 }
 
+// TestArtifactsTree_NullAnswer_IsAnEmptyListing holds a null body to the empty
+// list an archive with nothing under the path answers with.
+func TestArtifactsTree_NullAnswer_IsAnEmptyListing(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, `null`)
+	}))
+	out, err := ArtifactsTree(t.Context(), client, ArtifactsTreeInput{ProjectID: "42", JobID: 100})
+	if err != nil || out.Entries == nil || len(out.Entries) != 0 {
+		t.Errorf("entries = %#v (error %v), want an empty list", out.Entries, err)
+	}
+}
+
 // TestArtifactsTree_Request_CarriesTheHandlersContext proves the request
 // carries the caller's context: the context ends when the request reaches the
 // mock, so the handler returns context.Canceled only if it was sent with it.

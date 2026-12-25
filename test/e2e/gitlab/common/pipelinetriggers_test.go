@@ -11,6 +11,7 @@ package common
 
 import (
 	"testing"
+	"time"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelinetriggers"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
@@ -68,9 +69,10 @@ func TestPipelineTrigger_Lifecycle_CreateListGetUpdateRunDelete(t *testing.T) {
 		params := map[string]any{"project_id": project.IDParam()}
 		description := e.Name("trigger")
 
-		created := harness.Do[pipelinetriggers.Output](s, actionPipelineTriggerCreate, withParams(params, map[string]any{"description": description}))
-		if created.ID == 0 || created.Token == "" || created.Description != description {
-			e.T.Fatalf("trigger create answered %+v, want %q with an ID and a token", created, description)
+		expiresAt := time.Now().UTC().AddDate(0, 1, 0).Format(time.DateOnly) + "T00:00:00Z"
+		created := harness.Do[pipelinetriggers.Output](s, actionPipelineTriggerCreate, withParams(params, map[string]any{"description": description, "expires_at": expiresAt}))
+		if created.ID == 0 || created.Token == "" || created.Description != description || created.ExpiresAt != expiresAt {
+			e.T.Fatalf("trigger create answered %+v, want %q with an ID and a token that expires at %s", created, description, expiresAt)
 		}
 		byID := withParams(params, map[string]any{"trigger_id": created.ID})
 

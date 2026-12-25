@@ -105,6 +105,7 @@ type GetInput struct {
 type CreateInput struct {
 	ProjectID   toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Description string               `json:"description" jsonschema:"Trigger token description,required"`
+	ExpiresAt   string               `json:"expires_at,omitempty" jsonschema:"When the token stops working (ISO 8601, e.g. 2026-12-31T00:00:00Z). GitLab refuses one past the longest life it allows an access token, naming the date it has to be before. Left out, the token does not expire, and no later call can set it"`
 }
 
 // UpdateInput contains parameters for updating a pipeline trigger.
@@ -199,9 +200,14 @@ func CreateTrigger(ctx context.Context, client *gitlabclient.Client, input Creat
 	opts := &gl.AddPipelineTriggerOptions{
 		Description: new(input.Description),
 	}
+	expiresAt, err := toolutil.ParseTimeField("expires_at", input.ExpiresAt)
+	if err != nil {
+		return Output{}, fmt.Errorf("pipeline_trigger_create: %w", err)
+	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	t, _, err := client.GL().PipelineTriggers.AddPipelineTrigger(
 		string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"expires_at": expiresAt}),
 	)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {

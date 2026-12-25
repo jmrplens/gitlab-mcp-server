@@ -48,6 +48,19 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_TriggerTokenExpiry_ServesATimestampFormat verifies the
+// creation publishes expires_at as a date-time: GitLab reads it as a DateTime
+// and the handler sends the instant it is given, while the canonical format
+// for the name is a date.
+func TestActionSpecs_TriggerTokenExpiry_ServesATimestampFormat(t *testing.T) {
+	spec := pipelineTriggersSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pipelineTriggersActionHandler())))["gitlab_pipeline_trigger_create"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	expiresAt, _ := properties["expires_at"].(map[string]any)
+	if format := expiresAt["format"]; format != "date-time" {
+		t.Errorf("expires_at format = %v, want date-time", format)
+	}
+}
+
 // TestActionSpecs_DeleteError verifies that the delete route propagates backend errors.
 func TestActionSpecs_DeleteError(t *testing.T) {
 	byTool := pipelineTriggersSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

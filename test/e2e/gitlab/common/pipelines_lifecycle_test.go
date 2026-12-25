@@ -93,6 +93,13 @@ func inspectPipeline(e *harness.Env, s *harness.Session, project fixture.Project
 	if !containsID(pipelineIDs(listed.Pipelines), created.ID) {
 		e.T.Errorf("the pipeline listing does not hold %d: %v", created.ID, pipelineIDs(listed.Pipelines))
 	}
+	if e.GitLabAtLeast(19, 6) {
+		byIDs := pipelineIDs(harness.Do[pipelines.ListOutput](s, actionPipelineList, withParams(params, map[string]any{"ids": []int64{created.ID}})).Pipelines)
+		byIIDs := pipelineIDs(harness.Do[pipelines.ListOutput](s, actionPipelineList, withParams(params, map[string]any{"iids": []int64{got.IID}})).Pipelines)
+		if want := []int64{created.ID}; !slices.Equal(byIDs, want) || !slices.Equal(byIIDs, want) {
+			e.T.Errorf("the pipelines asked for by ID are %v and by number %v, want %v both ways", byIDs, byIIDs, want)
+		}
+	}
 	inspectMyPipelines(e, s, project, created)
 	inspectPipelineUsers(e, s, project, got)
 	variables := harness.Do[pipelines.VariablesOutput](s, actionPipelineVariables, byID)
@@ -224,6 +231,19 @@ func inspectPipelineJobs(e *harness.Env, s *harness.Session, project fixture.Pro
 	trace := harness.Do[jobs.TraceOutput](s, actionJobTrace, byJob)
 	if trace.JobID != job.ID || !strings.Contains(trace.Trace, fixtureJobOutput) {
 		e.T.Errorf("job trace answered job %d with %d bytes not carrying %q", trace.JobID, len(trace.Trace), fixtureJobOutput)
+	}
+	if e.GitLabAtLeast(19, 0) {
+		part := harness.Do[jobs.TraceOutput](s, actionJobTrace, withParams(byJob, map[string]any{"byte_offset": 4, "byte_limit": 12}))
+		if part.Trace != trace.Trace[4:16] || part.NextByteOffset == nil || *part.NextByteOffset != 16 {
+			e.T.Errorf("the 12 bytes of the trace from byte 4 answered %+v, want %q and the next offset 16", part, trace.Trace[4:16])
+		}
+	}
+	if e.GitLabAtLeast(18, 9) {
+		onBranch := harness.Do[jobs.ListOutput](s, actionJobListProject, withParams(params, map[string]any{"ref": project.DefaultBranch}))
+		elsewhere := harness.Do[jobs.ListOutput](s, actionJobListProject, withParams(params, map[string]any{"ref": "no-such-branch"}))
+		if len(onBranch.Jobs) == 0 || len(elsewhere.Jobs) != 0 {
+			e.T.Errorf("the project's jobs on %s are %d and on a branch it lacks %d, want some and none", project.DefaultBranch, len(onBranch.Jobs), len(elsewhere.Jobs))
+		}
 	}
 
 	report := harness.Do[pipelines.TestReportOutput](s, actionPipelineTestReport, byID)

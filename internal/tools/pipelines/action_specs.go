@@ -134,7 +134,7 @@ func pipelineOptions(actionName, individualTool string) toolutil.ActionSpecOptio
 
 	switch actionName {
 	case "list":
-		options.Usage = "List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines."
+		options.Usage = "List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines, and ids or iids to read several known pipelines in one call (GitLab 19.6 or later)."
 		options.Aliases = []string{"list pipelines", "show project pipelines", "find pipelines"}
 		options.RelatedActions = []string{actionPipelineGet, "pipeline.latest", "pipeline.list_with_user", actionJobListProject}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

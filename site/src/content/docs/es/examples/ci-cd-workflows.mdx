@@ -103,6 +103,14 @@ job.trace → project_id: "my-group/backend", job_id: 98765, around_failures: tr
 
 Devuelve: como mucho 10 ventanas de 20 líneas a cada lado de cada línea que coincide con un patrón de fallo, las cinco primeras y las cinco últimas cuando hay más, buscadas en los últimos 1000 KB del log. Los patrones predeterminados reconocen un fallo o un panic de un test de Go, un error de npm, un traceback de Python, `FAILED` y el `ERROR: Job failed` del runner; `failure_pattern` los sustituye por una expresión regular de Go propia, como `"AssertionError|exit status [1-9]"`.
 
+Para leer un log desde el principio, o para seguir el de un job que todavía se está ejecutando, léelo por partes:
+
+```text
+job.trace → project_id: "my-group/backend", job_id: 98765, byte_offset: 0
+```
+
+Devuelve: hasta 100 KB del log a partir de ese byte, terminados en un final de línea, con el `next_byte_offset` que hay que enviar como `byte_offset` en la siguiente llamada. `byte_limit` fija cuántos bytes envía GitLab, hasta 512000. GitLab lee ambos desde la 19.0.
+
 ### Empezar desde un recurso o un prompt
 
 Un cliente que lee recursos MCP puede empezar por el último pipeline de la rama predeterminada sin ninguna llamada a herramienta y seguir después el mismo camino hasta el log:
