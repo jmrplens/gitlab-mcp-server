@@ -147,23 +147,24 @@ type soleOwner struct {
 	group fixture.Group
 }
 
-// buildSoleOwners builds one sole owner per surface on the parent's Env. On a
-// surface's own Env their cleanup would run as that surface ends, and would
-// remove the account and the group before the test looks for them.
-func buildSoleOwners(e *harness.Env) map[harness.Surface]soleOwner {
-	e.T.Helper()
+// buildSoleOwner builds the sole owner one surface deletes, from inside that
+// surface's subtest t, so that a run narrowed to a surface builds no other's.
+// The Env is the parent's: on the surface's own the cleanup would run as that
+// surface ends, and would remove the account and the group before the test
+// looks for them. Only its T is the subtest's, since a builder that fails has
+// to end the test whose goroutine it runs on.
+func buildSoleOwner(t *testing.T, parent *harness.Env) soleOwner {
+	t.Helper()
 
-	owners := map[harness.Surface]soleOwner{}
-	for _, surface := range harness.AllSurfaces() {
-		user := fixture.NewUser(e, "soleowner")
-		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("soleowned"))
-		fixture.AddGroupMember(e, group, user, gl.OwnerPermissions)
-		if _, err := e.Client().GL().GroupMembers.RemoveGroupMember(group.ID, e.Runtime().UserID, nil, gl.WithContext(e.Ctx)); err != nil {
-			e.T.Fatalf("leaving group %d to user %d alone: %v", group.ID, user.ID, err)
-		}
-		owners[surface] = soleOwner{user: user, group: group}
+	e := *parent
+	e.T = t
+	user := fixture.NewUser(&e, "soleowner")
+	group := fixture.NewGroup(&e, fixture.WithGroupNamePrefix("soleowned"))
+	fixture.AddGroupMember(&e, group, user, gl.OwnerPermissions)
+	if _, err := e.Client().GL().GroupMembers.RemoveGroupMember(group.ID, e.Runtime().UserID, nil, gl.WithContext(e.Ctx)); err != nil {
+		t.Fatalf("leaving group %d to user %d alone: %v", group.ID, user.ID, err)
 	}
-	return owners
+	return soleOwner{user: user, group: group}
 }
 
 // TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns leaves a fixture
@@ -174,19 +175,19 @@ func TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
 
 	owned := map[int64]int64{}
-	harness.SurfacesWith(e, buildSoleOwners, func(e *harness.Env, surface harness.Surface, owners map[harness.Surface]soleOwner) {
-		s := e.On(surface)
-		user, group := owners[surface].user, owners[surface].group
-		id := map[string]any{"user_id": user.ID}
+	harness.EachSurface(e, func(on *harness.Env, surface harness.Surface) {
+		s := on.On(surface)
+		owner := buildSoleOwner(on.T, e)
+		id := map[string]any{"user_id": owner.user.ID}
 
 		refused := harness.ExpectToolError(s, actionUserDelete, id, "sole owner of at least one group")
-		e.T.Logf("the delete of a sole owner is refused: %s", firstLine(refused))
+		on.T.Logf("the delete of a sole owner is refused: %s", firstLine(refused))
 
 		removed := harness.Do[users.DeleteOutput](s, actionUserDelete, withParams(id, map[string]any{"hard_delete": true}))
-		if !removed.Deleted || removed.UserID != user.ID {
-			e.T.Errorf("user delete answered %+v, want deleted=true for user %d", removed, user.ID)
+		if !removed.Deleted || removed.UserID != owner.user.ID {
+			on.T.Errorf("user delete answered %+v, want deleted=true for user %d", removed, owner.user.ID)
 		}
-		owned[user.ID] = group.ID
+		owned[owner.user.ID] = owner.group.ID
 	})
 	awaitUserRemovals(e, slices.Collect(maps.Keys(owned)))
 
