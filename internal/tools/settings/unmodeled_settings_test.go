@@ -186,7 +186,7 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 		"fetch_observability_alerts_from_cloud":                      {"observability_features feature flag"},
 		"force_pages_access_control":                                 {"No effect while access control is off"},
 		"foundational_agents_default_enabled":                        {perGroup},
-		"foundational_agents_statuses":                               {perGroup},
+		"foundational_agents_statuses":                               {perGroup, "except an agent the instance does not offer, whose stored status GitLab keeps"},
 		"instance_level_ai_beta_features_enabled":                    {perGroup},
 		"instance_token_prefix":                                      {"custom_prefix_for_all_token_types feature flag"},
 		"invitation_flow_enforcement":                                {readNowhere},
@@ -227,6 +227,81 @@ func TestUnmodeledSettings_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
 				if !strings.Contains(described, part) {
 					t.Errorf("%s is described as %q, want %q in it", name, described, part)
 				}
+			}
+		})
+	}
+}
+
+// TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed pins the
+// feature flag of the settings the table above leaves out: a setting that
+// GitLab 19.7 reads only while one flag of its own is on, which is off by
+// default, and that has nothing else to say of when it counts than its
+// license or site.
+func TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed(t *testing.T) {
+	for name, featureFlag := range map[string]string{
+		"billed_users_scan_per_day_limit":                                   "enforce_billed_users_scan_rate_limits",
+		"billed_users_scan_per_hour_limit":                                  "enforce_billed_users_scan_rate_limits",
+		"billed_users_scan_per_minute_limit":                                "enforce_billed_users_scan_rate_limits",
+		"budget_cap_update_per_day_limit":                                   "enforce_budget_cap_rate_limits",
+		"budget_cap_update_per_hour_limit":                                  "enforce_budget_cap_rate_limits",
+		"budget_cap_update_per_minute_limit":                                "enforce_budget_cap_rate_limits",
+		"ci_max_job_candidates_per_pipeline":                                "ci_pipeline_job_candidates_limit",
+		"ci_max_runner_managers_per_runner":                                 "enforce_runner_manager_cap",
+		"ci_minutes_usage_projects_per_hour_limit":                          "enforce_ci_minutes_usage_rate_limits",
+		"ci_minutes_usage_projects_per_minute_limit":                        "enforce_ci_minutes_usage_rate_limits",
+		"ci_runner_manager_creation_ceiling":                                "enforce_runner_manager_ceiling",
+		"credits_usage_per_day_limit":                                       "enforce_credits_usage_rate_limits",
+		"credits_usage_per_hour_limit":                                      "enforce_credits_usage_rate_limits",
+		"credits_usage_per_minute_limit":                                    "enforce_credits_usage_rate_limits",
+		"cross_reference_checks_limit":                                      "enforce_cross_reference_limits",
+		"dast_configuration_show_limit":                                     "dast_configuration_rate_limit",
+		"environment_delete_rows_limit_per_user":                            "rate_limit_environment_delete_rows",
+		"epic_move_list_limit":                                              "epic_move_list_rate_limit",
+		"feature_flag_user_list_write_bytes_limit_per_user":                 "rate_limit_feature_flag_user_list_write_bytes",
+		"graphql_participant_fields_request_limit":                          "graphql_participant_fields_rate_limit",
+		"ipv6_rate_limit_prefix_length":                                     "rate_limiter_bucket_ipv6_by_prefix",
+		"issues_analytics_limit":                                            "issues_analytics_rate_limit_enforce",
+		"logging_field_dual_emit_target":                                    "logging_field_variant_versioning",
+		"logging_field_schema_version":                                      "logging_field_variant_versioning",
+		"max_refs_per_push":                                                 "git_push_ref_limit_enforce",
+		"merge_request_branches_autocomplete_request_limit":                 "merge_request_branches_autocomplete_rate_limit",
+		"merge_request_branches_autocomplete_unauthenticated_request_limit": "merge_request_branches_autocomplete_rate_limit",
+		"merge_request_closes_issues_request_limit":                         "merge_request_closes_issues_rate_limit",
+		"merge_request_diff_download_request_limit":                         "merge_request_diff_download_rate_limit",
+		"merge_request_notes_index_unauthenticated_limit":                   "merge_request_notes_index_unauthenticated_rate_limit",
+		"merge_requests_read_diffs_limit":                                   "merge_requests_read_diffs_rate_limit_enforce",
+		"merge_requests_update_limit":                                       "merge_requests_update_rate_limit",
+		"merge_train_removal_limit_per_user":                                "rate_limit_merge_train_removal",
+		"participant_walk_seconds_limit":                                    "participant_walk_rate_limit",
+		"preview_billable_user_change_limit":                                "preview_billable_user_change_rate_limit",
+		"project_export_limit_per_root_namespace":                           "project_export_by_root_namespace_rate_limit",
+		"project_value_stream_analytics_limit":                              "project_value_stream_analytics_rate_limit",
+		"release_evidence_max_size_bytes":                                   "release_evidence_size_limit",
+		"repository_read_request_limit":                                     "enforce_repository_read_rate_limit",
+		"repository_read_request_limit_unauthenticated":                     "enforce_repository_read_rate_limit",
+		"repository_read_request_limit_unauthenticated_per_namespace":       "enforce_repository_read_rate_limit",
+		"scanned_resources_artifacts_count_limit":                           "scanned_resources_csv_limits",
+		"scanned_resources_artifacts_size_limit_megabytes":                  "scanned_resources_csv_limits",
+		"scanned_resources_csv_download_limit":                              "scanned_resources_csv_limits",
+		"scanned_resources_pipelines_query_limit":                           "scanned_resources_graphql_limits",
+		"seat_usage_export_limit":                                           "enforce_billed_users_scan_rate_limits",
+		"subscription_usage_per_day_limit":                                  "enforce_subscription_usage_rate_limits",
+		"subscription_usage_per_hour_limit":                                 "enforce_subscription_usage_rate_limits",
+		"subscription_usage_per_minute_limit":                               "enforce_subscription_usage_rate_limits",
+		"subscriptions_payment_form_per_hour_limit":                         "enforce_subscriptions_payment_form_rate_limits",
+		"subscriptions_validate_payment_method_per_hour_limit":              "enforce_subscriptions_payment_form_rate_limits",
+		"third_party_agents_direct_access_limit":                            "third_party_agents_direct_access_rate_limit",
+		"track_namespace_visits_limit":                                      "enforce_track_namespace_visits_rate_limit",
+		"value_stream_stage_metrics_limit":                                  "vsa_stage_metrics_rate_limit",
+		"vulnerability_bulk_dismiss_per_hour_limit":                         "enforce_vulnerability_bulk_dismiss_rate_limit",
+		"vulnerability_bulk_dismiss_per_minute_limit":                       "enforce_vulnerability_bulk_dismiss_rate_limit",
+		"vulnerability_severity_override_per_hour_limit":                    "enforce_vulnerability_severity_override_rate_limit",
+		"vulnerability_severity_override_per_minute_limit":                  "enforce_vulnerability_severity_override_rate_limit",
+	} {
+		t.Run(name, func(t *testing.T) {
+			said := " It counts only while GitLab's " + featureFlag + " feature flag is on."
+			if described := unmodeledSettings[name].describe(); !strings.Contains(described, said) {
+				t.Errorf("%s is described as %q, want %q in it", name, described, said)
 			}
 		})
 	}
