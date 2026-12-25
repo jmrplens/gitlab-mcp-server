@@ -158,13 +158,17 @@ func (s settingSpec) takes() string {
 	return takes
 }
 
+// does is what the setting does, and the license it needs.
+func (s settingSpec) does() string {
+	if s.tier == "" {
+		return s.about
+	}
+	return s.about + " " + s.tier + " license."
+}
+
 // describe is everything the server knows about the setting in one line.
 func (s settingSpec) describe() string {
-	line := "Takes " + s.takes() + ". " + s.about
-	if s.tier != "" {
-		line += " " + s.tier + " license."
-	}
-	return line
+	return "Takes " + s.takes() + ". " + s.does()
 }
 
 // accepts reports whether value, as encoding/json decodes one into an any, is
@@ -495,8 +499,8 @@ var unmodeledSettings = map[string]settingSpec{
 	"sentry_clientside_traces_sample_rate":                              number("Share of browser traces sent to Sentry, from 0 to 1, while sentry_enabled is on. The default is 0."),
 	"show_migrate_from_jenkins_banner":                                  flag("Meant to show a banner on merge requests of projects with Jenkins pipelines that suggests moving to GitLab CI/CD.").doesNothing(),
 	"sidekiq_timezone_override":                                         text("IANA time zone, such as America/Chicago, of every scheduled Sidekiq job. An empty text uses the one of the instance.").orNull(),
-	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: disable_password_authentication_for_users_with_sso_identities, which leaves a user with an SSO identity no way in while the provider is down; " +
-		"require_minimum_email_based_otp_for_users_with_passwords; email_otp_enabled; session_expire_from_init; root_moved_permanently_redirection. The object replaces the one there is, so a member left out goes back to its default."),
+	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: require_minimum_email_based_otp_for_users_with_passwords, email_otp_enabled, session_expire_from_init, root_moved_permanently_redirection " +
+		"and disable_password_authentication_for_users_with_sso_identities, which leaves a user with an SSO identity no way in while the provider is down. The object replaces the one there is, so a member left out goes back to its default."),
 	"subscription_usage_per_day_limit":                     limit("subscription and trial usage queries a day per user", 40000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_hour_limit":                    limit("subscription and trial usage queries an hour per user", 10000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_minute_limit":                  limit("subscription and trial usage queries a minute per user", 300).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),

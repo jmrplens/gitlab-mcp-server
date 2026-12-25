@@ -279,6 +279,10 @@ La configuración de un mirror de pull en conjunto no es destructiva a propósit
 - Una ruta local que una herramienta lee o escribe (`file_path`, `directory_path`, `output_path`) se resuelve a través de los enlaces simbólicos y tiene que estar en el directorio de trabajo, en el directorio temporal del sistema o en un directorio que añadan los ajustes `GITLAB_MCP_ALLOWED_*_DIRS` ([Configuración](/gitlab-mcp-server/es/configuration/)). Un archivo que se lee, incluido el archivo de una importación, tiene que ser un archivo regular que no supere `GITLAB_MCP_UPLOAD_MAX_FILE_SIZE`. Por HTTP se rechaza cualquier ruta local que aporte quien llama, porque sus archivos no están en la máquina donde corre el servidor, y `content_base64` es la forma remota.
 - Los nombres de paquetes genéricos y de sus archivos se comprueban contra las reglas de nombres de GitLab antes de una subida.
 
+### Credenciales en los ajustes de la aplicación
+
+A un administrador que lee los ajustes de la aplicación, GitLab le responde con las credenciales que la instancia guarda para otros servicios: claves de API, contraseñas y tokens, algunos dentro de una URL. `admin.settings_get` y `admin.settings_update` muestran cada una como `REDACTED`, en el texto y en el resultado estructurado, y conservan el host y la ruta de una URL. Un ajuste sin valor sigue vacío, así que la respuesta aún dice si hay una credencial puesta. Para cambiar una, envía el valor nuevo; un cambio que lleva `REDACTED` donde va una credencial se rechaza, porque GitLab guardaría esa palabra.
+
 ### Contenido escrito por otras personas
 
 Los resultados de las herramientas llevan texto que escribieron otras personas: descripciones de issues y merge requests, mensajes de commit, notas, páginas de wiki, contenido de archivos y logs de jobs. Cualquiera de ellos puede estar escrito para dirigir a un modelo. El servidor no puede distinguir una instrucción de una descripción, así que se asegura de que ese texto no pueda cambiar la estructura de la respuesta en la que va:

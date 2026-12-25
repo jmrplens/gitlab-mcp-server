@@ -160,7 +160,15 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	}
 
 	updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, map[string]any{"settings": want})
-	read := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, nil)
+	if len(updated.Unconfirmed) != 0 {
+		e.T.Errorf("settings_update says GitLab's answer does not show %v as sent, want it to confirm the three", updated.Unconfirmed)
+	}
+	read := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{
+		"gitea_import_limit", "show_migrate_from_jenkins_banner", "deactivation_email_additional_text",
+	}})
+	if len(read.Settings) != len(want) || len(read.About) != len(want) {
+		e.T.Errorf("settings_get of three names answered %d settings and described %d, want the three", len(read.Settings), len(read.About))
+	}
 	for key, value := range want {
 		if updated.Settings[key] != value || read.Settings[key] != value {
 			e.T.Errorf("%s is %v in the update's answer and %v when read, want %v", key, updated.Settings[key], read.Settings[key], value)
@@ -176,6 +184,38 @@ func TestAdmin_SettingsBeyondClientGo(t *testing.T) {
 	if got := read.Settings["gitea_import_limit"]; got != want["gitea_import_limit"] {
 		e.T.Errorf("a refused patch left gitea_import_limit at %v, want %v", got, want["gitea_import_limit"])
 	}
+}
+
+// TestAdmin_SettingsCredentials_AreHidden gives the instance an Akismet key,
+// which GitLab sends back in clear, and has the update and the read show the
+// marker in its place and a patch carrying that marker refused. Akismet stays
+// off, so the key is never used, and an instance that has one keeps it.
+func TestAdmin_SettingsCredentials_AreHidden(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.NeedAdmin), harness.Locks(harness.LockInstanceGlobal))
+	s := e.On(harness.SurfaceMeta)
+
+	const key = "akismet_api_key"
+	before := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{key}})
+	if held, _ := before.Settings[key].(string); held != "" {
+		e.Skipf("the instance has an Akismet key of its own, which this test could not put back")
+	}
+	e.Defer("instance setting "+key, func(ctx context.Context) error {
+		_, err := harness.Undo[settings.UpdateOutput](ctx, s, actionAdminSettingsUpdate,
+			map[string]any{"settings": map[string]any{key: ""}})
+		return err
+	})
+
+	updated := harness.Do[settings.UpdateOutput](s, actionAdminSettingsUpdate, map[string]any{
+		"settings": map[string]any{key: "e2e-" + e.Name("key")},
+	})
+	read := harness.Do[settings.GetOutput](s, actionAdminSettingsGet, map[string]any{"names": []string{key}})
+	if updated.Settings[key] != toolutil.RedactedSecretValue || read.Settings[key] != toolutil.RedactedSecretValue {
+		e.T.Errorf("%s is %v in the update's answer and %v when read, want %s in both",
+			key, updated.Settings[key], read.Settings[key], toolutil.RedactedSecretValue)
+	}
+	harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{
+		"settings": map[string]any{key: read.Settings[key]},
+	}, "send the credential itself")
 }
 
 // restoreSetting registers a cleanup that puts one instance setting back to

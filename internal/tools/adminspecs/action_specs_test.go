@@ -5,10 +5,12 @@ package adminspecs
 
 import (
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/settings"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -701,6 +703,7 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 		"offline_import_list",
 		"plan_limits_change",
 		"plan_limits_get",
+		"settings_update",
 		"system_hook_add",
 		"system_hook_edit",
 		"terraform_state_protection_rule_create",
@@ -710,6 +713,28 @@ func TestActionSpecs_InputSchemaOverrides_CoverExactlyTheDocumentedActions(t *te
 	if !slices.Equal(overridden, want) {
 		t.Fatalf("actions with input-schema overrides = %v, want %v", overridden, want)
 	}
+}
+
+// TestActionSpecs_SettingsUpdate_NamesTheGuardedSettingsAndStaysOpen verifies
+// that the input schema of the settings update describes the settings a wrong
+// value is expensive for, and still takes every other one: a closed object
+// would have a client refuse the hundreds of settings it does not name.
+func TestActionSpecs_SettingsUpdate_NamesTheGuardedSettingsAndStaysOpen(t *testing.T) {
+	for _, spec := range ActionSpecs(nil) {
+		if spec.Name != "settings_update" {
+			continue
+		}
+		properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+		patch, _ := properties["settings"].(map[string]any)
+		if named := patch["properties"]; !reflect.DeepEqual(named, settings.UpdateSettingsProperties()) {
+			t.Errorf("the settings object names %v, want what the settings package gives it", named)
+		}
+		if open := patch["additionalProperties"]; open == false || open == nil {
+			t.Errorf("additionalProperties = %v, want the object open to the settings it does not name", open)
+		}
+		return
+	}
+	t.Fatal("no admin action is named settings_update")
 }
 
 // TestApplyAdminMeta_EntryOmittingAField_KeepsWhatTheBuilderSet verifies that an

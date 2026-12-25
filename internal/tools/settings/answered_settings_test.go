@@ -1,0 +1,331 @@
+// Copyright (c) 2026 José M. Requena Plens
+// SPDX-License-Identifier: MIT
+
+package settings
+
+import (
+	"net/http"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+)
+
+// answering is a GitLab that answers the settings route with answer.
+func answering(answer string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusOK, answer)
+	})
+}
+
+// TestSettings_CredentialsOfTheAnswer_AreHidden verifies that neither the read
+// nor the update publishes a credential GitLab sends back, the ones inside a
+// URL and inside an object included, and that a setting only named after one
+// keeps its value.
+func TestSettings_CredentialsOfTheAnswer_AreHidden(t *testing.T) {
+	const answer = `{
+		"akismet_api_key": "s3cr3t",
+		"cube_api_key": "s3cr3t",
+		"runners_registration_token": "s3cr3t",
+		"secret_detection_service_url": "https://u:s3cr3t@detect.example.com",
+		"elasticsearch_url": ["https://u:s3cr3t@es.example.com"],
+		"vscode_extension_marketplace": {"custom_values": {"service_url": "https://u:s3cr3t@ext.example.com"}},
+		"slack_app_secret": "",
+		"eks_secret_access_key": null,
+		"password_authentication_enabled_for_web": true,
+		"minimum_password_length": 12,
+		"personal_access_token_prefix": "glpat-",
+		"instance_token_prefix": "gl",
+		"granular_tokens_enforced_after": "2027-01-31",
+		"sentry_clientside_dsn": "https://public@sentry.example.com/1",
+		"home_page_url": "https://example.com/start"
+	}`
+	want := map[string]any{
+		"akismet_api_key":                         "REDACTED",
+		"cube_api_key":                            "REDACTED",
+		"runners_registration_token":              "REDACTED",
+		"secret_detection_service_url":            "https://REDACTED@detect.example.com",
+		"elasticsearch_url":                       []any{"https://REDACTED@es.example.com"},
+		"vscode_extension_marketplace":            map[string]any{"custom_values": map[string]any{"service_url": "https://REDACTED@ext.example.com"}},
+		"slack_app_secret":                        "",
+		"eks_secret_access_key":                   nil,
+		"password_authentication_enabled_for_web": true,
+		"minimum_password_length":                 float64(12),
+		"personal_access_token_prefix":            "glpat-",
+		"instance_token_prefix":                   "gl",
+		"granular_tokens_enforced_after":          "2027-01-31",
+		"sentry_clientside_dsn":                   "https://public@sentry.example.com/1",
+		"home_page_url":                           "https://example.com/start",
+	}
+	client := testutil.NewTestClient(t, answering(answer))
+
+	read, err := Get(t.Context(), client, GetInput{})
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	updated, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{"cube_api_key": "s3cr3t"}})
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	for name, got := range map[string]map[string]any{"read": read.Settings, "update": updated.Settings} {
+		t.Run(name, func(t *testing.T) {
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("settings =\n%v\nwant\n%v", got, want)
+			}
+		})
+	}
+	if len(updated.Unconfirmed) != 0 {
+		t.Errorf("Unconfirmed = %v, want none: a hidden credential is one GitLab answered with", updated.Unconfirmed)
+	}
+}
+
+// TestUpdate_ValueAnAnswerHid_IsRefused verifies that a value this server put
+// in a credential's place is refused when it comes back in a patch, which
+// would otherwise store the marker as the credential.
+func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
+	tests := []struct {
+		name  string
+		key   string
+		value any
+	}{
+		{name: "a setting client-go models", key: "akismet_api_key", value: "REDACTED"},
+		{name: "a setting client-go does not model", key: "cube_api_key", value: "REDACTED"},
+		{name: "inside a URL", key: "external_pipeline_validation_service_url", value: "https://REDACTED@ci.example.com"},
+		{name: "inside URLs in one text", key: "elasticsearch_url", value: "https://es.example.com, https://REDACTED@es2.example.com"},
+		{name: "inside a list", key: "elasticsearch_url", value: []any{"https://REDACTED@es.example.com"}},
+		{name: "inside an object", key: "vscode_extension_marketplace", value: map[string]any{"custom_values": map[string]any{"service_url": "https://REDACTED@ext.example.com"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked atomic.Bool
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				asked.Store(true)
+				testutil.RespondJSON(w, http.StatusOK, settingsJSON)
+			}))
+			_, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{tt.key: tt.value}})
+			if err == nil || asked.Load() {
+				t.Fatalf("Update() error = %v with GitLab asked %t, want a refusal before the request", err, asked.Load())
+			}
+			if want := "send the credential itself: " + tt.key; !strings.Contains(err.Error(), want) {
+				t.Errorf("Update() error = %q, want it to contain %q", err, want)
+			}
+		})
+	}
+}
+
+// TestUpdate_TextThatMentionsTheMarker_IsSent verifies that prose holding the
+// marker's word is a text like any other.
+func TestUpdate_TextThatMentionsTheMarker_IsSent(t *testing.T) {
+	const text = "Names in this report are REDACTED."
+	if body := updateBody(t, map[string]any{"help_page_text": text}); body["help_page_text"] != text {
+		t.Errorf("GitLab was sent %v, want the text as written", body)
+	}
+}
+
+// TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed verifies that an update
+// names the settings GitLab's answer does not hold as they were sent, which is
+// all GitLab says of a setting it dropped for want of a license, and that a
+// value GitLab only writes in another form is not one of them.
+func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
+	const answer = `{
+		"signup_enabled": false,
+		"duo_chat_expiration_days": 30,
+		"gitea_import_limit": "7",
+		"bitbucket_server_import_limit": 9,
+		"duo_availability": "default_on",
+		"duo_chat_expiration_column": "created_at",
+		"helm_max_packages_count": 1000,
+		"jira_forge_app_id": "",
+		"home_page_url": "https://example.com/",
+		"default_branch_name": "main",
+		"dependency_management_settings": null,
+		"vscode_extension_marketplace": {"enabled": true, "preset": "open_vsx"},
+		"iframe_rendering_allowlist": ["www.youtube.com"]
+	}`
+	client := testutil.NewTestClient(t, answering(answer))
+	out, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{
+		"Signup_Enabled":                 false,
+		"auto_duo_code_review_enabled":   true,
+		"duo_chat_expiration_days":       float64(60),
+		"gitea_import_limit":             float64(7),
+		"bitbucket_server_import_limit":  float64(9),
+		"duo_availability":               "never_on",
+		"duo_chat_expiration_column":     "created_at",
+		"helm_max_packages_count":        nil,
+		"jira_forge_app_id":              nil,
+		"home_page_url":                  "https://example.com",
+		"dependency_management_settings": map[string]any{},
+		"vscode_extension_marketplace":   map[string]any{"enabled": true},
+		"iframe_rendering_allowlist":     []any{"youtube"},
+	}})
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
+	want := []string{"auto_duo_code_review_enabled", "duo_availability", "duo_chat_expiration_days", "helm_max_packages_count"}
+	if !slices.Equal(out.Unconfirmed, want) {
+		t.Errorf("Unconfirmed = %v, want %v", out.Unconfirmed, want)
+	}
+
+	text := markdownText(t, FormatUpdateMarkdown(out))
+	for _, part := range append(want, "does not show") {
+		t.Run(part, func(t *testing.T) {
+			if !strings.Contains(text, part) {
+				t.Errorf("the card is %q, want it to contain %q", text, part)
+			}
+		})
+	}
+}
+
+// TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo verifies that a read
+// of named settings answers with the ones whose name holds one of the parts,
+// and with what this server knows of them, a setting GitLab does not send back
+// included.
+func TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo(t *testing.T) {
+	const answer = `{
+		"signup_enabled": true,
+		"password_authentication_enabled_for_web": true,
+		"password_authentication_enabled_for_git": false,
+		"disable_feed_token": false,
+		"cube_api_key": "s3cr3t"
+	}`
+	client := testutil.NewTestClient(t, answering(answer))
+
+	out, err := Get(t.Context(), client, GetInput{Names: []string{" Password_Authentication_Enabled_for ", "cube_api_key", "invite_members", ""}})
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	wantSettings := map[string]any{
+		"password_authentication_enabled_for_web": true,
+		"password_authentication_enabled_for_git": false,
+		"cube_api_key": "REDACTED",
+	}
+	if !reflect.DeepEqual(out.Settings, wantSettings) {
+		t.Errorf("Settings = %v, want %v", out.Settings, wantSettings)
+	}
+	wantAbout := map[string]string{
+		"password_authentication_enabled_for_web": guardedSettings["password_authentication_enabled_for_web"].describe(),
+		"password_authentication_enabled_for_git": guardedSettings["password_authentication_enabled_for_git"].describe(),
+		"cube_api_key":           unmodeledSettings["cube_api_key"].describe(),
+		"disable_invite_members": unmodeledSettings["disable_invite_members"].describe(),
+	}
+	if !reflect.DeepEqual(out.About, wantAbout) {
+		t.Errorf("About = %v, want %v", out.About, wantAbout)
+	}
+
+	text := markdownText(t, FormatGetMarkdown(out))
+	for _, part := range []string{"- **password_authentication_enabled_for_git**: ❌", "- **cube_api_key**: REDACTED", "GitLab does not send this one back."} {
+		t.Run(part, func(t *testing.T) {
+			if !strings.Contains(text, part) {
+				t.Errorf("the card is %q, want it to contain %q", text, part)
+			}
+		})
+	}
+	if strings.Contains(text, "remaining keys") {
+		t.Errorf("the card is %q, want no count of settings it leaves out", text)
+	}
+}
+
+// TestFormatGetMarkdown_NamedSettings_ShowsEveryOneAsked verifies the card of a
+// read of named settings: a setting with nothing in it is a row that says so,
+// since it was asked for, an object is the JSON it arrived as, and what the
+// server knows of them follows.
+func TestFormatGetMarkdown_NamedSettings_ShowsEveryOneAsked(t *testing.T) {
+	out := GetOutput{
+		Settings: map[string]any{
+			"duo_custom":  map[string]any{"a": true},
+			"duo_enabled": false,
+			"duo_text":    nil,
+		},
+		About: map[string]string{"duo_enabled": "Takes true or false. Turns Duo on."},
+	}
+	want := "## Application Settings\n\n" +
+		"### Values\n\n" +
+		"- **duo_custom**: `{\"a\":true}`\n" +
+		"- **duo_enabled**: ❌\n" +
+		"- **duo_text**: not set\n\n" +
+		"### What they do\n\n" +
+		"- **duo_enabled**: Takes true or false. Turns Duo on.\n" +
+		"\n---\n💡 **Next steps:**\n" +
+		"- Use action 'admin.settings_update' to change one of these settings\n"
+	if got := markdownText(t, FormatGetMarkdown(out)); got != want {
+		t.Errorf("FormatGetMarkdown() =\n%q\nwant\n%q", got, want)
+	}
+}
+
+// TestGet_NamesNoSettingHas_IsRefused verifies that a read of a name nothing
+// answers to says so, instead of an empty answer that reads as an instance
+// with nothing set.
+func TestGet_NamesNoSettingHas_IsRefused(t *testing.T) {
+	client := testutil.NewTestClient(t, answering(settingsJSON))
+	_, err := Get(t.Context(), client, GetInput{Names: []string{"two_factors_of", "zzz"}})
+	if err == nil || !strings.Contains(err.Error(), "two_factors_of; zzz") {
+		t.Errorf("Get() error = %v, want it to name what was asked for", err)
+	}
+}
+
+// TestGet_WithoutNames_SaysNothingAboutTheSettings verifies that a read of
+// every setting carries no description, which would double its length.
+func TestGet_WithoutNames_SaysNothingAboutTheSettings(t *testing.T) {
+	client := testutil.NewTestClient(t, answering(settingsJSON))
+	for name, names := range map[string][]string{"none": nil, "only blanks": {" ", ""}} {
+		t.Run(name, func(t *testing.T) {
+			out, err := Get(t.Context(), client, GetInput{Names: names})
+			if err != nil {
+				t.Fatalf("Get() error = %v", err)
+			}
+			if out.About != nil || len(out.Settings) == 0 {
+				t.Errorf("Get() answered %d settings and about %v, want every setting and nothing about them", len(out.Settings), out.About)
+			}
+		})
+	}
+}
+
+// TestUpdateSettingsProperties_NamesWhatLocksPeopleOut verifies the part of
+// the served schema that names settings: every setting that can lock people
+// out or destroy data says so there, and every closed list is an enum, so a
+// model reads both before it writes the patch.
+func TestUpdateSettingsProperties_NamesWhatLocksPeopleOut(t *testing.T) {
+	properties := UpdateSettingsProperties()
+	modeled := modeledSettingKeys()
+	for name, spec := range guardedSettings {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if property["description"] != spec.does() || spec.about == "" {
+				t.Errorf("the schema describes %s as %v, want %q", name, property["description"], spec.does())
+			}
+			if _, ok := modeled[name]; !ok {
+				t.Errorf("client-go does not model %s, whose description belongs in unmodeledSettings", name)
+			}
+			if _, ok := undeclaredSettingKeys[name]; ok {
+				t.Errorf("GitLab's update route does not take %s", name)
+			}
+		})
+	}
+	for _, name := range guardedUnmodeledSettings {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if spec, ok := unmodeledSettings[name]; !ok || property["description"] != spec.does() {
+				t.Errorf("the schema describes %s as %v, want what unmodeledSettings says", name, property["description"])
+			}
+		})
+	}
+	for name, spec := range unmodeledSettings {
+		if len(spec.values) == 0 {
+			continue
+		}
+		t.Run(name+" enum", func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			enum, _ := property["enum"].([]any)
+			got := make([]string, 0, len(enum))
+			for _, value := range enum {
+				got = append(got, value.(string))
+			}
+			if !slices.Equal(got, spec.values) {
+				t.Errorf("the schema holds %s to %v, want %v", name, got, spec.values)
+			}
+		})
+	}
+}

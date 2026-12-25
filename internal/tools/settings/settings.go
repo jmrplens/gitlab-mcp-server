@@ -22,16 +22,23 @@ import (
 
 // Get.
 
-// GetInput is the input for getting application settings (no parameters needed).
-type GetInput struct{}
+// GetInput is the input for getting application settings. GitLab answers with
+// every setting and takes no filter; Names narrows what the caller is given.
+type GetInput struct {
+	Names []string `json:"names,omitempty" jsonschema:"Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), each with what it takes and does. Omit for every setting with its value alone."`
+}
 
 // GetOutput contains the application settings object GitLab answered with, as
 // a JSON map keyed the way the instance spells it. The map is left out rather
 // than written as null when there is none, since the output schema types it
 // as an object and null fails it.
+//
+// About is set for a read of named settings: what the server knows of each,
+// those GitLab takes and does not send back included.
 type GetOutput struct {
 	toolutil.HintableOutput
-	Settings map[string]any `json:"settings,omitempty"`
+	Settings map[string]any    `json:"settings,omitempty"`
+	About    map[string]string `json:"about,omitempty"`
 }
 
 // Get retrieves the current application settings (admin-only).
@@ -51,7 +58,11 @@ type GetOutput struct {
 // The SDK call is unchanged, so the route, the options and the retries stay
 // what client-go makes them, and its own decode still refuses a body that is
 // not the settings object before this reads the same bytes.
-func Get(ctx context.Context, client *gitlabclient.Client, _ GetInput) (output GetOutput, err error) {
+//
+// The credentials of the object are hidden ([publishedSettings]): GitLab sends
+// an administrator the keys and tokens the instance signs in to other services
+// with, and what this returns is read by a model and kept in its transcript.
+func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (output GetOutput, err error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, _, err = client.GL().Settings.GetSettings(gl.WithContext(ctx)); err != nil {
 		return output, toolutil.WrapErrWithStatusHint("settings_get", err, http.StatusForbidden,
@@ -63,8 +74,11 @@ func Get(ctx context.Context, client *gitlabclient.Client, _ GetInput) (output G
 		return output, toolutil.WrapErr("settings_get", err)
 	}
 
-	output.Settings = values
-	return output, nil
+	output.Settings = publishedSettings(values)
+	if wanted := wantedNames(input.Names); len(wanted) > 0 {
+		output.Settings, output.About, err = narrowed(output.Settings, wanted)
+	}
+	return output, err
 }
 
 // Update.
@@ -73,14 +87,16 @@ func Get(ctx context.Context, client *gitlabclient.Client, _ GetInput) (output G
 // Settings is a map of setting keys to their new values,
 // matching the JSON field names from the GitLab API (snake_case).
 type UpdateInput struct {
-	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent.,required" secret:"names"`
+	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are the ones that can lock users out or delete data, and the ones with a closed list of values. Any other setting is taken as well, and admin.settings_get with names says what it does.,required" secret:"names"`
 }
 
 // UpdateOutput contains the application settings object GitLab answered the
-// update with, keyed the way the instance spells it.
+// update with, keyed the way the instance spells it, and the settings of the
+// patch that object does not hold as they were sent ([unconfirmedSettings]).
 type UpdateOutput struct {
 	toolutil.HintableOutput
-	Settings map[string]any `json:"settings,omitempty"`
+	Settings    map[string]any `json:"settings,omitempty"`
+	Unconfirmed []string       `json:"unconfirmed_settings,omitempty"`
 }
 
 // Update modifies application settings (admin-only).
@@ -129,7 +145,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		return output, toolutil.WrapErrWithMessage("settings_update", err)
 	}
 
-	output.Settings = values
+	output.Settings = publishedSettings(values)
+	output.Unconfirmed = unconfirmedSettings(input.Settings, values)
 	return output, nil
 }
 
@@ -176,6 +193,9 @@ type unsendable struct {
 	// misfits are the settings given a value they do not take, a null of one
 	// [clearableSettings] does not list included.
 	misfits []string
+	// hidden are the settings given the value an answer hid a credential
+	// behind ([holdsHiddenValue]).
+	hidden []string
 }
 
 // unsendableSettings reads a patch for what cannot be sent as written. The
@@ -187,6 +207,10 @@ func unsendableSettings(patch map[string]any) unsendable {
 	modeled, clearable := modeledSettingKeys(), clearableSettings().Set
 	for _, key := range slices.Sorted(maps.Keys(patch)) {
 		name := strings.ToLower(key)
+		if holdsHiddenValue(patch[key]) {
+			found.hidden = append(found.hidden, key)
+			continue
+		}
 		if _, ok := modeled[name]; ok {
 			_, dropped := undeclaredSettingKeys[name]
 			_, clears := clearable[name]
@@ -215,7 +239,7 @@ func unsendableSettings(patch map[string]any) unsendable {
 
 // count is how many keys of the patch cannot be sent.
 func (u unsendable) count() int {
-	return len(u.unknown) + len(u.undeclared) + len(u.renamed) + len(u.misfits)
+	return len(u.unknown) + len(u.undeclared) + len(u.renamed) + len(u.misfits) + len(u.hidden)
 }
 
 // refusal names what cannot be sent under its reason, and says what to do
@@ -230,6 +254,7 @@ func (u unsendable) refusal(patched int) error {
 		{says: "Keys GitLab's update route does not take, which it drops although the client models them: ", entries: u.undeclared},
 		{says: "Names that no longer work: ", entries: u.renamed},
 		{says: "Values that cannot be sent: ", entries: u.misfits},
+		{says: toolutil.RedactedSecretValue + " is what this server shows in a credential's place and would be stored as it, so send the credential itself: ", entries: u.hidden},
 	} {
 		if len(reason.entries) > 0 {
 			named.WriteString(" " + reason.says + namedSettings(reason.entries) + ".")
