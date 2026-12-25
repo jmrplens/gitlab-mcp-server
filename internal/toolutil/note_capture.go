@@ -131,16 +131,17 @@ func CommandsOnlyEditDecodeError(resp *gl.Response, err error, noteID int64) err
 // commandsOnlyDecodeError is the two above, deletedNoteID 0 for a write that
 // deleted no note.
 func commandsOnlyDecodeError(resp *gl.Response, err error, deletedNoteID int64) error {
-	if err == nil || failedCallStatus(resp, err) != http.StatusAccepted {
+	if err == nil || AnsweredStatus(resp, err) != http.StatusAccepted {
 		return err
 	}
 	return &commandsOnlyUnreadableError{deletedNoteID: deletedNoteID, cause: err}
 }
 
-// failedCallStatus is the status GitLab answered a failed call with: the
-// response's, or, when the body could not be read and the SDK got none, the
-// one the capture transport carried in err, and 0 when neither says.
-func failedCallStatus(resp *gl.Response, err error) int {
+// AnsweredStatus is the status GitLab answered a call with, for a caller to
+// whom the status alone says what happened, such as a 202 that queued a
+// write: the response's, or, when the body could not be read and the SDK got
+// none, the one the capture transport carried in err, and 0 when neither says.
+func AnsweredStatus(resp *gl.Response, err error) int {
 	if resp != nil {
 		return resp.StatusCode
 	}

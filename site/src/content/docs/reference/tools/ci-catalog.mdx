@@ -99,7 +99,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `ci_catalog.get`
 
-> Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: [`ci_catalog.list`](#ci_cataloglist), [`template.lint`](/gitlab-mcp-server/reference/tools/template/#templatelint), [`project.get`](/gitlab-mcp-server/reference/tools/project/#projectget).
+> Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, star count, starrers path, web path, and its versions with author and commit: the last ten by default, the named one with version, up to ten matches with version_search. The README as Markdown and as HTML, and the components with their 30-day usage and typed inputs (default, options, regex and conditional rules), are the first listed version's, which is the latest by default. See also: [`ci_catalog.list`](#ci_cataloglist), [`template.lint`](/gitlab-mcp-server/reference/tools/template/#templatelint), [`project.get`](/gitlab-mcp-server/reference/tools/project/#projectget).
 
 - **Meta-tool**: `gitlab_ci_catalog`, action `get`
 - **Individual tool**: `gitlab_get_catalog_resource`

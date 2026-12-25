@@ -545,6 +545,88 @@ func TestList_NullEntries_AreLeftOutAndNamed(t *testing.T) {
 	}
 }
 
+// TestList_NullEntriesInsideRules_AreCountedOnTheCard verifies that a page
+// whose rules GitLab answered, with entries inside them it answered null, is
+// not rendered as a complete one: the card names how many it left out and each
+// list says how many are its own, so a rule whose push grants did not resolve
+// does not read as one that lets nobody push. The last case is a page answered
+// whole, which says none of it.
+func TestList_NullEntriesInsideRules_AreCountedOnTheCard(t *testing.T) {
+	const maintainers = `{"accessLevel":40,"accessLevelDescription":"Maintainers"}`
+	tests := []struct {
+		name, rules string
+		want        []string
+	}{
+		{
+			name: "some of each",
+			rules: `{"name":"main","isProtected":true,
+				"branchProtection":{
+					"pushAccessLevels":{"nodes":[null,` + maintainers + `]},
+					"mergeAccessLevels":{"nodes":[` + maintainers + `,null,null]},
+					"unprotectAccessLevels":{"nodes":[null,` + maintainers + `]}
+				},
+				"approvalRules":{"nodes":[null,{"name":"QA","approvalsRequired":1,"eligibleApprovers":{"nodes":[` + janeJSON + `,null]}}]},
+				"externalStatusChecks":{"nodes":[{"name":"Lint","externalUrl":"https://lint.example.com"},null]}}`,
+			want: []string{
+				"answered 7 of the grants, approval rules, approvers and status checks of the rules it lists null",
+				"| main | ❌ | ✅ | 0 | Maintainers, 1 unresolved | Maintainers, 2 unresolved | ❌ | ❌ | 1 (QA), 1 unresolved | 1 (Lint), 1 unresolved |",
+				"- **Unresolved grants**: 1 push, 2 merge, 1 unprotect\n",
+				"[@jane](https://gitlab.example.com/jane), 1 unresolved |",
+			},
+		},
+		{
+			name: "every one",
+			rules: `{"name":"main","isProtected":true,
+				"branchProtection":{
+					"pushAccessLevels":{"nodes":[null]},"mergeAccessLevels":{"nodes":[null]},"unprotectAccessLevels":{"nodes":[null]}
+				},
+				"approvalRules":{"nodes":[null]},"externalStatusChecks":{"nodes":[null,null]}}`,
+			want: []string{
+				"answered 6 of the grants",
+				"| main | ❌ | ✅ | 0 | 1 unresolved | 1 unresolved | ❌ | ❌ | 1 unresolved | 2 unresolved |",
+				"### Protection for main\n\n- **Unresolved grants**: 1 push, 1 merge, 1 unprotect\n",
+			},
+		},
+		{
+			name:  "one inside a rule beside a null rule",
+			rules: `null,{"name":"main","externalStatusChecks":{"nodes":[null]}}`,
+			want: []string{
+				"answered 1 of the page's items null with no error; list_branch_rules: GitLab answered 1 of the grants",
+				"| main | ❌ | ❌ | 0 | - | - | - | - | None | 1 unresolved |",
+			},
+		},
+		{
+			name: "none",
+			rules: `{"name":"main","isProtected":true,"branchProtection":{"pushAccessLevels":{"nodes":[` + maintainers + `]}},
+				"approvalRules":{"nodes":[]},"externalStatusChecks":{"nodes":[]}}`,
+			want: []string{"| main | ❌ | ✅ | 0 | Maintainers | - | ❌ | ❌ | None | None |"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondGraphQL(w, http.StatusOK, `{"project":{"branchRules":{"nodes":[`+tt.rules+`],"pageInfo":{"hasNextPage":false}}}}`)
+				},
+			}))
+			client.SetEnterprise(true)
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			card := FormatListMarkdown(out)
+			for _, want := range tt.want {
+				if !strings.Contains(card, want) {
+					t.Errorf("card =\n%s\nwant it to carry %q", card, want)
+				}
+			}
+			if partial := strings.Contains(card, "in part"); partial != (tt.name != "none") {
+				t.Errorf("card says the page was answered in part = %v, want %v:\n%s", partial, tt.name != "none", card)
+			}
+		})
+	}
+}
+
 // TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage verifies that a page whose
 // every rule GitLab answered null is reported, since read as an empty page it
 // says the project protects nothing.
@@ -1511,6 +1593,25 @@ func TestFormatListMarkdown_GrantsWithoutPolicyFlags(t *testing.T) {
 		"| Merge | Jane Doe | user [@jane](https://gitlab.example.com/jane) |\n" +
 		"\nShowing 1 items | no more pages\n" +
 		branchRuleLinkedHints
+
+	if got != want {
+		t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestFormatListMarkdown_GroupRuleWithNothingElse pins a rule whose only
+// content below the table is where it was created: that alone opens the
+// section, and nothing follows it.
+func TestFormatListMarkdown_GroupRuleWithNothingElse(t *testing.T) {
+	got := FormatListMarkdown(ListOutput{Rules: []BranchRuleItem{{Name: "main", IsGroupLevel: new(true)}}})
+
+	want := "## Branch Rules (1)\n\n" +
+		branchRuleTableHeader +
+		"| main | ❌ | ❌ | 0 | - | - | - | - | None | None |\n" +
+		"\n### Protection for main\n\n" +
+		"- **Created on**: a group\n" +
+		"\nShowing 1 items | no more pages\n" +
+		branchRuleListHints
 
 	if got != want {
 		t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)

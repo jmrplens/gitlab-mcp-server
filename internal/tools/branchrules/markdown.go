@@ -41,8 +41,8 @@ func FormatListMarkdown(out ListOutput) string {
 	for _, r := range out.Rules {
 		push, merge, forcePush, codeOwners := absentCell, absentCell, absentCell, absentCell
 		if p := r.BranchProtection; p != nil {
-			push = formatAccessSummary(pushAccessGrants(p.PushAccessLevels))
-			merge = formatAccessSummary(p.MergeAccessLevels)
+			push = withNulled(formatAccessSummary(pushAccessGrants(p.PushAccessLevels)), len(p.PushAccessLevels), p.pushNulled)
+			merge = withNulled(formatAccessSummary(p.MergeAccessLevels), len(p.MergeAccessLevels), p.mergeNulled)
 			forcePush = toolutil.BoolEmoji(p.AllowForcePush)
 			codeOwners = boolPtrCell(p.CodeOwnerApprovalRequired)
 		}
@@ -55,8 +55,8 @@ func FormatListMarkdown(out ListOutput) string {
 			merge,
 			forcePush,
 			codeOwners,
-			formatApprovalRulesSummary(r.ApprovalRules),
-			formatStatusChecksSummary(r.ExternalStatusChecks),
+			withNulled(formatApprovalRulesSummary(r.ApprovalRules), len(r.ApprovalRules), r.approvalRulesNulled),
+			withNulled(formatStatusChecksSummary(r.ExternalStatusChecks), len(r.ExternalStatusChecks), r.statusChecksNulled),
 		))
 	}
 	for _, r := range out.Rules {
@@ -81,6 +81,39 @@ func FormatListMarkdown(out ListOutput) string {
 	}
 	toolutil.WriteHints(&b, hints...)
 	return b.String()
+}
+
+// withNulled adds to a cell that lists shown entries how many more GitLab
+// answered null. With none shown it stands alone: "None" or a dash would say
+// the rule has no such entry, which GitLab did not.
+func withNulled(cell string, shown, nulled int) string {
+	if nulled == 0 {
+		return cell
+	}
+	count := strconv.Itoa(nulled) + " unresolved"
+	if shown == 0 {
+		return count
+	}
+	return cell + ", " + count
+}
+
+// unresolvedGrants names, by kind, how many grants of a protection GitLab
+// answered null, empty for a protection it answered whole. The summary table
+// has no column for who may unprotect, so this is where that kind shows.
+func unresolvedGrants(p *BranchProtection) string {
+	if p == nil {
+		return ""
+	}
+	var kinds []string
+	for _, kind := range []struct {
+		name   string
+		nulled int
+	}{{"push", p.pushNulled}, {"merge", p.mergeNulled}, {"unprotect", p.unprotectNulled}} {
+		if kind.nulled > 0 {
+			kinds = append(kinds, fmt.Sprintf("%d %s", kind.nulled, kind.name))
+		}
+	}
+	return strings.Join(kinds, ", ")
 }
 
 // rendersLink reports whether the sections under one rule link anything: a
@@ -154,13 +187,15 @@ func ruleGrants(p *BranchProtection) []grant {
 
 // writeProtectionSection writes, under one rule, where the rule was created
 // when that is a group, what it asks of squashing, the security-policy flags of
-// its protection that are on, marked as the restrictions they are, then who may
-// push, merge and unprotect, and nothing when the rule has none of them.
+// its protection that are on, marked as the restrictions they are, how many
+// grants GitLab left unresolved, then who may push, merge and unprotect, and
+// nothing when the rule has none of them.
 func writeProtectionSection(b *strings.Builder, r BranchRuleItem) {
 	flags := policyFlags(r.BranchProtection)
 	grants := ruleGrants(r.BranchProtection)
+	unresolved := unresolvedGrants(r.BranchProtection)
 	groupLevel := r.IsGroupLevel != nil && *r.IsGroupLevel
-	if len(flags) == 0 && len(grants) == 0 && !groupLevel && r.SquashOption == "" {
+	if len(flags) == 0 && len(grants) == 0 && !groupLevel && r.SquashOption == "" && unresolved == "" {
 		return
 	}
 	fmt.Fprintf(b, "\n### Protection for %s\n\n", toolutil.EscapeMdHeading(r.Name))
@@ -172,6 +207,7 @@ func writeProtectionSection(b *strings.Builder, r BranchRuleItem) {
 	for _, label := range flags {
 		c.Warn(label, true)
 	}
+	c.Field("Unresolved grants", unresolved)
 	if len(grants) == 0 {
 		return
 	}
@@ -273,7 +309,7 @@ func writeApprovalRuleSection(b *strings.Builder, r BranchRuleItem) {
 			strconv.Itoa(ar.ApprovalsRequired),
 			toolutil.EscapeMdTableCell(ar.Type),
 			coverageCell(ar.CoverageMinimumThreshold),
-			approversCell(ar.EligibleApprovers),
+			withNulled(approversCell(ar.EligibleApprovers), len(ar.EligibleApprovers), ar.approversNulled),
 		))
 	}
 }

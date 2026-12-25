@@ -157,10 +157,7 @@ func TestStateFile_BrokenBody_IsReported(t *testing.T) {
 // TestStateFile_Write_StateThatDoesNotEncode_SendsNothing holds a state the
 // JSON encoder refuses to an error before any request.
 func TestStateFile_Write_StateThatDoesNotEncode_SendsNothing(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		t.Error("Write() sent a request for a state that does not encode")
-		w.WriteHeader(http.StatusOK)
-	}))
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
 	_, err := Write(t.Context(), client, WriteInput{ProjectID: "1", Name: "s", State: map[string]any{"serial": make(chan int)}})
 	if err == nil {
 		t.Error("Write() error = nil, want the encoding refused")

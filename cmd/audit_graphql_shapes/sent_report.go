@@ -53,7 +53,11 @@ func gatingReason() string {
 		"sent_undecided.go still names, whose findings are only reported here until they are decided. A re-pin " +
 		"that adds a field to an object a decided package decodes fails until somebody reads it, unless a " +
 		"declaration answers the whole type with *. A declaration that answers nothing and an undecided package " +
-		"with nothing left to decide fail as well. The arguments a document leaves out are not asked about here. " +
+		"with nothing left to decide fail as well. An argument GitLab takes and no document of its " +
+		"package passes, listed under arguments, fails the run in every package, those sent_undecided.go names " +
+		"included, unless argument_declarations.go answers it, and a declaration there that answers nothing fails " +
+		"as well. The four paging arguments of a connection and the fields of an input object passed as a variable " +
+		"are not asked about. " +
 		"One sub-class fails in every package, in the sibling shape check: a mutation payload whose errors no " +
 		"field of the decoder reads, which drops GitLab's account of a refused mutation and reports success. The " +
 		"condition is the decoder and not the document, since a payload that selects its errors and decodes none " +

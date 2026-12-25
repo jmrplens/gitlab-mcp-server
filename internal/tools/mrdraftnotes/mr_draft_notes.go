@@ -131,7 +131,7 @@ type PublishInput struct {
 type PublishAllInput struct {
 	ProjectID     toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	MRIID         int64                `json:"merge_request_iid"     jsonschema:"Merge request internal ID,required"`
-	IDs           []int64              `json:"ids,omitempty" jsonschema:"IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7: an older one ignores it and publishes every draft, so there publish them one by one with mr_review.draft_note_publish"`
+	IDs           []int64              `json:"ids,omitempty" jsonschema:"IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7, and an older one would publish every draft, so ids is refused before anything is published on an instance not known to run 19.7 or later: publish the drafts one by one there with mr_review.draft_note_publish"`
 	Note          string               `json:"note,omitempty" jsonschema:"Summary comment GitLab posts on the merge request after publishing the drafts. Markdown is supported"`
 	Internal      *bool                `json:"internal,omitempty" jsonschema:"Whether the summary note is internal, visible only to members who can see internal notes. Defaults to false and applies only together with note"`
 	ReviewerState string               `json:"reviewer_state,omitempty" jsonschema:"Review state to record for the caller as a reviewer after publishing: requested_changes or reviewed. It does not record a formal approval"`
@@ -640,6 +640,10 @@ func Publish(ctx context.Context, client *gitlabclient.Client, input PublishInpu
 // note is text this call sends: GitLab creates it as a note on the merge
 // request after the drafts and runs the quick actions it carries, so it is
 // asked about here, as the note of any other action is.
+//
+// A call naming IDs is sent only to an instance known to read them
+// ([checkIDsAreRead]), and is refused before the question and the request
+// otherwise.
 func PublishAll(ctx context.Context, client *gitlabclient.Client, input PublishAllInput) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -651,6 +655,9 @@ func PublishAll(ctx context.Context, client *gitlabclient.Client, input PublishA
 		return toolutil.ErrRequiredInt64("draftNotePublishAll", "merge_request_iid")
 	}
 	if err := checkPublishedIDs(input.IDs); err != nil {
+		return err
+	}
+	if err := checkIDsAreRead(ctx, client, input.IDs); err != nil {
 		return err
 	}
 	if err := toolutil.ConfirmQuickActions(ctx, "draftNotePublishAll", input.Note); err != nil {
@@ -685,6 +692,42 @@ func checkPublishedIDs(ids []int64) error {
 		}
 	}
 	return nil
+}
+
+// The first release whose bulk publish reads ids: lib/api/draft_notes.rb
+// declares it from 19.7.0. An older route drops the parameter it does not
+// declare and publishes every pending draft of the caller.
+const (
+	publishesNamedDraftsSinceMajor = 19
+	publishesNamedDraftsSinceMinor = 7
+)
+
+// checkIDsAreRead refuses ids on an instance not known to read it, before
+// anything is sent. Publishing a draft cannot be undone, and an instance that
+// ignores ids publishes the drafts the caller left out, so an instance whose
+// version was refused, was not answered or is older is never asked. A
+// prerelease of 19.7 itself (19.7.0-pre, 19.7.0-rc42) is refused too, since
+// the version does not say whether that build already declares the parameter;
+// one of a later minor does. The one suffix a release carries is its edition,
+// -ee, so any other marks a prerelease. A call naming no ids asks for no
+// version.
+func checkIDsAreRead(ctx context.Context, client *gitlabclient.Client, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	known := client.AtLeast(ctx, publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor)
+	version := client.Version()
+	_, suffix, _ := strings.Cut(version, "-")
+	released := suffix == "" || suffix == "ee"
+	if known && (released || client.AtLeast(ctx, publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor+1)) {
+		return nil
+	}
+	instance := "this instance's version could not be read"
+	if version != "" {
+		instance = "this instance reports " + version
+	}
+	return fmt.Errorf("draftNotePublishAll: nothing was published: GitLab reads ids from %d.%d, an older one ignores it and publishes every pending draft, which cannot be undone, and %s. Publish the drafts one at a time with mr_review.draft_note_publish, or omit ids to publish all of them",
+		publishesNamedDraftsSinceMajor, publishesNamedDraftsSinceMinor, instance)
 }
 
 // validatePosition judges a position by the fields GitLab reads for it,

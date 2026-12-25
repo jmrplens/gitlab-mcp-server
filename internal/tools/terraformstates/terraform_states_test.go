@@ -264,10 +264,10 @@ func TestStateItem_FieldsHeldToThePinnedSchema(t *testing.T) {
 	}
 
 	for field := range reflect.TypeFor[StateItem]().Fields() {
-		if field.Anonymous {
-			continue
-		}
 		jsonName, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if jsonName == "" {
+			continue // the embedded hints and the card's own counts publish no field
+		}
 		t.Run(jsonName, func(t *testing.T) {
 			target, ok := stateItemSchemaFields[jsonName]
 			if !ok {

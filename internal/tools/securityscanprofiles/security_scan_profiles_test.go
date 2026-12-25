@@ -693,6 +693,42 @@ func TestFormatListProjectStatusesMarkdown(t *testing.T) {
 	}
 }
 
+// TestFormatListProjectStatusesMarkdown_TriggerSettings verifies that what a
+// profile's triggers are configured to do reaches a reader of the card: one
+// row a trigger that sets something, the settings in name order, each kind of
+// value as text, and nothing GitLab wrote able to open a cell. A trigger that
+// sets nothing adds no row, and profiles that set nothing add no table.
+func TestFormatListProjectStatusesMarkdown_TriggerSettings(t *testing.T) {
+	status := func(settings ...TriggerSetting) ListProjectStatusesOutput {
+		return ListProjectStatusesOutput{ProjectFullPath: "g/p", Statuses: []ScanProfileStatus{{
+			Status: "ACTIVE", ScanProfile: ScanProfile{ID: "52", Name: "Ours | theirs", ScanType: "sast", TriggerSettings: settings},
+		}}}
+	}
+
+	md := FormatListProjectStatusesMarkdown(status(
+		TriggerSetting{TriggerType: "GIT_PUSH_EVENT", Configuration: map[string]any{
+			"severityLevel":      "HIGH",
+			"excludedPaths":      []any{"spec", "a|b"},
+			"maxDepth":           float64(12000000),
+			"includeDevelopment": false,
+		}},
+		TriggerSetting{TriggerType: "MERGE_REQUEST_PIPELINE"},
+	))
+	want := "\n### Trigger Settings\n\n" +
+		"| ID | Profile | Trigger | Settings |\n" +
+		"| --- | --- | --- | --- |\n" +
+		"| `52` | " + toolutil.EscapeMdTableCell("Ours | theirs") + " | GIT_PUSH_EVENT | " +
+		toolutil.EscapeMdTableCell("excludedPaths: spec, a|b") + " / includeDevelopment: false / maxDepth: 12000000 / severityLevel: HIGH |\n" +
+		"\n---\n"
+	if !strings.Contains(md, want) {
+		t.Errorf("FormatListProjectStatusesMarkdown() =\n%s\nwant it to carry:\n%s", md, want)
+	}
+
+	if unset := FormatListProjectStatusesMarkdown(status(TriggerSetting{TriggerType: "GIT_PUSH_EVENT"})); strings.Contains(unset, "Trigger Settings") {
+		t.Errorf("a profile that sets nothing renders a settings table:\n%s", unset)
+	}
+}
+
 // TestActionSpecs_Metadata verifies the canonical action set, editions, and
 // destructive/read-only classification.
 func TestActionSpecs_Metadata(t *testing.T) {

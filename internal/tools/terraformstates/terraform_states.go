@@ -61,6 +61,10 @@ type StateItem struct {
 
 	Versions           []VersionItem                            `json:"versions,omitempty"`
 	VersionsPagination *toolutil.GraphQLForwardPaginationOutput `json:"versions_pagination,omitempty"`
+
+	// versionsNulled counts the versions of the page GitLab answered null,
+	// which Versions leaves out and the card names.
+	versionsNulled int
 }
 
 // UserRef is a user a state names: who holds its lock, or who wrote a version.

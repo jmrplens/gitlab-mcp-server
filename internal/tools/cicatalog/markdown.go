@@ -120,10 +120,23 @@ func FormatGetMarkdown(out GetOutput) string {
 	// document it is rather than as headings and lists of this response.
 	c.Fence("README ("+version+")", "markdown", r.Readme)
 	c.End(
+		missingEntriesHint(r),
 		toolutil.HintAction(actionTemplateLint, "check a configuration that includes this component"),
 		toolutil.HintAction(actionCatalogList, "browse the catalog for others"),
 	)
 	return b.String()
+}
+
+// missingEntriesHint says why the card may show less than the resource has:
+// with GitLab's own errors when it sent any, whose reason is the one to read,
+// and with the count of the entries it answered null when it gave none. It is
+// empty for a resource answered whole.
+func missingEntriesHint(r ResourceDetail) string {
+	if r.answerErrors == "" {
+		return toolutil.NullEntriesHint(r.nullEntries())
+	}
+	return "GitLab answered this resource in part (" + toolutil.EscapeMdTableCell(r.answerErrors) +
+		"), so a version, a component or a field it could not resolve may be missing here"
 }
 
 // versionShown says which version the components and the README are of: the

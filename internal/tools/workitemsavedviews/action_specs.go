@@ -121,8 +121,13 @@ func unsubscribeSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	return toolutil.NewUpdateActionSpec("work_item_saved_view_unsubscribe", route, opts)
 }
 
-// savedViewSortValues is the WorkItemsSavedViewsSort GraphQL enum: the order
-// of the views themselves in a listing, not of the work items one shows.
+// savedViewSortValues are the orders GitLab gives the views themselves in a
+// listing, not the work items one shows. They are the values of the
+// WorkItemsSavedViewsSort GraphQL enum that change the order: it also inherits
+// CREATED_ASC, CREATED_DESC, UPDATED_ASC and UPDATED_DESC, with lowercase
+// aliases renamed in 13.5, and SavedView.sort_by_attributes reads none of them
+// from 18.10 to 19.7, so GitLab accepts one and answers newest ID first.
+// Offering them would promise an order nobody gets.
 //
 // GitLab API docs: https://docs.gitlab.com/api/graphql/reference/#workitemssavedviewssort
 var savedViewSortValues = []string{"ID", "NAME_ASC", sortRelativePosition}

@@ -146,6 +146,27 @@ func TestActionSpecs_PublishOutputsIncludeStatus(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_PublishAllWithIDs_ConfirmsOnlyTheNamedDrafts holds the
+// confirmation of a partial publication to the drafts it named: it does not
+// say every draft was published, and it says the listing is where a draft
+// GitLab left out shows, since GitLab answers the two alike.
+func TestActionSpecs_PublishAllWithIDs_ConfirmsOnlyTheNamedDrafts(t *testing.T) {
+	gitlab := &bulkPublishGitLab{versionStatus: http.StatusOK, versionBody: `{"version":"19.7.0-ee"}`}
+	byTool := mrDraftNoteSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, gitlab)))
+
+	result, err := byTool["gitlab_mr_draft_note_publish_all"].Route.Handler(t.Context(), map[string]any{
+		"project_id": "42", "merge_request_iid": 1, "ids": []int64{7, 9},
+	})
+	if err != nil {
+		t.Fatalf("Route.Handler(gitlab_mr_draft_note_publish_all) error: %v", err)
+	}
+	want := toolutil.DeleteOutput{Status: "success", Message: "Asked GitLab to publish the draft notes named in ids (7, 9) on MR !1 in project 42. " +
+		"Any other draft of yours is still a draft. GitLab does not report an ID that is not one of your drafts, or a draft it could not publish, so check what is left with mr_review.draft_note_list"}
+	if !reflect.DeepEqual(result, want) {
+		t.Errorf("Route.Handler() = %+v, want %+v", result, want)
+	}
+}
+
 // TestCatalogSurface_DeleteConfirmDeclined covers destructive confirmation when the user declines.
 func TestCatalogSurface_DeleteConfirmDeclined(t *testing.T) {
 	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))

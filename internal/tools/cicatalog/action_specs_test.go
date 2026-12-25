@@ -9,6 +9,7 @@ package cicatalog_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/edition"
@@ -56,6 +57,27 @@ func TestCICatalogActionIDs_EveryPublishedID_NamesACatalogAction(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCICatalogSpecs_GetDescription_SaysWhichVersionsEachCallReads asserts that
+// the get's description promises the latest version and the last ten of the
+// default call alone, since version and version_search read others.
+func TestCICatalogSpecs_GetDescription_SaysWhichVersionsEachCallReads(t *testing.T) {
+	client := testutil.NewTestClient(t, http.NotFoundHandler())
+	for _, spec := range cicatalog.ActionSpecs(client) {
+		if spec.IndividualTool.Name != "gitlab_get_catalog_resource" {
+			continue
+		}
+		for _, want := range []string{"the last ten by default", "the named one with version", "up to ten matches with version_search", "the latest by default"} {
+			t.Run(want, func(t *testing.T) {
+				if !strings.Contains(spec.IndividualTool.Description, want) {
+					t.Errorf("Description = %q, want it to say %q", spec.IndividualTool.Description, want)
+				}
+			})
+		}
+		return
+	}
+	t.Fatal("no action projects gitlab_get_catalog_resource")
 }
 
 // TestCICatalogSpecs_EveryRelatedAction_NamesACatalogAction asserts the same of

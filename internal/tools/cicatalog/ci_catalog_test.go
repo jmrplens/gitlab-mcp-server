@@ -819,6 +819,10 @@ func TestGet_NullVersionsAndComponents_AreLeftOut(t *testing.T) {
 				t.Errorf("latest version %q, components %q, README %q; want %q, %q, %q",
 					r.LatestVersionName, components, r.Readme, tc.wantLatest, tc.wantComponents, tc.wantReadme)
 			}
+			// One version and one component of the version read.
+			if card := FormatGetMarkdown(out); !strings.Contains(card, "answered 2 of the resource's versions and components null") {
+				t.Errorf("card = %s\nwant it to count the entries GitLab answered null", card)
+			}
 		})
 	}
 }

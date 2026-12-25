@@ -128,7 +128,7 @@ func FormatStateMarkdown(s StateItem) string {
 	c.Time("Permanent Deletion", s.PermanentDeletionAt)
 	c.BoolPtr("Protection Rule", s.ProtectionRuleExists)
 	writeVersions(c, s)
-	if s.LatestSerial == 0 && strings.TrimSpace(s.DownloadPath) == "" && s.LatestVersionCreatedAt == "" {
+	if s.LatestSerial == 0 && strings.TrimSpace(s.DownloadPath) == "" && s.LatestVersionCreatedAt == "" && s.versionsNulled == 0 {
 		c.Note("GitLab has recorded no versions of this state.")
 	}
 	// GitLab deletes a state in the background: the delete marks it, and a
@@ -137,6 +137,7 @@ func FormatStateMarkdown(s StateItem) string {
 		c.Note("GitLab has deleted this state and removes it in the background; until then it can still be read.")
 	}
 	c.End(
+		toolutil.NullEntriesHint(toolutil.GraphQLNullEntries(getOperation, "the state's versions", s.versionsNulled)),
 		hintLockState,
 		hintUnlockStaleLock,
 		"Use `admin.terraform_state_delete` to remove it",
