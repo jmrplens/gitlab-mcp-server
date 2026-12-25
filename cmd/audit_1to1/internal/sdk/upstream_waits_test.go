@@ -1798,7 +1798,7 @@ func TestRun_Repository_EveryWorkaroundIsAnsweredAndEveryEntryHolds(t *testing.T
 				found.Form, found.Site, found.AnsweredBy, found.UnansweredKeys, found.UnansweredNeeds, found.UnansweredMethods, found.KeysUnread)
 		}
 	}
-	want := map[string]int{formRawRequest: 226, formRequestOption: 22, formBodyEdit: 12, formFixtureRawRequest: 4, formScenarioRawRequest: 8}
+	want := map[string]int{formRawRequest: 226, formRequestOption: 22, formBodyEdit: 13, formFixtureRawRequest: 4, formScenarioRawRequest: 8}
 	if !reflect.DeepEqual(forms, want) {
 		t.Errorf("forms = %v, want %v", forms, want)
 	}

@@ -90,7 +90,7 @@ func TestUnmodeledSettings_AreTheSettingsTheRequestCarries(t *testing.T) {
 				t.Errorf("%s is sent as %v, want the value the patch gives it", name, params[name])
 			}
 			if _, ok := modeled[name]; ok {
-				t.Errorf("client-go models %s: take it out of unmodeledSettings, unmodeledSettingParams and the wait", name)
+				t.Errorf("client-go models %s: take it out of unmodeledSettings, unmodeledSettingParams and the wait, and, if null clears it, into clearableSettings", name)
 			}
 		})
 	}
@@ -174,6 +174,7 @@ func TestUpdate_ValueASettingDoesNotTake_IsRefusedWithWhatItTakes(t *testing.T) 
 		{name: "a flag in text", setting: "duo_custom_flows_availability", value: secret, want: "duo_custom_flows_availability takes true or false"},
 		{name: "a credential that is no text", setting: "cube_api_key", value: []any{secret}, want: "cube_api_key takes text, or null to clear it"},
 		{name: "null where it clears nothing", setting: "dynamic_client_registration_enabled", want: "deletes, in the background, every OAuth application registered that way"},
+		{name: "null where the client would drop it", setting: "max_artifacts_size", want: "max_artifacts_size takes no null: send the value it has to hold"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

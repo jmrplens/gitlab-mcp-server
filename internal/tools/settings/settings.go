@@ -86,7 +86,8 @@ type UpdateOutput struct {
 // Update modifies application settings (admin-only).
 //
 // It accepts a map of setting keys and values and sends them in one request:
-// the settings client-go's UpdateSettingsOptions models through it, and the
+// the settings client-go's UpdateSettingsOptions models through it, the nulls
+// among them, which that struct leaves out, by hand ([clearSettings]), and the
 // ones it does not model ([unmodeledSettings]) beside them.
 //
 // A patch is all or nothing. encoding/json drops a member its target does not
@@ -116,6 +117,7 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, _, err = client.GL().Settings.UpdateSettings(&opts, gl.WithContext(ctx),
+		clearSettings(input.Settings),
 		toolutil.SendUnmodeledParams(unmodeledSettingParams(input.Settings))); err != nil {
 		// Every name was checked before the request, so a 400 is about a value.
 		return output, toolutil.WrapErrWithStatusHint("settings_update", err, http.StatusBadRequest,
@@ -171,21 +173,28 @@ type unsendable struct {
 	undeclared []string
 	// renamed are the names another one replaced ([renamedSettings]).
 	renamed []string
-	// misfits are the settings given a value they do not take.
+	// misfits are the settings given a value they do not take, a null of one
+	// [clearableSettings] does not list included.
 	misfits []string
 }
 
 // unsendableSettings reads a patch for what cannot be sent as written. The
 // value of a setting client-go models is left to its options struct and to
-// GitLab; one it does not model has no struct to refuse it.
+// GitLab, but for a null, which that struct would leave out in silence; one it
+// does not model has no struct to refuse it.
 func unsendableSettings(patch map[string]any) unsendable {
 	var found unsendable
-	modeled := modeledSettingKeys()
+	modeled, clearable := modeledSettingKeys(), clearableSettings().Set
 	for _, key := range slices.Sorted(maps.Keys(patch)) {
 		name := strings.ToLower(key)
 		if _, ok := modeled[name]; ok {
-			if _, dropped := undeclaredSettingKeys[name]; dropped {
+			_, dropped := undeclaredSettingKeys[name]
+			_, clears := clearable[name]
+			switch {
+			case dropped:
 				found.undeclared = append(found.undeclared, key)
+			case patch[key] == nil && !clears:
+				found.misfits = append(found.misfits, fmt.Sprintf(takesNoNull, key))
 			}
 			continue
 		}
