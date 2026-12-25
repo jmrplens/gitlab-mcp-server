@@ -315,7 +315,7 @@ func mergeRequestActionMetadataTable() map[string]mergeRequestActionMetadata {
 			description: "Update an existing merge request's fields or state. Returns: the updated MR with its new field values, state, labels, assignees, and reviewers. See also: gitlab_mr_get, gitlab_mr_merge, gitlab_mr_approve.",
 		},
 		"approve": {
-			usage:       "Add the caller's approval to a merge request. Pass sha to approve only if the MR HEAD still matches (a safety check against new pushes).",
+			usage:       "Add the caller's approval to a merge request. Pass sha to approve only if the MR HEAD still matches (a safety check against new pushes). On GitLab 18.6 or later, pass publish_review=true to publish the caller's pending draft notes first, so the comments arrive with the approval.",
 			aliases:     []string{"approve merge request", "approve mr", "add my approval to mr", "sign off on mr", "lgtm this mr"},
 			related:     []string{"merge_request.unapprove", actionMRMerge, actionMRGet},
 			description: "Approve a merge request on behalf of the caller. Returns: the approval state with the approved-by count, overall approved flag, the approvers with when each approved, and whether the caller has approved and may approve, and on an Enterprise Edition instance also the approvals required and left and the rules left to satisfy. See also: gitlab_mr_unapprove, gitlab_mr_merge, gitlab_mr_get.",
@@ -576,10 +576,10 @@ func mergeRequestOptions(actionName, individualTool string) toolutil.ActionSpecO
 		options.RelatedActions = []string{pipelineWaitAction, pipelineGetAction, actionMRMerge, "merge_request.create_pipeline"}
 		options.IndividualTool.Description = "List the CI/CD pipelines attached to a merge request. Returns: pipelines with id, status, ref, sha, and web URL, with pagination metadata. See also: gitlab_mr_create_pipeline, gitlab_mr_merge, gitlab_pipeline_get."
 	case "create_pipeline":
-		options.Usage = "Creates a new pipeline for a merge request. Use " + pipelineWaitAction + " after receiving pipeline_id if the task asks to wait for completion."
+		options.Usage = "Creates a new pipeline for a merge request. Use " + pipelineWaitAction + " after receiving pipeline_id if the task asks to wait for completion. With async=true GitLab only queues the creation: the answer says creation_queued and carries no pipeline, so read " + actionMRPipelines + " to find it."
 		options.Aliases = []string{"create merge request pipeline", "trigger mr pipeline", "run pipeline for mr"}
 		options.RelatedActions = []string{actionMRPipelines, pipelineWaitAction, pipelineGetAction}
-		options.IndividualTool.Description = "Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL. See also: gitlab_mr_pipelines, gitlab_pipeline_get."
+		options.IndividualTool.Description = "Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL, or with async creation_queued true and every pipeline field empty (id 0). See also: gitlab_mr_pipelines, gitlab_pipeline_get."
 	case "cancel_auto_merge":
 		options.Usage = "Cancels auto-merge on a merge request and returns the merge request. It does not cancel a running pipeline. " +
 			"When the instance is known to run GitLab 19.5 or later, a merge request with no auto-merge set is refused, while an older instance, one whose version cannot be read, or a node of the instance not yet on 19.5 answers with the merge request as it is."

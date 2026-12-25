@@ -170,7 +170,7 @@ mr_review.draft_note_create → project_id: "my-group/backend",
   merge_request_iid: 42, note: "Consider using a context timeout here..."
 ```
 
-Draft notes are only visible to you until you publish them all at once with `mr_review.draft_note_publish_all`.
+Draft notes are only visible to you until you publish them all at once with `mr_review.draft_note_publish_all`. On GitLab 19.7 or later its `ids` publishes only the ones you name. On GitLab 18.6 or later you can publish them together with your approval: call `merge_request.approve` with `publish_review: true`. An older instance approves and leaves the drafts unpublished.
 
 ---
 

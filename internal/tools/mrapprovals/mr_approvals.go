@@ -62,6 +62,7 @@ type CreateRuleInput struct {
 	ApprovalProjectRuleID int64                `json:"approval_project_rule_id,omitempty" jsonschema:"Project-level approval rule ID to inherit from"`
 	UserIDs               []int64              `json:"user_ids,omitempty"                 jsonschema:"User IDs eligible to approve"`
 	GroupIDs              []int64              `json:"group_ids,omitempty"                jsonschema:"Group IDs eligible to approve"`
+	Usernames             []string             `json:"usernames,omitempty"                jsonschema:"Usernames eligible to approve, added to user_ids. GitLab leaves out, without an error, a user who cannot approve in the project"`
 }
 
 // UpdateRuleInput defines parameters for updating an MR approval rule. Every
@@ -75,6 +76,24 @@ type UpdateRuleInput struct {
 	ApprovalsRequired *int64               `json:"approvals_required,omitempty" jsonschema:"Number of approvals required"`
 	UserIDs           []int64              `json:"user_ids,omitempty"           jsonschema:"User IDs eligible to approve. Pass [] to take every user off the rule. Omit the field to leave them untouched"`
 	GroupIDs          []int64              `json:"group_ids,omitempty"          jsonschema:"Group IDs eligible to approve. Pass [] to take every group off the rule. Omit the field to leave them untouched"`
+
+	Usernames          []string `json:"usernames,omitempty"            jsonschema:"Usernames eligible to approve. The rule's users become these together with user_ids, so name everyone who stays. Pass [] to take every user off the rule. Omit both fields to leave the users untouched"`
+	RemoveHiddenGroups *bool    `json:"remove_hidden_groups,omitempty" jsonschema:"Whether group_ids also takes off the rule the groups the caller cannot see, which GitLab keeps otherwise. Applies only together with group_ids. merge_request.approval_rules says in contains_hidden_groups whether the rule has any"`
+}
+
+// createRuleOptions are the SDK's options for the create and the usernames
+// they do not model.
+type createRuleOptions struct {
+	gl.CreateMergeRequestApprovalRuleOptions
+	Usernames *[]string `json:"usernames,omitempty"`
+}
+
+// updateRuleOptions are the SDK's options for the update and the two fields
+// they do not model.
+type updateRuleOptions struct {
+	gl.UpdateMergeRequestApprovalRuleOptions
+	Usernames          *[]string `json:"usernames,omitempty"`
+	RemoveHiddenGroups *bool     `json:"remove_hidden_groups,omitempty"`
 }
 
 // DeleteRuleInput defines parameters for deleting an MR approval rule.
@@ -437,9 +456,12 @@ func CreateRule(ctx context.Context, client *gitlabclient.Client, input CreateRu
 		return RuleOutput{}, errors.New("mrApprovalRuleCreate: name is required")
 	}
 
-	opts := &gl.CreateMergeRequestApprovalRuleOptions{
+	opts := &createRuleOptions{
 		Name:              new(input.Name),
 		ApprovalsRequired: new(input.ApprovalsRequired),
+	}
+	if len(input.Usernames) > 0 {
+		opts.Usernames = new(input.Usernames)
 	}
 	if input.ApprovalProjectRuleID != 0 {
 		opts.ApprovalProjectRuleID = new(input.ApprovalProjectRuleID)
@@ -478,7 +500,11 @@ func UpdateRule(ctx context.Context, client *gitlabclient.Client, input UpdateRu
 		return RuleOutput{}, toolutil.ErrRequiredInt64("mrApprovalRuleUpdate", "approval_rule_id")
 	}
 
-	opts := &gl.UpdateMergeRequestApprovalRuleOptions{}
+	if input.RemoveHiddenGroups != nil && input.GroupIDs == nil {
+		return RuleOutput{}, errors.New("mrApprovalRuleUpdate: remove_hidden_groups only says what happens to the hidden groups while group_ids replaces the rule's groups: send group_ids with it, [] to keep none")
+	}
+
+	opts := &updateRuleOptions{RemoveHiddenGroups: input.RemoveHiddenGroups}
 	if input.Name != "" {
 		opts.Name = new(input.Name)
 	}
@@ -492,6 +518,9 @@ func UpdateRule(ctx context.Context, client *gitlabclient.Client, input UpdateRu
 	}
 	if input.GroupIDs != nil {
 		opts.GroupIDs = new(input.GroupIDs)
+	}
+	if input.Usernames != nil {
+		opts.Usernames = new(input.Usernames)
 	}
 
 	path := fmt.Sprintf("projects/%s/merge_requests/%d/approval_rules/%d", gl.PathEscape(string(input.ProjectID)), input.MRIID, input.ApprovalRuleID)

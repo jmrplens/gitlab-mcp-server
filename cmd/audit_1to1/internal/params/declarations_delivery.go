@@ -27,11 +27,19 @@ func deliveryDeclarations() []paramDeclaration {
 			"POST and the PUT, and with them the id and _destroy of shared_update_params, which name a rule the protected " +
 			"environment already has; the POST answers 409 when the environment is protected already, so the " +
 			"ProtectedEnvironments::CreateService it calls builds a new record that has no rule to update or destroy"
-		reasonMRLists     = "ListMergeRequestsOptions and ListProjectMergeRequestsOptions lack source_project_id, which ListGroupMergeRequestsOptions models"
-		reasonMRCreate    = "CreateMergeRequestOptions lacks add_labels, remove_labels and approval_rules_attributes"
-		reasonMRUpdate    = "UpdateMergeRequestOptions lacks approval_rules_attributes and approvals_before_merge, which CreateMergeRequestOptions models"
-		reasonMRApprove   = "ApproveMergeRequestOptions lacks approval_password and publish_review"
-		reasonMRRules     = "CreateMergeRequestApprovalRuleOptions and UpdateMergeRequestApprovalRuleOptions lack usernames and remove_hidden_groups"
+		reasonMRLists  = "ListMergeRequestsOptions and ListProjectMergeRequestsOptions lack source_project_id, which ListGroupMergeRequestsOptions models"
+		reasonMRCreate = "CreateMergeRequestOptions lacks add_labels, remove_labels and approval_rules_attributes"
+		reasonMRUpdate = "UpdateMergeRequestOptions lacks approval_rules_attributes and approvals_before_merge, which CreateMergeRequestOptions models"
+		// The declared id would make GitLab look for a rule of a merge
+		// request that is not saved yet, which nested attributes answer with
+		// a record not found.
+		reasonMRCreateRuleID = "lib/api/merge_requests.rb shares optional_params with the update, and with them the id of an approval rule " +
+			"the merge request already has, and a merge request that does not exist yet has none to name"
+		reasonMRApprove          = "ApproveMergeRequestOptions lacks approval_password and publish_review"
+		reasonGroupOwnerRemovals = "ee/lib/api/merge_request_approval_settings.rb shares its params between the project and the group, and for a " +
+			"group MergeRequestApprovalSettings::UpdateService assigns params.except(:selective_code_owner_removals), with " +
+			"GroupMergeRequestApprovalSetting#selective_code_owner_removals answering false whatever was sent (v19.7.0-ee), so " +
+			"the group's update offers no such input"
 		reasonBranches    = "UpdateProtectedBranchOptions and UpdateGroupProtectedBranchOptions lack unprotect_access_level"
 		reasonArtifacts   = "DownloadArtifactsFileOptions and GetJobArtifactsOptions lack download_mode and search_recent_successful_pipelines"
 		reasonCommits     = "ListCommitsOptions lacks follow and order"
@@ -77,23 +85,23 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("POST /projects/:id/protected_environments", categoryDeclaredNotApplied, reasonApprovalRuleOnCreate, "approval_rules[_destroy]", "approval_rules[id]")
 	declare("POST /groups/:id/protected_environments", categoryDeclaredNotApplied, reasonApprovalRuleOnCreate, "approval_rules[_destroy]", "approval_rules[id]")
 
-	declare("GET /merge_requests", categoryUpstream, reasonMRLists, "source_project_id")
-	declare("GET /projects/:id/merge_requests", categoryUpstream, reasonMRLists, "source_project_id")
-	declare("GET /projects/:id/deployments/:deployment_id/merge_requests", categoryUpstream,
+	await := func(route, reason string, params ...string) {
+		declared = append(declared, awaiting(route, reason, params...)...)
+	}
+	await("GET /merge_requests", reasonMRLists, "source_project_id")
+	await("GET /projects/:id/merge_requests", reasonMRLists, "source_project_id")
+	await("GET /projects/:id/deployments/:deployment_id/merge_requests",
 		"ListMergeRequestsOptions, which a deployment's merge request list sends, lacks source_project_id", "source_project_id")
-	declare("POST /projects/:id/merge_requests", categoryUpstream, reasonMRCreate, "add_labels", "approval_rules_attributes", "remove_labels")
-	declare("PUT /projects/:id/merge_requests/:merge_request_iid", categoryUpstream, reasonMRUpdate, "approval_rules_attributes", "approvals_before_merge")
-	declare("POST /projects/:id/merge_requests/:merge_request_iid/approve", categoryUpstream, reasonMRApprove, "approval_password", "publish_review")
-	declare("POST /projects/:id/merge_requests/:merge_request_iid/pipelines", categoryUpstream,
+	await("POST /projects/:id/merge_requests", reasonMRCreate, "add_labels", "approval_rules_attributes", "remove_labels")
+	declare("POST /projects/:id/merge_requests", categoryDeclaredNotApplied, reasonMRCreateRuleID, "approval_rules_attributes[id]")
+	await("PUT /projects/:id/merge_requests/:merge_request_iid", reasonMRUpdate, "approval_rules_attributes", "approvals_before_merge")
+	await("POST /projects/:id/merge_requests/:merge_request_iid/approve", reasonMRApprove, "approval_password", "publish_review")
+	await("POST /projects/:id/merge_requests/:merge_request_iid/pipelines",
 		"CreateMergeRequestPipeline takes no options, so it cannot send async", "async")
-	declare("PUT /projects/:id/merge_requests/:merge_request_iid/merge", categoryUpstream, "AcceptMergeRequestOptions lacks skip_merge_train", "skip_merge_train")
-	declare("POST /projects/:id/merge_requests/:merge_request_iid/draft_notes/bulk_publish", categoryUpstream,
+	await("PUT /projects/:id/merge_requests/:merge_request_iid/merge", "AcceptMergeRequestOptions lacks skip_merge_train", "skip_merge_train")
+	await("POST /projects/:id/merge_requests/:merge_request_iid/draft_notes/bulk_publish",
 		"PublishAllDraftNotesOptions lacks ids, which GitLab 19.7 added", "ids")
-	declare("POST /projects/:id/merge_requests/:merge_request_iid/approval_rules", categoryUpstream, reasonMRRules, "usernames")
-	declare("PUT /projects/:id/merge_requests/:merge_request_iid/approval_rules/:approval_rule_id", categoryUpstream, reasonMRRules, "remove_hidden_groups", "usernames")
-	declare("PUT /groups/:id/merge_request_approval_setting", categoryUpstream,
-		"UpdateGroupMergeRequestApprovalSettingsOptions lacks selective_code_owner_removals, which the project's options model",
-		"selective_code_owner_removals")
+	declare("PUT /groups/:id/merge_request_approval_setting", categoryDeclaredNotApplied, reasonGroupOwnerRemovals, "selective_code_owner_removals")
 	declare("PATCH /projects/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
 	declare("PATCH /groups/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
 

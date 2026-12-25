@@ -37,12 +37,13 @@ type CreateInput struct {
 	AssigneeID  int64    `json:"assignee_id,omitempty" jsonschema:"Single user ID to assign (use assignee_ids for multiple)"`
 	AssigneeIDs []int64  `json:"assignee_ids,omitempty" jsonschema:"User IDs to assign. More than one needs Premium or Ultimate: below them, on an unlicensed instance or a Free GitLab.com namespace, GitLab keeps only the first"`
 	Labels      []string `json:"labels,omitempty" jsonschema:"Label names to apply"`
-	// AddLabels and RemoveLabels are applied to the labels the new issue
-	// starts with, which are labels and what a quick action of the
-	// description sets (Issuable::Callbacks::Labels). It looks RemoveLabels up
-	// after it creates the names of AddLabels and before those of Labels.
-	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels and the ones a /label quick action of the description sets. GitLab creates one that does not exist when the caller may create labels"`
-	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new issue, whether labels, add_labels or a quick action of the description names them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on"`
+	// Issuable::Callbacks::Labels adds AddLabels to Labels and then takes
+	// RemoveLabels off, which it looks up after it creates the names of
+	// AddLabels and before those of Labels. A quick action of the description
+	// hands it the same two changes by ID, and it reads no title where it has
+	// an ID.
+	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels, or alone. GitLab creates one that does not exist when the caller may create labels, and ignores add_labels when a /label quick action of the description adds a label"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new issue, whether labels, add_labels or a /label quick action of the description brings them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on. GitLab ignores remove_labels when an /unlabel quick action of the description names a label"`
 	MilestoneID  int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate. Mutually exclusive with milestone"`
 	Milestone    string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the issue without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
 	EpicID       int64    `json:"epic_id,omitempty" tier:"premium" jsonschema:"Epic ID to associate the issue with"`

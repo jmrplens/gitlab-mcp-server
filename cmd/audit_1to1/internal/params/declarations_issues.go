@@ -86,7 +86,7 @@ func issuesDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("GET /groups/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
 	declared = append(declared, awaiting("GET /projects/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
 	declared = append(declared, awaiting("GET /projects/:id/issues/:noteable_id/notes", reasonNotesActivityFilter, "activity_filter")...)
-	add(categoryUpstream, reasonNotesActivityFilter, "GET /projects/:id/merge_requests/:noteable_id/notes", "activity_filter")
+	declared = append(declared, awaiting("GET /projects/:id/merge_requests/:noteable_id/notes", reasonNotesActivityFilter, "activity_filter")...)
 	add(categoryUpstream, reasonNotesActivityFilter, "GET /projects/:id/snippets/:noteable_id/notes", "activity_filter")
 	for _, noteable := range []string{"issues", "merge_requests", "snippets"} {
 		notes := "/projects/:id/" + noteable + "/:noteable_id/notes"

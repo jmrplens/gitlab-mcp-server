@@ -1396,6 +1396,10 @@ var clearingCompanions = map[string]map[string]any{
 	// which the probe sends beside it.
 	"project.update.mirror_branch_regex":                {"description": "probe", "mirror_overwrites_diverged_branches": false},
 	"project.pull_mirror_configure.mirror_branch_regex": {"mirror_overwrites_diverged_branches": false},
+	// PUT /projects/:id/merge_requests/:merge_request_iid leaves both out of
+	// its at-least-one-of list, so either is refused without another field.
+	"merge_request.update.approval_rules_attributes": {"title": "probe"},
+	"merge_request.update.approvals_before_merge":    {"title": "probe"},
 	// GitLab requires both dates on every update of an add-on purchase, and
 	// the handler refuses a value that is not a date before any request, so
 	// the probe's fill of "1" never reaches the write: the dates go beside the

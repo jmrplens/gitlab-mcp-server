@@ -410,7 +410,8 @@ func newMergeRequestWithCI(e *harness.Env, project fixture.Project, prefix, ciYA
 // TestMergeRequestPipeline_Create_RunsOrIsRefusedByTheRules creates a
 // pipeline on every surface for the request whose branch runs a job on
 // merge request pipelines, reads the pipeline off the answer and finds it
-// again in the request's own pipelines listing, then asks for one on the
+// again in the request's own pipelines listing, asks for a second one in the
+// background and waits for the listing to grow, then asks for one on the
 // request whose workflow rules admit none and reads the refusal, which
 // names the configuration file a caller should look at and carries
 // GitLab's own reason.
@@ -439,6 +440,16 @@ func TestMergeRequestPipeline_Create_RunsOrIsRefusedByTheRules(t *testing.T) {
 		listed := harness.Eventually(s, actionMergeRequestPipelines, f.admitted.params(), mergeRequestReadInterval, mergeRequestReadWait,
 			func(out mergerequests.PipelinesOutput) bool { return pipelineListed(out, created.ID) })
 		e.T.Logf("the request lists %d pipeline(s), the created one among them", len(listed.Pipelines))
+
+		// The same creation asked for in the background is answered before
+		// the pipeline exists, so the listing is where it turns up.
+		queued := harness.Do[mergerequests.CreatePipelineOutput](s, actionMergeRequestCreatePipeline, withParams(f.admitted.params(), map[string]any{"async": true}))
+		if !queued.CreationQueued || queued.ID != 0 {
+			e.T.Errorf("create_pipeline with async answered %+v, want the creation queued and no pipeline", queued)
+		}
+		grown := harness.Eventually(s, actionMergeRequestPipelines, f.admitted.params(), mergeRequestReadInterval, mergeRequestReadWait,
+			func(out mergerequests.PipelinesOutput) bool { return len(out.Pipelines) > len(listed.Pipelines) })
+		e.T.Logf("the request lists %d pipeline(s) once the background creation is done", len(grown.Pipelines))
 
 		// Two halves of one message: GitLab's own reason, which names the
 		// keyword whose rules filtered the pipeline out, and this server's

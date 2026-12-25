@@ -527,7 +527,7 @@ func issueCreateSpec(name string, route toolutil.ActionRoute, individualTool str
 		decorateIssueMeta(&options, individualTool)
 		return toolutil.NewCreateActionSpec(name, route, options)
 	}
-	options.Usage = "Create a new issue in a known project. Provide project_id and a clear title, then add description, labels, assignee_ids, milestone_id, due_date, confidential, discussion_locked, or task metadata only when requested. add_labels and remove_labels adjust what labels and the description's quick actions set."
+	options.Usage = "Create a new issue in a known project. Provide project_id and a clear title, then add description, labels, assignee_ids, milestone_id, due_date, confidential, discussion_locked, or task metadata only when requested. add_labels adds to labels, and remove_labels leaves off what labels or a /label quick action of the description brings."
 	options.Aliases = []string{"open issue", "create bug report", "file issue"}
 	options.RelatedActions = []string{actionIssueGet, actionIssueList, actionIssueUpdate}
 	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{

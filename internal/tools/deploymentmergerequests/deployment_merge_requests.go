@@ -51,6 +51,7 @@ type ListInput struct {
 	Scope               string                     `json:"scope,omitempty"           jsonschema:"Filter by scope: created_by_me, assigned_to_me, reviews_for_me, or all"`
 	Search              string                     `json:"search,omitempty"          jsonschema:"Search in title and description"`
 	SourceBranch        string                     `json:"source_branch,omitempty"   jsonschema:"Filter by source branch name"`
+	SourceProjectID     int64                      `json:"source_project_id,omitempty" jsonschema:"Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it"`
 	TargetBranch        string                     `json:"target_branch,omitempty"   jsonschema:"Filter by target branch name"`
 	MyReactionEmoji     string                     `json:"my_reaction_emoji,omitempty"   jsonschema:"Filter by MRs the caller reacted to with this emoji (e.g. thumbsup)"`
 	WIP                 string                     `json:"wip,omitempty"                 jsonschema:"Filter by draft/WIP status: 'yes' for draft MRs, 'no' for non-draft"`
@@ -111,7 +112,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	mrs, resp, err := client.GL().DeploymentMergeRequests.ListDeploymentMergeRequests(string(input.ProjectID), input.DeploymentID, opts, gl.WithContext(ctx))
+	mrs, resp, err := client.GL().DeploymentMergeRequests.ListDeploymentMergeRequests(string(input.ProjectID), input.DeploymentID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"source_project_id": input.SourceProjectID}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("list_deployment_merge_requests", err, http.StatusNotFound, "verify project_id and deployment_id with environment.deployment_list")
 	}

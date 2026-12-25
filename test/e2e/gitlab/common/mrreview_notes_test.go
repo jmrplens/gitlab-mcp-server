@@ -94,6 +94,10 @@ func TestMRReviewNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		if !containsID(noteIDs(listed.Notes), created.ID) {
 			e.T.Errorf("the request's notes do not hold %d: %v", created.ID, noteIDs(listed.Notes))
 		}
+		activity := harness.Do[mrnotes.ListOutput](s, actionMRReviewNoteList, withParams(params, map[string]any{"activity_filter": "only_activity"}))
+		if containsID(noteIDs(activity.Notes), created.ID) {
+			e.T.Errorf("the comment %d is listed among the request's activity alone: %v", created.ID, noteIDs(activity.Notes))
+		}
 
 		got := harness.Do[mrnotes.Output](s, actionMRReviewNoteGet, noteParams)
 		if got.ID != created.ID || got.Body != body {

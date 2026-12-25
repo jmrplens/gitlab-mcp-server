@@ -62,6 +62,14 @@ func TestMergeRequest_ListGlobalAndListGroup_FindTheRequest(t *testing.T) {
 			e.T.Errorf("the instance-wide listing does not hold !%d of project %d among its %d row(s): %v",
 				iid, projectID, len(global.MergeRequests), mergeRequestIIDs(global.MergeRequests))
 		}
+		// The source project narrows the same listing to this one project,
+		// so the request is found with no search and nobody else's is.
+		fromProject := harness.Do[mergerequests.ListOutput](s, actionMergeRequestListGlobal, map[string]any{
+			"scope": "all", "source_project_id": projectID,
+		})
+		if len(fromProject.MergeRequests) != 1 || !mergeRequestListed(fromProject.MergeRequests, projectID, iid) {
+			e.T.Errorf("the listing of source project %d holds %v, want !%d alone", projectID, mergeRequestIIDs(fromProject.MergeRequests), iid)
+		}
 
 		group := harness.Do[mergerequests.ListOutput](s, actionMergeRequestListGroup, map[string]any{
 			"group_id": f.group.IDParam(),

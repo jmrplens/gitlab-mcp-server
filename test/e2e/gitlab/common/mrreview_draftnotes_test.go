@@ -98,6 +98,32 @@ func TestMRReviewDraftNotes_Lifecycle_CreateUpdateDeletePublish(t *testing.T) {
 	})
 }
 
+// TestMRReviewDraftNotes_PublishAll_PublishesOnlyTheNamedDrafts writes two
+// drafts on every surface and publishes one of them through ids: it becomes a
+// note, and the other is still a draft. GitLab reads ids from 19.7 and
+// publishes every draft before it.
+func TestMRReviewDraftNotes_PublishAll_PublishesOnlyTheNamedDrafts(t *testing.T) {
+	e := harness.New(t, harness.Needs(harness.GitLabAtLeast(19, 7)))
+
+	harness.SurfacesWith(e, func(e *harness.Env) mergeRequestFixture {
+		return newMergeRequestFixture(e, "mrdraftids")
+	}, func(e *harness.Env, surface harness.Surface, f mergeRequestFixture) {
+		s := e.On(surface)
+		params := f.params()
+		text := "one of two drafts from the " + string(surface) + " surface"
+
+		named := harness.Do[mrdraftnotes.Output](s, actionMRReviewDraftNoteCreate, withParams(params, map[string]any{"note": text}))
+		kept := harness.Do[mrdraftnotes.Output](s, actionMRReviewDraftNoteCreate, withParams(params, map[string]any{"note": text + " (kept)"}))
+
+		harness.DoVoid(s, actionMRReviewDraftNotePublishAll, withParams(params, map[string]any{"ids": []int64{named.ID}}))
+		assertDraftPublished(e, s, params, named.ID, text)
+		drafts := harness.Do[mrdraftnotes.ListOutput](s, actionMRReviewDraftNoteList, params)
+		if !containsID(draftNoteIDs(drafts.DraftNotes), kept.ID) {
+			e.T.Errorf("draft %d left the drafts after a publish that named %d alone: %v", kept.ID, named.ID, draftNoteIDs(drafts.DraftNotes))
+		}
+	})
+}
+
 // assertDraftPublished checks the two halves of a publish: the draft left
 // the draft listing, and a note with its text is on the request.
 func assertDraftPublished(e *harness.Env, s *harness.Session, params map[string]any, draftID int64, text string) {

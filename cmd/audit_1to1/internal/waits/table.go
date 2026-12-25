@@ -378,11 +378,13 @@ var upstreamWaits = []Entry{
 			"MergeRequestApprovals.GetApprovalRules", "MergeRequestApprovals.GetApprovalState",
 			"MergeRequestApprovals.CreateApprovalRule", "MergeRequestApprovals.UpdateApprovalRule",
 		},
-		Predicates: []Predicate{
-			LacksKey{Type: "MergeRequestApprovalRule", Key: "overridden"},
-			LacksKey{Type: "MergeRequestApprovalState", Key: "rules.overridden"},
-		},
-		Reason: "MergeRequestApprovalRule has no overridden, so the approval rule list, create and update and the approval state decode into mrapprovals' own rule",
+		Predicates: slices.Concat(
+			lacksKeys("MergeRequestApprovalRule", "overridden"),
+			lacksKeys("MergeRequestApprovalState", "rules.overridden"),
+			lacksKeys("CreateMergeRequestApprovalRuleOptions", "usernames"),
+			lacksKeys("UpdateMergeRequestApprovalRuleOptions", "usernames", "remove_hidden_groups"),
+		),
+		Reason: "MergeRequestApprovalRule has no overridden, so the approval rule list, create and update and the approval state decode into mrapprovals' own rule, and the create and update options lack usernames, and the update's remove_hidden_groups, which mrapprovals' own options add",
 	},
 	{
 		Category:   CategoryUpstream,

@@ -431,6 +431,13 @@ const (
 // only GitLab's EE codebase mounts (issue 1604).
 const actionMRCreateCIConfig harness.ActionID = "merge_request.create_ci_config"
 
+// The two writes any instance serves, called here for the approvals they can
+// ask for, which only a licensed one applies.
+const (
+	actionMRCreate harness.ActionID = "merge_request.create"
+	actionMRUpdate harness.ActionID = "merge_request.update"
+)
+
 // The licensed merge request routes R-ROUTE added (issue 1608): one approval
 // rule, a merge request's approval settings, the deprecated approvals write,
 // the merge requests one blocks, one dependency, and Code Review Analytics.

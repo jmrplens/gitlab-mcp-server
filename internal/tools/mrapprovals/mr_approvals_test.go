@@ -792,8 +792,10 @@ func TestCreateRule_OptionalFields_ReachGitLabOnlyWhenTheCallerNamesThem(t *test
 				ApprovalProjectRuleID: 99,
 				UserIDs:               []int64{100, 101},
 				GroupIDs:              []int64{200},
+				Usernames:             []string{"alice", "bob"},
 			},
 			want: map[string]string{
+				"usernames":                `["alice","bob"]`,
 				"name":                     `"` + testSecurityTeam + `"`,
 				"approvals_required":       "2",
 				"approval_project_rule_id": "99",
@@ -810,7 +812,7 @@ func TestCreateRule_OptionalFields_ReachGitLabOnlyWhenTheCallerNamesThem(t *test
 				"name":               `"` + testSecurityTeam + `"`,
 				"approvals_required": "2",
 			},
-			absent: []string{"approval_project_rule_id", "user_ids", "group_ids"},
+			absent: []string{"approval_project_rule_id", "user_ids", "group_ids", "usernames"},
 		},
 	}
 	for _, tc := range cases {
@@ -842,23 +844,36 @@ func TestUpdateRule_OptionalFields_ReachGitLabOnlyWhenTheCallerNamesThem(t *test
 			name: "named",
 			input: UpdateRuleInput{
 				ProjectID: "42", MRIID: 1, ApprovalRuleID: 5,
-				Name:              testUpdatedRule,
-				ApprovalsRequired: &approvals,
-				UserIDs:           []int64{10, 11},
-				GroupIDs:          []int64{20},
+				Name:               testUpdatedRule,
+				ApprovalsRequired:  &approvals,
+				UserIDs:            []int64{10, 11},
+				GroupIDs:           []int64{20},
+				Usernames:          []string{"alice"},
+				RemoveHiddenGroups: new(true),
 			},
 			want: map[string]string{
-				"name":               `"` + testUpdatedRule + `"`,
-				"approvals_required": "4",
-				"user_ids":           "[10,11]",
-				"group_ids":          "[20]",
+				"name":                 `"` + testUpdatedRule + `"`,
+				"approvals_required":   "4",
+				"user_ids":             "[10,11]",
+				"group_ids":            "[20]",
+				"usernames":            `["alice"]`,
+				"remove_hidden_groups": "true",
 			},
+		},
+		{
+			name: "every group taken off, the hidden ones kept, and every user",
+			input: UpdateRuleInput{
+				ProjectID: "42", MRIID: 1, ApprovalRuleID: 5,
+				GroupIDs: []int64{}, RemoveHiddenGroups: new(false), Usernames: []string{},
+			},
+			want:   map[string]string{"group_ids": "[]", "remove_hidden_groups": "false", "usernames": "[]"},
+			absent: []string{"user_ids"},
 		},
 		{
 			name:   "unnamed",
 			input:  UpdateRuleInput{ProjectID: "42", MRIID: 1, ApprovalRuleID: 5},
 			want:   map[string]string{},
-			absent: []string{"name", "approvals_required", "user_ids", "group_ids"},
+			absent: []string{"name", "approvals_required", "user_ids", "group_ids", "usernames", "remove_hidden_groups"},
 		},
 	}
 	for _, tc := range cases {
@@ -869,6 +884,18 @@ func TestUpdateRule_OptionalFields_ReachGitLabOnlyWhenTheCallerNamesThem(t *test
 				t.Fatalf("UpdateRule() unexpected error: %v", err)
 			}
 		})
+	}
+}
+
+// TestUpdateRule_RemoveHiddenGroupsWithoutGroupIDs_IsRefused holds the flag to
+// the list it qualifies: GitLab reads it only while it replaces the rule's
+// groups, so alone it would change nothing and answer as if it had.
+func TestUpdateRule_RemoveHiddenGroupsWithoutGroupIDs_IsRefused(t *testing.T) {
+	_, err := UpdateRule(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), UpdateRuleInput{
+		ProjectID: "42", MRIID: 1, ApprovalRuleID: 5, RemoveHiddenGroups: new(true),
+	})
+	if err == nil || !strings.Contains(err.Error(), "remove_hidden_groups") || !strings.Contains(err.Error(), "send group_ids") {
+		t.Errorf("UpdateRule() error = %v, want it to refuse remove_hidden_groups and ask for group_ids", err)
 	}
 }
 

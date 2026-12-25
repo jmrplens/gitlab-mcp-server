@@ -105,7 +105,9 @@ func renderedWithHints() []string {
 		mergerequests.FormatReviewersMarkdown(mergerequests.ReviewersOutput{Reviewers: []mergerequests.ReviewerOutput{{}}}),
 		mergerequests.FormatIssuesClosedMarkdown(mergerequests.IssuesClosedOutput{Issues: []issues.BasicOutput{{}}}),
 		mergerequests.FormatRelatedIssuesMarkdown(mergerequests.RelatedIssuesOutput{Issues: []issues.BasicOutput{{}}}),
-		mergerequests.FormatCreatePipelineMarkdown(pipelines.Output{}),
+		// The created pipeline twice, since a queued creation has other next steps.
+		mergerequests.FormatCreatePipelineMarkdown(mergerequests.CreatePipelineOutput{}),
+		mergerequests.FormatCreatePipelineMarkdown(mergerequests.CreatePipelineOutput{CreationQueued: true}),
 		mergerequests.FormatTimeStatsMarkdown(mergerequests.TimeStatsOutput{}),
 		mergerequests.FormatCreateTodoMarkdown(mergerequests.CreateTodoOutput{}),
 		mergerequests.FormatDependencyMarkdown(mergerequests.DependencyOutput{}),

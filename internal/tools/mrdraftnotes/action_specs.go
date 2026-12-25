@@ -272,7 +272,7 @@ var draftNoteActionMeta = map[string]toolutil.ActionMetaEntry{
 		Description: "Publish a single draft note as a regular merge request note. Returns: a success confirmation naming the note, merge request, and project. See also: gitlab_mr_draft_note_publish_all, gitlab_mr_draft_note_list.",
 	},
 	"gitlab_mr_draft_note_publish_all": {
-		Usage:   "Publish all of the current user's pending draft notes on a merge request in one call, submitting a complete review. Optionally post a summary note with it (note, internal) and record the caller's reviewer state (reviewer_state: requested_changes or reviewed, which is not an approval). Cannot be undone. Review with mr_review.draft_note_list first.",
+		Usage:   "Publish all of the current user's pending draft notes on a merge request in one call, submitting a complete review, or only the ones ids names on GitLab 19.7 or later. Optionally post a summary note with it (note, internal) and record the caller's reviewer state (reviewer_state: requested_changes or reviewed, which is not an approval). Cannot be undone. Review with mr_review.draft_note_list first.",
 		Aliases: []string{"publish all draft notes", "submit mr review", "post all pending comments", "finish mr review", "submit review with summary", "request changes on mr review"},
 		Related: []string{actionDraftNoteList, actionDraftNotePublish, "merge_request.approve"},
 		Guidance: map[string]toolutil.ParameterGuidance{

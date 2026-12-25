@@ -485,7 +485,7 @@ func unapproveAnswering(t *testing.T, body string) *gitlabclient.Client {
 // SDK discards: the approval somebody else still holds, and no Enterprise key,
 // since a Community Edition answer sends none.
 func TestMRUnapprove_ACommunityEditionAnswer_IsTheStateLeft(t *testing.T) {
-	out, err := Unapprove(context.Background(), unapproveAnswering(t, unapproveCommunityBody), ApproveInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := Unapprove(context.Background(), unapproveAnswering(t, unapproveCommunityBody), UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("Unapprove() unexpected error: %v", err)
 	}
@@ -505,7 +505,7 @@ func TestMRUnapprove_ACommunityEditionAnswer_IsTheStateLeft(t *testing.T) {
 // Enterprise half: the counts the withdrawal left, the rule still to satisfy,
 // and the empty lists and the false flag kept as the answers they are.
 func TestMRUnapprove_AnEnterpriseEditionAnswer_KeepsEveryKeyItSent(t *testing.T) {
-	out, err := Unapprove(context.Background(), unapproveAnswering(t, unapproveEnterpriseBody), ApproveInput{ProjectID: testProjectID, MRIID: 1})
+	out, err := Unapprove(context.Background(), unapproveAnswering(t, unapproveEnterpriseBody), UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 	if err != nil {
 		t.Fatalf("Unapprove() unexpected error: %v", err)
 	}
@@ -541,7 +541,7 @@ func TestMRUnapprove_AnAnswerWithNoBody_IsAnError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	_, err := Unapprove(context.Background(), client, ApproveInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Unapprove(context.Background(), client, UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil || !strings.Contains(err.Error(), "mrUnapprove") {
 		t.Fatalf("Unapprove() error = %v, want the operation's error for an answer with no state", err)
 	}
@@ -1549,6 +1549,69 @@ func TestMRCreatePipeline_PublishesTheCapturedKeys(t *testing.T) {
 			t.Errorf("detailed_status = %+v, want the status object", out.DetailedStatus)
 		}
 	})
+}
+
+// TestMRCreatePipeline_Async_AnswersThatTheCreationIsQueued holds an
+// asynchronous creation to sending async and to reading GitLab's 202, whose
+// body is no pipeline whatever it holds, as the queued creation it is. A
+// GitLab that ignores async answers with the pipeline, which is published as
+// before.
+func TestMRCreatePipeline_Async_AnswersThatTheCreationIsQueued(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   CreatePipelineOutput
+	}{
+		{"accepted with the status as its body", http.StatusAccepted, `202`, CreatePipelineOutput{CreationQueued: true}},
+		{"accepted with an empty body", http.StatusAccepted, ``, CreatePipelineOutput{CreationQueued: true}},
+		{"accepted with an empty object", http.StatusAccepted, `{}`, CreatePipelineOutput{CreationQueued: true}},
+		{"created at once", http.StatusOK, `{"id":500,"status":"created"}`, CreatePipelineOutput{ID: 500, Status: "created"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body map[string]json.RawMessage
+			client := testutil.NewTestClient(t, captureJSONBody(t, http.MethodPost, pathMR1+"/pipelines", tt.status, tt.body, &body))
+			out, err := CreatePipeline(t.Context(), client, CreatePipelineInput{ProjectID: testProjectID, MRIID: 1, Async: new(true)})
+			if err != nil {
+				t.Fatalf("CreatePipeline() unexpected error: %v", err)
+			}
+			assertBodyKeys(t, body, map[string]string{"async": "true"})
+			if !reflect.DeepEqual(out, tt.want) {
+				t.Errorf("CreatePipeline() = %+v, want %+v", out, tt.want)
+			}
+		})
+	}
+}
+
+// TestMRCreatePipeline_Async_NoAnswer_IsAnErrorAndNotAQueuedCreation ends the
+// request before GitLab answers, which leaves client-go without a response to
+// read a status from: the caller is told of the error, never that the creation
+// was queued.
+func TestMRCreatePipeline_Async_NoAnswer_IsAnErrorAndNotAQueuedCreation(t *testing.T) {
+	ctx, client := testutil.CancelOnArrival(t, func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusAccepted, `202`)
+	})
+	out, err := CreatePipeline(ctx, client, CreatePipelineInput{ProjectID: testProjectID, MRIID: 1, Async: new(true)})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("CreatePipeline() error = %v, want context.Canceled", err)
+	}
+	if !reflect.DeepEqual(out, CreatePipelineOutput{}) {
+		t.Errorf("CreatePipeline() = %+v, want an empty output beside the error", out)
+	}
+}
+
+// TestFormatCreatePipelineMarkdown_Queued verifies that a creation GitLab only
+// accepted is rendered as one that can still fail, with the list that shows
+// the pipeline once it exists.
+func TestFormatCreatePipelineMarkdown_Queued(t *testing.T) {
+	want := "## Pipeline Creation Queued\n\n" +
+		"- **Result**: GitLab accepted the request and creates the pipeline in the background. The creation can still fail\n" +
+		"\n---\n💡 **Next steps:**\n" +
+		"- Use action 'merge_request.pipelines' to find the pipeline once GitLab has created it\n"
+	if got := FormatCreatePipelineMarkdown(CreatePipelineOutput{CreationQueued: true}); got != want {
+		t.Errorf("rendered =\n%q\nwant\n%q", got, want)
+	}
 }
 
 // TestMRCreatePipeline_CaptureUnreadable verifies the handler reports a body
@@ -2656,7 +2719,7 @@ func TestMRIIDRequired_Validation(t *testing.T) {
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("Unapprove", func(t *testing.T) {
-		_, err := Unapprove(ctx, client, ApproveInput{ProjectID: pid, MRIID: 0})
+		_, err := Unapprove(ctx, client, UnapproveInput{ProjectID: pid, MRIID: 0})
 		assertContains(t, err, wantSubstr)
 	})
 	t.Run("Commits", func(t *testing.T) {
@@ -2880,7 +2943,7 @@ func TestMRStatusHintBranches(t *testing.T) {
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusNotFound, `{"message":"not found"}`)
 		}))
-		_, err := Unapprove(context.Background(), client, ApproveInput{ProjectID: testProjectID, MRIID: 1})
+		_, err := Unapprove(context.Background(), client, UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 		assertContains(t, err, "merge_request.approve")
 	})
 
@@ -3610,7 +3673,7 @@ const createPipelineHints = "\n---\n💡 **Next steps:**\n" +
 // TestFormatCreatePipelineMarkdown verifies the whole rendering of the pipeline
 // a merge request just created.
 func TestFormatCreatePipelineMarkdown(t *testing.T) {
-	got := FormatCreatePipelineMarkdown(pipelines.Output{
+	got := FormatCreatePipelineMarkdown(CreatePipelineOutput{
 		ID: 500, Status: testStatePending, Source: "merge_request_event", Ref: testFeatureBranch,
 		SHA: testSHAAbc, WebURL: "https://gitlab.example.com/pipelines/500",
 	})
@@ -3633,7 +3696,7 @@ func TestFormatCreatePipelineMarkdown_Minimal(t *testing.T) {
 	want := "## 🆕 Pipeline #1 Created\n\n" +
 		"- **ID**: 1\n" +
 		"- **Status**: 🆕 created\n" + createPipelineHints
-	if got := FormatCreatePipelineMarkdown(pipelines.Output{ID: 1, Status: "created"}); got != want {
+	if got := FormatCreatePipelineMarkdown(CreatePipelineOutput{ID: 1, Status: "created"}); got != want {
 		t.Errorf("rendered =\n%q\nwant\n%q", got, want)
 	}
 }
@@ -3794,7 +3857,7 @@ func TestFormatMarkdown_ClickableURL(t *testing.T) {
 // TestFormatCreatePipelineMarkdown_ClickableURL verifies the created pipeline
 // markdown renders the URL as a clickable link.
 func TestFormatCreatePipelineMarkdown_ClickableURL(t *testing.T) {
-	md := FormatCreatePipelineMarkdown(pipelines.Output{
+	md := FormatCreatePipelineMarkdown(CreatePipelineOutput{
 		ID: 500, Status: testStatePending,
 		WebURL: "https://gitlab.example.com/pipelines/500",
 	})
@@ -4519,7 +4582,7 @@ func TestUnapprove_CancelledContext(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := Unapprove(ctx, client, ApproveInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Unapprove(ctx, client, UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("Unapprove() expected error for canceled context, got nil")
 	}
@@ -4816,7 +4879,7 @@ func TestUnapprove_MissingProject(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	_, err := Unapprove(context.Background(), client, ApproveInput{MRIID: 1})
+	_, err := Unapprove(context.Background(), client, UnapproveInput{MRIID: 1})
 	if err == nil {
 		t.Fatal(testutil.MsgErrEmptyProjectID)
 	}
@@ -6166,7 +6229,7 @@ func TestUnapprove_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403"}`)
 	}))
-	_, err := Unapprove(context.Background(), client, ApproveInput{ProjectID: testProjectID, MRIID: 1})
+	_, err := Unapprove(context.Background(), client, UnapproveInput{ProjectID: testProjectID, MRIID: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -6919,6 +6982,48 @@ func TestApprove_SHA_ReachRequest(t *testing.T) {
 	}
 	if !strings.Contains(body, `"sha":"`+testSHAAbc+`"`) {
 		t.Errorf("approve body missing sha: %s", body)
+	}
+}
+
+// TestApprove_ReviewAndPassword_ReachTheBody holds the approve body to the
+// keys the caller set: the drafts published with the approval, false included,
+// and the password a project that asks approvers to authenticate again needs.
+func TestApprove_ReviewAndPassword_ReachTheBody(t *testing.T) {
+	tests := []struct {
+		name  string
+		input ApproveInput
+		want  map[string]string
+	}{
+		{"both", ApproveInput{PublishReview: new(true), ApprovalPassword: "s3cret pass"}, map[string]string{
+			"publish_review": "true", "approval_password": `"s3cret pass"`,
+		}},
+		{"publish_review false", ApproveInput{PublishReview: new(false)}, map[string]string{"publish_review": "false"}},
+		{"nothing set", ApproveInput{}, map[string]string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var body map[string]json.RawMessage
+			client := testutil.NewTestClient(t, captureJSONBody(t, http.MethodPost, pathMR1+"/approve", http.StatusCreated, `{"approved":true,"approved_by":[]}`, &body))
+			tt.input.ProjectID, tt.input.MRIID = testProjectID, 1
+			if _, err := Approve(t.Context(), client, tt.input); err != nil {
+				t.Fatalf("Approve() unexpected error: %v", err)
+			}
+			assertBodyKeys(t, body, tt.want)
+		})
+	}
+}
+
+// TestApprove_Refused_NamesThePasswordAndNotItsValue holds the refusal of an
+// approval to naming approval_password, since GitLab answers a wrong or
+// missing password with the plain 401 it gives an author, and to keeping the
+// password itself out of the error.
+func TestApprove_Refused_NamesThePasswordAndNotItsValue(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusUnauthorized, `{"message":"401 Unauthorized"}`)
+	}))
+	_, err := Approve(t.Context(), client, ApproveInput{ProjectID: testProjectID, MRIID: 1, ApprovalPassword: "s3cret pass"})
+	if err == nil || !strings.Contains(err.Error(), "approval_password") || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("Approve() error = %v, want it to name approval_password and not carry the value", err)
 	}
 }
 
@@ -7689,6 +7794,9 @@ func TestCreate_OptionalFields_ReachTheBody(t *testing.T) {
 		{"milestone by title and a merge time", CreateInput{Milestone: "v1.0", MergeAfter: "2026-12-31T23:00:00Z"}, map[string]string{
 			"milestone": `"v1.0"`, "merge_after": `"2026-12-31T23:00:00Z"`,
 		}},
+		{"labels added and removed", CreateInput{AddLabels: []string{"security", "api"}, RemoveLabels: []string{"stale"}}, map[string]string{
+			"add_labels": `"security,api"`, "remove_labels": `"stale"`,
+		}},
 		{"merge_after as a date", CreateInput{MergeAfter: "2026-12-31"}, map[string]string{"merge_after": `"2026-12-31T00:00:00Z"`}},
 		{"nothing optional", CreateInput{}, map[string]string{}},
 	}
@@ -8004,6 +8112,7 @@ func TestMerge_EachFlagAlone_ReachesOnlyItsOwnKey(t *testing.T) {
 		"should_remove_source_branch":  {ShouldRemoveSourceBranch: new(true)},
 		"auto_merge":                   {AutoMerge: new(true)},
 		"merge_when_pipeline_succeeds": {MergeWhenPipelineSucceeds: new(true)},
+		"skip_merge_train":             {SkipMergeTrain: new(true)},
 	}
 	for key, input := range flags {
 		t.Run(key, func(t *testing.T) {
@@ -8959,8 +9068,10 @@ type modeledFilter struct {
 // options of all four merge request lists at the v3.40.3 pin, which no input
 // offered before: the merge user and merge time filters, the assignee usernames
 // and the seven negated filters, all of which client-go models from v3.33.0.
-// Each carries a value of its own, so two filters written onto each other's
-// option cannot pass.
+// source_project_id stands beside them: client-go models it on the group
+// list alone, and the other lists send it beside their options. Each carries
+// a value of its own, so two filters written onto each other's option cannot
+// pass.
 var modeledFiltersOfEveryList = []modeledFilter{
 	{"assignee_username", []any{"alice"}, "assignee_username[]", []string{"alice"}},
 	{"merge_user_id", 7, "merge_user_id", []string{"7"}},
@@ -8974,6 +9085,7 @@ var modeledFiltersOfEveryList = []modeledFilter{
 	{"not_my_reaction_emoji", "eyes", "not[my_reaction_emoji]", []string{"eyes"}},
 	{"not_reviewer_id", 10, "not[reviewer_id]", []string{"10"}},
 	{"not_reviewer_username", "rita", "not[reviewer_username]", []string{"rita"}},
+	{"source_project_id", 11, "source_project_id", []string{"11"}},
 }
 
 // modeledDeploymentFilters are the deployment filters the global and group
@@ -8988,9 +9100,8 @@ var modeledDeploymentFilters = []modeledFilter{
 // drives each filter the three lists gained at the v3.40.3 pin alone, through
 // the parameters a tool call carries, and holds the query GitLab receives to
 // that filter's key and value and nothing else. The project list gains in,
-// which the other two already offered, the global and group lists the
-// deployment filters, and the group list source_project_id, which only
-// ListGroupMergeRequestsOptions models.
+// which the other two already offered, and the global and group lists the
+// deployment filters.
 func TestMergeRequestListings_FiltersClientGoModels_EachReachesOnlyItsOwnKey(t *testing.T) {
 	listings := []struct {
 		name    string
@@ -9009,8 +9120,7 @@ func TestMergeRequestListings_FiltersClientGoModels_EachReachesOnlyItsOwnKey(t *
 		},
 		{
 			name: "merge_request.list_group", path: pathGroupMRs, call: listWithParams(ListGroup), base: map[string]any{"group_id": "99"},
-			filters: slices.Concat(modeledFiltersOfEveryList, modeledDeploymentFilters,
-				[]modeledFilter{{"source_project_id", 11, "source_project_id", []string{"11"}}}),
+			filters: slices.Concat(modeledFiltersOfEveryList, modeledDeploymentFilters),
 		},
 	}
 	for _, listing := range listings {

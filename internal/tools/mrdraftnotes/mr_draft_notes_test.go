@@ -547,6 +547,7 @@ func TestDraftNotePublishAll_Body_CarriesExactlyTheReviewOptionsGiven(t *testing
 		{name: "nothing set", input: PublishAllInput{}, want: map[string]any{}},
 		{name: "note only", input: PublishAllInput{Note: "Looks good overall"}, want: map[string]any{"note": "Looks good overall"}},
 		{name: "internal false", input: PublishAllInput{Note: "Visible", Internal: &internalOff}, want: map[string]any{"note": "Visible", "internal": false}},
+		{name: "two drafts of the caller's", input: PublishAllInput{IDs: []int64{7, 9}}, want: map[string]any{"ids": []any{float64(7), float64(9)}}},
 		{name: "reviewer state only", input: PublishAllInput{ReviewerState: "reviewed"}, want: map[string]any{"reviewer_state": "reviewed"}},
 		{
 			name:  "every option",
@@ -587,6 +588,28 @@ func TestDraftNotePublishAll_Body_CarriesExactlyTheReviewOptionsGiven(t *testing
 			}
 			if !reflect.DeepEqual(sent, tt.want) {
 				t.Errorf("bulk_publish body = %#v, want %#v", sent, tt.want)
+			}
+		})
+	}
+}
+
+// TestDraftNotePublishAll_IDsThatNameNoDraft_AreRefused holds ids to naming
+// drafts: an empty list would ask GitLab to publish none and answer success,
+// and an ID that is not one would be left out in silence.
+func TestDraftNotePublishAll_IDsThatNameNoDraft_AreRefused(t *testing.T) {
+	tests := []struct {
+		name string
+		ids  []int64
+		want string
+	}{
+		{"an empty list", []int64{}, "ids names no draft note"},
+		{"an ID that is none", []int64{7, 0}, "ids[1] must be the ID of a draft note"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := PublishAll(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), PublishAllInput{ProjectID: "42", MRIID: 1, IDs: tt.ids})
+			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), actionDraftNoteList) {
+				t.Errorf("PublishAll() error = %v, want it to say %q and name %s", err, tt.want, actionDraftNoteList)
 			}
 		})
 	}

@@ -12,7 +12,6 @@ import (
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/issues"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/mrapprovals"
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -496,9 +495,16 @@ func issueStateCell(state string) string {
 }
 
 // FormatCreatePipelineMarkdown renders the pipeline a merge request just
-// created as the card of one object.
-func FormatCreatePipelineMarkdown(p pipelines.Output) string {
+// created as the card of one object, and a creation GitLab only queued as the
+// word that it did.
+func FormatCreatePipelineMarkdown(p CreatePipelineOutput) string {
 	var b strings.Builder
+	if p.CreationQueued {
+		c := toolutil.NewCard(&b, "Pipeline Creation Queued")
+		c.Markdown("Result", "GitLab accepted the request and creates the pipeline in the background. The creation can still fail")
+		c.End(toolutil.HintAction(actionMRPipelines, "find the pipeline once GitLab has created it"))
+		return b.String()
+	}
 	c := toolutil.NewCard(&b, fmt.Sprintf("%s Pipeline #%d Created", toolutil.PipelineStatusEmoji(p.Status), p.ID))
 	c.Int("ID", p.ID)
 	c.Markdown("Status", pipelineStatusCell(p.Status))
