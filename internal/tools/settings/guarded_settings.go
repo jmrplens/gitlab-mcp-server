@@ -74,9 +74,19 @@ var schemaTypes = map[valueKind]string{
 	kindTexts: "array", kindObject: "object", kindObjects: "array",
 }
 
+// elementTypes are the JSON Schema types of the elements of the kinds that
+// are lists. A served array always says what it holds, since the function
+// calling of OpenAI and of Gemini refuses a request whose schema leaves it out.
+var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "object"}
+
 // UpdateSettingsProperties are the members the input schema of the update
 // gives its settings object: the guarded settings and every setting held to a
 // closed list of values. The object stays open to the rest.
+//
+// A member takes null where the handler does, since the individual surface
+// and the meta surface's full mode hold a call to this schema before the
+// handler runs: a setting GitLab reads null as unset for, and every one
+// client-go models, whose null it leaves out of the request.
 func UpdateSettingsProperties() map[string]any {
 	named := maps.Clone(guardedSettings)
 	for _, name := range guardedUnmodeledSettings {
@@ -90,6 +100,12 @@ func UpdateSettingsProperties() map[string]any {
 	properties := make(map[string]any, len(named))
 	for name, spec := range named {
 		property := map[string]any{"type": schemaTypes[spec.kind], "description": spec.does()}
+		if _, modeled := guardedSettings[name]; modeled || spec.nullable {
+			property["type"] = []any{"null", schemaTypes[spec.kind]}
+		}
+		if element, isList := elementTypes[spec.kind]; isList {
+			property["items"] = map[string]any{"type": element}
+		}
 		if len(spec.values) > 0 {
 			enum := make([]any, 0, len(spec.values))
 			for _, value := range spec.values {

@@ -470,6 +470,29 @@ func TestRedactSecretParams_EachTagMode(t *testing.T) {
 			}},
 		},
 		{
+			name: "names reads a value that is a URL whatever its name",
+			params: map[string]any{"config": map[string]any{
+				"ci_telemetry_otel_endpoint": "https://u:p4ss@otel.example.com/x",
+				"clone_root":                 "ssh://git:p4ss@git.example.com, https://b.example.com",
+				"allowlist":                  []any{"https://u:p4ss@a.example.com", "*.example.com", "10.0.0.0/8"},
+				"custom_values":              map[string]any{"item_template": "https://ext.example.com/item?sig=abc"},
+				"collector_host":             "https://collector.example.com",
+				"internal_regex":             `^https://u:p@.*\.example\.com$`,
+				"help_page_text":             "Sign in at https://u:p@example.com first.",
+				"notification_email":         "admin@example.com",
+			}},
+			want: map[string]any{"config": map[string]any{
+				"ci_telemetry_otel_endpoint": "https://REDACTED@otel.example.com/x",
+				"clone_root":                 "ssh://REDACTED@git.example.com, https://b.example.com",
+				"allowlist":                  []any{"https://REDACTED@a.example.com", "*.example.com", "10.0.0.0/8"},
+				"custom_values":              map[string]any{"item_template": "https://ext.example.com/item?sig=REDACTED"},
+				"collector_host":             "https://collector.example.com",
+				"internal_regex":             `^https://u:p@.*\.example\.com$`,
+				"help_page_text":             "Sign in at https://u:p@example.com first.",
+				"notification_email":         "admin@example.com",
+			}},
+		},
+		{
 			name: "by name redacts the value of a pair whose name is a credential's",
 			params: map[string]any{"inputs": []any{
 				map[string]any{"name": "deploy_token", "value": "glpat-1"},

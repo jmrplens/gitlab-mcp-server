@@ -250,6 +250,8 @@ See the [output format reference](https://docs.jmrp.io/gitlab-mcp-server/referen
 
 **Every `enum` a served input schema carries is a list of non-empty strings**, since Gemini refuses a whole request for an integer, `null` or `""` member: the catalog keeps any other enum, the served copy states its values in the description, and `guardUnservableEnums` (wired by `NewActionSpec`) refuses a value outside it before the handler runs, on every surface; a "remove" value moves to a flag such as `clear_health_status`. `TestEveryUnservableEnum_IsRefusedByTheHandlerBeforeAnyRequest`, `TestCreateServer_ServedInputSchemas_CarryOnlyStringEnums` and `make check-surface-quality` (`input-schema-enum`) gate it. See [Served enums](docs/development/tool-surfaces-and-action-core.md#served-enums).
 
+**Every array a served input schema carries has an `items` object**, the meta `compact` mode aside, which a schema written by hand has to state; `make check-surface-quality` (`input-schema-array`) gates it. See [Served arrays](docs/development/tool-surfaces-and-action-core.md#served-arrays).
+
 ### Tool naming convention
 
 A tool's runtime name depends on the surface, and on the individual surface it is **declared**, not derived — `IndividualTool.Name` in the domain's `ActionSpec` — so never infer one from a formula.

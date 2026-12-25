@@ -22,9 +22,9 @@ func answering(answer string) http.Handler {
 }
 
 // TestSettings_CredentialsOfTheAnswer_AreHidden verifies that neither the read
-// nor the update publishes a credential GitLab sends back, the ones inside a
-// URL and inside an object included, and that a setting only named after one
-// keeps its value.
+// nor the update publishes a credential GitLab sends back, the ones inside an
+// object and inside a URL included, whether or not the setting's name says it
+// holds one, and that a setting only named after a credential keeps its value.
 func TestSettings_CredentialsOfTheAnswer_AreHidden(t *testing.T) {
 	const answer = `{
 		"akismet_api_key": "s3cr3t",
@@ -32,6 +32,8 @@ func TestSettings_CredentialsOfTheAnswer_AreHidden(t *testing.T) {
 		"runners_registration_token": "s3cr3t",
 		"secret_detection_service_url": "https://u:s3cr3t@detect.example.com",
 		"elasticsearch_url": ["https://u:s3cr3t@es.example.com"],
+		"ci_telemetry_otel_endpoint": "https://u:s3cr3t@otel.example.com/x",
+		"product_analytics_data_collector_host": "https://u:s3cr3t@collector.example.com",
 		"vscode_extension_marketplace": {"custom_values": {"service_url": "https://u:s3cr3t@ext.example.com"}},
 		"slack_app_secret": "",
 		"eks_secret_access_key": null,
@@ -49,6 +51,8 @@ func TestSettings_CredentialsOfTheAnswer_AreHidden(t *testing.T) {
 		"runners_registration_token":              "REDACTED",
 		"secret_detection_service_url":            "https://REDACTED@detect.example.com",
 		"elasticsearch_url":                       []any{"https://REDACTED@es.example.com"},
+		"ci_telemetry_otel_endpoint":              "https://REDACTED@otel.example.com/x",
+		"product_analytics_data_collector_host":   "https://REDACTED@collector.example.com",
 		"vscode_extension_marketplace":            map[string]any{"custom_values": map[string]any{"service_url": "https://REDACTED@ext.example.com"}},
 		"slack_app_secret":                        "",
 		"eks_secret_access_key":                   nil,
@@ -138,6 +142,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_availability": "default_on",
 		"duo_chat_expiration_column": "created_at",
 		"helm_max_packages_count": 1000,
+		"security_scan_stale_after_days": 90,
 		"jira_forge_app_id": "",
 		"home_page_url": "https://example.com/",
 		"default_branch_name": "main",
@@ -155,6 +160,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_availability":               "never_on",
 		"duo_chat_expiration_column":     "created_at",
 		"helm_max_packages_count":        nil,
+		"security_scan_stale_after_days": nil,
 		"jira_forge_app_id":              nil,
 		"home_page_url":                  "https://example.com",
 		"dependency_management_settings": map[string]any{},
@@ -280,6 +286,29 @@ func TestGet_WithoutNames_SaysNothingAboutTheSettings(t *testing.T) {
 				t.Errorf("Get() answered %d settings and about %v, want every setting and nothing about them", len(out.Settings), out.About)
 			}
 		})
+	}
+}
+
+// TestUpdateSettingsProperties_TakeWhatTheHandlerTakes verifies the types of
+// the settings the served schema names: null is in one exactly where the
+// handler takes null, since a schema stricter than the handler refuses the
+// call before it, and a list says what it holds, without which a function
+// calling API refuses the whole tool list.
+func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
+	properties := UpdateSettingsProperties()
+	for name := range properties {
+		t.Run(name+" null", func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			types, isList := property["type"].([]any)
+			refused := unsendableSettings(map[string]any{name: nil})
+			if takes := isList && slices.Contains(types, any("null")); takes != (refused.count() == 0) {
+				t.Errorf("the schema types %s as %v, want null in it only where the handler takes null", name, property["type"])
+			}
+		})
+	}
+	sources, _ := properties["disabled_oauth_sign_in_sources"].(map[string]any)
+	if want := map[string]any{"type": "string"}; !reflect.DeepEqual(sources["items"], want) {
+		t.Errorf("the schema describes the elements of disabled_oauth_sign_in_sources as %v, want %v", sources["items"], want)
 	}
 }
 

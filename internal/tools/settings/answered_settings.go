@@ -20,9 +20,10 @@ import (
 // answeredSettings says what of the settings object is not read by its name.
 // GitLab answers an administrator with the credentials the instance holds for
 // other services, and [toolutil.RedactSecretParams] hides every member named
-// like one, a user and token inside a URL included. The members declared here
-// are the ones that rule gets wrong: named like a credential and none, or a
-// URL whose address is worth reading.
+// like one, and the user, query values and fragment of every value that is a
+// URL, whatever the setting is called. The members declared here are the ones
+// that rule gets wrong: named like a credential and none, or a URL whose
+// address is worth reading.
 type answeredSettings struct {
 	GranularTokensEnforcedAfter            any `json:"granular_tokens_enforced_after"`
 	InstanceTokenPrefix                    any `json:"instance_token_prefix"`
@@ -77,7 +78,10 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 	for _, key := range slices.Sorted(maps.Keys(patch)) {
 		name := strings.ToLower(key)
 		answered, present := answer[name]
-		if !present || !confirms(patch[key], answered, len(unmodeledSettings[name].values) > 0) {
+		spec := unmodeledSettings[name]
+		// A null that puts the default back is answered with the default.
+		putBack := spec.resets && patch[key] == nil
+		if !present || !putBack && !confirms(patch[key], answered, len(spec.values) > 0) {
 			unconfirmed = append(unconfirmed, name)
 		}
 	}

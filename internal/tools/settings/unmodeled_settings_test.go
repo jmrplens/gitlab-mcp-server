@@ -36,6 +36,7 @@ func TestSettingSpec_Accepts_HoldsAValueToItsKind(t *testing.T) {
 		{name: "text", spec: text(""), takes: []string{`""`, `"1 month"`}, refuses: []string{"5", "null", "{}"}},
 		{name: "text on a closed list", spec: text("", "lite", "standard"), takes: []string{`"lite"`}, refuses: []string{`"deep"`, `""`}},
 		{name: "text or null", spec: text("").orNull(), takes: []string{"null", `"x"`}, refuses: []string{"5"}},
+		{name: "whole or null for the default", spec: whole("").orNullForDefault(), takes: []string{"null", "10"}, refuses: []string{`"10"`}},
 		{name: "texts", spec: texts(""), takes: []string{"[]", `["a","b"]`}, refuses: []string{`"a"`, `["a",1]`, "{}"}},
 		{name: "object", spec: object(""), takes: []string{"{}", `{"enabled":true}`}, refuses: []string{"[]", `"{}"`}},
 		{name: "objects", spec: objects(""), takes: []string{"[]", `[{"name":"x"}]`}, refuses: []string{"{}", `[{"name":"x"},"y"]`}},
@@ -127,6 +128,15 @@ func TestSettingSpec_Describe_SaysWhatItTakesAndNeeds(t *testing.T) {
 		{
 			name: "numbers and null", spec: whole("Bits.").oneOf(0, -1).orNull().ultimate(),
 			want: "Takes one of 0, -1, or null to clear it. Bits. Ultimate license.",
+		},
+		{
+			name: "null for the default", spec: whole("Minutes.").orNullForDefault(),
+			want: "Takes a whole number, or null for the default. Minutes.",
+		},
+		{
+			name: "a ceiling with a feature flag in each place it is read", spec: limit("files read", 0).behindEither("csv_limits", "for the CSV", "graphql_limits", "for the GraphQL fields"),
+			want: "Takes a whole number. Maximum number of files read. 0 turns the limit off; the default is 0. " +
+				"It counts for the CSV only while GitLab's csv_limits feature flag is on, and for the GraphQL fields only while graphql_limits is.",
 		},
 	}
 	for _, tt := range tests {
@@ -280,8 +290,6 @@ func TestUnmodeledSettings_WhereAFeatureFlagIsAllItNeeds_ItIsNamed(t *testing.T)
 		"repository_read_request_limit":                                     "enforce_repository_read_rate_limit",
 		"repository_read_request_limit_unauthenticated":                     "enforce_repository_read_rate_limit",
 		"repository_read_request_limit_unauthenticated_per_namespace":       "enforce_repository_read_rate_limit",
-		"scanned_resources_artifacts_count_limit":                           "scanned_resources_csv_limits",
-		"scanned_resources_artifacts_size_limit_megabytes":                  "scanned_resources_csv_limits",
 		"scanned_resources_csv_download_limit":                              "scanned_resources_csv_limits",
 		"scanned_resources_pipelines_query_limit":                           "scanned_resources_graphql_limits",
 		"seat_usage_export_limit":                                           "enforce_billed_users_scan_rate_limits",
@@ -391,6 +399,51 @@ func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) 
 		t.Run(name, func(t *testing.T) {
 			if described := unmodeledSettings[name].describe(); !strings.Contains(described, said) {
 				t.Errorf("%s is described as %q, want %q in it", name, described, said)
+			}
+		})
+	}
+}
+
+// TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes verifies the facts
+// read in GitLab's source that a description or a refusal rests on: null is
+// taken where the reader answers the default for it and refused where a job
+// would fail on it, both feature flags of the scanned resources ceilings are
+// named, the date of the token enforcement may be set already, and every
+// scope the API takes is on the list. A setting that takes null is on no
+// closed list, since the enum of its schema could not say so.
+func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
+	for name, takes := range map[string]bool{
+		"security_mr_report_cache_lifetime_minutes": true,
+		"security_scan_stale_after_days":            true,
+		"ci_job_telemetry_sampling_rate":            false,
+	} {
+		t.Run(name+" null", func(t *testing.T) {
+			if got := unmodeledSettings[name].accepts(nil); got != takes {
+				t.Errorf("%s accepts null = %t, want %t", name, got, takes)
+			}
+		})
+	}
+	for name, said := range map[string][]string{
+		"scanned_resources_artifacts_count_limit":          {"scanned_resources_csv_limits", "scanned_resources_graphql_limits"},
+		"scanned_resources_artifacts_size_limit_megabytes": {"scanned_resources_csv_limits", "scanned_resources_graphql_limits"},
+		"enforce_granular_tokens":                          {"in this patch or before"},
+		"default_search_scope":                             {"one of", " issues,", " work_items,"},
+	} {
+		t.Run(name+" description", func(t *testing.T) {
+			for _, part := range said {
+				if described := unmodeledSettings[name].describe(); !strings.Contains(described, part) {
+					t.Errorf("%s is described as %q, want %q in it", name, described, part)
+				}
+			}
+		})
+	}
+	for name, spec := range unmodeledSettings {
+		if !spec.nullable {
+			continue
+		}
+		t.Run(name+" list", func(t *testing.T) {
+			if len(spec.values) > 0 {
+				t.Errorf("%s takes null and is held to %v, which the enum of its schema refuses null with", name, spec.values)
 			}
 		})
 	}

@@ -58,8 +58,10 @@ type settingSpec struct {
 	// list.
 	values  []string
 	numbers []int
-	// nullable is set where GitLab reads null as "not set".
+	// nullable is set where GitLab reads null as "not set", and resets where
+	// what it then has is the default, which is what it answers with.
 	nullable bool
+	resets   bool
 	about    string
 }
 
@@ -101,6 +103,14 @@ func (s settingSpec) ultimate() settingSpec { s.tier = tierUltimate; return s }
 // orNull marks a setting GitLab lets null clear.
 func (s settingSpec) orNull() settingSpec { s.nullable = true; return s }
 
+// orNullForDefault marks a setting null puts back to its default: its reader
+// in the ApplicationSetting model answers the default for a null, and
+// jsonb_accessor stores what the reader answers.
+func (s settingSpec) orNullForDefault() settingSpec {
+	s.nullable, s.resets = true, true
+	return s
+}
+
 // oneOf holds a setting that takes a whole number to numbers.
 func (s settingSpec) oneOf(numbers ...int) settingSpec { s.numbers = numbers; return s }
 
@@ -137,6 +147,14 @@ func (s settingSpec) overwritesUnlocked(holders string) settingSpec {
 	return s.overwrites(holders + ", except where a group locked its own")
 }
 
+// behindEither says which of two feature flags of GitLab's makes the setting
+// count, for a setting read in two places with a flag of its own in each.
+func (s settingSpec) behindEither(featureFlag, where, otherFlag, otherWhere string) settingSpec {
+	s.about += " It counts " + where + " only while GitLab's " + featureFlag + " feature flag is on, and " +
+		otherWhere + " only while " + otherFlag + " is."
+	return s
+}
+
 // onGitLabCom says the setting works on GitLab.com alone.
 func (s settingSpec) onGitLabCom() settingSpec {
 	s.about += " GitLab.com only."
@@ -152,7 +170,10 @@ func (s settingSpec) takes() string {
 	case len(s.numbers) > 0:
 		takes = "one of " + strings.Join(strings.Fields(strings.Trim(fmt.Sprint(s.numbers), "[]")), ", ")
 	}
-	if s.nullable {
+	switch {
+	case s.resets:
+		takes += ", or null for the default"
+	case s.nullable:
 		takes += ", or null to clear it"
 	}
 	return takes
@@ -240,6 +261,10 @@ var renamedSettings = map[string]string{
 // unmodeledSettings are the settings of [unmodeledSettingParams], each with
 // what it takes and does. TestUnmodeledSettings_AreTheSettingsTheRequestCarries
 // holds the two to the same names.
+//
+// GitLab also saves a null ci_job_telemetry_sampling_rate, and then fails on
+// it: Ci::Build compares the rate with 0.0 as a job changes state. That
+// setting is therefore not one null clears.
 var unmodeledSettings = map[string]settingSpec{
 	"active_context_pause_indexing":                              flag("Pauses the indexing that feeds GitLab Duo's semantic code search.").premium(),
 	"ai_audit_events_storage_enabled":                            flag("Stores AI audit events for every group and project, and changes the setting in all of them. Turning it on or off also sets the AI Governance settings that are not locked.").premium(),
@@ -300,8 +325,8 @@ var unmodeledSettings = map[string]settingSpec{
 	"deactivation_email_additional_text":                         text("Text added to the email a user gets when their account is deactivated, which is sent only while user_deactivation_emails_enabled is on.").orNull(),
 	"default_dark_syntax_highlighting_theme":                     whole("ID of the syntax highlighting theme new and signed-out users see in dark mode. The default is 2."),
 	"default_remove_source_branch_after_merge":                   flag("Selects Delete source branch by default in new projects."),
-	"default_search_scope": text("Scope a search opens on when the user names none.", "system default", "projects", "groups", "blobs", "work_items",
-		"merge_requests", "wiki_blobs", "commits", "notes", "milestones", "users", "snippet_titles"),
+	"default_search_scope": text("Scope a search opens on when the user names none. issues is the old name of work_items, which GitLab keeps for the API.",
+		"system default", "projects", "groups", "blobs", "work_items", "issues", "merge_requests", "wiki_blobs", "commits", "notes", "milestones", "users", "snippet_titles"),
 	"delay_user_account_self_deletion":                     flag("Waits seven days before deleting an account whose user asked to delete it, when that user has commented or has created an issue or a merge request. Any other account is deleted at once."),
 	"delete_merged_branches_limit":                         limit("requests a minute per user to delete every merged branch", 0).behind("delete_merged_branches_rate_limit"),
 	"deny_all_requests_except_allowed":                     flag("Blocks every outbound request of the instance except to the addresses in outbound_local_requests_whitelist. Webhooks, integrations and GitLab Duo stop working until their hosts are on it."),
@@ -359,9 +384,9 @@ var unmodeledSettings = map[string]settingSpec{
 	"elasticsearch_indexing_timeout_minutes":       whole("Minutes one advanced search indexing job may take. The default is 30.").premium(),
 	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
 	"enable_language_server_restrictions":          flag("Refuses GitLab Language Server clients older than minimum_language_server_version. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
-	"enabled_expanded_logging":                     flag("Logs in full what users send to GitLab Duo models and what the models answer, self-hosted or not, and the calls made to GitLab's own MCP server.").premium(),
+	"enabled_expanded_logging":                    flag("Logs in full what users send to GitLab Duo models and what the models answer, self-hosted or not, and the calls made to GitLab's own MCP server.").premium(),
 	"enforce_email_subaddress_restrictions":        flag("Refuses a new or changed email that is the same address, subaddress aside, as a banned user's or as that of five accounts, and bans every active user who shares that address with a user being banned."),
-	"enforce_granular_tokens": flag("Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which the patch needs. " +
+	"enforce_granular_tokens": flag("Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which has to be set, in this patch or before. " +
 		"The legacy tokens they have keep working."),
 	"enforce_pipl_compliance":                                           flag("Enforces China's data protection law, the PIPL: emails the users GitLab counts as subject to it that their access will end, and lets administrators block and then delete them.").onGitLabCom(),
 	"environment_delete_rows_limit_per_user":                            limit("deployment, job and merge request link rows a minute each user can delete with environments", 20000).behind("rate_limit_environment_delete_rows"),
@@ -487,15 +512,15 @@ var unmodeledSettings = map[string]settingSpec{
 	"root_moved_permanently_redirection":                                flag("Answers the root address with 301 instead of 302 to a visitor who is not signed in, for crawlers to index the page it redirects to."),
 	"rubygems_package_requests_forwarding":                              flag("Meant to forward a request for a gem the package registry does not have to rubygems.org.").doesNothing().premium(),
 	"scan_execution_policies_per_configuration_limit":                   whole("Scan execution policies one security policy project may enable, from 0 to 20, unless its top-level group has a limit of its own. The default is 5.").ultimate(),
-	"scanned_resources_artifacts_count_limit":                           limit("DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behind("scanned_resources_csv_limits").ultimate(),
-	"scanned_resources_artifacts_size_limit_megabytes":                  limit("megabytes of DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behind("scanned_resources_csv_limits").ultimate(),
+	"scanned_resources_artifacts_count_limit":                           limit("DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behindEither("scanned_resources_csv_limits", "for the CSV", "scanned_resources_graphql_limits", "for the GraphQL fields").ultimate(),
+	"scanned_resources_artifacts_size_limit_megabytes":                  limit("megabytes of DAST and API fuzzing artifacts read for a pipeline's scanned resources", 0).behindEither("scanned_resources_csv_limits", "for the CSV", "scanned_resources_graphql_limits", "for the GraphQL fields").ultimate(),
 	"scanned_resources_csv_download_limit":                              limit("scanned resources CSV downloads a minute per user", 0).behind("scanned_resources_csv_limits").ultimate(),
 	"scanned_resources_pipelines_query_limit":                           limit("pipelines a minute per user whose scanned resources are queried", 0).behind("scanned_resources_graphql_limits").ultimate(),
 	"seat_usage_export_limit":                                           limit("seat usage exports an hour per user and top-level group", 10).behind("enforce_billed_users_scan_rate_limits"),
 	"secret_detection_service_auth_token":                               text("Token the instance signs in to the secret detection service with. A credential.").behind("use_secret_detection_service").onGitLabCom().ultimate().orNull(),
 	"secret_detection_service_url":                                      text("Address of the secret detection service. An empty text leaves the detection to the instance itself.").behind("use_secret_detection_service").onGitLabCom().ultimate(),
-	"security_mr_report_cache_lifetime_minutes":                         whole("Minutes the security reports of a merge request are cached, from 10 to 60. The default is 10.").premium(),
-	"security_scan_stale_after_days":                                    whole("Days security scan data is kept, from 7 to 90, and then deleted for good.").premium(),
+	"security_mr_report_cache_lifetime_minutes":                         whole("Minutes the security reports of a merge request are cached, from 10 to 60. The default is 10.").premium().orNullForDefault(),
+	"security_scan_stale_after_days":                                    whole("Days security scan data is kept, from 7 to 90, and then deleted for good. The default is 90, and 30 on GitLab.com.").premium().orNullForDefault(),
 	"sentry_clientside_traces_sample_rate":                              number("Share of browser traces sent to Sentry, from 0 to 1, while sentry_enabled is on. The default is 0."),
 	"show_migrate_from_jenkins_banner":                                  flag("Meant to show a banner on merge requests of projects with Jenkins pipelines that suggests moving to GitLab CI/CD.").doesNothing(),
 	"sidekiq_timezone_override":                                         text("IANA time zone, such as America/Chicago, of every scheduled Sidekiq job. An empty text uses the one of the instance.").orNull(),

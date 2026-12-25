@@ -1301,6 +1301,8 @@ A later rule, **`input-schema-root`**, reports a tool whose served input schema 
 
 **`input-schema-enum`** reads the same listings and reports a tool whose served input schema carries, at any depth, an `enum` that is not a list of non-empty strings, which Gemini's function parameters refuse for a whole request. Where such an enum's values go instead, and what refuses a value outside them, is in [Served enums](tool-surfaces-and-action-core.md#served-enums).
 
+**`input-schema-array`** reads the same listings, the meta surface's `compact` ones left out, and reports a tool whose served input schema carries, at any depth, an array with no `items` object, which the function calling of OpenAI and of Gemini refuses for a whole request. See [Served arrays](tool-surfaces-and-action-core.md#served-arrays).
+
 #### Usage
 
 ```bash

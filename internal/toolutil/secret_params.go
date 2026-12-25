@@ -16,6 +16,7 @@ import (
 	"maps"
 	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -33,9 +34,10 @@ import (
 //     a Go map decodes from, with the object's keys left visible, for a map of
 //     CI/CD variable names to their values.
 //   - [SecretTagNames]: the members of a free-form object, at any depth, whose
-//     names say they carry a credential ([IsCredentialName]), for a map passed
-//     through to GitLab whose members the struct does not spell, such as an
-//     integration's configuration or the application settings.
+//     names say they carry a credential ([IsCredentialName]), and the
+//     credentials of every value that is a URL, for a map passed through to
+//     GitLab whose members the struct does not spell, such as an integration's
+//     configuration or the application settings.
 //   - [SecretTagURL]: the user information, the query values and the fragment
 //     of a URL, which is where a URL carries a credential
 //     (https://user:token@host/repo.git, the signature of a presigned object
@@ -659,10 +661,21 @@ func redactSecretElements(items []any, redact func(any) (any, bool)) (any, bool)
 	return out, true
 }
 
+// urlText matches text that is a URL with a scheme and an authority, or a
+// comma-separated list of them, and nothing else: a sentence that mentions
+// one is prose, and a pattern such as ^https://.* starts with no scheme.
+var urlText = regexp.MustCompile(`^\s*[A-Za-z][A-Za-z0-9+.-]*://\S+(?:,\s+[A-Za-z][A-Za-z0-9+.-]*://\S+)*\s*$`)
+
 // redactNamedCredentials redacts, at any depth of a free-form object, every
-// member [redactNamedMember] reads as a credential.
+// member [redactNamedMember] reads as a credential, and the credentials of
+// every value that is itself a URL ([urlText]), which it can carry under a
+// name that says nothing of one, such as an endpoint or a host.
 func redactNamedCredentials(value any) (any, bool) {
 	switch typed := value.(type) {
+	case string:
+		if urlText.MatchString(typed) {
+			return redactURLCredentials(typed)
+		}
 	case map[string]any:
 		return redactSecretMembers(typed, redactNamedMember)
 	case []any:
@@ -674,9 +687,9 @@ func redactNamedCredentials(value any) (any, bool) {
 // redactNamedMember redacts one member of a free-form object by its name: the
 // whole value when the name says it carries a credential ([IsCredentialName])
 // and the value can ([credentialCarrierValue]), the credentials of a URL
-// ([redactURLCredentials]) when the name says the value is one ([isURLName]), which
-// can authenticate whatever the name says, and otherwise whatever the value
-// holds at any depth.
+// ([redactURLCredentials]) when the name says the value is one ([isURLName]),
+// whatever its shape, and otherwise whatever the value holds at any depth, a
+// URL under any other name included.
 func redactNamedMember(key string, item any) (any, bool) {
 	if IsCredentialName(key) {
 		if credentialCarrierValue(key, item) {

@@ -552,7 +552,9 @@ The tag's value says what of the field is secret:
   `pass_through` does not, and `secret_id`, a Vault AppRole's credential,
   reads as one although `_id` is metadata elsewhere. A member whose name
   ends in `url` or `uri` has the credentials of its URL redacted as `url`
-  redacts them, whatever the rest of its name says.
+  redacts them, whatever the rest of its name says, and so does any other
+  value that is itself a URL with a scheme, or a comma-separated list of
+  them, such as the application setting `ci_telemetry_otel_endpoint`.
 - `secret:"url"`: the user information, query values and fragment of a URL,
   keeping its scheme, host and path, for a mirror's remote, an import's
   source or an export's upload destination. A URL it cannot read that way is
@@ -680,6 +682,18 @@ a `toolutil.Nullable`, which asks for a removal, a blank for a required
 parameter and a blank element of a list are all left for the schema to judge.
 `TestCreateServer_ClosedInputs_LeftBlank_AreLeftOut` holds every surface to
 it.
+
+### Served arrays
+
+Every array a served input schema carries, at any depth, says what it holds in
+an `items` object, since the function calling of OpenAI and of Gemini refuses a
+whole request for one that does not. A schema reflected from a Go type always
+has it; one written by hand, such as the members `UpdateSettingsProperties`
+gives the application settings, has to write it. The meta `compact` mode is
+outside the rule: its definitions keep the type of each property and say what
+a list holds only where its elements have an `enum`.
+`TestCreateServer_ServedInputSchemas_DescribeTheElementsOfEveryArray` in
+`cmd/server` and `make check-surface-quality` (`input-schema-array`) gate it.
 
 ## Historical Duplication
 
