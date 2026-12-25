@@ -37,17 +37,26 @@ type CreateInput struct {
 	AssigneeID  int64    `json:"assignee_id,omitempty" jsonschema:"Single user ID to assign (use assignee_ids for multiple)"`
 	AssigneeIDs []int64  `json:"assignee_ids,omitempty" jsonschema:"User IDs to assign. More than one needs Premium or Ultimate: below them, on an unlicensed instance or a Free GitLab.com namespace, GitLab keeps only the first"`
 	Labels      []string `json:"labels,omitempty" jsonschema:"Label names to apply"`
-	MilestoneID int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate. Mutually exclusive with milestone"`
-	Milestone   string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the issue without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
-	EpicID      int64    `json:"epic_id,omitempty" tier:"premium" jsonschema:"Epic ID to associate the issue with"`
-	Weight      *int64   `json:"weight,omitempty" tier:"premium" jsonschema:"Issue weight, 0 or higher"`
-	DueDate     string   `json:"due_date,omitempty" jsonschema:"Due date in YYYY-MM-DD format"`
-	StartDate   string   `json:"start_date,omitempty" jsonschema:"Start date in YYYY-MM-DD format. GitLab reads it from 19.1"`
-	Severity    string   `json:"severity,omitempty" jsonschema:"Severity of an incident (unknown, low, medium, high, critical). GitLab applies it to incidents only"`
+	// AddLabels and RemoveLabels are applied to the labels the new issue
+	// starts with, which are labels and what a quick action of the
+	// description sets (Issuable::Callbacks::Labels). It looks RemoveLabels up
+	// after it creates the names of AddLabels and before those of Labels.
+	AddLabels    []string `json:"add_labels,omitempty" jsonschema:"Label names to apply beside labels and the ones a /label quick action of the description sets. GitLab creates one that does not exist when the caller may create labels"`
+	RemoveLabels []string `json:"remove_labels,omitempty" jsonschema:"Label names to leave off the new issue, whether labels, add_labels or a quick action of the description names them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on"`
+	MilestoneID  int64    `json:"milestone_id,omitempty" jsonschema:"Milestone ID to associate. Mutually exclusive with milestone"`
+	Milestone    string   `json:"milestone,omitempty" jsonschema:"Title of a project or ancestor-group milestone to associate, matched exactly (case-sensitive). GitLab leaves the issue without a milestone when no milestone has that title. Mutually exclusive with milestone_id"`
+	EpicID       int64    `json:"epic_id,omitempty" tier:"premium" jsonschema:"Epic ID to associate the issue with"`
+	Weight       *int64   `json:"weight,omitempty" tier:"premium" jsonschema:"Issue weight, 0 or higher"`
+	DueDate      string   `json:"due_date,omitempty" jsonschema:"Due date in YYYY-MM-DD format"`
+	StartDate    string   `json:"start_date,omitempty" jsonschema:"Start date in YYYY-MM-DD format. GitLab reads it from 19.1"`
+	Severity     string   `json:"severity,omitempty" jsonschema:"Severity of an incident (unknown, low, medium, high, critical). GitLab applies it to incidents only"`
 
 	// Behavior flags
 	Confidential *bool  `json:"confidential,omitempty" jsonschema:"Mark issue as confidential"`
 	CreatedAt    string `json:"created_at,omitempty" jsonschema:"Creation date override (ISO 8601, requires admin permissions)"`
+	// GitLab drops discussion_locked for a caller who cannot administer the
+	// issue rather than refusing it (IssuableBaseService#filter_params).
+	DiscussionLocked *bool `json:"discussion_locked,omitempty" jsonschema:"Create the issue with its discussion locked, so only project members can comment. GitLab ignores it, without an error, unless the caller may administer the project's issues, so check discussion_locked in the answer"`
 
 	// Discussion resolution
 	MergeRequestToResolveDiscussionsOf int64  `json:"merge_request_to_resolve_discussions_of,omitempty" jsonschema:"MR IID whose unresolved discussions become issues"`
@@ -443,7 +452,12 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	issue, _, err := client.GL().Issues.CreateIssue(string(input.ProjectID), opts, gl.WithContext(ctx))
+	issue, _, err := client.GL().Issues.CreateIssue(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"add_labels":        labelOptions(input.AddLabels),
+			"remove_labels":     labelOptions(input.RemoveLabels),
+			"discussion_locked": input.DiscussionLocked,
+		}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusNotFound) {
 			return Output{}, toolutil.WrapErrWithHint("issueCreate", err,

@@ -1014,8 +1014,8 @@ const (
 )
 
 // extendedStatsQuery returns the query the extended-filter calls below must
-// produce, which the global route extends by the "in" parameter only it
-// offers. Every value is distinct from every other for the reason the
+// produce, which the global call extends by an "in" the other two refuse
+// without a search. Every value is distinct from every other for the reason the
 // timestamps above are.
 //
 // It is built fresh per call because [url.Values] is a map and a shared one
@@ -1069,8 +1069,7 @@ func TestGet_ExtendedFilters(t *testing.T) {
 
 // TestGetGroup_ExtendedFilters checks that every extended filter the group
 // route offers reaches GitLab under its own name and with the caller's own
-// value, and that the group route sends no "in" parameter, which GitLab does
-// not offer there.
+// value, and that an "in" left out is not sent.
 func TestGetGroup_ExtendedFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, statsRequest(t, pathGroupStats, extendedStatsQuery(), commonStatsJSON))
 	_, err := GetGroup(t.Context(), client, GetGroupInput{
@@ -1094,7 +1093,7 @@ func TestGetGroup_ExtendedFilters(t *testing.T) {
 
 // TestGetProject_ExtendedFilters checks that every extended filter the project
 // route offers reaches GitLab under its own name and with the caller's own
-// value, and that the project route sends no "in" parameter either.
+// value, and that an "in" left out is not sent.
 func TestGetProject_ExtendedFilters(t *testing.T) {
 	client := testutil.NewTestClient(t, statsRequest(t, pathProjectStats, extendedStatsQuery(), commonStatsJSON))
 	_, err := GetProject(t.Context(), client, GetProjectInput{
@@ -1130,10 +1129,11 @@ func issueStatsSpecs(t *testing.T) []toolutil.ActionSpec {
 }
 
 // publishedJSONFields returns the json names a tool input struct publishes,
-// which is the set an input-schema override may name.
+// which is the set an input-schema override may name, the fields of the
+// embedded [PlanningFilters] among them.
 func publishedJSONFields(input any) map[string]bool {
 	fields := make(map[string]bool)
-	for field := range reflect.TypeOf(input).Fields() {
+	for _, field := range reflect.VisibleFields(reflect.TypeOf(input)) {
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name != "" && name != "-" {
 			fields[name] = true
@@ -1267,12 +1267,10 @@ func TestActionSpecs_RelatedActionsNameTheSiblingScopes(t *testing.T) {
 // Why that matters in both directions: an override whose PropertyPath matches
 // no property patches nothing and says nothing about it, so the constraint
 // never reaches the served schema and a model stays free to send a value
-// GitLab refuses. The three inputs are deliberately not the same shape, since
-// only the global route takes "in", so the copy-paste that would carry the
-// "in" override onto the group action is exactly what the first half catches
-// and the second half is what catches one being dropped. The vocabularies are
-// GitLab's documented ones for the issue statistics endpoints rather than a
-// copy of the source line, so the assertion and the code cannot drift together.
+// GitLab refuses. The first half catches an override left behind by a field
+// that went, and the second one being dropped. The vocabularies are GitLab's
+// documented ones for the issue statistics endpoints rather than a copy of the
+// source line, so the assertion and the code cannot drift together.
 func TestActionSpecs_EnumOverridesConstrainPublishedFields(t *testing.T) {
 	inputFields := map[string]map[string]bool{
 		"gitlab_get_issue_statistics":         publishedJSONFields(GetInput{}),
@@ -1282,6 +1280,10 @@ func TestActionSpecs_EnumOverridesConstrainPublishedFields(t *testing.T) {
 	vocabularies := map[string][]any{
 		"scope": {"created_by_me", "assigned_to_me", "all"},
 		"in":    {"title", "description", "title,description"},
+
+		"milestone_id":     {"None", "Any", "Upcoming", "Started"},
+		"not_milestone_id": {"None", "Any", "Upcoming", "Started"},
+		"health_status":    {"on_track", "needs_attention", "at_risk", "none", "any"},
 	}
 
 	for _, spec := range issueStatsSpecs(t) {

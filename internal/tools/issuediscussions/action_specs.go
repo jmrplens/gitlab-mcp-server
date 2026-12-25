@@ -163,13 +163,14 @@ func decorateIssueDiscussionMeta(options *toolutil.ActionSpecOptions, individual
 		}
 		options.IndividualTool.Description = "Add a reply note to an existing issue discussion thread. Returns: the created note (author, body, timestamps). See also: gitlab_create_issue_discussion, gitlab_get_issue_discussion, gitlab_update_issue_discussion_note."
 	case "gitlab_update_issue_discussion_note":
-		options.Usage = "Edit the body of an existing note in an issue discussion thread. Only the note author can edit a note. Identify the note with discussion_id plus note_id."
+		options.Usage = "Edit the body of an existing note in an issue discussion thread, or resolve or reopen that note with resolved, exactly one of the two. Only the note author can edit the body. Identify the note with discussion_id plus note_id. issue.discussion_resolve resolves the whole thread."
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaOneOfRequired("body", "resolved")}
 		options.Aliases = []string{"gitlab_update_issue_discussion_note", "edit issue discussion note", "update issue discussion reply", "modify issue thread comment"}
-		options.RelatedActions = []string{actionDiscussionAddNote, actionDiscussionDeleteNote, actionDiscussionGet}
+		options.RelatedActions = []string{actionDiscussionAddNote, actionDiscussionDeleteNote, actionDiscussionGet, actionDiscussionResolve}
 		options.ParameterGuidance = projectScopeGuidance()
 		options.ParameterGuidance["discussion_id"] = discussionIDGuidance()
 		options.ParameterGuidance["note_id"] = noteIDGuidance()
-		options.IndividualTool.Description = "Update the body of a note in an issue discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion."
+		options.IndividualTool.Description = "Update the body of a note in an issue discussion thread, or resolve or reopen the note. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion."
 	case "gitlab_delete_issue_discussion_note":
 		options.Usage = "Permanently delete a note from an issue discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id."
 		options.Aliases = []string{"gitlab_delete_issue_discussion_note", "delete issue discussion note", "remove issue discussion reply", "delete issue thread comment"}

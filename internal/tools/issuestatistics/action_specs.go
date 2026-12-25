@@ -80,29 +80,34 @@ func decorateIssueStatisticsMeta(options *toolutil.ActionSpecOptions, individual
 	// each text says where it may be refused and what counts issues there when
 	// it is (issue 1779).
 	case "gitlab_get_issue_statistics":
-		options.Usage = "Get aggregate issue counts (all, opened, closed) across projects, optionally filtered by labels, milestone, assignee, author, dates, or search. When scope is omitted GitLab answers scope=created_by_me and counts only the issues the caller created. Pass scope=all to count every issue the caller can see, which GitLab Self-Managed and Dedicated accept. GitLab.com may refuse scope=all here with 400, a restriction it is rolling out per user. When it does, pass scope=created_by_me or scope=assigned_to_me, or count one group's or project's issues with issue.statistics_get_group or issue.statistics_get_project, which count every issue the caller can see in it."
+		options.Usage = "Get aggregate issue counts (all, opened, closed) across projects, optionally filtered by labels, milestone, assignee, author, dates, or search, and by weight, epic, iteration or health status where the license has them. Each not_ filter counts the issues that do not match it. When scope is omitted GitLab answers scope=created_by_me and counts only the issues the caller created. Pass scope=all to count every issue the caller can see, which GitLab Self-Managed and Dedicated accept. GitLab.com may refuse scope=all here with 400, a restriction it is rolling out per user. When it does, pass scope=created_by_me or scope=assigned_to_me, or count one group's or project's issues with issue.statistics_get_group or issue.statistics_get_project, which count every issue the caller can see in it."
 		options.Aliases = []string{individualTool, "issue statistics", "count issues", "global issue counts"}
 		options.RelatedActions = []string{actionStatisticsGetGroup, actionStatisticsGetProject, "issue.list_all"}
 		options.IndividualTool.Description = "Get global issue count statistics: of the issues the caller created when scope is omitted, since GitLab defaults to scope=created_by_me, and of every issue the caller can see with scope=all, which GitLab.com may refuse here (if it does, pass scope=created_by_me or scope=assigned_to_me, or count a group's or a project's issues). Returns: a statistics object with nested counts (all, opened, closed). See also: gitlab_get_group_issue_statistics, gitlab_get_project_issue_statistics, gitlab_issue_list."
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "all"),
-			toolutil.SchemaEnumOverride("in", "title", "description", "title,description"),
-		}
+		options.InputSchemaOverrides = filterEnums()
 	case "gitlab_get_group_issue_statistics":
-		options.Usage = "Get aggregate issue counts (all, opened, closed) for a group and its descendant projects, optionally filtered by labels, milestone, assignee, author, dates, IIDs, or search."
+		options.Usage = "Get aggregate issue counts (all, opened, closed) for a group and its descendant projects, optionally filtered by labels, milestone, assignee, author, dates, IIDs, or search, and by weight, epic, iteration or health status where the license has them. Each not_ filter counts the issues that do not match it."
 		options.Aliases = []string{individualTool, "group issue statistics", "count group issues", "group issue counts"}
 		options.RelatedActions = []string{actionStatisticsGet, actionStatisticsGetProject, "issue.list_group"}
 		options.IndividualTool.Description = "Get issue count statistics for a group and its descendant projects. Returns: a statistics object with nested counts (all, opened, closed). See also: gitlab_get_issue_statistics, gitlab_get_project_issue_statistics, gitlab_group_get."
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "all"),
-		}
+		options.InputSchemaOverrides = filterEnums()
 	case "gitlab_get_project_issue_statistics":
-		options.Usage = "Get aggregate issue counts (all, opened, closed) for a single project, optionally filtered by labels, milestone, assignee, author, dates, IIDs, or search."
+		options.Usage = "Get aggregate issue counts (all, opened, closed) for a single project, optionally filtered by labels, milestone, assignee, author, dates, IIDs, or search, and by weight, epic, iteration or health status where the license has them. Each not_ filter counts the issues that do not match it."
 		options.Aliases = []string{individualTool, "project issue statistics", "count project issues", "project issue counts"}
 		options.RelatedActions = []string{actionStatisticsGet, actionStatisticsGetGroup, actionIssueList}
 		options.IndividualTool.Description = "Get issue count statistics for a single project. Returns: a statistics object with nested counts (all, opened, closed). See also: gitlab_get_issue_statistics, gitlab_get_group_issue_statistics, gitlab_project_get."
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "all"),
-		}
+		options.InputSchemaOverrides = filterEnums()
+	}
+}
+
+// filterEnums closes the filters whose values GitLab lists, the same on the
+// three statistics routes.
+func filterEnums() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaEnumOverride("scope", "created_by_me", "assigned_to_me", "all"),
+		toolutil.SchemaEnumOverride("in", "title", "description", "title,description"),
+		toolutil.SchemaEnumOverride("milestone_id", "None", "Any", "Upcoming", "Started"),
+		toolutil.SchemaEnumOverride("not_milestone_id", "None", "Any", "Upcoming", "Started"),
+		toolutil.SchemaEnumOverride("health_status", "on_track", "needs_attention", "at_risk", "none", "any"),
 	}
 }

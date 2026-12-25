@@ -180,6 +180,86 @@ func TestUpdateNote_Success(t *testing.T) {
 	}
 }
 
+// TestUpdateNote_Resolved_IsSentAlone verifies that resolving and reopening a
+// note send resolved, false included, and no body, which GitLab refuses beside
+// it, and that editing the text sends no resolved.
+func TestUpdateNote_Resolved_IsSentAlone(t *testing.T) {
+	cases := []struct {
+		name  string
+		input UpdateNoteInput
+		want  map[string]string
+		gone  string
+	}{
+		{name: "resolve", input: UpdateNoteInput{Resolved: new(true)}, want: map[string]string{"resolved": "true"}, gone: "body"},
+		{name: "reopen", input: UpdateNoteInput{Resolved: new(false)}, want: map[string]string{"resolved": "false"}, gone: "body"},
+		{name: "edit", input: UpdateNoteInput{Body: "Updated"}, want: map[string]string{"body": `"Updated"`}, gone: "resolved"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"id":99,"body":"b","resolvable":true,"resolved":true,"author":{"username":"admin"}}`)
+			tc.input.ProjectID, tc.input.IssueIID, tc.input.DiscussionID, tc.input.NoteID = testProjectID, 10, testDiscussionID, 99
+
+			if _, err := UpdateNote(t.Context(), client, tc.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			recorder.AssertMembers(t, tc.want)
+			if value, sent := recorder.Member(tc.gone); sent {
+				t.Errorf("the request carries %s = %s beside what was asked", tc.gone, value)
+			}
+		})
+	}
+}
+
+// TestUpdateNote_NeitherOrBothOfBodyAndResolved_IsRefused verifies that an
+// edit naming neither of the two, or both, is refused before any request in
+// words that name them.
+func TestUpdateNote_NeitherOrBothOfBodyAndResolved_IsRefused(t *testing.T) {
+	cases := []struct {
+		name  string
+		input UpdateNoteInput
+		want  string
+	}{
+		{name: "neither", want: "pass body to replace the note's text, or resolved"},
+		{name: "both", input: UpdateNoteInput{Body: "b", Resolved: new(true)}, want: "body and resolved are mutually exclusive"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.input.ProjectID, tc.input.IssueIID, tc.input.DiscussionID, tc.input.NoteID = testProjectID, 10, testDiscussionID, 99
+
+			_, err := UpdateNote(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)), tc.input)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("UpdateNote() error = %v, want one saying %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestUpdateNote_ResolveRefused_NamesTheCause verifies that a refused
+// resolution names the role it takes on 403 and what can be resolved on 400,
+// not the authorship an edit of the text takes.
+func TestUpdateNote_ResolveRefused_NamesTheCause(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{name: "role", status: http.StatusForbidden, want: "at least the Reporter role"},
+		{name: "not resolvable", status: http.StatusBadRequest, want: "only a note of a discussion thread can be resolved"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, tc.status, `{"message":"refused"}`)
+			}))
+
+			_, err := UpdateNote(t.Context(), client, UpdateNoteInput{ProjectID: testProjectID, IssueIID: 10, DiscussionID: testDiscussionID, NoteID: 99, Resolved: new(true)})
+			if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "only the note author") {
+				t.Errorf("UpdateNote() error = %v, want one saying %q", err, tc.want)
+			}
+		})
+	}
+}
+
 // TestDeleteNote_Success verifies that DeleteNote succeeds when the GitLab API returns a valid response.
 // The mock GitLab API at
 // /api/v4/projects/1/issues/10/discussions/abc123/notes/99 (DELETE) responds

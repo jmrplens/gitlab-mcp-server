@@ -94,6 +94,14 @@ func TestIssueNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		if !containsID(noteIDs(listed.Notes), created.ID) {
 			e.T.Errorf("the issue's notes do not hold %d: %v", created.ID, noteIDs(listed.Notes))
 		}
+		comments := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, withParams(params, map[string]any{"activity_filter": "only_comments"}))
+		if !containsID(noteIDs(comments.Notes), created.ID) {
+			e.T.Errorf("the issue's comments do not hold %d: %v", created.ID, noteIDs(comments.Notes))
+		}
+		activity := harness.Do[issuenotes.ListOutput](s, actionIssueNoteList, withParams(params, map[string]any{"activity_filter": "only_activity"}))
+		if containsID(noteIDs(activity.Notes), created.ID) {
+			e.T.Errorf("the issue's activity holds the comment %d: %v", created.ID, noteIDs(activity.Notes))
+		}
 
 		got := harness.Do[issuenotes.Output](s, actionIssueNoteGet, noteParams)
 		if got.ID != created.ID || got.Body != body {

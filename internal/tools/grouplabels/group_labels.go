@@ -31,6 +31,10 @@ type ListInput struct {
 type GetInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	LabelID toolutil.StringOrInt `json:"label_id" jsonschema:"Label ID or name,required"`
+
+	IncludeAncestorGroups   *bool `json:"include_ancestor_groups,omitempty"   jsonschema:"Also find a label of the groups above this one (default true)"`
+	IncludeDescendantGroups *bool `json:"include_descendant_groups,omitempty" jsonschema:"Also find a label of the groups below this one (default false)"`
+	OnlyGroupLabels         *bool `json:"only_group_labels,omitempty"         jsonschema:"Look among group labels alone (default true). false also finds a label of the projects in the groups searched"`
 }
 
 // CreateInput defines parameters for creating a group label.
@@ -119,7 +123,12 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, errors.New("groupLabelGet: group_id is required")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	l, _, err := client.GL().GroupLabels.GetGroupLabel(string(input.GroupID), string(input.LabelID), gl.WithContext(ctx))
+	l, _, err := client.GL().GroupLabels.GetGroupLabel(string(input.GroupID), string(input.LabelID), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"include_ancestor_groups":   input.IncludeAncestorGroups,
+			"include_descendant_groups": input.IncludeDescendantGroups,
+			"only_group_labels":         input.OnlyGroupLabels,
+		}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("groupLabelGet", err, http.StatusNotFound,
 			"verify label_id (numeric ID or name) with group.group_label_list; label names are case-sensitive")

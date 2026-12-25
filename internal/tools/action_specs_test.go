@@ -2268,6 +2268,7 @@ const (
 	reasonNoOrganization   = "no organization has the ID 0: lib/api/topics.rb would look it up and answer 404"
 	reasonInviteSource     = "Members::CreateService refuses a blank source (app/services/members/create_service.rb), so an empty one means nothing but its default"
 	reasonEnvironmentTiers = "a query has no spelling for an empty list: environment_tiers[]= is one tier with an empty name, which the endpoint's values: refuse, and metrics of no tier are none"
+	reasonIterationSearch  = "the fields a search is matched against, taken beside search alone: GitLab drops a search over no field (by_search, ee/app/finders/iterations_finder.rb) and lists what a call with no search lists, so an empty one asks for nothing"
 	reasonChangelogName    = "a changelog is written to a file and gathered by a trailer (app/services/repositories/changelog_service.rb), and neither has an empty name"
 )
 
@@ -2287,6 +2288,8 @@ var zeroNotCarried = map[string]string{
 	"dora_metrics.project.environment_tiers":    reasonEnvironmentTiers,
 	"environment.delete_review_apps.before":     "no moment is empty, and GitLab would find no environment older than none (lib/api/environments.rb)",
 	"group.epic_list.first":                     "a page of 0 epics is refused as one of 0 items is on every list",
+	"issue.iteration_list_group.in":             reasonIterationSearch,
+	"issue.iteration_list_project.in":           reasonIterationSearch,
 	"pipeline.schedule_create.cron_timezone":    "Ci::PipelineSchedule validates the presence of its cron time zone (app/models/ci/pipeline_schedule.rb)",
 	"repository.changelog_add.file":             reasonChangelogName,
 	"repository.changelog_add.trailer":          reasonChangelogName,

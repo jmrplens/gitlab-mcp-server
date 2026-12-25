@@ -145,6 +145,23 @@ func TestIssueStatistics_GlobalGroupAndProject(t *testing.T) {
 		if counts.Opened < 1 || counts.All < counts.Opened {
 			e.T.Errorf("the global issue counts are %+v, want at least one open issue and a total no smaller than it", counts)
 		}
+
+		// The fixture issue is this user's, so leaving the user's issues out
+		// counts none at any scope.
+		excluded := map[string]any{"not_author_id": e.Runtime().UserID}
+		for _, read := range []struct {
+			action harness.ActionID
+			scope  map[string]any
+		}{
+			{action: actionIssueStatisticsGetProject, scope: map[string]any{"project_id": f.project.IDParam()}},
+			{action: actionIssueStatisticsGetGroup, scope: map[string]any{"group_id": f.group.IDParam()}},
+			{action: actionIssueStatisticsGet, scope: map[string]any{"scope": "created_by_me"}},
+		} {
+			none := harness.Do[issuestatistics.StatisticsOutput](s, read.action, withParams(read.scope, excluded))
+			if none.Statistics.Counts.All != 0 {
+				e.T.Errorf("%s without this user's issues counted %+v, want none", read.action, none.Statistics.Counts)
+			}
+		}
 	})
 }
 

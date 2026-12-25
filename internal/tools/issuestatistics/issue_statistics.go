@@ -5,6 +5,7 @@ package issuestatistics
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
@@ -131,6 +132,7 @@ type GetInput struct {
 	UpdatedBefore    string               `json:"updated_before,omitempty"    jsonschema:"Return issues updated before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)"`
 	IIDs             []int64              `json:"iids,omitempty"              jsonschema:"Filter by issue internal IDs"`
 	MyReactionEmoji  string               `json:"my_reaction_emoji,omitempty" jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
+	PlanningFilters
 }
 
 // scopeAllRefusal is the sentence GitLab.com refuses scope=all on the global
@@ -188,7 +190,12 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Stat
 	if err != nil {
 		return StatisticsOutput{}, err
 	}
-	stats, _, err := client.GL().IssuesStatistics.GetIssuesStatistics(opts, gl.WithContext(ctx), assigneeQuery)
+	planning, err := input.read(input.Milestone, false)
+	if err != nil {
+		return StatisticsOutput{}, err
+	}
+	stats, _, err := client.GL().IssuesStatistics.GetIssuesStatistics(opts, gl.WithContext(ctx), assigneeQuery,
+		toolutil.SendUnmodeledParams(planning.unmodeled()))
 	if err != nil {
 		if refusesGlobalScopeAll(err) {
 			return StatisticsOutput{}, toolutil.WrapErrWithHint("gitlab_get_issue_statistics", err, hintScopeAllRefused)
@@ -217,57 +224,50 @@ type GetGroupInput struct {
 	UpdatedAfter     string               `json:"updated_after,omitempty"     jsonschema:"Return issues updated after date (ISO 8601)"`
 	UpdatedBefore    string               `json:"updated_before,omitempty"    jsonschema:"Return issues updated before date (ISO 8601)"`
 	IIDs             []int64              `json:"iids,omitempty"              jsonschema:"Filter by issue internal IDs"`
+	In               string               `json:"in,omitempty"                jsonschema:"Fields the search query applies to (title, description, or title,description, which is the default). Needs search"`
 	MyReactionEmoji  string               `json:"my_reaction_emoji,omitempty" jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
+	PlanningFilters
 }
 
 // GetGroup retrieves issue statistics scoped to a group and its
 // descendant projects via the GitLab Group Issue statistics API
 // (GET /groups/:id/issues_statistics).
+//
+//nolint:dupl // GetGroupInput and GetProjectInput are two published schemas and the SDK methods take two option types, so the steps the two handlers share have no common value to be written over.
 func GetGroup(ctx context.Context, client *gitlabclient.Client, input GetGroupInput) (StatisticsOutput, error) {
-	//gitlab:request mandatory: scopedStatistics sends this read on every call whose filters parse
-	return scopedStatistics(ctx, scopedStatisticsRead[*gl.GetGroupIssuesStatisticsOptions]{
-		id: input.GroupID,
-		filters: statisticsFilters{
-			Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
-			AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
-			AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
-			Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
-			UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
-			IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
-		},
-		build:     groupIssueStatsOptions,
-		get:       client.GL().IssuesStatistics.GetGroupIssuesStatistics,
-		operation: "gitlab_get_group_issue_statistics",
-		hint:      "verify group_id with group.get",
+	opts, assigneeQuery, err := groupIssueStatsOptions(statisticsFilters{
+		Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
+		AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
+		AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
+		Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
+		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
+		IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
 	})
-}
-
-// scopedStatisticsRead is one statistics read scoped to a group or a project:
-// the scope's ID, the filters the caller set, how they become the route's
-// options, and the client-go method that reads it.
-type scopedStatisticsRead[O any] struct {
-	id        string
-	filters   statisticsFilters
-	build     func(statisticsFilters) (O, gl.RequestOptionFunc, error)
-	get       func(any, O, ...gl.RequestOptionFunc) (*gl.IssuesStatistics, *gl.Response, error)
-	operation string
-	hint      string
-}
-
-// scopedStatistics builds the options of read, refusing a filter that does not
-// parse before any request, and reads the statistics, answering a 404 with the
-// read's hint. The request option build returns beside the options carries
-// what they cannot, the None and Any of assignee_id.
-func scopedStatistics[O any](ctx context.Context, read scopedStatisticsRead[O]) (StatisticsOutput, error) {
-	opts, query, err := read.build(read.filters)
 	if err != nil {
 		return StatisticsOutput{}, err
 	}
-	stats, _, err := read.get(read.id, opts, gl.WithContext(ctx), query)
+	planning, err := input.read(input.Milestone, true)
 	if err != nil {
-		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint(read.operation, err, http.StatusNotFound, read.hint)
+		return StatisticsOutput{}, err
+	}
+	if searchErr := requireSearch(input.In, input.Search); searchErr != nil {
+		return StatisticsOutput{}, searchErr
+	}
+	stats, _, err := client.GL().IssuesStatistics.GetGroupIssuesStatistics(input.GroupID, opts, gl.WithContext(ctx), assigneeQuery,
+		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In}))
+	if err != nil {
+		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_group_issue_statistics", err, http.StatusNotFound, "verify group_id with group.get")
 	}
 	return fromGL(stats), nil
+}
+
+// requireSearch refuses in beside no search, which GitLab takes and counts
+// every issue for.
+func requireSearch(in, search string) error {
+	if in != "" && search == "" {
+		return errors.New("in chooses the fields search is matched against, so pass search with it")
+	}
+	return nil
 }
 
 // statisticsDests names the option fields of one statistics read that
@@ -359,29 +359,41 @@ type GetProjectInput struct {
 	UpdatedAfter     string               `json:"updated_after,omitempty"     jsonschema:"Return issues updated after date (ISO 8601)"`
 	UpdatedBefore    string               `json:"updated_before,omitempty"    jsonschema:"Return issues updated before date (ISO 8601)"`
 	IIDs             []int64              `json:"iids,omitempty"              jsonschema:"Filter by issue internal IDs"`
+	In               string               `json:"in,omitempty"                jsonschema:"Fields the search query applies to (title, description, or title,description, which is the default). Needs search"`
 	MyReactionEmoji  string               `json:"my_reaction_emoji,omitempty" jsonschema:"Filter by issues you reacted to with this emoji (or None/Any)"`
+	PlanningFilters
 }
 
 // GetProject retrieves issue statistics scoped to a single project via
 // the GitLab Project Issue statistics API
 // (GET /projects/:id/issues_statistics).
+//
+//nolint:dupl // see GetGroup: two published input schemas and two SDK option types around the same steps.
 func GetProject(ctx context.Context, client *gitlabclient.Client, input GetProjectInput) (StatisticsOutput, error) {
-	//gitlab:request mandatory: scopedStatistics sends this read on every call whose filters parse
-	return scopedStatistics(ctx, scopedStatisticsRead[*gl.GetProjectIssuesStatisticsOptions]{
-		id: input.ProjectID,
-		filters: statisticsFilters{
-			Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
-			AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
-			AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
-			Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
-			UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
-			IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
-		},
-		build:     projectIssueStatsOptions,
-		get:       client.GL().IssuesStatistics.GetProjectIssuesStatistics,
-		operation: "gitlab_get_project_issue_statistics",
-		hint:      "verify project_id with project.get",
+	opts, assigneeQuery, err := projectIssueStatsOptions(statisticsFilters{
+		Labels: input.Labels, Milestone: input.Milestone, Scope: input.Scope, Search: input.Search,
+		AssigneeID: input.AssigneeID, AssigneeUsername: input.AssigneeUsername,
+		AuthorID: input.AuthorID, AuthorUsername: input.AuthorUsername,
+		Confidential: input.Confidential, CreatedAfter: input.CreatedAfter, CreatedBefore: input.CreatedBefore,
+		UpdatedAfter: input.UpdatedAfter, UpdatedBefore: input.UpdatedBefore,
+		IIDs: input.IIDs, MyReactionEmoji: input.MyReactionEmoji,
 	})
+	if err != nil {
+		return StatisticsOutput{}, err
+	}
+	planning, err := input.read(input.Milestone, true)
+	if err != nil {
+		return StatisticsOutput{}, err
+	}
+	if searchErr := requireSearch(input.In, input.Search); searchErr != nil {
+		return StatisticsOutput{}, searchErr
+	}
+	stats, _, err := client.GL().IssuesStatistics.GetProjectIssuesStatistics(input.ProjectID, opts, gl.WithContext(ctx), assigneeQuery,
+		toolutil.SendUnmodeledParams(planning.unmodeled()), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"in": input.In}))
+	if err != nil {
+		return StatisticsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_get_project_issue_statistics", err, http.StatusNotFound, "verify project_id with project.get")
+	}
+	return fromGL(stats), nil
 }
 
 // projectIssueStatsOptions builds a [gl.GetProjectIssuesStatisticsOptions]

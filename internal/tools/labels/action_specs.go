@@ -145,7 +145,7 @@ func labelOptionsForAction(actionName, individualTool string) toolutil.ActionSpe
 		options.RelatedActions = []string{actionLabelGet, actionLabelCreate, actionIssueList}
 		options.IndividualTool.Description = "List labels in a project with optional search, counts, ancestor-group inclusion, ordering, and offset pagination. Returns: id, name, color, text_color, description, priority, subscribed, is_project_label, archived, the open/closed issue and open MR counts when with_counts is true, and pagination metadata. See also: gitlab_label_get, gitlab_label_create, gitlab_issue_list."
 	case specLabelGet:
-		options.Usage = "Get one label by project_id and label_id (label name/ID route parameter). Use when exact label metadata is needed."
+		options.Usage = "Get one label by project_id and label_id (label name/ID route parameter). Use when exact label metadata is needed. A label of the project's own group is always found, and one of the groups above that group unless include_ancestor_groups is false."
 		options.Aliases = []string{"get label", "show label details", "lookup label"}
 		options.RelatedActions = []string{actionLabelList, actionLabelUpdate, actionLabelDelete}
 		options.IndividualTool.Description = "Get a single project label by ID or name. Returns: id, name, color, text_color, description, priority, subscribed, is_project_label, and archived. GitLab sends a label's usage counts only to project.label_list with with_counts. See also: gitlab_label_list, gitlab_label_update, gitlab_label_delete."

@@ -904,16 +904,20 @@ func TestList_AllOptionalParams(t *testing.T) {
 		if q.Get("sort") != "desc" {
 			t.Errorf("sort = %q, want desc", q.Get("sort"))
 		}
+		if q.Get("activity_filter") != "only_comments" {
+			t.Errorf("activity_filter = %q, want only_comments", q.Get("activity_filter"))
+		}
 		testutil.RespondJSONWithPagination(w, http.StatusOK, "["+noteJSONSimple+"]",
 			testutil.PaginationHeaders{Page: "2", PerPage: "5", Total: "10", TotalPages: "2"})
 	}))
 
 	out, err := List(context.Background(), client, ListInput{
-		ProjectID: "42",
-		IssueIID:  10,
-		OrderBy:   "updated_at",
-		Sort:      "desc",
-		Page:      2, PerPage: 5,
+		ProjectID:      "42",
+		IssueIID:       10,
+		OrderBy:        "updated_at",
+		Sort:           "desc",
+		ActivityFilter: "only_comments",
+		Page:           2, PerPage: 5,
 	})
 	if err != nil {
 		t.Fatalf("List() unexpected error: %v", err)

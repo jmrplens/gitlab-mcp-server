@@ -129,6 +129,20 @@ func assertIssueThreadNotesAndResolve(e *harness.Env, s *harness.Session, thread
 	}
 }
 
+// assertIssueNoteResolvesAlone resolves one note of a thread and reopens it
+// through the note's own update, reading each state off the answer.
+func assertIssueNoteResolvesAlone(e *harness.Env, s *harness.Session, threadParams map[string]any, noteID int64) {
+	e.T.Helper()
+	for _, resolved := range []bool{true, false} {
+		answered := harness.Do[issuediscussions.NoteOutput](s, actionIssueDiscussionUpdateNote, withParams(threadParams, map[string]any{
+			"note_id": noteID, "resolved": resolved,
+		}))
+		if answered.ID != noteID || answered.Resolved != resolved {
+			e.T.Errorf("discussion_update_note with resolved=%t answered %+v, want note %d with it", resolved, answered, noteID)
+		}
+	}
+}
+
 // threadNotesResolved reports whether every resolvable note of an issue
 // thread carries the resolved state want, and whether it holds one at all.
 func threadNotesResolved(thread issuediscussions.Output, want bool) bool {
@@ -203,6 +217,7 @@ func TestIssueDiscussions_Lifecycle_CreateListGetAddUpdateDeleteNote(t *testing.
 		if updated.ID != noteID || updated.Body != body+" (edited)" {
 			e.T.Errorf("discussion_update_note answered %+v, want note %d with the edited body", updated, noteID)
 		}
+		assertIssueNoteResolvesAlone(e, s, threadParams, noteID)
 
 		// The listing rather than the thread read afterwards: the reply keeps
 		// the thread alive once its opening note is gone, and the listing

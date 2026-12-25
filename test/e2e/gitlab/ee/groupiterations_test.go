@@ -89,5 +89,16 @@ func TestGroupIterations_ArgumentsTheRouteIgnores_AreRefusedBeforeAnyRequest(t *
 		if !iterationListed(listed.Iterations, w.iteration.IID) {
 			e.T.Errorf("the group's iterations by page do not hold %s: %+v", w.iteration, listed.Iterations)
 		}
+
+		recent := harness.Do[groupiterations.ListOutput](s, actionIterationListGroup, withParams(params, map[string]any{
+			"updated_after": "2020-01-01T00:00:00Z", "include_descendants": true,
+		}))
+		if !iterationListed(recent.Iterations, w.iteration.IID) {
+			e.T.Errorf("the iterations updated since 2020 do not hold %s: %+v", w.iteration, recent.Iterations)
+		}
+		old := harness.Do[groupiterations.ListOutput](s, actionIterationListGroup, withParams(params, map[string]any{"updated_before": "2020-01-01T00:00:00Z"}))
+		if iterationListed(old.Iterations, w.iteration.IID) {
+			e.T.Errorf("the iterations last updated before 2020 hold %s: %+v", w.iteration, old.Iterations)
+		}
 	})
 }
