@@ -566,7 +566,8 @@ func TestSet_NewRequestErrorOnUnserializableValue(t *testing.T) {
 // that is present as given.
 func TestSet_GatesClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
 	want := map[string]string{"organization": `"default"`, "runner": `"7,9"`, "endpoint": `"GET /api/v4/projects/:id"`}
-	client, writes := testutil.RecordWrites(t, `{}`, `{"name":"flag","state":"conditional"}`)
+	// 19.2 is the first release that reads all three.
+	client, writes := testutil.RecordWrites(t, `{"version":"19.2.0-ee"}`, `{"name":"flag","state":"conditional"}`)
 	if _, err := Set(t.Context(), client, SetInput{Name: "flag", Value: true, Organization: "default", Runner: "7,9", Endpoint: "GET /api/v4/projects/:id"}); err != nil {
 		t.Fatalf(fmtUnexpErr, err)
 	}
@@ -578,6 +579,111 @@ func TestSet_GatesClientGoLacks_AreSentOnlyWhenGiven(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if got, sent := writes.Member(name); sent {
 				t.Errorf("a set that names no %s sent %s", name, got)
+			}
+		})
+	}
+}
+
+// featureSetGitLab answers the two requests a set can send: the instance's
+// version, with status and body, and the flag itself.
+func featureSetGitLab(status int, body string) *testutil.VersionedGitLab {
+	return &testutil.VersionedGitLab{
+		VersionStatus: status, VersionBody: body,
+		Next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/api/v4/features/flag" {
+				http.NotFound(w, r)
+				return
+			}
+			testutil.RespondJSON(w, http.StatusCreated, `{"name":"flag","state":"conditional"}`)
+		}),
+	}
+}
+
+// TestSet_ANewerScope_IsSentOnlyToAnInstanceKnownToReadIt holds a set for an
+// organization, an endpoint or a runner to the instance that reads it:
+// lib/feature.rb counts a runner as a scope from 18.9.0, an endpoint from
+// 19.0.0 and an organization from 19.2.0, and an older instance sets the flag
+// for everyone instead and answers with success. An instance that is older,
+// that runs a prerelease of that release, or whose version was refused or not
+// answered is sent nothing, even beside a scope it does read, and the refusal
+// names each newer scope with the release that reads it. The version is read
+// once whatever the number of scopes.
+func TestSet_ANewerScope_IsSentOnlyToAnInstanceKnownToReadIt(t *testing.T) {
+	const (
+		refused  = `{"error":"insufficient_granular_scope","error_description":"Access denied: Your Personal Access Token lacks the required permissions: [Metadata: Read]."}`
+		unread   = "this instance's version could not be read"
+		orgRead  = "GitLab reads organization from 19.2"
+		epRead   = "GitLab reads endpoint from 19.0"
+		runRead  = "GitLab reads runner from 18.9"
+		endpoint = "GET /api/v4/projects/:id"
+	)
+	version := func(v string) string { return `{"version":"` + v + `"}` }
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		input  SetInput
+		// says is what the refusal says, empty for a call that is sent.
+		says []string
+	}{
+		{name: "a runner on 18.8", status: http.StatusOK, body: version("18.8.0-ee"), input: SetInput{Runner: "7"}, says: []string{runRead, "this instance reports 18.8.0-ee"}},
+		{name: "a runner on 18.9", status: http.StatusOK, body: version("18.9.0-ee"), input: SetInput{Runner: "7"}},
+		{name: "a runner on a prerelease of 18.9", status: http.StatusOK, body: version("18.9.0-pre"), input: SetInput{Runner: "7"}, says: []string{runRead, "this instance reports 18.9.0-pre"}},
+		{name: "a runner on a prerelease of 18.10", status: http.StatusOK, body: version("18.10.0-pre"), input: SetInput{Runner: "7"}},
+		{name: "a runner beside a user on 18.8", status: http.StatusOK, body: version("18.8.0-ee"), input: SetInput{Runner: "7", User: "alice"}, says: []string{runRead}},
+		{name: "an endpoint on 18.11", status: http.StatusOK, body: version("18.11.2-ee"), input: SetInput{Endpoint: endpoint}, says: []string{epRead, "this instance reports 18.11.2-ee"}},
+		{name: "an endpoint on 19.0", status: http.StatusOK, body: version("19.0.0"), input: SetInput{Endpoint: endpoint}},
+		{name: "an organization on 19.1", status: http.StatusOK, body: version("19.1.4-ee"), input: SetInput{Organization: "1"}, says: []string{orgRead, "this instance reports 19.1.4-ee"}},
+		{name: "an organization on 19.2", status: http.StatusOK, body: version("19.2.0-ee"), input: SetInput{Organization: "1"}},
+		{name: "an organization and a runner on 19.0", status: http.StatusOK, body: version("19.0.0-ee"), input: SetInput{Organization: "1", Runner: "7"}, says: []string{orgRead + " and runner from 18.9"}},
+		{name: "an endpoint and a runner on 19.0", status: http.StatusOK, body: version("19.0.0-ee"), input: SetInput{Endpoint: endpoint, Runner: "7"}},
+		{name: "a version refused to the token", status: http.StatusForbidden, body: refused, input: SetInput{Runner: "7"}, says: []string{runRead, unread}},
+		{name: "a version not answered", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, input: SetInput{Organization: "1", Endpoint: endpoint, Runner: "7"}, says: []string{orgRead + " and endpoint from 19.0 and runner from 18.9", unread}},
+		{name: "a version that is not one", status: http.StatusOK, body: version("unknown"), input: SetInput{Endpoint: endpoint}, says: []string{epRead, unread}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			gitlab := featureSetGitLab(tt.status, tt.body)
+			tt.input.Name, tt.input.Value = "flag", true
+			_, err := Set(t.Context(), testutil.NewTestClient(t, gitlab), tt.input)
+
+			if got := gitlab.Asked(); got != 1 {
+				t.Errorf("the version was read %d time(s), want once", got)
+			}
+			if len(tt.says) == 0 {
+				if err != nil || gitlab.Sent() != 1 {
+					t.Errorf("Set() error = %v after %d set(s), want the flag set once", err, gitlab.Sent())
+				}
+				return
+			}
+			if got := gitlab.Sent(); got != 0 {
+				t.Errorf("GitLab was asked to set the flag %d time(s), want none on an instance not known to read the scope", got)
+			}
+			if err == nil {
+				t.Fatal("Set() error = nil, want the scope refused")
+			}
+			for _, want := range append([]string{"nothing was set", "for everyone"}, tt.says...) {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("Set() error = %q, want it to say %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestSet_WithoutANewerScope_AsksForNoVersion verifies that a set for a scope
+// every release reads, or for everyone, spends no request on the version and
+// is not refused for it.
+func TestSet_WithoutANewerScope_AsksForNoVersion(t *testing.T) {
+	for name, input := range map[string]SetInput{
+		"for everyone": {Name: "flag", Value: true},
+		"for a user":   {Name: "flag", Value: true, User: "alice"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gitlab := featureSetGitLab(http.StatusOK, `{"version":"18.8.0-ee"}`)
+			_, err := Set(t.Context(), testutil.NewTestClient(t, gitlab), input)
+			if err != nil || gitlab.Sent() != 1 || gitlab.Asked() != 0 {
+				t.Errorf("Set() error = %v after %d set(s) and %d version read(s), want one and none",
+					err, gitlab.Sent(), gitlab.Asked())
 			}
 		})
 	}

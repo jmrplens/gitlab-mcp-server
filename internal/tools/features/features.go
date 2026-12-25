@@ -78,9 +78,9 @@ type SetInput struct {
 	Repository   string `json:"repository,omitempty"     jsonschema:"GitLab repository path"`
 	Force        bool   `json:"force,omitempty"          jsonschema:"Force the change even if the flag is read-only"`
 
-	Organization string `json:"organization,omitempty" jsonschema:"Organization ID or path, such as 1 or default. Separate several with commas. Not with key. GitLab reads it from 19.2: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
-	Runner       string `json:"runner,omitempty"       jsonschema:"Runner ID. Separate several with commas. Not with key. GitLab reads it from 18.9: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
-	Endpoint     string `json:"endpoint,omitempty"     jsonschema:"Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. GitLab reads it from 19.0: an older instance ignores it and sets the flag for everyone when no other scope is given, so check the version first"`
+	Organization string `json:"organization,omitempty" jsonschema:"Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
+	Runner       string `json:"runner,omitempty"       jsonschema:"Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
+	Endpoint     string `json:"endpoint,omitempty"     jsonschema:"Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read"`
 }
 
 // SetOutput is the output for setting a feature flag.
@@ -185,11 +185,55 @@ func ListDefinitions(ctx context.Context, client *gitlabclient.Client, _ ListDef
 	return ListDefinitionsOutput{Definitions: items}, nil
 }
 
+// checkScopesAreRead refuses an organization, an endpoint or a runner on an
+// instance not known to read it, before anything is sent. lib/feature.rb
+// counts a runner as a scope from 18.9.0, an endpoint from 19.0.0 and an
+// organization from 19.2.0, and lib/api/features.rb drops a parameter it does
+// not declare, so an older instance that is given no other scope sets the
+// flag for everyone and answers with success. One that is given another scope
+// as well would drop the newer one without a word, so that call is refused
+// too. The newest release asked for decides, with one read of the version,
+// and a call naming none of the three reads none.
+func checkScopesAreRead(ctx context.Context, client *gitlabclient.Client, input SetInput) error {
+	var given []string
+	var major, minor int
+	for _, scope := range []struct {
+		name, value  string
+		major, minor int
+	}{ // the newest release first
+		{"organization", input.Organization, 19, 2},
+		{"endpoint", input.Endpoint, 19, 0},
+		{"runner", input.Runner, 18, 9},
+	} {
+		if scope.value == "" {
+			continue
+		}
+		if len(given) == 0 {
+			major, minor = scope.major, scope.minor
+		}
+		given = append(given, fmt.Sprintf("%s from %d.%d", scope.name, scope.major, scope.minor))
+	}
+	if len(given) == 0 {
+		return nil
+	}
+	reads, instance := client.RunsRelease(ctx, major, minor)
+	if reads {
+		return nil
+	}
+	return fmt.Errorf("feature_set: nothing was set: GitLab reads %s, an older one ignores the scope and can set the flag for everyone, and %s. Send only scopes this instance reads: an older one reads user, group, project, namespace, repository and feature_group",
+		strings.Join(given, " and "), instance)
+}
+
 // Set creates or updates a feature flag. A scope the caller left empty is
 // left out of the request, which client-go's SetFeatureFlagOptions does from
 // v3.34.0: GitLab counts a scope that is present as given,
-// and refuses two of them together as mutually exclusive.
+// and refuses two of them together as mutually exclusive. A scope the
+// instance is not known to read is refused before the request
+// ([checkScopesAreRead]).
 func Set(ctx context.Context, client *gitlabclient.Client, input SetInput) (SetOutput, error) {
+	if err := checkScopesAreRead(ctx, client, input); err != nil {
+		return SetOutput{}, err
+	}
 	opts := &gl.SetFeatureFlagOptions{
 		Value:        input.Value,
 		Key:          input.Key,

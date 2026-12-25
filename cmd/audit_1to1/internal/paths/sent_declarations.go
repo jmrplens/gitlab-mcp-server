@@ -1373,6 +1373,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: usersPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonRunnerTokenTimesVersion},
 	{Package: toolsDir + "/pipelinetriggers", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTriggerExpiryVersion},
 	{Package: toolsDir + "/projectimportexport", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonImportNamespaceVersion},
+	{Package: toolsDir + "/features", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonFeatureScopeVersion},
 
 	// The release link the dynamic surface's own test creates through
 	// gitlab_execute_action, which answers with the release link package's
@@ -1554,6 +1555,14 @@ const reasonImportNamespaceVersion = "project.import_from_file sends namespace_i
 	"client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the release is " +
 	"that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers with the " +
 	"instance metadata."
+
+// reasonFeatureScopeVersion answers the instance version a feature flag set
+// reads before it sends a scope an older instance ignores.
+const reasonFeatureScopeVersion = "admin.feature_set sends an organization, an endpoint or a runner only to an instance " +
+	"known to run the release that reads it (19.2, 19.0 and 18.9), since an older one sets the flag for everyone instead, " +
+	"so the client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the " +
+	"release is that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers " +
+	"with the instance metadata."
 
 // reasonTerraformStateProjectPath answers the project the Terraform state
 // package reads to name it to GraphQL.
