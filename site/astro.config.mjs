@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { execFileSync } from "node:child_process";
+import { fetchCanonicalPerson } from "./src/lib/canonical-person.mjs";
 import { rehypeWideTables } from "./src/lib/wide-tables.mjs";
 import { readRelease, remarkVersionToken } from "./src/lib/version-token.mjs";
 import { readFileSync } from "node:fs";
@@ -166,43 +167,13 @@ const CANONICAL_IDENTITY_URL =
 // A build that cannot read the canonical document now FAILS instead of
 // publishing an identity it could not verify. That costs little: the document
 // is served by the same host the checkout came from, so unreachable means
-// there is no build to ship either way.
+// there is no build to ship either way. One transient answer is not that, so
+// the read tries a few times before it gives up (src/lib/canonical-person.mjs).
 
 // `@context` is stripped: the document is standalone, but here it becomes one
 // node of a graph that already declares the context once.
-const { "@context": _identityContext, ...canonicalPerson } = await fetch(
-	CANONICAL_IDENTITY_URL,
-	{ signal: AbortSignal.timeout(10_000) },
-)
-	.then((response) =>
-		response.ok
-			? response.json()
-			: Promise.reject(new Error(`HTTP ${response.status}`)),
-	)
-	.then((document) => {
-		// Parsing is not verifying: an error page can be valid JSON, and so is
-		// `{}`. Without this, a document that parsed but is not the Person node
-		// was spliced into the graph verbatim, leaving an entity with no `@id`
-		// and no `@type`. The shape is checked, not the id: hard-coding the
-		// canonical id here would put back the copy this arrangement removed.
-		const id = document?.["@id"];
-		if (document?.["@type"] !== "Person" || typeof id !== "string" || !id) {
-			throw new Error(
-				`the document is not a Person node ` +
-					`(@type=${JSON.stringify(document?.["@type"])}, ` +
-					`@id=${JSON.stringify(id)})`,
-			);
-		}
-		return document;
-	})
-	.catch((error) => {
-		throw new Error(
-			`[identity] Canonical Person entity unusable: ` +
-				`${error.message}. The build stops here on purpose: this ` +
-				`site publishes the canonical identity or it does not build.`,
-			{ cause: error },
-		);
-	});
+const { "@context": _identityContext, ...canonicalPerson } =
+	await fetchCanonicalPerson(CANONICAL_IDENTITY_URL);
 
 /**
  * Topics specific to this project, kept alongside the canonical expertise list
