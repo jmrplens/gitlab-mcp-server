@@ -13,14 +13,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // stateDocument is a state as terraform writes it.
@@ -111,6 +114,56 @@ func TestStateFile_Download_NotFound_CarriesTheHint(t *testing.T) {
 	_, err := DownloadVersion(t.Context(), client, DownloadVersionInput{ProjectID: "1", Name: "s", Serial: 9})
 	if err == nil || !strings.Contains(err.Error(), "admin.terraform_state_list") {
 		t.Errorf("error = %v, want the hint naming admin.terraform_state_list", err)
+	}
+}
+
+// TestStateFile_Download_OverTheCeiling_CarriesTheHint holds a state larger
+// than one response carries to the refusal naming the way out, never a prefix
+// of the document.
+func TestStateFile_Download_OverTheCeiling_CarriesTheHint(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		chunk := make([]byte, 1<<20)
+		for range toolutil.MaxDownloadBytes>>20 + 1 {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	out, err := Download(t.Context(), client, DownloadInput{ProjectID: "1", Name: "s"})
+	if err == nil || !strings.Contains(err.Error(), hintStateDownloadTooLarge) {
+		t.Errorf("Download() = %d bytes, error = %v, want the refusal with its hint", out.SizeBytes, err)
+	}
+}
+
+// TestDownloadRefusal_ClientCeiling_CarriesTheHint holds a download the client
+// refused for its size before handing over a body to the same way out as one
+// refused while it was read.
+func TestDownloadRefusal_ClientCeiling_CarriesTheHint(t *testing.T) {
+	err := downloadRefusal(opDownload, fmt.Errorf("get state: %w", gitlab.ErrResponseTooLarge))
+	if !errors.Is(err, gitlab.ErrResponseTooLarge) || !strings.Contains(err.Error(), hintStateDownloadTooLarge) {
+		t.Errorf("downloadRefusal() = %v, want the ceiling with its hint", err)
+	}
+}
+
+// TestStateFile_BrokenBody_IsReported holds a body that breaks off to an error
+// naming the read, rather than to the part that arrived.
+func TestStateFile_BrokenBody_IsReported(t *testing.T) {
+	out, err := stateFile(opDownload, iotest.ErrReader(io.ErrUnexpectedEOF), StateFileOutput{Name: "s"})
+	if !errors.Is(err, io.ErrUnexpectedEOF) || out.Name != "" {
+		t.Errorf("stateFile() = %+v, error = %v, want the read error and no output", out, err)
+	}
+}
+
+// TestStateFile_Write_StateThatDoesNotEncode_SendsNothing holds a state the
+// JSON encoder refuses to an error before any request.
+func TestStateFile_Write_StateThatDoesNotEncode_SendsNothing(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("Write() sent a request for a state that does not encode")
+		w.WriteHeader(http.StatusOK)
+	}))
+	_, err := Write(t.Context(), client, WriteInput{ProjectID: "1", Name: "s", State: map[string]any{"serial": make(chan int)}})
+	if err == nil {
+		t.Error("Write() error = nil, want the encoding refused")
 	}
 }
 

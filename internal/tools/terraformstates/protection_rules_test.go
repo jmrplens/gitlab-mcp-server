@@ -95,12 +95,28 @@ func TestProtectionRule_Actions_SendTheirRequest(t *testing.T) {
 }
 
 // TestProtectionRule_List_Empty_PublishesAnEmptyList holds an empty answer to
-// an empty list rather than a null one.
+// an empty list rather than a null one, whichever way it is spelled.
 func TestProtectionRule_List_Empty_PublishesAnEmptyList(t *testing.T) {
-	var got atomic.Value
-	out, err := ListProtectionRules(t.Context(), fileClient(t, http.StatusOK, "[]", &got), ProtectionRuleListInput{ProjectID: "4"})
-	if err != nil || out.Rules == nil || len(out.Rules) != 0 {
-		t.Errorf("output = %+v, error = %v, want an empty list", out, err)
+	for _, body := range []string{"[]", "null"} {
+		t.Run(body, func(t *testing.T) {
+			var got atomic.Value
+			out, err := ListProtectionRules(t.Context(), fileClient(t, http.StatusOK, body, &got), ProtectionRuleListInput{ProjectID: "4"})
+			if err != nil || out.Rules == nil || len(out.Rules) != 0 {
+				t.Errorf("output = %+v, error = %v, want an empty list", out, err)
+			}
+		})
+	}
+}
+
+// TestSendRule_BodyThatDoesNotEncode_SendsNothing holds a body the JSON
+// encoder refuses to an error before any request.
+func TestSendRule_BodyThatDoesNotEncode_SendsNothing(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("sendRule() sent a request for a body that does not encode")
+		w.WriteHeader(http.StatusOK)
+	}))
+	if err := sendRule(t.Context(), client, opRuleCreate, http.MethodPost, "projects/4/terraform/state_protection_rules", make(chan int), nil); err == nil {
+		t.Error("sendRule() error = nil, want the encoding refused")
 	}
 }
 

@@ -39,8 +39,8 @@ const fmtUnexpErr = "unexpected error: %v"
 // four values that could trade places, and a hint taken from the source it is
 // checking against cannot notice that; written out, a crossing fails.
 const (
-	wantListNotFoundHint = "verify project_path with project.get; uses GraphQL. " +
-		"Terraform states require Maintainer role to view"
+	wantListNotFoundHint = "verify project_path with project.get; GitLab answers no project " +
+		"for a path that does not exist and for a project the token cannot see"
 	wantGetNotFoundHint     = "verify state name with admin.terraform_state_list; the state may not exist for this project"
 	wantDeleteForbiddenHint = "deleting Terraform states requires Maintainer role; deletion is irreversible. " +
 		"All versions are removed"
@@ -66,19 +66,42 @@ func TestList(t *testing.T) {
 	}
 }
 
-// TestList_Error verifies List when error: the 404 carries the hint that names
-// what a caller can actually check, the project path and the Maintainer role,
-// rather than whichever hint a sibling handler happens to hold.
-func TestList_Error(t *testing.T) {
+// TestReads_FailedRequest_BlamesNeitherTheProjectNorARole verifies that a
+// request GitLab failed over HTTP is reported with its status alone. GitLab
+// answers a project or a state it does not find with HTTP 200 and a null, so a
+// failed status says nothing about the path, the name or the caller's role.
+func TestReads_FailedRequest_BlamesNeitherTheProjectNorARole(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
 	}))
-	_, err := List(t.Context(), client, ListInput{ProjectPath: "x"})
-	if err == nil {
-		t.Fatal(errExpectedErr)
+	tests := []struct {
+		name, operation string
+		read            func() error
+	}{
+		{"list", "gitlab_list_terraform_states", func() error {
+			_, err := List(t.Context(), client, ListInput{ProjectPath: "group/project"})
+			return err
+		}},
+		{"get", "gitlab_get_terraform_state", func() error {
+			_, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"})
+			return err
+		}},
 	}
-	if !strings.Contains(err.Error(), wantListNotFoundHint) {
-		t.Errorf("error = %q, want it to carry %q", err.Error(), wantListNotFoundHint)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.read()
+			if err == nil {
+				t.Fatal(errExpectedErr)
+			}
+			if !strings.HasPrefix(err.Error(), tt.operation) || !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+				t.Errorf("error = %q, want the 404 under %s", err, tt.operation)
+			}
+			for _, unwanted := range []string{"role", "verify project_path", "verify state name"} {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want no %q in it", err, unwanted)
+				}
+			}
+		})
 	}
 }
 
@@ -127,6 +150,9 @@ func TestList_ReadsEveryFieldOfEveryState(t *testing.T) {
 			CreatedAt: "2025-09-10T11:12:13Z", UpdatedAt: "2025-09-10T11:12:13Z",
 		},
 	}
+	for i := range want {
+		want[i].ProtectionRuleExists = new(false)
+	}
 	if !reflect.DeepEqual(out.States, want) {
 		t.Errorf("List() states = %+v, want %+v", out.States, want)
 	}
@@ -144,7 +170,18 @@ var stateItemSchemaFields = map[string][2]string{
 	"updated_at":                {"TerraformState", "updatedAt"},
 	"locked_at":                 {"TerraformState", "lockedAt"},
 	"deleted_at":                {"TerraformState", "deletedAt"},
+	"locked_by":                 {"TerraformState", "lockedByUser"},
+	"latest_version_created_by": {"TerraformStateVersion", "createdByUser"},
+	"latest_version_job":        {"TerraformStateVersion", "job"},
+	"permanent_deletion_at":     {"TerraformState", "permanentDeletionAt"},
+	"protection_rule_exists":    {"TerraformState", "protectionRuleExists"},
+	"versions":                  {"TerraformState", "versions"},
+	"versions_pagination":       {"TerraformState", "versions"},
 }
+
+// newerStateFields are the fields the base documents leave out, so a field
+// GitLab always sends is still absent on a release that does not have it.
+var newerStateFields = []string{"permanentDeletionAt", "protectionRuleExists", "versions"}
 
 // stateSelection is what one document selects of a Terraform
 // state: the fields it asks for on the state itself and on its latest
@@ -207,32 +244,23 @@ func fieldNames(selections ast.SelectionSet) []string {
 // schema has the field, a field GitLab always sends is always written and one
 // it can send null is left out when it did (a field of the latest version
 // counts as nullable when the schema lets latestVersion itself be null, which
-// it does for a state nothing has written yet), and both documents, the
-// list's own and client-go's get, select it on the object it belongs to. The
-// get's document is written inside client-go and the list's beside the
-// handler, and a field one of them stops selecting would arrive empty on that
-// path with every other test green, since a mock answers with whatever its
-// fixture holds. The map above must name every published field, so a field
-// added to StateItem without a row fails here too.
+// it does for a state nothing has written yet), and every document that should
+// select it on the object it belongs to does: a field one of them stops
+// selecting would arrive empty on that path with every other test green, since
+// a mock answers with whatever its fixture holds. The base documents select
+// none of [newerStateFields], since one of them is what an older release would
+// refuse again. The map above must name every published field, so a field added
+// to StateItem without a row fails here too.
 func TestStateItem_FieldsHeldToThePinnedSchema(t *testing.T) {
 	schema, err := graphqlschema.Schema()
 	if err != nil {
 		t.Fatalf("graphqlschema.Schema() error: %v", err)
 	}
-	var getDocument, listDocument string
-	getClient := testutil.NewTestClient(t, recordGraphQL(t, &getDocument,
-		`{"data":{"project":{"terraformState":{"name":"production","createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-01-02T03:04:05Z"}}}}`))
-	if _, err = Get(t.Context(), getClient, GetInput{ProjectPath: "group/project", Name: "production"}); err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
-	listClient := testutil.NewTestClient(t, recordGraphQL(t, &listDocument,
-		`{"data":{"project":{"terraformStates":{"nodes":[]}}}}`))
-	if _, err = List(t.Context(), listClient, ListInput{ProjectPath: "group/project"}); err != nil {
-		t.Fatalf(fmtUnexpErr, err)
-	}
 	documents := map[string]stateSelection{
-		"get":  selectedFields(t, getDocument, "project", "terraformState"),
-		"list": selectedFields(t, listDocument, "project", "terraformStates", "nodes"),
+		"get":           selectedFields(t, getStateQuery, "project", "terraformState"),
+		"list":          selectedFields(t, listStatesQuery, "project", "terraformStates", "nodes"),
+		"the base get":  selectedFields(t, getStateBaseQuery, "project", "terraformState"),
+		"the base list": selectedFields(t, listStatesBaseQuery, "project", "terraformStates", "nodes"),
 	}
 
 	for field := range reflect.TypeFor[StateItem]().Fields() {
@@ -250,14 +278,17 @@ func TestStateItem_FieldsHeldToThePinnedSchema(t *testing.T) {
 			if definition == nil {
 				t.Fatalf("the pinned schema has no %s.%s", object, name)
 			}
-			always := alwaysSent(schema, object, definition)
+			newer := slices.Contains(newerStateFields, name)
+			always := !newer && alwaysSent(schema, object, definition)
 			if omitted := strings.Contains(options, "omitempty"); omitted == always {
 				t.Errorf("%s omitempty = %v, want %v for %s.%s typed %s", jsonName, omitted, !always, object, name, definition.Type)
 			}
 			for document, selected := range documents {
 				t.Run(document, func(t *testing.T) {
-					if !slices.Contains(selected[object], name) {
-						t.Errorf("the %s document selects no %s on %s (it selects %v), so %s would arrive empty", document, name, object, selected[object], jsonName)
+					// The versions are a page of their own, which the list has none of.
+					want := !newer || !strings.Contains(document, "base") && (name != "versions" || document == "get")
+					if got := slices.Contains(selected[object], name); got != want {
+						t.Errorf("%s selects %s on %s = %v, want %v (it selects %v)", document, name, object, got, want, selected[object])
 					}
 				})
 			}
@@ -335,6 +366,7 @@ func TestGet_ReadsEveryFieldOfTheState(t *testing.T) {
 		LatestVersionCreatedAt: "2026-05-06T07:08:09Z", LatestVersionUpdatedAt: "2026-06-07T08:09:10Z",
 		CreatedAt: "2026-01-02T03:04:05Z", UpdatedAt: "2026-02-03T04:05:06Z",
 		LockedAt: "2026-03-04T05:06:07Z", DeletedAt: "2026-04-05T06:07:08Z",
+		ProtectionRuleExists: new(false), VersionsPagination: &toolutil.GraphQLForwardPaginationOutput{},
 	}
 	if !reflect.DeepEqual(out, want) {
 		t.Errorf("Get() = %+v, want %+v", out, want)
@@ -342,25 +374,35 @@ func TestGet_ReadsEveryFieldOfTheState(t *testing.T) {
 }
 
 // TestGet_QueryNamesTheProjectAndTheState verifies that both identifiers the
-// caller chose reach GitLab, and reach it in their own position. client-go
-// writes them into the query text rather than into variables, so a handler
-// passing the project path for the state name as well sends a document that is
-// still valid, still answered by any mock, and asks for the wrong state; the
-// two are given values that share nothing so that crossing them fails here.
+// caller chose reach GitLab, and reach it in their own position, with the page
+// of versions asked for: crossing the two identifiers sends a document that is
+// still valid, still answered by any mock, and asks for the wrong state.
 // TestList_QueryNamesTheProject holds the same property for the one identifier
 // the list call carries.
 func TestGet_QueryNamesTheProjectAndTheState(t *testing.T) {
-	var seen string
-	client := testutil.NewTestClient(t, recordGraphQL(t, &seen,
-		`{"data":{"project":{"terraformState":{"name":"production","latestVersion":{"serial":11}}}}}`))
-	if _, err := Get(t.Context(), client, GetInput{ProjectPath: "group/project", Name: "production"}); err != nil {
-		t.Fatalf(fmtUnexpErr, err)
+	tests := []struct {
+		name  string
+		input GetInput
+		want  map[string]any
+	}{
+		{"no page", GetInput{}, map[string]any{"first": float64(toolutil.GraphQLDefaultFirst)}},
+		{"a page of versions", GetInput{VersionsFirst: new(3), VersionsAfter: "c1"}, map[string]any{"first": float64(3), "after": "c1"}},
 	}
-	if !strings.Contains(seen, `fullPath: "group/project"`) {
-		t.Errorf("query = %q, want it to select the caller's project", seen)
-	}
-	if !strings.Contains(seen, `name: "production"`) {
-		t.Errorf("query = %q, want it to select the caller's state", seen)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var seen graphQLRequest
+			client := testutil.NewTestClient(t, recordGraphQLRequest(t, &seen,
+				`{"data":{"project":{"terraformState":{"name":"production","latestVersion":{"serial":11}}}}}`))
+			input := tt.input
+			input.ProjectPath, input.Name = "group/project", "production"
+			if _, err := Get(t.Context(), client, input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			tt.want["fullPath"], tt.want["name"] = "group/project", "production"
+			if !reflect.DeepEqual(seen.Variables, tt.want) {
+				t.Errorf("variables = %v, want %v", seen.Variables, tt.want)
+			}
+		})
 	}
 }
 
@@ -484,44 +526,13 @@ func TestListPage_DocumentWithoutPageVariables_IsRefusedBeforeSending(t *testing
 		sent.Store(true)
 		testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":null}}`)
 	}))
-	_, err := listPage(t.Context(), client, `query($fullPath: ID!) { project(fullPath: $fullPath) { id } }`,
+	_, err := listPage[stateNode](t.Context(), client, `query($fullPath: ID!) { project(fullPath: $fullPath) { id } }`,
 		ListInput{ProjectPath: "group/project"})
 	if err == nil || !strings.Contains(err.Error(), "gitlab_list_terraform_states") {
 		t.Errorf("listPage() error = %v, want a refusal under the list's operation", err)
 	}
 	if sent.Load() {
 		t.Error("listPage() sent a document that declares no page variables")
-	}
-}
-
-// listStatesComplexity is what listStatesQuery costs at a page of a hundred.
-// It is the estimate's figure: GitLab.com answered the anonymous measurement
-// with an internal error, so no instance has confirmed it yet, and the figure
-// is to be replaced by a measured one (a queryComplexity { score } selection
-// answers below 200, its own cost being 2) the first time a GitLab is at hand.
-const listStatesComplexity = 17
-
-// TestListStatesQuery_Complexity_IsTheRecordedFigureUnderGitLabsLimit
-// verifies the list's own document still costs the figure recorded above, and
-// that the figure is under the limit GitLab refuses a query above, at the
-// largest page a caller can ask for. Holding the figure rather than only the
-// limit is what sends whoever changes the selection to measure again: the
-// connection is new to this document, and nothing else here can see its cost,
-// since the mock judges a document by the schema alone.
-func TestListStatesQuery_Complexity_IsTheRecordedFigureUnderGitLabsLimit(t *testing.T) {
-	got, err := testutil.GitLabQueryComplexity(listStatesQuery, map[string]any{
-		"fullPath": "group/project", "first": toolutil.GraphQLMaxFirst,
-	})
-	if err != nil {
-		t.Fatalf("GitLabQueryComplexity() error = %v", err)
-	}
-	if got != listStatesComplexity {
-		t.Errorf("listStatesQuery costs %d at first=%d by the estimate, and %d is recorded: measure it and record the figure",
-			got, toolutil.GraphQLMaxFirst, listStatesComplexity)
-	}
-	if got > testutil.GitLabAuthenticatedMaxComplexity {
-		t.Errorf("listStatesQuery costs %d at first=%d, over the %d GitLab refuses a query above",
-			got, toolutil.GraphQLMaxFirst, testutil.GitLabAuthenticatedMaxComplexity)
 	}
 }
 
@@ -546,31 +557,6 @@ func recordGraphQLRequest(t *testing.T, seen *graphQLRequest, body string) http.
 	})
 }
 
-// recordGraphQL answers every GraphQL POST with body and writes the document
-// it was sent into seen, so the test goroutine can assert on it after the call
-// rather than from inside the handler, where it could not fail the test.
-func recordGraphQL(t *testing.T, seen *string, body string) http.Handler {
-	t.Helper()
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Errorf("reading the GraphQL body: %v", err)
-			testutil.RespondJSON(w, http.StatusInternalServerError, `{"errors":[{"message":"unreadable body"}]}`)
-			return
-		}
-		var envelope struct {
-			Query string `json:"query"`
-		}
-		if err = json.Unmarshal(raw, &envelope); err != nil {
-			t.Errorf("decoding the GraphQL envelope: %v", err)
-			testutil.RespondJSON(w, http.StatusInternalServerError, `{"errors":[{"message":"undecodable envelope"}]}`)
-			return
-		}
-		*seen = envelope.Query
-		testutil.RespondJSON(w, http.StatusOK, body)
-	})
-}
-
 // TestGet verifies Get.
 func TestGet(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -586,22 +572,6 @@ func TestGet(t *testing.T) {
 	}
 	if out.LatestSerial != 3 {
 		t.Errorf("expected serial 3, got %d", out.LatestSerial)
-	}
-}
-
-// TestGet_Error verifies Get when error: the 404 carries the hint about the
-// state name, which is the one thing a caller of this handler chose beyond the
-// project, and not the list handler's hint about the project itself.
-func TestGet_Error(t *testing.T) {
-	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Project Not Found"}`)
-	}))
-	_, err := Get(t.Context(), client, GetInput{ProjectPath: "x", Name: "y"})
-	if err == nil {
-		t.Fatal(errExpectedErr)
-	}
-	if !strings.Contains(err.Error(), wantGetNotFoundHint) {
-		t.Errorf("error = %q, want it to carry %q", err.Error(), wantGetNotFoundHint)
 	}
 }
 

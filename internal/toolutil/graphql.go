@@ -600,8 +600,26 @@ type GraphQLRawForwardPageInfo struct {
 // GraphQLError is one top-level GraphQL error returned in a successful HTTP
 // response body.
 type GraphQLError struct {
-	Message string `json:"message"`
+	Message    string                 `json:"message"`
+	Extensions GraphQLErrorExtensions `json:"extensions"`
 }
+
+// GraphQLErrorExtensions carries the code GitLab classifies a refusal by.
+type GraphQLErrorExtensions struct {
+	Code string `json:"code"`
+}
+
+// undefinedFieldCode is the code GitLab's GraphQL validation gives a field the
+// type it is selected on does not define (graphql-ruby's
+// FieldsAreDefinedOnTypeError; GitLab.com answers it with HTTP 200).
+const undefinedFieldCode = "undefinedField"
+
+// ErrGraphQLFieldNotServed is what the error of [GraphQLTopLevelError] is when
+// GitLab refused the document for selecting a field it does not have, which is
+// how a release older than the document's newest field answers it. GitLab
+// answers before it runs anything, so a handler that holds an older document
+// sends it next and repeats no work.
+var ErrGraphQLFieldNotServed = errors.New("this GitLab release does not have a field the document selects")
 
 // GraphQLTopLevelError formats top-level GraphQL response errors, if any.
 //
@@ -616,31 +634,44 @@ func GraphQLTopLevelError(operation string, responseErrors []GraphQLError) error
 		return nil
 	}
 	messages := make([]string, 0, len(responseErrors))
+	fieldNotServed := false
 	for _, graphQLError := range responseErrors {
+		fieldNotServed = fieldNotServed || graphQLError.Extensions.Code == undefinedFieldCode
 		message := strings.TrimSpace(graphQLError.Message)
 		if message != "" {
 			messages = append(messages, message)
 		}
 	}
 	if len(messages) == 0 {
-		return &topLevelGraphQLError{text: fmt.Sprintf("%s: %d GraphQL errors with empty messages", operation, len(responseErrors))}
+		return &topLevelGraphQLError{
+			text:           fmt.Sprintf("%s: %d GraphQL errors with empty messages", operation, len(responseErrors)),
+			fieldNotServed: fieldNotServed,
+		}
 	}
 	return &topLevelGraphQLError{
-		text:     fmt.Sprintf("%s GraphQL errors: %s", operation, strings.Join(messages, "; ")),
-		messages: messages,
+		text:           fmt.Sprintf("%s GraphQL errors: %s", operation, strings.Join(messages, "; ")),
+		messages:       messages,
+		fieldNotServed: fieldNotServed,
 	}
 }
 
 // topLevelGraphQLError is the error [GraphQLTopLevelError] returns: its text,
 // and the non-empty messages of the response's errors[] entries, trimmed, one
-// per entry.
+// per entry, and whether one of them is a field the instance does not have.
 type topLevelGraphQLError struct {
-	text     string
-	messages []string
+	text           string
+	messages       []string
+	fieldNotServed bool
 }
 
 // Error returns the text [GraphQLTopLevelError] formatted.
 func (e *topLevelGraphQLError) Error() string { return e.text }
+
+// Is reports the refusal [ErrGraphQLFieldNotServed] names, without adding its
+// words to the text, which stays GitLab's.
+func (e *topLevelGraphQLError) Is(target error) bool {
+	return e.fieldNotServed && target == ErrGraphQLFieldNotServed
+}
 
 // GraphQLMutationError formats mutation payload errors, if any.
 func GraphQLMutationError(operation string, payloadErrors []string) error {

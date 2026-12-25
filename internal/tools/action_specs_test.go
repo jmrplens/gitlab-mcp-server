@@ -2221,6 +2221,7 @@ func (p *clearingProbe) send(t *testing.T, handler toolutil.ActionFunc, base map
 var sentWhenLeftOut = map[string]string{
 	"*.first":                                                                       "a GraphQL connection asked for no size answers up to a hundred items, so the server asks for its own page of twenty (toolutil.GraphQLDefaultFirst), which the input's description says",
 	"admin.import_github.optional_stages":                                           "client-go writes the stages' struct on every call, and an empty one leaves each at its default, off (lib/gitlab/github_import/settings.rb)",
+	"admin.terraform_state_get.versions_first":                                      "the size of a page of a state's versions, which GitLab would answer up to a hundred of: the server asks for twenty as it does for first, and the input's description says so",
 	"admin.terraform_state_lock.created":                                            reasonTerraformLock,
 	"admin.terraform_state_lock.info":                                               reasonTerraformLock,
 	"admin.terraform_state_lock.operation":                                          reasonTerraformLock,

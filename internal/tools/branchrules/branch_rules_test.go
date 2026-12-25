@@ -98,6 +98,75 @@ const sampleBranchRuleNode = `{
 	}
 }`
 
+// sampleLatestRuleNode is a branch rule as the newest Enterprise document
+// answers it, with one grant of each kind given to a custom role and one that
+// is not, a rule asking for coverage and one that does not.
+const sampleLatestRuleNode = `{
+	` + ruleHeaderJSON + `,
+	"isGroupLevel": true,
+	"squashOption": {"option": "Require"},
+	"branchProtection": {
+		"allowForcePush": true,
+		"codeOwnerApprovalRequired": false,
+		"modificationBlockedByPolicy": false,
+		"protectedFromPushBySecurityPolicy": true,
+		"warnModificationBlockedByPolicy": true,
+		"warnProtectedFromPushBySecurityPolicy": false,
+		"pushAccessLevels": {"nodes": [
+			{"accessLevel": 30, "accessLevelDescription": "Releaser", "user": null, "group": null, "deployKey": null,
+				"memberRole": {"name": "Release manager"}},
+			{"accessLevel": 40, "accessLevelDescription": "Maintainers", "user": null, "group": null, "deployKey": null, "memberRole": null}
+		]},
+		"mergeAccessLevels": {"nodes": [
+			{"accessLevel": 30, "accessLevelDescription": "Merger", "user": null, "group": null, "memberRole": {"name": "Merge manager"}}
+		]},
+		"unprotectAccessLevels": {"nodes": [
+			{"accessLevel": 40, "accessLevelDescription": "Jane Doe", "user": ` + janeJSON + `, "group": null, "memberRole": null}
+		]}
+	},
+	"approvalRules": {"nodes": [
+		{"id": "gid://gitlab/ApprovalProjectRule/2", "name": "Coverage-Check", "approvalsRequired": 1, "type": "REPORT_APPROVER",
+			"coverageMinimumThreshold": 82.5, "eligibleApprovers": {"nodes": [` + janeApproverJSON + `]}},
+		{"id": "gid://gitlab/ApprovalProjectRule/3", "name": "Anyone", "approvalsRequired": 0, "type": "ANY_APPROVER",
+			"coverageMinimumThreshold": null, "eligibleApprovers": null}
+	]},
+	"externalStatusChecks": {"nodes": [
+		{"id": "gid://gitlab/MergeRequests::ExternalStatusCheck/3", "name": "SonarQube", "externalUrl": "https://sonar.example.com/check", "hmac": false}
+	]}
+}`
+
+// wantLatestRule is sampleLatestRuleNode as the output publishes it.
+func wantLatestRule() BranchRuleItem {
+	rule := wantProtectedRule()
+	rule.IsGroupLevel = new(true)
+	rule.SquashOption = "Require"
+	rule.BranchProtection = &BranchProtection{
+		AllowForcePush:                        true,
+		CodeOwnerApprovalRequired:             new(false),
+		ModificationBlockedByPolicy:           new(false),
+		ProtectedFromPushBySecurityPolicy:     new(true),
+		WarnModificationBlockedByPolicy:       new(true),
+		WarnProtectedFromPushBySecurityPolicy: new(false),
+		PushAccessLevels: []PushAccess{
+			{AccessLevel: 30, AccessLevelDescription: "Releaser", MemberRole: "Release manager"},
+			{AccessLevel: 40, AccessLevelDescription: "Maintainers"},
+		},
+		MergeAccessLevels: []Access{
+			{AccessLevel: 30, AccessLevelDescription: "Merger", MemberRole: "Merge manager"},
+		},
+		UnprotectAccessLevels: []Access{{AccessLevel: 40, AccessLevelDescription: "Jane Doe", User: &jane}},
+	}
+	rule.ApprovalRules = []ApprovalRule{
+		{
+			ID: "gid://gitlab/ApprovalProjectRule/2", Name: "Coverage-Check", ApprovalsRequired: 1, Type: "REPORT_APPROVER",
+			CoverageMinimumThreshold: new(82.5), EligibleApprovers: []UserRef{jane},
+		},
+		{ID: "gid://gitlab/ApprovalProjectRule/3", Name: "Anyone", Type: "ANY_APPROVER"},
+	}
+	rule.ExternalStatusChecks[0].HMAC = new(false)
+	return rule
+}
+
 // sampleBaseRuleNode is the same rule as the base Enterprise document answers
 // it, which asks for neither the security-policy flags nor a status check's
 // hmac.
@@ -279,7 +348,7 @@ func TestList_Success(t *testing.T) {
 			testutil.RespondGraphQL(w, http.StatusOK, `{
 				"project": {
 					"branchRules": {
-						"nodes": [`+sampleBranchRuleNode+`, `+sampleUnprotectedRuleNode+`],
+						"nodes": [`+sampleBranchRuleNode+`, `+sampleUnprotectedRuleNode+`, `+sampleLatestRuleNode+`],
 						"pageInfo": {"hasNextPage": false, "hasPreviousPage": false, "endCursor": null, "startCursor": null}
 					}
 				}
@@ -293,12 +362,15 @@ func TestList_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if len(out.Rules) != 2 {
-		t.Fatalf("expected 2 rules, got %d", len(out.Rules))
+	if len(out.Rules) != 3 {
+		t.Fatalf("expected 3 rules, got %d", len(out.Rules))
 	}
 
-	assertRule(t, "rule[0]", out.Rules[0], wantProtectedRule())
-	assertRule(t, "rule[1]", out.Rules[1], wantUnprotectedRule())
+	protected, unprotected := wantProtectedRule(), wantUnprotectedRule()
+	protected.IsGroupLevel, unprotected.IsGroupLevel = new(false), new(false)
+	assertRule(t, "rule[0]", out.Rules[0], protected)
+	assertRule(t, "rule[1]", out.Rules[1], unprotected)
+	assertRule(t, "rule[2]", out.Rules[2], wantLatestRule())
 }
 
 // TestList_EmptyProject verifies the List_EmptyProject handler.
@@ -419,6 +491,75 @@ func TestListWith_UndeclaredPaginationVariable(t *testing.T) {
 	}
 }
 
+// TestList_NullEntries_AreLeftOutAndNamed verifies that a rule, a grant, an
+// approval rule, an approver and a status check GitLab answered null are each
+// left out rather than published as one of empty values, and that the card says
+// the page was answered in part, with GitLab's reason when it gave one.
+func TestList_NullEntries_AreLeftOutAndNamed(t *testing.T) {
+	const data = `"data":{"project":{"branchRules":{"nodes":[null,{
+		"id":"gid://gitlab/Projects::BranchRule/9","name":"main","isDefault":true,"isProtected":true,
+		"branchProtection":{
+			"pushAccessLevels":{"nodes":[null,{"accessLevel":40,"accessLevelDescription":"Maintainers"}]},
+			"mergeAccessLevels":{"nodes":[null]},
+			"unprotectAccessLevels":{"nodes":[null]}
+		},
+		"approvalRules":{"nodes":[null,{"id":"gid://gitlab/ApprovalProjectRule/1","name":"QA","approvalsRequired":1,"eligibleApprovers":{"nodes":[null]}}]},
+		"externalStatusChecks":{"nodes":[null]}
+	}],"pageInfo":{"hasNextPage":false}}}}`
+	tests := []struct {
+		name, body, want string
+	}{
+		{"without a reason", `{` + data + `}`, "answered 1 of the page's items null"},
+		{"with GitLab's reason", `{` + data + `,"errors":[{"message":"Internal server error","path":["project","branchRules","nodes",0]}]}`, "Internal server error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+				"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusOK, tt.body)
+				},
+			}))
+			client.SetEnterprise(true)
+			out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			if len(out.Rules) != 1 || out.Rules[0].BranchProtection == nil {
+				t.Fatalf("Rules = %+v, want the one rule GitLab answered with its protection", out.Rules)
+			}
+			rule := out.Rules[0]
+			grant := PushAccess{AccessLevel: 40, AccessLevelDescription: "Maintainers"}
+			if got := rule.BranchProtection; !reflect.DeepEqual(got.PushAccessLevels, []PushAccess{grant}) || len(got.MergeAccessLevels)+len(got.UnprotectAccessLevels) != 0 {
+				t.Errorf("BranchProtection = %+v, want the one push grant and no other", got)
+			}
+			if len(rule.ApprovalRules) != 1 || rule.ApprovalRules[0].Name != "QA" || len(rule.ApprovalRules[0].EligibleApprovers) != 0 {
+				t.Errorf("ApprovalRules = %+v, want the one rule, with no approver", rule.ApprovalRules)
+			}
+			if len(rule.ExternalStatusChecks) != 0 {
+				t.Errorf("ExternalStatusChecks = %+v, want none", rule.ExternalStatusChecks)
+			}
+			if card := FormatListMarkdown(out); !strings.Contains(card, "in part") || !strings.Contains(card, tt.want) {
+				t.Errorf("card = %q, want it to name a page answered in part with %q", card, tt.want)
+			}
+		})
+	}
+}
+
+// TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage verifies that a page whose
+// every rule GitLab answered null is reported, since read as an empty page it
+// says the project protects nothing.
+func TestList_OnlyNullRules_IsAnErrorNotAnEmptyPage(t *testing.T) {
+	client := testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{
+		"branchRules": func(w http.ResponseWriter, _ *http.Request) {
+			testutil.RespondJSON(w, http.StatusOK, `{"data":{"project":{"branchRules":{"nodes":[null]}}}}`)
+		},
+	}))
+	out, err := List(t.Context(), client, ListInput{ProjectPath: "my-group/my-project"})
+	if err == nil || !strings.Contains(err.Error(), "list_branch_rules: GitLab answered 1") {
+		t.Errorf("List() = %+v, %v, want an error naming the null rule", out, err)
+	}
+}
+
 // TestList_ServerError verifies that List_ServerError returns a wrapped error when the GitLab API responds with an error status.
 // The test exercises the GET path of the underlying GitLab API call.
 // It asserts that the returned error is wrapped and contains a useful hint.
@@ -462,6 +603,7 @@ func TestList_CE(t *testing.T) {
 							"matchingBranchesCount": 1,
 							"createdAt": "2026-01-15T10:00:00Z",
 							"updatedAt": null,
+							"squashOption": {"option": "Allow"},
 							"branchProtection": {
 								"allowForcePush": false,
 								"pushAccessLevels": {"nodes": [
@@ -486,8 +628,8 @@ func TestList_CE(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if sent != queryListBranchRulesCE {
-		t.Errorf("List() sent a document other than the Community one on a Free instance:\n%s", sent)
+	if sent != queryListBranchRulesCELatest {
+		t.Errorf("List() sent a document other than the newest Community one on a Free instance:\n%s", sent)
 	}
 	if len(out.Rules) != 1 {
 		t.Fatalf("expected 1 rule, got %d", len(out.Rules))
@@ -499,6 +641,7 @@ func TestList_CE(t *testing.T) {
 		IsProtected:           true,
 		MatchingBranchesCount: 1,
 		CreatedAt:             "2026-01-15T10:00:00Z",
+		SquashOption:          "Allow",
 		BranchProtection: &BranchProtection{
 			PushAccessLevels: []PushAccess{
 				{AccessLevel: 40, AccessLevelDescription: "Maintainers"},
@@ -534,8 +677,8 @@ func TestList_EnterpriseSendsTheEnterpriseDocument(t *testing.T) {
 	if _, err := List(context.Background(), client, ListInput{ProjectPath: "my-group/my-project"}); err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
-	if sent != queryListBranchRulesEE {
-		t.Errorf("List() sent a document other than the Enterprise one on a licensed instance:\n%s", sent)
+	if sent != queryListBranchRulesEELatest {
+		t.Errorf("List() sent a document other than the newest Enterprise one on a licensed instance:\n%s", sent)
 	}
 }
 
@@ -555,19 +698,26 @@ const otherRefusal = `{"data": null, "errors": [{
 	"extensions": {"code": "complexityTooHigh"}
 }]}`
 
-// TestList_OlderEnterpriseRelease_AskedAgainWithTheBaseDocument verifies what
-// a licensed instance older than 18.8 is answered with. It refuses the
-// Enterprise document for naming a field it does not have, and the listing is
-// asked again with the base document, whose every field it serves, rather
-// than refused whole: the grants, the approval rules and the status checks are
-// published, and the five fields the base document does not ask for are
-// absent rather than false. A refusal of any other kind is reported at once,
-// and a base document refused as well is reported with GitLab's own words.
-func TestList_OlderEnterpriseRelease_AskedAgainWithTheBaseDocument(t *testing.T) {
-	baseAnswer := `{"data": {"project": {"branchRules": {"nodes": [` + sampleBaseRuleNode + `, ` + sampleUnprotectedRuleNode + `],
-		"pageInfo": {"hasNextPage": false, "endCursor": null}}}}}`
+// TestList_OlderRelease_AskedAgainWithTheNextDocument verifies what an
+// instance older than its edition's newest document is answered with. It
+// refuses the document for naming a field it does not have, and the listing is
+// asked again with the next one until one is served, rather than refused
+// whole: the grants, the approval rules and the status checks are published,
+// and the fields the answered document does not ask for are absent rather than
+// false. A refusal of any other kind is reported at once, and a last document
+// refused as well is reported with GitLab's own words.
+func TestList_OlderRelease_AskedAgainWithTheNextDocument(t *testing.T) {
+	page := func(node string) string {
+		return `{"data": {"project": {"branchRules": {"nodes": [` + node + `, ` + sampleUnprotectedRuleNode + `],
+			"pageInfo": {"hasNextPage": false, "endCursor": null}}}}}`
+	}
+	communityRule := BranchRuleItem{Name: "main", IsProtected: true, BranchProtection: &BranchProtection{AllowForcePush: true}}
+	communityUnprotected := wantUnprotectedRule()
+	communityUnprotected.ApprovalRules, communityUnprotected.ExternalStatusChecks = nil, nil
 	tests := []struct {
 		name string
+		// community has the instance answer as one with no license.
+		community bool
 		// answers is what GitLab answers each document with, by document.
 		answers map[string]string
 		// wantSent is the documents the listing sends, in order.
@@ -577,35 +727,67 @@ func TestList_OlderEnterpriseRelease_AskedAgainWithTheBaseDocument(t *testing.T)
 		// wantNotServed says whether the error is the one an older release
 		// answers with.
 		wantNotServed bool
+		// want is the two rules a listing answered publishes.
+		want []BranchRuleItem
 	}{
 		{
-			name:     "a release older than 18.8 is answered from the base document",
-			answers:  map[string]string{queryListBranchRulesEE: undefinedFieldRefusal, queryListBranchRulesEEBase: baseAnswer},
-			wantSent: []string{queryListBranchRulesEE, queryListBranchRulesEEBase},
+			name:     "18.8 to 19.2 is answered from the 18.8 document",
+			answers:  map[string]string{queryListBranchRulesEELatest: undefinedFieldRefusal, queryListBranchRulesEE: page(sampleBranchRuleNode)},
+			wantSent: []string{queryListBranchRulesEELatest, queryListBranchRulesEE},
+			want:     []BranchRuleItem{wantProtectedRule(), wantUnprotectedRule()},
+		},
+		{
+			name: "a release older than 18.8 is answered from the base document",
+			answers: map[string]string{
+				queryListBranchRulesEELatest: undefinedFieldRefusal, queryListBranchRulesEE: undefinedFieldRefusal,
+				queryListBranchRulesEEBase: page(sampleBaseRuleNode),
+			},
+			wantSent: []string{queryListBranchRulesEELatest, queryListBranchRulesEE, queryListBranchRulesEEBase},
+			want:     []BranchRuleItem{wantBaseRule(), wantUnprotectedRule()},
 		},
 		{
 			name:     "a refusal of another kind is reported without asking again",
-			answers:  map[string]string{queryListBranchRulesEE: otherRefusal},
-			wantSent: []string{queryListBranchRulesEE},
+			answers:  map[string]string{queryListBranchRulesEELatest: otherRefusal},
+			wantSent: []string{queryListBranchRulesEELatest},
 			wantErr:  "exceeds max complexity",
 		},
 		{
-			name:          "a base document refused as well is reported",
-			answers:       map[string]string{queryListBranchRulesEE: undefinedFieldRefusal, queryListBranchRulesEEBase: undefinedFieldRefusal},
-			wantSent:      []string{queryListBranchRulesEE, queryListBranchRulesEEBase},
+			name: "a base document refused as well is reported",
+			answers: map[string]string{
+				queryListBranchRulesEELatest: undefinedFieldRefusal, queryListBranchRulesEE: undefinedFieldRefusal,
+				queryListBranchRulesEEBase: undefinedFieldRefusal,
+			},
+			wantSent:      []string{queryListBranchRulesEELatest, queryListBranchRulesEE, queryListBranchRulesEEBase},
 			wantErr:       "doesn't exist on type 'BranchProtection'",
 			wantNotServed: true,
+		},
+		{
+			name:      "a Community release older than 17.9 is answered from the base Community document",
+			community: true,
+			answers: map[string]string{
+				queryListBranchRulesCELatest: undefinedFieldRefusal,
+				queryListBranchRulesCE:       page(`{"name": "main", "isProtected": true, "branchProtection": {"allowForcePush": true}}`),
+			},
+			wantSent: []string{queryListBranchRulesCELatest, queryListBranchRulesCE},
+			want:     []BranchRuleItem{communityRule, communityUnprotected},
+		},
+		{
+			name:      "a Community refusal of another kind is reported without asking again",
+			community: true,
+			answers:   map[string]string{queryListBranchRulesCELatest: otherRefusal},
+			wantSent:  []string{queryListBranchRulesCELatest},
+			wantErr:   "exceeds max complexity",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var sent []string
 			client := testutil.NewTestClient(t, answerByDocument(t, tt.answers, &sent))
-			client.SetEnterprise(true)
+			client.SetEnterprise(!tt.community)
 			out, err := List(context.Background(), client, ListInput{ProjectPath: "my-group/my-project"})
 
 			if !slices.Equal(sent, tt.wantSent) {
-				t.Errorf("List() sent %d document(s), want %d, in the order Enterprise then base", len(sent), len(tt.wantSent))
+				t.Errorf("List() sent %d document(s), want %d, in the order newest to oldest", len(sent), len(tt.wantSent))
 			}
 			if tt.wantErr != "" {
 				assertRefusal(t, err, tt.wantErr, tt.wantNotServed)
@@ -617,8 +799,8 @@ func TestList_OlderEnterpriseRelease_AskedAgainWithTheBaseDocument(t *testing.T)
 			if len(out.Rules) != 2 {
 				t.Fatalf("len(Rules) = %d, want 2", len(out.Rules))
 			}
-			assertRule(t, "rule[0]", out.Rules[0], wantBaseRule())
-			assertRule(t, "rule[1]", out.Rules[1], wantUnprotectedRule())
+			assertRule(t, "rule[0]", out.Rules[0], tt.want[0])
+			assertRule(t, "rule[1]", out.Rules[1], tt.want[1])
 		})
 	}
 }
@@ -656,8 +838,8 @@ func assertRefusal(t *testing.T, err error, wantMessage string, wantNotServed bo
 	if err == nil || !strings.Contains(err.Error(), wantMessage) {
 		t.Fatalf("List() error = %v, want it to carry %q", err, wantMessage)
 	}
-	if got := errors.Is(err, errFieldNotServed); got != wantNotServed {
-		t.Errorf("errors.Is(err, errFieldNotServed) = %t, want %t", got, wantNotServed)
+	if got := errors.Is(err, toolutil.ErrGraphQLFieldNotServed); got != wantNotServed {
+		t.Errorf("errors.Is(err, toolutil.ErrGraphQLFieldNotServed) = %t, want %t", got, wantNotServed)
 	}
 }
 
@@ -732,7 +914,7 @@ func selectionPaths(t *testing.T, document string) []string {
 }
 
 // TestQueryListBranchRules_EnterpriseAsksEverythingCommunityDoes verifies that
-// the three documents differ only by addition, so a licensed instance is never
+// the documents differ only by addition, so a licensed instance is never
 // told less than a Free one about the same rule, whichever release it runs.
 func TestQueryListBranchRules_EnterpriseAsksEverythingCommunityDoes(t *testing.T) {
 	for _, pair := range []struct {
@@ -740,6 +922,9 @@ func TestQueryListBranchRules_EnterpriseAsksEverythingCommunityDoes(t *testing.T
 	}{
 		{"Community within base Enterprise", queryListBranchRulesCE, queryListBranchRulesEEBase},
 		{"base Enterprise within Enterprise", queryListBranchRulesEEBase, queryListBranchRulesEE},
+		{"Enterprise within newest Enterprise", queryListBranchRulesEE, queryListBranchRulesEELatest},
+		{"base Community within newest Community", queryListBranchRulesCE, queryListBranchRulesCELatest},
+		{"newest Community within newest Enterprise", queryListBranchRulesCELatest, queryListBranchRulesEELatest},
 	} {
 		t.Run(pair.name, func(t *testing.T) {
 			larger := selectionPaths(t, pair.larger)
@@ -806,9 +991,12 @@ func TestQueryListBranchRulesCE_AsksNoEnterpriseField(t *testing.T) {
 		protection + ".pushAccessLevels.nodes.group",          // ee/app/graphql/ee/types/branch_protections/base_access_level_type.rb
 		protection + ".mergeAccessLevels.nodes.user",          // ee/app/graphql/ee/types/branch_protections/base_access_level_type.rb
 		protection + ".mergeAccessLevels.nodes.group",         // ee/app/graphql/ee/types/branch_protections/base_access_level_type.rb
+		protection + ".pushAccessLevels.nodes.memberRole",     // ee/app/graphql/ee/types/branch_protections/base_access_level_type.rb
+		protection + ".mergeAccessLevels.nodes.memberRole",    // ee/app/graphql/ee/types/branch_protections/base_access_level_type.rb
+		rule + ".isGroupLevel",                                // ee/app/graphql/ee/types/projects/branch_rule_type.rb
 	}
-	community := selectionPaths(t, queryListBranchRulesCE)
-	enterprise := selectionPaths(t, queryListBranchRulesEE)
+	community := selectionPaths(t, queryListBranchRulesCELatest)
+	enterprise := selectionPaths(t, queryListBranchRulesEELatest)
 	for _, path := range enterpriseOnly {
 		t.Run(path, func(t *testing.T) {
 			if _, found := slices.BinarySearch(community, path); found {
@@ -821,16 +1009,17 @@ func TestQueryListBranchRulesCE_AsksNoEnterpriseField(t *testing.T) {
 	}
 }
 
-// TestQueryListBranchRules_AsksNoExperimentOrLaterField holds all three
-// documents to the releases they are measured to work on and to the complexity
-// GitLab accepts. GitLab refuses a whole document naming a field it does not have, so
-// one experiment GitLab renames or one field newer than the instance stops
-// every call, and the pinned schema cannot catch either, being one release of
-// GitLab.com. Each path below is answered in cmd/audit_graphql_shapes instead,
-// with the reason its comment gives: an experiment as GitLab's GraphQL
+// TestQueryListBranchRules_AsksNoExperimentOrLaterField holds the documents an
+// older instance falls back to to the releases they are measured to work on
+// and to the complexity GitLab accepts. GitLab refuses a whole document naming
+// a field it does not have, so one experiment GitLab renames or one field newer
+// than the instance stops every call unless a document without it follows, and
+// the pinned schema cannot catch either, being one release of GitLab.com. Each
+// path carries why no fallback asks for it: an experiment as GitLab's GraphQL
 // reference marks it, a field past the floor with the first versioned
 // reference that lists it, and a group's parent with the complexity GitLab.com
-// charged the document that selected it.
+// charged the document that selected it, which the newest document leaves out
+// as well.
 func TestQueryListBranchRules_AsksNoExperimentOrLaterField(t *testing.T) {
 	const (
 		rule       = ".project.branchRules.nodes"
@@ -859,6 +1048,42 @@ func TestQueryListBranchRules_AsksNoExperimentOrLaterField(t *testing.T) {
 				if _, found := slices.BinarySearch(selected, path); found {
 					t.Errorf("the %s document asks for %s", name, path)
 				}
+			}
+		})
+	}
+}
+
+// TestQueryListBranchRules_Complexity holds every document to the complexity
+// GitLab allows an authenticated caller at the largest page. The three older
+// documents are held to what GitLab.com reported for them on 2026-09-26, less
+// the 3 the queryComplexity selection that asked for the figure costs, at the
+// default page as well as the largest one; the two newest are the estimate
+// alone, over the costs those figures settle.
+func TestQueryListBranchRules_Complexity(t *testing.T) {
+	const queryComplexityCost = 3
+	for _, tt := range []struct {
+		name, document string
+		first, want    int
+	}{
+		{"newest Enterprise at the largest page", queryListBranchRulesEELatest, 100, 243},
+		{"Enterprise at the largest page", queryListBranchRulesEE, 100, 226 - queryComplexityCost},
+		{"Enterprise at the default page", queryListBranchRulesEE, 20, 137 - queryComplexityCost},
+		{"base Enterprise at the largest page", queryListBranchRulesEEBase, 100, 208 - queryComplexityCost},
+		{"base Enterprise at the default page", queryListBranchRulesEEBase, 20, 126 - queryComplexityCost},
+		{"newest Community at the largest page", queryListBranchRulesCELatest, 100, 81},
+		{"base Community at the largest page", queryListBranchRulesCE, 100, 80 - queryComplexityCost},
+		{"base Community at the default page", queryListBranchRulesCE, 20, 49 - queryComplexityCost},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := testutil.GitLabQueryComplexity(tt.document, map[string]any{"projectPath": "g/p", "first": tt.first})
+			if err != nil {
+				t.Fatalf("GitLabQueryComplexity() error = %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("complexity = %d, want %d", got, tt.want)
+			}
+			if got > testutil.GitLabAuthenticatedMaxComplexity {
+				t.Errorf("complexity = %d, above the %d GitLab accepts", got, testutil.GitLabAuthenticatedMaxComplexity)
 			}
 		})
 	}
@@ -990,6 +1215,7 @@ func TestList_NullOptionalFields(t *testing.T) {
 		Name:                  "release/*",
 		IsProtected:           true,
 		MatchingBranchesCount: 3,
+		IsGroupLevel:          new(false),
 		BranchProtection: &BranchProtection{
 			AllowForcePush:                        true,
 			CodeOwnerApprovalRequired:             new(false),
@@ -1126,16 +1352,57 @@ func TestFormatListMarkdown_WithRules(t *testing.T) {
 		"| Unprotect | Jane Doe | user [@jane](https://gitlab.example.com/jane) |\n" +
 		"| Unprotect | Acme | group [Acme](https://gitlab.example.com/groups/acme) |\n" +
 		"\n### Approval Rules for main\n\n" +
-		"| Name | Approvals Required | Type | Eligible Approvers |\n" +
-		"| --- | --- | --- | --- |\n" +
-		"| Security Review | 2 | REGULAR | [@jane](https://gitlab.example.com/jane) |\n" +
-		"| Coverage-Check | 1 | REPORT_APPROVER | - |\n" +
+		"| Name | Approvals Required | Type | Minimum Coverage | Eligible Approvers |\n" +
+		"| --- | --- | --- | --- | --- |\n" +
+		"| Security Review | 2 | REGULAR | - | [@jane](https://gitlab.example.com/jane) |\n" +
+		"| Coverage-Check | 1 | REPORT_APPROVER | - | - |\n" +
 		"\n### External Status Checks for main\n\n" +
 		"| Name | URL | HMAC |\n" +
 		"| --- | --- | --- |\n" +
 		"| SonarQube | <https://sonar.example.com/check> | ✅ |\n" +
 		"\nShowing 2 items | no more pages\n" +
 		branchRuleLinkedHints
+
+	if got != want {
+		t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestFormatListMarkdown_GroupRuleSquashCustomRoleAndCoverage pins what the
+// newest documents add to a rule's sections: where the rule was created, what
+// it asks of squashing, the custom role of a grant and the coverage an approval
+// rule asks for.
+func TestFormatListMarkdown_GroupRuleSquashCustomRoleAndCoverage(t *testing.T) {
+	got := FormatListMarkdown(ListOutput{Rules: []BranchRuleItem{{
+		Name:         "main",
+		IsGroupLevel: new(true),
+		SquashOption: "Require",
+		BranchProtection: &BranchProtection{
+			MergeAccessLevels: []Access{{AccessLevel: 30, AccessLevelDescription: "Merger", MemberRole: "Merge|manager"}},
+		},
+		ApprovalRules: []ApprovalRule{{Name: "Coverage-Check", ApprovalsRequired: 1, Type: "REPORT_APPROVER", CoverageMinimumThreshold: new(82.5)}},
+	}, {
+		Name: "All branches", SquashOption: "Allow",
+	}}})
+
+	want := "## Branch Rules (2)\n\n" +
+		branchRuleTableHeader +
+		"| main | ❌ | ❌ | 0 | - | Merger | ❌ | - | 1 (Coverage-Check) | None |\n" +
+		"| All branches | ❌ | ❌ | 0 | - | - | - | - | None | None |\n" +
+		"\n### Protection for main\n\n" +
+		"- **Created on**: a group\n" +
+		"- **Squash on merge**: Require\n" +
+		"\n| Grant | Allowed | Detail |\n" +
+		"| --- | --- | --- |\n" +
+		"| Merge | Merger | custom role Merge&#124;manager |\n" +
+		"\n### Approval Rules for main\n\n" +
+		"| Name | Approvals Required | Type | Minimum Coverage | Eligible Approvers |\n" +
+		"| --- | --- | --- | --- | --- |\n" +
+		"| Coverage-Check | 1 | REPORT_APPROVER | 82.5% | - |\n" +
+		"\n### Protection for All branches\n\n" +
+		"- **Squash on merge**: Allow\n" +
+		"\nShowing 2 items | no more pages\n" +
+		branchRuleListHints
 
 	if got != want {
 		t.Errorf("list mismatch:\ngot:\n%s\nwant:\n%s", got, want)

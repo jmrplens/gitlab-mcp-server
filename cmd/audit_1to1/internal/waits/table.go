@@ -1443,6 +1443,19 @@ var upstreamWaits = []Entry{
 	},
 	{
 		Category: CategoryUpstream,
+		Unseen:   []string{"terraformstates.getState", "terraformstates.listPage"},
+		Predicates: []Predicate{
+			LacksKey{Type: "TerraformState", Key: "lockedByUser"},
+			LacksKey{Type: "TerraformState", Key: "permanentDeletionAt"},
+			LacksKey{Type: "TerraformState", Key: "protectionRuleExists"},
+			LacksKey{Type: "TerraformState", Key: "versions"},
+			LacksKey{Type: "TerraformStateVersion", Key: "createdByUser"},
+			LacksKey{Type: "TerraformStateVersion", Key: "job"},
+		},
+		Reason: "client-go's Terraform state structs and the documents behind List and Get leave out who holds a state's lock, whether it is protected, when a deleted one goes for good, who and what job wrote a version, and every version but the latest, so admin.terraform_state_list and admin.terraform_state_get send documents of their own (the decisions in cmd/audit_1to1/internal/sdk name the methods they stand in for)",
+	},
+	{
+		Category: CategoryUpstream,
 		Unseen:   []string{"workitemsavedviews.readSavedViews"},
 		Predicates: slices.Concat(
 			lacksKeys("ListWorkItemSavedViewsOptions", "Search", "Sort", "SubscribedOnly"),

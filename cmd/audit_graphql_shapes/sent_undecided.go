@@ -19,7 +19,6 @@ import (
 // answers its findings in the change that brings it.
 var undecidedSent = []string{
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/prompts",
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/branchrules",
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicdiscussions",
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicissues",
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicnotes",

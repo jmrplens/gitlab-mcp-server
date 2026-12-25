@@ -1228,16 +1228,16 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Remove a secure file. Returns: a success status. See also: gitlab_list_secure_files, gitlab_create_secure_file.",
 	},
 	"gitlab_list_terraform_states": {
-		usage:       "List the Terraform states stored in a project's Terraform state backend. Provide project_id.",
+		usage:       "List the Terraform states stored in a project's Terraform state backend, with who holds each lock and who or what job wrote the latest version. Provide project_path, the full path, not an ID.",
 		aliases:     []string{"list terraform states", "show terraform states", "project terraform states"},
 		related:     []string{actionTerraformStateGet, actionTerraformStateLock, "admin.terraform_state_delete"},
-		description: "List Terraform states. Returns: an array of states with name, lock status, and latest version. See also: gitlab_get_terraform_state, gitlab_lock_terraform_state.",
+		description: "List Terraform states. Returns: an array of states with name, when and by whom each was locked, whether a protection rule covers it, and the latest version's serial, author and job. See also: gitlab_get_terraform_state, gitlab_lock_terraform_state.",
 	},
 	"gitlab_get_terraform_state": {
-		usage:       "Get one Terraform state by project_id and state name, including its lock status.",
-		aliases:     []string{"get terraform state", "show terraform state", "terraform state details"},
+		usage:       "Get one Terraform state by project_path (the full path, not an ID) and state name: who holds its lock, who or what job wrote the latest version, and its stored versions, newest first. Page the versions with versions_first and versions_after. The versions need GitLab 19.5.",
+		aliases:     []string{"get terraform state", "show terraform state", "terraform state details", "list terraform state versions"},
 		related:     []string{actionTerraformStateList, actionTerraformStateLock, "admin.terraform_state_unlock"},
-		description: "Get a Terraform state. Returns: the state with name, lock info, and latest version. See also: gitlab_list_terraform_states, gitlab_lock_terraform_state.",
+		description: "Get a Terraform state. Returns: the state with name, lock holder, the latest version's serial, author and job, and a page of its versions with their serial, author and job. See also: gitlab_list_terraform_states, gitlab_lock_terraform_state.",
 	},
 	"gitlab_delete_terraform_state": {
 		usage:       "Delete a Terraform state by project_id and state name (admin/maintainer). Removes all versions of the state.",

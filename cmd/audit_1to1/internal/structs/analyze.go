@@ -399,10 +399,6 @@ var docOmittedFields = &declarationTable{name: "docOmittedFields", entries: map[
 	// converters in internal/tools/epics (toLinkItem).
 	"epics.Output.iteration_id": epicPhantomWidget,
 	"epics.Output.parent":       "exposed flattened as parent_iid + parent_path (the two fields of gl.WorkItemIID)",
-	// terraformstates: gl.TerraformState nests the latest version, and the
-	// state row publishes its three keys flattened beside the state's own.
-	"terraformstates.StateItem.latestVersion": "exposed flattened as latest_serial, download_path, latest_version_created_at " +
-		"and latest_version_updated_at (the serial, download path and timestamps of gl.TerraformStateVersion)",
 	// securityattributes: CategorySummary is the category nested under an
 	// attribute, and gl.SecurityCategory is the struct of the category reads
 	// too. The create and update mutations client-go sends (security_attributes.go)

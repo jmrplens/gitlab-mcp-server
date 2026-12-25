@@ -2750,13 +2750,14 @@ func TestPermissionRefusedWith401_EveryServedUnauthorizedRoute_CarriesAHint(t *t
 // is said. A row no input of the catalog matches fails the test, so a renamed
 // input cannot leave a stale excuse behind.
 var notADateInput = map[string]string{
-	"repository.compare from":            "a branch, tag or commit SHA to compare from",
-	"repository.changed_paths from":      "a branch, tag or commit SHA to compare from",
-	"repository.diff_stats from":         "a branch, tag or commit SHA to compare from",
-	"repository.diverging_commits from":  "a branch, tag or commit SHA to compare from",
-	"repository.changelog_add from":      "the commit SHA or tag the changelog range starts at",
-	"repository.changelog_generate from": "the commit SHA or tag the changelog range starts at",
-	"search.glql after":                  "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",
+	"repository.compare from":                  "a branch, tag or commit SHA to compare from",
+	"repository.changed_paths from":            "a branch, tag or commit SHA to compare from",
+	"repository.diff_stats from":               "a branch, tag or commit SHA to compare from",
+	"repository.diverging_commits from":        "a branch, tag or commit SHA to compare from",
+	"repository.changelog_add from":            "the commit SHA or tag the changelog range starts at",
+	"repository.changelog_generate from":       "the commit SHA or tag the changelog range starts at",
+	"admin.terraform_state_get versions_after": "the end_cursor of the versions page of the previous answer, paged by versions_first rather than first",
+	"search.glql after":                        "the endCursor of the previous GLQL page, a cursor the query's limit sizes rather than a first or last",
 }
 
 // dateInputName matches the input names that carry a date or a timestamp

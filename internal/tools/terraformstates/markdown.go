@@ -58,6 +58,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// the links of a table that has none. The cursor line above is the page's
 	// whole pagination, so the footer is handed none of its own.
 	toolutil.WriteListFooter(&sb, toolutil.PaginationOutput{}, false,
+		toolutil.PartialPageHint(out.partial),
 		"Use `admin.terraform_state_get` to view details of a specific state")
 	return sb.String()
 }
@@ -117,10 +118,16 @@ func FormatStateMarkdown(s StateItem) string {
 	c.Code("Download Path", s.DownloadPath)
 	c.Time("Latest Version Created", s.LatestVersionCreatedAt)
 	c.Time("Latest Version Updated", s.LatestVersionUpdatedAt)
+	userRow(c, "Latest Version Author", s.LatestVersionCreatedBy)
+	c.Field("Latest Version Job", jobText(s.LatestVersionJob))
 	c.Time("Created", s.CreatedAt)
 	c.Time("Updated", s.UpdatedAt)
 	c.Time("Locked", s.LockedAt)
+	userRow(c, "Locked By", s.LockedBy)
 	c.Time("Deleted", s.DeletedAt)
+	c.Time("Permanent Deletion", s.PermanentDeletionAt)
+	c.BoolPtr("Protection Rule", s.ProtectionRuleExists)
+	writeVersions(c, s)
 	if s.LatestSerial == 0 && strings.TrimSpace(s.DownloadPath) == "" && s.LatestVersionCreatedAt == "" {
 		c.Note("GitLab has recorded no versions of this state.")
 	}
@@ -135,6 +142,45 @@ func FormatStateMarkdown(s StateItem) string {
 		"Use `admin.terraform_state_delete` to remove it",
 	)
 	return b.String()
+}
+
+// userRow writes a user a state names, linked, or nothing for none.
+func userRow(c *toolutil.Card, label string, user *UserRef) {
+	if user != nil {
+		c.Link(label, "@"+user.Username, user.WebURL)
+	}
+}
+
+// jobText is a job by its name and ID, or nothing for none.
+func jobText(job *JobRef) string {
+	if job == nil {
+		return ""
+	}
+	return strings.TrimSpace(fmt.Sprintf("%s #%d", job.Name, job.ID))
+}
+
+// writeVersions writes the page of versions a get answers with, and the cursor
+// of the next one.
+func writeVersions(c *toolutil.Card, s StateItem) {
+	if len(s.Versions) == 0 {
+		return
+	}
+	table := c.Table("Versions", "Serial", "Created", "Author", "Job")
+	for _, version := range s.Versions {
+		author := ""
+		if version.CreatedBy != nil {
+			author = toolutil.MdTitleLink("@"+version.CreatedBy.Username, version.CreatedBy.WebURL)
+		}
+		table.Row(
+			strconv.FormatUint(version.Serial, 10),
+			toolutil.FormatTime(version.CreatedAt),
+			author,
+			toolutil.EscapeMdTableCell(jobText(version.Job)),
+		)
+	}
+	if page := s.VersionsPagination; page != nil && page.HasNextPage {
+		c.Note("More versions follow: pass " + toolutil.MdCodeSpan(page.EndCursor) + " as versions_after.")
+	}
 }
 
 // stateHeading names the card after the state when GitLab sent a name, and

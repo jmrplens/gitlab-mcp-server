@@ -5,18 +5,19 @@ package main
 
 import "slices"
 
-// The answers for three GraphQL domains: branch rules, the CI/CD catalog and
-// custom emoji; for the one document the Terraform state list sends of its
-// own; and for the saved view list and get. The security attribute and
-// category mutations all go through client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
+// The answers for five domains that send documents of their own: branch rules,
+// the CI/CD catalog, custom emoji, and the reads of Terraform states and saved
+// views. The security attribute and category mutations all go through
+// client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
 //
 // Each field the pinned schema offered at an object these packages decode, and
 // no document of theirs selected, was triaged. The ones a caller needs are
 // selected and published: who may push, merge and unprotect a branch, the
 // security-policy flags of a protection, an approval rule's eligible approvers,
 // a catalog version's README, author and commit, and an input's options,
-// pattern and conditional rules. What is left is answered below, each with the reason a reviewer
-// can check against GitLab's own GraphQL reference or resolvers.
+// pattern and conditional rules. What is left is answered below, each with the
+// reason a reviewer can check against GitLab's own GraphQL reference or
+// resolvers.
 
 // Where the findings answered here are filed.
 const (
@@ -27,19 +28,8 @@ const (
 	savedViewsPackage      = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemsavedviews"
 )
 
-// terraformListMirror is why the Terraform state list's own document selects
-// no more of a state than client-go's documents do: the list and the get
-// publish one StateItem, the get's document is still client-go's, and a field
-// only the list selected would make one state read two ways depending on
-// which action a caller asked.
-func terraformListMirror(what string) string {
-	return recorded(what + " The list sends a document of its own only to page (issue 1341), and it " +
-		"selects of a state exactly what client-go's List and Get select, because the get still sends client-go's " +
-		"and both answer with one StateItem: a field the list alone carried would make one state read two ways.")
-}
-
-// terraformStateDeclarations answers what the Terraform state list's own
-// document leaves out of a state and its latest version.
+// terraformStateDeclarations answers what the two Terraform state reads leave
+// out of a state, a version, and the user and the job each names.
 func terraformStateDeclarations() []sentDeclaration {
 	return []sentDeclaration{
 		{
@@ -54,35 +44,14 @@ func terraformStateDeclarations() []sentDeclaration {
 				"admin.terraform_version_delete takes, and the download path ends in it; nothing here takes the ID.",
 		},
 		{
-			Package: terraformStatesPackage, SchemaType: "TerraformState", Field: "versions", Category: categoryNewerThanFloor,
-			Reason: "Every version of the state, a connection GitLab added in 19.5: the 19.4 GraphQL API reference has " +
-				"no versions field on TerraformState and gitlab.com's 19.5.0-pre schema, pinned here on 2026-09-27, " +
-				"does. GitLab refuses a whole document naming a field it does not have, so selecting it would stop the " +
-				"list on every earlier instance, and a list of versions inside every state of a list is a page of its own.",
+			Package: terraformStatesPackage, SchemaType: "UserCore", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: userReferenceReason("the user holding a state's lock or the one who wrote a version",
+				"the id, username, name and web URL"),
 		},
 		{
-			Package: terraformStatesPackage, SchemaType: "TerraformState", Field: "permanentDeletionAt", Category: categoryExperiment,
-			Reason: "When a deleted state is removed for good. GitLab added it in 19.5 and marks it an experiment " +
-				"(app/graphql/types/terraform/state_type.rb), so selecting it would stop the list on every earlier " +
-				"instance and stake it on a field GitLab may change or remove without notice.",
-		},
-		{
-			Package: terraformStatesPackage, SchemaType: "TerraformState", Field: "protectionRuleExists", Category: categoryExperiment,
-			Reason: "GitLab marks the field an experiment (experiment: { milestone: '19.0' } in " +
-				"app/graphql/types/terraform/state_type.rb), which it may change or remove without notice, and it refuses " +
-				"a whole document that names a field it no longer has.",
-		},
-		{
-			Package: terraformStatesPackage, SchemaType: "TerraformState", Field: "lockedByUser", Category: categoryRecordedUpstream,
-			Reason: terraformListMirror("who holds the state's lock, which client-go's documents do not select."),
-		},
-		{
-			Package: terraformStatesPackage, SchemaType: "TerraformStateVersion", Field: "createdByUser", Category: categoryRecordedUpstream,
-			Reason: terraformListMirror("who wrote the latest version, which client-go's documents do not select."),
-		},
-		{
-			Package: terraformStatesPackage, SchemaType: "TerraformStateVersion", Field: "job", Category: categoryRecordedUpstream,
-			Reason: terraformListMirror("the CI job that wrote the latest version, which client-go's documents do not select."),
+			Package: terraformStatesPackage, SchemaType: "CiJob", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: referenceStub("CI job wrote a state version", "job.get") +
+				" The version carries the job's id, name and page, which identify it.",
 		},
 	}
 }
@@ -97,17 +66,8 @@ func userReferenceReason(role, selection string) string {
 		"maintains against it."
 }
 
-// branchRuleExperimentReason is why a branch rule field GitLab still marks as
-// an experiment is left out of both branch rule documents.
-func branchRuleExperimentReason(field, introduced, meaning string) string {
-	return "GitLab's GraphQL API reference marks " + field + " (" + meaning + ") \"Introduced in GitLab " +
-		introduced + ". Status: Experiment.\" GitLab may change or remove an experiment without notice and " +
-		"refuses a whole document naming a field it no longer has, so selecting it would stake every branch " +
-		"rule listing on the experiment. It is selected once GitLab declares it generally available."
-}
-
-// domainSentDeclarations answers the sent findings of the three domains, of
-// the Terraform state list and of the saved view reads.
+// domainSentDeclarations answers the sent findings of the five domains this
+// file covers.
 func domainSentDeclarations() []sentDeclaration {
 	return slices.Concat(branchRuleDeclarations(), ciCatalogDeclarations(), terraformStateDeclarations(),
 		savedViewDeclarations(), emojiDeclarations())
@@ -208,10 +168,10 @@ func ciCatalogDeclarations() []sentDeclaration {
 }
 
 // branchRuleDeclarations answers what the branch rule documents leave out: the
-// experiments, the one field newer than the Enterprise document's release, the
-// recursive parent of a granted group, and the users an approval rule names.
+// recursive parent of a granted group, what a complexity budget with seven
+// points left has no room for, and the users an approval rule names.
 func branchRuleDeclarations() []sentDeclaration {
-	declarations := []sentDeclaration{
+	return []sentDeclaration{
 		{
 			Package:    branchRulesPackage,
 			SchemaType: "UserCore",
@@ -223,17 +183,31 @@ func branchRuleDeclarations() []sentDeclaration {
 		},
 		{
 			Package:    branchRulesPackage,
-			SchemaType: "ApprovalProjectRule",
-			Field:      "coverageMinimumThreshold",
-			Category:   categoryNewerThanFloor,
-			Reason: "coverageMinimumThreshold (the coverage below which a coverage-check rule requires approval) was " +
-				"added in GitLab 19.2: GitLab's versioned GraphQL reference lists ApprovalProjectRule." +
-				"coverageMinimumThreshold from 19.2 and not in 19.1. GitLab refuses a whole document that names a " +
-				"field it does not have. Every other field the Enterprise branch rule document selects is served from " +
-				"18.8 (the two warn-mode policy flags are the newest), and a release that refuses it is asked again " +
-				"with the base document, which is served from 16.11 and asks for none of the security-policy flags. " +
-				"Selecting the threshold would send every Premium and Ultimate instance from 18.8 to 19.1 to the base " +
-				"document, losing the four flags there for one number.",
+			SchemaType: "MemberRole",
+			Field:      declaredSegment,
+			Category:   categoryNotThisResponse,
+			Reason: referenceStub("custom role a grant names", "the member_role actions") +
+				" The grant publishes the role's name, and its id is left out for the same budget as the squash " +
+				"option's help text: at a page of 100 the newest Enterprise document scores 243 of the 250 GitLab " +
+				"allows an authenticated caller, and one more field under each of the three grant lists passes it.",
+		},
+		{
+			Package:    branchRulesPackage,
+			SchemaType: "SquashOption",
+			Field:      "helpText",
+			Category:   categoryWebRendering,
+			Reason: "The sentence GitLab's settings page prints under the squash option, one fixed text per option " +
+				"(Projects::BranchRules::SquashOptionPresenter#help_text), so it says nothing the option, which is published, " +
+				"does not. It also costs a point per rule in a document that scores 243 of 250 at a page of 100.",
+		},
+		{
+			Package:    branchRulesPackage,
+			SchemaType: "AccessLevelGroup",
+			Field:      "webPath",
+			Category:   categoryPublishedElsewhere,
+			Reason: "The path part of the granted group's web URL, which is published whole as web_url. A second key " +
+				"carrying a substring of the first gives a caller nothing to act on, and the newest Enterprise " +
+				"document has no complexity left for it at a page of 100.",
 		},
 		{
 			Package:    branchRulesPackage,
@@ -248,37 +222,12 @@ func branchRuleDeclarations() []sentDeclaration {
 		},
 		{
 			Package:    branchRulesPackage,
-			SchemaType: "BranchRule",
-			Field:      "isGroupLevel",
-			Category:   categoryExperiment,
-			Reason:     branchRuleExperimentReason("BranchRule.isGroupLevel", "19.3", "whether the rule was created at the group level"),
-		},
-		{
-			Package:    branchRulesPackage,
-			SchemaType: "BranchRule",
-			Field:      "squashOption",
-			Category:   categoryExperiment,
-			Reason: branchRuleExperimentReason("BranchRule.squashOption", "17.9",
-				"the default squash behavior of merge requests into the matched branches"),
-		},
-		{
-			Package:    branchRulesPackage,
 			SchemaType: "BranchProtection",
 			Field:      "isGroupLevel",
-			Category:   categoryExperiment,
-			Reason: branchRuleExperimentReason("BranchProtection.isGroupLevel", "18.3",
-				"whether the protection was created at the group level"),
+			Category:   categoryPublishedElsewhere,
+			Reason: "Whether the protection was created at the group level. GitLab answers it and the rule's own " +
+				"isGroupLevel from the same ProtectedBranch#group_level?, and the rule's is selected and published " +
+				"as is_group_level.",
 		},
 	}
-	for _, grant := range []string{"PushAccessLevel", "MergeAccessLevel", "UnprotectAccessLevel"} {
-		declarations = append(declarations, sentDeclaration{
-			Package:    branchRulesPackage,
-			SchemaType: grant,
-			Field:      "memberRole",
-			Category:   categoryExperiment,
-			Reason: branchRuleExperimentReason(grant+".memberRole", "19.2",
-				"the custom role a grant names, resolved only while custom roles for protected branches are enabled"),
-		})
-	}
-	return declarations
 }

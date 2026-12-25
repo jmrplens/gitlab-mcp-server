@@ -72,6 +72,7 @@ func FormatListMarkdown(out ListOutput) string {
 	// response above its own table header, and they ask for the links to be
 	// kept only when a section below the table rendered one.
 	hints := []string{
+		toolutil.PartialPageHint(out.partial),
 		toolutil.HintAction(actionBranchGetProtected, "see one rule's protection settings in full"),
 		toolutil.HintAction(actionBranchProtect, "change what a branch pattern requires"),
 	}
@@ -151,17 +152,23 @@ func ruleGrants(p *BranchProtection) []grant {
 	return grants
 }
 
-// writeProtectionSection writes, under one rule, the security-policy flags of
+// writeProtectionSection writes, under one rule, where the rule was created
+// when that is a group, what it asks of squashing, the security-policy flags of
 // its protection that are on, marked as the restrictions they are, then who may
-// push, merge and unprotect, and nothing when the rule has neither.
+// push, merge and unprotect, and nothing when the rule has none of them.
 func writeProtectionSection(b *strings.Builder, r BranchRuleItem) {
 	flags := policyFlags(r.BranchProtection)
 	grants := ruleGrants(r.BranchProtection)
-	if len(flags) == 0 && len(grants) == 0 {
+	groupLevel := r.IsGroupLevel != nil && *r.IsGroupLevel
+	if len(flags) == 0 && len(grants) == 0 && !groupLevel && r.SquashOption == "" {
 		return
 	}
 	fmt.Fprintf(b, "\n### Protection for %s\n\n", toolutil.EscapeMdHeading(r.Name))
 	c := toolutil.NewCard(b, "")
+	if groupLevel {
+		c.Field("Created on", "a group")
+	}
+	c.Field("Squash on merge", r.SquashOption)
 	for _, label := range flags {
 		c.Warn(label, true)
 	}
@@ -179,8 +186,8 @@ func writeProtectionSection(b *strings.Builder, r BranchRuleItem) {
 }
 
 // grantDetail names who or what a grant is for beyond its role: the user or
-// group linked to its page, or the deploy key. A grant of a role alone has no
-// detail.
+// group linked to its page, the custom role, or the deploy key. A grant of a
+// default role alone has no detail.
 func grantDetail(g grant) string {
 	var details []string
 	if u := g.access.User; u != nil {
@@ -188,6 +195,9 @@ func grantDetail(g grant) string {
 	}
 	if grp := g.access.Group; grp != nil {
 		details = append(details, "group "+toolutil.MdTitleLink(grp.Name, grp.WebURL))
+	}
+	if role := g.access.MemberRole; role != "" {
+		details = append(details, "custom role "+toolutil.EscapeMdTableCell(role))
 	}
 	if g.key != nil {
 		details = append(details, deployKeyCell(*g.key))
@@ -256,15 +266,25 @@ func writeApprovalRuleSection(b *strings.Builder, r BranchRuleItem) {
 		return
 	}
 	fmt.Fprintf(b, "\n### Approval Rules for %s\n\n", toolutil.EscapeMdHeading(r.Name))
-	b.WriteString(toolutil.MarkdownTableHeader("Name", "Approvals Required", "Type", "Eligible Approvers"))
+	b.WriteString(toolutil.MarkdownTableHeader("Name", "Approvals Required", "Type", "Minimum Coverage", "Eligible Approvers"))
 	for _, ar := range r.ApprovalRules {
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.EscapeMdTableCell(ar.Name),
 			strconv.Itoa(ar.ApprovalsRequired),
 			toolutil.EscapeMdTableCell(ar.Type),
+			coverageCell(ar.CoverageMinimumThreshold),
 			approversCell(ar.EligibleApprovers),
 		))
 	}
+}
+
+// coverageCell renders the coverage below which a rule asks for approval, or
+// the dash for a rule that asks for none.
+func coverageCell(threshold *float64) string {
+	if threshold == nil {
+		return absentCell
+	}
+	return strconv.FormatFloat(*threshold, 'f', -1, 64) + "%"
 }
 
 // approversCell lists the users an approval rule allows to approve, each
