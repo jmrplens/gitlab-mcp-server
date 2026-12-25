@@ -7413,7 +7413,7 @@ var table = finegrained.Table{
 		{ID: "mr_review.draft_note_get", Classic: finegrained.ClassicReadAPI, Paths: [][]uint32{{924}}},
 		{ID: "mr_review.draft_note_list", Classic: finegrained.ClassicReadAPI, Paths: [][]uint32{{925}}},
 		{ID: "mr_review.draft_note_publish", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{926}}},
-		{ID: "mr_review.draft_note_publish_all", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{927}}},
+		{ID: "mr_review.draft_note_publish_all", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{927}}, Optional: []uint32{638}},
 		{ID: "mr_review.draft_note_update", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{928}}, Optional: []uint32{638, 852, 910, 924}},
 		{ID: "mr_review.note_create", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{929}}},
 		{ID: "mr_review.note_delete", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{930}}},

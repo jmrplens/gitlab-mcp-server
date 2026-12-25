@@ -67910,7 +67910,7 @@
   },
   {
     "name": "gitlab_get_catalog_resource",
-    "description": "Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
+    "description": "Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, star count, starrers path, web path, and its versions with author and commit: the last ten by default, the named one with version, up to ten matches with version_search. The README as Markdown and as HTML, and the components with their 30-day usage and typed inputs (default, options, regex and conditional rules), are the first listed version's, which is the latest by default. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -222670,7 +222670,7 @@
   },
   {
     "name": "gitlab_mr_draft_note_publish_all",
-    "description": "Publish all of the user's pending draft notes on a merge request, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.",
+    "description": "Publish all of the user's pending draft notes on a merge request, or only the ones ids names, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project, and the drafts ids named. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -222679,7 +222679,7 @@
           "type": "boolean"
         },
         "ids": {
-          "description": "IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7: an older one ignores it and publishes every draft, so there publish them one by one with mr_review.draft_note_publish",
+          "description": "IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7, and an older one would publish every draft, so ids is refused before anything is published on an instance not known to run 19.7 or later: publish the drafts one by one there with mr_review.draft_note_publish",
           "items": {
             "type": "integer"
           },

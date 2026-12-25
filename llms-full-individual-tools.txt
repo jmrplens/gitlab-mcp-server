@@ -5633,7 +5633,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_catalog_resource
 
-Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.
+Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds.
 
 **Parameters:**
 
@@ -13543,12 +13543,12 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_mr_draft_note_publish_all
 
-Publish all of the user's pending draft notes on a merge request, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.
+Publish all of the user's pending draft notes on a merge request, or only the ones ids names, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project, and the drafts ids named. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.
 
 **Parameters:**
 
 - `confirm` (boolean): Confirms running the quick actions the summary note carries. Pass true only after the user approves that. Only required when a line of note begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the note. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
-- `ids` (array of integers): IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7: an older one ignores it and publishes every draft, so there publish them one by one with mr_review.draft_note_publish
+- `ids` (array of integers): IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7, and an older one would publish every draft, so ids is refused before anything is published on an instance not known to run 19.7 or later: publish the drafts one by one there with mr_review.draft_note_publish
 - `internal` (boolean): Whether the summary note is internal, visible only to members who can see internal notes. Defaults to false and applies only together with note
 - `merge_request_iid` (integer) (required): Merge request internal ID
 - `note` (string): Summary comment GitLab posts on the merge request after publishing the drafts. Markdown is supported
