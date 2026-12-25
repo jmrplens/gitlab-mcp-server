@@ -80,9 +80,15 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 			e.T.Errorf("the project lists the members %v, want user %d among them", memberIDs(listed.Members), user.ID)
 		}
 
+		// Until the user can read the private project, GitLab creates the
+		// issue without the assignee and answers 201 all the same.
+		fixture.AwaitProjectAccess(e, user, project)
 		assigned, _, err := e.Client().GL().Issues.CreateIssue(project.ID, &gl.CreateIssueOptions{Title: new("assigned to a member"), AssigneeIDs: &[]int64{user.ID}}, gl.WithContext(e.Ctx))
 		if err != nil {
 			e.T.Fatalf("creating an issue assigned to user %d: %v", user.ID, err)
+		}
+		if len(assigned.Assignees) != 1 || assigned.Assignees[0].ID != user.ID {
+			e.T.Fatalf("issue %d was created with the assignees %+v, want user %d", assigned.IID, assigned.Assignees, user.ID)
 		}
 
 		harness.DoVoid(s, actionProjectMemberDelete, withParams(member, map[string]any{"unassign_issuables": true, "skip_subresources": true}))

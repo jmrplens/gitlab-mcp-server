@@ -69,10 +69,16 @@ func TestPipelineTrigger_Lifecycle_CreateListGetUpdateRunDelete(t *testing.T) {
 		params := map[string]any{"project_id": project.IDParam()}
 		description := e.Name("trigger")
 
-		expiresAt := time.Now().UTC().AddDate(0, 1, 0).Format(time.DateOnly) + "T00:00:00Z"
-		created := harness.Do[pipelinetriggers.Output](s, actionPipelineTriggerCreate, withParams(params, map[string]any{"description": description, "expires_at": expiresAt}))
+		// GitLab reads expires_at from 18.6, and the server refuses it for an
+		// older instance, so there the token is created without one.
+		creation, expiresAt := withParams(params, map[string]any{"description": description}), ""
+		if e.GitLabAtLeast(18, 6) {
+			expiresAt = time.Now().UTC().AddDate(0, 1, 0).Format(time.DateOnly) + "T00:00:00Z"
+			creation["expires_at"] = expiresAt
+		}
+		created := harness.Do[pipelinetriggers.Output](s, actionPipelineTriggerCreate, creation)
 		if created.ID == 0 || created.Token == "" || created.Description != description || created.ExpiresAt != expiresAt {
-			e.T.Fatalf("trigger create answered %+v, want %q with an ID and a token that expires at %s", created, description, expiresAt)
+			e.T.Fatalf("trigger create answered %+v, want %q with an ID and a token whose expiry is %q", created, description, expiresAt)
 		}
 		byID := withParams(params, map[string]any{"trigger_id": created.ID})
 

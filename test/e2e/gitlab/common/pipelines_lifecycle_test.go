@@ -19,8 +19,11 @@ import (
 	"testing"
 	"time"
 
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
+
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/jobs"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/pipelines"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
 )
@@ -214,6 +217,42 @@ func cancelAndRetryPipeline(e *harness.Env, s *harness.Session, project fixture.
 	e.T.Logf("pipeline %d is %s after its retry", final.ID, final.Status)
 }
 
+// assertTraceRangeReadsALine reads by its bytes the line of the job's log that
+// holds what the script printed. A byte range counts the log as GitLab stores
+// it, with the runner's markup, so where the line begins and how long it is
+// come from the stored log, and the text answered is that line stripped.
+func assertTraceRangeReadsALine(e *harness.Env, s *harness.Session, project fixture.Project, jobID int64) {
+	e.T.Helper()
+	raw, _, err := e.Client().GL().Jobs.GetTraceFile(project.ID, jobID, gl.WithContext(e.Ctx))
+	if err != nil {
+		e.T.Fatalf("reading the log of job %d from GitLab: %v", jobID, err)
+	}
+	var log strings.Builder
+	_, _ = raw.WriteTo(&log)
+
+	offset, line := 0, ""
+	for stored := range strings.SplitAfterSeq(log.String(), "\n") {
+		if strings.Contains(stored, fixtureJobOutput) {
+			line = stored
+			break
+		}
+		offset += len(stored)
+	}
+	if line == "" {
+		e.T.Fatalf("no line of the %d bytes GitLab stores for the log of job %d holds %q", log.Len(), jobID, fixtureJobOutput)
+	}
+
+	part := harness.Do[jobs.TraceOutput](s, actionJobTrace, map[string]any{
+		"project_id": project.IDParam(), "job_id": jobID, "byte_offset": offset, "byte_limit": len(line),
+	})
+	if want := toolutil.StripLogMarkup(line); part.Trace != want || !strings.Contains(part.Trace, fixtureJobOutput) {
+		e.T.Errorf("the %d bytes of the log from byte %d answered %q, want the line %q", len(line), offset, part.Trace, want)
+	}
+	if end := int64(offset + len(line)); part.NextByteOffset == nil || *part.NextByteOffset != end {
+		e.T.Errorf("the range from byte %d answered the next offset %v, want %d", offset, part.NextByteOffset, end)
+	}
+}
+
 // inspectPipelineJobs lists the jobs of a finished pipeline, reads the
 // fixture's job and its trace, and reads the two test reports a pipeline
 // without JUnit artifacts answers empty.
@@ -233,10 +272,7 @@ func inspectPipelineJobs(e *harness.Env, s *harness.Session, project fixture.Pro
 		e.T.Errorf("job trace answered job %d with %d bytes not carrying %q", trace.JobID, len(trace.Trace), fixtureJobOutput)
 	}
 	if e.GitLabAtLeast(19, 0) {
-		part := harness.Do[jobs.TraceOutput](s, actionJobTrace, withParams(byJob, map[string]any{"byte_offset": 4, "byte_limit": 12}))
-		if part.Trace != trace.Trace[4:16] || part.NextByteOffset == nil || *part.NextByteOffset != 16 {
-			e.T.Errorf("the 12 bytes of the trace from byte 4 answered %+v, want %q and the next offset 16", part, trace.Trace[4:16])
-		}
+		assertTraceRangeReadsALine(e, s, project, job.ID)
 	}
 	if e.GitLabAtLeast(18, 9) {
 		onBranch := harness.Do[jobs.ListOutput](s, actionJobListProject, withParams(params, map[string]any{"ref": project.DefaultBranch}))

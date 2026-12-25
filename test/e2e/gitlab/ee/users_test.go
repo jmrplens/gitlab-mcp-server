@@ -50,10 +50,10 @@ func TestUserList_Auditors_ListsAuditorsAlone(t *testing.T) {
 			{"an auditor", auditor, 1},
 			{"an ordinary account", plain, 0},
 		} {
-			e.T.Run(tc.name, func(t *testing.T) {
-				listed := harness.Do[users.ListOutput](s, actionUserList, map[string]any{"username": tc.user.Username, "auditors": true})
+			e.Run(tc.name, func(e *harness.Env) {
+				listed := harness.Do[users.ListOutput](s.In(e), actionUserList, map[string]any{"username": tc.user.Username, "auditors": true})
 				if len(listed.Users) != tc.want {
-					t.Errorf("the auditors named %q are %+v, want %d of them", tc.user.Username, listed.Users, tc.want)
+					e.T.Errorf("the auditors named %q are %+v, want %d of them", tc.user.Username, listed.Users, tc.want)
 				}
 			})
 		}
@@ -63,9 +63,10 @@ func TestUserList_Auditors_ListsAuditorsAlone(t *testing.T) {
 // TestUserCreateRunner_TokenTimes_BoundTheToken creates an instance runner on
 // every surface with an expiry and a rotation deadline for its token, checks
 // the answer carries the expiry that was asked for, and that a deadline after
-// the expiry is refused before GitLab is asked.
+// the expiry is refused before GitLab is asked. GitLab reads both from 18.10,
+// and the server refuses them for an older instance.
 func TestUserCreateRunner_TokenTimes_BoundTheToken(t *testing.T) {
-	e := harness.New(t, harness.Needs(harness.NeedAdmin))
+	e := harness.New(t, harness.Needs(harness.NeedAdmin, harness.GitLabAtLeast(18, 10)))
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)

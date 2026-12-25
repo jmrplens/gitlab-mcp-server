@@ -417,11 +417,16 @@ func TestAdmin_FeatureFlags(t *testing.T) {
 		if !e.GitLabAtLeast(19, scope.since) {
 			continue
 		}
-		scoped := harness.Do[features.SetOutput](s, actionAdminFeatureSet, map[string]any{"name": name, "value": true, scope.name: scope.value})
-		if scoped.Feature.State != "conditional" {
-			e.T.Errorf("feature_set for one %s answered state %q, want conditional", scope.name, scoped.Feature.State)
-		}
-		harness.DoVoid(s, actionAdminFeatureDelete, map[string]any{"name": name})
+		e.Run(scope.name, func(e *harness.Env) {
+			session := s.In(e)
+			// Both cases set the one flag, so each removes it as it ends: a
+			// gate a failed case left on it would be there for the next.
+			adminDeferDelete(e, session, "feature flag "+name, actionAdminFeatureDelete, map[string]any{"name": name})
+			scoped := harness.Do[features.SetOutput](session, actionAdminFeatureSet, map[string]any{"name": name, "value": true, scope.name: scope.value})
+			if scoped.Feature.State != "conditional" {
+				e.T.Errorf("feature_set for one %s answered state %q, want conditional", scope.name, scoped.Feature.State)
+			}
+		})
 	}
 }
 

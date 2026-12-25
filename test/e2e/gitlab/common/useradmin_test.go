@@ -141,23 +141,42 @@ func TestUserAdmin_Lifecycle_CreatesChangesStateAndDeletes(t *testing.T) {
 	awaitUserRemovals(e, deleted)
 }
 
+// soleOwner is a user and the group it alone owns.
+type soleOwner struct {
+	user  fixture.User
+	group fixture.Group
+}
+
+// buildSoleOwners builds one sole owner per surface on the parent's Env. On a
+// surface's own Env their cleanup would run as that surface ends, and would
+// remove the account and the group before the test looks for them.
+func buildSoleOwners(e *harness.Env) map[harness.Surface]soleOwner {
+	e.T.Helper()
+
+	owners := map[harness.Surface]soleOwner{}
+	for _, surface := range harness.AllSurfaces() {
+		user := fixture.NewUser(e, "soleowner")
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("soleowned"))
+		fixture.AddGroupMember(e, group, user, gl.OwnerPermissions)
+		if _, err := e.Client().GL().GroupMembers.RemoveGroupMember(group.ID, e.Runtime().UserID, nil, gl.WithContext(e.Ctx)); err != nil {
+			e.T.Fatalf("leaving group %d to user %d alone: %v", group.ID, user.ID, err)
+		}
+		owners[surface] = soleOwner{user: user, group: group}
+	}
+	return owners
+}
+
 // TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns leaves a fixture
 // user the sole owner of a group on every surface, checks that the default
 // delete is refused with the way out named, and that a hard delete is
 // accepted and takes the group with the account.
 func TestUserAdmin_HardDelete_RemovesTheGroupTheUserAloneOwns(t *testing.T) {
 	e := harness.New(t, harness.Needs(harness.NeedAdmin))
-	rt := e.Runtime()
 
 	owned := map[int64]int64{}
-	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
+	harness.SurfacesWith(e, buildSoleOwners, func(e *harness.Env, surface harness.Surface, owners map[harness.Surface]soleOwner) {
 		s := e.On(surface)
-		user := fixture.NewUser(e, "soleowner")
-		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("soleowned"))
-		fixture.AddGroupMember(e, group, user, gl.OwnerPermissions)
-		if _, err := e.Client().GL().GroupMembers.RemoveGroupMember(group.ID, rt.UserID, nil, gl.WithContext(e.Ctx)); err != nil {
-			e.T.Fatalf("leaving group %d to user %d alone: %v", group.ID, user.ID, err)
-		}
+		user, group := owners[surface].user, owners[surface].group
 		id := map[string]any{"user_id": user.ID}
 
 		refused := harness.ExpectToolError(s, actionUserDelete, id, "sole owner of at least one group")

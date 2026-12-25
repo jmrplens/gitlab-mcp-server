@@ -141,9 +141,12 @@ func TestProjectMembers_ImportFromAnotherProjectAndListDirect(t *testing.T) {
 		if len(direct.Members) != 1 || direct.Members[0].ID != user.ID || direct.Members[0].AccessLevel != int(gl.DeveloperPermissions) {
 			e.T.Errorf("member_direct_list answered %+v, want %s as a Developer", direct.Members, user.Username)
 		}
-		others := harness.Do[members.ListOutput](s, actionMemberDirectList, withParams(params, map[string]any{"skip_users": []int64{user.ID}}))
-		if ids := memberIDs(others.Members); len(ids) == 0 || containsID(ids, user.ID) {
-			e.T.Errorf("member_direct_list leaving out user %d answered %v, want the other members", user.ID, ids)
+		// Both editions declare skip_users and only the Enterprise one applies
+		// it, licensed or not: a Community instance lists the user still.
+		others := memberIDs(harness.Do[members.ListOutput](s, actionMemberDirectList, withParams(params, map[string]any{"skip_users": []int64{user.ID}})).Members)
+		if skipped := !containsID(others, user.ID); len(others) == 0 || skipped != e.Runtime().Enterprise {
+			e.T.Errorf("the direct members with user %d skipped are %v on an instance whose Enterprise flag is %t, want the owner listed and the user left out on Enterprise Edition alone",
+				user.ID, others, e.Runtime().Enterprise)
 		}
 	})
 }
