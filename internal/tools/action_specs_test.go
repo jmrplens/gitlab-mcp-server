@@ -2109,6 +2109,11 @@ var singletonReads = map[string]bool{"push_rule": true}
 // item an update looks up by its number before it writes, and nothing else.
 const probedLookup = `{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1"}}}}`
 
+// probedVersion is the release the stand-in reports: one past every release a
+// handler holds a parameter to, so the write that carries it is sent and the
+// probe judges that request rather than the read of the version alone.
+const probedVersion = `{"version":"99.0.0-ee"}`
+
 // probedObject is what the stand-in answers for one object: a finished one,
 // in the namespace the probe's fill names and under the parent the request
 // gave, if it gave one. A handler waiting for a job or a pipeline to end, or
@@ -2154,6 +2159,8 @@ func (p *clearingProbe) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case request.graphQL:
 		_, _ = io.WriteString(w, probedLookup)
+	case r.URL.Path == "/api/v4/version":
+		_, _ = io.WriteString(w, probedVersion)
 	case r.Method == http.MethodGet && strings.Trim(last, "0123456789") != "" && !singletonReads[last]:
 		_, _ = io.WriteString(w, `[{"id":1,"iid":1,"name":"x","key":"K"}]`)
 	default:

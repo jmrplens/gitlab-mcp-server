@@ -276,7 +276,7 @@ var userToolMetadata = map[string]userToolMeta{
 		description:    "List a user's memberships. Returns: source ID, name, type, and access level per membership. See also: gitlab_get_user, gitlab_get_user_associations_count, gitlab_get_user_activities.",
 	},
 	"gitlab_create_user_runner": {
-		usage:          "Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token. On Premium and Ultimate, token_expires_at and token_rotation_deadline bound how long that token works and can be rotated.",
+		usage:          "Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token. On Premium and Ultimate from GitLab 18.10 on, token_expires_at and token_rotation_deadline bound how long that token works and can be rotated.",
 		aliases:        []string{"create user runner", "register user runner", "new user ci runner"},
 		relatedActions: []string{actionUserCurrent, "user.create_current_user_pat"},
 		description:    "Create a runner linked to the current user. Returns: runner ID, authentication token, and token expiry. See also: gitlab_user_current, gitlab_create_current_user_pat.",

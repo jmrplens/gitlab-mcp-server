@@ -221,8 +221,8 @@ type CreateUserRunnerInput struct {
 
 	// The two fields below are the ones client-go's CreateUserRunnerOptions
 	// does not model.
-	TokenExpiresAt        string `json:"token_expires_at,omitempty" tier:"premium" jsonschema:"When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings (Premium/Ultimate)"`
-	TokenRotationDeadline string `json:"token_rotation_deadline,omitempty" tier:"premium" jsonschema:"Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it (Premium/Ultimate)"`
+	TokenExpiresAt        string `json:"token_expires_at,omitempty" tier:"premium" jsonschema:"When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)"`
+	TokenRotationDeadline string `json:"token_rotation_deadline,omitempty" tier:"premium" jsonschema:"Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it. Needs GitLab 18.10 or later, as token_expires_at does (Premium/Ultimate)"`
 }
 
 // tokenTimes is what the call sends of the expiry and the rotation deadline
@@ -247,7 +247,35 @@ func (in CreateUserRunnerInput) tokenTimes() (toolutil.UnmodeledParams, error) {
 	return toolutil.UnmodeledParams{"token_expires_at": expiresAt, "token_rotation_deadline": deadline}, nil
 }
 
-// CreateUserRunner creates a runner linked to the current user.
+// readsTokenTimesSinceMajor and readsTokenTimesSinceMinor are the first
+// release whose runner creation (lib/api/user_runners.rb) reads
+// token_expires_at and token_rotation_deadline. v18.9.0-ee declares neither.
+const (
+	readsTokenTimesSinceMajor = 18
+	readsTokenTimesSinceMinor = 10
+)
+
+// checkTokenTimesAreRead refuses an expiry for the runner's token, and the
+// rotation deadline only an expiry can come with, on an instance not known to
+// read them, before anything is sent: an older one drops both, creates the
+// runner with a token that lives as long as its settings say, forever by
+// default, and answers with success. A call that names neither reads no
+// version.
+func (in CreateUserRunnerInput) checkTokenTimesAreRead(ctx context.Context, client *gitlabclient.Client) error {
+	if in.TokenExpiresAt == "" {
+		return nil
+	}
+	reads, instance := client.RunsRelease(ctx, readsTokenTimesSinceMajor, readsTokenTimesSinceMinor)
+	if reads {
+		return nil
+	}
+	return fmt.Errorf("no runner was created: GitLab reads token_expires_at and token_rotation_deadline from %d.%d, an older one ignores them and creates a token that can never expire, and %s. Leave both out to create the runner with the expiry the instance, group or project settings give its token, which is none by default",
+		readsTokenTimesSinceMajor, readsTokenTimesSinceMinor, instance)
+}
+
+// CreateUserRunner creates a runner linked to the current user. A time for its
+// token that the instance is not known to read is refused before the request
+// ([CreateUserRunnerInput.checkTokenTimesAreRead]).
 func CreateUserRunner(ctx context.Context, client *gitlabclient.Client, input CreateUserRunnerInput) (UserRunnerOutput, error) {
 	if input.RunnerType == "" {
 		return UserRunnerOutput{}, errors.New("create_user_runner: runner_type is required")
@@ -292,6 +320,9 @@ func CreateUserRunner(ctx context.Context, client *gitlabclient.Client, input Cr
 
 	tokenTimes, err := input.tokenTimes()
 	if err != nil {
+		return UserRunnerOutput{}, fmt.Errorf("create_user_runner: %w", err)
+	}
+	if err = input.checkTokenTimesAreRead(ctx, client); err != nil {
 		return UserRunnerOutput{}, fmt.Errorf("create_user_runner: %w", err)
 	}
 	r, _, err := client.GL().Users.CreateUserRunner(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(tokenTimes))
