@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // RedactedSecretValue is the standard placeholder for sensitive values that
@@ -56,18 +57,21 @@ var runnerLogHeader = regexp.MustCompile(`^[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0
 // matches, whose last byte is the continuation flag.
 const runnerLogHeaderLength = 32
 
-// maxUnfinishedMarkup is the longest piece of markup [UnfinishedLogMarkup]
-// reports as unfinished. The runner's own are far shorter, a section's name
-// and options the longest, so what outgrows it is text, and an escape byte
-// nothing ends cannot hold a read of the log back forever.
+// maxUnfinishedMarkup is the longest piece of markup [LogPartEnd] reads as
+// unfinished. The runner's own are far shorter, a section's name and options
+// the longest, so what outgrows it is text, and an escape byte nothing ends
+// cannot hold a read of the log back forever.
 const maxUnfinishedMarkup = 1 << 10
 
 // The markup [ansiControlSequence] and [logSectionMarker] match, cut anywhere
 // after it can be told from text. A section marker is over at its carriage
 // return, which the runner always writes: until then its name can go on.
+// sectionMarkerSoFar matches the whole markers as well, so that one is cut
+// only where the marker before it ends, and its group only the one that is
+// cut.
 var (
 	unfinishedControlSequence = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]*)?$`)
-	unfinishedSectionMarker   = regexp.MustCompile(`section_(?:start|end):(?:[0-9]+(?::(?:[A-Za-z0-9_.-]+(?:\[[^\]\r\n]*\]?)?)?)?)?$`)
+	sectionMarkerSoFar        = regexp.MustCompile(`(section_(?:start|end):(?:[0-9]+(?::(?:[A-Za-z0-9_.-]+(?:\[[^\]\r\n]*\]?)?)?)?)?$)|` + logSectionMarker.String())
 )
 
 // sectionMarkerWords are the words a section marker opens with.
@@ -78,40 +82,113 @@ var sectionMarkerWords = []string{"section_start:", "section_end:"}
 // when the rest of the sample completes it.
 const runnerLogHeaderSample = "2026-01-01T00:00:00.000000Z 00O "
 
-// UnfinishedLogMarkup returns how many bytes at the end of s, a part of a CI
-// job log, are the beginning of a piece of the runner's markup that s does not
-// finish: an escape sequence, a section marker, or a timestamp header where a
-// line of s begins, s itself being read as beginning one, as [ScanLogMarkup]
-// reads it. It is 0 when s ends in text or in whole markup. Stripped on its
-// own, such a beginning is left in the text, and so is the rest of it at the
-// start of the next part.
+// LogPartEnd returns how much of s, a part of a CI job log read forward, a
+// caller can strip on its own and read the log on from there, so that the text
+// of the parts joins to the text of the log. goesOn says that the log holds
+// more bytes after s. It is 0 when s holds nothing that can be told yet.
 //
-// goesOn says that the log holds more bytes after s. The first letters of a
-// section marker and the first digits of a header also read as text, so they
-// count only then, when reading on from them returns them either way. At the
-// end of the log only what reads as nothing but markup counts.
-func UnfinishedLogMarkup(s string, goesOn bool) int {
-	line := s[strings.LastIndexByte(s, '\n')+1:]
-	shortestHeader := len("2026-01-01T00:00:00.000000Z ")
+// A part of a log that goes on ends after its last whole line. The runner
+// breaks a line anywhere when it flushes it and flags the next piece as
+// continuing it ([ScanLogMarkup]), so a line is whole only once what follows
+// its break is known not to be such a piece. When s holds no whole line, a
+// break s begins with being the end of the line before it, the part ends
+// before that break, or before what s leaves unfinished ahead of it:
+// a character, an escape sequence or a section marker, the headers inside it
+// included, which are only markup once the pieces are joined. An escape byte
+// that does end its line is text as soon as the next line is seen to begin.
+//
+// At the end of the log the part is all of s, its last line break included,
+// but for what reads as nothing but markup and is not finished, which a job
+// still running can go on to finish: a character or a sequence cut in two, a
+// line break after it as well, or a header with its time whole. The first
+// letters of a section marker and the first digits of a header also read as
+// text, so they are left out only of a log that goes on.
+//
+// s is read as beginning a line, as [ScanLogMarkup] reads it. A part can begin
+// inside one, and there text that reads as a whole header is removed as one.
+func LogPartEnd(s string, goesOn bool) int {
+	end, more := len(s), goesOn
+	at := strings.LastIndexByte(s, '\n') + 1
+	switch {
+	case beginsRunnerHeader(s[at:], goesOn):
+		if at == 0 {
+			return 0
+		}
+		end, more = at-1, true
+		s = s[:end]
+	case !goesOn:
+		s = strings.TrimSuffix(s, "\n")
+	}
+	_, lines := runnerHeaderSpans(s)
+	last := lines[len(lines)-1]
+	if goesOn && last > len("\n") {
+		return last
+	}
+	if whole := finishedInLine(s[last:], more); whole < len(s)-last {
+		return last + whole
+	}
+	return end
+}
+
+// beginsRunnerHeader reports whether line, the last of a part of a log, can be
+// the beginning of a header it does not finish. Nothing at all is one when the
+// log goes on, and only a whole time when it does not.
+func beginsRunnerHeader(line string, goesOn bool) bool {
+	shortest := len("2026-01-01T00:00:00.000000Z ")
 	if goesOn {
-		shortestHeader = 1
+		shortest = 0
 	}
-	if len(line) >= shortestHeader && len(line) < runnerLogHeaderLength && runnerLogHeader.MatchString(line+runnerLogHeaderSample[len(line):]) {
-		return len(line)
+	return len(line) >= shortest && len(line) < runnerLogHeaderLength && runnerLogHeader.MatchString(line+runnerLogHeaderSample[len(line):])
+}
+
+// finishedInLine returns how much of line, one line of a log in the pieces the
+// runner wrote it in, comes before what the line leaves unfinished
+// ([finishedLength]).
+func finishedInLine(line string, goesOn bool) int {
+	spans, _ := runnerHeaderSpans(line)
+	joined := withoutSpans(line, spans)
+	if whole := finishedLength(joined, goesOn); whole < len(joined) {
+		return offsetWithSpans(spans, whole)
 	}
-	tail := line[max(0, len(line)-maxUnfinishedMarkup):]
-	for _, piece := range []*regexp.Regexp{unfinishedControlSequence, unfinishedSectionMarker} {
-		if at := piece.FindStringIndex(tail); at != nil {
-			return len(tail) - at[0]
+	return len(line)
+}
+
+// finishedLength returns how much of text, a line of a log without its
+// headers, comes before the character, the section marker or the escape
+// sequence it ends inside. The marker is looked for before the sequence, which
+// can hold one, as [ScanLogMarkup] removes them. Bytes that begin no character
+// are text, so a log that is not valid UTF-8 is still read on.
+func finishedLength(text string, goesOn bool) int {
+	end := len(text)
+	for n := 1; n < utf8.UTFMax && n <= len(text); n++ {
+		if last := text[len(text)-n:]; utf8.RuneStart(last[0]) {
+			if !utf8.FullRuneInString(last) {
+				end -= n
+			}
+			break
 		}
 	}
-	if !goesOn {
-		return 0
+	from := max(0, end-maxUnfinishedMarkup)
+	tail := text[from:end]
+	markers := sectionMarkerSoFar.FindAllStringSubmatchIndex(tail, -1)
+	if n := len(markers) - 1; n >= 0 && markers[n][2] >= 0 {
+		tail, markers = tail[:markers[n][0]], markers[:n]
+	} else if goesOn {
+		tail = tail[:len(tail)-sectionMarkerLetters(tail)]
 	}
+	if at := unfinishedControlSequence.FindStringIndex(withoutSpans(tail, markers)); at != nil {
+		tail = tail[:offsetWithSpans(markers, at[0])]
+	}
+	return from + len(tail)
+}
+
+// sectionMarkerLetters returns how many letters at the end of text are the
+// first ones of a section marker.
+func sectionMarkerLetters(text string) int {
 	longest := 0
 	for _, word := range sectionMarkerWords {
 		for n := range len(word) {
-			if strings.HasSuffix(tail, word[:n]) {
+			if strings.HasSuffix(text, word[:n]) {
 				longest = max(longest, n)
 			}
 		}

@@ -69,9 +69,10 @@ func checkOffsetIsRead(ctx context.Context, client *gitlabclient.Client, input T
 // asked GitLab for, stripped of the runner's markup. The text runs forward
 // from the start of the range, so NextByteOffset is where the next call reads
 // on: a range cut by byte_limit ends at its last whole line, and text longer
-// than [maxTraceBytes] at the last line that fits. A range that holds no line
-// end stops before a character or a piece of markup it does not finish
-// ([withoutCutEnd]), which the next read then begins with.
+// than [maxTraceBytes] at the last line that fits. A range that holds no whole
+// line stops before what it cannot tell the end of, a character, a piece of
+// markup or a line break the runner may continue the line after
+// ([toolutil.LogPartEnd]), which the next read then begins with.
 //
 // When that leaves nothing of a range cut by byte_limit, the call is refused,
 // since the same call would answer nothing again. Of a range that reached the
@@ -90,14 +91,9 @@ func traceRange(r *bytes.Reader, input TraceInput) (TraceOutput, error) {
 	}
 	size := len(raw)
 	cutByLimit := limit > 0 && size == limit
-	if cutByLimit {
-		if i := bytes.LastIndexByte(raw, '\n') + 1; i > 0 {
-			raw = raw[:i]
-		}
-	}
-	raw = withoutCutEnd(raw, cutByLimit)
+	raw = raw[:toolutil.LogPartEnd(string(raw), cutByLimit)]
 	if cutByLimit && len(raw) == 0 {
-		return TraceOutput{}, fmt.Errorf("%s: a byte_limit of %d is too short to hold the character, or the runner's color code, section marker or timestamp, at byte %d of the log: send a larger byte_limit", toolJobTrace, limit, offset)
+		return TraceOutput{}, fmt.Errorf("%s: a byte_limit of %d is too short to hold the character, the line break and what follows it, or the runner's color code, section marker or timestamp, at byte %d of the log: send a larger byte_limit", toolJobTrace, limit, offset)
 	}
 	lead := 0
 	for lead < len(raw)-1 && !utf8.RuneStart(raw[lead]) {
@@ -119,21 +115,4 @@ func traceRange(r *bytes.Reader, input TraceInput) (TraceOutput, error) {
 		OmittedBytes:   int(offset),
 		NextByteOffset: new(offset + int64(read)),
 	}, nil
-}
-
-// withoutCutEnd drops from the end of raw, the bytes of a range of the log,
-// what the range does not finish: a character cut in two, then a piece of the
-// runner's markup ([toolutil.UnfinishedLogMarkup]). goesOn says that the log
-// holds more bytes after raw. Bytes that begin no character are kept, so a log
-// that is not valid UTF-8 is still read on.
-func withoutCutEnd(raw []byte, goesOn bool) []byte {
-	for n := 1; n < utf8.UTFMax && n <= len(raw); n++ {
-		if last := raw[len(raw)-n:]; utf8.RuneStart(last[0]) {
-			if !utf8.FullRune(last) {
-				raw = raw[:len(raw)-n]
-			}
-			break
-		}
-	}
-	return raw[:len(raw)-toolutil.UnfinishedLogMarkup(string(raw), goesOn)]
 }

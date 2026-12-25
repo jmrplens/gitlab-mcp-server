@@ -60,7 +60,9 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 		{"from the start with no limit", log, TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", log, 34, false},
 		{"from an offset", log, TraceInput{ByteOffset: new(int64(11))}, "byte_offset=11", "second line\nthird line\n", 34, true},
 		{"a limit alone ends at a whole line", log, TraceInput{ByteLimit: 15}, "byte_limit=15", "first line\n", 11, true},
-		{"a range with both", log, TraceInput{ByteOffset: new(int64(11)), ByteLimit: 12}, "byte_limit=12&byte_offset=11", "second line\n", 23, true},
+		{"a range with both", log, TraceInput{ByteOffset: new(int64(11)), ByteLimit: 13}, "byte_limit=13&byte_offset=11", "second line\n", 23, true},
+		{"a line break the limit ends on is left for the next read", log, TraceInput{ByteOffset: new(int64(11)), ByteLimit: 12}, "byte_limit=12&byte_offset=11", "second line", 22, true},
+		{"the next read begins with that line break", log, TraceInput{ByteOffset: new(int64(22)), ByteLimit: 12}, "byte_limit=12&byte_offset=22", "\nthird line", 33, true},
 		{"a limit shorter than a line keeps what it holds", log, TraceInput{ByteLimit: 5}, "byte_limit=5", "first", 5, true},
 		{"a limit the log does not reach", log, TraceInput{ByteLimit: 100}, "byte_limit=100", log, 34, false},
 		{"past the end answers nothing", log, TraceInput{ByteOffset: new(int64(90))}, "byte_offset=90", "", 90, true},
@@ -75,7 +77,10 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 		{"a whole marker with no line end is counted and not returned", "section_end:1:a\rtext and more", TraceInput{ByteLimit: 20}, "byte_limit=20", "text", 20, true},
 		{"a live log ending in a color code stops before it", "ab\x1b[3", TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "ab", 2, true},
 		{"a live log that wrote only the start of a code answers nothing yet", "ab\x1b[3", TraceInput{ByteOffset: new(int64(2))}, "byte_offset=2", "", 2, true},
-		{"a live log ending in a timestamp stops before it", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab\n", 3, true},
+		{"a live log ending in a timestamp stops before the line break it may take away", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab", 2, true},
+		{"a live log ending in a flushed piece of a color code stops before it", lineHeader + "ab\x1b[31\n", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab", 34, true},
+		{"the color code is read whole once the log goes on", lineHeader + "ab\x1b[31\n" + pieceHeader + ";1mrest\n", TraceInput{ByteOffset: new(int64(34))}, "byte_offset=34", "rest\n", 79, true},
+		{"an escape byte the next line shows to end its line is text", lineHeader + "ab\x1b\n" + lineHeader + "next\n", TraceInput{ByteOffset: new(int64(34))}, "byte_offset=34", "\x1b\nnext\n", 73, true},
 		{"bytes that are no character are passed", "\xff\xff\xff\xff", TraceInput{ByteLimit: 2}, "byte_limit=2", "\xff\xff", 2, true},
 	}
 	for _, tc := range cases {
@@ -119,25 +124,103 @@ func TestTrace_ByteRange_ReadingOnCoversTheLog(t *testing.T) {
 	for _, limit := range []int64{23, 29, 64, maxTraceRangeBytes} {
 		t.Run(strconv.FormatInt(limit, 10), func(t *testing.T) {
 			var query string
-			client := serveTraceRange(t, log, &query)
-			var read []byte
-			next := int64(0)
-			// sequential: each read begins where the last one ended
-			for next < int64(len(log)) {
-				out, err := Trace(t.Context(), client, TraceInput{ProjectID: "42", JobID: 100, ByteOffset: &next, ByteLimit: limit})
-				if err != nil {
-					t.Fatalf("Trace(%d) error: %v", next, err)
-				}
-				if *out.NextByteOffset <= next {
-					t.Fatalf("next_byte_offset = %d after a read from %d, want it past that", *out.NextByteOffset, next)
-				}
-				read = append(read, out.Trace...)
-				next = *out.NextByteOffset
+			read, err := readRanges(t, serveTraceRange(t, log, &query), len(log), limit)
+			if err != nil {
+				t.Fatalf("Trace() error: %v", err)
 			}
-			if want := toolutil.StripLogMarkup(log); string(read) != want {
+			if want := toolutil.StripLogMarkup(log); read != want {
 				t.Errorf("the parts join to %d bytes %.80q, want the log's %d %.80q", len(read), read, len(want), want)
 			}
 		})
+	}
+}
+
+// readRanges follows next_byte_offset from the start of a log of size bytes to
+// its end, asking for limit bytes at a time, none for a limit of 0, and answers
+// the parts joined. A read that answers an offset it does not move past fails
+// the test, and one that is refused ends the reading with its error.
+func readRanges(t *testing.T, client *gitlabclient.Client, size int, limit int64) (string, error) {
+	t.Helper()
+	var read strings.Builder
+	for next := int64(0); next < int64(size); {
+		out, err := Trace(t.Context(), client, TraceInput{ProjectID: "42", JobID: 100, ByteOffset: &next, ByteLimit: limit})
+		if err != nil {
+			return read.String(), err
+		}
+		if *out.NextByteOffset <= next {
+			t.Fatalf("next_byte_offset = %d after a read from %d, want it past that", *out.NextByteOffset, next)
+		}
+		read.WriteString(out.Trace)
+		next = *out.NextByteOffset
+	}
+	return read.String(), nil
+}
+
+// The headers GitLab Runner writes in front of a line of a log it timestamps,
+// and in front of a piece that continues the line before it.
+const (
+	lineHeader  = "2026-10-13T18:57:48.608003Z 00O "
+	pieceHeader = "2026-10-13T18:57:48.608670Z 00O+"
+)
+
+// TestTrace_ByteRange_TimestampedLog_ReadsAsOneWhateverTheLimit verifies that
+// a log the runner timestamps reads the same in ranges of any length as in one
+// read. The runner breaks a line anywhere when it flushes it, so a color code,
+// a section marker and a character stand on both sides of a line break and a
+// header, and a range can end at that break, where nothing yet says whether
+// the line goes on. Every limit of least or more reads the log to its end, and
+// the one below it is refused. Whatever the limit, no range answers text the
+// whole log does not hold there.
+func TestTrace_ByteRange_TimestampedLog_ReadsAsOneWhateverTheLimit(t *testing.T) {
+	cases := []struct {
+		name  string
+		log   string
+		least int
+	}{
+		{"a line in two pieces", lineHeader + "one\n" + pieceHeader + " and two\n" + lineHeader + "three\n", 33},
+		{"a color code in two pieces", lineHeader + "ab\x1b[31\n" + pieceHeader + ";1mrest\x1b[0;m\n" + lineHeader + "next\n", 40},
+		{"a color code in three pieces", lineHeader + "ab\x1b\n" + pieceHeader + "[31\n" + pieceHeader + "mrest\n", 71},
+		{"a section marker in two pieces", lineHeader + "section_start:17:st\n" + pieceHeader + "ep\r\x1b[0K\n" + pieceHeader + "text\n", 55},
+		{"a character in two pieces", lineHeader + "caf\xc3\n" + pieceHeader + "\xa9\n" + lineHeader + "next\n", 35},
+		{"an escape byte that ends its line", lineHeader + "ab\x1b[31\n" + lineHeader + "next \x1b\n" + lineHeader + "last\n", 37},
+		{"no timestamps", "ab\x1b[31\nnext \x1b\n\n2026-10-13 is a date\n2026\n", 12},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var query string
+			client := serveTraceRange(t, tc.log, &query)
+			want := toolutil.StripLogMarkup(tc.log)
+			for limit := range len(tc.log) + 2 {
+				t.Run(strconv.Itoa(limit), func(t *testing.T) {
+					got, err := readRanges(t, client, len(tc.log), int64(limit))
+					if err != nil && (limit == 0 || limit >= tc.least) {
+						t.Fatalf("the read was refused after %q: %v", got, err)
+					}
+					if err == nil && limit == tc.least-1 {
+						t.Errorf("the read was not refused, want %d to be the least limit that reads the log", tc.least)
+					}
+					if (err == nil && got != want) || !strings.HasPrefix(want, got) {
+						t.Errorf("the ranges join to %q, want %q", got, want)
+					}
+				})
+			}
+		})
+	}
+}
+
+// TestTrace_TextCutInsideAPiecedLine_ReadsAsOne verifies that a range with no
+// limit, whose text is cut at [maxTraceBytes], reads on without losing or
+// breaking text when the cut falls in a line the runner wrote in pieces, with
+// a color code across every break.
+func TestTrace_TextCutInsideAPiecedLine_ReadsAsOne(t *testing.T) {
+	log := lineHeader + strings.Repeat(strings.Repeat("é", 500)+"\x1b[31\n"+pieceHeader+";1m", 250) + "end\n" + lineHeader + "next\n"
+	var query string
+	got, err := readRanges(t, serveTraceRange(t, log, &query), len(log), 0)
+	if err != nil {
+		t.Fatalf("Trace() error: %v", err)
+	}
+	if want := toolutil.StripLogMarkup(log); got != want || len(want) < 2*maxTraceBytes {
+		t.Errorf("the parts join to %d bytes, want the log's %d, more than two answers hold", len(got), len(want))
 	}
 }
 
@@ -156,6 +239,7 @@ func TestTrace_ByteLimitShorterThanOnePiece_IsRefused(t *testing.T) {
 		{"a color code", "ab\x1b[31mred\n", TraceInput{ByteOffset: new(int64(2)), ByteLimit: 4}},
 		{"a section marker", "section_start:17:step\rtext\n", TraceInput{ByteLimit: 16}},
 		{"a timestamp", "2026-10-13T18:57:48.608003Z 00O text\n", TraceInput{ByteLimit: 31}},
+		{"a line break and the timestamp after it", lineHeader + "text\n" + pieceHeader + " more\n", TraceInput{ByteOffset: new(int64(36)), ByteLimit: 32}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

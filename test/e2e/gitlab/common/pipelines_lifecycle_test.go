@@ -220,7 +220,9 @@ func cancelAndRetryPipeline(e *harness.Env, s *harness.Session, project fixture.
 // assertTraceRangeReadsALine reads by its bytes the line of the job's log that
 // holds what the script printed. A byte range counts the log as GitLab stores
 // it, with the runner's markup, so where the line begins and how long it is
-// come from the stored log, and the text answered is that line stripped.
+// come from the stored log, and the text answered is that line stripped. Its
+// line break is the last byte of the range, where nothing says yet whether the
+// runner continues the line, so it is left for the next read.
 func assertTraceRangeReadsALine(e *harness.Env, s *harness.Session, project fixture.Project, jobID int64) {
 	e.T.Helper()
 	raw, _, err := e.Client().GL().Jobs.GetTraceFile(project.ID, jobID, gl.WithContext(e.Ctx))
@@ -245,10 +247,11 @@ func assertTraceRangeReadsALine(e *harness.Env, s *harness.Session, project fixt
 	part := harness.Do[jobs.TraceOutput](s, actionJobTrace, map[string]any{
 		"project_id": project.IDParam(), "job_id": jobID, "byte_offset": offset, "byte_limit": len(line),
 	})
-	if want := toolutil.StripLogMarkup(line); part.Trace != want || !strings.Contains(part.Trace, fixtureJobOutput) {
+	unbroken := strings.TrimSuffix(line, "\n")
+	if want := toolutil.StripLogMarkup(unbroken); part.Trace != want || !strings.Contains(part.Trace, fixtureJobOutput) {
 		e.T.Errorf("the %d bytes of the log from byte %d answered %q, want the line %q", len(line), offset, part.Trace, want)
 	}
-	if end := int64(offset + len(line)); part.NextByteOffset == nil || *part.NextByteOffset != end {
+	if end := int64(offset + len(unbroken)); part.NextByteOffset == nil || *part.NextByteOffset != end {
 		e.T.Errorf("the range from byte %d answered the next offset %v, want %d", offset, part.NextByteOffset, end)
 	}
 }

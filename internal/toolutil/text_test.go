@@ -832,11 +832,12 @@ func TestScanLogMarkup_RawOffset_FindsWhereTheTextFromThereBegins(t *testing.T) 
 	}
 }
 
-// TestUnfinishedLogMarkup_CountsWhatAPartDoesNotFinish verifies which end of
-// a part of a job log is held back for the next one: a piece of markup cut
-// anywhere, as long as it is markup. What only might become markup is held
-// while the log goes on, and is text at its end.
-func TestUnfinishedLogMarkup_CountsWhatAPartDoesNotFinish(t *testing.T) {
+// TestLogPartEnd_LeavesWhatAPartDoesNotFinish verifies which end of a part of
+// a job log is held back for the next one: a character or a piece of markup
+// cut anywhere, a line break the runner may continue the line after, and,
+// while the log goes on, a line after the last whole one. What only might
+// become markup is held while the log goes on, and is text at its end.
+func TestLogPartEnd_LeavesWhatAPartDoesNotFinish(t *testing.T) {
 	header := stdoutHeader
 	tests := []struct {
 		name   string
@@ -860,24 +861,103 @@ func TestUnfinishedLogMarkup_CountsWhatAPartDoesNotFinish(t *testing.T) {
 		{"a whole marker", "section_start:1:step\r", 0, 0},
 		{"the first letters of a marker", "for sect", 4, 0},
 		{"the word a marker begins with", "section_start", 13, 0},
-		{"the first digits of a header", "text\n2026-1", 6, 0},
-		{"a header cut after its time", "text\n" + header[:28], 28, 28},
+		{"a marker cut inside an escape sequence", "a\x1b[0section_start:1:x", 20, 20},
+		{"a whole marker inside a sequence that is cut", "a\x1b[section_start:1:x\r0", 21, 21},
+		{"the name of a marker that reads as another", "section_start:1:xsection_start:2", 0, 0},
+		{"the first digits of a header", "text\n2026-1", 7, 0},
+		{"a header cut after its time", "text\n" + header[:28], 29, 29},
 		{"a header cut before its flag", header[:31], 31, 31},
 		{"a whole header", header, 0, 0},
 		{"a time inside a line", "at " + header[:31], 0, 0},
 		{"a number that begins no header", "9999-99", 0, 0},
 		{"an escape byte nothing ends", "\x1b[" + strings.Repeat("0", maxUnfinishedMarkup), 0, 0},
-		{"a sequence cut in a line before", "\x1b[3\ntext", 0, 0},
+		{"a character cut in two", "caf\xc3", 1, 1},
+		{"a byte that begins no character", "a\xff", 0, 0},
+		{"a line break at the end", "text\n", 1, 0},
+		{"a line break after a sequence cut in two", "a\x1b[3\n", 4, 4},
+		{"a line break after a character cut in two", "caf\xc3\n", 2, 2},
+		{"a line break after the first letters of a marker", "for sect\n", 5, 0},
+		{"a line after a whole one", "one\ntwo", 3, 0},
+		{"a line after the break of the one before", "\ntwo", 0, 0},
+		{"a whole line after the break of the one before", "\none\ntwo", 3, 0},
+		{"a line whose break is the last byte, after a whole one", "one\ntwo\n", 4, 0},
+		{"a line that ended in a sequence cut in two", "\x1b[3\ntext", 4, 0},
+		{"a line in pieces", header + "ab\n" + stdoutContinued + "c", 0, 0},
+		{"a sequence in pieces that is not finished", header + "ab\x1b[3\n" + stdoutContinued + ";1", 38, 38},
+		{"a sequence in pieces that is finished", header + "ab\x1b[3\n" + stdoutContinued + "1mc", 0, 0},
+		{"a line in pieces after a whole one", header + "a\n" + header + "b\n" + stdoutContinued + "c", 67, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := UnfinishedLogMarkup(tt.in, true); got != tt.goesOn {
-				t.Errorf("UnfinishedLogMarkup(%q, true) = %d, want %d", tt.in, got, tt.goesOn)
+			if got := len(tt.in) - LogPartEnd(tt.in, true); got != tt.goesOn {
+				t.Errorf("LogPartEnd(%q, true) leaves out %d bytes, want %d", tt.in, got, tt.goesOn)
 			}
-			if got := UnfinishedLogMarkup(tt.in, false); got != tt.atEnd {
-				t.Errorf("UnfinishedLogMarkup(%q, false) = %d, want %d", tt.in, got, tt.atEnd)
+			if got := len(tt.in) - LogPartEnd(tt.in, false); got != tt.atEnd {
+				t.Errorf("LogPartEnd(%q, false) leaves out %d bytes, want %d", tt.in, got, tt.atEnd)
 			}
 		})
+	}
+}
+
+// FuzzLogPartEnd_PartsJoinToTheLog holds LogPartEnd to what a caller that
+// reads a log forward relies on, for any log and any length of the parts: the
+// text of the parts joins to the text of the log, and what the last part
+// leaves out at the end of the log is the beginning of markup or of a
+// character. A part that can tell nothing is read again twice as long, as a
+// caller that is refused one does. A part that begins inside a line at what
+// reads as a header is the one LogPartEnd says it cannot tell, and ends the
+// comparison. The log is read as it is and as the runner writes it with
+// timestamps, its lines broken into short pieces.
+func FuzzLogPartEnd_PartsJoinToTheLog(f *testing.F) {
+	for _, seed := range []string{
+		"plain line\n2026-10-13 is a date\n\n",
+		"red \x1b[31;1mtext\x1b[0;m \x1b\nnext\n",
+		"section_start:1:step[collapsed=true]\r\x1b[0KRunning\nsection_end:2:step\r\x1b[0K\n",
+		"a\x1b[section_start:1:x\r0Kb",
+		"section_start:1:xsection_start:2:y\rz",
+		"café €\xff\xc3\n\xa9",
+		stdoutHeader + "red \x1b[31\n" + stderrContinued + ";1mtext\n" + stderrHeader + "end \x1b[3\n",
+	} {
+		f.Add(seed, uint8(1))
+		f.Add(seed, uint8(37))
+	}
+	f.Fuzz(func(t *testing.T, s string, size uint8) {
+		checkLogParts(t, s, int(size)+1)
+		for _, piece := range []int{1, 3, 7} {
+			checkLogParts(t, timestampLog(s, piece), int(size)+1)
+		}
+	})
+}
+
+// checkLogParts reads the log s in parts of size bytes, each ending where
+// LogPartEnd says, and compares what they strip to with what s strips to.
+func checkLogParts(t *testing.T, s string, size int) {
+	t.Helper()
+	var read strings.Builder
+	from, take := 0, size
+	for from < len(s) {
+		goesOn := from+take <= len(s)
+		part := s[from:min(from+take, len(s))]
+		end := LogPartEnd(part, goesOn)
+		if end == 0 && goesOn {
+			take *= 2
+			continue
+		}
+		if from > 0 && s[from-1] != '\n' && runnerHeaderAtStart.MatchString(part) {
+			return
+		}
+		read.WriteString(StripLogMarkup(part[:end]))
+		from, take = from+end, size
+		if !goesOn {
+			break
+		}
+	}
+	left := StripLogMarkup(s[from:])
+	if most := maxUnfinishedMarkup + len("\xe2\x82\n"); len(left) > most {
+		t.Fatalf("the parts of %q of %d bytes leave out its last %d of text, want %d at most", s, size, len(left), most)
+	}
+	if got, want := read.String()+left, StripLogMarkup(s); got != want {
+		t.Fatalf("the parts of %q of %d bytes join to %q, want %q", s, size, got, want)
 	}
 }
 
