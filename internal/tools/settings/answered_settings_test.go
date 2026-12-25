@@ -411,6 +411,27 @@ func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
 	}
 }
 
+// TestUpdateSettingsProperties_WhereGitLabIgnoresOne_IsSaid verifies that the
+// served description of a setting says where GitLab 19.7 ignores or refuses it:
+// the two client-go models that depend on a site or on another setting, and
+// the rows of the table that name what they need, which reach the schema.
+func TestUpdateSettingsProperties_WhereGitLabIgnoresOne_IsSaid(t *testing.T) {
+	properties := UpdateSettingsProperties()
+	for name, need := range map[string]string{
+		"deactivate_dormant_users":                  "Ignored on GitLab.com.",
+		"delete_unconfirmed_users":                  "GitLab refuses true while email_confirmation_setting is off.",
+		"duo_code_review_default_level":             "GitLab drops it unless GitLab Duo features,",
+		"ml_experiment_tracking_run_retention_days": "only while GitLab's ml_delete_expired_experiment_runs feature flag is on.",
+	} {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if said, _ := property["description"].(string); !strings.Contains(said, need) {
+				t.Errorf("the schema describes %s as %q, want %q in it", name, said, need)
+			}
+		})
+	}
+}
+
 // TestUpdateSettingsProperties_NamesWhatLocksPeopleOut verifies the part of
 // the served schema that names settings: every setting that can lock people
 // out or destroy data says so there, and every closed list is an enum, so a

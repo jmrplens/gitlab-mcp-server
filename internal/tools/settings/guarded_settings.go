@@ -58,9 +58,9 @@ var guardedSettings = map[string]settingSpec{
 	"auto_ban_user_on_excessive_projects_download": flag("Bans every user who downloads more than max_number_of_repository_downloads projects that are not public " +
 		"in max_number_of_repository_downloads_within_time_period seconds, but administrators and the users in git_rate_limit_users_allowlist.").ultimate(),
 	"deactivate_dormant_users": flag("Deactivates, every day, the users with no activity for deactivate_dormant_users_period days. " +
-		"The API and Git refuse them, their tokens included, until they sign in to the web interface."),
+		"The API and Git refuse them, their tokens included, until they sign in to the web interface. Ignored on GitLab.com."),
 	"delete_inactive_projects": flag("Deletes projects with no activity for inactive_projects_delete_after_months months, after a warning by email."),
-	"delete_unconfirmed_users": flag("Deletes users who have not confirmed their email unconfirmed_users_delete_after_days days after they signed up.").premium(),
+	"delete_unconfirmed_users": flag("Deletes users who have not confirmed their email unconfirmed_users_delete_after_days days after they signed up. GitLab refuses true while email_confirmation_setting is off.").premium(),
 	"deletion_adjourned_period": whole("Days from marking a project or group for deletion to deleting it for good, from 1 to 90. " +
 		"A lower value also deletes the ones already marked for longer."),
 	"disable_admin_oauth_scopes": flag("Stops administrators from authorizing a non-trusted OAuth application that asks for API, repository, registry or administrator scopes, " +
