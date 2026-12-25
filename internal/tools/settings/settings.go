@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -72,7 +73,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, _ GetInput) (output G
 // Settings is a map of setting keys to their new values,
 // matching the JSON field names from the GitLab API (snake_case).
 type UpdateInput struct {
-	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing.,required" secret:"names"`
+	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent.,required" secret:"names"`
 }
 
 // UpdateOutput contains the application settings object GitLab answered the
@@ -84,30 +85,23 @@ type UpdateOutput struct {
 
 // Update modifies application settings (admin-only).
 //
-// It accepts a map of setting keys and values and sends them through
-// client-go's UpdateSettingsOptions. At client-go v3.72.0 that struct models
-// 523 of the 827 top-level params GitLab 19.7.0's PUT route declares (v3.68.0
-// added seventy-two settings, nearly all of them rate limits), and
-// encoding/json drops a member the target does not carry without a word, so
-// a patch naming one of the other 304
-// used to be sent with that key missing, answered 200, and reported to the
-// model as a reconfiguration that never happened. The keys it does not model
-// are therefore named and the whole patch refused before anything is sent: a
-// half-applied patch reported as applied is the one outcome worth refusing
-// for, which is the condition this repository states for preferring a refusal
-// to a decode that fails open.
+// It accepts a map of setting keys and values and sends them in one request:
+// the settings client-go's UpdateSettingsOptions models through it, and the
+// ones it does not model ([unmodeledSettings]) beside them.
 //
-// The same patch is half applied when GitLab drops a key rather than
-// encoding/json, which is what happens to the settings the struct models and
-// the route does not declare ([undeclaredSettingKeys]): client-go sends them,
-// the route hands its handler the params it declares and no others, and the
-// rest of the patch is applied and answered 200. Those keys are refused with
-// the others, in the same refusal.
+// A patch is all or nothing. encoding/json drops a member its target does not
+// carry without a word, and GitLab drops a param its route does not declare
+// the same way, so a patch naming either used to be answered 200 and reported
+// to the model as a reconfiguration that never happened in full. Whatever
+// cannot be sent as written ([unsendable]) is therefore named and the whole
+// patch refused before anything is sent: a half-applied patch reported as
+// applied is the one outcome worth refusing for, which is the condition this
+// repository states for preferring a refusal to a decode that fails open.
 //
 // The answer is read from the captured response for the reason [Get] is.
 func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput) (output UpdateOutput, err error) {
-	if unmodeled, undeclared := unsendableSettingKeys(input.Settings); len(unmodeled)+len(undeclared) > 0 {
-		return output, unsendableSettingsError(len(input.Settings), unmodeled, undeclared)
+	if refused := unsendableSettings(input.Settings); refused.count() > 0 {
+		return output, refused.refusal(len(input.Settings))
 	}
 
 	raw, err := json.Marshal(input.Settings)
@@ -121,7 +115,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	if _, _, err = client.GL().Settings.UpdateSettings(&opts, gl.WithContext(ctx)); err != nil {
+	if _, _, err = client.GL().Settings.UpdateSettings(&opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(unmodeledSettingParams(input.Settings))); err != nil {
 		return output, toolutil.WrapErrWithStatusHint("settings_update", err, http.StatusBadRequest,
 			"settings keys must use snake_case matching the GitLab API (e.g. signup_enabled, default_project_visibility); use admin.settings_get first to inspect valid keys; requires administrator access")
 	}
@@ -159,57 +154,90 @@ func capturedSettings(capture *gitlabclient.ResponseCapture) (map[string]any, er
 	return values, nil
 }
 
-// maxNamedUnmodeledKeys bounds how many keys of each kind a refusal spells
-// out. A patch naming hundreds of unmodeled settings would otherwise answer
-// with a wall of names a model pays to read, and the first twenty are enough
-// to show what the refusal is about.
-const maxNamedUnmodeledKeys = 20
+// maxNamedSettings bounds how many entries of each kind a refusal spells out.
+// A patch naming hundreds of unknown settings would otherwise answer with a
+// wall of names a model pays to read, and the first twenty are enough to show
+// what the refusal is about.
+const maxNamedSettings = 20
 
-// unsendableSettingsError is the refusal, naming what would have been dropped,
-// under the reason each key would have been dropped for, and what to do about
-// it.
-func unsendableSettingsError(patched int, unmodeled, undeclared []string) error {
-	var named strings.Builder
-	if len(unmodeled) > 0 {
-		fmt.Fprintf(&named, " Keys the GitLab API client this server sends with does not model: %s.", namedSettingKeys(unmodeled))
-	}
-	if len(undeclared) > 0 {
-		fmt.Fprintf(&named, " Keys GitLab's update route does not take, which it drops although the client models them: %s.", namedSettingKeys(undeclared))
-	}
-	return fmt.Errorf("settings_update: %d of the %d keys in this patch would be dropped without a word, so nothing was sent: sending it would have applied the other keys and reported success for all of them.%s Remove them to apply the rest; a setting the client does not carry, or the update route does not take, cannot be set through this tool",
-		len(unmodeled)+len(undeclared), patched, named.String())
+// unsendable is what a patch holds that cannot be sent as written, by the
+// reason, each entry in the words the refusal gives it.
+type unsendable struct {
+	// unknown are the names neither client-go nor [unmodeledSettings] has.
+	unknown []string
+	// undeclared are the settings client-go models and the update route does
+	// not declare ([undeclaredSettingKeys]), which GitLab would discard.
+	undeclared []string
+	// renamed are the names another one replaced ([renamedSettings]).
+	renamed []string
+	// misfits are the settings given a value they do not take.
+	misfits []string
 }
 
-// namedSettingKeys spells out up to [maxNamedUnmodeledKeys] of keys and counts
-// the rest.
-func namedSettingKeys(keys []string) string {
-	named, tail := keys, ""
-	if len(named) > maxNamedUnmodeledKeys {
-		tail = fmt.Sprintf(" and %d more", len(named)-maxNamedUnmodeledKeys)
-		named = named[:maxNamedUnmodeledKeys]
-	}
-	return strings.Join(named, ", ") + tail
-}
-
-// unsendableSettingKeys returns, each sorted, the keys of a patch that
-// [gl.UpdateSettingsOptions] does not model, which a decode into it would
-// discard, and the keys it models that the update route does not declare
-// ([undeclaredSettingKeys]), which GitLab would discard.
-func unsendableSettingKeys(patch map[string]any) (unmodeled, undeclared []string) {
+// unsendableSettings reads a patch for what cannot be sent as written. The
+// value of a setting client-go models is left to its options struct and to
+// GitLab; one it does not model has no struct to refuse it.
+func unsendableSettings(patch map[string]any) unsendable {
+	var found unsendable
 	modeled := modeledSettingKeys()
-	for key := range patch {
+	for _, key := range slices.Sorted(maps.Keys(patch)) {
 		name := strings.ToLower(key)
-		if _, ok := modeled[name]; !ok {
-			unmodeled = append(unmodeled, key)
+		if _, ok := modeled[name]; ok {
+			if _, dropped := undeclaredSettingKeys[name]; dropped {
+				found.undeclared = append(found.undeclared, key)
+			}
 			continue
 		}
-		if _, ok := undeclaredSettingKeys[name]; ok {
-			undeclared = append(undeclared, key)
+		if present, ok := renamedSettings[key]; ok {
+			found.renamed = append(found.renamed, fmt.Sprintf("for %s, send %s", key, present))
+			continue
+		}
+		spec, ok := unmodeledSettings[key]
+		switch {
+		case !ok:
+			found.unknown = append(found.unknown, key)
+		case !spec.accepts(patch[key]):
+			found.misfits = append(found.misfits, fmt.Sprintf("%s takes %s (%s)", key, spec.takes(), strings.TrimSuffix(spec.about, ".")))
 		}
 	}
-	slices.Sort(unmodeled)
-	slices.Sort(undeclared)
-	return unmodeled, undeclared
+	return found
+}
+
+// count is how many keys of the patch cannot be sent.
+func (u unsendable) count() int {
+	return len(u.unknown) + len(u.undeclared) + len(u.renamed) + len(u.misfits)
+}
+
+// refusal names what cannot be sent under its reason, and says what to do
+// about it. It never repeats a value, which can be a credential.
+func (u unsendable) refusal(patched int) error {
+	var named strings.Builder
+	for _, reason := range []struct {
+		says    string
+		entries []string
+	}{
+		{says: "Names this server knows no setting by, so check the spelling, which is lower case: ", entries: u.unknown},
+		{says: "Keys GitLab's update route does not take, which it drops although the client models them: ", entries: u.undeclared},
+		{says: "Names that no longer work: ", entries: u.renamed},
+		{says: "Values that cannot be sent: ", entries: u.misfits},
+	} {
+		if len(reason.entries) > 0 {
+			named.WriteString(" " + reason.says + namedSettings(reason.entries) + ".")
+		}
+	}
+	return fmt.Errorf("settings_update: %d of the %d keys in this patch cannot be sent as written, so nothing was sent and no setting changed.%s Correct or remove them, then send the patch again",
+		u.count(), patched, named.String())
+}
+
+// namedSettings spells out up to [maxNamedSettings] entries and counts the
+// rest.
+func namedSettings(entries []string) string {
+	named, tail := entries, ""
+	if len(named) > maxNamedSettings {
+		tail = fmt.Sprintf(" and %d more", len(named)-maxNamedSettings)
+		named = named[:maxNamedSettings]
+	}
+	return strings.Join(named, "; ") + tail
 }
 
 // undeclaredSettingKeys are the settings client-go's update options model and

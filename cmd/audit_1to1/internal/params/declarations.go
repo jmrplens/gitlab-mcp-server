@@ -177,7 +177,7 @@ func paramDeclarations() []paramDeclaration {
 	// coverage profile, which marks function bodies only, sees them.
 	const (
 		reasonSettingsMap = "admin.settings_update takes the settings as one map (settings.UpdateInput.Settings), " +
-			"refuses a key client-go's UpdateSettingsOptions does not model, and decodes the rest into it, " +
+			"and decodes the keys client-go's UpdateSettingsOptions models into it, " +
 			"so every param that struct models is offered by the map and none by name"
 		reasonIntegrationMap = "the integration set actions send the input's config map verbatim as the body of " +
 			"PUT .../integrations/<slug>, the slug named by the input (integrations.SetIntegration and SetGroupIntegration), " +

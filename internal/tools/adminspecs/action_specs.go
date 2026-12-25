@@ -789,7 +789,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		usage:       "Update GitLab application (instance) settings such as sign-up restrictions, default visibility, CI/CD defaults, rate limits, and feature toggles. Send only the keys to change. Requires administrator access.",
 		aliases:     []string{"update application settings", "change instance settings", "configure gitlab settings", "edit admin settings"},
 		related:     []string{actionSettingsGet, "admin.appearance_update", actionMetadataGet},
-		description: "Update GitLab application settings. Returns: the application settings object GitLab answered with. A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
+		description: "Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.",
 		guidance: map[string]toolutil.ParameterGuidance{
 			"settings": {
 				SemanticRole:   "settings_patch",
