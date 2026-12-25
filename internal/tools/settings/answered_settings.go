@@ -22,9 +22,12 @@ import (
 // other services, and [toolutil.RedactSecretParams] hides every member named
 // like one, and the user, query values and fragment of every value that is a
 // URL, whatever the setting is called. The members declared here are the ones
-// that rule gets wrong: named like a credential and none, or a URL whose
-// address is worth reading.
+// that rule gets wrong: named like a credential and none, a URL whose address
+// is worth reading, or the URL templates GitLab puts in every project's Code
+// menu, whose {url} placeholder is a query value and which are changed by
+// sending the whole list back.
 type answeredSettings struct {
+	CodeDropdownCustomClients              any `json:"code_dropdown_custom_clients"`
 	GranularTokensEnforcedAfter            any `json:"granular_tokens_enforced_after"`
 	InstanceTokenPrefix                    any `json:"instance_token_prefix"`
 	PersonalAccessTokenPrefix              any `json:"personal_access_token_prefix"`
@@ -79,8 +82,10 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 		name := strings.ToLower(key)
 		answered, present := answer[name]
 		spec := unmodeledSettings[name]
-		// A null that puts the default back is answered with the default.
-		putBack := spec.resets && patch[key] == nil
+		// A null that puts the default back is answered with the default, and
+		// GitLab saves "all" protocols for Git as an empty text.
+		putBack := spec.resets && patch[key] == nil ||
+			name == "enabled_git_access_protocol" && patch[key] == "all" && isUnset(answered)
 		if !present || !putBack && !confirms(patch[key], answered, len(spec.values) > 0) {
 			unconfirmed = append(unconfirmed, name)
 		}
@@ -135,27 +140,42 @@ func wantedNames(names []string) []string {
 	return wanted
 }
 
-// narrowed returns the settings whose name holds one of wanted, and what the
+// narrowed returns the settings whose name holds one of wanted, what the
 // server knows of every setting so named, one GitLab does not send back
-// included.
-func narrowed(values map[string]any, wanted []string) (settings map[string]any, about map[string]string, err error) {
+// included, and the names it has no description of, among them the settings the
+// update takes whether or not GitLab sends them back.
+func narrowed(values map[string]any, wanted []string) (GetOutput, error) {
 	isWanted := func(name string) bool {
 		return slices.ContainsFunc(wanted, func(part string) bool { return strings.Contains(name, part) })
 	}
-	settings, about = map[string]any{}, map[string]string{}
+	known := knownSettings()
+	out := GetOutput{Settings: map[string]any{}, About: map[string]string{}}
+	undescribed := map[string]struct{}{}
 	for name, value := range values {
-		if isWanted(name) {
-			settings[name] = value
+		if !isWanted(name) {
+			continue
+		}
+		out.Settings[name] = value
+		if _, described := known[name]; !described {
+			undescribed[name] = struct{}{}
 		}
 	}
-	for name, spec := range knownSettings() {
-		if isWanted(name) {
-			about[name] = spec.describe()
+	for name := range modeledSettingKeys() {
+		_, described := known[name]
+		_, refused := undeclaredSettingKeys[name]
+		if isWanted(name) && !described && !refused {
+			undescribed[name] = struct{}{}
 		}
 	}
-	if len(settings)+len(about) == 0 {
-		return nil, nil, fmt.Errorf("settings_get: no setting of this instance has a name that contains %s. Names are in snake_case; send a shorter part of one, or no names for every setting",
+	for name, spec := range known {
+		if isWanted(name) {
+			out.About[name] = spec.describe()
+		}
+	}
+	out.Undescribed = slices.Sorted(maps.Keys(undescribed))
+	if len(out.Settings)+len(out.About)+len(out.Undescribed) == 0 {
+		return GetOutput{}, fmt.Errorf("settings_get: no setting of this instance has a name that contains %s. Names are in snake_case; send a shorter part of one, or no names for every setting",
 			namedSettings(wanted))
 	}
-	return settings, about, nil
+	return out, nil
 }

@@ -407,15 +407,17 @@ func TestUnmodeledSettings_WhereAChangeIsWrittenOverOthers_IsSaid(t *testing.T) 
 // TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes verifies the facts
 // read in GitLab's source that a description or a refusal rests on: null is
 // taken where the reader answers the default for it and refused where a job
-// would fail on it, both feature flags of the scanned resources ceilings are
-// named, the date of the token enforcement may be set already, and every
-// scope the API takes is on the list. A setting that takes null is on no
-// closed list, since the enum of its schema could not say so.
+// would fail on it or the model requires a value, both feature flags of the
+// scanned resources ceilings are named, the date of the token enforcement may
+// be set already, and every scope the API takes is on the list. A setting that
+// takes null is on no closed list, since the enum of its schema could not say
+// so.
 func TestUnmodeledSettings_ReadAgainstGitLab_SayWhatItDoes(t *testing.T) {
 	for name, takes := range map[string]bool{
 		"security_mr_report_cache_lifetime_minutes": true,
 		"security_scan_stale_after_days":            true,
 		"ci_job_telemetry_sampling_rate":            false,
+		"helm_max_packages_count":                   false,
 	} {
 		t.Run(name+" null", func(t *testing.T) {
 			if got := unmodeledSettings[name].accepts(nil); got != takes {

@@ -109,8 +109,8 @@ func unconfirmedNote(unconfirmed []string) string {
 }
 
 // formatNamedSettingsCard renders the settings a read named, each with its
-// value, one with nothing in it included since it was asked for, and then what
-// the server knows of them.
+// value, one with nothing in it included since it was asked for, then what the
+// server knows of them, and the ones it knows nothing of.
 func formatNamedSettingsCard(out GetOutput, hint string) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Application Settings")
@@ -133,6 +133,10 @@ func formatNamedSettingsCard(out GetOutput, hint string) string {
 		for _, key := range slices.Sorted(maps.Keys(out.About)) {
 			does.Field(key, out.About[key])
 		}
+	}
+	if len(out.Undescribed) > 0 {
+		c.Note("This server has no description of these: " + namedSettings(out.Undescribed) +
+			". GitLab's documentation of the application settings API says what they do.")
 	}
 	c.End(hint)
 	return b.String()

@@ -86,6 +86,30 @@ func TestSettings_CredentialsOfTheAnswer_AreHidden(t *testing.T) {
 	}
 }
 
+// TestSettings_CodeMenuTemplates_AreReadAndSentBack verifies that the URL
+// templates of the Code menu's clients are shown as the instance has them, the
+// {url} placeholder in a query value included, and that the list read is one
+// the update takes: a client is added or removed by sending the whole list.
+func TestSettings_CodeMenuTemplates_AreReadAndSentBack(t *testing.T) {
+	const clients = `[
+		{"name": "Zed", "ssh_url_template": "zed://git/clone?repo={url}"},
+		{"name": "VSCodium", "http_url_template": "vscodium://vscode.git/clone?url={url}&ref=main"}
+	]`
+	const key = "code_dropdown_custom_clients"
+	client := testutil.NewTestClient(t, answering(`{"code_dropdown_custom_clients": `+clients+`}`))
+
+	read, err := Get(t.Context(), client, GetInput{Names: []string{key}})
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	if want := decodedValue(t, clients); !reflect.DeepEqual(read.Settings[key], want) {
+		t.Fatalf("%s = %v, want %v", key, read.Settings[key], want)
+	}
+	if body := updateBody(t, read.Settings); !reflect.DeepEqual(body[key], read.Settings[key]) {
+		t.Errorf("GitLab was sent %v, want the list as it was read", body[key])
+	}
+}
+
 // TestUpdate_ValueAnAnswerHid_IsRefused verifies that a value this server put
 // in a credential's place is refused when it comes back in a patch, which
 // would otherwise store the marker as the credential.
@@ -113,7 +137,7 @@ func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
 			if err == nil || asked.Load() {
 				t.Fatalf("Update() error = %v with GitLab asked %t, want a refusal before the request", err, asked.Load())
 			}
-			if want := "send the credential itself: " + tt.key; !strings.Contains(err.Error(), want) {
+			if want := "send the value it stands for: " + tt.key; !strings.Contains(err.Error(), want) {
 				t.Errorf("Update() error = %q, want it to contain %q", err, want)
 			}
 		})
@@ -141,7 +165,8 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"bitbucket_server_import_limit": 9,
 		"duo_availability": "default_on",
 		"duo_chat_expiration_column": "created_at",
-		"helm_max_packages_count": 1000,
+		"oauth_access_token_expires_in": 7200,
+		"enabled_git_access_protocol": "",
 		"security_scan_stale_after_days": 90,
 		"jira_forge_app_id": "",
 		"home_page_url": "https://example.com/",
@@ -159,7 +184,8 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"bitbucket_server_import_limit":  float64(9),
 		"duo_availability":               "never_on",
 		"duo_chat_expiration_column":     "created_at",
-		"helm_max_packages_count":        nil,
+		"oauth_access_token_expires_in":  nil,
+		"enabled_git_access_protocol":    "all",
 		"security_scan_stale_after_days": nil,
 		"jira_forge_app_id":              nil,
 		"home_page_url":                  "https://example.com",
@@ -170,7 +196,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
-	want := []string{"auto_duo_code_review_enabled", "duo_availability", "duo_chat_expiration_days", "helm_max_packages_count"}
+	want := []string{"auto_duo_code_review_enabled", "duo_availability", "duo_chat_expiration_days", "oauth_access_token_expires_in"}
 	if !slices.Equal(out.Unconfirmed, want) {
 		t.Errorf("Unconfirmed = %v, want %v", out.Unconfirmed, want)
 	}
@@ -231,6 +257,33 @@ func TestGet_Names_NarrowsTheAnswerAndSaysWhatTheSettingsDo(t *testing.T) {
 	}
 	if strings.Contains(text, "remaining keys") {
 		t.Errorf("the card is %q, want no count of settings it leaves out", text)
+	}
+}
+
+// TestGet_NamesTheServerDoesNotDescribe_AreListed verifies that a read of
+// named settings lists the ones it has no description of, one the update takes
+// and GitLab does not send back included and one the update refuses left out,
+// so a missing description never reads as a setting that does nothing.
+func TestGet_NamesTheServerDoesNotDescribe_AreListed(t *testing.T) {
+	client := testutil.NewTestClient(t, answering(`{
+		"max_artifacts_size": 100,
+		"enforce_terms": false,
+		"performance_bar_allowed_group_id": 7
+	}`))
+	out, err := Get(t.Context(), client, GetInput{Names: []string{"max_artifacts_size", "enforce_terms", "performance_bar_allowed_group", "help_text"}})
+	if err != nil {
+		t.Fatalf("Get() error = %v", err)
+	}
+	want := []string{"max_artifacts_size", "performance_bar_allowed_group_id", "performance_bar_allowed_group_path"}
+	if !slices.Equal(out.Undescribed, want) {
+		t.Errorf("Undescribed = %v, want %v", out.Undescribed, want)
+	}
+	if len(out.About) != 1 || out.About["enforce_terms"] == "" {
+		t.Errorf("About = %v, want enforce_terms alone", out.About)
+	}
+	text := markdownText(t, FormatGetMarkdown(out))
+	if said := "has no description of these: " + strings.Join(want, "; "); !strings.Contains(text, said) {
+		t.Errorf("the card is %q, want it to contain %q", text, said)
 	}
 }
 
@@ -309,6 +362,36 @@ func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
 	sources, _ := properties["disabled_oauth_sign_in_sources"].(map[string]any)
 	if want := map[string]any{"type": "string"}; !reflect.DeepEqual(sources["items"], want) {
 		t.Errorf("the schema describes the elements of disabled_oauth_sign_in_sources as %v, want %v", sources["items"], want)
+	}
+}
+
+// TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid verifies the effect on
+// people and programs each of these settings has in GitLab 19.7's source, in
+// the description a model reads before it writes the patch. None of their names
+// says it.
+func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
+	properties := UpdateSettingsProperties()
+	for name, effect := range map[string]string{
+		"authorized_keys_enabled":                           "every one removed keeps working",
+		"auto_ban_user_on_excessive_projects_download":      "Bans every user",
+		"deletion_adjourned_period":                         "already marked for longer",
+		"disable_admin_oauth_scopes":                        "Stops administrators from authorizing",
+		"ed25519_key_restriction":                           "Keys in use that fall short are refused too",
+		"email_confirmation_setting":                        "refuses the sign-in of every user",
+		"enabled_git_access_protocol":                       "every clone and push",
+		"enforce_ci_inbound_job_token_scope_enabled":        "allowlist",
+		"enforce_terms":                                     "administrators included",
+		"inactive_resource_access_tokens_delete_after_days": "deleted with its bot user",
+		"max_ssh_key_lifetime":                              "Refuses every SSH key in use",
+		"mldsa44_ed25519_key_restriction":                   "Keys in use that fall short are refused too",
+		"unique_ips_limit_enabled":                          "Refuses a user",
+	} {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if said, _ := property["description"].(string); !strings.Contains(said, effect) {
+				t.Errorf("the schema describes %s as %q, want %q in it", name, said, effect)
+			}
+		})
 	}
 }
 

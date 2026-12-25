@@ -94,6 +94,16 @@ func limit(counted string, byDefault int) settingSpec {
 	return whole(fmt.Sprintf("Maximum number of %s. 0 turns the limit off; the default is %d.", counted, byDefault))
 }
 
+// smallestKey describes the restriction on one type of SSH key, followed by
+// what is said of that type alone. GitLab validates the key again on every use
+// (Gitlab::GitAccess#check_valid_actor!), so the restriction reaches the ones
+// already added.
+func smallestKey(keyType string, more ...string) settingSpec {
+	return whole(strings.Join(append([]string{
+		"Smallest " + keyType + " SSH key accepted, in bits: 0 for any, -1 for none. Keys in use that fall short are refused too.",
+	}, more...), " "))
+}
+
 // premium marks a setting that needs a Premium license.
 func (s settingSpec) premium() settingSpec { s.tier = tierPremium; return s }
 
@@ -413,7 +423,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"granular_tokens_enforced_after":                                    text("Date, as YYYY-MM-DD and later than today, from which enforce_granular_tokens applies.").orNull(),
 	"graphql_participant_fields_request_limit":                          limit("GraphQL requests a minute per user, or per address signed out, that resolve participants or subscribed over 20 times", 100).behind("graphql_participant_fields_rate_limit"),
 	"hand_raise_lead_create_limit":                                      limit("sales contact requests an hour per user", 10).onGitLabCom(),
-	"helm_max_packages_count":                                           whole("Helm packages a channel's index lists, at least 1. The default is 1000.").orNull(),
+	"helm_max_packages_count":                                           whole("Helm packages a channel's index lists, at least 1. The default is 1000."),
 	"iframe_rendering_allowlist":                                        texts("IDs of the embed providers whose content users can embed, such as youtube, figma or miro."),
 	"iframe_rendering_allowlist_raw":                                    text("The same list as iframe_rendering_allowlist in one text, an ID per line or separated by commas."),
 	"iframe_rendering_enabled":                                          flag("Renders embedded content of the providers in iframe_rendering_allowlist."),
@@ -469,7 +479,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"merge_train_removal_limit_per_user":                                limit("merge requests a minute each user can take off merge trains", 30).behind("rate_limit_merge_train_removal").premium(),
 	"minimum_language_server_version":                                   text("Oldest GitLab Language Server version accepted while enable_language_server_restrictions is on, as 1.2.3. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
 	"ml_experiment_tracking_run_retention_days":                         whole("Days a model experiment run that no model version uses is kept, up to 36500, counted from its creation or its last update. It is then deleted for good, and GitLab documents the same for an experiment left with no runs. The first deletion comes no earlier than that many days after retention is turned on. 0, the default, keeps them all.").behind("ml_delete_expired_experiment_runs"),
-	"mldsa44_ed25519_key_restriction":                                   whole("Smallest MLDSA44_ED25519 SSH key accepted, in bits: 0 for any, -1 for none. GitLab refuses the setting in FIPS mode.").oneOf(0, 512, -1),
+	"mldsa44_ed25519_key_restriction":                                   smallestKey("MLDSA44_ED25519", "GitLab refuses the setting in FIPS mode.").oneOf(0, 512, -1),
 	"model_prompt_cache_enabled":                                        flag("Lets GitLab Duo's model providers cache prompts.").premium(),
 	"namespace_aggregation_schedule_lease_duration_in_seconds":          whole("Seconds between two refreshes of a namespace's storage statistics. The default is 300."),
 	"oauth_access_token_expires_in":                                     whole("Seconds a new OAuth access token lives, from 300 to 7200. The default is 7200, and tokens already issued keep their own.").orNull(),

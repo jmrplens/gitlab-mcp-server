@@ -388,10 +388,10 @@ func adminSystemHookDeleteURLVariableSpec(client *gitlabclient.Client) toolutil.
 
 func adminSettingsGetSpec(client *gitlabclient.Client) toolutil.ActionSpec {
 	options := adminOptions(ownerSettings, "gitlab_get_settings")
-	options.Usage = "Read current GitLab application settings. Send names for a few of the eight hundred, with what each takes and does. Credentials are shown as REDACTED. Use this for instance or application settings, not for server metadata or version information."
+	options.Usage = "Read current GitLab application settings. Send names for a few of the eight hundred, with what the ones this server describes take and do. Credentials are shown as REDACTED. Use this for instance or application settings, not for server metadata or version information."
 	options.Aliases = []string{"application settings", "instance settings", "current settings", "admin settings", "gitlab settings"}
 	options.RelatedActions = []string{"admin.settings_update", "admin.appearance_get", actionAdminMetadataGet}
-	options.IndividualTool.Description = "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match and what each takes and does. A credential is shown as REDACTED. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata."
+	options.IndividualTool.Description = "Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match, what the ones this server describes take and do, and the others in undescribed_settings. A credential is shown as REDACTED. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata."
 	return toolutil.NewReadActionSpec("settings_get", toolutil.RouteAction(client, settings.Get), options)
 }
 

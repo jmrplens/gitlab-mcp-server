@@ -215,7 +215,7 @@ func TestAdmin_SettingsCredentials_AreHidden(t *testing.T) {
 	}
 	harness.ExpectToolError(s, actionAdminSettingsUpdate, map[string]any{
 		"settings": map[string]any{key: read.Settings[key]},
-	}, "send the credential itself")
+	}, "send the value it stands for")
 }
 
 // restoreSetting registers a cleanup that puts one instance setting back to

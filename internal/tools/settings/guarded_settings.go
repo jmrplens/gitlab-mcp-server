@@ -5,9 +5,10 @@
 // by one. The patch is an open object of some eight hundred settings, and
 // describing them all would cost every client that lists the tool more tokens
 // than the rest of its group; so the schema carries the ones a wrong value is
-// expensive for, those that can keep people out of the instance or destroy
-// data, and the closed lists of values. What the server knows of the others is
-// read with admin.settings_get and its names.
+// expensive for, those known to keep people out of the instance or destroy
+// data, and the closed lists of values of the settings client-go does not
+// model. What the server knows of the others is read with admin.settings_get
+// and its names, which lists the ones it has no description of.
 
 package settings
 
@@ -19,30 +20,63 @@ import "maps"
 // controller for the passwords, lib/gitlab/auth/two_factor_auth_verifier.rb
 // for two-factor authentication, lib/api/api_guard.rb for admin_mode, and
 // PersonalAccessToken.find_by_token for disable_personal_access_tokens, which
-// is why that one cannot be undone the way it was done.
+// is why that one cannot be undone the way it was done. The same holds for
+// enforce_terms, which GlobalPolicy reads for the API as for Git, with only
+// bots and service accounts exempt. The SSH settings were read in
+// Gitlab::GitAccess and Key, the deletions in the cron workers that run them.
+//
+// The list is what that reading found, not a proof that no other setting can
+// do it: a rate limit set too low refuses people as well. The descriptions a
+// caller is served say so.
 var guardedSettings = map[string]settingSpec{
 	"admin_mode": flag("Has administrators sign in again before administrative tasks. An access token then needs the admin_mode scope for them, " +
 		"so with a token that lacks it this route stops answering and cannot turn it off again."),
+	"authorized_keys_enabled": flag("Writes SSH keys to the authorized_keys file. Without it, unless OpenSSH reads keys with AuthorizedKeysCommand, " +
+		"a key added from then on does not work and every one removed keeps working."),
+	"auto_ban_user_on_excessive_projects_download": flag("Bans every user but administrators who downloads more than max_number_of_repository_downloads projects " +
+		"in max_number_of_repository_downloads_within_time_period seconds.").ultimate(),
 	"deactivate_dormant_users": flag("Deactivates, every day, the users with no activity for deactivate_dormant_users_period days. They have to sign in to come back."),
 	"delete_inactive_projects": flag("Deletes projects with no activity for inactive_projects_delete_after_months months, after a warning by email."),
 	"delete_unconfirmed_users": flag("Deletes users who have not confirmed their email unconfirmed_users_delete_after_days days after they signed up.").premium(),
+	"deletion_adjourned_period": whole("Days from marking a project or group for deletion to deleting it for good, from 1 to 90. " +
+		"A lower value also deletes the ones already marked for longer."),
+	"disable_admin_oauth_scopes": flag("Stops administrators from authorizing a non-trusted OAuth application that asks for API, repository, registry or administrator scopes, " +
+		"the one a client of this server signs in with included."),
 	"disable_password_authentication_for_users_with_sso_identities": flag("Refuses the GitLab password of every user with an SSO identity in the web interface, " +
 		"so they cannot sign in while the provider is down."),
 	"disable_personal_access_tokens": flag("Refuses every personal access token of the instance. The API cannot undo it with one: " +
 		"if this server uses a personal access token, it stops working at once.").premium(),
 	"disabled_oauth_sign_in_sources": texts("OAuth providers nobody can sign in with. A user with no other way in is locked out."),
+	"dsa_key_restriction":            smallestKey("DSA"),
+	"ecdsa_key_restriction":          smallestKey("ECDSA"),
+	"ecdsa_sk_key_restriction":       smallestKey("ECDSA_SK"),
+	"ed25519_key_restriction":        smallestKey("ED25519"),
+	"ed25519_sk_key_restriction":     smallestKey("ED25519_SK"),
+	"email_confirmation_setting": text("When users confirm their email address: off, soft (some days after they sign up) or hard. " +
+		"hard refuses the sign-in of every user who has not."),
+	"enabled_git_access_protocol": text("Protocol Git works over: ssh, http, or all for both. " +
+		"ssh refuses every clone and push over HTTP(S) but those of CI/CD jobs, and http every one over SSH."),
+	"enforce_ci_inbound_job_token_scope_enabled": flag("Has every project refuse the CI/CD job tokens of the projects that are not on its allowlist, so jobs that reach another project can start to fail."),
+	"enforce_terms": flag("Refuses the API and Git to every user, administrators included, until they accept the terms in a web browser. " +
+		"If the user of this server's token has not, it stops working at once and this route cannot undo it. True needs terms, in the patch or set before."),
 	"external_authorization_service_enabled": flag("Asks an external service before it grants access to a project. While the service refuses or does not answer, nobody but administrators opens one. " +
 		"True needs external_authorization_service_url, _timeout and _default_label in the patch."),
+	"inactive_resource_access_tokens_delete_after_days": whole("Days after which a project or group access token that expired or was revoked is deleted with its bot user. " +
+		"A lower value also deletes the ones already past it."),
 	"maintenance_mode": flag("Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering.").premium(),
 	"max_personal_access_token_lifetime": whole("Longest life of an access token, in days. Setting or lowering it revokes the tokens that expire later, " +
 		"the one this server uses included.").ultimate(),
+	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate(),
 	"password_authentication_enabled_for_git": flag("Accepts GitLab passwords for Git over HTTP(S). False breaks every clone and push that sends one, while access tokens keep working."),
 	"password_authentication_enabled_for_web": flag("Accepts GitLab passwords in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included."),
 	"require_admin_two_factor_authentication": flag("Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over."),
 	"require_two_factor_authentication": flag("Has every user set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
 		"True needs two_factor_grace_period in the patch."),
+	"rsa_key_restriction":     smallestKey("RSA"),
 	"signup_enabled":          flag("Lets anyone who reaches the instance create an account. False leaves that to administrators."),
 	"two_factor_grace_period": whole("Hours a user may put off the two-factor authentication the instance requires. 0 gives none."),
+	"unique_ips_limit_enabled": flag("Refuses a user, in the API, Git and sign-in, on every address past unique_ips_limit_per_user " +
+		"in unique_ips_limit_time_window seconds. An automation that changes address is cut off."),
 }
 
 // guardedUnmodeledSettings are the settings of [unmodeledSettings] named for
@@ -56,6 +90,7 @@ var guardedUnmodeledSettings = []string{
 	"enforce_granular_tokens",
 	"granular_tokens_enforced_after",
 	"ml_experiment_tracking_run_retention_days",
+	"mldsa44_ed25519_key_restriction",
 	"require_email_verification_on_account_locked",
 	"security_scan_stale_after_days",
 	"sign_in_restrictions",
@@ -80,8 +115,9 @@ var schemaTypes = map[valueKind]string{
 var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "object"}
 
 // UpdateSettingsProperties are the members the input schema of the update
-// gives its settings object: the guarded settings and every setting held to a
-// closed list of values. The object stays open to the rest.
+// gives its settings object: the guarded settings and every setting of
+// [unmodeledSettings] held to a closed list of values. The object stays open
+// to the rest.
 //
 // A member takes null where the handler does, since the individual surface
 // and the meta surface's full mode hold a call to this schema before the

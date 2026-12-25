@@ -25,7 +25,7 @@ import (
 // GetInput is the input for getting application settings. GitLab answers with
 // every setting and takes no filter; Names narrows what the caller is given.
 type GetInput struct {
-	Names []string `json:"names,omitempty" jsonschema:"Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), each with what it takes and does. Omit for every setting with its value alone."`
+	Names []string `json:"names,omitempty" jsonschema:"Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone."`
 }
 
 // GetOutput contains the application settings object GitLab answered with, as
@@ -33,12 +33,14 @@ type GetInput struct {
 // than written as null when there is none, since the output schema types it
 // as an object and null fails it.
 //
-// About is set for a read of named settings: what the server knows of each,
-// those GitLab takes and does not send back included.
+// About is set for a read of named settings: what the server knows of the ones
+// it describes, those GitLab takes and does not send back included.
 type GetOutput struct {
 	toolutil.HintableOutput
 	Settings map[string]any    `json:"settings,omitempty"`
 	About    map[string]string `json:"about,omitempty"`
+	// Undescribed are the matched settings About says nothing of.
+	Undescribed []string `json:"undescribed_settings,omitempty"`
 }
 
 // Get retrieves the current application settings (admin-only).
@@ -74,11 +76,12 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (outp
 		return output, toolutil.WrapErr("settings_get", err)
 	}
 
-	output.Settings = publishedSettings(values)
+	published := publishedSettings(values)
 	if wanted := wantedNames(input.Names); len(wanted) > 0 {
-		output.Settings, output.About, err = narrowed(output.Settings, wanted)
+		return narrowed(published, wanted)
 	}
-	return output, err
+	output.Settings = published
+	return output, nil
 }
 
 // Update.
@@ -87,7 +90,7 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (outp
 // Settings is a map of setting keys to their new values,
 // matching the JSON field names from the GitLab API (snake_case).
 type UpdateInput struct {
-	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are the ones that can lock users out or delete data, and the ones with a closed list of values. Any other setting is taken as well, and admin.settings_get with names says what it does.,required" secret:"names"`
+	Settings map[string]any `json:"settings" jsonschema:"Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.,required" secret:"names"`
 }
 
 // UpdateOutput contains the application settings object GitLab answered the
@@ -254,7 +257,7 @@ func (u unsendable) refusal(patched int) error {
 		{says: "Keys GitLab's update route does not take, which it drops although the client models them: ", entries: u.undeclared},
 		{says: "Names that no longer work: ", entries: u.renamed},
 		{says: "Values that cannot be sent: ", entries: u.misfits},
-		{says: toolutil.RedactedSecretValue + " is what this server shows in a credential's place and would be stored as it, so send the credential itself: ", entries: u.hidden},
+		{says: toolutil.RedactedSecretValue + " is what this server shows in place of a credential, or of the user, password and query values of a URL, and GitLab would store it as written, so send the value it stands for: ", entries: u.hidden},
 	} {
 		if len(reason.entries) > 0 {
 			named.WriteString(" " + reason.says + namedSettings(reason.entries) + ".")
