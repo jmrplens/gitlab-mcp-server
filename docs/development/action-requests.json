@@ -4799,6 +4799,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /features/:name",
           "placeholders": {
             "name": "name"
@@ -4815,7 +4828,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },
@@ -33026,6 +33039,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /projects/:id/triggers",
           "placeholders": {
             "id": "project_id"
@@ -33042,7 +33068,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },
@@ -35074,6 +35100,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /projects/import",
           "class": "mandatory",
           "classic": "api",
@@ -35087,7 +35126,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },
@@ -46785,6 +46824,19 @@
       "requests": [
         {
           "kind": "rest",
+          "route": "GET /version",
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "gitlab.Client.ReadVersion"
+          ],
+          "directives": [
+            "optional: the version is asked only while no read of it has answered, and is kept from the first answer on"
+          ],
+          "declaration": "outside-client-go"
+        },
+        {
+          "kind": "rest",
           "route": "POST /user/runners",
           "class": "mandatory",
           "classic": "api",
@@ -46798,7 +46850,7 @@
       ],
       "paths": [
         [
-          0
+          1
         ]
       ]
     },

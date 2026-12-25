@@ -496,12 +496,13 @@ Sin parámetros.
 - **Token de grano fino**: OAuth Application: Create en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro      | Tipo      | Requerido | Descripción                                                                                                                                                           |
-| -------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | `string`  | sí        | Application name                                                                                                                                                      |
-| `redirect_uri` | `string`  | sí        | OAuth2 redirect URI, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline |
-| `scopes`       | `string`  | sí        | Space-separated list of scopes                                                                                                                                        |
-| `confidential` | `boolean` | no        | Whether application is confidential                                                                                                                                   |
+| Parámetro         | Tipo       | Requerido | Descripción                                                                                                                                                                                                                                                                      |
+| ----------------- | ---------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | `string`   | sí        | Application name                                                                                                                                                                                                                                                                 |
+| `redirect_uri`    | `string`   | sí        | OAuth2 redirect URI, an absolute URL such as [`https://example.com/callback`](https://example.com/callback). Several are written one per line, separated by a newline                                                                                                            |
+| `scopes`          | `string`   | sí        | Space-separated list of scopes                                                                                                                                                                                                                                                   |
+| `confidential`    | `boolean`  | no        | Whether application is confidential                                                                                                                                                                                                                                              |
+| `granular_scopes` | `object[]` | no        | Fine-grained permissions to declare on the application, at most 20 projects and groups in all. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab reads it from 19.6, and an older instance ignores it |
 
 ### `admin.application_delete`
 
@@ -1590,21 +1591,24 @@ Sin parámetros.
 - **Herramienta individual**: `gitlab_set_feature_flag`
 - **Nivel**: Free
 - **Token clásico u OAuth**: `api`; este servidor solo lista el grupo a un token que lleve además `admin_mode`
-- **Token de grano fino**: Feature: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
+- **Token de grano fino**: Feature: Update en instancia (ofrecido solo al administrador). Algunas llamadas también necesitan: Metadata: Read en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro       | Tipo                                                    | Requerido | Descripción                                                                      |
-| --------------- | ------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
-| `name`          | `string`                                                | sí        | Feature flag name                                                                |
-| `value`         | `boolean/integer/string`                                | sí        | Value to set (true, false, integer percentage, or string)                        |
-| `feature_group` | `string`                                                | no        | Feature group name                                                               |
-| `force`         | `boolean`                                               | no        | Force the change even if the flag is read-only                                   |
-| `group`         | `string`                                                | no        | GitLab group path                                                                |
-| `key`           | `string` (`percentage_of_actors`, `percentage_of_time`) | no        | Gate key (percentage_of_actors or percentage_of_time)                            |
-| `namespace`     | `string`                                                | no        | GitLab namespace path                                                            |
-| `project`       | `string`                                                | no        | Project path such as gitlab-org/gitlab-foss. Separate several paths with commas. |
-| `repository`    | `string`                                                | no        | GitLab repository path                                                           |
-| `user`          | `string`                                                | no        | GitLab username                                                                  |
+| Parámetro       | Tipo                                                    | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | `string`                                                | sí        | Feature flag name                                                                                                                                                                                                                                                                                                                                                                                    |
+| `value`         | `boolean/integer/string`                                | sí        | Value to set (true, false, integer percentage, or string)                                                                                                                                                                                                                                                                                                                                            |
+| `endpoint`      | `string`                                                | no        | Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController\#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read |
+| `feature_group` | `string`                                                | no        | Feature group name                                                                                                                                                                                                                                                                                                                                                                                   |
+| `force`         | `boolean`                                               | no        | Force the change even if the flag is read-only                                                                                                                                                                                                                                                                                                                                                       |
+| `group`         | `string`                                                | no        | GitLab group path                                                                                                                                                                                                                                                                                                                                                                                    |
+| `key`           | `string` (`percentage_of_actors`, `percentage_of_time`) | no        | Gate key (percentage_of_actors or percentage_of_time)                                                                                                                                                                                                                                                                                                                                                |
+| `namespace`     | `string`                                                | no        | GitLab namespace path                                                                                                                                                                                                                                                                                                                                                                                |
+| `organization`  | `string`                                                | no        | Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read                                                                                                                                                 |
+| `project`       | `string`                                                | no        | Project path such as gitlab-org/gitlab-foss. Separate several paths with commas.                                                                                                                                                                                                                                                                                                                     |
+| `repository`    | `string`                                                | no        | GitLab repository path                                                                                                                                                                                                                                                                                                                                                                               |
+| `runner`        | `string`                                                | no        | Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read                                                                                                                                                                                     |
+| `user`          | `string`                                                | no        | GitLab username                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ### `admin.import_bitbucket`
 
@@ -1688,15 +1692,16 @@ Sin parámetros.
 - **Token de grano fino**: Import: Create en grupo o usuario ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro               | Tipo                                   | Requerido | Descripción                                                                                              |
-| ----------------------- | -------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------- |
-| `personal_access_token` | `string`                               | sí        | GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors |
-| `repo_id`               | `integer`                              | sí        | GitHub repository ID                                                                                     |
-| `target_namespace`      | `string`                               | sí        | Target namespace for the imported project                                                                |
-| `github_hostname`       | `string`                               | no        | GitHub hostname for GitHub Enterprise                                                                    |
-| `new_name`              | `string`                               | no        | New name for the imported project                                                                        |
-| `optional_stages`       | `object`                               | no        | Optional import stages to enable (each defaults to disabled when omitted)                                |
-| `timeout_strategy`      | `string` (`optimistic`, `pessimistic`) | no        | Timeout strategy (optimistic or pessimistic)                                                             |
+| Parámetro               | Tipo                                   | Requerido | Descripción                                                                                                                                                                                         |
+| ----------------------- | -------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal_access_token` | `string`                               | sí        | GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors                                                                                            |
+| `repo_id`               | `integer`                              | sí        | GitHub repository ID                                                                                                                                                                                |
+| `target_namespace`      | `string`                               | sí        | Target namespace for the imported project                                                                                                                                                           |
+| `github_hostname`       | `string`                               | no        | GitHub hostname for GitHub Enterprise                                                                                                                                                               |
+| `new_name`              | `string`                               | no        | New name for the imported project                                                                                                                                                                   |
+| `optional_stages`       | `object`                               | no        | Optional import stages to enable (each defaults to disabled when omitted)                                                                                                                           |
+| `pagination_limit`      | `integer`                              | no        | Items the import asks GitHub for in each request, 1 to 100 (GitLab's default: 100). A lower number avoids the 500 and 502 errors GitHub answers for a large repository, and makes the import slower |
+| `timeout_strategy`      | `string` (`optimistic`, `pessimistic`) | no        | Timeout strategy (optimistic or pessimistic)                                                                                                                                                        |
 
 ### `admin.import_restore_github_updates`
 
@@ -2357,7 +2362,7 @@ Sin parámetros.
 
 ### `admin.settings_get`
 
-> Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration. See also: [`admin.settings_update`](#adminsettings_update), [`admin.appearance_get`](#adminappearance_get), [`admin.metadata_get`](#adminmetadata_get).
+> Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match, what the ones this server describes take and do, and the others in undescribed_settings. A credential is shown as REDACTED. See also: [`admin.settings_update`](#adminsettings_update), [`admin.appearance_get`](#adminappearance_get), [`admin.metadata_get`](#adminmetadata_get).
 
 - **Meta-herramienta**: `gitlab_admin`, acción `settings_get`
 - **Herramienta individual**: `gitlab_get_settings`
@@ -2366,11 +2371,13 @@ Sin parámetros.
 - **Token de grano fino**: Application Setting: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-Sin parámetros.
+| Parámetro | Tipo       | Requerido | Descripción                                                                                                                                                                                                                     |
+| --------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `names`   | `string[]` | no        | Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone. |
 
 ### `admin.settings_update`
 
-> Update GitLab application settings. Returns: the application settings object GitLab answered with. A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing. See also: [`admin.settings_get`](#adminsettings_get), [`admin.appearance_update`](#adminappearance_update).
+> Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with, its credentials shown as REDACTED, and in unconfirmed_settings the ones of the patch it does not show as sent. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: [`admin.settings_get`](#adminsettings_get), [`admin.appearance_update`](#adminappearance_update).
 
 - **Meta-herramienta**: `gitlab_admin`, acción `settings_update`
 - **Herramienta individual**: `gitlab_update_settings`
@@ -2379,9 +2386,9 @@ Sin parámetros.
 - **Token de grano fino**: Application Setting: Update en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, idempotente
 
-| Parámetro  | Tipo     | Requerido | Descripción                                                                                                                                                                                                                                                                |
-| ---------- | -------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings` | `object` | sí        | Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing. |
+| Parámetro  | Tipo     | Requerido | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings` | `object` | sí        | Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those. |
 
 ### `admin.sidekiq_compound_metrics`
 
@@ -3218,7 +3225,9 @@ Sin parámetros.
 - **Token de grano fino**: una petición que GitLab no juzga por la concesión ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: solo lectura, idempotente
 
-Sin parámetros.
+| Parámetro       | Tipo      | Requerido | Descripción                                                                                                                  |
+| --------------- | --------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `include_paths` | `boolean` | no        | If true, each definition also carries file_path, the file of GitLab's source tree it is written in (GitLab's default: false) |
 
 ### `admin.usage_data_non_sql_metrics`
 
@@ -3270,13 +3279,14 @@ Sin parámetros.
 - **Token de grano fino**: Internal Event: Track en instancia ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#admin))
 - **Comportamiento**: escribe, no idempotente
 
-| Parámetro               | Tipo      | Requerido | Descripción                                                    |
-| ----------------------- | --------- | --------- | -------------------------------------------------------------- |
-| `event`                 | `string`  | sí        | Event name to track                                            |
-| `additional_properties` | `object`  | no        | Additional event properties forwarded to the tracking endpoint |
-| `namespace_id`          | `integer` | no        | Namespace ID                                                   |
-| `project_id`            | `integer` | no        | Project ID                                                     |
-| `send_to_snowplow`      | `boolean` | no        | Whether to send event to Snowplow                              |
+| Parámetro               | Tipo      | Requerido | Descripción                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | --------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `event`                 | `string`  | sí        | Event name to track                                                                                                                                                                                                                                                                                             |
+| `additional_properties` | `object`  | no        | Additional event properties forwarded to the tracking endpoint                                                                                                                                                                                                                                                  |
+| `namespace_id`          | `integer` | no        | Namespace ID                                                                                                                                                                                                                                                                                                    |
+| `project_id`            | `integer` | no        | Project ID                                                                                                                                                                                                                                                                                                      |
+| `project_path`          | `string`  | no        | Full path of the project, such as my-group/my-project, in place of project_id: send one or the other. GitLab takes the namespace from it too when namespace_id is left out, and records the event with no project when it finds none at that path. GitLab reads it from 18.11, and an older instance ignores it |
+| `send_to_snowplow`      | `boolean` | no        | Whether to send event to Snowplow                                                                                                                                                                                                                                                                               |
 
 ### `admin.usage_data_track_events`
 

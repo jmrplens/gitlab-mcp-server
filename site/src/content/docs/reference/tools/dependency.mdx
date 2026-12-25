@@ -48,7 +48,7 @@ The description of each action, and of each of its parameters, is the text the s
 
 ### `dependency.export_create`
 
-> Create a dependency list export from a pipeline.
+> Create a dependency list export from a pipeline. Set send_email to have GitLab email the caller when it completes.
 
 - **Meta-tool**: `gitlab_dependency`, action `export_create`
 - **Individual tool**: `gitlab_create_dependency_list_export`
@@ -57,10 +57,12 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Dependency List Export: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#dependency))
 - **Behavior**: writes, not idempotent
 
-| Parameter     | Type              | Mandatory | Description                                                                        |
-| ------------- | ----------------- | --------- | ---------------------------------------------------------------------------------- |
-| `pipeline_id` | `integer`         | yes       | Pipeline ID to export dependencies from                                            |
-| `export_type` | `string` (`sbom`) | no        | Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default |
+| Parameter                           | Type              | Mandatory | Description                                                                                                                                                                                     |
+| ----------------------------------- | ----------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pipeline_id`                       | `integer`         | yes       | Pipeline ID to export dependencies from                                                                                                                                                         |
+| `export_type`                       | `string` (`sbom`) | no        | Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default                                                                                                              |
+| `send_email`                        | `boolean`         | no        | Email the requesting user when the export completes (GitLab's default: false)                                                                                                                   |
+| `separate_component_group_and_name` | `boolean`         | no        | If true, the SBOM writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). GitLab reads it from 19.7, and an older instance ignores it |
 
 ### `dependency.export_download`
 

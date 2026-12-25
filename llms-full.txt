@@ -65,9 +65,9 @@ Action guidance:
 - deploy_token_delete_project: Delete (revoke) a project deploy token by deploy_token_id. Use this to immediately invalidate leaked or unused project pull/push credentials. Pass the deploy token ID, not another token type.
 - deploy_token_get_group: Get one group deploy token by its deploy_token_id. Use this after listing to inspect a single token's scopes, expiry, and revoked state.
 - deploy_token_get_project: Get one project deploy token by its deploy_token_id. Use this after listing to inspect a single token's scopes, expiry, and revoked state.
-- deploy_token_list_all: List ALL deploy tokens across the whole GitLab instance in one call (admin only). Use this instead of deploy_token_list_project or deploy_token_list_group when you need every instance-wide token, not just those owned by a single project or group.
-- deploy_token_list_group: List the deploy tokens owned by one group. Use this to inventory a group's shared deploy credentials across its projects.
-- deploy_token_list_project: List the deploy tokens owned by one project. Use this to inventory a project's registry/repository deploy credentials before creating or revoking one.
+- deploy_token_list_all: List ALL deploy tokens across the whole GitLab instance in one call (admin only). Use this instead of deploy_token_list_project or deploy_token_list_group when you need every instance-wide token, not just those owned by a single project or group. Set active to leave out revoked and expired tokens, and page and per_page to walk a long list.
+- deploy_token_list_group: List the deploy tokens owned by one group. Use this to inventory a group's shared deploy credentials across its projects. Set active to leave out revoked and expired tokens.
+- deploy_token_list_project: List the deploy tokens owned by one project. Use this to inventory a project's registry/repository deploy credentials before creating or revoking one. Set active to leave out revoked and expired tokens.
 - invite_delete_group: Delete a pending (not yet accepted) invitation to a group, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with group.group_member_remove.
 - invite_delete_project: Delete a pending (not yet accepted) invitation to a project, found by the email it was sent to, so the link already sent stops working. Destructive: confirm with the user first. An accepted invitation is a membership, removed with project.member_delete.
 - invite_group: Invite a user to a group by email address or user_id with a chosen access_level. Use when adding someone who is not yet a group member, including external users invited by email. For users who already have an account prefer group.group_member_add.
@@ -854,7 +854,7 @@ Action guidance:
 - app_statistics_get: Read GitLab instance-wide application statistics such as totals for users, groups, projects, issues, and merge requests. Requires administrator access.
 - appearance_get: Read the current GitLab application appearance and branding settings. Use this for logos, banners, PWA labels, and instance message colors rather than general application settings or version metadata.
 - appearance_update: Update GitLab application appearance and branding settings such as title, messages, colors, PWA labels, and profile guidance text. Requires administrator access and changes the instance UI immediately.
-- application_create: Create an instance-level OAuth application (admin only). Provide name, redirect_uri, and scopes. Optionally mark it confidential or trusted.
+- application_create: Create an instance-level OAuth application (admin only). Provide name, redirect_uri, and scopes. Optionally mark it confidential, and declare its fine-grained permissions in granular_scopes.
 - application_delete: Delete an instance-level OAuth application by id (admin only), revoking its credentials.
 - application_list: List instance-level OAuth applications registered for the GitLab instance (admin only).
 - application_renew_secret: Renew (rotate) the secret of an instance-level OAuth application by id (admin only). Destructive: the previous secret is invalidated immediately, so confirm with the user first, and update every client that uses it with the new value returned.
@@ -905,12 +905,12 @@ Action guidance:
 - feature_delete: Delete a feature flag by name (admin only), removing all of its gates and resetting it to its default state.
 - feature_list: List all defined feature flags and their current gate state on the instance. Use list_feature_definitions for the flag catalog with metadata.
 - feature_list_definitions: List feature flag definitions (the catalog) with metadata such as type, group, default state, and introduction milestone.
-- feature_set: Set or update a feature flag's gate (admin only). Provide name and a value such as true/false, a percentage, or scope it to feature_group, user, group, project, or namespace.
+- feature_set: Set or update a feature flag's gate (admin only). Provide name and a value such as true/false, a percentage, or scope it to feature_group, user, group, namespace, project, repository, organization, runner, or endpoint.
 - import_bitbucket: Import a repository from Bitbucket Cloud into GitLab. Provide Bitbucket credentials, the source repo, and the target namespace.
 - import_bitbucket_server: Import a repository from a self-hosted Bitbucket Server into GitLab. Provide the Bitbucket Server URL, credentials, the source project/repo, and the target namespace.
 - import_cancel_github: Cancel an in-progress GitHub import for a project. Provide the project_id of the importing project.
 - import_gists: Import the authenticated user's GitHub gists into GitLab snippets. Provide a GitHub personal access token.
-- import_github: Import a repository from GitHub into GitLab. Provide a GitHub personal access token, the repo_id, and the target namespace.
+- import_github: Import a repository from GitHub into GitLab. Provide a GitHub personal access token, the repo_id, and the target namespace. For a large repository GitHub answers with 500 or 502, lower pagination_limit.
 - license_add: Install a new GitLab Enterprise license (admin only). Provide the license key string. Replaces the active license entitlements.
 - license_delete: Delete an installed license by id (admin only). Removing the active license downgrades the instance to Community/Free features.
 - license_get: Get the currently installed GitLab Enterprise license, including plan, expiration, user limits, and add-on entitlements. Requires administrator access.
@@ -934,8 +934,8 @@ Action guidance:
 - secure_file_download: Download the content of a project's CI/CD secure file by project_id and file id. The content is a certificate, key or profile and is returned base64-encoded.
 - secure_file_get: Get metadata for one CI/CD secure file by project_id and secure file id.
 - secure_file_list: List the CI/CD secure files stored for a project (certificates, provisioning profiles, and similar). Provide project_id.
-- settings_get: Read current GitLab application settings. Use this for instance or application settings, not for server metadata or version information.
-- settings_update: Update GitLab application (instance) settings such as sign-up restrictions, default visibility, CI/CD defaults, rate limits, and feature toggles. Send only the keys to change. Requires administrator access.
+- settings_get: Read current GitLab application settings. Send names for a few of the eight hundred, with what the ones this server describes take and do. Credentials are shown as REDACTED. Use this for instance or application settings, not for server metadata or version information.
+- settings_update: Update GitLab application (instance) settings such as sign-up restrictions, default visibility, CI/CD defaults, rate limits, and feature toggles. Send only the keys to change. Read unconfirmed_settings in the answer: GitLab drops a setting its license lacks without an error. Requires administrator access.
 - sidekiq_compound_metrics: Get all Sidekiq metrics in one call: queue, process, and job statistics combined.
 - sidekiq_concurrency_limit_delete: Clear the override of a Sidekiq worker's concurrency limit, so its adaptive limit, or else its default, applies again.
 - sidekiq_concurrency_limit_get: Get a Sidekiq worker's concurrency limit: its class, adaptive and effective limits, any override and its lifetime, and its running and deferred jobs. GitLab 19.6 and later.
@@ -980,11 +980,11 @@ Action guidance:
 - topic_update: Update an existing project topic by id (admin only). Send only the fields to change: name, title, description, avatar, or remove_avatar to remove the image.
 - usage_data_increment_counter: Add one to the counter of a Service Ping event the instance's event definitions declare.
 - usage_data_increment_unique_users: Record the caller as a unique user of a Service Ping event the instance's event definitions declare.
-- usage_data_metric_definitions: Get the Service Ping metric definitions (the dictionary describing each usage metric, its category, and data type).
+- usage_data_metric_definitions: Get the Service Ping metric definitions (the dictionary describing each usage metric, its category, and data type). Set include_paths to also learn which source file defines each one.
 - usage_data_non_sql_metrics: Get the non-SQL Service Ping metrics for the instance (metrics not derived from database queries).
 - usage_data_queries: Get the SQL queries that GitLab uses to build Service Ping metrics, useful for auditing what usage data is collected.
 - usage_data_service_ping: Get the latest Service Ping (usage data) payload that GitLab reports for the instance.
-- usage_data_track_event: Track a single internal usage event (admin only). Provide the event name and optional context for usage analytics.
+- usage_data_track_event: Track a single internal usage event (admin only). Provide the event name and optional context for usage analytics, the project by project_id or by project_path.
 - usage_data_track_events: Track multiple internal usage events in one call (admin only). Provide an array of events with names and context.
 Parameter guidance:
 - alert_metric_image_delete.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -1048,6 +1048,7 @@ Parameter guidance:
 - error_tracking_list.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - error_tracking_update_settings.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - feature_delete.name: feature_flag_name. Source: Feature flag name from admin.feature_list or admin.feature_list_definitions output.
+- feature_set.endpoint: feature_flag_endpoint. Source: Caller ID of the code path: the method and route pattern of a REST endpoint, or the controller and action.
 - feature_set.name: feature_flag_name. Source: Feature flag name from admin.feature_list or admin.feature_list_definitions output.
 - feature_set.value: feature_flag_value. Source: Desired gate value: a boolean, a percentage, or a string GitLab accepts for the gate.
 - import_cancel_github.project_id: scope_project. Source: Numeric project ID. This action does not take a URL-encoded path, so read the ID with project.get first.
@@ -2251,7 +2252,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>settings_get</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"settings":{"additionalProperties":true,"type":"object"}},"type":"object"}
+{"additionalProperties":false,"properties":{"about":{"additionalProperties":{"type":"string"},"type":"object"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"settings":{"additionalProperties":true,"type":"object"},"undescribed_settings":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
 ```
 
 </details>
@@ -2259,7 +2260,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>settings_update</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"settings":{"additionalProperties":true,"type":"object"}},"type":"object"}
+{"additionalProperties":false,"properties":{"next_steps":{"items":{"type":"string"},"type":["null","array"]},"settings":{"additionalProperties":true,"type":"object"},"unconfirmed_settings":{"items":{"type":"string"},"type":["null","array"]}},"type":"object"}
 ```
 
 </details>
@@ -2756,7 +2757,7 @@ Action guidance:
 - protect: Protect a branch and set branch protection access levels. Use numeric integers for access levels: 0 means No access, 30 means Developer, 40 means Maintainer, and 60 means Admin (GitLab Self-Managed only).
 - rule_list: Audit a project's aggregated branch protection rules in one call: each rule's matched branch pattern, default/protected flags, matching branch count, what the rule asks of squashing, who may push, merge and unprotect (roles and deploy keys, and on Premium and above the users, groups and custom roles granted), allow-force-push and code-owner-approval settings, the security-policy flags, whether the rule comes from a group, approval rules with their eligible approvers and minimum coverage, and external status checks. Use this when reviewing branch protection posture across a project. Pages forward only: this GitLab connection takes first and after, and rejects last and before. For one protected branch's REST record, with the numeric ids of its grants, use branch.get_protected.
 - unprotect: Remove protection from a branch by project_id and branch_name. Use before deleting a protected branch or when relaxing branch protection rules. Idempotent: succeeds when the branch is already unprotected.
-- update_protected: Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, CODEOWNERS approval, rename the rule, or replace fine-grained push/merge/unprotect access entries.
+- update_protected: Update an existing protected branch rule by project_id and branch_name. Use to change allow-force-push, CODEOWNERS approval, rename the rule, replace fine-grained push/merge/unprotect access entries, or let one more role unprotect the branch with unprotect_access_level.
 Parameter guidance:
 - create.branch_name: git_branch. Source: Name for the new branch to create.
 - create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -7678,17 +7679,17 @@ Action guidance:
 - cancel: Cancel a running or pending CI job by project_id and job_id. Use force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+).
 - delete_artifacts: Delete the artifacts for one CI job by project_id and job_id. Use this destructive action to free storage for a finished job. Requires Maintainer+ role.
 - delete_project_artifacts: Delete every eligible artifact across a project by project_id. Use this irreversible bulk action to reclaim storage across all jobs. Requires Maintainer+ role.
-- download_artifacts: Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID.
+- download_artifacts: Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones (GitLab 18.10 or later).
 - download_single_artifact: Download one artifact file path from a job by job_id and artifact_path. Use when the task requests one artifact file by explicit path, which job.artifacts_tree lists. Prefer job.artifacts for full archives.
-- download_single_artifact_by_ref: Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID.
+- download_single_artifact_by_ref: Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones (GitLab 18.10 or later).
 - erase: Erase a finished CI job's trace log and artifacts by project_id and job_id. Use this destructive action to wipe sensitive output. The job must be in a finished state and requires Maintainer+.
 - get: Get one CI job by project_id and job_id. Use this when the task already references a specific job and needs state, stage, runner, failure reason, or timing details.
 - keep_artifacts: Prevent a CI job's artifacts from expiring by project_id and job_id. Use this to retain build outputs indefinitely by clearing the artifact expire_at. Requires Maintainer+.
 - list: List jobs for one pipeline by project_id and pipeline_id. Use this when the prompt references a specific pipeline and asks which jobs ran, failed, or are pending. Filter by scope and paginate as needed.
 - list_bridges: List bridge (trigger) jobs for one pipeline by project_id and pipeline_id. Use this to inspect downstream or multi-project pipeline triggers. Bridges exist only on pipelines that trigger child pipelines. Filter by scope, add retried bridges with include_retried, and page with page and per_page: GitLab offers no ordering or keyset pagination on this list.
-- list_project: List jobs in one project, newest first, retried jobs included. Use this when the prompt asks for recent, failed, manual, or retried jobs in a known project. Filter by scope and paginate as needed: GitLab offers no other ordering on this list.
+- list_project: List jobs in one project, newest first, retried jobs included. Use this when the prompt asks for recent, failed, manual, or retried jobs in a known project, or of one branch or tag with ref. Filter by scope and ref and paginate as needed: GitLab offers no other ordering on this list.
 - play: Run a manual CI job by project_id and job_id, optionally injecting job_variables_attributes. Use this for jobs defined as when:manual that have not yet run. Use retry for finished jobs.
-- retry: Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure. Running or successful jobs cannot be retried.
+- retry: Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure, with other values for the job's own inputs when it declares some (inputs, GitLab 18.10 or later). Running or successful jobs cannot be retried.
 - token_scope_add_group: Add a group to this project's CI/CD job token allowlist so job tokens from the group's projects may access this project. Requires GitLab 17.0+.
 - token_scope_add_project: Add a project to this project's CI/CD job token inbound allowlist so its job tokens may access this project. Requires the inbound scope to be enabled.
 - token_scope_get: Read whether a project limits CI/CD job token access to an inbound allowlist. Use before changing allowlist membership to confirm the inbound scope is enabled.
@@ -7697,9 +7698,10 @@ Action guidance:
 - token_scope_patch: Enable or disable the inbound CI/CD job token scope for a project. Enabling restricts which projects' job tokens may access this project to the inbound allowlist.
 - token_scope_remove_group: Remove a group from this project's CI/CD job token allowlist, revoking inbound job token access for the group's projects. Destructive. Confirm project_id and target_group_id first.
 - token_scope_remove_project: Remove a project from another project's CI/CD job token inbound allowlist, revoking its inbound job token access. Destructive. Confirm project_id and target_project_id first.
-- trace: Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own.
+- trace: Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own. To read a log from its start, or to follow the log of a running job, send byte_offset and then the next_byte_offset of each answer (GitLab 19.0 or later).
 - wait: Poll a CI job by project_id and job_id until it reaches a terminal state or times out. Use this to block on a job before reading its result, with progress notifications on each poll.
 Parameter guidance:
+- artifacts.download_mode: transfer_mode. Source: Leave it out unless a download failed on its redirect to the object storage, which proxy avoids. Avoid: It is a preference: GitLab keeps to the instance's own setting when that does not allow the mode asked for, and says nothing.
 - artifacts.file_type: artifact_type. Source: Omit for the archive of the job's artifacts:paths. Name a report type only when the job declares it under artifacts:reports in .gitlab-ci.yml. Avoid: A report type the job did not produce answers 404, the same as a job whose artifacts expired.
 - artifacts.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - artifacts.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
@@ -7712,14 +7714,17 @@ Parameter guidance:
 - delete_artifacts.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - delete_artifacts.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - delete_project_artifacts.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
+- download_artifacts.download_mode: transfer_mode. Source: Leave it out unless a download failed on its redirect to the object storage, which proxy avoids. Avoid: It is a preference: GitLab keeps to the instance's own setting when that does not allow the mode asked for, and says nothing.
 - download_artifacts.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - download_artifacts.ref_name: git_ref. Source: Branch or tag name whose latest successful pipeline produced the artifacts.
+- download_artifacts.search_recent_successful_pipelines: pipeline_search_toggle. Source: true when the latest successful pipeline of the ref may not have run the job, such as one a rules: or a schedule leaves out. Avoid: The artifact answered may then be of an earlier commit than the head of the ref.
 - download_single_artifact.artifact_path: artifact_path. Source: Path of the file inside the artifact archive: one of the job's artifacts:paths in .gitlab-ci.yml, or a file under one.
 - download_single_artifact.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - download_single_artifact.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - download_single_artifact_by_ref.artifact_path: artifact_path. Source: Path of the file inside the artifact archive: one of the job's artifacts:paths in .gitlab-ci.yml, or a file under one.
 - download_single_artifact_by_ref.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - download_single_artifact_by_ref.ref_name: git_ref. Source: Branch or tag name whose latest successful job produced the artifact.
+- download_single_artifact_by_ref.search_recent_successful_pipelines: pipeline_search_toggle. Source: true when the latest successful pipeline of the ref may not have run the job, such as one a rules: or a schedule leaves out. Avoid: The artifact answered may then be of an earlier commit than the head of the ref.
 - erase.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - erase.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - get.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
@@ -7733,10 +7738,12 @@ Parameter guidance:
 - list_bridges.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - list_bridges.scope: job_status_filter. Source: Status filter requested by task, for example failed, success, running, pending, or manual. Avoid: scope is an array of status strings. Avoid natural-language values.
 - list_project.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
+- list_project.ref: git_ref_filter. Source: The branch or tag the task names, by its exact name. Avoid: A job of a merge request pipeline ran for refs/merge-requests/<iid>/head, not for the source branch., It is a branch or tag name, never a commit SHA or a pattern.
 - list_project.scope: job_status_filter. Source: Status filter requested by task, for example failed, success, running, pending, or manual. Avoid: scope is an array of status strings. Avoid natural-language values.
 - play.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - play.job_variables_attributes: job_variable_overrides. Source: List of key/value (and optional variable_type) variable overrides to inject into the manual run. Avoid: Each entry needs an explicit key and value. variable_type defaults to env_var.
 - play.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
+- retry.inputs: job_input_values. Source: The names the job lists under its own inputs keyword in .gitlab-ci.yml, with the values the new run should take. Leave it out to keep the values of the job being retried. Avoid: These are the job's inputs, not the pipeline's inputs and not CI/CD variables., An input left out of a non-empty inputs goes back to its default, so name every one that should keep another value.
 - retry.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - retry.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
 - token_scope_add_group.project_id: scope_project. Source: Numeric project ID. This action does not take a URL-encoded path, so read the ID with project.get first.
@@ -7749,6 +7756,8 @@ Parameter guidance:
 - token_scope_remove_project.project_id: scope_owner_project. Source: Owning project whose CI job token allowlist is being changed. Avoid: Do not use the project being removed as project_id.
 - token_scope_remove_project.target_project_id: target_project. Source: Project being removed from or added to the allowlist. Avoid: Do not put the allowlist owner project here.
 - trace.around_failures: failure_search_toggle. Source: true to answer the lines around each line of the log that matches a failure pattern, in failure_search, rather than the end of the log: at most 10 windows of 20 lines either side of a match, searched over the last 1000 KB of the log. Avoid: It cannot be combined with tail_lines, which picks the end of the log instead., trace is empty in its answer: the lines are in failure_search.windows, numbered from the first line searched.
+- trace.byte_limit: log_byte_count. Source: How many bytes of the log to ask GitLab for, 1 to 512000. Set it on a large log, so that GitLab does not send the rest of it.
+- trace.byte_offset: log_byte_offset. Source: 0 to read the log from its start, then the next_byte_offset of the answer before to read on. Leave it out for the end of the log. Avoid: It counts bytes of the log as GitLab keeps it, color codes and timestamps included, so take it from next_byte_offset rather than from the length of trace., The log so far ends where next_byte_offset is the byte_offset sent, not where trace is empty: a range that holds only the runner's markup answers no text., It cannot be combined with tail_lines or around_failures.
 - trace.failure_pattern: failure_line_pattern. Source: A Go regular expression (RE2 syntax, at most 256 characters) each line is matched against in place of the default patterns, which match Go, npm and Python failures, FAILED and the runner's ERROR: Job failed. Avoid: It is read only with around_failures:true., It is case-sensitive: prefix (?i) to ignore case.
 - trace.job_id: job_identifier. Source: Numeric CI job ID from pipeline/job list output or user-provided context. Avoid: job_id is the global database ID, not the per-pipeline index. Do not pass a pipeline ID as job_id.
 - trace.project_id: scope_project. Source: Project ID or full namespace path that owns the job. Avoid: Use project_id for project scope. pipeline_id and job_id are not substitutes for project_id.
@@ -7993,7 +8002,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 <details><summary>trace</summary>
 
 ```json
-{"additionalProperties":false,"properties":{"failure_search":{"additionalProperties":false,"properties":{"lines_searched":{"type":"integer"},"matches":{"type":"integer"},"matches_omitted":{"type":"integer"},"pattern":{"type":"string"},"windows":{"items":{"additionalProperties":false,"properties":{"cut":{"type":"boolean"},"end_line":{"type":"integer"},"match_line":{"type":"integer"},"start_line":{"type":"integer"},"text":{"type":"string"}},"required":["start_line","end_line","match_line","text"],"type":"object"},"type":["null","array"]},"windows_omitted":{"type":"integer"}},"required":["pattern","lines_searched","matches","windows"],"type":["null","object"]},"job_id":{"type":"integer"},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"omitted_bytes":{"type":"integer"},"trace":{"type":"string"},"truncated":{"type":"boolean"}},"required":["job_id","trace","truncated"],"type":"object"}
+{"additionalProperties":false,"properties":{"failure_search":{"additionalProperties":false,"properties":{"lines_searched":{"type":"integer"},"matches":{"type":"integer"},"matches_omitted":{"type":"integer"},"pattern":{"type":"string"},"windows":{"items":{"additionalProperties":false,"properties":{"cut":{"type":"boolean"},"end_line":{"type":"integer"},"match_line":{"type":"integer"},"start_line":{"type":"integer"},"text":{"type":"string"}},"required":["start_line","end_line","match_line","text"],"type":"object"},"type":["null","array"]},"windows_omitted":{"type":"integer"}},"required":["pattern","lines_searched","matches","windows"],"type":["null","object"]},"job_id":{"type":"integer"},"next_byte_offset":{"type":["null","integer"]},"next_steps":{"items":{"type":"string"},"type":["null","array"]},"omitted_bytes":{"type":"integer"},"trace":{"type":"string"},"truncated":{"type":"boolean"}},"required":["job_id","trace","truncated"],"type":"object"}
 ```
 
 </details>
@@ -10113,7 +10122,7 @@ Action guidance:
 - delete: Permanently delete a pipeline and all its jobs by project_id and pipeline_id. Use only when the pipeline record must be removed. This cannot be undone and requires Owner role.
 - get: Get one pipeline by project_id and pipeline_id. Use this when the target pipeline is already known and you need detailed status, ref, source, and web URL fields.
 - latest: Get the latest pipeline of a ref, the pipeline GitLab ran for the commit at its head, using the default branch when ref is omitted. Use when the exact pipeline_id is unknown and you need the current run of a branch or tag. When that commit has no pipeline on the ref (a push still being processed, or a commit workflow:rules skipped), returns instead the newest pipeline on the same ref, or the first under any filters or ordering passed, with head_sha and fallback_note saying it ran for an earlier commit.
-- list: List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines.
+- list: List pipelines for one project. Use filters and pagination when the task asks for recent, failed, running, or branch-specific pipelines, and ids or iids to read several known pipelines in one call (GitLab 19.6 or later).
 - list_mine: List the pipelines the authenticated user triggered, across every project it can still read, newest first. Use when the task asks for my recent pipelines without naming a project. Child pipelines are left out unless source=parent_pipeline. GitLab pages this list by cursor only: pass back next_page_token as page_token for the next page.
 - list_with_user: List one project's pipelines with the user who triggered each one, newest first. Use when the task asks who ran the pipelines, which pipeline.list does not answer. Takes the full project path, never a numeric ID, and pages by cursor: pass back end_cursor as after. For a filter on name, creation date or YAML errors, or another order, use pipeline.list.
 - resource_group_current_job: Get the job that holds a resource group's lock by key, or learn that no job holds it. Needs GitLab 18.6 or later, which is where GitLab added the route. On an older instance, read the queue with pipeline.resource_group_upcoming_jobs instead.
@@ -10130,13 +10139,13 @@ Action guidance:
 - schedule_get: Get one pipeline schedule by schedule_id. Use after listing schedules or when the prompt names a concrete schedule. The single-schedule payload includes last_pipeline, variables, and inputs.
 - schedule_get_variable: Read one pipeline schedule variable by key, its value included. Only the schedule owner or a Maintainer can read it. pipeline.schedule_get lists the keys of every variable without their values.
 - schedule_list: List pipeline schedules in a project. Use scope to filter active or inactive schedules and page/per_page for large result sets.
-- schedule_list_triggered_pipelines: List the pipelines that a schedule has triggered. Use offset pagination for long histories.
+- schedule_list_triggered_pipelines: List the pipelines that a schedule has triggered. Narrow a long history with status or the created and updated dates (GitLab 18.6 or later), such as status:"failed" for the runs that broke, and page through the rest with offset pagination.
 - schedule_run: Trigger a pipeline schedule to run immediately. Only the schedule owner can run it. Runs are rate-limited to roughly one per minute.
 - schedule_take_ownership: Take ownership of a pipeline schedule so the authenticated user becomes its owner. Requires Maintainer+ and is a prerequisite for editing or running schedules owned by others. Destructive: the schedule's pipelines run as the authenticated user from then on and no call hands ownership back to the previous owner, so confirm with the user first.
 - schedule_update: Edit a pipeline schedule's description, ref, cron, cron_timezone, active state, or inputs. Only the schedule owner can edit. Take ownership first if needed.
 - test_report: Get the full test report for a pipeline by project_id and pipeline_id. Use when the task needs the individual test cases, such as which tests failed and their failure output, beside per-suite counts and timing. Each suite lists its cases errored and failed first, at most 100 per suite and 250 per report, with test_cases_omitted counting the rest, and carries suite_error when GitLab could not parse its JUnit report. Requires jobs that upload JUnit artifacts.
 - test_report_summary: Get the summarized test report for a pipeline by project_id and pipeline_id. Use for aggregate pass/fail totals and per-suite counts with their build IDs and parse errors, without the individual test cases pipeline.test_report lists.
-- trigger_create: Create a new pipeline trigger token on a project so external systems can start pipelines. Provide project_id and a clear description. Requires Maintainer+.
+- trigger_create: Create a new pipeline trigger token on a project so external systems can start pipelines. Provide project_id and a clear description, and expires_at for a token that should stop working on its own. Requires Maintainer+.
 - trigger_delete: Permanently delete a pipeline trigger token. Destructive and irreversible. The token is invalidated immediately. Confirm project_id and trigger_id before calling.
 - trigger_get: Get one pipeline trigger token by project_id plus trigger_id. Use after a list result or when the trigger_id is already known.
 - trigger_list: List the trigger tokens defined on a project. Use when the prompt asks which trigger tokens exist, or to find a trigger_id or token to run or edit. Requires Maintainer+ to read tokens. Supports offset pagination.
@@ -10666,8 +10675,8 @@ Action guidance:
 - list_user_starred: List projects a specific user has starred. Send user_id (numeric ID or username) plus optional filters such as visibility, archived, search, and order_by.
 - list_users: List the users who are members of a project. Send project_id and optionally search by name or username.
 - member_add: Add a user to a project team by user_id or username with an access_level. Optionally set expires_at and, on Ultimate, member_role_id for a custom role. Idempotent for already-existing members.
-- member_delete: Remove a member from a project by user_id. Destructive and requires confirmation. Requires Maintainer. The last Owner cannot be removed.
-- member_direct_list: List the members of a project itself, without the ones it inherits from parent groups, the list GitLab's project members page shows as direct. Filter with query, user_ids and show_seat_info. Use project.members for every member, inherited ones included.
+- member_delete: Remove a member from a project by user_id. Destructive and requires confirmation. Requires Maintainer. The last Owner cannot be removed. The member stays assigned to the project's issues and merge requests unless unassign_issuables is true, and the invitations to the project they sent and nobody accepted go with them unless skip_subresources is true.
+- member_direct_list: List the members of a project itself, without the ones it inherits from parent groups, the list GitLab's project members page shows as direct. Filter with query and user_ids, leave users out with skip_users, and add seat usage with show_seat_info. Use project.members for every member, inherited ones included.
 - member_edit: Edit an existing project member's access_level, expires_at, or member_role_id. Requires at least the same access level as the target member.
 - member_get: Get one direct project member by project_id plus user_id. Use after a member list, or when the prompt already names a concrete user. Returns only direct members. Use project.member_inherited to include parent-group inheritance.
 - member_import: Import every member of another project into a project, each with the access level it holds there. Needs the Maintainer role on both projects. The source is named by its numeric ID.
@@ -10693,7 +10702,7 @@ Action guidance:
 - pages_domain_delete: Detach and delete a custom Pages domain from a project.
 - pages_domain_get: Fetch one custom Pages domain by name, including its verification code and certificate details.
 - pages_domain_list: List the custom Pages domains attached to a project, with verification and SSL status.
-- pages_domain_list_all: List the GitLab Pages custom domains across the whole instance (admin only), one page at a time with page and per_page. Use this instead of pages_domain_list when you need every domain on the instance, not just those attached to a single project.
+- pages_domain_list_all: List the GitLab Pages custom domains across the whole instance (admin only), one page at a time with page and per_page. Use this instead of pages_domain_list when you need every domain on the instance, not just those attached to a single project, and pass domain to learn which project holds one.
 - pages_domain_update: Update a custom Pages domain's auto-SSL setting or TLS certificate and key.
 - pages_domain_verify: Ask GitLab to check a custom Pages domain's DNS TXT verification record now instead of waiting for its periodic check. GitLab answers 422 while the record is missing. Needs the Maintainer role.
 - pages_get: Read the GitLab Pages settings for a project, including the published URL and HTTPS configuration.
@@ -10765,6 +10774,7 @@ Parameter guidance:
 - delete_shared_group.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - download_avatar.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - export_download.project_id: scope_project. Source: Project ID or URL-encoded full path of the project being exported or imported. Avoid: Use the source project for export status/download. For import_status use the newly created target project, not the archive.
+- export_schedule.excluded_relations: excluded_export_relations. Source: GitLab's names for the parts to leave out, such as merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar and wiki_repository. Omit to export the whole project. Avoid: An archive without a relation cannot give it back on import, so leave nothing out of one meant as the only copy.
 - export_schedule.project_id: scope_project. Source: Project ID or URL-encoded full path of the project being exported or imported. Avoid: Use the source project for export status/download. For import_status use the newly created target project, not the archive.
 - export_status.project_id: scope_project. Source: Project ID or URL-encoded full path of the project being exported or imported. Avoid: Use the source project for export status/download. For import_status use the newly created target project, not the archive.
 - fork.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
@@ -10785,6 +10795,7 @@ Parameter guidance:
 - hook_test.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - import_from_file.file_path: archive_source. Source: Local filesystem path to the .tar.gz export archive (alternative to content_base). Avoid: Supply exactly one of file_path or content_base.
 - import_from_file.namespace: target_namespace. Source: Group/user namespace (id or full path) to import into. Defaults to the caller's namespace when omitted. Avoid: Omit to import into your own namespace.
+- import_from_file.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
 - import_from_file.path: new_project_path. Source: URL-safe path (slug) for the imported project. Avoid: This names the NEW project. The source archive is supplied via file_path or content_base.
 - import_from_s3.namespace_id: scope_namespace. Source: Namespace ID (numeric) of the target group or user namespace.
 - import_from_s3.path: path_component. Source: Path component relative to the project or repository root (no leading slash).
@@ -10874,6 +10885,7 @@ Parameter guidance:
 - pages_domain_get.domain: pages_domain. Source: Fully qualified domain name of the Pages domain.
 - pages_domain_get.project_id: scope_project. Source: Project ID or path owning the Pages configuration.
 - pages_domain_list.project_id: scope_project. Source: Project ID or path owning the Pages configuration.
+- pages_domain_list_all.domain: pages_domain. Source: Fully qualified domain name of the Pages domain.
 - pages_domain_update.domain: pages_domain. Source: Fully qualified domain name of the Pages domain.
 - pages_domain_update.project_id: scope_project. Source: Project ID or path owning the Pages configuration.
 - pages_domain_verify.domain: pages_domain. Source: Fully qualified domain name of the Pages domain.
@@ -12501,7 +12513,7 @@ Action guidance:
 - link_get: Get one release asset link by link_id. Use when the task references a specific release asset link.
 - link_list: List asset links attached to a release tag. Use to enumerate downloadable assets for a release before getting, updating, or deleting a specific link.
 - link_update: Update an existing release asset link by link_id. GitLab requires name or url on every update, so to change only a path or the link type, pass the link's current name from release.link_get beside the change. When changing url, use an absolute http, https, or ftp URL. Do not pass local file paths or relative paths as url.
-- list: List releases for one project. Use this when the task asks for recent releases, release history, or release notes discovery.
+- list: List releases for one project. Use this when the task asks for recent releases, release history, or release notes discovery. updated_after and updated_before narrow it to the releases touched in a period.
 - update: Update a release identified by project_id and tag_name. Use this to edit the title, notes, release date, or associated milestones.
 Parameter guidance:
 - asset_download.direct_asset_path: release_asset_path. Source: The part after /downloads of the direct_asset_url of a link from release.link_list. Avoid: Pass the path that ends the link's direct_asset_url, after /downloads (/binaries/app.zip of .../-/releases/v1.2.0/downloads/binaries/app.zip), not the link's name, its url or the whole direct_asset_url.
@@ -12694,10 +12706,10 @@ Action guidance:
 - commit_cherry_pick: Cherry-pick a commit onto a target branch, optionally as a dry run to detect conflicts before creating the commit. Use this to port a single change to another branch.
 - commit_comment_create: Post a comment on a commit, optionally inline by supplying path, line, and line_type. Use this to leave review feedback on a specific commit or changed line.
 - commit_comments: List the comments posted on a commit with pagination. Use this before adding a comment or to review existing review notes attached to a commit.
-- commit_create: Create a commit by applying one or more file actions (create/update/delete/move/chmod) to a branch in a single API call. Use for multi-file changes where single-file repository APIs are not enough. With force=true the branch is reset to its starting point plus the new commit and the commits it held are dropped from it, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. A commit without force asks nothing.
+- commit_create: Create a commit by applying one or more file actions (create/update/delete/move/chmod) to a branch in a single API call. Use for multi-file changes where single-file repository APIs are not enough. With allow_empty=true and no actions it makes a commit that changes no file, for example to start a pipeline. With force=true the branch is reset to its starting point plus the new commit and the commits it held are dropped from it, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. A commit without force asks nothing.
 - commit_diff: Get the file diffs for a single commit with offset pagination. Use unidiff=true for a git-compatible unified-diff format when applying or rendering changes.
 - commit_discussion_add_note: Reply to an existing commit discussion thread by adding a note. Use this after repository.commit_discussion_list or repository.commit_discussion_create to continue a thread. Supports backdating via created_at for admins/owners.
-- commit_discussion_create: Open a new discussion thread on a commit. Provide a position to attach an inline comment to a line of the commit's diff or a whole file, or omit it for a general commit discussion. Supports backdating via created_at for admins/owners.
+- commit_discussion_create: Open a new discussion thread on a commit. Provide a position to attach an inline comment to a line of the commit's diff, a point on an image or a whole file, or omit it for a general commit discussion. Supports backdating via created_at for admins/owners.
 - commit_discussion_delete_note: Permanently delete a note from a commit discussion thread (destructive, requires confirmation). Only the note author or a Maintainer can delete a note. Identify the note with discussion_id plus note_id.
 - commit_discussion_get: Fetch one discussion thread on a commit by its discussion_id, returning every note in the thread. Use this after repository.commit_discussion_list when the target thread is already known.
 - commit_discussion_list: List all discussion threads tied to a commit SHA, including inline diff comments, system notes, and threaded replies. Use this when the prompt asks for a commit's review conversation, or before replying to a thread. Supports offset pagination.
@@ -12706,15 +12718,15 @@ Action guidance:
 - commit_discussion_update_note: Edit the body of a note in a commit discussion thread. Only the note author can edit the body. Identify the note with discussion_id plus note_id. The note keeps the date it was created with.
 - commit_get: Get detailed commit information by sha. Use this when a specific commit is referenced and full metadata, message, stats, trailers, or last pipeline are needed. Line stats are included unless stats is false.
 - commit_list: List commits for a project/ref with date, path, and author filters plus offset or keyset pagination. Use this to inspect history before selecting a commit for diff, comments, statuses, or revert/cherry-pick workflows.
-- commit_merge_requests: List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit.
+- commit_merge_requests: List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit, with state merged for the ones it landed through.
 - commit_refs: List the branches and tags that contain a commit, filtered by type (branch, tag, or all) with pagination. Use this to discover where a commit has been merged or released.
-- commit_revert: Revert a commit on a target branch, creating a new commit that undoes its changes. Use this to back out a change that has already been merged.
+- commit_revert: Revert a commit on a target branch, creating a new commit that undoes its changes, optionally as a dry run to detect conflicts before creating the commit. Use this to back out a change that has already been merged.
 - commit_sequence: Get a commit's sequence number: how many commits its history holds, the commit itself included, counted along its parent links. Set first_parent=true to follow only the first parent of each merge commit. Use it to number builds or to tell how far a commit is from the root.
 - commit_signature: Get the GPG, X.509, or SSH signature of a commit. Use this to verify commit authenticity. A 404 is also returned for unsigned commits.
 - commit_status_set: Set the pipeline/check status of a commit SHA (pending, running, success, failed, canceled, skipped). Use this for external CI or reporting integrations that publish commit check results.
 - commit_statuses: List the pipeline/external statuses of a commit, filtered by ref, stage, name, or pipeline_id, with pagination. Use this to check CI/CD or integration check results for a commit.
 - compare: Diff two refs to see what changed between them. Set params.from to the base ref and params.to to the target ref. Use for release diffs or pre-merge review.
-- contributors: List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase.
+- contributors: List who has committed to the repository and how much, with per-author commit counts and line stats. Use to surface top authors or attribute ownership of a codebase. It counts the default branch unless ref names another branch, tag or commit.
 - diff_stats: Count the lines added and deleted in each file that differs between two refs, without the diffs. Beta: GitLab serves it while the repository_diff_stats_api feature flag is on.
 - diverging_commits: Count the commits by which two refs have diverged: behind is the commits of from that to lacks, ahead the commits of to that from lacks. max_count stops counting early. Beta: GitLab serves it while the repository_diverging_commits_api feature flag is on.
 - file_blame: Get per-line blame for a file, optionally restricted to a line range with range_start and range_end. Use to find which commit and author last touched each line.
@@ -12722,7 +12734,7 @@ Action guidance:
 - file_create: Create a new file at file_path on branch with content and a commit_message. Use start_branch to create the target branch from another ref.
 - file_delete: Delete a file at file_path on branch with a commit_message. Destructive: requires confirmation. Pass last_commit_id for optimistic locking.
 - file_get: Read one file's content and metadata by project_id, file_path and the ref (branch, tag or commit SHA) to read it at. Use when the user wants the contents of a known file. base64 content is decoded automatically. Pass start_line and end_line to read only those lines of a text file. The answer then states the range and the file's line count, while size and content_sha256 still describe the whole file. For one function or class of a large file, find its lines first: on GitLab.com with Orbit, orbit.named_query with name file_definitions and parameters project_id and file_path lists the file's definitions with the line each starts on, and orbit.query reads a definition's end_line. Orbit indexes only the project's default branch, and can lag a push, so those lines describe the file there as it was indexed: read it at the default branch, and check that the lines returned are the definition before relying on them, above all at another ref. This server builds no outline of its own.
-- file_history: List commit history for repository content context with path/ref filters and pagination. This action projects to the same individual tool as commit_list and preserves the same discovery guidance.
+- file_history: List commit history for repository content context with path/ref filters and pagination. The history of a file follows its renames unless follow is false. This action projects to the same individual tool as commit_list and preserves the same discovery guidance.
 - file_metadata: Get a file's metadata without its content via a HEAD request. Use to check existence or read size, encoding, blob and commit IDs cheaply.
 - file_raw: Get a file's raw bytes from the raw endpoint at an optional ref. Set lfs to fetch the target of an LFS pointer instead of the pointer file.
 - file_raw_metadata: Get a raw file's metadata without content via a HEAD request to the raw endpoint. Set lfs to resolve an LFS pointer's target. Use to check existence efficiently.
@@ -12773,7 +12785,7 @@ Parameter guidance:
 - commit_discussion_add_note.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
 - commit_discussion_create.body: comment_body. Source: Markdown text for the first note of the new thread.
 - commit_discussion_create.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
-- commit_discussion_create.position: diff_position. Source: Diff anchor. base_sha and start_sha are both the commit's first parent and head_sha is the commit itself, from parent_ids and id in repository.commit_get, and the file's old_path and new_path and the line come from repository.commit_diff. A file position may name a file outside the diff, whose path repository.tree lists at head_sha. Omit for a general discussion. Avoid: Every position needs start_sha and head_sha and the file's path. Send old_path and new_path, both from the file's entry in repository.commit_diff, which repeats the path for a file that was not renamed. A file outside the diff has no entry there, so the path repository.tree lists at head_sha goes in both. GitLab takes one for a text position on a file that was not renamed, but finds a renamed file's lines only by both. GitLab refuses SHAs other than the commit's first parent and the commit itself, and a commit with no parent takes the all-zero SHA for base_sha and start_sha. By position_type: text also needs a line of the commit diff (new_line for an added line, old_line for a removed one, both for an unchanged one), and file needs both old_path and new_path and no line. An image position cannot be sent by this action, which carries no image coordinates. Omit position entirely for a thread that is not tied to the diff.
+- commit_discussion_create.position: diff_position. Source: Diff anchor. base_sha and start_sha are both the commit's first parent and head_sha is the commit itself, from parent_ids and id in repository.commit_get, and the file's old_path and new_path and the line come from repository.commit_diff. A file position may name a file outside the diff, whose path repository.tree lists at head_sha. Omit for a general discussion. Avoid: Every position needs start_sha and head_sha and the file's path. Send old_path and new_path, both from the file's entry in repository.commit_diff, which repeats the path for a file that was not renamed. A file outside the diff has no entry there, so the path repository.tree lists at head_sha goes in both. GitLab takes one for a text position on a file that was not renamed, but finds a renamed file's lines only by both. GitLab refuses SHAs other than the commit's first parent and the commit itself, and a commit with no parent takes the all-zero SHA for base_sha and start_sha. By position_type: text also needs a line of the commit diff (new_line for an added line, old_line for a removed one, both for an unchanged one), image needs width, height, x and y in whole pixels and no line, and file needs both old_path and new_path and no line. Omit position entirely for a thread that is not tied to the diff.
 - commit_discussion_create.project_id: scope_project. Source: Project ID or full namespace path that owns the commit.
 - commit_discussion_delete_note.commit_sha: commit_sha. Source: Commit SHA where the discussion lives, from a prior repository.commit_get or branch/tag response.
 - commit_discussion_delete_note.discussion_id: discussion_id. Source: Discussion thread id from a prior repository.commit_discussion_list response. Avoid: The discussion_id is the thread hash, not a note id. Pass note_id separately for note actions.
@@ -12820,6 +12832,7 @@ Parameter guidance:
 - commit_statuses.sha: commit_sha. Source: Full commit SHA from list output or a pipeline's sha. A branch name or an abbreviated SHA lists no status.
 - compare.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - contributors.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
+- contributors.ref: branch_or_tag. Source: Branch or tag name (without the "refs/heads/" or "refs/tags/" prefix).
 - diff_stats.from: git_ref. Source: Branch, tag or commit SHA the comparison starts from, from branch.list, tag.list or repository.commit_list.
 - diff_stats.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
 - diff_stats.to: git_ref. Source: Branch, tag or commit SHA the comparison ends at.
@@ -13371,11 +13384,11 @@ Action guidance:
 - delete_registered: Delete a registered runner by its numeric runner_id. Use this runner-registration-API variant when you have the runner_id. Prefer runner.delete_by_token when only the authentication token is known.
 - disable_project: Remove a runner assignment from a project. Provide project_id for the project and runner_id for the runner to unassign. This detaches the runner without unregistering it (use runner.remove to delete the runner itself).
 - enable_project: Assign an existing runner to a project. Provide project_id for the target project and runner_id for the runner to enable. Use runner.list to find an available runner_id first. Destructive: from then on the machine behind that runner picks up the project's jobs, with the variables, the job token and the repository each one carries, and unassigning it recalls nothing a job delivered, so confirm with the user first.
-- get: Get the full configuration of one runner by its numeric runner_id. Use after a runner.list result or when the prompt names a concrete runner to inspect tags, lock state, access level, and timeout.
-- jobs: List the CI jobs processed by a runner, identified by runner_id. Use status, order_by, and sort filters when the prompt asks which jobs a specific runner has executed.
-- list: List runners owned by the authenticated user. Use type, status, tag_list, and scope filters to narrow results when the prompt asks for the caller's own runners. Prefer runner.list_all for an instance-wide admin view.
-- list_all: List every runner registered on the instance (requires an admin token). Use when the prompt asks for a fleet-wide or instance-level inventory rather than the caller's own runners.
-- list_group: List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type and status filters when the prompt scopes runners to a group or subgroup.
+- get: Get the full configuration of one runner by its numeric runner_id. Use after a runner.list result or when the prompt names a concrete runner to inspect tags, lock state, access level, and timeout. Send include_projects:false when the projects it serves are not wanted.
+- jobs: List the CI jobs processed by a runner, identified by runner_id. Use status, order_by, and sort filters when the prompt asks which jobs a specific runner has executed, and system_id for the jobs of one of its managers.
+- list: List runners owned by the authenticated user. Use type, status, tag_list, version_prefix, and scope filters to narrow results when the prompt asks for the caller's own runners. Prefer runner.list_all for an instance-wide admin view.
+- list_all: List every runner registered on the instance (requires an admin token). Use when the prompt asks for a fleet-wide or instance-level inventory rather than the caller's own runners. version_prefix finds the runners still on an old GitLab Runner release.
+- list_group: List the runners available to a group, identified by group_id, including group-specific and shared runners. Use type, status, paused, and version_prefix filters when the prompt scopes runners to a group or subgroup.
 - list_managers: List the managers (individual runner processes/hosts) of a runner by runner_id. Use to see each manager's system id, version, platform, architecture, status, and contact IP for a single runner.
 - list_project: List the runners assigned to a project, identified by project_id. Use when the prompt scopes runners to one project. Use runner.enable_project or runner.disable_project to change those assignments.
 - projects: List the projects a runner is assigned to, identified by runner_id, as full project rows with pagination. Use when the prompt asks which projects a project runner serves. Only projects the caller can read are listed, and an instance runner is assigned to none. runner.list_project goes the other way, from a project to its runners.
@@ -13388,7 +13401,7 @@ Action guidance:
 - reset_token_by_token: Reset a runner's authentication token with the current token instead of a runner_id, invalidating the current one. Destructive: the runner stops authenticating until it is given the new token, so confirm with the user first. GitLab finds the runner by the token passed, which is how a runner rotates its own token. The response returns the new token. Prefer runner.reset_token when you have the runner_id.
 - router_discovery: Discover the Job Router URL a runner connects to, authenticated by the runner's authentication token. Needs GitLab 18.7 or later with the Job Router on: it sits behind the job_router and job_router_instance_runners feature flags, disabled by default, and GitLab answers 501 while it is off.
 - update: Update a runner's configuration by runner_id. Set description, paused, tag_list, locked, access_level, or maximum_timeout. Pass only the fields the prompt asks to change (e.g. paused to pause or resume a runner).
-- verify: Verify that a runner authentication token is valid without registering or modifying anything. Use to check a token before configuring a runner agent or after runner.reset_token.
+- verify: Verify that a runner authentication token is valid. Use to check a token before configuring a runner agent or after runner.reset_token. The runner's configuration is not changed, but GitLab counts the check as a contact from the runner, under the manager system_id names when it is sent, which it creates when the runner has none with that ID: that is why this is a write, which read-only mode withholds.
 Parameter guidance:
 - delete_registered.runner_id: runner_identifier. Source: Use runner.list, runner.list_project, runner.list_group, or runner.get. runner_id is the global runner ID. Avoid: Do not pass project_id as runner_id., For project assignment actions, project_id identifies the project scope while runner_id identifies the runner.
 - disable_project.project_id: scope_owner_project. Source: Use project.get or project.list outputs. Accepts numeric ID or namespace/project path. Avoid: project_id identifies the project scope, not the runner., Use runner_id for the runner to enable, disable, reset, or inspect.
@@ -13984,15 +13997,15 @@ Action guidance:
 - emoji_snippet_note_delete: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
 - emoji_snippet_note_get: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
 - emoji_snippet_note_list: Manage snippet and snippet-note award emojis (list/get/create/delete). Use for reaction workflows around snippets.
-- explore: List public snippets visible across the instance. Use offset pagination to browse public snippets the user does not own.
+- explore: List public snippets visible across the instance. Use offset pagination to browse public snippets the user does not own, and created_after and created_before to narrow them to a period.
 - file_content: Read the raw content of one file inside a multi-file personal snippet at a given Git ref. Use when the snippet has multiple files and you need a specific one.
 - get: Fetch one personal snippet by its global snippet_id. Use after a snippet list or when the prompt already names a concrete snippet ID. Returns a structured not-found result on 404.
-- list: List snippets owned by the authenticated user. Page through it with page and per_page, since GitLab pages this list by offset only, when the prompt asks for the caller's own snippets.
+- list: List snippets owned by the authenticated user. Page through it with page and per_page, since GitLab pages this list by offset only, when the prompt asks for the caller's own snippets. created_after and created_before narrow it to a period.
 - list_all: List every snippet on the instance (admin only). Use created_after/created_before and repository_storage filters, plus offset pagination, for cross-instance audits.
 - note_create: Add a comment (note) to a project snippet. Use when the task asks to comment on, reply to, or annotate an existing snippet.
 - note_delete: Permanently delete a snippet note. Destructive and irreversible. Only the note author or a project Maintainer/Owner can delete a note. System notes cannot be deleted. Requires explicit confirmation.
 - note_get: Get one snippet note by params.note_id. Use when the task references a specific comment or note ID on a snippet.
-- note_list: List all comments (notes) on a project snippet, including system notes. Use when the task asks to read a snippet's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination.
+- note_list: List all comments (notes) on a project snippet, including system notes. Use when the task asks to read a snippet's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination, and activity_filter to leave the system notes out.
 - note_update: Replace the body of an existing snippet note. Only the original author or a Maintainer/Owner can edit a note. System notes cannot be edited. Use when the task asks to edit, fix, or amend a comment.
 - project_content: Read the raw content of a project snippet by project_id and snippet_id.
 - project_create: Create a project snippet. Provide project_id and title plus either files[] (multi-file) or file_name and content (single-file), not both. Set visibility to private, internal, or public.
@@ -14799,7 +14812,7 @@ Action guidance:
 - license_list: List available license templates with optional popular filter and offset pagination.
 - lint: Validate a .gitlab-ci.yml snippet against a project's namespace without committing it. Use when the prompt provides raw CI YAML to check, or to confirm edits before pushing. Pass content with the YAML and project_id for include/component resolution, and set dry_run to simulate pipeline creation.
 - lint_project: Validate the .gitlab-ci.yml already committed to a project at a given ref. Use when the prompt names a project rather than supplying YAML. Pass project_id and optionally content_ref/ref to choose the branch or tag, and dry_run to simulate pipeline creation for that ref.
-- project_template_get: Get one project-scoped template (license, gitignore, Dockerfile, .gitlab-ci.yml) by template_type and key, returning its full rendered content.
+- project_template_get: Get one project-scoped template (license, gitignore, Dockerfile, .gitlab-ci.yml) by template_type and key, returning its full rendered content. For a license, project and fullname fill in the project name and the copyright holder.
 - project_template_list: List the project-scoped templates of a given template_type (licenses, gitignores, dockerfiles, gitlab_ci_ymls), with optional id/type filters and offset pagination.
 Parameter guidance:
 - dockerfile_get.key: template_key. Source: Template key returned by dockerfile template list output.
@@ -14979,12 +14992,12 @@ Action guidance:
 - create_current_user_pat: Create a personal access token for the authenticated user with a name, exactly one of scopes (k8s_proxy or self_rotate, the only classic scopes this route takes) or granular_scopes (a fine-grained grant), and an optional description and expiry. Use when the prompt asks to mint a new token for the current account.
 - create_impersonation_token: Create an impersonation token for a user (admin token required). Use to mint a token that can act on behalf of the target user: a classic one with scopes or a fine-grained one with granular_scopes (exactly one of the two), with an optional description and expiry.
 - create_personal_access_token: Create a personal access token for another user (admin token required). Use to provision a PAT on behalf of the target user: a classic one with scopes or, from GitLab 19.6, a fine-grained one with granular_scopes (exactly one of the two), with an optional description and expiry.
-- create_runner: Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token.
+- create_runner: Register a CI runner scoped to the current user as instance, group, or project type. Use when the prompt asks to create a runner and provide an authentication token. On Premium and Ultimate from GitLab 18.10 on, token_expires_at and token_rotation_deadline bound how long that token works and can be rotated.
 - create_service_account: Create an instance-level service account with optional name, username, and email. Admin-only. Use when the prompt asks to provision a service account.
 - current: Get the authenticated user profile for the current token. Use this when the prompt asks who the caller is, what permissions they have, or what user identity is currently active.
 - current_user_status: Get the authenticated user's own status (emoji, message, availability). Use when the prompt asks about the caller's current status.
 - deactivate: Deactivate an inactive user account by user_id (admin only). Reversible via activate. Use when the prompt asks to deactivate a dormant user.
-- delete: Delete a user account by user_id (admin only). Supports hard delete to remove all contributions. Use only when the prompt explicitly asks to remove a user.
+- delete: Delete a user account by user_id (admin only), with the user's personal projects. By default GitLab moves the user's issues, merge requests, comments and other contributions to its ghost user, and refuses the sole owner of a group. hard_delete=true deletes those contributions as well, and every group the user alone owns with its projects, and nothing brings them back. It needs an approval of its own, beyond the one to delete the account, and confirm=true answers for both: name what it deletes to the user before sending it. GitLab deletes in the background after it answers. Use only when the prompt explicitly asks to remove a user, and use user.block to stop somebody signing in.
 - delete_email: Delete an email address from the authenticated user's own account by email_id. The primary email cannot be deleted.
 - delete_email_for_user: Delete an email address from a specific user's account by user_id and email_id (admin only). The primary email cannot be deleted.
 - delete_gpg_key: Delete a GPG key from the authenticated user's own account by key_id. Destructive and irreversible. Confirm the key_id before calling.
@@ -15013,15 +15026,15 @@ Action guidance:
 - key_get_by_fingerprint: Look up a single SSH key or deploy key by its fingerprint and return the owning user. Admin-only on self-managed instances. Accepts the modern SHA256:base64 form or the legacy MD5 form of 16 hex pairs, with or without its MD5: label. Use when you have only a key fingerprint (for example from an auth log) and need to identify its owner.
 - key_get_with_user: Look up a single SSH key by its global numeric key ID and return the owning user. Admin-only on self-managed instances. Use when a prompt or audit log gives a bare key ID and you need to identify who owns it. For a specific user's own keys use the per-user SSH-key tools instead.
 - list: List users visible to the authenticated caller. Use filters like search, username, active, blocked, and pagination when the task asks for matching users or account inventories.
-- list_impersonation_tokens: List the impersonation tokens of a user (admin token required). Use to audit a user's impersonation tokens, optionally filtering by state and paginating with page and per_page.
+- list_impersonation_tokens: List the impersonation tokens of a user (admin token required). Use to audit a user's impersonation tokens, optionally filtering by state, revoked, name (search) and created, expiry or last-used dates, and paginating with page and per_page.
 - list_service_accounts: List instance-level service accounts with order_by/sort and pagination. Admin-only. Use when the prompt asks which service accounts exist.
 - me: Get the authenticated user profile for the current token. Use this when the prompt asks who the caller is, what permissions they have, or what user identity is currently active.
 - memberships: List a user's project and group memberships by user_id, optionally filtered by type (Project or Namespace). Use when the prompt asks where a user is a member and at what access level.
-- modify: Update an existing user's profile fields (email, name, flags, social links) by user_id (admin only). Use when the prompt asks to change a user's account details. Sending password, email, provider or extern_uid replaces what the account signs in or is recovered with, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit that sends none of them asks nothing.
+- modify: Update an existing user's profile fields (email, name, pronouns, flags, social links), color scheme and compute minutes limits by user_id (admin only). Use when the prompt asks to change a user's account details. Sending password, email, provider or extern_uid replaces what the account signs in or is recovered with, so it needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. An edit that sends none of them asks nothing.
 - namespace_exists: Check whether a namespace path is available before creating a group or project. Optionally scope the check to a parent namespace with parent_id.
 - namespace_get: Get one namespace by numeric ID or full path. Use after a list or search result, or when the prompt already names a concrete namespace.
-- namespace_list: List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set.
-- namespace_search: Search namespaces by query string across name and path. Use when the user provides a partial namespace name or path fragment.
+- namespace_list: List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set, and full_path_search to match search against parent groups too.
+- namespace_search: Search namespaces by query string across name and path. Use when the user provides a partial namespace name or path fragment, with full_path_search for a fragment that names a parent group.
 - notification_global_get: Read the authenticated user's account-wide (global) notification settings. Use when the prompt asks what notifications a user receives by default, or before changing them with the global update action. Requires read_user token scope.
 - notification_global_update: Update the authenticated user's account-wide (global) notification settings. Set level (disabled, participating, watch, mention, custom), notification_email, and individual event flags when level is custom. Only the fields you pass are changed.
 - notification_group_get: Read the authenticated user's notification settings for one group. Use when the prompt asks how a user is notified for a specific group, or before overriding them with the group update action. Requires group membership.
@@ -16039,7 +16052,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 Use {"action":"list","params":{...}}. The only top-level keys are action and params.
 Action params schema: gitlab://tools/gitlab_wiki.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so wiki.list is {"action":"list"} on this one.
 Action guidance:
-- create: Create a new wiki page in a project. Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted.
+- create: Create a new wiki page in a project. Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted, and front_matter for a displayed title or other YAML front matter.
 - delete: Permanently delete a wiki page by slug. Destructive. Requires Maintainer or Owner role and confirmation of the project and slug.
 - get: Fetch one wiki page by its slug. Use after wiki.list to read a page's content, optionally rendering HTML or retrieving a specific version SHA.
 - list: List the wiki pages of a project. Set with_content only when the page bodies are needed, since it returns the full content of every page.
@@ -16048,7 +16061,7 @@ Action guidance:
 - note_get: Get one comment on a project wiki page by params.note_id, with the page's wiki_page_meta_id. Use when the task references a specific comment on a wiki page.
 - note_list: List the comments (notes) on a project wiki page, system notes included. Pass the page's wiki_page_meta_id, which wiki.get answers, never its slug. Filter with activity_filter, order with order_by and sort, and page with page and per_page.
 - note_update: Replace the body of a comment on a project wiki page. Only the note's author or a Maintainer or Owner can edit it, and system notes cannot be edited.
-- update: Update an existing wiki page identified by slug. Provide at least one of title, content, or format to change.
+- update: Update an existing wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change. For an rdoc, asciidoc or org page, send the page's own format with any change, as wiki.get returns it: GitLab converts the page to Markdown when format is left out.
 - upload_attachment: Upload a file to the wiki's uploads folder so it can be referenced from wiki pages. Provide either content_base64 or file_path, plus a filename and optional branch.
 Parameter guidance:
 - create.project_id: scope_project. Source: Project ID or URL-encoded path (e.g. "group/project").
@@ -16537,7 +16550,7 @@ Annotations: readOnly=false, destructive=true, idempotent=false, openWorld=true
 Use {"action":"list","params":{...}}. The only top-level keys are action and params.
 Action params schema: gitlab://tools/gitlab_dependency.<action>. A domain.action ID below is the action after the dot on the gitlab_<domain> tool, or that tool itself where it takes no action, so dependency.list is {"action":"list"} on this one.
 Action guidance:
-- export_create: Create a dependency list export from a pipeline.
+- export_create: Create a dependency list export from a pipeline. Set send_email to have GitLab email the caller when it completes.
 - export_download: Download generated dependency list export content whole, in the format the export was created in: a CycloneDX SBOM, a JSON object or array, or CSV. An export over 32 MiB is refused with the GitLab route to fetch it directly, never cut short.
 - export_get: Get a dependency list export's status (created, running, finished or failed), has_finished, its type and its expiry. Before fetching the content, poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.
 - group_export_create: Export a group's dependency list, across its projects and subgroups, as a JSON array or CSV. export_type csv needs GitLab 17.10, and 17.9 exports a JSON array whatever export_type says. Creation is async: poll dependency.export_get until has_finished is true, and stop and report the failure if its status is failed. On GitLab 17.9 the read answers an unfinished export without its status and a failed export never finishes, so bound the poll there and report the outcome as unknown once the bound passes.
@@ -17063,7 +17076,7 @@ Action params schema: gitlab://tools/gitlab_geo.<action>. A domain.action ID bel
 Action guidance:
 - create: Register a new Geo site (secondary or primary) on the instance. Provide a unique name and a reachable url. Only one site may be primary. Requires admin access and GitLab Premium/Ultimate.
 - delete: Permanently remove a Geo site. Destructive and irreversible. The primary cannot be deleted while secondaries exist. Confirm the id before calling.
-- edit: Update settings of an existing Geo site (enabled, name, url, capacities, selective sync). The primary flag cannot be toggled. Recreate the site to change it.
+- edit: Update settings of an existing Geo site (enabled, name, url, capacities, selective sync, object storage, download timeout, checksum mismatch handling). The primary flag cannot be toggled. Recreate the site to change it.
 - get: Fetch one Geo site by its numeric id. Use after listing sites or when the prompt names a concrete site id. Requires admin access.
 - get_status: Fetch the full replication and verification status of one Geo site by id. The site must have reported status at least once. Requires admin access.
 - list: List all configured Geo sites on the instance. Use offset pagination for large fleets. Requires admin access.
@@ -21113,7 +21126,8 @@ Create a commit with multiple file actions (create/update/delete/move/chmod) on 
 
 **Parameters:**
 
-- `actions` (array of objects) (required): List of file actions (create, update, delete, move, chmod)
+- `actions` (array of objects): List of file actions (create, update, delete, move, chmod). Required unless allow_empty is true
+- `allow_empty` (boolean): When true, create a commit that changes no file, with actions left out. GitLab ignores it on a commit with actions. Needs GitLab 18.8
 - `author_email` (string): Custom author email
 - `author_name` (string): Custom author name
 - `branch` (string) (required): Target branch name
@@ -21188,6 +21202,8 @@ List repository commits for a project, optionally filtered by ref_name, since/un
 - `all` (boolean): Retrieve every commit from the whole repository (across all branches)
 - `author` (string): Filter by commit author name or email
 - `first_parent` (boolean): Follow only the first parent commit upon seeing a merge commit
+- `follow` (boolean): When path names a single file, whether to follow its renames (default true). Pass false to list only the commits made while the file had its current path. GitLab can refuse true together with pagination=keyset. Needs GitLab 18.10
+- `order` (string): Order of the commits: default (newest first) or topo (every commit before its parents, as git log --topo-order lists them)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `page_token` (string): Next page of a keyset listing: the next_page_token of the previous response of this action, passed back unchanged. It carries the position and every filter of the listing as GitLab read them, and those are what the next page is asked with, whatever filters are sent beside it. Leave it empty for the first page.
 - `pagination` (string): Pagination method: legacy (page and per_page, the default, which offset names too) or keyset, which avoids the cost of a deep page and names the next one in next_page_token rather than next_page.
@@ -21212,6 +21228,7 @@ List merge requests associated with a commit. Returns: compact MR rows with IID,
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA
+- `state` (string): Only the merge requests in this state: opened, closed, locked, or merged. Left out, GitLab lists those of every state. GitLab reads it from 18.1, and an older instance ignores it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -21231,11 +21248,12 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_commit_revert
 
-Revert a commit on a target branch, creating a new commit that undoes it. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick.
+Revert a commit on a target branch, creating a new commit that undoes it, optionally as a dry run. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick.
 
 **Parameters:**
 
 - `branch` (string) (required): Target branch name
+- `dry_run` (boolean): If true, does not create the commit but checks for conflicts
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sha` (string) (required): Commit SHA to revert
 
@@ -21525,6 +21543,7 @@ Create an instance OAuth application. Returns: the application with application_
 **Parameters:**
 
 - `confidential` (boolean): Whether application is confidential
+- `granular_scopes` (array of objects): Fine-grained permissions to declare on the application, at most 20 projects and groups in all. An empty array declares an empty set, and leaving it out declares none. Needs the granular_oauth_tokens feature flag. GitLab reads it from 19.6, and an older instance ignores it
 - `name` (string) (required): Application name
 - `redirect_uri` (string) (required): OAuth2 redirect URI, an absolute URL such as https://example.com/callback. Several are written one per line, separated by a newline
 - `scopes` (string) (required): Space-separated list of scopes
@@ -21611,6 +21630,8 @@ Create a dependency list export (SBOM) for a pipeline. Returns: export ID and st
 
 - `export_type` (string): Export type. sbom, a CycloneDX SBOM, is the only one of a pipeline and the default
 - `pipeline_id` (integer) (required): Pipeline ID to export dependencies from
+- `send_email` (boolean): Email the requesting user when the export completes (GitLab's default: false)
+- `separate_component_group_and_name` (boolean): If true, the SBOM writes the group and the name of each component as separate fields instead of one name (GitLab's default: false). GitLab reads it from 19.7, and an older instance ignores it
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -21657,6 +21678,9 @@ Create a new Geo site. Returns: the site with id, name, url, primary/enabled fla
 
 **Parameters:**
 
+- `blob_download_timeout` (integer): Longest a blob download may take during a Geo sync, in seconds, 1 to 86400 (GitLab's default: 28800). GitLab reads it from 18.10, and an older instance ignores it
+- `checksum_mismatch_report_threshold` (integer): Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it
+- `checksum_mismatch_self_heal_cooldown_minutes` (integer): Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it
 - `container_repositories_max_capacity` (integer): Max number of concurrent container repository syncs
 - `enabled` (boolean): Whether the site is enabled
 - `files_max_capacity` (integer): Max number of LFS/attachment backfill downloads
@@ -21666,8 +21690,9 @@ Create a new Geo site. Returns: the site with id, name, url, primary/enabled fla
 - `primary` (boolean): Whether this is a primary site
 - `repos_max_capacity` (integer): Max number of concurrent repository backfill syncs
 - `selective_sync_namespace_ids` (array of integers): Namespace IDs to sync (when selective_sync_type=namespaces)
+- `selective_sync_organization_ids` (array of integers): Organization IDs to sync (when selective_sync_type=organizations). GitLab reads it from 18.4, and an older instance ignores it
 - `selective_sync_shards` (array of strings): Storage shards to sync (when selective_sync_type=shards)
-- `selective_sync_type` (string): Selective sync type: namespaces or shards
+- `selective_sync_type` (string): Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations
 - `sync_object_storage` (boolean): Whether to sync object-stored data
 - `url` (string) (required): External URL of the Geo site
 - `verification_max_capacity` (integer): Max number of concurrent verification jobs
@@ -21691,6 +21716,7 @@ Create a group-level custom member role. Returns: the created role with id, name
 - `archive_project` (boolean): Allow archive project
 - `base_access_level` (integer) (required): Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level
 - `description` (string): Description of the custom role
+- `dismiss_vulnerability` (boolean): Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `manage_deploy_tokens` (boolean): Allow manage deploy tokens
 - `manage_group_access_tokens` (boolean): Allow manage group access tokens
@@ -21699,11 +21725,15 @@ Create a group-level custom member role. Returns: the created role with id, name
 - `manage_security_policy_link` (boolean): Allow manage security policy link
 - `name` (string): Name of the custom role. GitLab names a role created without one
 - `read_code` (boolean): Allow read code
+- `read_container_registry_protection_rule` (boolean): Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later
 - `read_dependency` (boolean): Allow read dependency
+- `read_package_protection_rule` (boolean): Allow read-only access to a project's package protection rules. GitLab 19.7 or later
 - `read_runners` (boolean): Allow read runners
 - `read_vulnerability` (boolean): Allow read vulnerability
 - `remove_group` (boolean): Allow remove group
 - `remove_project` (boolean): Allow remove project
+- `update_vulnerability_severity` (boolean): Allow changing the severity of vulnerabilities. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
+- `update_vulnerability_status` (boolean): Allow confirming, resolving and reverting vulnerabilities to Needs triage, but not dismissing them, which is dismiss_vulnerability. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -21752,6 +21782,7 @@ Create an instance-level custom member role. Returns: the created role with id, 
 - `archive_project` (boolean): Allow archive project
 - `base_access_level` (integer) (required): Base access level (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer). Minimal access needs GitLab 19.7 or later. A custom role extends no other level
 - `description` (string): Description of the custom role
+- `dismiss_vulnerability` (boolean): Allow dismissing vulnerabilities, with an optional comment and reason. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
 - `manage_deploy_tokens` (boolean): Allow manage deploy tokens
 - `manage_group_access_tokens` (boolean): Allow manage group access tokens
 - `manage_merge_request_settings` (boolean): Allow manage MR settings
@@ -21759,11 +21790,15 @@ Create an instance-level custom member role. Returns: the created role with id, 
 - `manage_security_policy_link` (boolean): Allow manage security policy link
 - `name` (string): Name of the custom role. GitLab names a role created without one
 - `read_code` (boolean): Allow read code
+- `read_container_registry_protection_rule` (boolean): Allow read-only access to a project's container registry protection rules, for repositories and for tags, immutable tag rules included. GitLab 19.7 or later
 - `read_dependency` (boolean): Allow read dependency
+- `read_package_protection_rule` (boolean): Allow read-only access to a project's package protection rules. GitLab 19.7 or later
 - `read_runners` (boolean): Allow read runners
 - `read_vulnerability` (boolean): Allow read vulnerability
 - `remove_group` (boolean): Allow remove group
 - `remove_project` (boolean): Allow remove project
+- `update_vulnerability_severity` (boolean): Allow changing the severity of vulnerabilities. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
+- `update_vulnerability_status` (boolean): Allow confirming, resolving and reverting vulnerabilities to Needs triage, but not dismissing them, which is dismiss_vulnerability. Needs read_vulnerability as well, unless the base access level includes it. GitLab 19.7 or later
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -21986,6 +22021,8 @@ Create a runner linked to the current user. Returns: runner ID, authentication t
 - `run_untagged` (boolean): Whether the runner can run untagged jobs
 - `runner_type` (string) (required): Runner scope: instance_type (shared), group_type (requires group_id), or project_type (requires project_id).
 - `tag_list` (array of strings): List of runner tags
+- `token_expires_at` (string): When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)
+- `token_rotation_deadline` (string): Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it. Needs GitLab 18.10 or later, as token_expires_at does (Premium/Ultimate)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
 
@@ -22602,11 +22639,12 @@ Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
 
 #### gitlab_delete_user
 
-Delete a user account. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.
+Delete a user account, and with hard_delete also what the user contributed and the groups they alone own. Returns: confirmation with the deleted user ID. Requires admin token. See also: gitlab_get_user, gitlab_block_user, gitlab_get_user_associations_count.
 
 **Parameters:**
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
+- `hard_delete` (boolean): Also delete what the user contributed (issues, merge requests, comments and the rest) and every group they alone own with its projects. None of it can be restored. Set it only when the user asked for that and approved it. When omitted or false, GitLab moves the contributions to its ghost user and refuses to delete the sole owner of a group
 - `user_id` (integer) (required): The ID of the user to delete
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -22853,6 +22891,12 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 List ALL deploy tokens across the GitLab instance in one call (admin only). Use this instead of access.deploy_token_list_project or access.deploy_token_list_group when you need every instance-wide token. Returns: deploy tokens with id, name, username, scopes, revoked/expired state, and pagination metadata. See also: gitlab_deploy_token_list_project, gitlab_deploy_token_list_group, gitlab_deploy_token_create_project.
 
+**Parameters:**
+
+- `active` (boolean): Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token
+- `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_deploy_token_list_group
@@ -22861,6 +22905,7 @@ List deploy tokens owned by a group. Returns: deploy tokens with id, name, usern
 
 **Parameters:**
 
+- `active` (boolean): Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -22873,6 +22918,7 @@ List deploy tokens owned by a project. Returns: deploy tokens with id, name, use
 
 **Parameters:**
 
+- `active` (boolean): Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -23353,6 +23399,9 @@ Edit a Geo site's settings. Returns: the updated site with its capacities and se
 
 **Parameters:**
 
+- `blob_download_timeout` (integer): Longest a blob download may take during a Geo sync, in seconds, 1 to 86400. GitLab reads it from 18.10, and an older instance ignores it
+- `checksum_mismatch_report_threshold` (integer): Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it
+- `checksum_mismatch_self_heal_cooldown_minutes` (integer): Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it
 - `container_repositories_max_capacity` (integer): Max number of concurrent container repository syncs
 - `enabled` (boolean): Whether the site is enabled
 - `files_max_capacity` (integer): Max number of LFS/attachment backfill downloads
@@ -23362,8 +23411,10 @@ Edit a Geo site's settings. Returns: the updated site with its capacities and se
 - `name` (string): Unique name of the Geo site
 - `repos_max_capacity` (integer): Max number of concurrent repository backfill syncs
 - `selective_sync_namespace_ids` (array of integers): Namespace IDs to sync
+- `selective_sync_organization_ids` (array of integers): Organization IDs to sync (when selective_sync_type=organizations), replacing the ones it had. GitLab reads it from 18.4, and an older instance ignores it
 - `selective_sync_shards` (array of strings): Storage shards to sync
-- `selective_sync_type` (string): Selective sync type: namespaces or shards
+- `selective_sync_type` (string): Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations
+- `sync_object_storage` (boolean): Whether the secondary site replicates object-stored data
 - `url` (string): External URL of the Geo site
 - `verification_max_capacity` (integer): Max number of concurrent verification jobs
 
@@ -24983,6 +25034,10 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 Get usage metric definitions. Returns: the metric dictionary with key, description, and category for each Service Ping metric. See also: gitlab_get_service_ping, gitlab_get_usage_queries.
 
+**Parameters:**
+
+- `include_paths` (boolean): If true, each definition also carries file_path, the file of GitLab's source tree it is written in (GitLab's default: false)
+
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_non_sql_metrics
@@ -25190,8 +25245,11 @@ Returns: one project template's full content by template_type and key. See also:
 
 **Parameters:**
 
+- `fullname` (string): Name of the copyright holder to write where a license template names one. Left out, GitLab writes the name of the token's user. Only a license has such a place
 - `key` (string) (required): Template key/name
+- `project` (string): Project name to write where a license template names the project. Only a license has such a place
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `source_template_project_id` (integer): ID of the project that holds the custom template, for a key that templates of several ancestor groups share. Left out, GitLab returns the one of the closest ancestor. An ID that holds no custom template of that key returns the built-in one instead
 - `template_type` (string) (required): Template family in the request path: dockerfiles, gitignores, gitlab_ci_ymls, licenses, issues, merge_requests
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -25245,7 +25303,11 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_get_settings
 
-Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata.
+Get the current GitLab application (instance) settings. Returns: the full application settings object including sign-up, visibility, CI/CD, and rate-limit configuration, or with names only the settings they match, what the ones this server describes take and do, and the others in undescribed_settings. A credential is shown as REDACTED. See also: gitlab_update_settings, gitlab_get_appearance, gitlab_get_metadata.
+
+**Parameters:**
+
+- `names` (array of strings): Only the settings whose name contains one of these (e.g. two_factor, signup_enabled), with what the ones this server describes take and do. undescribed_settings lists the others. Omit for every setting with its value alone.
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -25490,12 +25552,12 @@ List all access tokens for a GitLab group. Filter by state (active, inactive).
 **Parameters:**
 
 - `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created on or before this date (YYYY-MM-DD)
+- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
-- `expires_before` (string): Return tokens that expire on or before this date (YYYY-MM-DD)
+- `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
+- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
@@ -26675,6 +26737,7 @@ Add a user as a direct member of a group. Returns: the created membership with a
 - `access_level` (integer) (required): Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level
 - `expires_at` (string): Membership expiration date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
+- `invite_source` (string): Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership
 - `member_role_id` (integer): Custom member role ID to assign. Ultimate only. The role's base access level must match access_level
 - `user_id` (integer): User ID to add (provide user_id or username)
 - `username` (string): Username to add (provide user_id or username)
@@ -27175,6 +27238,7 @@ Update a group-level protected branch, adding or removing (_destroy) allowed-to-
 - `code_owner_approval_required` (boolean): Require code owner approval
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `name` (string): New branch name or wildcard
+- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -27347,6 +27411,7 @@ Delete a SAML group link from a GitLab group by SAML group name. Returns: a conf
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `group_id` (string) (required): Group ID or URL-encoded path
+- `provider` (string): Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique
 - `saml_group_name` (string) (required): Name of the SAML group to delete
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -27358,6 +27423,7 @@ Get one SAML group link of a GitLab group by SAML group name. Returns: the link'
 **Parameters:**
 
 - `group_id` (string) (required): Group ID or URL-encoded path
+- `provider` (string): Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique
 - `saml_group_name` (string) (required): Name of the SAML group
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -27938,6 +28004,7 @@ Create a new group wiki page. Returns: the created page with title, slug, format
 
 - `content` (string) (required): Content of the wiki page
 - `format` (string): Content format: markdown (default), rdoc, asciidoc, or org
+- `front_matter` (object): YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `title` (string) (required): Title of the wiki page
 
@@ -27961,8 +28028,9 @@ Update an existing group wiki page by slug. Returns: the updated page with title
 
 **Parameters:**
 
-- `content` (string): New content. Pass an empty string to empty the page. Omit the field to leave it untouched
-- `format` (string): Content format: markdown, rdoc, asciidoc, or org
+- `content` (string): New content. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched
+- `format` (string): Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown
+- `front_matter` (object): YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `slug` (string) (required): Slug of the wiki page to edit as group.wiki_list returns it (e.g. 'dir/page')
 - `title` (string): New title
@@ -28117,6 +28185,7 @@ Import a repository from GitHub. Returns: the created project for the imported r
 - `github_hostname` (string): GitHub hostname for GitHub Enterprise
 - `new_name` (string): New name for the imported project
 - `optional_stages` (object): Optional import stages to enable (each defaults to disabled when omitted)
+- `pagination_limit` (integer): Items the import asks GitHub for in each request, 1 to 100 (GitLab's default: 100). A lower number avoids the 500 and 502 errors GitHub answers for a large repository, and makes the import slower
 - `personal_access_token` (string) (required): GitHub personal access token. Treat as secret: do not log or store it, and redact it in telemetry/errors
 - `repo_id` (integer) (required): GitHub repository ID
 - `target_namespace` (string) (required): Target namespace for the imported project
@@ -28158,7 +28227,9 @@ Import a project from an export archive. Overwriting an existing project require
 - `content_base64` (string): Base64-encoded export archive content. Only one of file_path or content_base64 should be provided.
 - `file_path` (string): Canonical path to a local export archive (.tar.gz) under the current working directory, OS temp directory, or GITLAB_MCP_ALLOWED_IMPORT_DIRS. Symlinks are resolved and escapes are rejected. Only one of file_path or content_base64 should be provided.
 - `name` (string): Name for the imported project
-- `namespace` (string): Namespace to import the project into (user or group path)
+- `namespace` (string): Namespace to import the project into, a user or group by its ID or path. GitLab deprecates it for namespace_id and namespace_path, which it reads from 18.7. Send only one of the three, and this one to an older instance. With none, the project goes into the caller's own namespace
+- `namespace_id` (integer): ID of the user or group namespace to import the project into. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead
+- `namespace_path` (string): Full path of the user or group namespace to import the project into, such as my-group/subgroup. Needs GitLab 18.7 or later: an older one ignores it and imports into the caller's own namespace, so the call is refused there, and where the version cannot be read. Send namespace instead
 - `override_params` (object): Optional project attributes to override on the imported project (mirrors the create-project attributes accepted by override_params[])
 - `overwrite` (boolean): If true, overwrite an existing project with the same path, which replaces it whole. Needs the user's approval: confirm=true once they approve, or an elicitation prompt
 - `path` (string) (required): URL path for the imported project
@@ -29966,6 +30037,7 @@ Download the full artifact archive for a CI job, or one report named by file_typ
 
 **Parameters:**
 
+- `download_mode` (string): How an instance that keeps artifacts in object storage serves the file: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4
 - `file_type` (string): Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive
 - `job_id` (integer) (required): Job ID whose artifacts to download
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -30028,9 +30100,11 @@ Download the latest successful artifacts archive for a ref and job name, base64-
 
 **Parameters:**
 
+- `download_mode` (string): How an instance that keeps artifacts in object storage serves the archive: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4
 - `job` (string) (required): Job name to download artifacts from, as the CI configuration names it and never its ID. To download one job's artifacts by its job_id use job.artifacts
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref_name` (string) (required): Branch or tag name
+- `search_recent_successful_pipelines` (boolean): Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.7 to 18.9 answer 404 when it is true unless their ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -30056,6 +30130,7 @@ Download one artifact file from the latest successful job on a ref by name and p
 - `job` (string) (required): Job name
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `ref_name` (string) (required): Branch or tag name
+- `search_recent_successful_pipelines` (boolean): Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.9 answers 404 when it is true unless its ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -30125,7 +30200,7 @@ Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_list_project
 
-List CI jobs in one project, newest first and retried jobs included, with status filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get.
+List CI jobs in one project, newest first and retried jobs included, with status and ref filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get.
 
 **Parameters:**
 
@@ -30134,6 +30209,7 @@ List CI jobs in one project, newest first and retried jobs included, with status
 - `pagination` (string): Pagination method: 'keyset' for keyset-based pagination on large ordered result sets, or 'offset' (the default). Keyset avoids deep-offset cost, and a keyset page names the next one in next_page_token rather than next_page.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref` (string): Only the jobs that ran for this branch or tag, by its exact name (e.g. main), never a pattern or a commit SHA. GitLab reads it from 18.9, and an older instance ignores it and lists the jobs of every ref
 - `scope` (array of strings): Job statuses to list. Every status when omitted
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -30153,22 +30229,25 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_retry
 
-Retry a failed or canceled CI job. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.
+Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel.
 
 **Parameters:**
 
-- `job_id` (integer) (required): Job ID to act on
+- `inputs` (object): Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was
+- `job_id` (integer) (required): Job ID to retry
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_job_trace
 
-Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.
+Get CI job trace output, the end of it when it is over 100 KB, a part of it read forward from byte_offset, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, the next_byte_offset a byte range reads on from, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel.
 
 **Parameters:**
 
 - `around_failures` (boolean): Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines
+- `byte_limit` (integer): Ask GitLab for at most this many bytes of the log from byte_offset, 1 to 512000, counted before the runner's color codes and timestamps are removed. The text ends at the last whole line of them. GitLab reads it from 19.0. Cannot be combined with tail_lines or around_failures
+- `byte_offset` (integer): Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures
 - `failure_pattern` (string): With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed
 - `job_id` (integer) (required): Job ID to get trace log for
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -30848,10 +30927,12 @@ List the enterprise personal access tokens under a GitLab.com group's credential
 **Parameters:**
 
 - `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created on or before this date (YYYY-MM-DD)
+- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
+- `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
+- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status
@@ -30903,7 +30984,7 @@ List the enterprise SSH keys under a GitLab.com group's credentials inventory (U
 **Parameters:**
 
 - `created_after` (string): Return keys created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return keys created on or before this date (YYYY-MM-DD)
+- `created_before` (string): Return keys created before this date (YYYY-MM-DD)
 - `expires_after` (string): Return keys expiring on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return keys expiring on or before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
@@ -30918,8 +30999,16 @@ List the impersonation tokens of a user. Returns: each token's id, name, active 
 
 **Parameters:**
 
+- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
+- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
+- `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
+- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
+- `search` (string): Filter tokens by name (partial match)
 - `sort` (string): Sort order, a field and a direction in one value: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc or name_desc. GitLab 19.6 or later reads it, and an older instance ignores it
 - `state` (string): Filter by state: all, active, or inactive
 - `user_id` (integer) (required): GitLab user ID
@@ -31402,6 +31491,7 @@ List users with filtering and pagination support. Returns: user summaries includ
 
 - `active` (boolean): Filter for active users only
 - `admins` (boolean): Filter for administrators only
+- `auditors` (boolean): Filter for auditors only (default false). Takes effect only for a caller who may read every resource, an administrator or an auditor. For anybody else, or without the license, GitLab ignores it and lists every user it would have listed (Premium/Ultimate)
 - `blocked` (boolean): Filter for blocked users only
 - `created_after` (string): Filter users created after this date (RFC3339)
 - `created_before` (string): Filter users created before this date (RFC3339)
@@ -31421,6 +31511,7 @@ List users with filtering and pagination support. Returns: user summaries includ
 - `provider` (string): Filter by external provider name (use with extern_uid)
 - `public_email` (string): Filter by exact public email address
 - `search` (string): Search users by name or username or email
+- `skip_ldap` (boolean): Exclude users who sign in through LDAP from the result (default false). An instance running GitLab Community Edition ignores it
 - `sort` (string): Sort order: asc or desc
 - `two_factor` (string): Filter by two-factor authentication status: enabled or disabled.
 - `username` (string): Filter by exact username
@@ -31804,21 +31895,29 @@ Modify an existing user. Replacing the password, the email address or the extern
 - `avatar` (object): New avatar image to upload for the user, from a local file or base64 content
 - `bio` (string): New bio text. Pass an empty string to remove it. Omit the field to leave it untouched
 - `can_create_group` (boolean): Allow user to create groups
+- `color_scheme_id` (integer): Syntax highlighting color scheme of the file viewer: 1 (Light), 2 (Dark), 3 (Solarized Light), 4 (Solarized Dark), 5 (Monokai), 6 (None) or 7 (Dracula)
 - `commit_email` (string): Email used for commits. Pass an empty string to remove it, so commits use the primary email, which GitLab then reports as the commit email. Omit the field to leave it untouched
 - `confirm` (boolean): Confirms replacing what the account signs in or is recovered with: its password, its email address or its external identity. Pass true only after the user approves that. Only required when the call sends password, email, provider or extern_uid. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
+- `discord` (string): Discord user ID, 17 to 20 digits. GitLab refuses a Discord username. Pass an empty string to remove it. Omit the field to leave it untouched
 - `email` (string): New email address
 - `extern_uid` (string): External UID for the provider
 - `external` (boolean): Mark or unmark as external
+- `extra_shared_runners_minutes_limit` (integer): Extra compute minutes for the user's personal namespace, used once the monthly ones run out (Premium/Ultimate)
+- `github` (string): GitHub username. Pass an empty string to remove it. Omit the field to leave it untouched
+- `group_id_for_saml` (integer): ID of the group whose SAML provider the identity in provider and extern_uid belongs to. Send it with both, with provider group_saml. GitLab saves no identity and reports no error for a group without a SAML provider, so read the user's identities back afterwards (Premium/Ultimate)
 - `linkedin` (string): LinkedIn account. Pass an empty string to remove it. Omit the field to leave it untouched
 - `location` (string): New location. Pass an empty string to remove it. Omit the field to leave it untouched
 - `name` (string): New display name
 - `note` (string): New admin note. Pass an empty string to remove it. Omit the field to leave it untouched
 - `organization` (string): New organization. Pass an empty string to remove it. Omit the field to leave it untouched
 - `password` (string): New password
+- `policy_advanced_editor` (boolean): Whether the user edits security policies in the advanced editor. GitLab Community Edition has no such setting
 - `private_profile` (boolean): Set profile as private
 - `projects_limit` (integer): New maximum projects limit
+- `pronouns` (string): User pronouns, at most 50 characters. Pass an empty string to remove them. Omit the field to leave them untouched
 - `provider` (string): External provider name (use with extern_uid)
 - `public_email` (string): Publicly visible email address. Pass an empty string to remove it. Omit the field to leave it untouched
+- `shared_runners_minutes_limit` (integer): Compute minutes the user's personal namespace may use a month: 0 is unlimited and a greater value is the limit. It replaces the limit inherited from the instance, and this action cannot return the user to inheriting it (Premium/Ultimate)
 - `skip_reconfirmation` (boolean): Skip reconfirmation on email change
 - `theme_id` (integer): GitLab theme ID for the user's UI
 - `twitter` (string): Twitter/X account. Pass an empty string to remove it. Omit the field to leave it untouched
@@ -33200,9 +33299,11 @@ List namespaces visible to the authenticated user. Returns: matching namespaces 
 
 **Parameters:**
 
+- `full_path_search` (boolean): If true, search is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. Send it with search. GitLab reads it from 18.2, and an older instance ignores it
 - `owned_only` (boolean): If true return only namespaces owned by the authenticated user
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
+- `requested_hosted_plan` (string): Plan to count billable_members_count for, as if the group were on it: ultimate, ultimate_trial or gold leave guests out of the count, and any other name changes nothing. Meant for a GitLab.com group deciding on a plan
 - `search` (string): Filter namespaces by search term
 - `top_level_only` (boolean): If true return only top-level namespaces
 
@@ -33214,6 +33315,7 @@ Search namespaces by name or path. Returns: matching namespaces with id, name, p
 
 **Parameters:**
 
+- `full_path_search` (boolean): If true, query is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. GitLab reads it from 18.2, and an older instance ignores it
 - `query` (string) (required): Search query string for namespaces
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -34461,6 +34563,7 @@ List the GitLab Pages custom domains across the whole instance (admin only), one
 
 **Parameters:**
 
+- `domain` (string): Return only this Pages domain, matched whole and in any case, such as docs.example.com. GitLab answers 404 when no project holds it. GitLab reads it from 18.6, and an older instance ignores it and lists every domain
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 
@@ -34557,11 +34660,11 @@ List personal access tokens. Filter by state, search by name, or filter by user 
 **Parameters:**
 
 - `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created on or before this date (YYYY-MM-DD)
+- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
-- `expires_before` (string): Return tokens that expire on or before this date (YYYY-MM-DD)
+- `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
 - `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used on or before this date (YYYY-MM-DD)
+- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
@@ -34711,6 +34814,8 @@ List project pipelines with filters and pagination. Returns: pipeline IDs, refs,
 
 - `created_after` (string): Return pipelines created after date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)
 - `created_before` (string): Return pipelines created before date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)
+- `ids` (array of integers): Only the pipelines with these IDs, the global ones pipeline_id takes elsewhere. Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline
+- `iids` (array of integers): Only the pipelines with these project-level numbers (iid). Child pipelines are answered too, which the list leaves out otherwise. GitLab reads it from 19.6, and an older instance ignores it and lists every pipeline
 - `name` (string): Filter by pipeline name
 - `order_by` (string): Order by field (id, status, ref, updated_at, user_id)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
@@ -34890,11 +34995,17 @@ List pipelines triggered by a schedule. Returns: triggered pipelines with status
 
 **Parameters:**
 
+- `created_after` (string): Only the pipelines created after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run
+- `created_before` (string): Only the pipelines created before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `schedule_id` (integer) (required): Pipeline schedule ID
+- `scope` (string): Only the pipelines in this scope: running, pending or finished for their state, branches or tags for the latest one alone of each branch or tag that still exists, which is one run at most of a schedule that keeps its ref. GitLab reads it from 18.6, and an older instance ignores it and lists every run
 - `sort` (string): Sort direction for triggered pipelines: asc or desc (default asc)
+- `status` (string): Only the pipelines with this status: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled. GitLab reads it from 18.6, and an older instance ignores it and lists every run
+- `updated_after` (string): Only the pipelines updated after this time (ISO 8601, e.g. 2025-01-01T00:00:00Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run
+- `updated_before` (string): Only the pipelines updated before this time (ISO 8601, e.g. 2025-12-31T23:59:59Z). GitLab reads it from 18.6, and an older instance ignores it and lists every run
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -34978,6 +35089,7 @@ Create a pipeline trigger token. Returns: the created trigger with id, descripti
 **Parameters:**
 
 - `description` (string) (required): Trigger token description
+- `expires_at` (string): When the token stops working (ISO 8601, e.g. 2026-12-31T00:00:00Z). GitLab refuses one past the longest life it allows an access token, naming the date it has to be before. Left out, the token does not expire, and no later call can set it. Needs GitLab 18.6 or later: an older one can ignore it and create a token that never expires, so the call is refused there, and where the version cannot be read
 - `project_id` (string or integer) (required): Project ID or path
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -35143,9 +35255,17 @@ List all access tokens for a GitLab project. Filter by state (active, inactive).
 
 **Parameters:**
 
+- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
+- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
+- `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
+- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
+- `search` (string): Filter tokens by name (partial match)
 - `sort` (string): Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc
 - `state` (string): Token state filter: all, active or inactive. Omitted, GitLab lists every state
 
@@ -35716,6 +35836,7 @@ Evaluate one package coordinate against a project's Dependency Firewall policies
 
 - `ecosystem` (string) (required): Package ecosystem: cargo, composer, conan, gem, golang, maven, npm, nuget, pub, pypi, or swift
 - `name` (string) (required): Package name, maximum 255 characters. For maven use the groupId:artifactId form (com.example:trivial-lib). For pypi, names are normalized per PEP 503 before evaluation
+- `operation` (string): What would be done with the package: download (GitLab's default) judges depending on it, and upload judges publishing it to the project
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `version` (string) (required): Package version, maximum 255 characters
 
@@ -36463,6 +36584,7 @@ Add a user to a project team by user_id or username with an access level. Option
 
 - `access_level` (integer) (required): Access level (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level
 - `expires_at` (string): Membership expiration date (YYYY-MM-DD)
+- `invite_source` (string): Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership
 - `member_role_id` (integer): Custom member role ID (Ultimate)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `user_id` (integer): User ID to add (provide user_id or username)
@@ -36478,6 +36600,8 @@ Remove a member from a project (destructive, requires confirmation). Requires Ma
 
 - `confirm` (boolean): Set true to explicitly confirm this destructive action instead of relying on MCP elicitation.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `skip_subresources` (boolean): Set true to keep the invitations to this project the member sent and nobody accepted yet, which GitLab deletes with the membership otherwise. A project has no subgroups for it to skip
+- `unassign_issuables` (boolean): Set true to also unassign the member from every issue and merge request of the project, which GitLab does in the background
 - `user_id` (integer) (required): User ID of the member to remove
 
 Annotations: readOnly=false, destructive=true, idempotent=true, openWorld=true
@@ -36493,6 +36617,7 @@ List a project's direct members, without inherited ones. Returns: each member's 
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter members by name, email or username
 - `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member
+- `skip_users` (array of integers): Leave these user IDs out of the results. GitLab Community Edition ignores it
 - `user_ids` (array of integers): Filter the results to only the listed user IDs
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -36555,6 +36680,7 @@ List a project's members (direct plus inherited from parent groups). Returns: ea
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `query` (string): Filter members by name or username
 - `show_seat_info` (boolean): Include seat usage information (is_using_seat) for each member
+- `state` (string): Return only the members whose membership is active, or only those awaiting approval to take a seat (Premium). Omitted, GitLab lists both
 - `user_ids` (array of integers): Filter the results to only the listed user IDs
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -37265,6 +37391,7 @@ Update an existing protected branch rule: allow-force-push, CODEOWNERS approval,
 - `code_owner_approval_required` (boolean): Require CODEOWNERS approval
 - `name` (string): New name or wildcard for the protected branch rule (rename)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `unprotect_access_level` (integer): Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -37631,6 +37758,8 @@ Create a release for a tag, optionally creating the tag from a ref and attaching
 
 - `assets` (object): Asset links to attach to the release at creation time
 - `description` (string): Release notes (Markdown supported)
+- `legacy_catalog_publish` (boolean): For a project that is a CI/CD catalog resource, true publishes the release to the CI/CD catalog too on an instance that leaves that to the release job. GitLab marks it internal and plans to remove it, and by default it publishes such a release anyway, so leave it out unless the version is missing from the catalog
+- `milestone_ids` (array of integers): IDs of the milestones to associate with the release, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium
 - `milestones` (array of strings): Milestone titles to associate with the release
 - `name` (string): Release title. Omit it to take the tag name. An empty string leaves the release with no title
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -37670,6 +37799,7 @@ Get a single release by project_id and tag_name. Returns: release notes, author,
 
 **Parameters:**
 
+- `include_html_description` (boolean): Include the description_html field rendered from the Markdown description
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `tag_name` (string) (required): Tag name of the release
 
@@ -37780,6 +37910,8 @@ List releases in a project with pagination. Returns: tag names, release names, r
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `sort` (string): Sort direction (asc, desc)
+- `updated_after` (string): Only releases updated at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC
+- `updated_before` (string): Only releases updated at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -37790,6 +37922,7 @@ Update an existing release's title, notes, release date, or milestones. Returns:
 **Parameters:**
 
 - `description` (string): Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched
+- `milestone_ids` (array of integers): IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and [] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium
 - `milestones` (array of strings): Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched
 - `name` (string): New release title. Pass an empty string to remove it. Omit the field to leave it untouched
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -37963,6 +38096,7 @@ Add changelog data to a changelog file by committing the generated entries. Retu
 
 - `branch` (string): Branch to commit the changelog to (default: default branch)
 - `config_file` (string): Path to the changelog config file in the project
+- `config_file_ref` (string): Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it
 - `date` (string): Date and time of the release, an ISO 8601 timestamp such as 2026-03-01T10:00:00Z. A date such as 2026-03-01 is read as midnight UTC (default: the current time)
 - `file` (string): Path to the changelog file (default: CHANGELOG.md)
 - `from` (string): Start of the range (commit SHA or tag)
@@ -37981,6 +38115,7 @@ Generate changelog notes for a version range without committing. Returns: the re
 **Parameters:**
 
 - `config_file` (string): Path to the changelog config file
+- `config_file_ref` (string): Branch, tag or commit to read the changelog config file from (default: the default branch). GitLab reads it from 18.2, and an older instance ignores it
 - `date` (string): Date and time of the release, an ISO 8601 timestamp such as 2026-03-01T10:00:00Z. A date such as 2026-03-01 is read as midnight UTC (default: the current time)
 - `from` (string): Start of the range (commit SHA or tag)
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -38015,6 +38150,7 @@ List repository contributors. Returns: each contributor's name, email, commit co
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
+- `ref` (string): Branch, tag or commit whose history to count the contributors of (default: the default branch)
 - `sort` (string): Sort direction: asc or desc (default: asc)
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -38492,6 +38628,7 @@ Get full configuration for one runner by numeric runner_id. Returns: runner deta
 
 **Parameters:**
 
+- `include_projects` (boolean): false leaves the projects the runner is assigned to out of the answer, which is faster for a runner with many. GitLab includes them when it is left out, and reads it from 18.6
 - `runner_id` (integer) (required): Runner ID
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
@@ -38510,6 +38647,7 @@ List jobs processed by a runner, with status/order/sort filters and pagination. 
 - `runner_id` (integer) (required): Runner ID
 - `sort` (string): Sort direction: asc or desc (the default), with order_by set
 - `status` (string): Job status filter: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled
+- `system_id` (string): Only the jobs that ran on the manager with this system ID, the system_id runner.list_managers answers (e.g. s_89e5e9956577). A system ID the runner does not have answers no jobs. GitLab reads it from 16.8, and an older instance ignores it and lists the jobs of every manager
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38526,6 +38664,7 @@ List runners owned by the authenticated user, with type/status/tag/scope filters
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+- `version_prefix` (string): Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38542,6 +38681,7 @@ List every runner on the instance (admin token required), with type/status/tag/s
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+- `version_prefix` (string): Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38553,10 +38693,12 @@ List runners available in a group (specific and shared), with type/status/tag fi
 
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
+- `paused` (boolean): true for the runners that take no new jobs, false for the ones that do. Left out, both are listed
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+- `version_prefix` (string): Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38584,6 +38726,7 @@ List runners assigned to a project, with type/status/tag/scope filters and pagin
 - `status` (string): Runner status filter: online, offline, stale, or never_contacted.
 - `tag_list` (array of strings): List of tags to filter by
 - `type` (string): Runner type filter: instance_type (instance-level shared runners), group_type (group runners), or project_type (project-specific runners).
+- `version_prefix` (string): Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -38719,9 +38862,10 @@ Verify that a runner authentication token is valid. Returns: a success confirmat
 
 **Parameters:**
 
+- `system_id` (string): The system ID of the machine the runner runs on, the content of its .runner_system_id file (e.g. s_89e5e9956577). GitLab asks for it with a token that starts with glrt-, records the contact under that manager, and registers the manager when the runner has none with that ID
 - `token` (string) (required): Runner authentication token to verify
 
-Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
+Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 ### schedule (9 tools)
 
@@ -38798,6 +38942,7 @@ Schedule an asynchronous project export. Uploading it to a URL requires confirma
 
 - `confirm` (boolean): Confirms having GitLab upload the export archive, the whole project, to the URL the call names. Pass true only after the user approves that. Only required when the call names an upload URL. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked
 - `description` (string): Override the project description in the export
+- `excluded_relations` (array of strings): Parts of the project to leave out of the archive, to make a large one smaller or an export that times out finish: merge_requests, issues, ci_pipelines, uploads, lfs_objects, avatar, wiki_repository, or another relation name of GitLab's project export. What is left out cannot be imported from the archive. GitLab refuses the export and names a relation it cannot leave out, such as repository. GitLab reads it from 18.11, and an older instance ignores it and exports everything
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `upload` (object): Optional upload destination for the generated export archive (mirrors the GitLab upload[] options)
 - `upload_http_method` (string): Deprecated: use upload.http_method. HTTP method to use for the upload (PUT or POST)
@@ -39048,14 +39193,17 @@ Set a feature flag gate. Returns: the updated feature with its name, state, and 
 
 **Parameters:**
 
+- `endpoint` (string): Caller ID of the code path to set the flag for, such as GET /api/v4/projects/:id or ProjectsController#show. GitLab takes any text here, so a misspelled one is accepted and matches nothing. Separate several with commas. Not with key. Needs GitLab 19.0 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read
 - `feature_group` (string): Feature group name
 - `force` (boolean): Force the change even if the flag is read-only
 - `group` (string): GitLab group path
 - `key` (string): Gate key (percentage_of_actors or percentage_of_time)
 - `name` (string) (required): Feature flag name
 - `namespace` (string): GitLab namespace path
+- `organization` (string): Organization ID or path, such as 1 or default. Separate several with commas. Not with key. Needs GitLab 19.2 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read
 - `project` (string): Project path such as gitlab-org/gitlab-foss. Separate several paths with commas.
 - `repository` (string): GitLab repository path
+- `runner` (string): Runner ID. Separate several with commas. Not with key. Needs GitLab 18.9 or later: an older one ignores it and can set the flag for everyone, so the call is refused there, and where the version cannot be read
 - `user` (string): GitLab username
 - `value` (any) (required): Value to set (true, false, integer percentage, or string)
 
@@ -39315,6 +39463,8 @@ List public snippets across the instance. Returns: public snippets with author, 
 
 **Parameters:**
 
+- `created_after` (string): Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC
+- `created_before` (string): Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 
@@ -39348,6 +39498,8 @@ List snippets owned by the authenticated user. Returns: snippets with title, vis
 
 **Parameters:**
 
+- `created_after` (string): Only snippets created at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC
+- `created_before` (string): Only snippets created at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 
@@ -39465,6 +39617,7 @@ List all notes (comments) on a project snippet. Returns: notes with author, body
 
 **Parameters:**
 
+- `activity_filter` (string): Which notes to list: all_notes (default), only_comments for what people wrote, or only_activity for the system notes GitLab writes
 - `order_by` (string): Order by field (created_at, updated_at)
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -39749,6 +39902,7 @@ Track one usage event. Returns: a success status. See also: gitlab_track_events,
 - `event` (string) (required): Event name to track
 - `namespace_id` (integer): Namespace ID
 - `project_id` (integer): Project ID
+- `project_path` (string): Full path of the project, such as my-group/my-project, in place of project_id: send one or the other. GitLab takes the namespace from it too when namespace_id is left out, and records the event with no project when it finds none at that path. GitLab reads it from 18.11, and an older instance ignores it
 - `send_to_snowplow` (boolean): Whether to send event to Snowplow
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -40099,11 +40253,11 @@ Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
 #### gitlab_update_settings
 
-Update GitLab application settings. Returns: the application settings object GitLab answered with. A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.
+Update GitLab application settings, any of those GitLab 19.7 takes. Returns: the application settings object GitLab answered with, its credentials shown as REDACTED, and in unconfirmed_settings the ones of the patch it does not show as sent. An unknown name, or a value a setting does not take, is refused with what it takes and nothing is sent, so the patch is all or nothing. See also: gitlab_get_settings, gitlab_update_appearance.
 
 **Parameters:**
 
-- `settings` (object) (required): Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). A key the GitLab API client does not model is refused by name and nothing is sent, so the patch is all or nothing.
+- `settings` (object) (required): Map of setting_name to new value. Use snake_case keys matching GitLab API fields (e.g. signup_enabled, default_project_visibility, max_artifacts_size). The patch is all or nothing: an unknown name or a value a setting does not take is refused with what it takes and nothing is sent. The properties below are not all of them: they are settings known to lock users out or delete data, and settings with a closed list of values. Any other is taken as well and may have such an effect too. admin.settings_get with names describes some of the others and lists the ones it does not in undescribed_settings. Read GitLab's documentation before changing one of those.
 
 Annotations: readOnly=false, destructive=false, idempotent=true, openWorld=true
 
@@ -41713,6 +41867,7 @@ Create a new wiki page. Returns: the created page with title, slug, format, cont
 
 - `content` (string) (required): Content of the wiki page (Markdown, RDoc, AsciiDoc, or Org)
 - `format` (string): Content format: markdown (default), rdoc, asciidoc, or org
+- `front_matter` (object): YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. GitLab shows its title as the page's title in place of the one the slug gives
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `title` (string) (required): Title of the wiki page
 
@@ -41828,8 +41983,9 @@ Update an existing wiki page by slug. Returns: the updated page with title, slug
 
 **Parameters:**
 
-- `content` (string): New content for the wiki page. Pass an empty string to empty the page. Omit the field to leave it untouched
-- `format` (string): Content format: markdown, rdoc, asciidoc, or org
+- `content` (string): New content for the wiki page. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched
+- `format` (string): Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown
+- `front_matter` (object): YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
 - `slug` (string) (required): Slug of the wiki page to update as wiki.list returns it (e.g. 'dir/page')
 - `title` (string): New title for the wiki page

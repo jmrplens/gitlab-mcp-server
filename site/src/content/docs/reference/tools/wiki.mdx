@@ -58,12 +58,13 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Wiki: Create at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
 - **Behavior**: writes, not idempotent
 
-| Parameter    | Type                                             | Mandatory | Description                                                 |
-| ------------ | ------------------------------------------------ | --------- | ----------------------------------------------------------- |
-| `content`    | `string`                                         | yes       | Content of the wiki page (Markdown, RDoc, AsciiDoc, or Org) |
-| `project_id` | `string/integer`                                 | yes       | Project ID or URL-encoded path                              |
-| `title`      | `string`                                         | yes       | Title of the wiki page                                      |
-| `format`     | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown (default), rdoc, asciidoc, or org  |
+| Parameter      | Type                                             | Mandatory | Description                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`      | `string`                                         | yes       | Content of the wiki page (Markdown, RDoc, AsciiDoc, or Org)                                                                                                                                          |
+| `project_id`   | `string/integer`                                 | yes       | Project ID or URL-encoded path                                                                                                                                                                       |
+| `title`        | `string`                                         | yes       | Title of the wiki page                                                                                                                                                                               |
+| `format`       | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown (default), rdoc, asciidoc, or org                                                                                                                                           |
+| `front_matter` | `object`                                         | no        | YAML front matter to write at the top of the page, as an object, such as \{'title':'Release notes','tags':\['ops'\]\}. GitLab shows its title as the page's title in place of the one the slug gives |
 
 ### `wiki.delete`
 
@@ -218,13 +219,14 @@ The description of each action, and of each of its parameters, is the text the s
 - **Fine-grained token**: Wiki: Update at project ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#wiki))
 - **Behavior**: writes, idempotent
 
-| Parameter    | Type                                             | Mandatory | Description                                                                                                 |
-| ------------ | ------------------------------------------------ | --------- | ----------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`                                 | yes       | Project ID or URL-encoded path                                                                              |
-| `slug`       | `string`                                         | yes       | Slug of the wiki page to update as wiki.list returns it (e.g. 'dir/page')                                   |
-| `content`    | `string`                                         | no        | New content for the wiki page. Pass an empty string to empty the page. Omit the field to leave it untouched |
-| `format`     | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown, rdoc, asciidoc, or org                                                            |
-| `title`      | `string`                                         | no        | New title for the wiki page                                                                                 |
+| Parameter      | Type                                             | Mandatory | Description                                                                                                                                                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project_id`   | `string/integer`                                 | yes       | Project ID or URL-encoded path                                                                                                                                                                                                                                                                                                                                 |
+| `slug`         | `string`                                         | yes       | Slug of the wiki page to update as wiki.list returns it (e.g. 'dir/page')                                                                                                                                                                                                                                                                                      |
+| `content`      | `string`                                         | no        | New content for the wiki page. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched                                                                                                                                                                               |
+| `format`       | `string` (`markdown`, `rdoc`, `asciidoc`, `org`) | no        | Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown                                                                                                                                                         |
+| `front_matter` | `object`                                         | no        | YAML front matter to write at the top of the page, as an object, such as \{'title':'Release notes','tags':\['ops'\]\}. It replaces the whole front matter the page has, so name every key to keep, and \{\} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched |
+| `title`        | `string`                                         | no        | New title for the wiki page                                                                                                                                                                                                                                                                                                                                    |
 
 ### `wiki.upload_attachment`
 

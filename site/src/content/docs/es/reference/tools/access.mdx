@@ -429,7 +429,11 @@ La descripción de cada acción, y la de cada uno de sus parámetros, es el text
 - **Token de grano fino**: Deploy Token: Read en instancia (ofrecido solo al administrador) ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-Sin parámetros.
+| Parámetro  | Tipo      | Requerido | Descripción                                                                                                                |
+| ---------- | --------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `active`   | `boolean` | no        | Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token |
+| `page`     | `integer` | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.      |
+| `per_page` | `integer` | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.      |
 
 ### `access.deploy_token_list_group`
 
@@ -442,11 +446,12 @@ Sin parámetros.
 - **Token de grano fino**: Deploy Token: Read en grupo ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro  | Tipo             | Requerido | Descripción                                                                                                           |
-| ---------- | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                          |
-| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| Parámetro  | Tipo             | Requerido | Descripción                                                                                                                |
+| ---------- | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `group_id` | `string/integer` | sí        | Group ID or URL-encoded path                                                                                               |
+| `active`   | `boolean`        | no        | Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token |
+| `page`     | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.      |
+| `per_page` | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.      |
 
 ### `access.deploy_token_list_project`
 
@@ -459,11 +464,12 @@ Sin parámetros.
 - **Token de grano fino**: Deploy Token: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro    | Tipo             | Requerido | Descripción                                                                                                           |
-| ------------ | ---------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                        |
-| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| Parámetro    | Tipo             | Requerido | Descripción                                                                                                                |
+| ------------ | ---------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `project_id` | `string/integer` | sí        | Project ID or URL-encoded path                                                                                             |
+| `active`     | `boolean`        | no        | Set true to list only the active tokens, leaving out revoked and expired ones. Left out or false, GitLab lists every token |
+| `page`       | `integer`        | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.      |
+| `per_page`   | `integer`        | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.      |
 
 ### `access.invite_delete_group`
 
@@ -753,11 +759,11 @@ Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_ro
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `group_id`         | `string/integer`                                                                                                                    | sí        | Group ID or URL-encoded path                                                                                          |
 | `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                              |
-| `created_before`   | `string`                                                                                                                            | no        | Return tokens created on or before this date (YYYY-MM-DD)                                                             |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created before this date (YYYY-MM-DD)                                                                   |
 | `expires_after`    | `string`                                                                                                                            | no        | Return tokens that expire on or after this date (YYYY-MM-DD)                                                          |
-| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire on or before this date (YYYY-MM-DD)                                                         |
+| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire before this date (YYYY-MM-DD)                                                               |
 | `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
-| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                           |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used before this date (YYYY-MM-DD)                                                                 |
 | `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status: true to return only revoked tokens, false for non-revoked                                   |
@@ -843,11 +849,11 @@ Además necesita al menos uno de estos: `access_level`; `expires_at`; `member_ro
 | Parámetro          | Tipo                                                                                                                                | Requerido | Descripción                                                                                                           |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
 | `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                              |
-| `created_before`   | `string`                                                                                                                            | no        | Return tokens created on or before this date (YYYY-MM-DD)                                                             |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created before this date (YYYY-MM-DD)                                                                   |
 | `expires_after`    | `string`                                                                                                                            | no        | Return tokens that expire on or after this date (YYYY-MM-DD)                                                          |
-| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire on or before this date (YYYY-MM-DD)                                                         |
+| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire before this date (YYYY-MM-DD)                                                               |
 | `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
-| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used on or before this date (YYYY-MM-DD)                                                           |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used before this date (YYYY-MM-DD)                                                                 |
 | `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
 | `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
 | `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status: true to return only revoked tokens, false for non-revoked                                   |
@@ -979,13 +985,21 @@ Sin parámetros.
 - **Token de grano fino**: Resource Access Token: Read en proyecto ([página de permisos](/gitlab-mcp-server/es/reference/fine-grained-permissions/#access))
 - **Comportamiento**: solo lectura, idempotente
 
-| Parámetro    | Tipo                                                                                                                                | Requerido | Descripción                                                                                                           |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `project_id` | `string/integer`                                                                                                                    | sí        | Project ID or URL-encoded path                                                                                        |
-| `page`       | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
-| `per_page`   | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
-| `sort`       | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
-| `state`      | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Token state filter: all, active or inactive. Omitted, GitLab lists every state                                        |
+| Parámetro          | Tipo                                                                                                                                | Requerido | Descripción                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| `project_id`       | `string/integer`                                                                                                                    | sí        | Project ID or URL-encoded path                                                                                        |
+| `created_after`    | `string`                                                                                                                            | no        | Return tokens created on or after this date (YYYY-MM-DD)                                                              |
+| `created_before`   | `string`                                                                                                                            | no        | Return tokens created before this date (YYYY-MM-DD)                                                                   |
+| `expires_after`    | `string`                                                                                                                            | no        | Return tokens that expire on or after this date (YYYY-MM-DD)                                                          |
+| `expires_before`   | `string`                                                                                                                            | no        | Return tokens that expire before this date (YYYY-MM-DD)                                                               |
+| `last_used_after`  | `string`                                                                                                                            | no        | Return tokens last used on or after this date (YYYY-MM-DD)                                                            |
+| `last_used_before` | `string`                                                                                                                            | no        | Return tokens last used before this date (YYYY-MM-DD)                                                                 |
+| `page`             | `integer`                                                                                                                           | no        | Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward. |
+| `per_page`         | `integer`                                                                                                                           | no        | Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large. |
+| `revoked`          | `boolean`                                                                                                                           | no        | Filter by revoked status: true to return only revoked tokens, false for non-revoked                                   |
+| `search`           | `string`                                                                                                                            | no        | Filter tokens by name (partial match)                                                                                 |
+| `sort`             | `string` (`created_asc`, `created_desc`, `expires_asc`, `expires_desc`, `last_used_asc`, `last_used_desc`, `name_asc`, `name_desc`) | no        | Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc  |
+| `state`            | `string` (`all`, `active`, `inactive`)                                                                                              | no        | Token state filter: all, active or inactive. Omitted, GitLab lists every state                                        |
 
 ### `access.token_project_revoke`
 
