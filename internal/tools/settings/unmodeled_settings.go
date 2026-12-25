@@ -63,6 +63,13 @@ type settingSpec struct {
 	nullable bool
 	resets   bool
 	about    string
+	// members are the ones a kindObject setting, or each object of a
+	// kindObjects one, has, and are empty where the server lists none.
+	// membersCheckedByGitLab is set where GitLab refuses any other itself, and
+	// moved names the setting to send for a member the route does not declare.
+	members                map[string]settingSpec
+	membersCheckedByGitLab bool
+	moved                  map[string]string
 }
 
 // flag describes a setting that is on or off.
@@ -323,7 +330,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"ci_stale_runner_managers_cleanup_backlog_limit":             whole("Deleted runner managers waiting for cleanup above which the cleanup of stale ones stops deleting more, or ci_runner_manager_cap_cleanup_backlog_limit when that is lower. The default is 5000."),
 	"ci_stale_runner_managers_cleanup_deletions_per_run":         whole("Stale runner managers one run of the cleanup deletes. The default is 500."),
 	"ci_telemetry_otel_endpoint":                                 text("Address of the OpenTelemetry collector CI job telemetry goes to. Enterprise Edition only.").behind("ci_job_telemetry_settings", "ci_job_telemetry").orNull(),
-	"code_dropdown_custom_clients":                               objects("Clients the Code menu of a project offers to open it with, each with a name and an ssh_url_template or an http_url_template that holds {url} once. The list replaces the one there is."),
+	"code_dropdown_custom_clients":                               objects("Clients the Code menu of a project offers to open it with, each with a name and an ssh_url_template or an http_url_template that holds {url} once. The list replaces the one there is.").holding(codeMenuClientMembers),
 	"code_suggestions_api_rate_limit":                            whole("Code Suggestions requests a minute per user. The default is 60."),
 	"credits_usage_per_day_limit":                                limit("GitLab Credits usage queries a day per user", 3000).behind("enforce_credits_usage_rate_limits").onGitLabCom(),
 	"credits_usage_per_hour_limit":                               limit("GitLab Credits usage queries an hour per user", 300).behind("enforce_credits_usage_rate_limits").onGitLabCom(),
@@ -342,7 +349,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"deny_all_requests_except_allowed":                     flag("Blocks every outbound request of the instance except to the addresses in outbound_local_requests_whitelist. Webhooks, integrations and GitLab Duo stop working until their hosts are on it."),
 	"dependency_firewall_policies_per_configuration_limit": whole("Dependency firewall policies one security policy project may enable, from 0 to 20, unless its top-level group has a limit of its own. The default is 5.").behind("dependency_firewall_access").ultimate(),
 	"dependency_management_settings": object("Limits of the security update scheduler: security_update_scheduler_max_concurrency, jobs at a time from 0 (no limit) to 200, and " +
-		"security_update_scheduler_project_period_in_seconds, seconds between two runs for one project from 0 (no wait) to 86400. A member left out keeps its value.").ultimate(),
+		"security_update_scheduler_project_period_in_seconds, seconds between two runs for one project from 0 (no wait) to 86400. A member left out keeps its value.").holding(dependencyManagementMembers).ultimate(),
 	"dependency_scanning_sbom_scan_api_download_limit": limit("scan result downloads an hour per project through the dependency scanning SBOM API", 6000).ultimate(),
 	"dependency_scanning_sbom_scan_api_upload_limit":   limit("SBOM uploads an hour per project through the dependency scanning SBOM API", 400).ultimate(),
 	"description_and_note_max_size":                    whole("Bytes a description or a comment may hold, at least 1. The default is 1048576."),
@@ -375,7 +382,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"duo_external_agents_enabled":                  flag("Allows external agents.").overwritesUnlocked("group").premium(),
 	"duo_foundational_flows_availability":          flag("Turns foundational flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group and project").premium(),
 	"duo_foundational_flows_enabled":               flag("Allows foundational flows.").overwritesUnlocked("group and project").premium(),
-	"duo_namespace_access_rules":                   objects("Whose members may use which GitLab Duo features: each entry has a features list and a through_namespace object with the id of a group, or no through_namespace for everybody. The list replaces every rule there is, and an empty one removes them all.").premium(),
+	"duo_namespace_access_rules":                   objects("Whose members may use which GitLab Duo features: each entry has a features list and a through_namespace object with the id of a group, or no through_namespace for everybody. The list replaces every rule there is, and an empty one removes them all.").holding(duoAccessRuleMembers).premium(),
 	"duo_remote_flows_availability":                flag("Turns remote flows on for groups to choose, or off with no group able to turn them on.").overwritesUnlocked("group and project").premium(),
 	"duo_remote_flows_enabled":                     flag("Allows GitLab Duo flows to run on CI/CD runners. Ignored on GitLab.com.").overwritesUnlocked("group and project").premium(),
 	"duo_scheduled_automations_availability":       flag("Turns scheduled flows on for groups to choose, or off with no group able to turn them on. A flow runs on its schedule only while duo_remote_flows_enabled and instance_level_ai_beta_features_enabled are on too.").overwritesUnlocked("group and project").premium(),
@@ -407,7 +414,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"fetch_observability_alerts_from_cloud":                             flag("Fetches observability alerts from GitLab's cloud service.").behind("observability_features").ultimate(),
 	"force_pages_access_control":                                        flag("Turns off public access to every GitLab Pages site, whatever its project says. No effect while access control is off in the instance's GitLab Pages configuration."),
 	"foundational_agents_default_enabled":                               flag("Whether foundational agents are on unless foundational_agents_statuses says otherwise. On GitLab.com each top-level group decides instead.").premium(),
-	"foundational_agents_statuses":                                      objects("Foundational agents to turn on or off, each with its reference and enabled. The list replaces the one there is, and an agent left out follows foundational_agents_default_enabled, except an agent the instance does not offer, whose stored status GitLab keeps. On GitLab.com each top-level group decides instead.").premium(),
+	"foundational_agents_statuses":                                      objects("Foundational agents to turn on or off, each with its reference and enabled. The list replaces the one there is, and an agent left out follows foundational_agents_default_enabled, except an agent the instance does not offer, whose stored status GitLab keeps. On GitLab.com each top-level group decides instead.").holding(foundationalAgentMembers).premium(),
 	"gitea_import_limit":                                                limit("Gitea repository list requests a minute per user while importing", 6),
 	"gitlab_product_usage_data_enabled":                                 flag("Sends product usage data to GitLab. Not with snowplow_enabled, and the instance's GITLAB_PRODUCT_USAGE_DATA_ENABLED variable wins over it."),
 	"global_search_block_anonymous_searches_enabled":                    flag("Refuses global search to visitors who are not signed in."),
@@ -535,7 +542,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"show_migrate_from_jenkins_banner":                                  flag("Meant to show a banner on merge requests of projects with Jenkins pipelines that suggests moving to GitLab CI/CD.").doesNothing(),
 	"sidekiq_timezone_override":                                         text("IANA time zone, such as America/Chicago, of every scheduled Sidekiq job. An empty text uses the one of the instance.").orNull(),
 	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: email_otp_enabled, disable_password_authentication_for_users_with_sso_identities, session_expire_from_init and root_moved_permanently_redirection, " +
-		"which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default."),
+		"which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default.").listing(signInRestrictionMembers),
 	"subscription_usage_per_day_limit":                     limit("subscription and trial usage queries a day per user", 40000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_hour_limit":                    limit("subscription and trial usage queries an hour per user", 10000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_minute_limit":                  limit("subscription and trial usage queries a minute per user", 300).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
@@ -554,7 +561,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"vac_project_ids_raw":                                  text("IDs, separated by commas or lines, of the projects that try the experimental tracking of vulnerabilities across several branches. It counts only on GitLab Dedicated, and only while GitLab's vulnerabilities_across_contexts feature flag is off: on, as it is by default, every project has the tracking.").ultimate(),
 	"value_stream_stage_metrics_limit":                     limit("value stream stage metrics a minute per user, or per address signed out, over GraphQL", 0).behind("vsa_stage_metrics_rate_limit"),
 	"vscode_extension_marketplace": object("Extension marketplace of the Web IDE and Workspaces: enabled, preset (open_vsx or custom) and, for custom, custom_values with item_url, service_url and resource_url_template. " +
-		"The object replaces the one there is."),
+		"The object replaces the one there is.").holding(extensionMarketplaceMembers).movedTo(extensionMarketplaceSettings),
 	"vscode_extension_marketplace_enabled":                        flag("Turns on the extension marketplace of the Web IDE and Workspaces."),
 	"vscode_extension_marketplace_extension_host_domain":          text("Domain the Web IDE runs extensions on, apart from the instance's own."),
 	"vscode_extension_marketplace_single_origin_fallback_enabled": flag("Runs Web IDE extensions on the instance's own domain when the extension host domain does not answer. GitLab calls that a high-severity security risk and advises false."),
