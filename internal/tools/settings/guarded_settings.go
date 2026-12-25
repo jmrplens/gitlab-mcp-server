@@ -22,8 +22,15 @@ import "maps"
 // PersonalAccessToken.find_by_token for disable_personal_access_tokens, which
 // is why that one cannot be undone the way it was done. The same holds for
 // enforce_terms, which GlobalPolicy reads for the API as for Git, with only
-// bots and service accounts exempt. The SSH settings were read in
-// Gitlab::GitAccess and Key, the deletions in the cron workers that run them.
+// bots and service accounts exempt. GlobalPolicy refuses the API and Git to an
+// unconfirmed, locked or deactivated user as well, and
+// Gitlab::Auth::UniqueIpsLimiter counts the address it refuses, so one address
+// too many refuses the others. The SSH settings were read in Gitlab::GitAccess
+// and Key, the deletions in the cron workers that run them.
+//
+// A key removed while authorized_keys_enabled is off keeps its line in the
+// file, and still does not work: gitlab-shell sends the key's ID, which
+// API::Support::GitAccessActor no longer finds.
 //
 // The list is what that reading found, not a proof that no other setting can
 // do it: a rate limit set too low refuses people as well. The descriptions a
@@ -32,10 +39,11 @@ var guardedSettings = map[string]settingSpec{
 	"admin_mode": flag("Has administrators sign in again before administrative tasks. An access token then needs the admin_mode scope for them, " +
 		"so with a token that lacks it this route stops answering and cannot turn it off again."),
 	"authorized_keys_enabled": flag("Writes SSH keys to the authorized_keys file. Without it, unless OpenSSH reads keys with AuthorizedKeysCommand, " +
-		"a key added from then on does not work and every one removed keeps working."),
-	"auto_ban_user_on_excessive_projects_download": flag("Bans every user but administrators who downloads more than max_number_of_repository_downloads projects " +
-		"in max_number_of_repository_downloads_within_time_period seconds.").ultimate(),
-	"deactivate_dormant_users": flag("Deactivates, every day, the users with no activity for deactivate_dormant_users_period days. They have to sign in to come back."),
+		"a key added from then on does not work."),
+	"auto_ban_user_on_excessive_projects_download": flag("Bans every user who downloads more than max_number_of_repository_downloads projects that are not public " +
+		"in max_number_of_repository_downloads_within_time_period seconds, but administrators and the users in git_rate_limit_users_allowlist.").ultimate(),
+	"deactivate_dormant_users": flag("Deactivates, every day, the users with no activity for deactivate_dormant_users_period days. " +
+		"The API and Git refuse them, their tokens included, until they sign in to the web interface."),
 	"delete_inactive_projects": flag("Deletes projects with no activity for inactive_projects_delete_after_months months, after a warning by email."),
 	"delete_unconfirmed_users": flag("Deletes users who have not confirmed their email unconfirmed_users_delete_after_days days after they signed up.").premium(),
 	"deletion_adjourned_period": whole("Days from marking a project or group for deletion to deleting it for good, from 1 to 90. " +
@@ -52,8 +60,8 @@ var guardedSettings = map[string]settingSpec{
 	"ecdsa_sk_key_restriction":       smallestKey("ECDSA_SK"),
 	"ed25519_key_restriction":        smallestKey("ED25519"),
 	"ed25519_sk_key_restriction":     smallestKey("ED25519_SK"),
-	"email_confirmation_setting": text("When users confirm their email address: off, soft (some days after they sign up) or hard. " +
-		"hard refuses the sign-in of every user who has not."),
+	"email_confirmation_setting": text("When users confirm their email address: off, soft or hard. " +
+		"hard refuses the sign-in, the API and Git to every user who has not, their tokens included, and soft does from three days after they sign up."),
 	"enabled_git_access_protocol": text("Protocol Git works over: ssh, http, or all for both. " +
 		"ssh refuses every clone and push over HTTP(S) but those of CI/CD jobs, and http every one over SSH."),
 	"enforce_ci_inbound_job_token_scope_enabled": flag("Has every project refuse the CI/CD job tokens of the projects that are not on its allowlist, so jobs that reach another project can start to fail."),
@@ -69,14 +77,15 @@ var guardedSettings = map[string]settingSpec{
 	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate(),
 	"password_authentication_enabled_for_git": flag("Accepts GitLab passwords for Git over HTTP(S). False breaks every clone and push that sends one, while access tokens keep working."),
 	"password_authentication_enabled_for_web": flag("Accepts GitLab passwords in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included."),
-	"require_admin_two_factor_authentication": flag("Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over."),
+	"require_admin_two_factor_authentication": flag("Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
+		"Git then refuses their password too, while access tokens keep working."),
 	"require_two_factor_authentication": flag("Has every user set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
-		"True needs two_factor_grace_period in the patch."),
+		"Git then refuses their password too, while access tokens keep working. True needs two_factor_grace_period in the patch."),
 	"rsa_key_restriction":     smallestKey("RSA"),
 	"signup_enabled":          flag("Lets anyone who reaches the instance create an account. False leaves that to administrators."),
 	"two_factor_grace_period": whole("Hours a user may put off the two-factor authentication the instance requires. 0 gives none."),
-	"unique_ips_limit_enabled": flag("Refuses a user, in the API, Git and sign-in, on every address past unique_ips_limit_per_user " +
-		"in unique_ips_limit_time_window seconds. An automation that changes address is cut off."),
+	"unique_ips_limit_enabled": flag("Once a user is seen on more than unique_ips_limit_per_user addresses in unique_ips_limit_time_window seconds, " +
+		"refuses them the web interface, the API and Git on every address, those already in use and this server's included, until enough of the addresses have sent nothing for that long."),
 }
 
 // guardedUnmodeledSettings are the settings of [unmodeledSettings] named for

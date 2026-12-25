@@ -372,19 +372,23 @@ func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
 func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
 	properties := UpdateSettingsProperties()
 	for name, effect := range map[string]string{
-		"authorized_keys_enabled":                           "every one removed keeps working",
-		"auto_ban_user_on_excessive_projects_download":      "Bans every user",
+		"authorized_keys_enabled":                           "a key added from then on does not work",
+		"auto_ban_user_on_excessive_projects_download":      "but administrators and the users in git_rate_limit_users_allowlist",
+		"deactivate_dormant_users":                          "The API and Git refuse them",
 		"deletion_adjourned_period":                         "already marked for longer",
 		"disable_admin_oauth_scopes":                        "Stops administrators from authorizing",
 		"ed25519_key_restriction":                           "Keys in use that fall short are refused too",
-		"email_confirmation_setting":                        "refuses the sign-in of every user",
+		"email_confirmation_setting":                        "refuses the sign-in, the API and Git to every user who has not",
 		"enabled_git_access_protocol":                       "every clone and push",
 		"enforce_ci_inbound_job_token_scope_enabled":        "allowlist",
 		"enforce_terms":                                     "administrators included",
 		"inactive_resource_access_tokens_delete_after_days": "deleted with its bot user",
 		"max_ssh_key_lifetime":                              "Refuses every SSH key in use",
 		"mldsa44_ed25519_key_restriction":                   "Keys in use that fall short are refused too",
-		"unique_ips_limit_enabled":                          "Refuses a user",
+		"require_admin_two_factor_authentication":           "Git then refuses their password too",
+		"require_email_verification_on_account_locked":      "The API and Git refuse a locked user too",
+		"require_two_factor_authentication":                 "Git then refuses their password too",
+		"unique_ips_limit_enabled":                          "on every address, those already in use",
 	} {
 		t.Run(name, func(t *testing.T) {
 			property, _ := properties[name].(map[string]any)
