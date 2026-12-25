@@ -1510,12 +1510,15 @@ const reasonTransferReasonVersion = "a project or group transfer that GitLab's w
 	"and keeps only whether the release is that one or later. Nothing of the answer is published; admin.metadata_get is " +
 	"the action that answers with the instance metadata."
 
-// reasonBridgesRouteVersion answers the instance version the bridge listing
-// reads to choose its route.
+// reasonBridgesRouteVersion answers the instance version the jobs package
+// reads: the bridge listing to choose its route, the trace read to tell an
+// instance that ignores byte_offset.
 const reasonBridgesRouteVersion = "job.list_bridges sends GET /projects/:id/pipelines/:pipeline_id/trigger_jobs to an " +
-	"instance known to run 19.2 or later and the deprecated bridges route otherwise, so the client reads GET /version " +
-	"first (gitlabclient.AtLeast, once per client) and keeps only whether the release is 19.2 or later. Nothing of the " +
-	"answer is published; admin.metadata_get is the action that answers with the instance metadata."
+	"instance known to run 19.2 or later and the deprecated bridges route otherwise, and job.trace sends a byte_offset " +
+	"above 0 only to one known to run 19.0 or later, since an older one answers the whole log from its start and nothing " +
+	"in the answer shows it. The client reads GET /version first (gitlabclient.AtLeast and RunsRelease, once per client) " +
+	"and keeps only whether the release is that one or later. Nothing of the answer is published; admin.metadata_get is " +
+	"the action that answers with the instance metadata."
 
 // reasonCancelAutoMergeVersion answers the instance version the auto-merge
 // cancel reads to choose its route.

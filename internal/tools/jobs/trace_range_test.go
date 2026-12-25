@@ -8,18 +8,25 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
 // serveTraceRange answers the trace route as GitLab 19.0 and later do: the
 // bytes of log from byte_offset, clamped to its length, at most byte_limit of
-// them. query is told the raw query of each request.
+// them. query is told the raw query of each request for the log.
 func serveTraceRange(t *testing.T, log string, query *string) *gitlabclient.Client {
 	t.Helper()
-	return testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return testutil.NewTestClient(t, &testutil.VersionedGitLab{
+		VersionStatus: http.StatusOK, VersionBody: `{"version":"19.0.0-ee"}`, Next: traceRangeRoute(log, query),
+	})
+}
+
+// traceRangeRoute is the trace route of [serveTraceRange].
+func traceRangeRoute(log string, query *string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != pathJobTrace {
 			http.NotFound(w, r)
 			return
@@ -32,7 +39,7 @@ func serveTraceRange(t *testing.T, log string, query *string) *gitlabclient.Clie
 		}
 		w.Header().Set(testHeaderContentType, "text/plain")
 		_, _ = w.Write([]byte(part))
-	}))
+	})
 }
 
 // TestTrace_ByteRange_ReadsForward verifies what a byte range sends and what
@@ -62,6 +69,14 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 		{"text over 100 KB with no line end is cut at a character", "x" + unbroken, TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "x" + unbroken[:maxTraceBytes-2], maxTraceBytes - 1, true},
 		{"a character cut by the limit is left for the next read", "aé", TraceInput{ByteLimit: 2}, "byte_limit=2", "a", 1, true},
 		{"a character cut by the offset is passed over", "éa", TraceInput{ByteOffset: new(int64(1))}, "byte_offset=1", "a", 3, true},
+		{"a color code cut by the limit is left for the next read", "ab\x1b[31mred\n", TraceInput{ByteLimit: 4}, "byte_limit=4", "ab", 2, true},
+		{"a section marker cut by the limit is left for the next read", "ab section_start:17:step\rtext\n", TraceInput{ByteLimit: 20}, "byte_limit=20", "ab ", 3, true},
+		{"the first letters of a section marker are left for the next read", "ab section_start:17:step\rtext\n", TraceInput{ByteLimit: 7}, "byte_limit=7", "ab ", 3, true},
+		{"a whole marker with no line end is counted and not returned", "section_end:1:a\rtext and more", TraceInput{ByteLimit: 20}, "byte_limit=20", "text", 20, true},
+		{"a live log ending in a color code stops before it", "ab\x1b[3", TraceInput{ByteOffset: new(int64(0))}, "byte_offset=0", "ab", 2, true},
+		{"a live log that wrote only the start of a code answers nothing yet", "ab\x1b[3", TraceInput{ByteOffset: new(int64(2))}, "byte_offset=2", "", 2, true},
+		{"a live log ending in a timestamp stops before it", "ab\n2026-10-13T18:57:48.608003Z 0", TraceInput{ByteLimit: 100}, "byte_limit=100", "ab\n", 3, true},
+		{"bytes that are no character are passed", "\xff\xff\xff\xff", TraceInput{ByteLimit: 2}, "byte_limit=2", "\xff\xff", 2, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,11 +110,13 @@ func TestTrace_ByteRange_ReadsForward(t *testing.T) {
 }
 
 // TestTrace_ByteRange_ReadingOnCoversTheLog verifies that following
-// next_byte_offset from 0 answers every byte of the log once and stops at its
-// end, whatever the limit cuts.
+// next_byte_offset from 0 answers the text of the log once, with nothing of
+// the runner's markup in it, and stops at the log's end, whatever the limit
+// cuts. The smallest limit is the one that holds the longest piece of the log
+// that cannot be cut, its section marker.
 func TestTrace_ByteRange_ReadingOnCoversTheLog(t *testing.T) {
-	log := strings.Repeat("línea de prueba\n", 40) + "no line end €"
-	for _, limit := range []int64{1, 2, 7, 64, maxTraceRangeBytes} {
+	log := "section_start:17:step\r\x1b[0K" + strings.Repeat("línea \x1b[31mde\x1b[0;m prueba\n", 40) + "no line end €"
+	for _, limit := range []int64{23, 29, 64, maxTraceRangeBytes} {
 		t.Run(strconv.FormatInt(limit, 10), func(t *testing.T) {
 			var query string
 			client := serveTraceRange(t, log, &query)
@@ -117,8 +134,82 @@ func TestTrace_ByteRange_ReadingOnCoversTheLog(t *testing.T) {
 				read = append(read, out.Trace...)
 				next = *out.NextByteOffset
 			}
-			if limit >= utf8.UTFMax && string(read) != log {
-				t.Errorf("the parts join to %d bytes, want the log's %d", len(read), len(log))
+			if want := toolutil.StripLogMarkup(log); string(read) != want {
+				t.Errorf("the parts join to %d bytes %.80q, want the log's %d %.80q", len(read), read, len(want), want)
+			}
+		})
+	}
+}
+
+// TestTrace_ByteLimitShorterThanOnePiece_IsRefused verifies that a limit that
+// cannot hold the character or the piece of markup the range begins with is
+// refused with what to send instead. Answering it means either broken text,
+// with the rest of the piece shown by the next read, or the same offset again,
+// which reads as the end of the log.
+func TestTrace_ByteLimitShorterThanOnePiece_IsRefused(t *testing.T) {
+	cases := []struct {
+		name  string
+		log   string
+		input TraceInput
+	}{
+		{"a character", "€\n", TraceInput{ByteLimit: 2}},
+		{"a color code", "ab\x1b[31mred\n", TraceInput{ByteOffset: new(int64(2)), ByteLimit: 4}},
+		{"a section marker", "section_start:17:step\rtext\n", TraceInput{ByteLimit: 16}},
+		{"a timestamp", "2026-10-13T18:57:48.608003Z 00O text\n", TraceInput{ByteLimit: 31}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var query string
+			tc.input.ProjectID, tc.input.JobID = "42", 100
+			out, err := Trace(t.Context(), serveTraceRange(t, tc.log, &query), tc.input)
+			if err == nil {
+				t.Fatalf("Trace() = %q up to byte %d, want a refusal", out.Trace, *out.NextByteOffset)
+			}
+			assertContains(t, err, "is too short to hold")
+			assertContains(t, err, "send a larger byte_limit")
+		})
+	}
+}
+
+// TestTrace_ByteOffset_IsSentOnlyToAnInstanceKnownToReadIt holds a read from
+// past the start of the log to an instance that reads byte_offset. An older
+// one answers the whole log, which looks like the part asked for, so the log
+// is not asked for unless the instance is known to run 19.0.
+func TestTrace_ByteOffset_IsSentOnlyToAnInstanceKnownToReadIt(t *testing.T) {
+	for _, tt := range testutil.ReleaseCases(19, 0) {
+		t.Run(tt.Name, func(t *testing.T) {
+			var query string
+			gitlab := &testutil.VersionedGitLab{VersionStatus: tt.Status, VersionBody: tt.Body, Next: traceRangeRoute("a whole log\n", &query)}
+			_, err := Trace(t.Context(), testutil.NewTestClient(t, gitlab), TraceInput{ProjectID: "42", JobID: 100, ByteOffset: new(int64(2))})
+			tt.AssertHeld(t, gitlab, err, "the log was not read", "byte_offset from 19.0", "tail_lines or around_failures")
+		})
+	}
+}
+
+// TestTrace_RangeEveryReleaseAnswers_ReadsNoVersion verifies that only a
+// byte_offset past the start of the log costs a read of the version: a token
+// that may not read it can still read a log from its start.
+func TestTrace_RangeEveryReleaseAnswers_ReadsNoVersion(t *testing.T) {
+	cases := []struct {
+		name  string
+		input TraceInput
+	}{
+		{"byte 0", TraceInput{ByteOffset: new(int64(0))}},
+		{"a limit alone", TraceInput{ByteLimit: 100}},
+		{"byte 0 with a limit", TraceInput{ByteOffset: new(int64(0)), ByteLimit: 100}},
+		{"no range", TraceInput{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var query string
+			gitlab := &testutil.VersionedGitLab{VersionStatus: http.StatusForbidden, VersionBody: `{"message":"403 Forbidden"}`, Next: traceRangeRoute("a log\n", &query)}
+			tc.input.ProjectID, tc.input.JobID = "42", 100
+			out, err := Trace(t.Context(), testutil.NewTestClient(t, gitlab), tc.input)
+			if err != nil || out.Trace != "a log\n" {
+				t.Errorf("Trace() = %q, %v, want the log", out.Trace, err)
+			}
+			if gitlab.Asked() != 0 || gitlab.Sent() != 1 {
+				t.Errorf("%d version read(s) and %d other request(s), want none and one", gitlab.Asked(), gitlab.Sent())
 			}
 		})
 	}

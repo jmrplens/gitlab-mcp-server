@@ -832,6 +832,55 @@ func TestScanLogMarkup_RawOffset_FindsWhereTheTextFromThereBegins(t *testing.T) 
 	}
 }
 
+// TestUnfinishedLogMarkup_CountsWhatAPartDoesNotFinish verifies which end of
+// a part of a job log is held back for the next one: a piece of markup cut
+// anywhere, as long as it is markup. What only might become markup is held
+// while the log goes on, and is text at its end.
+func TestUnfinishedLogMarkup_CountsWhatAPartDoesNotFinish(t *testing.T) {
+	header := stdoutHeader
+	tests := []struct {
+		name   string
+		in     string
+		goesOn int // what is held when the log holds more
+		atEnd  int // what is held when it does not
+	}{
+		{"nothing", "", 0, 0},
+		{"text", "plain text", 0, 0},
+		{"a whole sequence", "a\x1b[31m", 0, 0},
+		{"a lone escape byte", "a\x1b", 1, 1},
+		{"a sequence with no final byte", "a\x1b[0;3", 5, 5},
+		{"a sequence cut at its intermediate bytes", "a\x1b[0 ", 4, 4},
+		{"an escape byte that begins no sequence", "a\x1b(B", 0, 0},
+		{"a marker with no time", "x section_end:", 12, 12},
+		{"a marker cut in its time", "section_start:179", 17, 17},
+		{"a marker with no name", "section_start:179:", 18, 18},
+		{"a marker with no carriage return", "section_start:1:step", 20, 20},
+		{"a marker cut in its options", "section_start:1:step[collapsed=tr", 33, 33},
+		{"a marker with its options", "section_start:1:step[collapsed=true]", 36, 36},
+		{"a whole marker", "section_start:1:step\r", 0, 0},
+		{"the first letters of a marker", "for sect", 4, 0},
+		{"the word a marker begins with", "section_start", 13, 0},
+		{"the first digits of a header", "text\n2026-1", 6, 0},
+		{"a header cut after its time", "text\n" + header[:28], 28, 28},
+		{"a header cut before its flag", header[:31], 31, 31},
+		{"a whole header", header, 0, 0},
+		{"a time inside a line", "at " + header[:31], 0, 0},
+		{"a number that begins no header", "9999-99", 0, 0},
+		{"an escape byte nothing ends", "\x1b[" + strings.Repeat("0", maxUnfinishedMarkup), 0, 0},
+		{"a sequence cut in a line before", "\x1b[3\ntext", 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := UnfinishedLogMarkup(tt.in, true); got != tt.goesOn {
+				t.Errorf("UnfinishedLogMarkup(%q, true) = %d, want %d", tt.in, got, tt.goesOn)
+			}
+			if got := UnfinishedLogMarkup(tt.in, false); got != tt.atEnd {
+				t.Errorf("UnfinishedLogMarkup(%q, false) = %d, want %d", tt.in, got, tt.atEnd)
+			}
+		})
+	}
+}
+
 // FuzzScanLogMarkup_RawOffset holds ScanLogMarkup to what a caller relies on
 // for any text and any offset into its stripped form. The offsets never decrease
 // and stay inside the log. The log up to the offset strips to the text up to

@@ -56,6 +56,69 @@ var runnerLogHeader = regexp.MustCompile(`^[0-9]{4}-[01][0-9]-[0-3][0-9]T[0-2][0
 // matches, whose last byte is the continuation flag.
 const runnerLogHeaderLength = 32
 
+// maxUnfinishedMarkup is the longest piece of markup [UnfinishedLogMarkup]
+// reports as unfinished. The runner's own are far shorter, a section's name
+// and options the longest, so what outgrows it is text, and an escape byte
+// nothing ends cannot hold a read of the log back forever.
+const maxUnfinishedMarkup = 1 << 10
+
+// The markup [ansiControlSequence] and [logSectionMarker] match, cut anywhere
+// after it can be told from text. A section marker is over at its carriage
+// return, which the runner always writes: until then its name can go on.
+var (
+	unfinishedControlSequence = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]*)?$`)
+	unfinishedSectionMarker   = regexp.MustCompile(`section_(?:start|end):(?:[0-9]+(?::(?:[A-Za-z0-9_.-]+(?:\[[^\]\r\n]*\]?)?)?)?)?$`)
+)
+
+// sectionMarkerWords are the words a section marker opens with.
+var sectionMarkerWords = []string{"section_start:", "section_end:"}
+
+// runnerLogHeaderSample is a header [runnerLogHeader] matches whose every byte
+// can follow any beginning of another one, so a text begins a header exactly
+// when the rest of the sample completes it.
+const runnerLogHeaderSample = "2026-01-01T00:00:00.000000Z 00O "
+
+// UnfinishedLogMarkup returns how many bytes at the end of s, a part of a CI
+// job log, are the beginning of a piece of the runner's markup that s does not
+// finish: an escape sequence, a section marker, or a timestamp header where a
+// line of s begins, s itself being read as beginning one, as [ScanLogMarkup]
+// reads it. It is 0 when s ends in text or in whole markup. Stripped on its
+// own, such a beginning is left in the text, and so is the rest of it at the
+// start of the next part.
+//
+// goesOn says that the log holds more bytes after s. The first letters of a
+// section marker and the first digits of a header also read as text, so they
+// count only then, when reading on from them returns them either way. At the
+// end of the log only what reads as nothing but markup counts.
+func UnfinishedLogMarkup(s string, goesOn bool) int {
+	line := s[strings.LastIndexByte(s, '\n')+1:]
+	shortestHeader := len("2026-01-01T00:00:00.000000Z ")
+	if goesOn {
+		shortestHeader = 1
+	}
+	if len(line) >= shortestHeader && len(line) < runnerLogHeaderLength && runnerLogHeader.MatchString(line+runnerLogHeaderSample[len(line):]) {
+		return len(line)
+	}
+	tail := line[max(0, len(line)-maxUnfinishedMarkup):]
+	for _, piece := range []*regexp.Regexp{unfinishedControlSequence, unfinishedSectionMarker} {
+		if at := piece.FindStringIndex(tail); at != nil {
+			return len(tail) - at[0]
+		}
+	}
+	if !goesOn {
+		return 0
+	}
+	longest := 0
+	for _, word := range sectionMarkerWords {
+		for n := range len(word) {
+			if strings.HasSuffix(tail, word[:n]) {
+				longest = max(longest, n)
+			}
+		}
+	}
+	return longest
+}
+
 // StripLogMarkup removes the markup GitLab Runner writes into a CI job log
 // and leaves the text a person reads, as [ScanLogMarkup] reads it: the header
 // in front of every line of a log the runner timestamps, the section markers

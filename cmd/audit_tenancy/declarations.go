@@ -324,6 +324,7 @@ var notADecision = map[string]exemption{
 	"internal/oauth:maxExactTokenID":             {categoryParsing, "the largest token id a decoded JSON number carries exactly"},
 	"internal/toolutil:minInt64AsFloat":          {categoryParsing, "the lowest float that converts to an int64 exactly"},
 	"internal/toolutil:maxInt64AsFloatExclusive": {categoryParsing, "the first float above the int64 range"},
+	"internal/toolutil:maxUnfinishedMarkup":      {categoryParsing, "the longest end of a part of a job log read as a piece of the runner's markup it does not finish"},
 
 	// One request to GitLab, and one client's re-initialization.
 	"internal/gitlab:healthTimeout":              {categoryRoundTrip, "one direct health request made while a client initializes"},
