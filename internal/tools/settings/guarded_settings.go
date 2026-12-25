@@ -90,8 +90,8 @@ var guardedSettings = map[string]settingSpec{
 		"A lower value also deletes the ones already past it."),
 	"maintenance_mode": flag("Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering.").premium(),
 	"max_personal_access_token_lifetime": whole("Longest life of an access token, in days. Setting or lowering it revokes the tokens that expire later, " +
-		"the one this server uses included.").ultimate(),
-	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate(),
+		"the one this server uses included.").ultimate().orNull(),
+	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate().orNull(),
 	"password_authentication_enabled_for_git": flag("Accepts GitLab passwords for Git over HTTP(S). False breaks every clone and push that sends one, while access tokens keep working."),
 	"password_authentication_enabled_for_web": flag("Accepts GitLab passwords and passkeys in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included."),
 	"require_admin_two_factor_authentication": flag("Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
@@ -146,10 +146,10 @@ var elementTypes = map[valueKind]string{kindTexts: "string", kindObjects: "objec
 // [unmodeledSettings] held to a closed list of values. The object stays open
 // to the rest.
 //
-// A member takes null where the handler does, since the individual surface
-// and the meta surface's full mode hold a call to this schema before the
-// handler runs: a setting GitLab reads null as unset for, and every one
-// client-go models, whose null it leaves out of the request.
+// A member takes null where the handler does and nowhere else, since the
+// individual surface and the meta surface's full mode hold a call to this
+// schema before the handler runs: a setting GitLab reads null as unset for,
+// which for one client-go models is a row of [clearableSettings].
 func UpdateSettingsProperties() map[string]any {
 	named := maps.Clone(guardedSettings)
 	for _, name := range guardedUnmodeledSettings {
@@ -163,7 +163,7 @@ func UpdateSettingsProperties() map[string]any {
 	properties := make(map[string]any, len(named))
 	for name, spec := range named {
 		property := map[string]any{"type": schemaTypes[spec.kind], "description": spec.does()}
-		if _, modeled := guardedSettings[name]; modeled || spec.nullable {
+		if spec.nullable {
 			property["type"] = []any{"null", schemaTypes[spec.kind]}
 		}
 		if element, isList := elementTypes[spec.kind]; isList {

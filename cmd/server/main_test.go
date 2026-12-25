@@ -3589,8 +3589,9 @@ func TestCreateServer_ServedInputSchemas_DescribeTheElementsOfEveryArray(t *test
 // parameter-schema mode with settings the served schema names set to null, and
 // holds what GitLab is sent to be the same on each. A schema that named one
 // strict type refused, on the individual surface alone, a null the handler
-// takes: one that clears a setting, and one on a setting client-go models,
-// which is left out of the request.
+// takes, and one that took null everywhere let through the ones GitLab was
+// never sent: a null that clears a setting is in the body whether client-go
+// models the setting or not, and any other is refused with the whole patch.
 func TestCreateServer_SettingsUpdateWithNull_AnswersTheSameOnEverySurface(t *testing.T) {
 	calls := []struct {
 		name  string
@@ -3609,14 +3610,19 @@ func TestCreateServer_SettingsUpdateWithNull_AnswersTheSameOnEverySurface(t *tes
 			sent:  map[string]any{"security_scan_stale_after_days": nil},
 		},
 		{
-			name: "null on settings client-go models",
-			patch: map[string]any{
-				"signup_enabled": false, "two_factor_grace_period": nil, "max_personal_access_token_lifetime": nil,
-				"disabled_oauth_sign_in_sources": nil, "admin_mode": nil,
-			},
-			sent: map[string]any{"signup_enabled": false},
+			name:  "null that lifts a limit client-go models",
+			patch: map[string]any{"max_personal_access_token_lifetime": nil},
+			sent:  map[string]any{"max_personal_access_token_lifetime": nil},
+		},
+		{
+			name:  "nulls beside another setting",
+			patch: map[string]any{"signup_enabled": false, "max_personal_access_token_lifetime": nil, "max_ssh_key_lifetime": nil},
+			sent:  map[string]any{"signup_enabled": false, "max_personal_access_token_lifetime": nil, "max_ssh_key_lifetime": nil},
 		},
 		{name: "null a setting does not take", patch: map[string]any{"enforce_granular_tokens": nil}},
+		{name: "null a flag client-go models does not take", patch: map[string]any{"signup_enabled": false, "admin_mode": nil}},
+		{name: "null a number client-go models does not take", patch: map[string]any{"signup_enabled": false, "two_factor_grace_period": nil}},
+		{name: "null a list client-go models does not take", patch: map[string]any{"signup_enabled": false, "disabled_oauth_sign_in_sources": nil}},
 	}
 	for _, cfg := range []config.ServerConfig{
 		{ToolSurface: config.ToolSurfaceIndividual},

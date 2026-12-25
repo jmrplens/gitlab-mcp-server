@@ -169,6 +169,8 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"enabled_git_access_protocol": "",
 		"security_scan_stale_after_days": 90,
 		"jira_forge_app_id": "",
+		"max_personal_access_token_lifetime": 90,
+		"max_ssh_key_lifetime": null,
 		"home_page_url": "https://example.com/",
 		"default_branch_name": "main",
 		"dependency_management_settings": null,
@@ -177,26 +179,28 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 	}`
 	client := testutil.NewTestClient(t, answering(answer))
 	out, err := Update(t.Context(), client, UpdateInput{Settings: map[string]any{
-		"Signup_Enabled":                 false,
-		"auto_duo_code_review_enabled":   true,
-		"duo_chat_expiration_days":       float64(60),
-		"gitea_import_limit":             float64(7),
-		"bitbucket_server_import_limit":  float64(9),
-		"duo_availability":               "never_on",
-		"duo_chat_expiration_column":     "created_at",
-		"oauth_access_token_expires_in":  nil,
-		"enabled_git_access_protocol":    "all",
-		"security_scan_stale_after_days": nil,
-		"jira_forge_app_id":              nil,
-		"home_page_url":                  "https://example.com",
-		"dependency_management_settings": map[string]any{},
-		"vscode_extension_marketplace":   map[string]any{"enabled": true},
-		"iframe_rendering_allowlist":     []any{"youtube"},
+		"Signup_Enabled":                     false,
+		"auto_duo_code_review_enabled":       true,
+		"duo_chat_expiration_days":           float64(60),
+		"gitea_import_limit":                 float64(7),
+		"bitbucket_server_import_limit":      float64(9),
+		"duo_availability":                   "never_on",
+		"duo_chat_expiration_column":         "created_at",
+		"oauth_access_token_expires_in":      nil,
+		"enabled_git_access_protocol":        "all",
+		"security_scan_stale_after_days":     nil,
+		"jira_forge_app_id":                  nil,
+		"max_personal_access_token_lifetime": nil,
+		"max_ssh_key_lifetime":               nil,
+		"home_page_url":                      "https://example.com",
+		"dependency_management_settings":     map[string]any{},
+		"vscode_extension_marketplace":       map[string]any{"enabled": true},
+		"iframe_rendering_allowlist":         []any{"youtube"},
 	}})
 	if err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
-	want := []string{"auto_duo_code_review_enabled", "duo_availability", "duo_chat_expiration_days", "oauth_access_token_expires_in"}
+	want := []string{"auto_duo_code_review_enabled", "duo_availability", "duo_chat_expiration_days", "max_personal_access_token_lifetime", "oauth_access_token_expires_in"}
 	if !slices.Equal(out.Unconfirmed, want) {
 		t.Errorf("Unconfirmed = %v, want %v", out.Unconfirmed, want)
 	}
@@ -345,8 +349,9 @@ func TestGet_WithoutNames_SaysNothingAboutTheSettings(t *testing.T) {
 // TestUpdateSettingsProperties_TakeWhatTheHandlerTakes verifies the types of
 // the settings the served schema names: null is in one exactly where the
 // handler takes null, since a schema stricter than the handler refuses the
-// call before it, and a list says what it holds, without which a function
-// calling API refuses the whole tool list.
+// call before it, and where it is, the null is in the body GitLab is sent,
+// alone and beside another setting. A list says what it holds, without which
+// a function calling API refuses the whole tool list.
 func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
 	properties := UpdateSettingsProperties()
 	for name := range properties {
@@ -354,8 +359,30 @@ func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
 			property, _ := properties[name].(map[string]any)
 			types, isList := property["type"].([]any)
 			refused := unsendableSettings(map[string]any{name: nil})
-			if takes := isList && slices.Contains(types, any("null")); takes != (refused.count() == 0) {
-				t.Errorf("the schema types %s as %v, want null in it only where the handler takes null", name, property["type"])
+			takes := isList && slices.Contains(types, any("null"))
+			if takes != (refused.count() == 0) {
+				t.Fatalf("the schema types %s as %v, want null in it only where the handler takes null", name, property["type"])
+			}
+			if !takes {
+				return
+			}
+			for how, patch := range map[string]map[string]any{
+				"alone":                  {name: nil},
+				"beside another setting": {name: nil, "user_oauth_applications": false},
+			} {
+				t.Run(how, func(t *testing.T) {
+					if body := updateBody(t, patch); !reflect.DeepEqual(body, patch) {
+						t.Errorf("GitLab is sent %v, want %v", body, patch)
+					}
+				})
+			}
+		})
+	}
+	for _, name := range []string{"max_personal_access_token_lifetime", "max_ssh_key_lifetime"} {
+		t.Run(name+" can be lifted", func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if want := []any{"null", "integer"}; !reflect.DeepEqual(property["type"], want) {
+				t.Errorf("the schema types %s as %v, want %v: null is the only way to lift it", name, property["type"], want)
 			}
 		})
 	}
