@@ -502,7 +502,11 @@ func TestNpmCLI_ShellGoneByTheTimeTheServerIsUp_StopsTheServer(t *testing.T) {
 	tree := newNpmTree(t)
 	held := filepath.Join(tree.work, "held-in-spawn.js")
 	writeFile(t, held, npmHeldInSpawn, 0o644)
-	shell, server, launcher := tree.shellAroundTheLauncher(t, true, map[string]string{"NODE_OPTIONS": "--require=" + held})
+	// Node splits NODE_OPTIONS at spaces outside double quotes, and inside them
+	// a backslash escapes the next character, so a temporary directory whose
+	// path has a space needs the quotes.
+	preload := "--require=" + strconv.Quote(held)
+	shell, server, launcher := tree.shellAroundTheLauncher(t, true, map[string]string{"NODE_OPTIONS": preload})
 	tree.wantStoppedWithTheShell(t, shell, server, launcher)
 }
 
