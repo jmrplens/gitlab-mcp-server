@@ -221,7 +221,7 @@ type CreateUserRunnerInput struct {
 
 	// The two fields below are the ones client-go's CreateUserRunnerOptions
 	// does not model.
-	TokenExpiresAt        string `json:"token_expires_at,omitempty" tier:"premium" jsonschema:"When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)"`
+	TokenExpiresAt        string `json:"token_expires_at,omitempty" tier:"premium" jsonschema:"When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead (15 days before GitLab 19.5) and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)"`
 	TokenRotationDeadline string `json:"token_rotation_deadline,omitempty" tier:"premium" jsonschema:"Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it. Needs GitLab 18.10 or later, as token_expires_at does (Premium/Ultimate)"`
 }
 
