@@ -403,22 +403,27 @@ func TestUpdate_APIError(t *testing.T) {
 	}
 }
 
-// TestUpdate_BadRequest verifies Update includes the settings-key guidance for
-// GitLab validation errors.
-//
-// The patch names a setting the client models, so the refusal below is not in
-// the way and GitLab is the one saying no: a key the client does not model
-// never reaches the instance at all.
+// TestUpdate_BadRequest verifies that a validation error of GitLab's is
+// answered with its message and a hint that blames a value. The names were
+// checked before the request, so a hint about their spelling would send a
+// model to rewrite what is right.
 func TestUpdate_BadRequest(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"unknown setting"}`)
+		testutil.RespondJSON(w, http.StatusBadRequest, `{"message":{"default_branch_name":["is not a valid branch name"]}}`)
 	}))
 	_, err := Update(context.Background(), client, UpdateInput{Settings: map[string]any{"default_branch_name": "trunk"}})
 	if err == nil {
 		t.Fatal("expected error for 400")
 	}
-	if !strings.Contains(err.Error(), "snake_case") {
-		t.Fatalf("error missing settings guidance: %v", err)
+	for _, want := range []string{"is not a valid branch name", "it refused a value", "admin.settings_get"} {
+		t.Run(want, func(t *testing.T) {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("Update() error = %q, want %q in it", err, want)
+			}
+		})
+	}
+	if strings.Contains(err.Error(), "snake_case") {
+		t.Errorf("Update() error = %q, want nothing about the spelling of a name", err)
 	}
 }
 
@@ -733,10 +738,10 @@ func TestGet_NotFound_CarriesNoHint(t *testing.T) {
 	}
 }
 
-// TestUpdate_Forbidden_CarriesNoSnakeCaseHint verifies that the key-spelling
-// guidance belongs to GitLab's 400: a 403 names the action and says nothing
-// about snake_case, which would send a model to rewrite a patch already right.
-func TestUpdate_Forbidden_CarriesNoSnakeCaseHint(t *testing.T) {
+// TestUpdate_Forbidden_BlamesNoValue verifies that the hint about a refused
+// value belongs to GitLab's 400: a 403 names the action and says nothing about
+// the patch, which would send a model to rewrite one already right.
+func TestUpdate_Forbidden_BlamesNoValue(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":"403 Forbidden"}`)
 	}))
@@ -748,8 +753,8 @@ func TestUpdate_Forbidden_CarriesNoSnakeCaseHint(t *testing.T) {
 	if !strings.HasPrefix(err.Error(), "settings_update: ") {
 		t.Errorf("Update() error = %q, want it to name the settings_update action", err)
 	}
-	if strings.Contains(err.Error(), "snake_case") {
-		t.Errorf("Update() error = %q, want the key-spelling guidance only on a 400", err)
+	if strings.Contains(err.Error(), "refused a value") {
+		t.Errorf("Update() error = %q, want the hint about a value only on a 400", err)
 	}
 }
 

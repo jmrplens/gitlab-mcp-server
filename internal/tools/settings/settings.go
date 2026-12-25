@@ -117,8 +117,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	if _, _, err = client.GL().Settings.UpdateSettings(&opts, gl.WithContext(ctx),
 		toolutil.SendUnmodeledParams(unmodeledSettingParams(input.Settings))); err != nil {
+		// Every name was checked before the request, so a 400 is about a value.
 		return output, toolutil.WrapErrWithStatusHint("settings_update", err, http.StatusBadRequest,
-			"settings keys must use snake_case matching the GitLab API (e.g. signup_enabled, default_project_visibility); use admin.settings_get first to inspect valid keys; requires administrator access")
+			"every name in this patch is a setting GitLab takes, so it refused a value, and its message says which and why; correct that one and send the patch again, or use admin.settings_get to see what the settings hold now")
 	}
 
 	values, err := readCapturedSettings(captured)
