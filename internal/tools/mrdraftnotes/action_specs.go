@@ -6,6 +6,8 @@ package mrdraftnotes
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	gitlabclient "github.com/jmrplens/gitlab-mcp-server/v3/internal/gitlab"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
@@ -77,7 +79,26 @@ func publishAllOutput(ctx context.Context, client *gitlabclient.Client, input Pu
 	if err := PublishAll(ctx, client, input); err != nil {
 		return toolutil.DeleteOutput{}, err
 	}
-	return toolutil.DeleteOutput{Status: "success", Message: fmt.Sprintf("All draft notes published on MR !%d in project %s", input.MRIID, input.ProjectID)}, nil
+	return toolutil.DeleteOutput{Status: "success", Message: publishAllMessage(input)}, nil
+}
+
+// publishAllMessage says what a bulk publish asked GitLab to publish: every
+// draft of the caller, or the ones ids named. GitLab answers both with 204 and
+// no body, also when it left out an ID that is not one of the caller's drafts
+// or kept a draft whose note it could not save (DraftNotes::PublishService),
+// so with ids the text says what was asked and where the outcome shows.
+func publishAllMessage(input PublishAllInput) string {
+	where := fmt.Sprintf("on MR !%d in project %s", input.MRIID, input.ProjectID)
+	if len(input.IDs) == 0 {
+		return "All draft notes published " + where
+	}
+	named := make([]string, len(input.IDs))
+	for i, id := range input.IDs {
+		named[i] = strconv.FormatInt(id, 10)
+	}
+	return fmt.Sprintf("Asked GitLab to publish the draft notes named in ids (%s) %s. Any other draft of yours is still a draft. "+
+		"GitLab does not report an ID that is not one of your drafts, or a draft it could not publish, so check what is left with %s",
+		strings.Join(named, ", "), where, actionDraftNoteList)
 }
 
 func mrDraftNoteReadSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -272,7 +293,7 @@ var draftNoteActionMeta = map[string]toolutil.ActionMetaEntry{
 		Description: "Publish a single draft note as a regular merge request note. Returns: a success confirmation naming the note, merge request, and project. See also: gitlab_mr_draft_note_publish_all, gitlab_mr_draft_note_list.",
 	},
 	"gitlab_mr_draft_note_publish_all": {
-		Usage:   "Publish all of the current user's pending draft notes on a merge request in one call, submitting a complete review, or only the ones ids names on GitLab 19.7 or later. Optionally post a summary note with it (note, internal) and record the caller's reviewer state (reviewer_state: requested_changes or reviewed, which is not an approval). Cannot be undone. Review with mr_review.draft_note_list first.",
+		Usage:   "Publish all of the current user's pending draft notes on a merge request in one call, submitting a complete review, or only the ones ids names, which needs GitLab 19.7 or later and is refused, with nothing published, elsewhere. Optionally post a summary note with it (note, internal) and record the caller's reviewer state (reviewer_state: requested_changes or reviewed, which is not an approval). Cannot be undone. Review with mr_review.draft_note_list first.",
 		Aliases: []string{"publish all draft notes", "submit mr review", "post all pending comments", "finish mr review", "submit review with summary", "request changes on mr review"},
 		Related: []string{actionDraftNoteList, actionDraftNotePublish, "merge_request.approve"},
 		Guidance: map[string]toolutil.ParameterGuidance{
@@ -291,6 +312,6 @@ var draftNoteActionMeta = map[string]toolutil.ActionMetaEntry{
 				CommonConfusions: []string{"reviewed is not an approval. Approve with merge_request.approve instead."},
 			},
 		},
-		Description: "Publish all of the user's pending draft notes on a merge request, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.",
+		Description: "Publish all of the user's pending draft notes on a merge request, or only the ones ids names, optionally with a summary note and a reviewer state. Returns: a success confirmation naming the merge request and project, and the drafts ids named. See also: gitlab_mr_draft_note_list, gitlab_mr_draft_note_publish.",
 	},
 }

@@ -37,6 +37,8 @@ const (
 	pathDraftNotes = "/api/v4/projects/42/merge_requests/1/draft_notes"
 	// pathDraftNoteByID identifies the path draft note by ID constant used by this package.
 	pathDraftNoteByID = "/api/v4/projects/42/merge_requests/1/draft_notes/10"
+	// pathInstanceVersion is the route that answers which release GitLab runs.
+	pathInstanceVersion = "/api/v4/version"
 	// errExpZeroNoteID identifies the err exp zero note ID constant used by this package.
 	errExpZeroNoteID = "expected error for zero note_id"
 )
@@ -558,21 +560,7 @@ func TestDraftNotePublishAll_Body_CarriesExactlyTheReviewOptionsGiven(t *testing
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var body []byte
-			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != pathDraftNotes+"/bulk_publish" || r.Method != http.MethodPost {
-					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-					testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
-					return
-				}
-				read, err := io.ReadAll(r.Body)
-				if err != nil {
-					t.Errorf("read body: %v", err)
-					http.Error(w, "read body", http.StatusInternalServerError)
-					return
-				}
-				body = read
-				w.WriteHeader(http.StatusNoContent)
-			}))
+			client := testutil.NewTestClient(t, recordBulkPublish(t, &body))
 
 			input := tt.input
 			input.ProjectID, input.MRIID = "42", 1
@@ -590,6 +578,31 @@ func TestDraftNotePublishAll_Body_CarriesExactlyTheReviewOptionsGiven(t *testing
 				t.Errorf("bulk_publish body = %#v, want %#v", sent, tt.want)
 			}
 		})
+	}
+}
+
+// recordBulkPublish is a GitLab 19.7 that takes a bulk publish and keeps its
+// body. A call naming no ids that asks for the version is caught by
+// [TestDraftNotePublishAll_WithoutIDs_AsksForNoVersion], not here.
+func recordBulkPublish(t *testing.T, body *[]byte) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case http.MethodGet + " " + pathInstanceVersion:
+			testutil.RespondJSON(w, http.StatusOK, `{"version":"19.7.0-ee"}`)
+		case http.MethodPost + " " + pathDraftNotes + "/bulk_publish":
+			read, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Errorf("read body: %v", err)
+				http.Error(w, "read body", http.StatusInternalServerError)
+				return
+			}
+			*body = read
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
 	}
 }
 
@@ -612,6 +625,103 @@ func TestDraftNotePublishAll_IDsThatNameNoDraft_AreRefused(t *testing.T) {
 				t.Errorf("PublishAll() error = %v, want it to say %q and name %s", err, tt.want, actionDraftNoteList)
 			}
 		})
+	}
+}
+
+// bulkPublishGitLab answers the two requests a bulk publish can send: the
+// instance's version, with versionStatus and versionBody, and the publication
+// itself. It counts both, under atomics because it runs on the httptest
+// server's goroutine.
+type bulkPublishGitLab struct {
+	versionStatus int
+	versionBody   string
+
+	asked, published atomic.Int64
+}
+
+// ServeHTTP counts the request and answers it.
+func (g *bulkPublishGitLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == pathInstanceVersion:
+		g.asked.Add(1)
+		testutil.RespondJSON(w, g.versionStatus, g.versionBody)
+	case r.Method == http.MethodPost && r.URL.Path == pathDraftNotes+"/bulk_publish":
+		g.published.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// TestDraftNotePublishAll_IDs_AreSentOnlyToAnInstanceKnownToReadThem holds a
+// call naming drafts to the one outcome that cannot be undone wrongly:
+// lib/api/draft_notes.rb reads ids from 19.7.0, and an older route ignores
+// them and publishes every pending draft. An instance that is older, that
+// refused its version to the token, that did not answer it or that runs a
+// prerelease of 19.7 is sent nothing to publish, and the refusal names the
+// action that publishes one draft.
+func TestDraftNotePublishAll_IDs_AreSentOnlyToAnInstanceKnownToReadThem(t *testing.T) {
+	const refused = `{"error":"insufficient_granular_scope","error_description":"Access denied: Your Personal Access Token lacks the required permissions: [Metadata: Read]."}`
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		// says is what the refusal says of the instance, empty for a call sent.
+		says string
+	}{
+		{name: "19.6", status: http.StatusOK, body: `{"version":"19.6.2-ee"}`, says: "this instance reports 19.6.2-ee"},
+		{name: "a prerelease of 19.7", status: http.StatusOK, body: `{"version":"19.7.0-pre"}`, says: "this instance reports 19.7.0-pre"},
+		{name: "a release candidate of 19.7", status: http.StatusOK, body: `{"version":"19.7.0-rc42"}`, says: "this instance reports 19.7.0-rc42"},
+		{name: "an Enterprise release candidate of 19.7", status: http.StatusOK, body: `{"version":"19.7.0-rc42-ee"}`, says: "this instance's version could not be read"},
+		{name: "a version refused to the token", status: http.StatusForbidden, body: refused, says: "this instance's version could not be read"},
+		{name: "a version not answered", status: http.StatusNotFound, body: `{"message":"404 Not Found"}`, says: "this instance's version could not be read"},
+		{name: "a version that is not one", status: http.StatusOK, body: `{"version":"unknown"}`, says: "this instance's version could not be read"},
+		{name: "19.7", status: http.StatusOK, body: `{"version":"19.7.0-ee"}`},
+		{name: "a prerelease of 19.8", status: http.StatusOK, body: `{"version":"19.8.0-pre"}`},
+		{name: "20.0", status: http.StatusOK, body: `{"version":"20.0.0"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			gitlab := &bulkPublishGitLab{versionStatus: tt.status, versionBody: tt.body}
+			client := testutil.NewTestClient(t, gitlab)
+
+			// A summary whose quick action is asked about is refused for its ids
+			// all the same: nobody is asked about a call that is not sent.
+			note := "one of two"
+			if tt.says != "" {
+				note += "\n/merge"
+			}
+			err := PublishAll(t.Context(), client, PublishAllInput{ProjectID: "42", MRIID: 1, IDs: []int64{7}, Note: note})
+
+			if tt.says == "" {
+				if err != nil || gitlab.published.Load() != 1 {
+					t.Errorf("PublishAll() error = %v after %d publication(s), want the drafts published once", err, gitlab.published.Load())
+				}
+				return
+			}
+			if got := gitlab.published.Load(); got != 0 {
+				t.Errorf("GitLab was asked to publish %d time(s), want none on an instance not known to read ids", got)
+			}
+			if err == nil {
+				t.Fatal("PublishAll() error = nil, want ids refused")
+			}
+			for _, want := range []string{"nothing was published", "GitLab reads ids from 19.7", tt.says, actionDraftNotePublish} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("PublishAll() error = %q, want it to say %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestDraftNotePublishAll_WithoutIDs_AsksForNoVersion verifies that publishing
+// every draft, which every release does, spends no request on the version and
+// is not refused for it.
+func TestDraftNotePublishAll_WithoutIDs_AsksForNoVersion(t *testing.T) {
+	gitlab := &bulkPublishGitLab{versionStatus: http.StatusOK, versionBody: `{"version":"19.2.0-ee"}`}
+	err := PublishAll(t.Context(), testutil.NewTestClient(t, gitlab), PublishAllInput{ProjectID: "42", MRIID: 1})
+	if err != nil || gitlab.published.Load() != 1 || gitlab.asked.Load() != 0 {
+		t.Errorf("PublishAll() error = %v after %d publication(s) and %d version read(s), want one and none",
+			err, gitlab.published.Load(), gitlab.asked.Load())
 	}
 }
 
@@ -1758,7 +1868,7 @@ func (g *draftUpdateGitLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	g.mu.Unlock()
 	switch {
-	case r.Method == http.MethodGet && r.URL.Path == "/api/v4/version" && g.version != "":
+	case r.Method == http.MethodGet && r.URL.Path == pathInstanceVersion && g.version != "":
 		testutil.RespondJSON(w, http.StatusOK, `{"version":"`+g.version+`"}`)
 	case r.Method == http.MethodGet && r.URL.Path == pathDraftNoteByID && g.draft != "":
 		testutil.RespondJSON(w, http.StatusOK, g.draft)
@@ -1891,7 +2001,7 @@ func TestDraftNoteUpdate_BodyAlone_OnNineteenFiveOrLater_SendsTheBodyAlone(t *te
 			if err != nil {
 				t.Fatalf(fmtUnexpErr, err)
 			}
-			want := []string{http.MethodGet + " /api/v4/version", http.MethodPut + " " + pathDraftNoteByID}
+			want := []string{http.MethodGet + " " + pathInstanceVersion, http.MethodPut + " " + pathDraftNoteByID}
 			if got := gitlab.requests(); !slices.Equal(got, want) {
 				t.Errorf("requests = %v, want %v", got, want)
 			}
