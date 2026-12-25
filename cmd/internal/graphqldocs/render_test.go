@@ -516,7 +516,7 @@ func TestSDKDocuments_TheShellsItRenders_AreWhatClientGoSends(t *testing.T) {
 	_, _, _ = client.WorkItems.GetWorkItem("fullPath", 1)
 	_, _, _ = client.WorkItems.CreateWorkItem("fullPath", "gid://gitlab/WorkItems::Type/1", &gl.CreateWorkItemOptions{Title: "t"})
 	_, _, _ = client.WorkItems.UpdateWorkItem("fullPath", 1, &gl.UpdateWorkItemOptions{})
-	_, _, _ = client.TerraformStates.List("projectFullPath")
+	_, _, _ = client.TerraformStates.List("projectFullPath") //nolint:staticcheck // the deprecated List still builds one of the shells; ListWithOptions sends a constant
 	_, _, _ = client.TerraformStates.Get("projectFullPath", "name")
 	const shellsDriven = 5
 

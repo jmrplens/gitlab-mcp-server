@@ -84,7 +84,10 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 
 	switch actionName {
 	case "commit_list", "file_history":
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaPaginationOverride("")}
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaPaginationOverride(""),
+			toolutil.SchemaEnumOverride("order", "default", "topo"),
+		}
 	}
 
 	switch actionName {
@@ -94,7 +97,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		options.RelatedActions = []string{actionCommitGet, actionCommitDiff, actionCommitStatuses, actionBranchList}
 		options.IndividualTool.Description = "List repository commits for a project, optionally filtered by ref_name, since/until, path, or author. Returns: commit summaries (SHA, title, author, dates, parent IDs, stats, trailers, last pipeline) with pagination metadata. See also: gitlab_commit_get, gitlab_commit_diff, gitlab_commit_statuses, gitlab_branch_list."
 	case "file_history":
-		options.Usage = "List commit history for repository content context with path/ref filters and pagination. This action projects to the same individual tool as commit_list and preserves the same discovery guidance."
+		options.Usage = "List commit history for repository content context with path/ref filters and pagination. The history of a file follows its renames unless follow is false. This action projects to the same individual tool as commit_list and preserves the same discovery guidance."
 		options.Aliases = []string{"file history", "history of changes", "list file commits", "log for path"}
 		options.RelatedActions = []string{actionCommitGet, actionCommitDiff, actionRepositoryTree}
 		options.IndividualTool.Description = "List repository commits for a project, optionally filtered by ref_name, since/until, path, or author. Returns: commit summaries (SHA, title, author, dates, parent IDs, stats, trailers, last pipeline) with pagination metadata. See also: gitlab_commit_get, gitlab_commit_diff, gitlab_commit_statuses, gitlab_branch_list."
@@ -192,7 +195,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		}
 		options.IndividualTool.Description = "Cherry-pick a commit onto a target branch, optionally as a dry run. Returns: the newly created commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_revert."
 	case "commit_revert":
-		options.Usage = "Revert a commit on a target branch, creating a new commit that undoes its changes. Use this to back out a change that has already been merged."
+		options.Usage = "Revert a commit on a target branch, creating a new commit that undoes its changes, optionally as a dry run to detect conflicts before creating the commit. Use this to back out a change that has already been merged."
 		options.Aliases = []string{"revert commit", "undo commit", "back out commit", "create revert"}
 		options.RelatedActions = []string{actionCommitGet, actionBranchList, actionCommitCherryPick}
 		options.ParameterGuidance["sha"] = shaGuidance()
@@ -201,7 +204,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 			ValueSource:    "Target branch to receive the revert commit.",
 			ExampleBinding: `params.branch:"main"`,
 		}
-		options.IndividualTool.Description = "Revert a commit on a target branch, creating a new commit that undoes it. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick."
+		options.IndividualTool.Description = "Revert a commit on a target branch, creating a new commit that undoes it, optionally as a dry run. Returns: the newly created revert commit (SHA, title, author, dates, web URL) or a conflict error. See also: gitlab_commit_get, gitlab_branch_list, gitlab_commit_cherry_pick."
 	case "commit_sequence":
 		options.Usage = "Get a commit's sequence number: how many commits its history holds, the commit itself included, counted along its parent links. Set first_parent=true to follow only the first parent of each merge commit. Use it to number builds or to tell how far a commit is from the root."
 		options.Aliases = []string{"commit sequence number", "count commits in history", "commit depth", "git rev-list count"}
@@ -221,7 +224,7 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		options.ParameterGuidance["sha"] = shaGuidance()
 		options.IndividualTool.Description = "Get the signature (GPG/X.509/SSH) of a commit for authenticity verification. Returns: the signing key ID, primary key ID, signer name/email, verification status, and optional subkey ID. See also: gitlab_commit_get, gitlab_commit_list."
 	case "commit_create":
-		options.Usage = "Create a commit by applying one or more file actions (create/update/delete/move/chmod) to a branch in a single API call. Use for multi-file changes where single-file repository APIs are not enough. With force=true the branch is reset to its starting point plus the new commit and the commits it held are dropped from it, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. A commit without force asks nothing."
+		options.Usage = "Create a commit by applying one or more file actions (create/update/delete/move/chmod) to a branch in a single API call. Use for multi-file changes where single-file repository APIs are not enough. With allow_empty=true and no actions it makes a commit that changes no file, for example to start a pipeline. With force=true the branch is reset to its starting point plus the new commit and the commits it held are dropped from it, so that call needs confirm=true (or an approved elicitation prompt): pass it only after the user approves. A commit without force asks nothing."
 		options.Aliases = []string{"create commit", "commit file changes", "batch commit changes", "commit multiple files"}
 		options.RelatedActions = []string{actionBranchList, actionRepositoryTree, actionCommitGet}
 		options.ParameterGuidance["branch"] = toolutil.ParameterGuidance{
@@ -238,6 +241,8 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaPropertyOverride("actions.action", map[string]any{"enum": []any{"create", "delete", "move", "update", "chmod"}}),
 			toolutil.SchemaEnumOverride("actions.encoding", "text", "base64"),
+			// GitLab refuses a commit with neither, and so does the handler.
+			toolutil.SchemaAnyOfRequired("actions", "allow_empty"),
 		}
 	}
 

@@ -210,9 +210,10 @@ func TestCommit_Trailers_ListWithTrailersReadsEveryValueOfEachTrailer(t *testing
 
 // TestCommit_Rewrite_CherryPicksRevertsAndFindsMergeRequests creates a
 // branch per surface, cherry-picks a commit of the default branch onto it,
-// reverts the cherry-pick there, and then opens a merge request from a
-// second branch and waits until GitLab lists it against the branch's head
-// commit.
+// rehearses the revert of the cherry-pick there and finds the branch as it
+// was, reverts it for real, adds a commit that changes no file, and then
+// opens a merge request from a second branch and waits until GitLab lists it
+// against the branch's head commit.
 //
 // Replaces: TestMeta_CommitExtended, TestIndividual_CommitRevertMergeRequests
 func TestCommit_Rewrite_CherryPicksRevertsAndFindsMergeRequests(t *testing.T) {
@@ -234,9 +235,29 @@ func TestCommit_Rewrite_CherryPicksRevertsAndFindsMergeRequests(t *testing.T) {
 			e.T.Fatalf("cherry-pick answered %+v, want a new commit on %s carrying the picked title", cherry, target.Name)
 		}
 
+		onTarget := withParams(params, map[string]any{"ref_name": target.Name, "order": "topo", "follow": false, "path": "cherry-" + string(surface) + ".txt"})
+		rehearsed := harness.Do[commits.Output](s, actionRepositoryCommitRevert, withParams(params, map[string]any{"sha": cherry.ID, "branch": target.Name, "dry_run": true}))
+		if rehearsed.ID != "" {
+			e.T.Errorf("the dry run of the revert answered %+v, want no commit", rehearsed)
+		}
+		if listed := harness.Do[commits.ListOutput](s, actionRepositoryCommitList, onTarget); len(listed.Commits) != 1 || listed.Commits[0].ID != cherry.ID {
+			e.T.Errorf("after the dry run %s holds %v for the file, want the cherry-pick %s alone", target.Name, commitIDs(listed.Commits), cherry.ShortID)
+		}
+
 		reverted := harness.Do[commits.Output](s, actionRepositoryCommitRevert, withParams(params, map[string]any{"sha": cherry.ID, "branch": target.Name}))
 		if reverted.ID == "" || reverted.ID == cherry.ID {
 			e.T.Errorf("revert answered %+v, want a new commit on %s undoing %s", reverted, target.Name, fixture.ShortSHA(cherry.ID))
+		}
+
+		// GitLab takes allow_empty from 18.8 on; an earlier one requires the
+		// actions the call leaves out.
+		if e.GitLabAtLeast(18, 8) {
+			empty := harness.Do[commits.Output](s, actionRepositoryCommitCreate, withParams(params, map[string]any{
+				"branch": target.Name, "commit_message": "chore: a commit that changes no file", "allow_empty": true,
+			}))
+			if empty.ID == "" || !slices.Equal(empty.ParentIDs, []string{reverted.ID}) {
+				e.T.Errorf("the empty commit answered %+v, want a commit whose parent is the revert %s", empty, reverted.ShortID)
+			}
 		}
 
 		source := fixture.NewBranch(e, project, e.Name("source"))

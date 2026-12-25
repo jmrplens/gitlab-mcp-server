@@ -130,12 +130,6 @@ func declaredRequiredness() map[declarationKey]declaration {
 				"in its target_audience claim, and audience_name! answers 400 to a request of any other credential without " +
 				"it; this server authenticates with a personal or OAuth access token, so the handler refuses the call without it",
 		},
-		{action: "repository.commit_create", field: "actions"}: {
-			DirectionGitLabOptional, categoryUnusableWithout,
-			"lib/api/commits.rb documents actions as required unless allow_empty is true, and validate_actions_allow_empty! " +
-				"answers 400 to a commit without either; client-go's CreateCommitOptions cannot send allow_empty, so a call " +
-				"without actions is always refused",
-		},
 
 		// Settings routes whose one attribute this action sends.
 		{action: "pipeline.resource_group_edit", field: "process_mode"}: {

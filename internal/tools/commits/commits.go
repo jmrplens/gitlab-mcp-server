@@ -37,7 +37,8 @@ type CreateInput struct {
 	StartBranch   string               `json:"start_branch,omitempty" jsonschema:"Branch to start from if target branch does not exist"`
 	StartSHA      string               `json:"start_sha,omitempty"    jsonschema:"SHA to start from if target branch does not exist (alternative to start_branch)"`
 	StartProject  string               `json:"start_project,omitempty" jsonschema:"Project ID or path of the source project to start the branch from (for cross-project commits)"`
-	Actions       []Action             `json:"actions"         jsonschema:"List of file actions (create, update, delete, move, chmod),required"`
+	Actions       []Action             `json:"actions,omitempty" jsonschema:"List of file actions (create, update, delete, move, chmod). Required unless allow_empty is true"`
+	AllowEmpty    bool                 `json:"allow_empty,omitempty" jsonschema:"When true, create a commit that changes no file, with actions left out. GitLab ignores it on a commit with actions. Needs GitLab 18.8"`
 	AuthorEmail   string               `json:"author_email,omitempty" jsonschema:"Custom author email"`
 	AuthorName    string               `json:"author_name,omitempty"  jsonschema:"Custom author name"`
 	Stats         *bool                `json:"stats,omitempty"        jsonschema:"Include commit stats (additions, deletions, total) in the response (default true). Pass false to leave them out"`
@@ -76,6 +77,10 @@ type Output struct {
 	ExtendedTrailers map[string][]string `json:"extended_trailers,omitempty"`
 	LastPipeline     *LastPipelineOutput `json:"last_pipeline,omitempty"`
 	Stats            *CommitStatsOutput  `json:"stats,omitempty"`
+
+	// revert says the answer is a revert's, so that the card of a dry run,
+	// which holds no commit, names the action that was rehearsed.
+	revert bool
 }
 
 // CommitStatsOutput mirrors gl.CommitStats: line additions/deletions/total
@@ -134,6 +139,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if input.ProjectID == "" {
 		return Output{}, errors.New("commitCreate: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	if len(input.Actions) == 0 && !input.AllowEmpty {
+		return Output{}, errors.New("commitCreate: give at least one file action in actions, or set allow_empty to true to create a commit that changes no file")
+	}
 	if err := toolutil.ConfirmCommitForce(ctx, "commitCreate", input.Force, string(input.ProjectID), input.Branch); err != nil {
 		return Output{}, err
 	}
@@ -183,6 +191,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	if input.Force {
 		opts.Force = new(true)
+	}
+	if input.AllowEmpty {
+		opts.AllowEmpty = new(true)
 	}
 
 	commit, _, err := client.GL().Commits.CreateCommit(string(input.ProjectID), opts, gl.WithContext(ctx))
@@ -288,6 +299,8 @@ type ListInput struct {
 	Since       string               `json:"since,omitempty"       jsonschema:"Return commits after this date (ISO 8601 format, e.g. 2025-01-01T00:00:00Z)"`
 	Until       string               `json:"until,omitempty"       jsonschema:"Return commits before this date (ISO 8601 format, e.g. 2025-12-31T23:59:59Z)"`
 	Path        string               `json:"path,omitempty"        jsonschema:"File path to filter commits by (only commits touching this path)"`
+	Follow      *bool                `json:"follow,omitempty"      jsonschema:"When path names a single file, whether to follow its renames (default true). Pass false to list only the commits made while the file had its current path. GitLab can refuse true together with pagination=keyset. Needs GitLab 18.10"`
+	Order       string               `json:"order,omitempty"       jsonschema:"Order of the commits: default (newest first) or topo (every commit before its parents, as git log --topo-order lists them)"`
 	Author      string               `json:"author,omitempty"      jsonschema:"Filter by commit author name or email"`
 	All         bool                 `json:"all,omitempty"         jsonschema:"Retrieve every commit from the whole repository (across all branches)"`
 	WithStats   bool                 `json:"with_stats,omitempty"  jsonschema:"Include commit stats (additions, deletions, total)"`
@@ -314,7 +327,7 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 		return ListOutput{}, errors.New("commitList: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 
-	opts := &gl.ListCommitsOptions{}
+	opts := &gl.ListCommitsOptions{Follow: input.Follow}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.LegacyPagination(input.KeysetPaginationInput))
 	if input.RefName != "" {
 		opts.RefName = new(input.RefName)
@@ -327,6 +340,9 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	if input.Path != "" {
 		opts.Path = new(input.Path)
+	}
+	if input.Order != "" {
+		opts.Order = new(gl.CommitOrderValue(input.Order))
 	}
 	if input.Author != "" {
 		opts.Author = new(input.Author)
@@ -1006,6 +1022,7 @@ type RevertInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	SHA       string               `json:"sha"        jsonschema:"Commit SHA to revert,required"`
 	Branch    string               `json:"branch"     jsonschema:"Target branch name,required"`
+	DryRun    bool                 `json:"dry_run,omitempty"  jsonschema:"If true, does not create the commit but checks for conflicts"`
 }
 
 // Revert reverts a commit on a target branch.
@@ -1019,18 +1036,23 @@ func Revert(ctx context.Context, client *gitlabclient.Client, input RevertInput)
 	opts := &gl.RevertCommitOptions{
 		Branch: new(input.Branch),
 	}
+	if input.DryRun {
+		opts.DryRun = new(true)
+	}
 	commit, _, err := client.GL().Commits.RevertCommit(string(input.ProjectID), input.SHA, opts, gl.WithContext(ctx))
 	if err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
-			return Output{}, toolutil.WrapErrWithHint("revertCommit", err, "the commit may already be reverted or the branch may not exist")
+			return Output{}, toolutil.WrapErrWithHint("revertCommit", err, "the branch may already have the change undone, or later changes on it may conflict with the revert")
 		case toolutil.IsHTTPStatus(err, http.StatusConflict):
 			return Output{}, toolutil.WrapErrWithHint("revertCommit", err, "revert has merge conflicts. Resolve manually or revert on a different branch")
 		default:
 			return Output{}, toolutil.WrapErrWithMessage("revertCommit", err)
 		}
 	}
-	return ToOutput(commit), nil
+	out := ToOutput(commit)
+	out.revert = true
+	return out, nil
 }
 
 // ---------------------------------------------------------------------------

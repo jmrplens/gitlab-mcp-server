@@ -108,7 +108,7 @@ func commitIdent(name, email string) string {
 // that had been made.
 func FormatOutputMarkdown(c Output) string {
 	if c.ID == "" && c.ShortID == "" {
-		return formatNoCommitMarkdown()
+		return formatNoCommitMarkdown(c.revert)
 	}
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "Commit "+c.ShortID)
@@ -129,13 +129,20 @@ func FormatOutputMarkdown(c Output) string {
 }
 
 // formatNoCommitMarkdown is the answer to a call GitLab returned no commit
-// for: a dry run reports whether the change applies and commits nothing.
-func formatNoCommitMarkdown() string {
+// for: a dry run reports whether the change applies and commits nothing. Its
+// first hint names the action that was rehearsed, the revert or the
+// cherry-pick, so following it does not apply the commit a caller means to
+// undo.
+func formatNoCommitMarkdown(revert bool) string {
+	forReal := toolutil.HintAction(actionCommitCherryPick, "apply the commit for real")
+	if revert {
+		forReal = toolutil.HintAction(actionCommitRevert, "revert the commit for real")
+	}
 	var b strings.Builder
 	card := toolutil.NewCard(&b, "No Commit Created")
 	card.Note("GitLab returned no commit. A dry run reports whether the change would apply cleanly and commits nothing; run the same action without dry_run to commit it.")
 	card.End(
-		toolutil.HintAction(actionCommitCherryPick, "apply the commit for real"),
+		forReal,
 		toolutil.HintAction(actionCommitList, "check the branch for the commit"),
 	)
 	return b.String()
