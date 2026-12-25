@@ -1753,12 +1753,12 @@
           "additionalProperties": false,
           "properties": {
             "created_after": {
-              "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "created_before": {
-              "description": "Return tokens created before this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -1780,12 +1780,12 @@
               ]
             },
             "last_used_after": {
-              "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "last_used_before": {
-              "description": "Return tokens last used before this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -1988,12 +1988,12 @@
           "additionalProperties": false,
           "properties": {
             "created_after": {
-              "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "created_before": {
-              "description": "Return tokens created before this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -2008,12 +2008,12 @@
               "type": "string"
             },
             "last_used_after": {
-              "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "last_used_before": {
-              "description": "Return tokens last used before this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -2303,12 +2303,12 @@
           "additionalProperties": false,
           "properties": {
             "created_after": {
-              "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "created_before": {
-              "description": "Return tokens created before this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -2323,12 +2323,12 @@
               "type": "string"
             },
             "last_used_after": {
-              "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "last_used_before": {
-              "description": "Return tokens last used before this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -8824,7 +8824,23 @@
                 "sign_in_restrictions": {
                   "additionalProperties": false,
                   "description": "How users may sign in, with these members, each true or false: email_otp_enabled, disable_password_authentication_for_users_with_sso_identities, session_expire_from_init and root_moved_permanently_redirection, which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default.",
-                  "properties": {},
+                  "properties": {
+                    "disable_password_authentication_for_users_with_sso_identities": {
+                      "type": "boolean"
+                    },
+                    "email_otp_enabled": {
+                      "type": "boolean"
+                    },
+                    "require_minimum_email_based_otp_for_users_with_passwords": {
+                      "type": "boolean"
+                    },
+                    "root_moved_permanently_redirection": {
+                      "type": "boolean"
+                    },
+                    "session_expire_from_init": {
+                      "type": "boolean"
+                    }
+                  },
                   "type": "object"
                 },
                 "signup_enabled": {
@@ -27697,7 +27713,7 @@
               "type": "string"
             },
             "end_date": {
-              "description": "Return milestones with a due date on or before this date (YYYY-MM-DD)",
+              "description": "Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date",
               "type": "string"
             },
             "group_id": {
@@ -27765,7 +27781,7 @@
               "type": "string"
             },
             "start_date": {
-              "description": "Return milestones with a start date on or after this date (YYYY-MM-DD)",
+              "description": "Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date",
               "format": "date",
               "type": "string"
             },
@@ -27783,12 +27799,12 @@
               "type": "string"
             },
             "updated_after": {
-              "description": "Return milestones updated after date (YYYY-MM-DD)",
+              "description": "Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "updated_before": {
-              "description": "Return milestones updated before date (YYYY-MM-DD)",
+              "description": "Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             }
@@ -51834,7 +51850,7 @@
               "type": "integer"
             },
             "byte_offset": {
-              "description": "Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures",
+              "description": "Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and a value above 0 is refused for an instance not known to run it, which would answer from the start of the log. Cannot be combined with tail_lines or around_failures",
               "minimum": 0,
               "type": [
                 "null",
@@ -75180,7 +75196,7 @@
               "type": "string"
             },
             "end_date": {
-              "description": "Return milestones with a due date on or before this date (YYYY-MM-DD)",
+              "description": "Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date",
               "type": "string"
             },
             "iids": {
@@ -75244,7 +75260,7 @@
               "type": "string"
             },
             "start_date": {
-              "description": "Return milestones with a start date on or after this date (YYYY-MM-DD)",
+              "description": "Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date",
               "format": "date",
               "type": "string"
             },
@@ -75262,12 +75278,12 @@
               "type": "string"
             },
             "updated_after": {
-              "description": "Return milestones updated after date (YYYY-MM-DD)",
+              "description": "Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "updated_before": {
-              "description": "Return milestones updated before date (YYYY-MM-DD)",
+              "description": "Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             }
@@ -91591,7 +91607,7 @@
               ]
             },
             "token_expires_at": {
-              "description": "When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)",
+              "description": "When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead (15 days before GitLab 19.5) and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)",
               "format": "date-time",
               "type": "string"
             },
@@ -92625,12 +92641,12 @@
           "additionalProperties": false,
           "properties": {
             "created_after": {
-              "description": "Return tokens created on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "created_before": {
-              "description": "Return tokens created before this date (YYYY-MM-DD)",
+              "description": "Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
@@ -92645,12 +92661,12 @@
               "type": "string"
             },
             "last_used_after": {
-              "description": "Return tokens last used on or after this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },
             "last_used_before": {
-              "description": "Return tokens last used before this date (YYYY-MM-DD)",
+              "description": "Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC",
               "format": "date-time",
               "type": "string"
             },

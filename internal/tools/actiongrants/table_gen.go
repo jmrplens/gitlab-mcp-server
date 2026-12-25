@@ -7311,7 +7311,7 @@ var table = finegrained.Table{
 		{ID: "job.token_scope_patch", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{822}}},
 		{ID: "job.token_scope_remove_group", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{823}}},
 		{ID: "job.token_scope_remove_project", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{824}}},
-		{ID: "job.trace", Classic: finegrained.ClassicReadAPI, Paths: [][]uint32{{825}}},
+		{ID: "job.trace", Classic: finegrained.ClassicReadAPI, Paths: [][]uint32{{825}}, Optional: []uint32{161}},
 		{ID: "job.wait", Classic: finegrained.ClassicReadAPI, Paths: [][]uint32{{809}}},
 		{ID: "member_role.create_admin", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{826}}},
 		{ID: "member_role.create_group", Classic: finegrained.ClassicAPI, Paths: [][]uint32{{827}}},

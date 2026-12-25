@@ -3157,7 +3157,7 @@ Create a runner linked to the current user. Returns: runner ID, authentication t
 - `run_untagged` (boolean): Whether the runner can run untagged jobs
 - `runner_type` (string) (required): Runner scope: instance_type (shared), group_type (requires group_id), or project_type (requires project_id).
 - `tag_list` (array of strings): List of runner tags
-- `token_expires_at` (string): When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)
+- `token_expires_at` (string): When the authentication token expires (ISO 8601 date and time), between 5 minutes and 21 days ahead (15 days before GitLab 19.5) and within the instance, group or project limit. It holds for this first token only, not for the one a rotation issues. When omitted, the expiry comes from those settings. Needs GitLab 18.10 or later: an older one ignores it and the token can never expire, so the call is refused there, and where the version cannot be read (Premium/Ultimate)
 - `token_rotation_deadline` (string): Time after which GitLab refuses to rotate the token (ISO 8601 date and time), in the future and no later than token_expires_at, which it requires. The same time as token_expires_at turns rotation off, and a rotation clears it. Needs GitLab 18.10 or later, as token_expires_at does (Premium/Ultimate)
 
 Annotations: readOnly=false, destructive=false, idempotent=false, openWorld=true
@@ -6687,13 +6687,13 @@ List all access tokens for a GitLab group. Filter by state (active, inactive).
 
 **Parameters:**
 
-- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `created_after` (string): Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `last_used_before` (string): Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
@@ -8089,7 +8089,7 @@ List milestones in a group with filtering and pagination. Returns: matching grou
 **Parameters:**
 
 - `containing_date` (string): Return milestones containing this date (YYYY-MM-DD)
-- `end_date` (string): Return milestones with a due date on or before this date (YYYY-MM-DD)
+- `end_date` (string): Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `iids` (array of integers): Filter by milestone IIDs
 - `include_ancestors` (boolean): Include milestones from ancestor groups
@@ -8100,11 +8100,11 @@ List milestones in a group with filtering and pagination. Returns: matching grou
 - `search` (string): Search milestones by title or description
 - `search_title` (string): Search milestones by title only
 - `sort` (string): Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc
-- `start_date` (string): Return milestones with a start date on or after this date (YYYY-MM-DD)
+- `start_date` (string): Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date
 - `state` (string): Filter by state: active, closed or all, the default
 - `title` (string): Filter by exact milestone title
-- `updated_after` (string): Return milestones updated after date (YYYY-MM-DD)
-- `updated_before` (string): Return milestones updated before date (YYYY-MM-DD)
+- `updated_after` (string): Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `updated_before` (string): Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -11383,7 +11383,7 @@ Get CI job trace output, the end of it when it is over 100 KB, a part of it read
 
 - `around_failures` (boolean): Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines
 - `byte_limit` (integer): Ask GitLab for at most this many bytes of the log from byte_offset, 1 to 512000, counted before the runner's color codes and timestamps are removed. The text ends at the last whole line of them. GitLab reads it from 19.0. Cannot be combined with tail_lines or around_failures
-- `byte_offset` (integer): Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures
+- `byte_offset` (integer): Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and a value above 0 is refused for an instance not known to run it, which would answer from the start of the log. Cannot be combined with tail_lines or around_failures
 - `failure_pattern` (string): With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed
 - `job_id` (integer) (required): Job ID to get trace log for
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
@@ -12062,13 +12062,13 @@ List the enterprise personal access tokens under a GitLab.com group's credential
 
 **Parameters:**
 
-- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `created_after` (string): Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
-- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `last_used_before` (string): Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status
@@ -12119,10 +12119,10 @@ List the enterprise SSH keys under a GitLab.com group's credentials inventory (U
 
 **Parameters:**
 
-- `created_after` (string): Return keys created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return keys created before this date (YYYY-MM-DD)
-- `expires_after` (string): Return keys expiring on or after this date (YYYY-MM-DD)
-- `expires_before` (string): Return keys expiring on or before this date (YYYY-MM-DD)
+- `created_after` (string): Return keys created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return keys created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
+- `expires_after` (string): Return keys that expire at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `expires_before` (string): Return keys that expire at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `group_id` (string or integer) (required): Group ID or URL-encoded path
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
@@ -12135,12 +12135,12 @@ List the impersonation tokens of a user. Returns: each token's id, name, active 
 
 **Parameters:**
 
-- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `created_after` (string): Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
-- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `last_used_before` (string): Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
@@ -12945,7 +12945,7 @@ List milestones in one project with state/title/search filters, ancestor inclusi
 **Parameters:**
 
 - `containing_date` (string): Return milestones containing this date (YYYY-MM-DD)
-- `end_date` (string): Return milestones with a due date on or before this date (YYYY-MM-DD)
+- `end_date` (string): Return milestones that start on or before this date (YYYY-MM-DD) or have no start date. GitLab reads it only together with start_date
 - `iids` (array of integers): Filter by milestone IIDs
 - `include_ancestors` (boolean): Include milestones from parent groups
 - `include_parent_milestones` (boolean): Deprecated (GitLab 16.7+): use include_ancestors instead. Include milestones from parent groups
@@ -12955,11 +12955,11 @@ List milestones in one project with state/title/search filters, ancestor inclusi
 - `search` (string): Search milestones by title or description
 - `search_title` (string): Search milestones by title only
 - `sort` (string): Order of the milestones, a field and a direction in one value: due_date_asc (GitLab's default), due_date_desc, start_date_asc, start_date_desc, name_asc, name_desc, created_asc, created_desc, updated_asc or updated_desc
-- `start_date` (string): Return milestones with a start date on or after this date (YYYY-MM-DD)
+- `start_date` (string): Return milestones due on or after this date (YYYY-MM-DD) or with no due date. GitLab reads it only together with end_date
 - `state` (string): Filter by state: active, closed or all, the default
 - `title` (string): Filter by exact milestone title
-- `updated_after` (string): Return milestones updated after date (YYYY-MM-DD)
-- `updated_before` (string): Return milestones updated before date (YYYY-MM-DD)
+- `updated_after` (string): Return milestones updated at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `updated_before` (string): Return milestones updated at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 
 Annotations: readOnly=true, destructive=false, idempotent=true, openWorld=true
 
@@ -15795,12 +15795,12 @@ List personal access tokens. Filter by state, search by name, or filter by user 
 
 **Parameters:**
 
-- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `created_after` (string): Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
-- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `last_used_before` (string): Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `revoked` (boolean): Filter by revoked status: true to return only revoked tokens, false for non-revoked
@@ -16391,12 +16391,12 @@ List all access tokens for a GitLab project. Filter by state (active, inactive).
 
 **Parameters:**
 
-- `created_after` (string): Return tokens created on or after this date (YYYY-MM-DD)
-- `created_before` (string): Return tokens created before this date (YYYY-MM-DD)
+- `created_after` (string): Return tokens created at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `created_before` (string): Return tokens created at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `expires_after` (string): Return tokens that expire on or after this date (YYYY-MM-DD)
 - `expires_before` (string): Return tokens that expire before this date (YYYY-MM-DD)
-- `last_used_after` (string): Return tokens last used on or after this date (YYYY-MM-DD)
-- `last_used_before` (string): Return tokens last used before this date (YYYY-MM-DD)
+- `last_used_after` (string): Return tokens last used at or after this ISO 8601 time, such as 2026-01-01T08:30:00Z. A plain date is read as midnight UTC
+- `last_used_before` (string): Return tokens last used at or before this ISO 8601 time, such as 2026-02-01T18:00:00Z. A plain date is read as midnight UTC
 - `page` (integer): Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.
 - `per_page` (integer): Items per page. Defaults to 20, minimum 1, maximum 100. Use 100 to minimize round trips when the result set is large.
 - `project_id` (string or integer) (required): Project ID or URL-encoded path
