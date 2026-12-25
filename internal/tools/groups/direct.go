@@ -22,6 +22,9 @@ type MemberDirectListInput struct {
 	Query        string               `json:"query,omitempty"          jsonschema:"Filter members by name or username"`
 	UserIDs      []int64              `json:"user_ids,omitempty"       jsonschema:"Filter the result to the given user IDs"`
 	ShowSeatInfo *bool                `json:"show_seat_info,omitempty" jsonschema:"Include seat information for each member (Premium/Ultimate)"`
+	SkipUsers    []int64              `json:"skip_users,omitempty"     jsonschema:"Leave out the members with these user IDs. Only a GitLab Enterprise Edition instance applies it, and Community Edition ignores it and lists every member"`
+
+	WithSAMLIdentity bool `json:"with_saml_identity,omitempty" tier:"premium" jsonschema:"Limit to the members with a linked SAML identity (Premium/Ultimate). It takes a group with SAML single sign-on and a caller who may see its identities, such as an Owner: GitLab ignores the filter otherwise and lists every member"`
 	toolutil.PaginationInput
 }
 
@@ -53,7 +56,8 @@ func MemberDirectList(ctx context.Context, client *gitlabclient.Client, input Me
 		return MemberListOutput{}, toolutil.ErrRequiredString(op, paramGroupID)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	members, resp, err := client.GL().Groups.ListGroupMembers(string(input.GroupID), memberDirectListOptions(input), gl.WithContext(ctx))
+	members, resp, err := client.GL().Groups.ListGroupMembers(string(input.GroupID), memberDirectListOptions(input), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"skip_users": input.SkipUsers, "with_saml_identity": input.WithSAMLIdentity}))
 	if err != nil {
 		return MemberListOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
 			"verify group_id with group.get; private group membership requires the caller to be a member")

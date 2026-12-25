@@ -208,6 +208,7 @@ type ListSharedProjectsInput struct {
 	WithCustomAttributes     *bool                `json:"with_custom_attributes,omitempty"      jsonschema:"Include custom attributes in the response"`
 	WithIssuesEnabled        *bool                `json:"with_issues_enabled,omitempty"         jsonschema:"Limit to projects with issues enabled"`
 	WithMergeRequestsEnabled *bool                `json:"with_merge_requests_enabled,omitempty" jsonschema:"Limit to projects with merge requests enabled"`
+	CustomAttributes         map[string]string    `json:"custom_attributes,omitempty"           jsonschema:"Limit to projects with these custom attribute key/value pairs (administrators only, and GitLab ignores it for anyone else). Distinct from with_custom_attributes, which only includes them in the response"`
 	toolutil.PaginationInput
 }
 
@@ -267,7 +268,8 @@ func ListSharedProjects(ctx context.Context, client *gitlabclient.Client, input 
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	applyListSharedProjectsOptions(input, opts)
 
-	projects, resp, err := client.GL().Groups.ListGroupSharedProjects(string(input.GroupID), opts, gl.WithContext(ctx))
+	projects, resp, err := client.GL().Groups.ListGroupSharedProjects(string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"custom_attributes": input.CustomAttributes}))
 	if err != nil {
 		return SharedProjectsListOutput{}, toolutil.WrapErrWithStatusHint("groupListSharedProjects", err, http.StatusNotFound,
 			"verify group_id with group.get. Shared projects are projects shared *into* this group from elsewhere, not the group's own projects")

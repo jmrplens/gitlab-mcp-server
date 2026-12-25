@@ -557,8 +557,12 @@ func applyGroupInputEnums(individualTool string, options *toolutil.ActionSpecOpt
 		)
 	case "gitlab_group_create":
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides, groupCreateUpdateEnumOverrides(false)...)
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides, createSettingsOverrides()...)
 	case "gitlab_group_update":
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides, groupCreateUpdateEnumOverrides(true)...)
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides, updateSettingsOverrides()...)
+	case "gitlab_group_members_list":
+		options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.SchemaEnumOverride("state", "awaiting", "active"))
 	case "gitlab_group_share_with_group":
 		options.InputSchemaOverrides = append(options.InputSchemaOverrides, toolutil.GroupAccessLevels.SchemaOverride("group_access"))
 	}

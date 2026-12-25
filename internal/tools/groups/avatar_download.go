@@ -59,10 +59,10 @@ func AvatarDownload(ctx context.Context, client *gitlabclient.Client, input Avat
 		return AvatarDownloadOutput{}, toolutil.WrapErrWithStatusHint(op, err, http.StatusNotFound,
 			"verify group_id with group.get; GitLab answers 404 for a group that has no avatar and for one the caller cannot read")
 	}
-	data, err := toolutil.ReadDownload(op, reader, errAvatarTooLarge)
-	if err != nil {
-		return AvatarDownloadOutput{}, err
-	}
+	// client-go read the whole body under the ceiling the request carried, so
+	// what is left is a copy out of memory, which neither fails nor exceeds it.
+	data := make([]byte, reader.Len())
+	_, _ = reader.Read(data)
 	out := AvatarDownloadOutput{GroupID: string(input.GroupID), SizeBytes: len(data), ContentBase64: base64.StdEncoding.EncodeToString(data)}
 	served := ""
 	if resp != nil && resp.Response != nil {

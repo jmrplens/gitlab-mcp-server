@@ -62,6 +62,20 @@ func TestGroup_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 			e.T.Errorf("group update answered %+v, want group %d renamed with the new description", updated, created.ID)
 		}
 
+		// Two settings the server sends ahead of client-go, off by default
+		// for the first and on for the second, read back to tell a stored
+		// value from an echoed one.
+		updated = harness.Do[groups.DetailOutput](s, actionGroupUpdate, withParams(params, map[string]any{
+			"resource_access_token_notify_inherited": true, "show_diff_preview_in_email": false,
+		}))
+		if updated.Name != "Renamed "+name {
+			e.T.Errorf("group update of two settings answered the name %q, want %q kept", updated.Name, "Renamed "+name)
+		}
+		if set := harness.Do[groups.DetailOutput](s, actionGroupGet, params); set.ResourceAccessTokenNotifyInherited == nil || !*set.ResourceAccessTokenNotifyInherited || set.ShowDiffPreviewInEmail {
+			e.T.Errorf("group get answered resource_access_token_notify_inherited %v and show_diff_preview_in_email %t after the update, want true and false",
+				set.ResourceAccessTokenNotifyInherited, set.ShowDiffPreviewInEmail)
+		}
+
 		harness.DoVoid(s, actionGroupDelete, params)
 		// A delete on an instance with delayed deletion marks the group and
 		// renames its path, so the read by id is what tells the two apart:
