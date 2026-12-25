@@ -61,9 +61,7 @@ func TestSecurityScanProfiles_ProjectInGroup_AttachesListsAndDetaches(t *testing
 
 		assertAttachRefusesScanTypeWithoutDefaultProfile(e, s, project.ID)
 
-		attached := harness.Do[securityscanprofiles.MutationOutput](s, actionScanProfileAttach, map[string]any{
-			"security_scan_profile_id": dependencyScanning, "project_ids": []int64{project.ID},
-		})
+		attached := harness.Do[securityscanprofiles.MutationOutput](s, actionScanProfileAttach, dependencyScanningAttach(e, project.ID))
 		if attached.Status != "success" {
 			e.T.Fatalf("attach answered status %q, want success: %+v", attached.Status, attached)
 		}
@@ -80,6 +78,7 @@ func TestSecurityScanProfiles_ProjectInGroup_AttachesListsAndDetaches(t *testing
 		for _, status := range statuses.Statuses {
 			if strings.EqualFold(status.ScanProfile.ScanType, dependencyScanning) {
 				profileID, attachedStatus = status.ScanProfile.ID, status.Status
+				assertDefaultProfile(e, status.ScanProfile.Triggers, status.ScanProfile.GitLabRecommended)
 			}
 		}
 		if profileID == "" {
@@ -111,6 +110,27 @@ func TestSecurityScanProfiles_ProjectInGroup_AttachesListsAndDetaches(t *testing
 				profileID, detachedStatus, scanProfileNotConfigured, attachedStatus, after.Statuses)
 		}
 	})
+}
+
+// dependencyScanningAttach is the attach of the default dependency scanning
+// profile to one project. The attach mode reached GitLab in 19.6, and APPEND
+// on a project that holds no profile attaches it as the default does.
+func dependencyScanningAttach(e *harness.Env, projectID int64) map[string]any {
+	attach := map[string]any{"security_scan_profile_id": dependencyScanning, "project_ids": []int64{projectID}}
+	if e.GitLabAtLeast(19, 6) {
+		attach["mode"] = "APPEND"
+	}
+	return attach
+}
+
+// assertDefaultProfile holds the attached profile to saying what starts it
+// and that it is one of GitLab's own.
+func assertDefaultProfile(e *harness.Env, triggers []string, recommended bool) {
+	e.T.Helper()
+	if len(triggers) == 0 || !recommended {
+		e.T.Errorf("the %s profile answered triggers %v, recommended %t; want what starts it, and a default profile of GitLab",
+			dependencyScanning, triggers, recommended)
+	}
 }
 
 // assertAttachRefusesScanTypeWithoutDefaultProfile attaches by

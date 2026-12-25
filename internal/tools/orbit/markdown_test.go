@@ -729,8 +729,11 @@ func TestFormatMutationMarkdown_RendersEachCard(t *testing.T) {
 		t.Errorf("start trial card lacks %q:\n%s", lacks, trial)
 	}
 
-	instance := FormatInstanceStartTrialMarkdown(InstanceStartTrialOutput{Access: &GraphStatusAccess{State: "TRIAL_ACTIVE"}})
-	if lacks := missingFrom(instance, "## Orbit Instance Start Trial", "TRIAL_ACTIVE"); len(lacks) > 0 {
+	instance := FormatInstanceStartTrialMarkdown(InstanceStartTrialOutput{
+		Access: &GraphStatusAccess{State: "TRIAL_ACTIVE"},
+		Trial:  &GraphStatusTrial{State: "ACTIVE", ExpiresOn: "2027-01-22", Credits: &GraphStatusTrialCredits{Remaining: new(100.0)}},
+	})
+	if lacks := missingFrom(instance, "## Orbit Instance Start Trial", "TRIAL_ACTIVE", "Orbit trial", "Expires on", "- **Credits remaining**: 100"); len(lacks) > 0 {
 		t.Errorf("instance start trial card lacks %q:\n%s", lacks, instance)
 	}
 
@@ -751,6 +754,19 @@ func TestFormatMutationMarkdown_RendersEachCard(t *testing.T) {
 	}
 	if empty := FormatUpdateSettingsMarkdown(UpdateSettingsOutput{}); !strings.Contains(empty, "no Orbit settings") {
 		t.Errorf("empty settings card = %q, want the no-settings note", empty)
+	}
+}
+
+// TestFormatMutationMarkdown_GroupWithoutAPageOrAbsent_WritesWhatItHas renders
+// a group GitLab gave no page for as plain text, and no group line at all when
+// GitLab answered the group null.
+func TestFormatMutationMarkdown_GroupWithoutAPageOrAbsent_WritesWhatItHas(t *testing.T) {
+	plain := FormatStartTrialMarkdown(StartTrialOutput{Group: &MutationGroup{FullPath: "jmrp-oss", Name: "JMRP"}})
+	if lacks := missingFrom(plain, "- **Group**: jmrp-oss", "- **Name**: JMRP"); len(lacks) > 0 {
+		t.Errorf("card lacks %q:\n%s", lacks, plain)
+	}
+	if absent := FormatStartTrialMarkdown(StartTrialOutput{}); strings.Contains(absent, "**Group**") {
+		t.Errorf("card names a group GitLab did not answer:\n%s", absent)
 	}
 }
 

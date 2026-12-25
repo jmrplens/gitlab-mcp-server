@@ -851,9 +851,9 @@ func FormatGraphStatusMarkdown(out GraphStatusOutput) string {
 	return b.String()
 }
 
-// writeGraphStatusAccess writes the top-level group's Orbit access as rows and
-// its trial as a nested object, each as GitLab spelled it, and nothing for a
-// subgroup or a project, for which GitLab answers both null.
+// writeGraphStatusAccess writes a top-level group's or the instance's Orbit
+// access as rows and its trial as a nested object, each as GitLab spelled it,
+// and nothing for a subgroup or a project, for which GitLab answers both null.
 func writeGraphStatusAccess(c *toolutil.Card, access *GraphStatusAccess, trial *GraphStatusTrial) {
 	if access != nil {
 		c.Field("Orbit access", access.State)
@@ -973,15 +973,12 @@ const (
 )
 
 // FormatInstanceStartTrialMarkdown renders the instance Orbit access after the
-// trial started: its state, reason and the reason turning Orbit on was denied.
+// trial started and the trial itself, with the rows orbit.graph_status writes a
+// group's under.
 func FormatInstanceStartTrialMarkdown(out InstanceStartTrialOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, "Orbit Instance Start Trial")
-	if out.Access != nil {
-		c.Field("Access state", out.Access.State)
-		c.Field("Reason", out.Access.Reason)
-		c.Field("Turn-on denial reason", out.Access.TurnOnDenialReason)
-	}
+	writeGraphStatusAccess(c, out.Access, out.Trial)
 	c.End(toolutil.HintAction(orbitActionExcludeGroup, hintExcludeGroup))
 	return b.String()
 }
@@ -1019,6 +1016,9 @@ func FormatUpdateSettingsMarkdown(out UpdateSettingsOutput) string {
 		c.BoolPtr("Custom agents enabled", s.OrbitCustomAgentsEnabled)
 	} else {
 		c.Note("GitLab answered no Orbit settings.")
+	}
+	if namespace := out.GoverningNamespace; namespace != nil {
+		c.Field("Billing group", fmt.Sprintf("%s (%d)", namespace.FullPath, namespace.ID))
 	}
 	c.End()
 	return b.String()

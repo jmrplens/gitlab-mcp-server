@@ -6,7 +6,7 @@ package securityscanprofiles
 import (
 	"context"
 	"errors"
-	"fmt"
+	"net/http"
 	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -28,7 +28,8 @@ const gidPrefix = "gid://"
 //
 // They are the preset keys of the default profiles GitLab defines
 // (Security::DefaultScanProfilesHelper on master, b03c97a8, 2026-10-29): a
-// key is the profile's scan type, except for the three Triage and Remediation
+// key is the profile's scan type, except for the second business logic
+// profile, business_logic_security_review, and the three Triage and Remediation
 // presets, which GitLab 19.4 added behind the triage_and_remediation_profile
 // flag, on by default. For such a name attach finds or creates the
 // namespace's default profile. They are not the SecurityScanProfileType enum:
@@ -40,14 +41,16 @@ const gidPrefix = "gid://"
 // someone decides which side of the line it falls on: business_logic gained
 // its default profile in 19.5 (a31b9ef3, "Enable BLSA through a security
 // scan profile") and skillguard in 19.6 (f2f4fc16, "Enable SkillGuard through
-// a security scan profile"), which the re-pin of 2026-10-29 found. The enum
+// a security scan profile"), which the re-pin of 2026-10-29 found. 19.6 also
+// built a second business logic profile, keyed business_logic_security_review,
+// which no enum value announces. The enum
 // spells skillguard SKILL_ANALYZER from 19.8 on, and the key attach takes is
 // still the scan type.
 //
 // It is one literal rather than two joined with a plus, for the reason
 // [errDetachIdentifier] gives: a plus at package level is a mutant no test
 // can reach.
-const DefaultProfileNames = "secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive"
+const DefaultProfileNames = "secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, business_logic_security_review, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive"
 
 // DefaultProfileFloors says from which GitLab release each name of
 // [DefaultProfileNames] exists, in the words every text offering the names
@@ -58,8 +61,9 @@ const DefaultProfileNames = "secret_detection, sast, dependency_scanning, depend
 // from 18-7 to 19-5 and on master: sast arrives at 18.10 and
 // dependency_scanning at 18.11, both behind a feature flag until 19.0,
 // dependency_scanning_post_processing at 19.2, the Triage and Remediation
-// presets at 19.4, business_logic at 19.5 and skillguard at 19.6.
-const DefaultProfileFloors = "sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, and skillguard needs 19.6"
+// presets at 19.4, business_logic at 19.5, and skillguard and
+// business_logic_security_review at 19.6.
+const DefaultProfileFloors = "sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, business_logic_security_review needs 19.6, and skillguard needs 19.6"
 
 // RefusedByName names the SecurityScanProfileType values attach refuses by
 // name, in the sentence every text offering [DefaultProfileNames] adds. One
@@ -71,6 +75,12 @@ const DefaultProfileFloors = "sast needs GitLab 18.10 and dependency_scanning ne
 // is why the handler's hint says it.
 const RefusedByName = "container_scanning has no default profile, and the bare triage_and_remediation names none of its presets, so attach refuses both by name"
 
+// The operations every error of the attach and of the list opens with.
+const (
+	attachOperation = "attach security scan profile"
+	listOperation   = "list project scan profile statuses"
+)
+
 // gidAuthority is the authority every global ID GitLab issues carries, as in
 // gid://gitlab/Security::ScanProfile/90. It is what distinguishes a global ID
 // from a string that merely starts like one.
@@ -79,9 +89,10 @@ const gidAuthority = "gitlab"
 // AttachInput holds parameters for attaching a security scan profile to
 // projects and/or groups.
 type AttachInput struct {
-	SecurityScanProfileID string  `json:"security_scan_profile_id" jsonschema:"Security scan profile identifier: the name of a GitLab default profile (secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive), for which attach creates the namespace's default profile on the fly, or the persisted profile's numeric database ID (required by detach). A full gid:// global ID is also accepted. sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, and skillguard needs 19.6. container_scanning has no default profile, and the bare triage_and_remediation names none of its presets, so attach refuses both by name,required"`
+	SecurityScanProfileID string  `json:"security_scan_profile_id" jsonschema:"Security scan profile identifier: the name of a GitLab default profile (secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, business_logic_security_review, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive), for which attach creates the namespace's default profile on the fly, or the persisted profile's numeric database ID (required by detach). A full gid:// global ID is also accepted. sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, business_logic_security_review needs 19.6, and skillguard needs 19.6. container_scanning has no default profile, and the bare triage_and_remediation names none of its presets, so attach refuses both by name,required"`
 	ProjectIDs            []int64 `json:"project_ids,omitempty" jsonschema:"Numeric IDs of the projects to attach the profile to"`
 	GroupIDs              []int64 `json:"group_ids,omitempty" jsonschema:"Numeric IDs of the groups to attach the profile to"`
+	Mode                  string  `json:"mode,omitempty" jsonschema:"What happens to the other profiles of the same scan type on the targets. SET, GitLab's default, attaches to every target and removes its others. REPLACE does the same only on projects that already have one. APPEND keeps the others. FILL_PROFILE_GAPS attaches only to projects with no profile of the scan type, and FILL_SCAN_GAPS only to those with neither a profile nor any scan of that type, which GitLab refuses for a scan type it tracks no coverage of. Needs GitLab 19.6"`
 }
 
 // DetachInput holds parameters for detaching a security scan profile from
@@ -109,17 +120,37 @@ type MutationOutput struct {
 	GroupIDs              []int64 `json:"group_ids,omitempty"`
 }
 
-// ScanProfile represents a security scan profile.
+// ScanProfile represents a security scan profile. The project count is a
+// pointer because a release before 19.7 is not asked for it, and zero projects
+// is an answer.
 type ScanProfile struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	ScanType string `json:"scan_type"`
+	ID                string           `json:"id"`
+	Name              string           `json:"name"`
+	ScanType          string           `json:"scan_type"`
+	Description       string           `json:"description,omitempty"`
+	GitLabRecommended bool             `json:"gitlab_recommended" jsonschema:"Whether this is one of GitLab's default profiles"`
+	Triggers          []string         `json:"triggers,omitempty" jsonschema:"What starts the scan, such as DEFAULT_BRANCH_PIPELINE, MERGE_REQUEST_PIPELINE or GIT_PUSH_EVENT"`
+	TriggerSettings   []TriggerSetting `json:"trigger_settings,omitempty" jsonschema:"What each trigger is configured to do, from GitLab 19.7"`
+	ProjectCount      *int             `json:"project_count,omitempty" jsonschema:"How many projects the profile is attached to, leaving out archived ones, from GitLab 19.7"`
+	CreatedAt         string           `json:"created_at,omitempty"`
+	UpdatedAt         string           `json:"updated_at,omitempty"`
+}
+
+// TriggerSetting is one trigger of a profile and the settings GitLab runs it
+// with.
+type TriggerSetting struct {
+	TriggerType   string         `json:"trigger_type"`
+	Configuration map[string]any `json:"configuration,omitempty" jsonschema:"The settings in effect, under GitLab's own names (excludedPaths, imageSuffix, severityLevel...), leaving out the ones the profile does not set. Which there are depends on the scan type and the trigger"`
 }
 
 // ScanProfileStatus represents the status of a scan profile for a project.
 type ScanProfileStatus struct {
-	Status      string      `json:"status"`
-	ScanProfile ScanProfile `json:"scan_profile"`
+	Status                  string      `json:"status"`
+	ConsecutiveFailureCount int         `json:"consecutive_failure_count" jsonschema:"How many scans have failed in a row"`
+	ConsecutiveSuccessCount int         `json:"consecutive_success_count" jsonschema:"How many scans have succeeded in a row"`
+	LastScanAt              string      `json:"last_scan_at,omitempty"`
+	BuildID                 int64       `json:"build_id,omitempty" jsonschema:"ID of the CI job that last updated the status, which job.get and job.trace take"`
+	ScanProfile             ScanProfile `json:"scan_profile"`
 }
 
 // ListProjectStatusesOutput contains the scan profile statuses for a project.
@@ -233,24 +264,100 @@ func Attach(ctx context.Context, client *gitlabclient.Client, input AttachInput)
 		return MutationOutput{}, err
 	}
 
+	hint := "use the name of a GitLab default profile (" + DefaultProfileNames + ") or a persisted profile's numeric ID; " +
+		DefaultProfileFloors + "; " + RefusedByName + "; targets must belong to a group namespace " +
+		"(not a personal namespace) and share one root namespace; requires Maintainer or Owner on the targets and Ultimate"
+	if input.Mode != "" {
+		if resp, err := attachWithMode(ctx, client, input); err != nil {
+			if requestFailed(resp) {
+				return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
+			}
+			return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err,
+				"mode needs GitLab 19.6, and an older one refuses it: omit it there; "+hint)
+		}
+		return attachedOutput(input), nil
+	}
+
 	opts := &gl.AttachSecurityScanProfileOptions{
 		SecurityScanProfileID: resolveScanProfileGID(input.SecurityScanProfileID),
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
 	}
-	if _, err := client.GL().SecurityScanProfiles.AttachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
-		return MutationOutput{}, toolutil.WrapErrWithHint("attach security scan profile", err,
-			"use the name of a GitLab default profile ("+DefaultProfileNames+") or a persisted profile's numeric ID; "+
-				DefaultProfileFloors+"; "+RefusedByName+"; targets must belong to a group namespace "+
-				"(not a personal namespace) and share one root namespace; requires Maintainer or Owner on the targets and Ultimate")
+	if resp, err := client.GL().SecurityScanProfiles.AttachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+		if requestFailed(resp) {
+			return MutationOutput{}, toolutil.WrapErrWithMessage(attachOperation, err)
+		}
+		return MutationOutput{}, toolutil.WrapErrWithHint(attachOperation, err, hint)
 	}
+	return attachedOutput(input), nil
+}
+
+// requestFailed reports whether a mutation got no answer from GitLab's GraphQL
+// endpoint, which answers what it refuses, a role or a license among it, with
+// HTTP 200. The hint about the profile, the targets and the role explains a
+// refusal, so a request that failed goes without it.
+func requestFailed(resp *gl.Response) bool {
+	return resp == nil || resp.StatusCode != http.StatusOK
+}
+
+// attachMutation is client-go's attach mutation, sent by this package only to
+// carry a mode, which client-go's options have no field for.
+const attachMutation = `
+mutation($input: SecurityScanProfileAttachInput!) {
+  securityScanProfileAttach(input: $input) {
+    errors
+  }
+}`
+
+// attachWithMode attaches a profile saying what becomes of the others of its
+// scan type, returning GitLab's response beside the error as client-go does.
+func attachWithMode(ctx context.Context, client *gitlabclient.Client, input AttachInput) (*gl.Response, error) {
+	projects := make([]string, 0, len(input.ProjectIDs))
+	for _, id := range input.ProjectIDs {
+		projects = append(projects, toolutil.FormatGID("Project", id))
+	}
+	groups := make([]string, 0, len(input.GroupIDs))
+	for _, id := range input.GroupIDs {
+		groups = append(groups, toolutil.FormatGID("Group", id))
+	}
+	var answer struct {
+		Data struct {
+			Attach *struct {
+				Errors []string `json:"errors"`
+			} `json:"securityScanProfileAttach"`
+		} `json:"data"`
+		Errors []toolutil.GraphQLError `json:"errors"`
+	}
+	resp, err := client.GL().GraphQL.Do(gl.GraphQLQuery{
+		Query: attachMutation,
+		Variables: map[string]any{"input": map[string]any{
+			"securityScanProfileId": resolveScanProfileGID(input.SecurityScanProfileID),
+			"projectIds":            projects,
+			"groupIds":              groups,
+			"mode":                  input.Mode,
+		}},
+	}, &answer, gl.WithContext(ctx))
+	if err != nil {
+		return resp, err
+	}
+	if refusal := toolutil.GraphQLTopLevelError(attachOperation, answer.Errors); refusal != nil {
+		return resp, refusal
+	}
+	if answer.Data.Attach == nil {
+		return resp, errors.New("GitLab answered without the result of the attach")
+	}
+	return resp, toolutil.GraphQLMutationError(attachOperation, answer.Data.Attach.Errors)
+}
+
+// attachedOutput confirms an attach, echoing its targets.
+func attachedOutput(input AttachInput) MutationOutput {
 	return MutationOutput{
 		Status:                "success",
 		Message:               "Successfully attached security scan profile.",
 		SecurityScanProfileID: input.SecurityScanProfileID,
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
-	}, nil
+	}
 }
 
 // Detach detaches a security scan profile from the given projects and/or groups.
@@ -270,7 +377,10 @@ func Detach(ctx context.Context, client *gitlabclient.Client, input DetachInput)
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
 	}
-	if _, err := client.GL().SecurityScanProfiles.DetachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+	if resp, err := client.GL().SecurityScanProfiles.DetachSecurityScanProfile(opts, gl.WithContext(ctx)); err != nil {
+		if requestFailed(resp) {
+			return MutationOutput{}, toolutil.WrapErrWithMessage("detach security scan profile", err)
+		}
 		return MutationOutput{}, toolutil.WrapErrWithHint("detach security scan profile", err,
 			"detach requires the persisted profile's numeric ID (from security_scan_profile.list_project_statuses), not a scan-type name; targets must belong to a group namespace and share one root namespace; requires Maintainer or Owner and Ultimate")
 	}
@@ -281,37 +391,4 @@ func Detach(ctx context.Context, client *gitlabclient.Client, input DetachInput)
 		ProjectIDs:            input.ProjectIDs,
 		GroupIDs:              input.GroupIDs,
 	}, nil
-}
-
-// ListProjectStatuses returns the scan profile statuses for a project.
-func ListProjectStatuses(ctx context.Context, client *gitlabclient.Client, input ListProjectStatusesInput) (ListProjectStatusesOutput, error) {
-	if err := ctx.Err(); err != nil {
-		return ListProjectStatusesOutput{}, err
-	}
-	fullPath := strings.TrimSpace(input.ProjectFullPath)
-	if fullPath == "" {
-		return ListProjectStatusesOutput{}, toolutil.ErrFieldRequired("project_full_path")
-	}
-
-	statuses, _, err := client.GL().SecurityScanProfiles.ListProjectScanProfileStatuses(fullPath, gl.WithContext(ctx))
-	if err != nil {
-		return ListProjectStatusesOutput{}, toolutil.WrapErrWithHint("list project scan profile statuses", err,
-			fmt.Sprintf("verify project_full_path %q is the full namespace/project path (not a numeric ID); requires the feature enabled (Ultimate)", fullPath))
-	}
-
-	out := ListProjectStatusesOutput{
-		ProjectFullPath: fullPath,
-		Statuses:        make([]ScanProfileStatus, 0, len(statuses)),
-	}
-	for _, status := range statuses {
-		out.Statuses = append(out.Statuses, ScanProfileStatus{
-			Status: status.Status,
-			ScanProfile: ScanProfile{
-				ID:       status.ScanProfile.ID,
-				Name:     status.ScanProfile.Name,
-				ScanType: status.ScanProfile.ScanType,
-			},
-		})
-	}
-	return out, nil
 }

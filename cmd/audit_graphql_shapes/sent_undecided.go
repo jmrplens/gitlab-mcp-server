@@ -18,11 +18,7 @@ import (
 // run until its line is deleted, and no package is added to it: a new one
 // answers its findings in the change that brings it.
 var undecidedSent = []string{
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/prompts",
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicdiscussions",
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicissues",
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicnotes",
-	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/orbit",
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitems",
 }
 

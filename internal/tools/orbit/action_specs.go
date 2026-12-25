@@ -152,12 +152,12 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			[]string{"kg.start_trial", "knowledge_graph.start_trial", "orbit.trial"}, orbitMutateFlags{destructive: true}),
 		orbitMutateSpec("instance_start_trial", toolutil.RouteAction(client, InstanceStartTrial), "gitlab_orbit_instance_start_trial",
 			"Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. "+
-				"Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. "+
+				"Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started, with the trial's last day and credits. "+
 				"GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. "+
 				"admin.license_get reads the license it depends on.",
 			[]string{orbitActionExcludeGroup, adminActionLicenseGet},
 			[]string{"kg.instance_start_trial", "knowledge_graph.instance_start_trial", "orbit.instance_trial"},
-			orbitMutateFlags{destructive: true, selfManaged: true, returns: "the instance's Orbit access state.", seeAlso: []string{"gitlab_orbit_exclude_group", "gitlab_get_license"}}),
+			orbitMutateFlags{destructive: true, selfManaged: true, returns: "the instance's Orbit access state and its trial.", seeAlso: []string{"gitlab_orbit_exclude_group", "gitlab_get_license"}}),
 		orbitMutateSpec("exclude_group", toolutil.RouteAction(client, ExcludeGroup), "gitlab_orbit_exclude_group",
 			"Exclude a top-level group of the self-managed or Dedicated instance from GitLab Orbit (Knowledge Graph) indexing by group_path. "+
 				"GitLab's hourly indexing run then turns Orbit off for the group and keeps it off, and automatic indexing of top-level groups passes it over, so it is confirmed first. Excluding a group already excluded changes nothing. "+
@@ -175,7 +175,8 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 			[]string{"kg.unexclude_group", "knowledge_graph.unexclude_group", "orbit.unexclude"},
 			orbitMutateFlags{idempotent: true, selfManaged: true, returns: "the group whose exclusion was lifted, with its full path, name and web URL.", seeAlso: []string{"gitlab_orbit_exclude_group"}}),
 		orbitMutateSpec("update_settings", toolutil.RouteAction(client, UpdateSettings), "gitlab_orbit_update_settings",
-			"Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. "+
+			"Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled, and the group their Orbit queries are billed to (governing_namespace_id). "+
+				"Use it to choose that group when a query is refused with billing_namespace_required, which lists the groups to choose from. "+
 				"Only the settings given are changed, and the answer is the settings after the change.",
 			[]string{orbitActionStatus, orbitActionGraphStatus},
 			[]string{"kg.update_settings", "knowledge_graph.update_settings", "orbit.settings", "orbit.agent_settings"}, orbitMutateFlags{idempotent: true}),

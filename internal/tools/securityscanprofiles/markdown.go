@@ -42,13 +42,21 @@ func FormatListProjectStatusesMarkdown(out ListProjectStatusesOutput) string {
 	}
 	var b strings.Builder
 	toolutil.WriteListHeading(&b, "Scan Profile Statuses: "+out.ProjectFullPath, len(out.Statuses), toolutil.PaginationOutput{})
-	b.WriteString(toolutil.MarkdownTableHeader("ID", "Scan Type", "Profile", "Status"))
+	b.WriteString(toolutil.MarkdownTableHeader("ID", "Scan Type", "Profile", "Status", "Last Scan", "Job", "Failed in a Row", "Triggers"))
 	for _, s := range out.Statuses {
+		job := ""
+		if s.BuildID != 0 {
+			job = strconv.FormatInt(s.BuildID, 10)
+		}
 		b.WriteString(toolutil.MarkdownTableRow(
 			toolutil.MdCodeSpanCell(s.ScanProfile.ID),
 			toolutil.EscapeMdTableCell(s.ScanProfile.ScanType),
 			toolutil.EscapeMdTableCell(s.ScanProfile.Name),
 			toolutil.EscapeMdTableCell(s.Status),
+			toolutil.FormatTime(s.LastScanAt),
+			job,
+			strconv.Itoa(s.ConsecutiveFailureCount),
+			toolutil.EscapeMdTableCell(strings.Join(s.ScanProfile.Triggers, ", ")),
 		))
 	}
 	// The table carries no link, so the footer carries no instruction to keep

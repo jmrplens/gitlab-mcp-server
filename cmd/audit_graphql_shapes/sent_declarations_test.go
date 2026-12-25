@@ -178,9 +178,9 @@ func TestDeclaredSent_EveryEntryMeetsTheBarTheTableSetsItself(t *testing.T) {
 			if declaration.Package == "" || declaration.SchemaType == "" || declaration.Field == "" {
 				t.Errorf("the declaration leaves part of its key empty: %+v", declaration)
 			}
-			if !strings.HasPrefix(declaration.Package, toolsDir+"/") && declaration.Package != toolutilDir && declaration.Package != gitlabClientDir {
-				t.Errorf("package = %q, want a package under %s, %s itself, whose shared note wrapper and shared shapes decode a payload, or %s, whose tier probe decodes its answer",
-					declaration.Package, toolsDir, toolutilDir, gitlabClientDir)
+			if !sendsDocuments(declaration.Package) {
+				t.Errorf("package = %q, want a package under %s, %s itself, whose shared note wrapper and shared shapes decode a payload, %s, whose tier probe decodes its answer, or %s",
+					declaration.Package, toolsDir, toolutilDir, gitlabClientDir, promptsPackage)
 			}
 			if !categories[declaration.Category] {
 				t.Errorf("category = %q, want one of the %d this table defines", declaration.Category, len(categories))
@@ -197,6 +197,12 @@ func TestDeclaredSent_EveryEntryMeetsTheBarTheTableSetsItself(t *testing.T) {
 	if len(declaredSent) == 0 {
 		t.Error("the adjudication table is empty, so nothing holds it to this bar")
 	}
+}
+
+// sendsDocuments reports whether path is one of the packages a declaration of
+// this server's own documents may name.
+func sendsDocuments(path string) bool {
+	return strings.HasPrefix(path, toolsDir+"/") || path == toolutilDir || path == gitlabClientDir || path == promptsPackage
 }
 
 // TestDeclaredSent_TierProbe_IsALookup verifies the answer the table gives the

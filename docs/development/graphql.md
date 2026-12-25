@@ -74,7 +74,7 @@ graph TD
 
 ### Pattern 1: Raw `GraphQL.Do()` for tool handlers
 
-Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `cicatalog`, `branchrules`, `customemoji`, the reads of `workitemsavedviews` and `terraformstates`, which take arguments and select fields client-go's documents leave out, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
+Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `cicatalog`, `branchrules`, `customemoji`, the reads of `workitemsavedviews`, `terraformstates` and `securityscanprofiles`, which take arguments and select fields client-go's documents leave out, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
 
 ```go
 // Define the query as a Go constant. Every cursor variable the tool's input can

@@ -305,6 +305,18 @@ type InstanceStartTrialOutput struct {
 	// Access is the instance's Orbit access state after the trial started,
 	// GitLab's OrbitAccess.
 	Access *GraphStatusAccess `json:"access,omitempty"`
+	// Trial is the trial that started, with its last day and its credits,
+	// beside the access as graph_status publishes a group's. GitLab answers it
+	// to a caller who may read the trial, and the credits only where it shows
+	// them.
+	Trial *GraphStatusTrial `json:"trial,omitempty"`
+}
+
+// gqlInstanceAccess is the instance's access as GitLab nests it, with the
+// trial inside.
+type gqlInstanceAccess struct {
+	GraphStatusAccess
+	Trial *GraphStatusTrial `json:"trial"`
 }
 
 // gqlOrbitInstanceStartTrial decodes an answer to
@@ -313,7 +325,7 @@ type gqlOrbitInstanceStartTrial struct {
 	Data struct {
 		OrbitInstanceStartTrial *struct {
 			Errors []string           `json:"errors"`
-			Access *GraphStatusAccess `json:"access"`
+			Access *gqlInstanceAccess `json:"access"`
 		} `json:"orbitInstanceStartTrial"`
 	} `json:"data"`
 	Errors []toolutil.GraphQLError `json:"errors"`
@@ -321,7 +333,10 @@ type gqlOrbitInstanceStartTrial struct {
 
 // mutationOrbitInstanceStartTrial starts the instance's Orbit trial on
 // self-managed and Dedicated, GitLab's Mutation.orbitInstanceStartTrial. The
-// access is selected under the names [GraphStatusAccess] publishes.
+// access and the trial are selected under the names [GraphStatusAccess] and
+// [GraphStatusTrial] publish. GitLab has had the mutation since 19.6 and the
+// trial of an access since 19.5, so the trial refuses no instance that has the
+// mutation.
 const mutationOrbitInstanceStartTrial = `
 mutation OrbitInstanceStartTrial {
   orbitInstanceStartTrial(input: {}) {
@@ -330,6 +345,18 @@ mutation OrbitInstanceStartTrial {
       state
       reason
       turn_on_denial_reason: turnOnDenialReason
+      trial {
+        state
+        expires_on: expiresOn
+        credits {
+          remaining
+          total
+        }
+        offer {
+          duration_days: durationDays
+          initial_credits: initialCredits
+        }
+      }
     }
   }
 }
@@ -364,7 +391,10 @@ func InstanceStartTrial(ctx context.Context, client *gitlabclient.Client, _ Inst
 	if err := toolutil.GraphQLMutationError(orbitInstanceStartTrialOp, payload.Errors); err != nil {
 		return InstanceStartTrialOutput{}, err
 	}
-	return InstanceStartTrialOutput{Access: payload.Access}, nil
+	if payload.Access == nil {
+		return InstanceStartTrialOutput{}, nil
+	}
+	return InstanceStartTrialOutput{Access: &payload.Access.GraphStatusAccess, Trial: payload.Access.Trial}, nil
 }
 
 // ExcludeGroupInput excludes a top-level group from Orbit's automatic
@@ -515,6 +545,9 @@ type UpdateSettingsInput struct {
 	OrbitOtherFoundationalAgentsEnabled *bool `json:"orbit_other_foundational_agents_enabled,omitempty" jsonschema:"Whether Orbit's other foundational agents are enabled."`
 	// OrbitCustomAgentsEnabled turns Orbit custom agents on or off.
 	OrbitCustomAgentsEnabled *bool `json:"orbit_custom_agents_enabled,omitempty" jsonschema:"Whether Orbit custom agents are enabled."`
+	// GoverningNamespaceID chooses the group the user's Orbit queries are
+	// billed to.
+	GoverningNamespaceID *int64 `json:"governing_namespace_id,omitempty" jsonschema:"Numeric ID of the top-level group the user's Orbit queries are billed to. It must be a group the user is a member of with Orbit on; a query refused with billing_namespace_required lists the ones to choose from."`
 }
 
 // toMap renders the settings a request set as the orbitSettings JSON object
@@ -545,6 +578,41 @@ type UpdateSettingsOutput struct {
 	// Settings are the user's Orbit agent settings GitLab answered the mutation
 	// with.
 	Settings *AgentSettings `json:"settings,omitempty"`
+	// GoverningNamespace is the group the user's Orbit queries are billed to:
+	// the one the user chose, or the only one they can choose. It is absent when
+	// GitLab has none to bill.
+	GoverningNamespace *GoverningNamespace `json:"governing_namespace,omitempty"`
+}
+
+// GoverningNamespace is the group a user's Orbit queries are billed to.
+type GoverningNamespace struct {
+	// ID is the group's ID, the one governing_namespace_id takes.
+	ID int64 `json:"id"`
+	// FullPath is the group's full path.
+	FullPath string `json:"full_path"`
+	// Name is the group's display name.
+	Name string `json:"name"`
+}
+
+// gqlGoverningNamespace is a Namespace as [mutationUserPreferencesUpdate]
+// selects it, its ID a global ID.
+type gqlGoverningNamespace struct {
+	ID       string `json:"id"`
+	FullPath string `json:"fullPath"`
+	Name     string `json:"name"`
+}
+
+// convertGoverningNamespace publishes the billing group GitLab answered, nil
+// when it answered none.
+func convertGoverningNamespace(namespace *gqlGoverningNamespace) (*GoverningNamespace, error) {
+	if namespace == nil {
+		return nil, nil //nolint:nilnil // no billing group is GitLab's answer, not a failure
+	}
+	_, id, err := toolutil.ParseGID(namespace.ID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: read the billing group GitLab answered: %w", orbitUpdateSettingsOp, err)
+	}
+	return &GoverningNamespace{ID: id, FullPath: namespace.FullPath, Name: namespace.Name}, nil
 }
 
 // gqlUserPreferencesUpdate decodes an answer to
@@ -555,27 +623,38 @@ type gqlUserPreferencesUpdate struct {
 		UserPreferencesUpdate *struct {
 			Errors          []string `json:"errors"`
 			UserPreferences *struct {
-				OrbitSettings json.RawMessage `json:"orbitSettings"`
+				OrbitSettings      json.RawMessage        `json:"orbitSettings"`
+				GoverningNamespace *gqlGoverningNamespace `json:"knowledgeGraphGoverningNamespace"`
 			} `json:"userPreferences"`
 		} `json:"userPreferencesUpdate"`
 	} `json:"data"`
 	Errors []toolutil.GraphQLError `json:"errors"`
 }
 
-// mutationUserPreferencesUpdate sets the user's Orbit agent settings, GitLab's
-// Mutation.userPreferencesUpdate. The orbitSettings answered is a JSON scalar.
+// mutationUserPreferencesUpdate sets the user's Orbit agent settings and the
+// group their queries are billed to, GitLab's Mutation.userPreferencesUpdate.
+// The orbitSettings answered is a JSON scalar. A variable the request leaves
+// out leaves its input field out, and GitLab changes only the fields it is
+// given.
 const mutationUserPreferencesUpdate = `
-mutation OrbitUpdateSettings($orbitSettings: JSON) {
-  userPreferencesUpdate(input: {orbitSettings: $orbitSettings}) {
+mutation OrbitUpdateSettings($orbitSettings: JSON, $governingNamespaceId: Int) {
+  userPreferencesUpdate(input: {orbitSettings: $orbitSettings, knowledgeGraphGoverningNamespaceId: $governingNamespaceId}) {
     errors
     userPreferences {
       orbitSettings
+      knowledgeGraphGoverningNamespace {
+        id
+        fullPath
+        name
+      }
     }
   }
 }
 `
 
-// UpdateSettings sets the user's Orbit agent settings on GitLab.com.
+// UpdateSettings sets the user's Orbit agent settings, and the group their
+// Orbit queries are billed to, on GitLab.com. GitLab refuses a group it does
+// not list among the ones to choose from, with the field's name.
 //
 // Source: GitLab's GraphQL API, Mutation.userPreferencesUpdate, which a
 // fine-grained token reaches with update_user_preference. It changes the
@@ -584,12 +663,20 @@ func UpdateSettings(ctx context.Context, client *gitlabclient.Client, input Upda
 	if err := ctx.Err(); err != nil {
 		return UpdateSettingsOutput{}, err
 	}
-	settings := input.toMap()
-	if len(settings) == 0 {
+	variables := map[string]any{}
+	if settings := input.toMap(); len(settings) > 0 {
+		variables["orbitSettings"] = settings
+	}
+	if input.GoverningNamespaceID != nil {
+		if *input.GoverningNamespaceID <= 0 {
+			return UpdateSettingsOutput{}, toolutil.ErrRequiredInt64(orbitUpdateSettingsOp, "governing_namespace_id")
+		}
+		variables["governingNamespaceId"] = *input.GoverningNamespaceID
+	}
+	if len(variables) == 0 {
 		return UpdateSettingsOutput{}, errors.New("set at least one Orbit setting to change")
 	}
 	var resp gqlUserPreferencesUpdate
-	variables := map[string]any{"orbitSettings": settings}
 	if _, err := client.GL().GraphQL.Do(gl.GraphQLQuery{Query: mutationUserPreferencesUpdate, Variables: variables}, &resp, gl.WithContext(ctx)); err != nil {
 		return UpdateSettingsOutput{}, wrapOrbitErr(orbitUpdateSettingsOp, err)
 	}
@@ -613,12 +700,20 @@ func UpdateSettings(ctx context.Context, client *gitlabclient.Client, input Upda
 		}
 	}
 	out := UpdateSettingsOutput{}
-	if payload.UserPreferences != nil && len(payload.UserPreferences.OrbitSettings) > 0 {
+	if payload.UserPreferences == nil {
+		return out, nil
+	}
+	if len(payload.UserPreferences.OrbitSettings) > 0 {
 		var parsed AgentSettings
 		if err := json.Unmarshal(payload.UserPreferences.OrbitSettings, &parsed); err != nil {
 			return UpdateSettingsOutput{}, fmt.Errorf("%s: decode the orbitSettings GitLab answered: %w", orbitUpdateSettingsOp, err)
 		}
 		out.Settings = &parsed
 	}
+	namespace, err := convertGoverningNamespace(payload.UserPreferences.GoverningNamespace)
+	if err != nil {
+		return UpdateSettingsOutput{}, err
+	}
+	out.GoverningNamespace = namespace
 	return out, nil
 }

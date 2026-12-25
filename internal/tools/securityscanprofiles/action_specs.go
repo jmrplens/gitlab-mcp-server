@@ -21,8 +21,11 @@ const (
 
 	descriptionAttach = "Attach a GitLab security scan profile to one or more projects and/or groups via GraphQL. Requires Ultimate. Returns: attach confirmation with the resolved profile and targets. See also: gitlab_detach_security_scan_profile, gitlab_list_project_scan_profile_statuses, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#mutationsecurityscanprofileattach"
 	descriptionDetach = "Detach a GitLab security scan profile from one or more projects and/or groups via GraphQL. Requires Ultimate. Returns: detach confirmation with the resolved profile and targets. See also: gitlab_attach_security_scan_profile, gitlab_list_project_scan_profile_statuses, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#mutationsecurityscanprofiledetach"
-	descriptionList   = "List the security scan profile statuses for a GitLab project via GraphQL. Requires Ultimate. Returns: per-scan-type profile status (NOT_CONFIGURED, PENDING, ACTIVE, WARNING, FAILED, or STALE). See also: gitlab_attach_security_scan_profile, gitlab_detach_security_scan_profile, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#project-scanprofilestatuses"
+	descriptionList   = "List the security scan profile statuses for a GitLab project via GraphQL. Requires Ultimate. Returns: per-scan-type profile status (NOT_CONFIGURED, PENDING, ACTIVE, WARNING, FAILED, or STALE), with the last scan, the job that ran it, the scans failed or passed in a row, and the profile's triggers and their settings. See also: gitlab_attach_security_scan_profile, gitlab_detach_security_scan_profile, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#project-scanprofilestatuses"
 )
+
+// attachModes are the values of GitLab's SecurityScanProfileAttachMode.
+var attachModes = []string{"SET", "REPLACE", "APPEND", "FILL_PROFILE_GAPS", "FILL_SCAN_GAPS"}
 
 // ActionSpecs returns canonical specs for security scan profile actions.
 func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
@@ -50,8 +53,8 @@ func targetSchemaOverrides() []toolutil.InputSchemaOverride {
 // attachSpec builds the canonical create spec for attaching a scan profile.
 func attachSpec(name string, route toolutil.ActionRoute, individualTool, description string) toolutil.ActionSpec {
 	options := scanProfileOptions(individualTool, description)
-	options.InputSchemaOverrides = targetSchemaOverrides()
-	options.Usage = "Attach a security scan profile to one or more projects and/or groups. Supply security_scan_profile_id and at least one of project_ids or group_ids. security_scan_profile_id is either the name of a GitLab default profile (" + DefaultProfileNames + "), for which attach creates the namespace's default profile on the fly, or a persisted profile's numeric ID. " + DefaultProfileFloors + ". " + RefusedByName + ". Targets must belong to a group namespace (not a personal namespace) and share one root namespace. Requires Maintainer or Owner on the targets."
+	options.InputSchemaOverrides = append(targetSchemaOverrides(), toolutil.SchemaEnumOverride("mode", attachModes...))
+	options.Usage = "Attach a security scan profile to one or more projects and/or groups. Supply security_scan_profile_id and at least one of project_ids or group_ids. security_scan_profile_id is either the name of a GitLab default profile (" + DefaultProfileNames + "), for which attach creates the namespace's default profile on the fly, or a persisted profile's numeric ID. " + DefaultProfileFloors + ". " + RefusedByName + ". Targets must belong to a group namespace (not a personal namespace) and share one root namespace. Requires Maintainer or Owner on the targets. A target's other profiles of the same scan type are removed unless mode says otherwise: APPEND keeps them, and FILL_PROFILE_GAPS skips the projects that have one."
 	options.Aliases = []string{"attach security scan profile", "enable scan profile on project", "assign scan profile to group", "apply security scan configuration"}
 	options.RelatedActions = []string{actionDetach, actionListProjectStatuses, actionProjectGet}
 	return toolutil.NewCreateActionSpec(name, route, options)
@@ -75,7 +78,7 @@ func listProjectStatusesSpec(name string, route toolutil.ActionRoute, individual
 	// the project_full_path they were asked for, with no pagination block, so
 	// the catalog would derive a detail.
 	options.ContentKind = toolutil.ActionSpecContentList
-	options.Usage = "List the security scan profile statuses for a project by full path (namespace/project). Use this to check which scan profiles are active, pending, failing, or not configured before attaching or detaching."
+	options.Usage = "List the security scan profile statuses for a project by full path (namespace/project). Use this to check which scan profiles are active, pending, failing, or not configured before attaching or detaching, when each last ran and in which job, and what its triggers are set to do."
 	options.Aliases = []string{"list scan profile statuses", "get project scan profile status", "show security scan configuration status", "check scan profile status"}
 	options.RelatedActions = []string{actionAttach, actionDetach, actionVulnList, actionProjectGet}
 	return toolutil.NewReadActionSpec(name, route, options)

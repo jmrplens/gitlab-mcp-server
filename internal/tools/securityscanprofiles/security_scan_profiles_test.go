@@ -14,9 +14,12 @@ import (
 	"context"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/graphqlschema"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/testutil"
@@ -137,6 +140,135 @@ func TestAttach_Validation(t *testing.T) {
 // TestAttach_MutationError verifies that GraphQL payload errors are surfaced
 // with an actionable hint.
 func TestAttach_MutationError(t *testing.T) {
+	for _, mode := range []string{"", "APPEND"} {
+		t.Run("mode "+mode, func(t *testing.T) { attachRefusedByThePayload(t, mode) })
+	}
+}
+
+// TestAttach_Mode_IsSentBesideTheTargets verifies that a mode reaches GitLab
+// in the mutation's input with the same profile and targets, and that the
+// call confirms as one without a mode does.
+func TestAttach_Mode_IsSentBesideTheTargets(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.GraphQLHandler(map[string]http.HandlerFunc{
+		"securityScanProfileAttach": func(w http.ResponseWriter, r *http.Request) {
+			want := map[string]any{
+				"securityScanProfileId": "gid://gitlab/Security::ScanProfile/sast",
+				"projectIds":            []any{"gid://gitlab/Project/7"},
+				"groupIds":              []any{"gid://gitlab/Group/3"},
+				"mode":                  "APPEND",
+			}
+			if got := scanProfileInput(t, r); !reflect.DeepEqual(got, want) {
+				t.Errorf("input = %v, want %v", got, want)
+			}
+			testutil.RespondGraphQL(w, http.StatusOK, `{"securityScanProfileAttach":{"errors":[]}}`)
+		},
+	}))
+	out, err := Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, GroupIDs: []int64{3}, Mode: "APPEND"})
+	if err != nil {
+		t.Fatalf("Attach() unexpected error: %v", err)
+	}
+	if out.Status != "success" || out.SecurityScanProfileID != "sast" || !slices.Equal(out.ProjectIDs, []int64{7}) || !slices.Equal(out.GroupIDs, []int64{3}) {
+		t.Errorf("Attach() = %+v, want the confirmation naming the profile and both targets", out)
+	}
+}
+
+// TestMutations_FailedRequest_BlamesNoRoleNorLicense verifies that a mutation
+// GitLab failed over HTTP is reported with its status alone. GitLab refuses a
+// caller without the role or the license with HTTP 200, so a failed request
+// says nothing about either, nor about the profile, the targets or the mode.
+func TestMutations_FailedRequest_BlamesNoRoleNorLicense(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+	}))
+	tests := []struct {
+		name string
+		call func() (MutationOutput, error)
+	}{
+		{"attach", func() (MutationOutput, error) {
+			return Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}})
+		}},
+		{"attach with a mode", func() (MutationOutput, error) {
+			return Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: "APPEND"})
+		}},
+		{"detach", func() (MutationOutput, error) {
+			return Detach(t.Context(), client, DetachInput{SecurityScanProfileID: "31", ProjectIDs: []int64{7}})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := tt.call()
+			if !toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+				t.Fatalf("error = %v, want GitLab's 404", err)
+			}
+			for _, unwanted := range []string{"Maintainer", "Ultimate", "GitLab 19.6", "group namespace"} {
+				if strings.Contains(err.Error(), unwanted) {
+					t.Errorf("error = %q, want no %q in it", err, unwanted)
+				}
+			}
+		})
+	}
+}
+
+// TestRequestFailed_OnlyAnAnswerIsARefusal verifies that no response at all and
+// a response of any status but 200 are both a request that failed.
+func TestRequestFailed_OnlyAnAnswerIsARefusal(t *testing.T) {
+	tests := []struct {
+		name string
+		resp *gl.Response
+		want bool
+	}{
+		{"no response", nil, true},
+		{"failed status", &gl.Response{Response: &http.Response{StatusCode: http.StatusBadGateway}}, true},
+		{"answered", &gl.Response{Response: &http.Response{StatusCode: http.StatusOK}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := requestFailed(tt.resp); got != tt.want {
+				t.Errorf("requestFailed() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestAttach_ModeRefused_SaysWhichReleaseTakesIt verifies the two ways a
+// mutation carrying a mode is refused before its payload says why: by the
+// document (how a release before 19.6 answers a mode), and by an answer with
+// no payload.
+func TestAttach_ModeRefused_SaysWhichReleaseTakesIt(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"document", `{"errors":[{"message":"mode (Field is not defined on SecurityScanProfileAttachInput)"}]}`, "Field is not defined"},
+		{"no payload", `{"data":{"securityScanProfileAttach":null}}`, "without the result"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusOK, tt.body)
+			}))
+			_, err := Attach(t.Context(), client, AttachInput{SecurityScanProfileID: "sast", ProjectIDs: []int64{7}, Mode: "APPEND"})
+			if err == nil || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "mode needs GitLab 19.6") {
+				t.Errorf("Attach() error = %v, want it to carry %q and the release mode needs", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestActionSpecs_AttachModes_AreTheSchemaEnum verifies the values the attach
+// offers are the ones GitLab's schema closes the list with.
+func TestActionSpecs_AttachModes_AreTheSchemaEnum(t *testing.T) {
+	got, want := slices.Sorted(slices.Values(attachModes)), slices.Sorted(slices.Values(pinnedEnum(t, "SecurityScanProfileAttachMode")))
+	if !slices.Equal(got, want) {
+		t.Errorf("attachModes = %v, want the pinned SecurityScanProfileAttachMode %v", got, want)
+	}
+}
+
+// attachRefusedByThePayload holds an attach to reporting the errors of a
+// payload GitLab answered with success.
+func attachRefusedByThePayload(t *testing.T, mode string) {
+	t.Helper()
 	handler := testutil.GraphQLHandler(map[string]http.HandlerFunc{
 		"securityScanProfileAttach": func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondGraphQL(w, http.StatusOK, `{"securityScanProfileAttach":{"errors":["not allowed"]}}`)
@@ -144,12 +276,12 @@ func TestAttach_MutationError(t *testing.T) {
 	})
 	client := testutil.NewTestClient(t, handler)
 
-	_, err := Attach(context.Background(), client, AttachInput{SecurityScanProfileID: "x", ProjectIDs: []int64{1}})
+	_, err := Attach(context.Background(), client, AttachInput{SecurityScanProfileID: "x", ProjectIDs: []int64{1}, Mode: mode})
 	if err == nil {
 		t.Fatal("Attach() expected mutation error, got nil")
 	}
-	if !strings.Contains(err.Error(), "attach security scan profile") {
-		t.Errorf("Attach() error = %v, want wrapped op prefix", err)
+	if !strings.Contains(err.Error(), "attach security scan profile") || !strings.Contains(err.Error(), "not allowed") {
+		t.Errorf("Attach() error = %v, want the operation and GitLab's reason", err)
 	}
 }
 
@@ -422,7 +554,10 @@ func TestListProjectStatuses_Success(t *testing.T) {
 			ID: "gid://gitlab/Security::ScanProfile/48", Name: "Baseline secrets", ScanType: "secret_detection",
 		}},
 	}
-	if !slices.Equal(out.Statuses, want) {
+	for i := range want {
+		want[i].ScanProfile.ProjectCount = new(0)
+	}
+	if !reflect.DeepEqual(out.Statuses, want) {
 		t.Errorf("ListProjectStatuses() statuses =\n%+v\nwant:\n%+v", out.Statuses, want)
 	}
 }
@@ -535,13 +670,17 @@ func TestFormatListProjectStatusesMarkdown(t *testing.T) {
 		ProjectFullPath: "g/p",
 		Statuses: []ScanProfileStatus{{
 			Status: "ACTIVE", ScanProfile: ScanProfile{ID: "51", Name: "Default", ScanType: "sast"},
+		}, {
+			Status: "FAILED", ConsecutiveFailureCount: 3, LastScanAt: "2026-05-06T07:08:09Z", BuildID: 90,
+			ScanProfile: ScanProfile{ID: "52", Name: "Ours", ScanType: "sast", Triggers: []string{"GIT_PUSH_EVENT", "MERGE_REQUEST_PIPELINE"}},
 		}},
 	})
 
-	want := "## Scan Profile Statuses: g/p (1)\n\n" +
-		"| ID | Scan Type | Profile | Status |\n" +
-		"| --- | --- | --- | --- |\n" +
-		"| `51` | sast | Default | ACTIVE |\n" +
+	want := "## Scan Profile Statuses: g/p (2)\n\n" +
+		"| ID | Scan Type | Profile | Status | Last Scan | Job | Failed in a Row | Triggers |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- | --- |\n" +
+		"| `51` | sast | Default | ACTIVE |  |  | 0 |  |\n" +
+		"| `52` | sast | Ours | FAILED | 6 May 2026 07:08 UTC | 90 | 3 | GIT_PUSH_EVENT, MERGE_REQUEST_PIPELINE |\n" +
 		"\n---\n💡 **Next steps:**\n" +
 		"- Use action 'security_scan_profile.attach' to attach a scan profile to more projects or groups\n" +
 		"- Use action 'security_scan_profile.detach' to detach one, naming the profile ID above\n"
@@ -639,6 +778,16 @@ var presetsOfScanType = map[string][]string{
 	"triage_and_remediation": {"conservative", "standard", "proactive"},
 }
 
+// presetsBesideTheScanType are the scan types that have a default profile
+// under their own name and further ones under a preset key: GitLab 19.6 builds
+// a second business logic profile, Security Review, keyed
+// business_logic_security_review (SECURITY_REVIEW_PRESET_KEY of
+// Security::DefaultScanProfilesHelper), which posts its findings as review
+// threads.
+var presetsBesideTheScanType = map[string][]string{
+	"business_logic": {"security_review"},
+}
+
 // scanTypesRenamedInTheEnum maps an enum value GitLab renamed without renaming
 // the scan type behind it to the scan type attach takes: 19.8 serves the
 // skillguard scan type as SKILL_ANALYZER (value 'SKILL_ANALYZER', value:
@@ -699,7 +848,7 @@ func TestDefaultProfileNames_AreTheSchemaScanTypesThatHaveADefaultProfile(t *tes
 		presets, byPreset := presetsOfScanType[scanType]
 		if !byPreset {
 			want = append(want, scanType)
-			continue
+			presets = presetsBesideTheScanType[scanType]
 		}
 		for _, preset := range presets {
 			want = append(want, scanType+"_"+preset)
@@ -711,7 +860,7 @@ func TestDefaultProfileNames_AreTheSchemaScanTypesThatHaveADefaultProfile(t *tes
 	}
 
 	declared := slices.Concat(slices.Collect(maps.Keys(scanTypesRefusedByName)), slices.Collect(maps.Keys(presetsOfScanType)),
-		slices.Collect(maps.Keys(scanTypesRenamedInTheEnum)))
+		slices.Collect(maps.Keys(presetsBesideTheScanType)), slices.Collect(maps.Keys(scanTypesRenamedInTheEnum)))
 	for _, scanType := range declared {
 		t.Run(scanType, func(t *testing.T) {
 			if !slices.Contains(enum, strings.ToUpper(scanType)) {
