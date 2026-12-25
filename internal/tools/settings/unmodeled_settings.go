@@ -392,12 +392,12 @@ var unmodeledSettings = map[string]settingSpec{
 	"elasticsearch_client_adapter":                 text("HTTP adapter of the Elasticsearch client. The default is typhoeus.", "typhoeus", "net_http").premium(),
 	"elasticsearch_code_scope":                     flag("Offers code in advanced search. False deletes all code from the index, which has to be built again after it is true once more.").premium(),
 	"elasticsearch_indexing_timeout_minutes":       whole("Minutes one advanced search indexing job may take. The default is 30.").premium(),
-	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
+	"email_otp_enabled":                            flag("Offers one-time passwords by email as a second factor. Git then refuses the password of a user the code is required of, while access tokens keep working. Needs require_email_verification_on_account_locked and working outbound email, since a user who depends on it cannot sign in while email does not arrive."),
 	"enable_language_server_restrictions":          flag("Refuses GitLab Language Server clients older than minimum_language_server_version. It counts only on GitLab Dedicated, or while GitLab's enforce_language_server_version feature flag is on."),
 	"enabled_expanded_logging":                     flag("Logs in full what users send to GitLab Duo models and what the models answer, self-hosted or not, and the calls made to GitLab's own MCP server.").premium(),
 	"enforce_email_subaddress_restrictions":        flag("Refuses a new or changed email that is the same address, subaddress aside, as a banned user's or as that of five accounts, and bans every active user who shares that address with a user being banned."),
 	"enforce_granular_tokens": flag("Lets users create only fine-grained personal access tokens from the date in granular_tokens_enforced_after, which has to be set, in this patch or before. " +
-		"The legacy tokens they have keep working."),
+		"The legacy tokens they have keep working, but cannot be rotated from then on."),
 	"enforce_pipl_compliance":                                           flag("Enforces China's data protection law, the PIPL: emails the users GitLab counts as subject to it that their access will end, and lets administrators block and then delete them.").onGitLabCom(),
 	"environment_delete_rows_limit_per_user":                            limit("deployment, job and merge request link rows a minute each user can delete with environments", 20000).behind("rate_limit_environment_delete_rows"),
 	"epic_move_list_limit":                                              limit("epic board moves a minute per user", 200).behind("epic_move_list_rate_limit").premium(),
@@ -534,8 +534,8 @@ var unmodeledSettings = map[string]settingSpec{
 	"sentry_clientside_traces_sample_rate":                              number("Share of browser traces sent to Sentry, from 0 to 1, while sentry_enabled is on. The default is 0."),
 	"show_migrate_from_jenkins_banner":                                  flag("Meant to show a banner on merge requests of projects with Jenkins pipelines that suggests moving to GitLab CI/CD.").doesNothing(),
 	"sidekiq_timezone_override":                                         text("IANA time zone, such as America/Chicago, of every scheduled Sidekiq job. An empty text uses the one of the instance.").orNull(),
-	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: require_minimum_email_based_otp_for_users_with_passwords, email_otp_enabled, session_expire_from_init, root_moved_permanently_redirection " +
-		"and disable_password_authentication_for_users_with_sso_identities, which leaves a user with an SSO identity no way in while the provider is down. The object replaces the one there is, so a member left out goes back to its default."),
+	"sign_in_restrictions": object("How users may sign in, with these members, each true or false: email_otp_enabled, disable_password_authentication_for_users_with_sso_identities, session_expire_from_init and root_moved_permanently_redirection, " +
+		"which do what the settings of those names do, and require_minimum_email_based_otp_for_users_with_passwords, which with email_otp_enabled requires that code of every user who signs in with a password, so Git refuses their password too. The object replaces the one there is, so a member left out goes back to its default."),
 	"subscription_usage_per_day_limit":                     limit("subscription and trial usage queries a day per user", 40000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_hour_limit":                    limit("subscription and trial usage queries an hour per user", 10000).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),
 	"subscription_usage_per_minute_limit":                  limit("subscription and trial usage queries a minute per user", 300).behind("enforce_subscription_usage_rate_limits").onGitLabCom(),

@@ -368,27 +368,36 @@ func TestUpdateSettingsProperties_TakeWhatTheHandlerTakes(t *testing.T) {
 // TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid verifies the effect on
 // people and programs each of these settings has in GitLab 19.7's source, in
 // the description a model reads before it writes the patch. None of their names
-// says it.
+// says it. The phrase of authorized_keys_enabled ends with its full stop,
+// because the description once went on to say that a removed key keeps
+// working, which it does not.
 func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
 	properties := UpdateSettingsProperties()
 	for name, effect := range map[string]string{
-		"authorized_keys_enabled":                           "a key added from then on does not work",
-		"auto_ban_user_on_excessive_projects_download":      "but administrators and the users in git_rate_limit_users_allowlist",
-		"deactivate_dormant_users":                          "The API and Git refuse them",
-		"deletion_adjourned_period":                         "already marked for longer",
-		"disable_admin_oauth_scopes":                        "Stops administrators from authorizing",
-		"ed25519_key_restriction":                           "Keys in use that fall short are refused too",
-		"email_confirmation_setting":                        "refuses the sign-in, the API and Git to every user who has not",
-		"enabled_git_access_protocol":                       "every clone and push",
-		"enforce_ci_inbound_job_token_scope_enabled":        "allowlist",
-		"enforce_terms":                                     "administrators included",
-		"inactive_resource_access_tokens_delete_after_days": "deleted with its bot user",
-		"max_ssh_key_lifetime":                              "Refuses every SSH key in use",
-		"mldsa44_ed25519_key_restriction":                   "Keys in use that fall short are refused too",
-		"require_admin_two_factor_authentication":           "Git then refuses their password too",
-		"require_email_verification_on_account_locked":      "The API and Git refuse a locked user too",
-		"require_two_factor_authentication":                 "Git then refuses their password too",
-		"unique_ips_limit_enabled":                          "on every address, those already in use",
+		"authorized_keys_enabled":                                       "a key added from then on does not work.",
+		"auto_ban_user_on_excessive_projects_download":                  "but administrators and the users in git_rate_limit_users_allowlist",
+		"deactivate_dormant_users":                                      "The API and Git refuse them",
+		"deletion_adjourned_period":                                     "already marked for longer",
+		"disable_admin_oauth_scopes":                                    "Stops administrators from authorizing",
+		"disable_password_authentication_for_users_with_sso_identities": "and the password for Git over HTTP(S) too, while access tokens keep working",
+		"disable_personal_access_tokens":                                "every personal, project, group and impersonation access token of the instance, those of service accounts included",
+		"ed25519_key_restriction":                                       "Keys in use that fall short are refused too",
+		"email_confirmation_setting":                                    "refuses the sign-in, the API and Git to every user who has not",
+		"email_otp_enabled":                                             "Git then refuses the password of a user the code is required of, while access tokens keep working",
+		"enabled_git_access_protocol":                                   "every clone and push",
+		"enforce_ci_inbound_job_token_scope_enabled":                    "allowlist",
+		"enforce_granular_tokens":                                       "cannot be rotated from then on",
+		"enforce_terms":                                                 "administrators included",
+		"external_authorization_service_enabled":                        "Deploy tokens and deploy keys stop working",
+		"inactive_resource_access_tokens_delete_after_days":             "deleted with its bot user",
+		"max_ssh_key_lifetime":                                          "Refuses every SSH key in use",
+		"mldsa44_ed25519_key_restriction":                               "Keys in use that fall short are refused too",
+		"password_authentication_enabled_for_web":                       "passwords and passkeys",
+		"require_admin_two_factor_authentication":                       "Git then refuses their password too",
+		"require_email_verification_on_account_locked":                  "The API and Git refuse a locked user too",
+		"require_two_factor_authentication":                             "Git then refuses their password too",
+		"sign_in_restrictions":                                          "requires that code of every user who signs in with a password",
+		"unique_ips_limit_enabled":                                      "on every address, those already in use",
 	} {
 		t.Run(name, func(t *testing.T) {
 			property, _ := properties[name].(map[string]any)

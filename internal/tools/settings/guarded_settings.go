@@ -32,6 +32,15 @@ import "maps"
 // file, and still does not work: gitlab-shell sends the key's ID, which
 // API::Support::GitAccessActor no longer finds.
 //
+// GitLab's API page and lib/api/settings.rb say
+// disable_password_authentication_for_users_with_sso_identities does not
+// affect Git over HTTP(S). User#allow_password_authentication_for_git? and
+// spec/requests/git_http_spec.rb say the opposite, and so does the
+// administration page, so the description follows them. The worker behind
+// deactivate_dormant_users takes the users of type human and service_user,
+// and the second is not the service_account an instance creates, which it
+// leaves alone.
+//
 // The list is what that reading found, not a proof that no other setting can
 // do it: a rate limit set too low refuses people as well. The descriptions a
 // caller is served say so.
@@ -50,10 +59,10 @@ var guardedSettings = map[string]settingSpec{
 		"A lower value also deletes the ones already marked for longer."),
 	"disable_admin_oauth_scopes": flag("Stops administrators from authorizing a non-trusted OAuth application that asks for API, repository, registry or administrator scopes, " +
 		"the one a client of this server signs in with included."),
-	"disable_password_authentication_for_users_with_sso_identities": flag("Refuses the GitLab password of every user with an SSO identity in the web interface, " +
-		"so they cannot sign in while the provider is down."),
-	"disable_personal_access_tokens": flag("Refuses every personal access token of the instance. The API cannot undo it with one: " +
-		"if this server uses a personal access token, it stops working at once.").premium(),
+	"disable_password_authentication_for_users_with_sso_identities": flag("Refuses every user with an SSO identity their GitLab password and passkeys in the web interface, " +
+		"and the password for Git over HTTP(S) too, while access tokens keep working. They cannot sign in while the provider is down."),
+	"disable_personal_access_tokens": flag("Refuses every personal, project, group and impersonation access token of the instance, those of service accounts included, for the API and Git. " +
+		"The API cannot undo it with one: if this server uses any of them, it stops working at once.").premium(),
 	"disabled_oauth_sign_in_sources": texts("OAuth providers nobody can sign in with. A user with no other way in is locked out."),
 	"dsa_key_restriction":            smallestKey("DSA"),
 	"ecdsa_key_restriction":          smallestKey("ECDSA"),
@@ -67,7 +76,8 @@ var guardedSettings = map[string]settingSpec{
 	"enforce_ci_inbound_job_token_scope_enabled": flag("Has every project refuse the CI/CD job tokens of the projects that are not on its allowlist, so jobs that reach another project can start to fail."),
 	"enforce_terms": flag("Refuses the API and Git to every user, administrators included, until they accept the terms in a web browser. " +
 		"If the user of this server's token has not, it stops working at once and this route cannot undo it. True needs terms, in the patch or set before."),
-	"external_authorization_service_enabled": flag("Asks an external service before it grants access to a project. While the service refuses or does not answer, nobody but administrators opens one. " +
+	"external_authorization_service_enabled": flag("Asks an external service before it grants access to a project. While the service refuses or does not answer, only administrators, auditors and organization owners open one. " +
+		"Deploy tokens and deploy keys stop working, except as allow_deploy_tokens_and_keys_with_external_authn says. " +
 		"True needs external_authorization_service_url, _timeout and _default_label in the patch."),
 	"inactive_resource_access_tokens_delete_after_days": whole("Days after which a project or group access token that expired or was revoked is deleted with its bot user. " +
 		"A lower value also deletes the ones already past it."),
@@ -76,7 +86,7 @@ var guardedSettings = map[string]settingSpec{
 		"the one this server uses included.").ultimate(),
 	"max_ssh_key_lifetime":                    whole("Longest life of an SSH key, in days. Refuses every SSH key in use that has no expiry date, or a later one than this allows.").ultimate(),
 	"password_authentication_enabled_for_git": flag("Accepts GitLab passwords for Git over HTTP(S). False breaks every clone and push that sends one, while access tokens keep working."),
-	"password_authentication_enabled_for_web": flag("Accepts GitLab passwords in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included."),
+	"password_authentication_enabled_for_web": flag("Accepts GitLab passwords and passkeys in the web interface. False locks out everyone with no working SSO or LDAP sign-in, administrators included."),
 	"require_admin_two_factor_authentication": flag("Has every administrator set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
 		"Git then refuses their password too, while access tokens keep working."),
 	"require_two_factor_authentication": flag("Has every user set up two-factor authentication before anything else in the web interface, once two_factor_grace_period is over. " +
