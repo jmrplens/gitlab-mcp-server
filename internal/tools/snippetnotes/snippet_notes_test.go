@@ -149,6 +149,22 @@ func TestList_Pagination(t *testing.T) {
 	}
 }
 
+// TestList_ActivityFilter_IsSentOnlyWhenGiven verifies the filter that leaves
+// one kind of note out reaches the query, and that a plain list sends none.
+func TestList_ActivityFilter_IsSentOnlyWhenGiven(t *testing.T) {
+	for _, filter := range []string{"only_comments", ""} {
+		t.Run("filter="+filter, func(t *testing.T) {
+			client, recorder := testutil.RecordQueries(t, `[]`)
+			if _, err := List(t.Context(), client, ListInput{ProjectID: testProjectID, SnippetID: 1, ActivityFilter: filter}); err != nil {
+				t.Fatalf("List() error: %v", err)
+			}
+			if got, sent := recorder.Param("activity_filter"); got != filter || sent != (filter != "") {
+				t.Errorf("activity_filter = %q (sent %v), want %q", got, sent, filter)
+			}
+		})
+	}
+}
+
 // TestList_OrderBySort verifies that List forwards order_by and sort query parameters to the GitLab API.
 func TestList_OrderBySort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

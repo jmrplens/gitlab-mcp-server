@@ -188,6 +188,21 @@ func TestImportFromFile_Overwrite_IsRefusedBeforeTheArchiveIsRead(t *testing.T) 
 			}
 		})
 	}
+	for name, input := range map[string]ImportFromFileInput{
+		"7/app":          {NamespaceID: new(int64(7))},
+		"acme/tools/app": {NamespacePath: "acme/tools"},
+	} {
+		t.Run("aimed at "+name+" on an instance that reads the parameter", func(t *testing.T) {
+			gitlab := &testutil.VersionedGitLab{
+				VersionStatus: http.StatusOK, VersionBody: `{"version":"18.7.0-ee"}`, Next: refusedBeforeAnyRequest(t),
+			}
+			input.ContentBase64, input.Path, input.Overwrite = "YQ==", "app", new(true)
+			_, err := ImportFromFile(t.Context(), testutil.NewTestClient(t, gitlab), input)
+			if want := refusal("`" + name + "`"); err == nil || err.Error() != want {
+				t.Errorf("refusal =\n%v\nwant\n%q", err, want)
+			}
+		})
+	}
 	t.Run("overwrite sent as false asks nothing", func(t *testing.T) {
 		client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondJSON(w, http.StatusCreated, `{"id":9,"path":"app","import_status":"scheduled"}`)
@@ -1740,6 +1755,127 @@ func TestImportFromFile_NoDestination_SendsNone(t *testing.T) {
 		ContentBase64: base64.StdEncoding.EncodeToString([]byte("archive")),
 	}); err != nil {
 		t.Fatalf("ImportFromFile() error: %v", err)
+	}
+}
+
+// TestImportFromFile_Namespace_IsNamedByOneParameter verifies namespace_id and
+// namespace_path each reach the form alone, with or without an overwrite, on
+// an instance that reads them, that a call naming the namespace twice sends
+// nothing, and that only those two make the import read the version.
+func TestImportFromFile_Namespace_IsNamedByOneParameter(t *testing.T) {
+	// The request under test is the write, so the server runs with
+	// confirmation switched off: what the guard asks, and when, is held by
+	// its own tests.
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "true")
+	const twice = "send only one of them"
+	for _, tc := range []struct {
+		name    string
+		input   ImportFromFileInput
+		want    map[string][]string
+		wantErr string
+	}{
+		{"by ID", ImportFromFileInput{NamespaceID: new(int64(7))}, map[string][]string{"path": {"app"}, "namespace_id": {"7"}}, ""},
+		{"by an ID of 0, which GitLab refuses", ImportFromFileInput{NamespaceID: new(int64(0))}, map[string][]string{"path": {"app"}, "namespace_id": {"0"}}, ""},
+		{"by path", ImportFromFileInput{NamespacePath: "acme/tools"}, map[string][]string{"path": {"app"}, "namespace_path": {"acme/tools"}}, ""},
+		{"by ID and path", ImportFromFileInput{NamespaceID: new(int64(7)), NamespacePath: "acme/tools"}, nil, twice},
+		{"by the old name and ID", ImportFromFileInput{Namespace: "acme", NamespaceID: new(int64(7))}, nil, twice},
+		{"by the old name", ImportFromFileInput{Namespace: "acme"}, map[string][]string{"path": {"app"}, "namespace": {"acme"}}, ""},
+		{"by none", ImportFromFileInput{}, map[string][]string{"path": {"app"}}, ""},
+		{"by ID with overwrite", ImportFromFileInput{NamespaceID: new(int64(7)), Overwrite: new(true)}, map[string][]string{"path": {"app"}, "namespace_id": {"7"}, "overwrite": {"true"}}, ""},
+		{"by path with overwrite", ImportFromFileInput{NamespacePath: "acme/tools", Overwrite: new(true)}, map[string][]string{"path": {"app"}, "namespace_path": {"acme/tools"}, "overwrite": {"true"}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// 18.7 is the first release that reads both.
+			gitlab := &testutil.VersionedGitLab{
+				VersionStatus: http.StatusOK, VersionBody: `{"version":"18.7.0-ee"}`,
+				Next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					form, err := testutil.ReadMultipartForm(r, 1<<20)
+					if err != nil || !reflect.DeepEqual(form.Value, tc.want) {
+						t.Errorf("form = %+v (error %v), want fields %v", form, err, tc.want)
+					}
+					testutil.RespondJSON(w, http.StatusCreated, `{"id":9,"import_status":"scheduled"}`)
+				}),
+			}
+			tc.input.ContentBase64, tc.input.Path = "YQ==", "app"
+			_, err := ImportFromFile(t.Context(), testutil.NewTestClient(t, gitlab), tc.input)
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf("ImportFromFile() error: %v", err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Errorf("error = %v, want %q", err, tc.wantErr)
+			}
+			wantAsked := int64(0)
+			if tc.wantErr == "" && (tc.input.NamespaceID != nil || tc.input.NamespacePath != "") {
+				wantAsked = 1
+			}
+			if gitlab.Asked() != wantAsked {
+				t.Errorf("the version was read %d time(s), want %d", gitlab.Asked(), wantAsked)
+			}
+		})
+	}
+}
+
+// TestImportFromFile_NamespaceIDAndPath_AreSentOnlyToAnInstanceKnownToReadThem
+// holds an import aimed by namespace_id or namespace_path to the instance that
+// reads them. Before 18.7.0 GitLab ignores both and imports into the caller's
+// own namespace with a success, so an instance not known to run that release
+// is sent nothing. The refusal comes before the overwrite is put to anybody
+// and names the parameter every release reads.
+func TestImportFromFile_NamespaceIDAndPath_AreSentOnlyToAnInstanceKnownToReadThem(t *testing.T) {
+	t.Setenv("GITLAB_MCP_YOLO_MODE", "")
+	t.Setenv("AUTOPILOT", "")
+	for _, param := range []struct {
+		name  string
+		input ImportFromFileInput
+	}{
+		{"namespace_id", ImportFromFileInput{NamespaceID: new(int64(7))}},
+		{"namespace_path", ImportFromFileInput{NamespacePath: "acme/tools"}},
+	} {
+		for _, tt := range testutil.ReleaseCases(18, 7) {
+			t.Run(param.name+" "+tt.Name, func(t *testing.T) {
+				gitlab := &testutil.VersionedGitLab{
+					VersionStatus: tt.Status, VersionBody: tt.Body,
+					Next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+						testutil.RespondJSON(w, http.StatusCreated, `{"id":9,"import_status":"scheduled"}`)
+					}),
+				}
+				input := param.input
+				input.ContentBase64, input.Path = "YQ==", "app"
+				// An overwrite nobody approved: were it asked about before
+				// the version is read, the refusal would be another one.
+				input.Overwrite = new(!tt.Reads)
+				_, err := ImportFromFile(t.Context(), testutil.NewTestClient(t, gitlab), input)
+				tt.AssertHeld(t, gitlab, err,
+					"import_from_file: nothing was imported", "namespace_id and namespace_path from 18.7",
+					"the caller's own namespace", "Name the namespace in namespace")
+			})
+		}
+	}
+}
+
+// TestScheduleExport_ExcludedRelations_AreSentAsAList verifies the relations
+// to leave out reach the body as GitLab reads them, and that an export of the
+// whole project names none.
+func TestScheduleExport_ExcludedRelations_AreSentAsAList(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		excluded []string
+		want     string
+	}{
+		{"two", []string{"uploads", "ci_pipelines"}, `{"excluded_relations":["uploads","ci_pipelines"],"upload":{}}`},
+		{"none", nil, `{"upload":{}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if body, err := io.ReadAll(r.Body); err != nil || string(body) != tc.want {
+					t.Errorf("body = %s (error %v), want %s", body, err, tc.want)
+				}
+				w.WriteHeader(http.StatusAccepted)
+			}))
+			if _, err := ScheduleExport(t.Context(), client, ScheduleExportInput{ProjectID: "1", ExcludedRelations: tc.excluded}); err != nil {
+				t.Fatalf("ScheduleExport() error: %v", err)
+			}
+		})
 	}
 }
 

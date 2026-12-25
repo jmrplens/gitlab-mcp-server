@@ -5,7 +5,6 @@ package commitdiscussions
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
@@ -52,22 +51,23 @@ type LineRangeInput struct {
 }
 
 // PositionInput defines position attributes for inline commit discussions. It
-// mirrors gl.NotePosition in full — the position struct accepted by
-// gl.CreateCommitDiscussionOptions.Position. Commit-thread positions are text
-// (line) and file positions; gl.NotePosition has no image (width/height/x/y)
-// fields, so none are surfaced here (1:1 audit: no invented fields), and an
-// image position, which GitLab cannot complete without them, is refused
-// before the request.
+// mirrors gl.NotePosition, the position gl.CreateCommitDiscussionOptions
+// carries, and adds the width, height, x and y of a point on an image, which
+// that struct lacks and [Create] writes into the position itself.
 type PositionInput struct {
 	BaseSHA      string          `json:"base_sha" jsonschema:"Base commit SHA,required"`
 	StartSHA     string          `json:"start_sha" jsonschema:"Start commit SHA,required"`
 	HeadSHA      string          `json:"head_sha" jsonschema:"Head commit SHA,required"`
-	PositionType string          `json:"position_type" jsonschema:"Position type: text for a line comment, which needs a line (new_line for an added line, old_line for a removed one, both for an unchanged one), or file for a whole-file comment, which needs both old_path and new_path and no line. GitLab also declares image, which needs width, height, x and y, and this action cannot send them,required"`
+	PositionType string          `json:"position_type" jsonschema:"Position type: text for a line comment, which needs a line (new_line for an added line, old_line for a removed one, both for an unchanged one), image for a point on an image, which needs width, height, x and y in whole pixels and no line, or file for a whole-file comment, which needs both old_path and new_path and no line,required"`
 	NewPath      string          `json:"new_path,omitempty" jsonschema:"File path after change, from the file's entry in repository.commit_diff, or from repository.tree for a file outside the diff. Send it with old_path"`
 	NewLine      int64           `json:"new_line,omitempty" jsonschema:"Line number after change. Send it alone for an added line, and with old_line for an unchanged one"`
 	OldPath      string          `json:"old_path,omitempty" jsonschema:"File path before change, from the file's entry in repository.commit_diff, which repeats new_path for a file that was not renamed, or from repository.tree for a file outside the diff. Send it with new_path"`
 	OldLine      int64           `json:"old_line,omitempty" jsonschema:"Line number before change. Send it alone for a removed line, and with new_line for an unchanged one"`
 	LineRange    *LineRangeInput `json:"line_range,omitempty" jsonschema:"Start/end line range for a multi-line text diff comment."`
+	Width        *int64          `json:"width,omitempty"  jsonschema:"Image width in whole pixels. Required for position_type image, and only for it"`
+	Height       *int64          `json:"height,omitempty" jsonschema:"Image height in whole pixels. Required for position_type image, and only for it"`
+	X            *int64          `json:"x,omitempty"      jsonschema:"X coordinate of the comment on the image, in whole pixels. Required for position_type image, and only for it"`
+	Y            *int64          `json:"y,omitempty"      jsonschema:"Y coordinate of the comment on the image, in whole pixels. Required for position_type image, and only for it"`
 }
 
 // CreateInput defines parameters for creating a commit discussion. It mirrors
@@ -183,12 +183,13 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 		opts.Position = buildNotePosition(input.Position)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	// The edit writes the position whole, so the image point goes in after it.
 	d, resp, err := client.GL().Discussions.CreateCommitDiscussion(string(input.ProjectID), input.CommitSHA, opts, gl.WithContext(ctx),
-		toolutil.EditJSONBody(lineRangeEdit(input.Position)))
+		toolutil.EditJSONBody(lineRangeEdit(input.Position)), toolutil.SendUnmodeledParams(imagePoint(input.Position)))
 	if err != nil {
 		err = toolutil.CommandsOnlyDecodeError(resp, err)
 		return Output{}, toolutil.WrapErrWithStatusHint("commit_discussion_create", err, http.StatusBadRequest,
-			"for inline diff comments, position requires base_sha, start_sha and head_sha and the file's path (send old_path and new_path), and by position_type: text a line of the commit's diff (new_line for an added line, old_line for a removed one, both for an unchanged one) and both paths on a renamed file, file both paths; verify the commit_sha exists in the project")
+			"for inline diff comments, position requires base_sha, start_sha and head_sha and the file's path (send old_path and new_path), and by position_type: text a line of the commit's diff (new_line for an added line, old_line for a removed one, both for an unchanged one) and both paths on a renamed file, image the width, height, x and y, file both paths; verify the commit_sha exists in the project")
 	}
 	extra, err := toolutil.CapturedDiscussionWrite(resp, captured)
 	if err != nil {
@@ -281,14 +282,9 @@ func toListOutput(discussions []*gl.Discussion, extras []toolutil.DiscussionExtr
 // commit's diff is not read here. Every position needs the start and head
 // commits and a file path, which [toolutil.ValidatePositionAnchor] checks
 // first; a text position, which is what an unnamed type is sent as, needs a
-// line, and a file position both of its paths. A position_type GitLab does
-// not declare is left to GitLab, which refuses it by name.
-//
-// An image position is refused. GitLab completes one only with its width,
-// height, x and y (ImageFormatter#complete?), and this action cannot send
-// them: the position client-go's CreateCommitDiscussionOptions carries is a
-// gl.NotePosition, which models no image field. The refusal retires when the
-// commit discussion's position carries the four fields.
+// line, an image position the image's size and the point on it, and a file
+// position both of its paths. A position_type GitLab does not declare is left
+// to GitLab, which refuses it by name.
 //
 // GitLab would otherwise refuse each of these with a 400 that names no field
 // (DiffNote#positions_complete).
@@ -300,21 +296,30 @@ func validatePosition(pos *PositionInput) error {
 	case "", toolutil.PositionTypeText:
 		return toolutil.ValidateTextPosition(pos.OldLine, pos.NewLine)
 	case toolutil.PositionTypeImage:
-		return errors.New(
-			"an image position cannot be placed through repository.commit_discussion_create: GitLab places an image " +
-				"comment by the image's width, height, x and y, and this action sends none of them; use position_type " +
-				"file to comment on the image as a whole, or omit position for a general commit discussion",
-		)
+		return toolutil.ValidateImagePosition(pos.Width, pos.Height, pos.X, pos.Y)
 	case toolutil.PositionTypeFile:
 		return toolutil.ValidateFilePosition(pos.OldPath, pos.NewPath)
 	}
 	return nil
 }
 
+// imagePoint is the size of the image a position comments on and the point on
+// it, the four fields of a position gl.NotePosition lacks. A discussion with
+// no position has none.
+func imagePoint(p *PositionInput) toolutil.UnmodeledParams {
+	if p == nil {
+		return nil
+	}
+	return toolutil.UnmodeledParams{
+		"position[width]": p.Width, "position[height]": p.Height, "position[x]": p.X, "position[y]": p.Y,
+	}
+}
+
 // buildNotePosition maps a [PositionInput] onto the SDK's gl.NotePosition
 // (base/start/head SHAs, position type, old/new path and line), all but its
-// line range, which [lineRangeEdit] writes. When position_type is unset it
-// defaults to "text" to preserve line-comment behavior.
+// line range, which [lineRangeEdit] writes, and the image fields, which
+// [imagePoint] adds. When position_type is unset it defaults to "text" to
+// preserve line-comment behavior.
 func buildNotePosition(p *PositionInput) *gl.NotePosition {
 	positionType := p.PositionType
 	if positionType == "" {

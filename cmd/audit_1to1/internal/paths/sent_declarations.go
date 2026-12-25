@@ -1372,6 +1372,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: mrDraftNotesPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonDraftNotePositionVersion},
 	{Package: usersPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonRunnerTokenTimesVersion},
 	{Package: toolsDir + "/pipelinetriggers", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTriggerExpiryVersion},
+	{Package: toolsDir + "/projectimportexport", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonImportNamespaceVersion},
 
 	// The release link the dynamic surface's own test creates through
 	// gitlab_execute_action, which answers with the release link package's
@@ -1545,6 +1546,14 @@ const reasonTriggerExpiryVersion = "pipeline.trigger_create sends expires_at onl
 	"later, since an older one can ignore it and create a token that never expires, so the client reads GET /version " +
 	"first (gitlabclient.RunsRelease, once per client) and keeps only whether the release is that one or later. Nothing " +
 	"of the answer is published; admin.metadata_get is the action that answers with the instance metadata."
+
+// reasonImportNamespaceVersion answers the instance version an import reads
+// before it is aimed by a parameter an older instance ignores.
+const reasonImportNamespaceVersion = "project.import_from_file sends namespace_id and namespace_path only to an instance " +
+	"known to run 18.7 or later, since an older one ignores both and imports into the caller's own namespace, so the " +
+	"client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the release is " +
+	"that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers with the " +
+	"instance metadata."
 
 // reasonTerraformStateProjectPath answers the project the Terraform state
 // package reads to name it to GraphQL.

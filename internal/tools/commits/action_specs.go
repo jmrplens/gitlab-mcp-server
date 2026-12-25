@@ -178,7 +178,11 @@ func commitOptionsForAction(actionName, individualTool string) toolutil.ActionSp
 			toolutil.SchemaPropertyOverride("state", map[string]any{"enum": []any{"pending", "running", "success", "failed", "canceled", "skipped"}}),
 		}
 	case "commit_merge_requests":
-		options.Usage = "List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit."
+		options.Usage = "List the merge requests that include a commit. Use this to trace which MR introduced or carries a commit, with state merged for the ones it landed through."
+		// The states doc/api/commits.md gives the filter.
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("state", "opened", "closed", "locked", "merged"),
+		}
 		options.Aliases = []string{"merge requests for commit", "mrs containing commit", "list commit merge requests", "which mr has commit"}
 		options.RelatedActions = []string{actionCommitGet, actionMRGet, actionMRChangesGet}
 		options.ParameterGuidance["sha"] = shaGuidance()

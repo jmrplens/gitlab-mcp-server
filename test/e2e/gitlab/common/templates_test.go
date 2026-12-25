@@ -104,6 +104,13 @@ func TestTemplates_Project(t *testing.T) {
 		if got.Name != "Go" || got.Content == "" {
 			e.T.Errorf("project_template_get answered %+v, want the Go template with content", got.TemplateItem)
 		}
+
+		license := harness.Do[projecttemplates.GetOutput](s, actionTemplateProjectTmplGet, map[string]any{
+			"project_id": project.IDParam(), "template_type": "licenses", "key": "mit", "fullname": "Ada E2E",
+		})
+		if !strings.Contains(license.Content, "Ada E2E") {
+			e.T.Errorf("the MIT license does not name the copyright holder given: %q", firstLine(license.Content))
+		}
 	})
 }
 

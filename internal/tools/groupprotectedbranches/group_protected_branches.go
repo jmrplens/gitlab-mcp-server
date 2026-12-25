@@ -134,6 +134,7 @@ type UpdateInput struct {
 	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Users, groups or custom roles allowed to push"`
 	AllowedToMerge            []BranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Users, groups or custom roles allowed to merge"`
 	AllowedToUnprotect        []BranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Users, groups or custom roles allowed to unprotect"`
+	UnprotectAccessLevel      *int                    `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect the branch as well (30=Developer, 40=Maintainer, 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect"`
 }
 
 // UnprotectInput defines parameters for the Unprotect action which removes a group-level protected branch rule.
@@ -288,7 +289,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 		opts.Name = new(input.Name)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	b, _, err := client.GL().GroupProtectedBranches.UpdateProtectedBranch(string(input.GroupID), input.Branch, opts, gl.WithContext(ctx))
+	b, _, err := client.GL().GroupProtectedBranches.UpdateProtectedBranch(string(input.GroupID), input.Branch, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"unprotect_access_level": input.UnprotectAccessLevel}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("updateGroupProtectedBranch", err, http.StatusBadRequest,
 			"verify name with group.protected_branch_list; partial updates merge with existing config. Unset fields keep current values; provide _destroy=true to remove access level entries")

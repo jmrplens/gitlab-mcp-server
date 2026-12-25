@@ -28,5 +28,6 @@ func TestActionSpecs_PermissionLevels_PublishWhatGitLabTakes(t *testing.T) {
 		"update_protected.allowed_to_push.access_level":      access,
 		"update_protected.allowed_to_merge.access_level":     access,
 		"update_protected.allowed_to_unprotect.access_level": unprotect,
+		"update_protected.unprotect_access_level":            unprotect,
 	})
 }

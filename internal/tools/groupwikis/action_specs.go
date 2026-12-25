@@ -138,13 +138,13 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Get a single group wiki page by slug. Returns: the page title, slug, format, content, and encoding. See also: gitlab_group_wiki_list, gitlab_group_wiki_edit, gitlab_group_wiki_delete.",
 	},
 	"gitlab_group_wiki_create": {
-		usage:       "Create a new wiki page in a group (GitLab Premium). Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted.",
+		usage:       "Create a new wiki page in a group (GitLab Premium). Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted, and front_matter for a displayed title or other YAML front matter.",
 		aliases:     []string{"create group wiki page", "add group wiki page", "new group wiki page"},
 		related:     []string{actionGroupWikiList, actionGroupWikiGet, actionGroupWikiEdit},
 		description: "Create a new group wiki page. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_edit, gitlab_group_wiki_list.",
 	},
 	"gitlab_group_wiki_edit": {
-		usage:       "Update an existing group wiki page identified by slug. Provide at least one of title, content, or format to change.",
+		usage:       "Update an existing group wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change.",
 		aliases:     []string{"edit group wiki page", "update group wiki page", "rename group wiki page"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiList, actionGroupWikiDelete},
 		description: "Update an existing group wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_delete, gitlab_group_wiki_list.",

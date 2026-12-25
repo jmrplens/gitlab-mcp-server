@@ -73,6 +73,17 @@ func TestWiki_Lifecycle_CreateGetListUpdateDelete(t *testing.T) {
 			e.T.Errorf("wiki update answered %+v, want the page %q with the text just written", updated, created.Slug)
 		}
 
+		// Front matter sent alone keeps the page's text, and an empty one
+		// takes it off again.
+		fronted := harness.Do[wikis.Output](s, actionWikiUpdate, withParams(pageParams, map[string]any{"front_matter": map[string]any{"title": "Shown title"}}))
+		if fronted.FrontMatter["title"] != "Shown title" || !strings.Contains(fronted.Content, "Written by the e2e suite.") {
+			e.T.Errorf("wiki update answered %+v, want the front matter's title beside the text the page had", fronted)
+		}
+		plain := harness.Do[wikis.Output](s, actionWikiUpdate, withParams(pageParams, map[string]any{"front_matter": map[string]any{}}))
+		if len(plain.FrontMatter) != 0 || !strings.Contains(plain.Content, "Written by the e2e suite.") {
+			e.T.Errorf("wiki update answered %+v, want the text without front matter", plain)
+		}
+
 		harness.DoVoid(s, actionWikiDelete, pageParams)
 		refused := harness.Refused(s, actionWikiGet, pageParams, harness.FailureNotFound)
 		e.T.Logf("the read of the deleted page was refused: %s", firstLine(refused))

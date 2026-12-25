@@ -1311,6 +1311,47 @@ func TestWikiCreate_Format_SentOnlyWhenTheCallerChoseOne(t *testing.T) {
 	}
 }
 
+// TestWikiWrites_FrontMatter_IsSentAsTheObjectGiven verifies the front matter
+// a create or an update names reaches GitLab whole, an empty one included,
+// which is what removes it from the page, and that a call naming none sends no
+// key for it.
+func TestWikiWrites_FrontMatter_IsSentAsTheObjectGiven(t *testing.T) {
+	type write func(*testing.T, *gitlabclient.Client, map[string]any) error
+	create := func(t *testing.T, client *gitlabclient.Client, fm map[string]any) error {
+		t.Helper()
+		_, err := Create(t.Context(), client, CreateInput{ProjectID: "42", Title: "Home", Content: "Hi", FrontMatter: fm})
+		return err
+	}
+	update := func(t *testing.T, client *gitlabclient.Client, fm map[string]any) error {
+		t.Helper()
+		_, err := Update(t.Context(), client, UpdateInput{ProjectID: "42", Slug: "home", FrontMatter: fm})
+		return err
+	}
+	for _, tc := range []struct {
+		name        string
+		call        write
+		frontMatter map[string]any
+		want        string
+		sent        bool
+	}{
+		{"create", create, map[string]any{"title": "Shown"}, `{"title":"Shown"}`, true},
+		{"create without", create, nil, "", false},
+		{"update", update, map[string]any{"title": "Shown", "tags": []string{"ops"}}, `{"tags":["ops"],"title":"Shown"}`, true},
+		{"update removing it", update, map[string]any{}, `{}`, true},
+		{"update without", update, nil, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, recorder := testutil.RecordWrites(t, `{}`, `{"title":"Home","slug":"home","format":"markdown"}`)
+			if err := tc.call(t, client, tc.frontMatter); err != nil {
+				t.Fatalf("write error: %v", err)
+			}
+			if got, sent := recorder.Member("front_matter"); got != tc.want || sent != tc.sent {
+				t.Errorf("front_matter = %s (sent %v), want %s (sent %v)", got, sent, tc.want, tc.sent)
+			}
+		})
+	}
+}
+
 // TestWikiUpdate_OptionalFields_SentOnlyWhenTheCallerChangedThem asserts that
 // each of the three optional update fields reaches GitLab when the caller set
 // it and stays out of the request when the caller did not. A PUT is applied

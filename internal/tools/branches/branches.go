@@ -481,8 +481,9 @@ func ProtectedGet(ctx context.Context, client *gitlabclient.Client, input Protec
 // ProtectedUpdateInput defines parameters for updating a protected branch's
 // settings. It mirrors gl.UpdateProtectedBranchOptions, including the rename
 // (name) and the fine-grained allowed_to_{push,merge,unprotect} permission
-// arrays (C-IMPORTS). The branch to update is identified by branch_name; the
-// new name (when renaming the rule) is supplied via the name field.
+// arrays (C-IMPORTS), and adds unprotect_access_level, which those options
+// lack. The branch to update is identified by branch_name; the new name (when
+// renaming the rule) is supplied via the name field.
 type ProtectedUpdateInput struct {
 	ProjectID                 toolutil.StringOrInt    `json:"project_id"                          jsonschema:"Project ID or URL-encoded path,required"`
 	BranchName                string                  `json:"branch_name"                         jsonschema:"Name of the protected branch to update,required"`
@@ -492,6 +493,7 @@ type ProtectedUpdateInput struct {
 	AllowedToPush             []BranchPermissionInput `json:"allowed_to_push,omitempty"           jsonschema:"Fine-grained push access entries (by user, group, custom role, deploy key, or access level)"`
 	AllowedToMerge            []BranchPermissionInput `json:"allowed_to_merge,omitempty"          jsonschema:"Fine-grained merge access entries (by user, group, custom role, deploy key, or access level)"`
 	AllowedToUnprotect        []BranchPermissionInput `json:"allowed_to_unprotect,omitempty"      jsonschema:"Fine-grained unprotect access entries (by user, group, custom role, deploy key, or access level)"`
+	UnprotectAccessLevel      int                     `json:"unprotect_access_level,omitempty"    jsonschema:"Role allowed to unprotect the branch as well (30=Developer 40=Maintainer 60=Admin on GitLab Self-Managed). GitLab adds it to the roles the rule already has and refuses one it has. To replace a role, remove the old entry in the same call, with its id and _destroy in allowed_to_unprotect"`
 }
 
 // ProtectedUpdate updates settings on an existing protected branch.
@@ -519,7 +521,8 @@ func ProtectedUpdate(ctx context.Context, client *gitlabclient.Client, input Pro
 	opts.AllowedToMerge = branchPermissionOptions(input.AllowedToMerge)
 	opts.AllowedToUnprotect = branchPermissionOptions(input.AllowedToUnprotect)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	b, _, err := client.GL().ProtectedBranches.UpdateProtectedBranch(string(input.ProjectID), input.BranchName, opts, gl.WithContext(ctx))
+	b, _, err := client.GL().ProtectedBranches.UpdateProtectedBranch(string(input.ProjectID), input.BranchName, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"unprotect_access_level": input.UnprotectAccessLevel}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return ProtectedOutput{}, toolutil.WrapErrWithHint("protectedBranchUpdate", err,

@@ -27,6 +27,9 @@ type CreateInput struct {
 	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release"`
 	TagMessage  string               `json:"tag_message,omitempty" jsonschema:"Message to use for the annotated tag (creates annotated tag instead of lightweight)"`
 	Assets      *AssetsInput         `json:"assets,omitempty"      jsonschema:"Asset links to attach to the release at creation time"`
+
+	MilestoneIDs         []int64 `json:"milestone_ids,omitempty" jsonschema:"IDs of the milestones to associate with the release, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium"`
+	LegacyCatalogPublish bool    `json:"legacy_catalog_publish,omitempty" jsonschema:"For a project that is a CI/CD catalog resource, true publishes the release to the CI/CD catalog too on an instance that leaves that to the release job. GitLab marks it internal and plans to remove it, and by default it publishes such a release anyway, so leave it out unless the version is missing from the catalog"`
 }
 
 // AssetsInput mirrors gl.ReleaseAssetsOptions: the assets attached when
@@ -81,6 +84,18 @@ type UpdateInput struct {
 	Description *string              `json:"description,omitempty" jsonschema:"Updated release notes. Pass an empty string to remove them. Omit the field to leave them untouched"`
 	ReleasedAt  string               `json:"released_at,omitempty" jsonschema:"New release date in ISO 8601 format"`
 	Milestones  []string             `json:"milestones,omitempty"  jsonschema:"Milestone titles to associate with the release. Pass [] to detach every milestone. Omit the field to leave them untouched"`
+
+	MilestoneIDs []int64 `json:"milestone_ids,omitempty" jsonschema:"IDs of the milestones the release should have, the global IDs project.milestone_list answers rather than the numbers shown in a milestone's URL. They replace the ones it has, and [] detaches every one. Use it in place of milestones when two milestones share a title. Send only one of the two. A group milestone needs GitLab Premium"`
+}
+
+// oneMilestoneList refuses a call that names a release's milestones both by
+// title and by ID, as GitLab refuses it (mutually_exclusive in
+// lib/api/releases.rb).
+func oneMilestoneList(op string, titles []string, ids []int64) error {
+	if titles != nil && ids != nil {
+		return fmt.Errorf("%s: milestones and milestone_ids both name the release's milestones; send the titles or the IDs, not both", op)
+	}
+	return nil
 }
 
 // DeleteInput defines parameters for deleting a release.
@@ -93,6 +108,8 @@ type DeleteInput struct {
 type GetInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	TagName   string               `json:"tag_name"   jsonschema:"Tag name of the release,required"`
+
+	IncludeHTMLDescription bool `json:"include_html_description,omitempty" jsonschema:"Include the description_html field rendered from the Markdown description"`
 }
 
 // GetLatestInput defines parameters for retrieving the latest release.
@@ -106,6 +123,8 @@ type ListInput struct {
 	OrderBy                string               `json:"order_by,omitempty" jsonschema:"Order by field: released_at (default) or created_at"`
 	Sort                   string               `json:"sort,omitempty"     jsonschema:"Sort direction (asc, desc)"`
 	IncludeHTMLDescription bool                 `json:"include_html_description,omitempty" jsonschema:"Include the description_html field rendered from the Markdown description"`
+	UpdatedAfter           string               `json:"updated_after,omitempty"  jsonschema:"Only releases updated at or after this time, an ISO 8601 timestamp such as 2026-01-01T08:30:00Z. A date such as 2026-01-01 is read as midnight UTC"`
+	UpdatedBefore          string               `json:"updated_before,omitempty" jsonschema:"Only releases updated at or before this time, an ISO 8601 timestamp such as 2026-02-01T18:00:00Z. A date such as 2026-02-01 is read as midnight UTC"`
 	toolutil.PaginationInput
 }
 
@@ -154,6 +173,9 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	if input.ProjectID == "" {
 		return Output{}, errors.New("releaseCreate: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	if err := oneMilestoneList("releaseCreate", input.Milestones, input.MilestoneIDs); err != nil {
+		return Output{}, err
+	}
 	opts := &gl.CreateReleaseOptions{
 		TagName: new(input.TagName),
 		Name:    input.Name,
@@ -177,7 +199,10 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	}
 	opts.Assets = assetsOptions(input.Assets)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	r, _, err := client.GL().Releases.CreateRelease(string(input.ProjectID), opts, gl.WithContext(ctx))
+	r, _, err := client.GL().Releases.CreateRelease(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"milestone_ids": input.MilestoneIDs, "legacy_catalog_publish": input.LegacyCatalogPublish,
+		}))
 	if err != nil {
 		return Output{}, createError(err)
 	}
@@ -235,6 +260,9 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	if input.ProjectID == "" {
 		return Output{}, errors.New("releaseUpdate: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	if err := oneMilestoneList("releaseUpdate", input.Milestones, input.MilestoneIDs); err != nil {
+		return Output{}, err
+	}
 	// client-go writes the title and the notes as null when they are nil, so
 	// a field left out is dropped from the body, and
 	// one given, "" included, is sent as given: Release validates their
@@ -262,7 +290,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	r, _, err := client.GL().Releases.UpdateRelease(string(input.ProjectID), input.TagName, opts, gl.WithContext(ctx),
-		toolutil.EditJSONBody(toolutil.BodyEdit{Drop: unset}))
+		toolutil.EditJSONBody(toolutil.BodyEdit{Drop: unset}),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"milestone_ids": input.MilestoneIDs}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseUpdate", err, http.StatusNotFound,
 			"verify tag_name with release.list; updating releases requires Developer role or higher")
@@ -303,7 +332,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 		return Output{}, errors.New("releaseGet: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	r, _, err := client.GL().Releases.GetRelease(string(input.ProjectID), input.TagName, gl.WithContext(ctx))
+	r, _, err := client.GL().Releases.GetRelease(string(input.ProjectID), input.TagName, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"include_html_description": input.IncludeHTMLDescription}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("releaseGet", err, http.StatusNotFound,
 			"verify tag_name with release.list; tag_name is case-sensitive")
@@ -343,6 +373,13 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	if input.ProjectID == "" {
 		return ListOutput{}, errors.New("releaseList: project_id is required. Use project.list to find the ID first, then pass it as project_id")
 	}
+	var updatedAfter, updatedBefore *time.Time
+	if err := toolutil.ParseTimeInputs(
+		toolutil.TimeInput{Field: "updated_after", Value: input.UpdatedAfter, Dest: &updatedAfter},
+		toolutil.TimeInput{Field: "updated_before", Value: input.UpdatedBefore, Dest: &updatedBefore},
+	); err != nil {
+		return ListOutput{}, fmt.Errorf("releaseList: %w", err)
+	}
 	opts := &gl.ListReleasesOptions{}
 	if input.OrderBy != "" {
 		opts.OrderBy = new(input.OrderBy)
@@ -355,7 +392,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	releases, resp, err := client.GL().Releases.ListReleases(string(input.ProjectID), opts, gl.WithContext(ctx))
+	releases, resp, err := client.GL().Releases.ListReleases(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"updated_after": updatedAfter, "updated_before": updatedBefore}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("releaseList", err, http.StatusNotFound,
 			"verify project_id with project.get; the project may have no releases yet")

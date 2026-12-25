@@ -702,9 +702,9 @@ func TestCreate_ALineRange_SendsOnlyWhatTheCallerGave(t *testing.T) {
 // the position pre-check of repository.commit_discussion_create to what
 // GitLab reads for a position (Position#complete?), with no request: the
 // start and head commits and a file path on every type, a line on a text
-// position, named or by default, and both paths on a file position. An image
-// position is refused, since the action cannot send the width, height, x and
-// y GitLab completes one by. A complete position reaches GitLab as given, and
+// position, named or by default, the width, height, x and y on an image
+// position, and both paths on a file position. A complete position reaches
+// GitLab as given, and
 // a position_type GitLab does not declare is left to GitLab, which refuses it
 // by name. A refused case runs against a GitLab that fails the test on any
 // request.
@@ -764,9 +764,11 @@ func TestCreate_EachPositionType_IsJudgedByTheFieldsGitLabRequiresForIt(t *testi
 			wantErr:  "(missing: old_path)",
 		},
 		{
-			name:     "image",
-			position: at(func(p *PositionInput) { p.PositionType, p.OldPath = "image", "after.go" }),
-			wantErr:  "an image position cannot be placed through repository.commit_discussion_create",
+			name: "image without its point",
+			position: at(func(p *PositionInput) {
+				p.PositionType, p.OldPath, p.Width, p.Height = "image", "after.go", new(int64(640)), new(int64(480))
+			}),
+			wantErr: "an image position needs width, height, x and y (missing: x, y)",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -787,6 +789,28 @@ func TestCreate_EachPositionType_IsJudgedByTheFieldsGitLabRequiresForIt(t *testi
 				t.Errorf("position sent = %s, want %s", jsonString(t, got), jsonString(t, want))
 			}
 		})
+	}
+}
+
+// TestCreate_ImagePosition_CarriesTheSizeAndThePoint verifies the four fields
+// client-go's position lacks reach GitLab inside the position, a point at the
+// image's corner included, beside the ones client-go wrote.
+func TestCreate_ImagePosition_CarriesTheSizeAndThePoint(t *testing.T) {
+	var captured capturedRequest
+	client := testutil.NewTestClient(t, captureRequest(t, http.StatusCreated, `{"id":"d8","notes":[]}`, &captured))
+	_, err := Create(t.Context(), client, CreateInput{
+		ProjectID: testProjectID, CommitSHA: testCommitSHA, Body: "on the image",
+		Position: &PositionInput{
+			BaseSHA: "base", StartSHA: "base", HeadSHA: "head", PositionType: "image", OldPath: "a.png", NewPath: "a.png",
+			Width: new(int64(640)), Height: new(int64(480)), X: new(int64(0)), Y: new(int64(12)),
+		},
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	const want = `{"body":"on the image","position":{"base_sha":"base","head_sha":"head","height":480,"new_path":"a.png","old_path":"a.png","position_type":"image","start_sha":"base","width":640,"x":0,"y":12}}`
+	if got := string(captured.Body); got != want {
+		t.Errorf("body = %s, want %s", got, want)
 	}
 }
 

@@ -71,6 +71,10 @@ func TestSnippetNotes_Lifecycle_CreateListGetUpdateDelete(t *testing.T) {
 		if !containsID(noteIDs(listed.Notes), created.ID) {
 			e.T.Errorf("the snippet's notes do not hold %d: %v", created.ID, noteIDs(listed.Notes))
 		}
+		activity := harness.Do[snippetnotes.ListOutput](s, actionSnippetNoteList, withParams(params, map[string]any{"activity_filter": "only_activity"}))
+		if containsID(noteIDs(activity.Notes), created.ID) {
+			e.T.Errorf("the snippet's activity holds the comment %d: %v", created.ID, noteIDs(activity.Notes))
+		}
 
 		got := harness.Do[snippetnotes.Output](s, actionSnippetNoteGet, noteParams)
 		if got.ID != created.ID || got.Body != body {

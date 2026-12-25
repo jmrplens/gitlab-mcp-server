@@ -1182,6 +1182,27 @@ func TestListMRsByCommit_PageAndPerPage_ReachTheRequest(t *testing.T) {
 	}
 }
 
+// TestListMRsByCommit_State_IsSentOnlyWhenGiven verifies the state filter
+// reaches the query, and that a call without one filters by none.
+func TestListMRsByCommit_State_IsSentOnlyWhenGiven(t *testing.T) {
+	for _, tc := range []struct{ name, state, want string }{
+		{"merged", "merged", "state=merged"},
+		{"every state", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.RawQuery != tc.want {
+					t.Errorf("query = %q, want %q", r.URL.RawQuery, tc.want)
+				}
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := ListMRsByCommit(t.Context(), client, MRsByCommitInput{ProjectID: "42", SHA: testSHA, State: tc.state}); err != nil {
+				t.Fatalf("ListMRsByCommit() unexpected error: %v", err)
+			}
+		})
+	}
+}
+
 // TestListMRsByCommit_NextPageHeader_PublishesThePaginationBlock holds that
 // the page GitLab answers is published as a page, so a caller holding the
 // first page of a commit's merge requests can tell a second exists.

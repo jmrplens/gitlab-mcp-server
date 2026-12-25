@@ -2740,6 +2740,36 @@ func TestProtectedUpdate_OptionalFlagsReachGitLab(t *testing.T) {
 	}
 }
 
+// TestProtectedUpdate_UnprotectAccessLevel_IsSentBesideTheEntryItReplaces
+// verifies the role joins the entries client-go wrote in the same body, which
+// is how one role takes another's place, and that an update without it sends
+// none.
+func TestProtectedUpdate_UnprotectAccessLevel_IsSentBesideTheEntryItReplaces(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		level int
+		want  *int
+	}{
+		{"given", 60, new(60)},
+		{"left out", 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := captureProtectRequest(t, http.MethodPatch, pathProtectedBranches+"/main", `{"id":1,"name":"main"}`,
+				func(client *gitlabclient.Client) error {
+					_, err := ProtectedUpdate(t.Context(), client, ProtectedUpdateInput{
+						ProjectID: "42", BranchName: "main", UnprotectAccessLevel: tc.level,
+						AllowedToUnprotect: []BranchPermissionInput{{ID: new(int64(31)), Destroy: new(true)}},
+					})
+					return err
+				})
+			assertOptional(t, "unprotect_access_level", got.UnprotectAccessLevel, tc.want)
+			if len(got.AllowedToUnprotect) != 1 || got.AllowedToUnprotect[0].ID == nil || *got.AllowedToUnprotect[0].ID != 31 {
+				t.Errorf("allowed_to_unprotect = %+v, want the entry to remove", got.AllowedToUnprotect)
+			}
+		})
+	}
+}
+
 // TestBranchProtect_AccessLevelsReachTheirOwnFields pins each coarse access
 // level on the key GitLab reads it from. The three levels differ from one
 // another because a fixture that protects a branch at 40 everywhere cannot

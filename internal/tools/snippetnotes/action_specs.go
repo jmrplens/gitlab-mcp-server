@@ -152,7 +152,7 @@ func decorateSnippetNoteMeta(options *toolutil.ActionSpecOptions, individualTool
 		}
 		options.IndividualTool.Description = "Add a comment (note) to a project snippet. Returns: the created note with id, author, body, and timestamps. See also: gitlab_snippet_note_list, gitlab_snippet_note_get, gitlab_project_snippet_get."
 	case "gitlab_snippet_note_list":
-		options.Usage = "List all comments (notes) on a project snippet, including system notes. Use when the task asks to read a snippet's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination."
+		options.Usage = "List all comments (notes) on a project snippet, including system notes. Use when the task asks to read a snippet's discussion, recent comments, or activity. Supports order_by, sort, and offset pagination, and activity_filter to leave the system notes out."
 		options.Aliases = []string{"list snippet comments", "show snippet notes", "read snippet discussion", "get snippet comments"}
 		options.RelatedActions = []string{actionSnippetNoteGet, actionSnippetNoteCreate, actionSnippetGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -167,6 +167,9 @@ func decorateSnippetNoteMeta(options *toolutil.ActionSpecOptions, individualTool
 		options.InputSchemaOverrides = append(
 			options.InputSchemaOverrides,
 			toolutil.SchemaEnumOverride("order_by", "created_at", "updated_at"),
+			// The values GitLab accepts (UserPreference::NOTES_FILTERS in
+			// lib/api/notes.rb).
+			toolutil.SchemaEnumOverride("activity_filter", "all_notes", "only_comments", "only_activity"),
 		)
 		options.IndividualTool.Description = "List all notes (comments) on a project snippet. Returns: notes with author, body, system flag, and pagination metadata. See also: gitlab_snippet_note_get, gitlab_snippet_note_create, gitlab_project_snippet_get."
 	case "gitlab_snippet_note_get":

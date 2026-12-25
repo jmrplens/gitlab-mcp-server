@@ -1151,7 +1151,7 @@ func witnessCases() []witnessCase {
 		}
 	}
 	cases = append(cases,
-		want{"GET /projects/:id/releases/:tag_name", "include_html_description", ClassUnmodeled, categoryUpstream},
+		want{"GET /projects/:id/releases/:tag_name", "include_html_description", witnessAwaited, ""},
 		want{"POST /projects/:id/protected_environments", "approval_rules[id]", ClassUnmodeled, categoryDeclaredNotApplied},
 	)
 	return cases

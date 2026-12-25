@@ -85,11 +85,9 @@ func issuesDeclarations() []paramDeclaration {
 	// options do not.
 	declared = append(declared, awaiting("GET /groups/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
 	declared = append(declared, awaiting("GET /projects/:id/issues_statistics", reasonIssueStatistics, slices.Concat(statistics, []string{"in"})...)...)
-	declared = append(declared, awaiting("GET /projects/:id/issues/:noteable_id/notes", reasonNotesActivityFilter, "activity_filter")...)
-	declared = append(declared, awaiting("GET /projects/:id/merge_requests/:noteable_id/notes", reasonNotesActivityFilter, "activity_filter")...)
-	add(categoryUpstream, reasonNotesActivityFilter, "GET /projects/:id/snippets/:noteable_id/notes", "activity_filter")
 	for _, noteable := range []string{"issues", "merge_requests", "snippets"} {
 		notes := "/projects/:id/" + noteable + "/:noteable_id/notes"
+		declared = append(declared, awaiting("GET "+notes, reasonNotesActivityFilter, "activity_filter")...)
 		add(categoryDeclaredNotApplied, reasonNoteConfidentialUpdate, "PUT "+notes+"/:note_id", "confidential")
 	}
 	add(categoryDeprecatedAlias, reasonNoteConfidential, "POST /projects/:id/issues/:noteable_id/notes", "confidential")
@@ -103,7 +101,6 @@ func issuesDeclarations() []paramDeclaration {
 		"PUT /projects/:id/snippets/:noteable_id/discussions/:discussion_id/notes/:note_id", "resolved")
 	declared = append(declared, awaiting("PUT /projects/:id/issues/:noteable_id/discussions/:discussion_id/notes/:note_id",
 		reasonIssueDiscussionResolved, "resolved")...)
-	add(categoryUpstream, reasonImagePosition, "POST /projects/:id/repository/commits/:noteable_id/discussions",
-		"position[height]", "position[width]", "position[x]", "position[y]")
-	return declared
+	return append(declared, awaiting("POST /projects/:id/repository/commits/:noteable_id/discussions", reasonImagePosition,
+		"position[height]", "position[width]", "position[x]", "position[y]")...)
 }

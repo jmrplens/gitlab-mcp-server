@@ -229,14 +229,14 @@ var wikiActionMeta = map[string]wikiActionMetaEntry{
 		description: "Get a single wiki page by slug. Returns: the page title, slug, format, content, and encoding. See also: gitlab_wiki_list, gitlab_wiki_update, gitlab_wiki_delete.",
 	},
 	"gitlab_wiki_create": {
-		usage:       "Create a new wiki page in a project. Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted.",
+		usage:       "Create a new wiki page in a project. Provide a title and content. Set format to markdown, rdoc, asciidoc, or org when the default markdown is not wanted, and front_matter for a displayed title or other YAML front matter.",
 		aliases:     []string{"create wiki page", "add wiki page", "new wiki page"},
 		related:     []string{actionWikiList, actionWikiGet, actionWikiUpdate},
 		description: "Create a new wiki page. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_wiki_get, gitlab_wiki_update, gitlab_wiki_list.",
 		overrides:   wikiFormatOverride(),
 	},
 	"gitlab_wiki_update": {
-		usage:       "Update an existing wiki page identified by slug. Provide at least one of title, content, or format to change.",
+		usage:       "Update an existing wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change.",
 		aliases:     []string{"update wiki page", "edit wiki page", "rename wiki page"},
 		related:     []string{actionWikiGet, actionWikiList, "wiki.delete"},
 		description: "Update an existing wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_wiki_get, gitlab_wiki_delete, gitlab_wiki_list.",

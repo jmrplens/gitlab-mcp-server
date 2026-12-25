@@ -269,6 +269,12 @@ func TestCommit_Rewrite_CherryPicksRevertsAndFindsMergeRequests(t *testing.T) {
 				return slices.ContainsFunc(out.MergeRequests, func(listed commits.BasicMROutput) bool { return listed.IID == mr.IID })
 			})
 		e.T.Logf("commit %s is associated with %d merge request(s), among them !%d", head.ShortID, len(associated.MergeRequests), mr.IID)
+		if e.GitLabAtLeast(18, 2) {
+			merged := harness.Do[commits.MRsByCommitOutput](s, actionRepositoryCommitMergeRequests, withParams(params, map[string]any{"sha": head.SHA, "state": "merged"}))
+			if len(merged.MergeRequests) != 0 {
+				e.T.Errorf("the merged merge requests of commit %s are %+v, want none while !%d is open", head.ShortID, merged.MergeRequests, mr.IID)
+			}
+		}
 	})
 }
 
