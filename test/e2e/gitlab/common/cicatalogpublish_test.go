@@ -13,6 +13,7 @@ package common
 import (
 	"strings"
 	"testing"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -48,7 +49,8 @@ func TestCICatalog_Publish_ReleaseMadeBeforeTheResource(t *testing.T) {
 
 	harness.EachSurface(e, func(e *harness.Env, surface harness.Surface) {
 		s := e.On(surface)
-		project := fixture.NewProject(e, fixture.WithNamePrefix("cicat-pub"))
+		group := fixture.NewGroup(e, fixture.WithGroupNamePrefix("cicat-pub"))
+		project := fixture.NewProject(e, fixture.WithNamePrefix("cicat-pub"), fixture.InGroup(group))
 		fixture.CommitFile(e, project, project.DefaultBranch, "templates/hello.yml", catalogComponent, "Add component")
 
 		if _, _, err := e.Client().GL().Tags.CreateTag(project.ID, &gl.CreateTagOptions{
@@ -77,6 +79,7 @@ func TestCICatalog_Publish_ReleaseMadeBeforeTheResource(t *testing.T) {
 		if want := "/explore/catalog/" + project.Path; !strings.HasSuffix(published.CatalogURL, want) {
 			e.T.Errorf("ci_catalog.publish answered catalog_url %q, want the catalog page ending %q", published.CatalogURL, want)
 		}
+		assertCatalogFindsThePublishedVersion(e, s, group, project)
 
 		if !e.GitLabAtLeast(19, 7) {
 			harness.ExpectToolError(s, actionCICatalogPublish, params, "already been published")
@@ -86,4 +89,34 @@ func TestCICatalog_Publish_ReleaseMadeBeforeTheResource(t *testing.T) {
 			e.T.Errorf("a second publish answered catalog_url %q, want the version published first, %q", again.CatalogURL, published.CatalogURL)
 		}
 	})
+}
+
+// assertCatalogFindsThePublishedVersion reads the published version by its
+// name and finds its resource through the list's group filter: the group
+// holds one catalog resource, so the filter answers that one alone where the
+// unfiltered catalog answers every resource of the instance. The read waits,
+// since a background job writes the index it consults. GitLab takes the
+// group filter from 19.0.
+func assertCatalogFindsThePublishedVersion(e *harness.Env, s *harness.Session, group fixture.Group, project fixture.Project) {
+	e.T.Helper()
+	got := harness.Eventually[cicatalog.GetOutput](s, actionCICatalogGet,
+		map[string]any{"full_path": project.Path, "version": catalogPublishVersion},
+		2*time.Second, 60*time.Second, func(out cicatalog.GetOutput) bool { return len(out.Resource.Versions) == 1 })
+	if version := got.Resource.Versions[0]; version.Name != catalogPublishVersion {
+		e.T.Errorf("ci_catalog.get of version %s answered version %q", catalogPublishVersion, version.Name)
+	}
+	if !e.GitLabAtLeast(19, 0) {
+		return
+	}
+	found := harness.Do[cicatalog.GetOutput](s, actionCICatalogGet,
+		map[string]any{"full_path": project.Path, "version_search": catalogPublishVersion[:2]})
+	if len(found.Resource.Versions) != 1 || found.Resource.Versions[0].Name != catalogPublishVersion {
+		e.T.Errorf("ci_catalog.get searching %q answered versions %+v, want %s alone", catalogPublishVersion[:2], found.Resource.Versions, catalogPublishVersion)
+	}
+	listed := harness.Do[cicatalog.ListOutput](s, actionCICatalogList, map[string]any{
+		"group_ids": []int64{group.ID}, "scope": "NAMESPACES", "min_access_level": "MAINTAINER",
+	})
+	if len(listed.Resources) != 1 || listed.Resources[0].FullPath != project.Path {
+		e.T.Errorf("ci_catalog.list in group %s answered %+v, want the one resource %s", group.Path, listed.Resources, project.Path)
+	}
 }

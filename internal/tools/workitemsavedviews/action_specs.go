@@ -54,17 +54,18 @@ func getSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts.Usage = "Get one work item saved view by namespace_path plus its numeric saved_view_id. This is the only action that returns the view's filters, so use it whenever the prompt asks what a view actually matches."
 	opts.Aliases = append(opts.Aliases, "get work item saved view", "show saved view filters", "read saved view definition")
 	opts.RelatedActions = []string{actionList, actionUpdate, actionDelete}
-	opts.IndividualTool.Description = "Get a single work item saved view by namespace path and numeric ID. Returns: id, global id, name, description, private flag, subscription state, sort order, filters, and display settings. " + experimentalNote + " See also: gitlab_work_item_saved_view_list, gitlab_work_item_saved_view_update, gitlab_work_item_saved_view_delete."
+	opts.IndividualTool.Description = "Get a single work item saved view by namespace path and numeric ID. Returns: id, global id, name, description, private flag, subscription state, sort order, filters with what GitLab warns of in them, display settings, author, update time, and share URL. " + experimentalNote + " See also: gitlab_work_item_saved_view_list, gitlab_work_item_saved_view_update, gitlab_work_item_saved_view_delete."
 	return toolutil.NewReadActionSpec("work_item_saved_view_get", route, opts)
 }
 
 // listSpec builds the canonical read spec for a page of saved views.
 func listSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts := savedViewOptions("gitlab_work_item_saved_view_list")
-	opts.Usage = "List the work item saved views under one group or project namespace, with cursor pagination. Use this to discover a view's numeric ID before getting, updating, subscribing to, or deleting it. Filters are omitted from every entry, so read them with " + actionGet + "."
+	opts.Usage = "List the work item saved views under one group or project namespace, with cursor pagination. Use search to match a name or description, subscribed_only for the views the user follows, and sort to order them. Use this to discover a view's numeric ID before getting, updating, subscribing to, or deleting it. Filters are omitted from every entry, so read them with " + actionGet + "."
 	opts.Aliases = append(opts.Aliases, "list work item saved views", "show saved views for namespace", "find saved work item filters")
 	opts.RelatedActions = []string{actionGet, actionCreate, actionWorkItemList}
-	opts.IndividualTool.Description = "List work item saved views for a group or project namespace with cursor pagination. Returns: id, name, description, private flag, subscription state, and sort order per view, plus pagination cursors. Filters are omitted here, so read one view with " + actionGet + ". " + experimentalNote + " See also: gitlab_work_item_saved_view_get, gitlab_work_item_saved_view_create, gitlab_list_work_items."
+	opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", savedViewSortValues...)}
+	opts.IndividualTool.Description = "List work item saved views for a group or project namespace, with an optional search, subscription filter and sort, and cursor pagination. Returns: id, name, description, private flag, subscription state, sort order, author, update time and share URL per view, plus pagination cursors. Filters are omitted here, so read one view with " + actionGet + ". " + experimentalNote + " See also: gitlab_work_item_saved_view_get, gitlab_work_item_saved_view_create, gitlab_list_work_items."
 	return toolutil.NewReadActionSpec("work_item_saved_view_list", route, opts)
 }
 
@@ -119,6 +120,12 @@ func unsubscribeSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 	opts.IndividualTool.Description = "Unsubscribe the authenticated user from a work item saved view. Returns: the view with the updated subscription state. " + experimentalNote + " See also: gitlab_work_item_saved_view_subscribe, gitlab_work_item_saved_view_get, gitlab_work_item_saved_view_list."
 	return toolutil.NewUpdateActionSpec("work_item_saved_view_unsubscribe", route, opts)
 }
+
+// savedViewSortValues is the WorkItemsSavedViewsSort GraphQL enum: the order
+// of the views themselves in a listing, not of the work items one shows.
+//
+// GitLab API docs: https://docs.gitlab.com/api/graphql/reference/#workitemssavedviewssort
+var savedViewSortValues = []string{"ID", "NAME_ASC", sortRelativePosition}
 
 // workItemSortValues is the WorkItemSort GraphQL enum, which create and update
 // require verbatim. The deprecated lowercase aliases GitLab renamed in 13.5

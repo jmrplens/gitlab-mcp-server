@@ -289,7 +289,8 @@ func terraformSDKSent() []sentDeclaration {
 	}
 }
 
-// savedViewsSDKSent answers the saved view service.
+// savedViewsSDKSent answers the saved view service, whose documents the
+// writes send. The list and the get send documents of their own.
 func savedViewsSDKSent() []sentDeclaration {
 	const source = "app/graphql/types/work_items/saved_views/saved_view_type.rb"
 	what := "the saved view documents leave it out, and no client-go change is open for it."

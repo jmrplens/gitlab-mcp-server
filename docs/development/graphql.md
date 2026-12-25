@@ -74,7 +74,7 @@ graph TD
 
 ### Pattern 1: Raw `GraphQL.Do()` for tool handlers
 
-Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `cicatalog`, `branchrules`, `customemoji`, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
+Used by domain sub-packages (`workitems` for its type change, `vulnerabilities`, `securityfindings`, `securityattributes`, `securitycategories`, `cicatalog`, `branchrules`, `customemoji`, the reads of `workitemsavedviews`, which take arguments and select fields client-go's documents leave out, and the epic widgets in `epicnotes`, `epicdiscussions` and `epicissues`) that implement complete tool handlers with GraphQL queries. The `epicworkitems` helper package (`ResolveEpicGID`, `ResolveWorkItemGID`) turns a group path and IID into the global ID those widget mutations need.
 
 ```go
 // Define the query as a Go constant. Every cursor variable the tool's input can
@@ -225,7 +225,7 @@ The refusal covers three ways a document can fail to carry a variable, because a
 | declares it non-null with no default  | the input omits it on some requests, and GitLab rejects the whole operation when it is absent |
 | declares it and passes it to no field | as silent as never declaring it, on any document with more than one connection                |
 
-The guard binds a document to a variable map, not to the request that is sent, so it reaches the call sites that ask for the map and no further. A domain whose query lives in client-go calls `Resolve()` instead and takes the direction rule without the document check, since the SDK owns the document: `achievements`, `workitems` and `workitemsavedviews` are the three.
+The guard binds a document to a variable map, not to the request that is sent, so it reaches the call sites that ask for the map and no further. A domain whose query lives in client-go calls `Resolve()` instead and takes the direction rule without the document check, since the SDK owns the document: `achievements`, `workitems` and `epics` are the three.
 
 `GraphQLCursorPaginationInput` sends exactly one of `first` and `last`. The cursor picks the direction and the count only sizes the page, so `before` with no `last` still pages backwards at the default size, and `before` with `first` uses that number as the backward page size. Naming both counts is refused rather than reinterpreted, because GitLab's keyset connections answer the pair with `Can only provide either first or last, not both` and the array-backed ones silently intersect them.
 

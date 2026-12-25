@@ -113,16 +113,27 @@ func FormatGetMarkdown(out GetOutput) string {
 	var b strings.Builder
 	c := toolutil.NewCard(&b, catalogHeading(r))
 	writeCatalogResourceSummary(c, r)
-	writeCatalogResourceComponents(c, r.Components)
+	version := versionShown(r)
+	writeCatalogResourceComponents(c, version, r.Components)
 	writeCatalogResourceVersions(c, r.Versions)
 	// The README is the maintainer's Markdown, fenced so it reads as the
 	// document it is rather than as headings and lists of this response.
-	c.Fence("README (Latest Version)", "markdown", r.Readme)
+	c.Fence("README ("+version+")", "markdown", r.Readme)
 	c.End(
 		toolutil.HintAction(actionTemplateLint, "check a configuration that includes this component"),
 		toolutil.HintAction(actionCatalogList, "browse the catalog for others"),
 	)
 	return b.String()
+}
+
+// versionShown says which version the components and the README are of: the
+// latest, unless the call named one or searched for some, which leaves the
+// latest unnamed and the version shown first in the list.
+func versionShown(r ResourceDetail) string {
+	if r.LatestVersionName == "" && len(r.Versions) > 0 {
+		return "Version " + r.Versions[0].Name
+	}
+	return "Latest Version"
 }
 
 // catalogHeading names the resource and marks an archived one.
@@ -155,11 +166,11 @@ func writeCatalogResourceSummary(c *toolutil.Card, r ResourceDetail) {
 	c.Text("Description", r.Description)
 }
 
-func writeCatalogResourceComponents(c *toolutil.Card, components []ComponentItem) {
+func writeCatalogResourceComponents(c *toolutil.Card, version string, components []ComponentItem) {
 	if len(components) == 0 {
 		return
 	}
-	section := c.Section("Components (Latest Version)")
+	section := c.Section("Components (" + version + ")")
 	for _, component := range components {
 		writeCatalogResourceComponent(section, component)
 	}

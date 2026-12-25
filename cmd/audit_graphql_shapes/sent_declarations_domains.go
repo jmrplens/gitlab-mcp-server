@@ -3,10 +3,12 @@
 
 package main
 
+import "slices"
+
 // The answers for three GraphQL domains: branch rules, the CI/CD catalog and
-// custom emoji; and for the one document the Terraform state list sends of its
-// own. The security attribute and category mutations all go through
-// client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
+// custom emoji; for the one document the Terraform state list sends of its
+// own; and for the saved view list and get. The security attribute and
+// category mutations all go through client-go's documents (issue 1784), answered in sdk_declarations_sent.go.
 //
 // Each field the pinned schema offered at an object these packages decode, and
 // no document of theirs selected, was triaged. The ones a caller needs are
@@ -22,6 +24,7 @@ const (
 	ciCatalogPackage       = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/cicatalog"
 	customEmojiPackage     = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/customemoji"
 	terraformStatesPackage = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/terraformstates"
+	savedViewsPackage      = "github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/workitemsavedviews"
 )
 
 // terraformListMirror is why the Terraform state list's own document selects
@@ -103,12 +106,38 @@ func branchRuleExperimentReason(field, introduced, meaning string) string {
 		"rule listing on the experiment. It is selected once GitLab declares it generally available."
 }
 
-// domainSentDeclarations answers the sent findings of the three domains and of
-// the Terraform state list.
+// domainSentDeclarations answers the sent findings of the three domains, of
+// the Terraform state list and of the saved view reads.
 func domainSentDeclarations() []sentDeclaration {
-	declarations := append(branchRuleDeclarations(), ciCatalogDeclarations()...)
-	declarations = append(declarations, terraformStateDeclarations()...)
-	return append(declarations, emojiDeclarations()...)
+	return slices.Concat(branchRuleDeclarations(), ciCatalogDeclarations(), terraformStateDeclarations(),
+		savedViewDeclarations(), emojiDeclarations())
+}
+
+// savedViewDeclarations answers what the two saved view reads leave out of a
+// view and of the user who wrote it.
+func savedViewDeclarations() []sentDeclaration {
+	const source = "app/graphql/types/work_items/saved_views/saved_view_type.rb"
+	view := func(field, category, reason string) sentDeclaration {
+		return sentDeclaration{Package: savedViewsPackage, SchemaType: "WorkItemSavedViewType", Field: field, Category: category, Reason: reason}
+	}
+	return []sentDeclaration{
+		{
+			Package: savedViewsPackage, SchemaType: "UserCore", Field: declaredSegment, Category: categoryNotThisResponse,
+			Reason: userReferenceReason("the user who created a saved view", "the id, username, name and web URL"),
+		},
+		view("lastUpdatedBy", categoryExperiment, "GitLab marks the field an experiment (experiment: { milestone: '18.10' } in "+
+			source+"), which it may change or remove without notice, and it refuses a whole document that names a field "+
+			"it no longer has. When the view last changed is published as updated_at."),
+		view("namespaceId", categoryRestated, "The namespace the view belongs to, which the caller names by namespace_path "+
+			"and the output repeats."),
+		view("private", categoryDeprecated, "GitLab deprecates the field in "+source+" in 18.10 for isPrivate, which both "+
+			"documents select."),
+		view("userPermissions", categoryViewer, "What the token's own user may do with the view, which says nothing about "+
+			"the view, and which this server answers by attempting the action and reporting GitLab's refusal."),
+		view("workItems", categorySeparateAction, "The work items the view matches: a connection a caller pages through, "+
+			"resolved once per request and marked an experiment in "+source+". issue.work_item_list with the view's filters "+
+			"answers it."),
+	}
 }
 
 // emojiDeclarations answers what the custom emoji listing leaves out: the

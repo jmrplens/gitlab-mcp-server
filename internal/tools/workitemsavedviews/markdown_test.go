@@ -24,8 +24,13 @@ func TestFormatGetMarkdown(t *testing.T) {
 		"- **Private**: ✅\n" +
 		"- **Subscribed**: ✅\n" +
 		"- **Sort**: CREATED_DESC\n" +
+		"- **Author**: [@bob](https://gitlab.example.com/bob)\n" +
+		"- **Updated**: 1 Dec 2026 10:00 UTC\n" +
+		"- **Share URL**: <https://gitlab.example.com/share/7>\n" +
 		"\n### Filters\n\n" +
 		"```json\n{\n  \"assigneeUsernames\": [\n    \"alice\"\n  ]\n}\n```\n" +
+		"\n### Filter Warnings\n\n" +
+		"| Filter | Warning |\n| --- | --- |\n| assigneeUsernames | gone &#124; missing |\n" +
 		"\n### Display Settings\n\n" +
 		"```json\n{\n  \"viewMode\": \"board\"\n}\n```\n" +
 		"\n---\n💡 **Next steps:**\n" +
@@ -43,6 +48,10 @@ func TestFormatGetMarkdown(t *testing.T) {
 			Sort:            "CREATED_DESC",
 			Filters:         map[string]any{"assigneeUsernames": []any{"alice"}},
 			DisplaySettings: map[string]any{"viewMode": "board"},
+			FilterWarnings:  []FilterWarning{{Field: "assigneeUsernames", Message: "gone | missing"}},
+			ShareURL:        "https://gitlab.example.com/share/7",
+			UpdatedAt:       "2026-12-01T10:00:00Z",
+			Author:          &Author{ID: 2, Username: "bob", Name: "Bob", WebURL: "https://gitlab.example.com/bob"},
 		},
 	})
 	if got != want {

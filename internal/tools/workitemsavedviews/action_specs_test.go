@@ -9,6 +9,7 @@ package workitemsavedviews
 
 import (
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -162,10 +163,21 @@ func TestActionSpecs_DiscoveryMetadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_ListSortEnum verifies that the listing constrains its sort to
+// the order GitLab gives saved views rather than to a work item's.
+func TestActionSpecs_ListSortEnum(t *testing.T) {
+	want := []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("sort", "ID", "NAME_ASC", "RELATIVE_POSITION")}
+	if got := specsByName(t)["work_item_saved_view_list"].InputSchemaOverrides; !reflect.DeepEqual(got, want) {
+		t.Errorf("InputSchemaOverrides = %+v, want %+v", got, want)
+	}
+}
+
 // TestActionSpecs_SortEnum verifies that create and update constrain sort to the
-// WorkItemSort enum, and that no other action does.
+// WorkItemSort enum, and that no action but the listing, which has an enum of
+// its own, does.
 func TestActionSpecs_SortEnum(t *testing.T) {
 	byName := specsByName(t)
+	delete(byName, "work_item_saved_view_list")
 	for name, spec := range byName {
 		wantOverride := name == "work_item_saved_view_create" || name == "work_item_saved_view_update"
 		t.Run(name, func(t *testing.T) {

@@ -25,6 +25,12 @@ func FormatGetMarkdown(out GetOutput) string {
 	if out.SavedView.Filters != nil {
 		c.Fence("Filters", "json", prettyJSON(out.SavedView.Filters))
 	}
+	if len(out.SavedView.FilterWarnings) > 0 {
+		table := c.Table("Filter Warnings", "Filter", "Warning")
+		for _, warning := range out.SavedView.FilterWarnings {
+			table.Row(toolutil.EscapeMdTableCell(warning.Field), toolutil.EscapeMdTableCell(warning.Message))
+		}
+	}
 	if out.SavedView.DisplaySettings != nil {
 		c.Fence("Display Settings", "json", prettyJSON(out.SavedView.DisplaySettings))
 	}
@@ -60,7 +66,9 @@ func FormatListMarkdown(out ListOutput) string {
 		))
 	}
 	toolutil.WriteGraphQLPagination(&b, out.Pagination, len(out.SavedViews))
-	toolutil.WriteHints(&b, toolutil.HintAction(actionGet, "read the filters this table omits, with an ID from it"))
+	toolutil.WriteHints(&b,
+		toolutil.PartialPageHint(out.partial),
+		toolutil.HintAction(actionGet, "read the filters this table omits, with an ID from it"))
 	return b.String()
 }
 
@@ -89,6 +97,11 @@ func writeViewDetails(c *toolutil.Card, view Item) {
 	c.Bool("Private", view.IsPrivate)
 	c.Bool("Subscribed", view.Subscribed)
 	c.Field("Sort", view.Sort)
+	if view.Author != nil {
+		c.Link("Author", "@"+view.Author.Username, view.Author.WebURL)
+	}
+	c.Time("Updated", view.UpdatedAt)
+	c.Link("Share URL", "", view.ShareURL)
 }
 
 // prettyJSON renders a decoded opaque scalar for display, falling back to the

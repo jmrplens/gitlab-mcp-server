@@ -95,6 +95,7 @@ func TestWorkItemSavedViews_Lifecycle_CreateGetUpdateSubscribeDelete(t *testing.
 		if got.SavedView.ID != viewID || got.SavedView.Name != name || got.SavedView.Filters == nil {
 			e.T.Errorf("work_item_saved_view_get answered %+v, want view %d %q with its filters, which only the get resolves", got.SavedView, viewID, name)
 		}
+		assertSavedViewFoundBySearch(e, s, namespace, got.SavedView)
 		updated := harness.Do[workitemsavedviews.MutateOutput](s, actionSavedViewUpdate, withParams(view, map[string]any{
 			"description": "updated by the e2e suite", "sort": savedViewUpdatedSort,
 		}))
@@ -124,6 +125,32 @@ func TestWorkItemSavedViews_Lifecycle_CreateGetUpdateSubscribeDelete(t *testing.
 			e.T.Errorf("the namespace still lists view %d after its delete", viewID)
 		}
 	})
+}
+
+// assertSavedViewFoundBySearch searches the namespace for the view by name,
+// in name order, and for a text no view carries. It holds the view the first
+// answers to the author, the share address and the last change the get
+// answered, which client-go's saved view does not carry.
+func assertSavedViewFoundBySearch(e *harness.Env, s *harness.Session, namespace map[string]any, want workitemsavedviews.Item) {
+	e.T.Helper()
+	if want.ShareURL == "" {
+		e.T.Errorf("work_item_saved_view_get answered no share address: %+v", want)
+	}
+	if want.Author == nil || want.Author.Username == "" || want.UpdatedAt == "" {
+		e.T.Errorf("work_item_saved_view_get answered author %+v, changed %q; want both", want.Author, want.UpdatedAt)
+	}
+	found := harness.Do[workitemsavedviews.ListOutput](s, actionSavedViewList, withParams(namespace, map[string]any{
+		"search": want.Name, "sort": "NAME_ASC",
+	}))
+	if len(found.SavedViews) != 1 || found.SavedViews[0].ID != want.ID || found.SavedViews[0].ShareURL != want.ShareURL {
+		e.T.Errorf("the search for %q answered %+v, want view %d alone with the address the get answered", want.Name, found.SavedViews, want.ID)
+	}
+	missed := harness.Do[workitemsavedviews.ListOutput](s, actionSavedViewList, withParams(namespace, map[string]any{
+		"search": want.Name + "-absent",
+	}))
+	if len(missed.SavedViews) != 0 {
+		e.T.Errorf("the search for a name no view carries answered %+v, want none", missed.SavedViews)
+	}
 }
 
 // savedViewLeftByAFailedCreate holds a create GitLab answered with the 500 of
