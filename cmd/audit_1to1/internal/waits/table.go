@@ -382,8 +382,10 @@ var upstreamWaits = []Entry{
 			FieldKind{Type: "ListGroupSSHKeysOptions", Field: "CreatedBefore", Kind: kindISOTimePointer},
 			FieldKind{Type: "ListGroupSSHKeysOptions", Field: "ExpiresAfter", Kind: kindISOTimePointer},
 			FieldKind{Type: "ListGroupSSHKeysOptions", Field: "ExpiresBefore", Kind: kindISOTimePointer},
+			FieldKind{Type: "ListGroupMilestonesOptions", Field: "UpdatedBefore", Kind: kindISOTimePointer},
+			FieldKind{Type: "ListGroupMilestonesOptions", Field: "UpdatedAfter", Kind: kindISOTimePointer},
 		},
-		Reason: "twenty-one option fields carry a parameter GitLab declares DateTime as a date, which GitLab reads as midnight UTC, so the SSH key adds, the snippet list, the two changelog actions, the group and personal access token lists and the two enterprise credential lists leave the field unset and write the instant through a request option",
+		Reason: "twenty-three option fields carry a parameter GitLab declares DateTime as a date, which GitLab reads as midnight UTC, so the SSH key adds, the snippet list, the two changelog actions, the group and personal access token lists, the two enterprise credential lists and the group milestone list leave the field unset and write the instant through a request option",
 	},
 	{
 		Category:   CategoryUpstream,

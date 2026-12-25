@@ -865,9 +865,9 @@ func TestList_InvalidEndDate(t *testing.T) {
 	}
 }
 
-// TestList_AllFilterParams verifies that List_AllFilterParams forwards pagination parameters to the GitLab API and parses the response metadata.
-// The test exercises the GET path of the underlying GitLab API call.
-// It asserts the response metadata is propagated to the [toolutil.PaginationOutput].
+// TestList_AllFilterParams verifies that List sends every filter of its route
+// under its own name: an update bound as the instant given, a plain date being
+// midnight UTC, and the other three dates as the day.
 func TestList_AllFilterParams(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && r.URL.Path == pathGroupMilestones {
@@ -882,6 +882,9 @@ func TestList_AllFilterParams(t *testing.T) {
 				"search_title":              "v1",
 				"include_descendants":       "true",
 				"include_parent_milestones": "true",
+				"updated_before":            "2026-12-31T15:00:00+02:00",
+				"updated_after":             "2026-01-01T00:00:00Z",
+				"containing_date":           "2026-06-15",
 				"start_date":                "2026-01-01",
 				"end_date":                  "2026-12-31",
 				"sort":                      "due_date_desc",
@@ -902,9 +905,9 @@ func TestList_AllFilterParams(t *testing.T) {
 		IncludeDescendants:      true,
 		IncludeParentMilestones: true,
 		IIDs:                    []int64{1, 2},
-		UpdatedBefore:           "2026-12-31",
+		UpdatedBefore:           "2026-12-31T15:00:00+02:00",
 		UpdatedAfter:            testDateStart,
-		ContainingDate:          "2026-06-15",
+		ContainingDate:          "2026-06-15T23:00:00Z",
 		StartDate:               testDateStart,
 		EndDate:                 "2026-12-31",
 		Sort:                    "due_date_desc",

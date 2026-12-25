@@ -1098,18 +1098,19 @@ func TestList_WithTitleFilter(t *testing.T) {
 // TestList_FiltersTheSDKDoesNotModel_ReachTheQuery verifies the six filters
 // GitLab declares on the list of a project's milestones that
 // ListMilestonesOptions does not model reach the query beside the ones it
-// does, a date written as GitLab reads it.
+// does: an update bound as the instant given, a plain date being midnight UTC,
+// and the other three as the day.
 func TestList_FiltersTheSDKDoesNotModel_ReachTheQuery(t *testing.T) {
 	want := map[string]string{
-		"search_title": "v1", "updated_before": "2026-12-31", "updated_after": "2026-01-01",
+		"search_title": "v1", "updated_before": "2026-12-31T15:00:00+02:00", "updated_after": "2026-01-01T00:00:00Z",
 		"containing_date": "2026-06-15", "start_date": "2026-03-01", "end_date": "2026-09-30",
 		"state": "active",
 	}
 	client, recorder := testutil.RecordQueries(t, covMilestoneListJSON)
 	_, err := List(context.Background(), client, ListInput{
 		ProjectID: "42", State: "active", SearchTitle: "v1",
-		UpdatedBefore: "2026-12-31", UpdatedAfter: "2026-01-01", ContainingDate: "2026-06-15",
-		StartDate: "2026-03-01", EndDate: "2026-09-30",
+		UpdatedBefore: "2026-12-31T15:00:00+02:00", UpdatedAfter: "2026-01-01", ContainingDate: "2026-06-15",
+		StartDate: "2026-03-01", EndDate: "2026-09-30T23:00:00Z",
 	})
 	if err != nil {
 		t.Fatalf(fmtUnexpErr, err)
@@ -1124,13 +1125,25 @@ func TestList_FiltersTheSDKDoesNotModel_ReachTheQuery(t *testing.T) {
 }
 
 // TestList_FilterDateThatDoesNotParse_IsRefusedBeforeAnyRequest verifies a
-// date filter the SDK does not model is read before the request, so one that
-// does not parse is refused naming its field rather than sent.
+// time or date filter the SDK does not model is read before the request, so
+// one that does not parse is refused naming its field and the form it takes
+// rather than sent.
 func TestList_FilterDateThatDoesNotParse_IsRefusedBeforeAnyRequest(t *testing.T) {
-	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
-	_, err := List(context.Background(), client, ListInput{ProjectID: "42", StartDate: "not-a-date"})
-	if err == nil || !strings.Contains(err.Error(), "start_date") {
-		t.Fatalf("List() error = %v, want a refusal naming start_date", err)
+	for _, tc := range []struct {
+		name  string
+		input ListInput
+		want  string
+	}{
+		{"a day", ListInput{ProjectID: "42", StartDate: "not-a-date"}, "start_date must be a date"},
+		{"an update bound", ListInput{ProjectID: "42", UpdatedAfter: "not-a-time"}, "updated_after must be an ISO 8601 timestamp"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+			_, err := List(t.Context(), client, tc.input)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("List() error = %v, want it to say %q", err, tc.want)
+			}
+		})
 	}
 }
 
