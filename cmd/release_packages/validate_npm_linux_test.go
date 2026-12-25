@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -110,6 +112,26 @@ func copyExecutable(t *testing.T, file string) {
 	}
 }
 
+// stopRuns counts the runs ownLoopback gave an address to.
+var stopRuns atomic.Uint32
+
+// ownLoopback is a loopback address no other run of the stop check listens
+// on, with port 0. The check asks for a free port and closes it for the
+// server to open, and until the server has, anything else that asks for one
+// on the same address can be given it: the other tests do, and so do the
+// other packages go test runs beside this one. Their server then answers for
+// this one, or keeps its port from it. Every address in 127.0.0.0/8 is local
+// on Linux, so a run takes one named by its process and its turn, 18 bits and
+// six. A process takes 61 turns before it repeats an address, many times what
+// one pass over the package takes, and two processes share addresses only
+// when their IDs are a multiple of 1<<18 apart. The turn runs from 2 to 62,
+// so that no address is 127.0.0.1, where everything else listens, or the
+// broadcast one, 127.255.255.255.
+func ownLoopback() string {
+	host := uint32(os.Getpid())%(1<<18)<<6 | (2 + stopRuns.Add(1)%61) //#nosec G115 -- a process ID is positive and at most 1<<22
+	return fmt.Sprintf("127.%d.%d.%d:0", host>>16&0xff, host>>8&0xff, host&0xff)
+}
+
 // TestValidateNpm_Install_HandshakesAndStopsUnderNpx runs the install tier
 // end to end against stand-ins: the launcher answers the handshake, and in
 // both transports a SIGTERM to npx ends the server.
@@ -118,6 +140,7 @@ func TestValidateNpm_Install_HandshakesAndStopsUnderNpx(t *testing.T) {
 
 	host := releaseHost(t)
 	n, stdout := newNpmRun(t, npmFixture(t))
+	n.listen = ownLoopback()
 	// The stand-in npx starts whatever server the stand-in npm install laid
 	// out, whose path is known once the install ran, so it reads the path
 	// from a file the install writes.
@@ -166,20 +189,32 @@ func TestValidateNpm_StopUnderNpx_AServerThatOutlivesNpxIsAProblem(t *testing.T)
 // socket to a process of its own: the port is what the next start needs, so
 // the check names it. The process here is one npx starts beside a server that
 // serves nothing, and the test ends it.
+//
+// The check signals npx as soon as the port answers, and here the port is not
+// the server's, so its answering says nothing about the server. Started side
+// by side, the server could still be starting when npx was signaled: it then
+// took whoever adopted it for its parent, watched a process that never
+// changes and outlived the check, which the coverage job saw on 2026-12-24.
+// So the port is served only once the server has said it is up, which it does
+// after reading its parent: the process that will serve it waits for that
+// line on a FIFO.
 func TestValidateNpm_StopOnce_APortKeptAfterTheServer_IsAProblem(t *testing.T) {
 	t.Parallel()
 
 	n, project, host := stopFixture(t, "")
 	server := installedServer(project, host)
 	work := t.TempDir()
-	keeper, pidFile := filepath.Join(work, "keeper"), filepath.Join(work, "pid")
+	keeper, pidFile, up := filepath.Join(work, "keeper"), filepath.Join(work, "pid"), filepath.Join(work, "up")
 	copyExecutable(t, keeper)
-	writeScript(t, n.npx, fakeServerEnv+"=stubborn-ok \""+keeper+"\" \"$@\" &\necho $! > '"+pidFile+"'\n"+fakeServerEnv+"=hold \""+server+"\"\nexit $?\n")
+	if err := syscall.Mkfifo(up, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeScript(t, n.npx, "{ read -r line < '"+up+"'; "+fakeServerEnv+"=stubborn-ok exec \""+keeper+"\" \"$@\"; } &\necho $! > '"+pidFile+"'\n"+fakeServerEnv+"=tidy \""+server+"\" > '"+up+"'\nexit $?\n")
 	n.stopOnce("http", project, server)
 	if pid := pidFrom(t, pidFile); pid > 0 {
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}
-	if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], "stop (http): 127.0.0.1:") || !strings.HasSuffix(n.problems[0], " still accepts connections after the server exited") {
+	if len(n.problems) != 1 || !strings.HasPrefix(n.problems[0], "stop (http): "+strings.TrimSuffix(n.listen, "0")) || !strings.HasSuffix(n.problems[0], " still accepts connections after the server exited") {
 		t.Errorf("problems %q, want one naming the port that is still served", n.problems)
 	}
 	wantServerEnded(t, server)
@@ -462,6 +497,7 @@ func stopFixture(t *testing.T, env string) (n *npmValidation, project string, ho
 	t.Helper()
 	host = releaseHost(t)
 	n, _ = newNpmRun(t, t.TempDir())
+	n.listen = ownLoopback()
 	project = t.TempDir()
 	server := installedServer(project, host)
 	copyExecutable(t, server)

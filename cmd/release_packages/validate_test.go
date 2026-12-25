@@ -101,7 +101,11 @@ func init() {
 		if stubborn, found := strings.CutPrefix(mode, "stubborn-"); found {
 			mode = stubborn
 		} else {
-			go exitWithParent()
+			// Read here and not in the goroutine, which may not have run by
+			// the time the server answers: the stop check signals npx once
+			// it has, and a parent read after that is already the adopter,
+			// which never changes again.
+			go exitAfter(os.Getppid())
 		}
 		if addr := httpAddr(os.Args); addr != "" {
 			os.Exit(fakeHTTPServer(addr))
@@ -113,10 +117,9 @@ func init() {
 	}
 }
 
-// exitWithParent ends the stand-in server when its parent changes, which is
-// what the npm launcher's own parent watch does for the real one.
-func exitWithParent() {
-	parent := os.Getppid()
+// exitAfter ends the stand-in server when its parent is no longer parent,
+// which is what the npm launcher's own parent watch does for the real one.
+func exitAfter(parent int) {
 	for os.Getppid() == parent {
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -183,8 +186,10 @@ func fakeServer(mode string, in io.Reader, out io.Writer) int {
 		answer("9.8.7")
 		fmt.Fprintln(out, strings.Repeat("x", 5<<20))
 	case "holdpipes":
-		answer("9.8.7")
+		// Before the answer: the handshake stops this server
+		// handshakeSettle after it, whether the descendant started or not.
 		holdPipes()
+		answer("9.8.7")
 	case "hold":
 		// The descendant holdpipes leaves behind: it keeps the stdout and
 		// stderr it inherited until the test that started it kills it.
