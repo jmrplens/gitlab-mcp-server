@@ -296,6 +296,11 @@ func CreateUserRunner(ctx context.Context, client *gitlabclient.Client, input Cr
 	}
 	r, _, err := client.GL().Users.CreateUserRunner(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(tokenTimes))
 	if err != nil {
+		// GitLab's refusal of a token time names it and the bound it breaks,
+		// which the hint about the other inputs would only bury.
+		if toolutil.ContainsAny(err, "token_expires_at", "token_rotation_deadline") {
+			return UserRunnerOutput{}, toolutil.WrapErrWithMessage("create_user_runner", err)
+		}
 		return UserRunnerOutput{}, toolutil.WrapErrWithStatusHint("create_user_runner", err, http.StatusBadRequest,
 			"runner_type must be one of {instance_type, group_type, project_type}; group_id required for group_type, project_id for project_type; tag_list optional; access_level one of {not_protected, ref_protected}")
 	}

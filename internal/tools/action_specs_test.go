@@ -2381,6 +2381,14 @@ var presenceBeside = map[string]map[string]any{
 	"user.application_create.granular_scopes": {
 		"granular_scopes": []any{map[string]any{"access": "selected_memberships", "permissions": []any{"read_project"}, "project_ids": []any{7}, "group_ids": []any{7}}},
 	},
+	// The deadline to rotate a runner's token is refused without the expiry it
+	// may not outlast.
+	"user.create_runner.token_rotation_deadline": {
+		"token_expires_at": "2026-12-05T10:00:00Z", "token_rotation_deadline": "2026-12-04T10:00:00Z",
+	},
+	// The group says whose SAML provider an identity belongs to, so it is
+	// refused without the identity.
+	"user.modify.group_id_for_saml":         {"provider": "group_saml", "extern_uid": "x"},
 	"vulnerability.sast_scan.sast_endpoint": {"sast_endpoint": "https://example.com/scan"},
 }
 

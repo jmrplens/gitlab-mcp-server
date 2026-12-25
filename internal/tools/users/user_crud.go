@@ -204,8 +204,15 @@ func Modify(ctx context.Context, client *gitlabclient.Client, input ModifyInput)
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
-	if input.GroupIDForSAML != nil && (input.Provider == "" || input.ExternUID == "") {
-		return Output{}, errors.New("modify_user: group_id_for_saml needs provider and extern_uid with it, since it only says which group's SAML provider that identity belongs to; send all three, with provider group_saml, or leave group_id_for_saml out")
+	if input.GroupIDForSAML != nil {
+		// GitLab answers the edit as made and saves no identity for a group it
+		// does not find (ee/app/services/ee/users/update_service.rb).
+		if *input.GroupIDForSAML <= 0 {
+			return Output{}, fmt.Errorf("modify_user: no group has the ID %d, and GitLab would save no identity for it without saying so; send the ID of the group whose SAML provider the identity belongs to, or leave group_id_for_saml out", *input.GroupIDForSAML)
+		}
+		if input.Provider == "" || input.ExternUID == "" {
+			return Output{}, errors.New("modify_user: group_id_for_saml needs provider and extern_uid with it, since it only says which group's SAML provider that identity belongs to; send all three, with provider group_saml, or leave group_id_for_saml out")
+		}
 	}
 	if err := confirmAccessReplaced(ctx, input); err != nil {
 		return Output{}, err

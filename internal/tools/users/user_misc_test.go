@@ -465,6 +465,35 @@ func TestCreateUserRunner_TokenTimesGitLabRefuses_AreRefusedBeforeAnyRequest(t *
 	}
 }
 
+// TestCreateUserRunner_Refused400_HintsOnlyWhereGitLabNamesNoTokenTime
+// verifies that a refusal of a token time carries GitLab's sentence alone,
+// and that any other 400 keeps the hint about the runner's other inputs.
+func TestCreateUserRunner_Refused400_HintsOnlyWhereGitLabNamesNoTokenTime(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		hinted  bool
+	}{
+		{name: "the expiry", message: "token_expires_at is too far in the future (maximum is 21 days)"},
+		{name: "the deadline", message: "token_rotation_deadline cannot be in the past"},
+		{name: "another input", message: "Validation failed: Tags list can not be empty", hinted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				testutil.RespondJSON(w, http.StatusBadRequest, `{"message":"400 Bad request - `+tt.message+`"}`)
+			}))
+			_, err := CreateUserRunner(t.Context(), client, CreateUserRunnerInput{RunnerType: "instance_type"})
+			if err == nil || !strings.Contains(err.Error(), tt.message) {
+				t.Fatalf("CreateUserRunner() error = %v, want GitLab's %q", err, tt.message)
+			}
+			if hinted := strings.Contains(err.Error(), "runner_type must be one of"); hinted != tt.hinted {
+				t.Errorf("CreateUserRunner() error = %q, hint shown = %t, want %t", err, hinted, tt.hinted)
+			}
+		})
+	}
+}
+
 // TestCreateUserRunner_EachOptionReachesTheRequest drives one runner option at
 // a time and compares the whole body against the required runner_type plus
 // that one. Three of the options are flags, so a case that sets them all at

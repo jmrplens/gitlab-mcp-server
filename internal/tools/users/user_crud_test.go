@@ -636,6 +636,29 @@ func TestModify_GroupForSAMLWithoutTheIdentity_IsRefusedBeforeAnyRequest(t *test
 	}
 }
 
+// TestModify_GroupForSAMLThatNamesNoGroup_IsRefusedBeforeAnyRequest verifies
+// that a group ID of 0 or below is refused although the identity it qualifies
+// is there, since GitLab would answer the edit as made and save no identity.
+func TestModify_GroupForSAMLThatNamesNoGroup_IsRefusedBeforeAnyRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		id   int64
+		want string
+	}{
+		{name: "zero", id: 0, want: "modify_user: no group has the ID 0"},
+		{name: "negative", id: -1, want: "modify_user: no group has the ID -1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Modify(t.Context(), testutil.NewTestClient(t, testutil.ForbiddenHandler(t)),
+				ModifyInput{UserID: 42, Provider: "group_saml", ExternUID: "nameid-7", GroupIDForSAML: &tt.id})
+			if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+				t.Errorf("Modify() error = %v, want one opening %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // TestCreateUser_ReadsTheLicensedEnterpriseKeys verifies the three keys
 // ee/lib/ee/api/entities/user_with_admin.rb exposes reach the output when the
 // instance holds the license that gates them. POST /users is one of the two
