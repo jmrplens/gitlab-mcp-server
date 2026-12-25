@@ -3465,6 +3465,45 @@ func TestAtLeast_ReleasesAroundNineteenFive(t *testing.T) {
 	}
 }
 
+// TestRunsRelease_ReleasesAroundNineteenFive verifies the stricter answer a
+// write needs before it sends a parameter an older instance ignores: a
+// release of 19.5 or later runs it whatever its edition suffix, a prerelease
+// of 19.5 itself is not known to while one of a later minor or major is, and
+// an older release does not. What the instance reports comes back worded for
+// the refusal, a version that was not answered or is not one included.
+func TestRunsRelease_ReleasesAroundNineteenFive(t *testing.T) {
+	const unread = "this instance's version could not be read"
+	tests := []struct {
+		name    string
+		status  int
+		body    string
+		runs    bool
+		reports string
+	}{
+		{name: "the release", status: http.StatusOK, body: `{"version":"19.5.0"}`, runs: true, reports: "this instance reports 19.5.0"},
+		{name: "its Enterprise Edition", status: http.StatusOK, body: `{"version":"19.5.1-ee"}`, runs: true, reports: "this instance reports 19.5.1-ee"},
+		{name: "its prerelease", status: http.StatusOK, body: `{"version":"19.5.0-pre"}`, reports: "this instance reports 19.5.0-pre"},
+		{name: "its release candidate", status: http.StatusOK, body: `{"version":"19.5.0-rc42"}`, reports: "this instance reports 19.5.0-rc42"},
+		{name: "a prerelease of the next minor", status: http.StatusOK, body: `{"version":"19.6.0-pre"}`, runs: true, reports: "this instance reports 19.6.0-pre"},
+		{name: "a prerelease of the next major", status: http.StatusOK, body: `{"version":"20.0.0-pre"}`, runs: true, reports: "this instance reports 20.0.0-pre"},
+		{name: "the release before", status: http.StatusOK, body: `{"version":"19.4.1-ee"}`, reports: "this instance reports 19.4.1-ee"},
+		{name: "no answer", status: http.StatusBadGateway, body: `{"message":"502 Bad Gateway"}`, reports: unread},
+		{name: "a version that is not one", status: http.StatusOK, body: `{"version":"latest and greatest"}`, reports: unread},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			instance := newReleaseInstance(t, tt.status, tt.body)
+			runs, reports := newReleaseClient(t, instance.url).RunsRelease(t.Context(), 19, 5)
+			if runs != tt.runs || reports != tt.reports {
+				t.Errorf("RunsRelease(19, 5) = %v, %q, want %v, %q", runs, reports, tt.runs, tt.reports)
+			}
+			if got := instance.reads.Load(); got != 1 {
+				t.Errorf("the version endpoint was read %d times, want once", got)
+			}
+		})
+	}
+}
+
 // TestVersionAtLeast_ReadsTheMajorAndTheMinor holds the comparison itself,
 // including what a version GitLab could send and no int can hold reads as:
 // not known, and so not at least anything.
