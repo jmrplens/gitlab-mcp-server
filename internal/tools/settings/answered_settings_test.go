@@ -388,16 +388,19 @@ func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
 		"enforce_ci_inbound_job_token_scope_enabled":                    "allowlist",
 		"enforce_granular_tokens":                                       "cannot be rotated from then on",
 		"enforce_terms":                                                 "administrators included",
-		"external_authorization_service_enabled":                        "Deploy tokens and deploy keys stop working",
-		"inactive_resource_access_tokens_delete_after_days":             "deleted with its bot user",
-		"max_ssh_key_lifetime":                                          "Refuses every SSH key in use",
-		"mldsa44_ed25519_key_restriction":                               "Keys in use that fall short are refused too",
-		"password_authentication_enabled_for_web":                       "passwords and passkeys",
-		"require_admin_two_factor_authentication":                       "Git then refuses their password too",
-		"require_email_verification_on_account_locked":                  "The API and Git refuse a locked user too",
-		"require_two_factor_authentication":                             "Git then refuses their password too",
-		"sign_in_restrictions":                                          "requires that code of every user who signs in with a password",
-		"unique_ips_limit_enabled":                                      "on every address, those already in use",
+		"external_authorization_service_enabled": "only administrators, auditors and organization owners open one. " +
+			"Deploy tokens and deploy keys stop working, and allow_deploy_tokens_and_keys_with_external_authn keeps them only while that URL is empty. " +
+			"True needs external_authorization_service_default_label, in the patch or set before.",
+		"granular_tokens_enforced_after":                    "today or later",
+		"inactive_resource_access_tokens_delete_after_days": "deleted with its bot user",
+		"max_ssh_key_lifetime":                              "Refuses every SSH key in use",
+		"mldsa44_ed25519_key_restriction":                   "Keys in use that fall short are refused too",
+		"password_authentication_enabled_for_web":           "passwords and passkeys",
+		"require_admin_two_factor_authentication":           "Git then refuses their password too",
+		"require_email_verification_on_account_locked":      "The API and Git refuse a locked user too",
+		"require_two_factor_authentication":                 "Git then refuses their password too",
+		"sign_in_restrictions":                              "requires that code of every user who signs in with a password",
+		"unique_ips_limit_enabled":                          "on every address, those already in use",
 	} {
 		t.Run(name, func(t *testing.T) {
 			property, _ := properties[name].(map[string]any)

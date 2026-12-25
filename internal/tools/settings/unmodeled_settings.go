@@ -420,7 +420,7 @@ var unmodeledSettings = map[string]settingSpec{
 	"global_search_users_enabled":                                       flag("Offers users in global search."),
 	"global_search_wiki_enabled":                                        flag("Offers wikis in global search.").premium(),
 	"global_search_work_items_enabled":                                  flag("Offers issues, epics and other work items in global search."),
-	"granular_tokens_enforced_after":                                    text("Date, as YYYY-MM-DD and later than today, from which enforce_granular_tokens applies.").orNull(),
+	"granular_tokens_enforced_after":                                    text("Date, as YYYY-MM-DD and today or later, from which enforce_granular_tokens applies. Today applies it at once.").orNull(),
 	"graphql_participant_fields_request_limit":                          limit("GraphQL requests a minute per user, or per address signed out, that resolve participants or subscribed over 20 times", 100).behind("graphql_participant_fields_rate_limit"),
 	"hand_raise_lead_create_limit":                                      limit("sales contact requests an hour per user", 10).onGitLabCom(),
 	"helm_max_packages_count":                                           whole("Helm packages a channel's index lists, at least 1. The default is 1000."),

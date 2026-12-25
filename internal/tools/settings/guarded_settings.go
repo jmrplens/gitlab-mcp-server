@@ -41,6 +41,12 @@ import "maps"
 // and the second is not the service_account an instance creates, which it
 // leaves alone.
 //
+// The API page and lib/api/settings.rb also say
+// external_authorization_service_enabled requires the service's URL and
+// timeout. ApplicationSetting requires the default label alone: it takes an
+// empty URL, with which Gitlab::ExternalAuthorization asks nobody, and the
+// timeout has a default.
+//
 // The list is what that reading found, not a proof that no other setting can
 // do it: a rate limit set too low refuses people as well. The descriptions a
 // caller is served say so.
@@ -76,9 +82,10 @@ var guardedSettings = map[string]settingSpec{
 	"enforce_ci_inbound_job_token_scope_enabled": flag("Has every project refuse the CI/CD job tokens of the projects that are not on its allowlist, so jobs that reach another project can start to fail."),
 	"enforce_terms": flag("Refuses the API and Git to every user, administrators included, until they accept the terms in a web browser. " +
 		"If the user of this server's token has not, it stops working at once and this route cannot undo it. True needs terms, in the patch or set before."),
-	"external_authorization_service_enabled": flag("Asks an external service before it grants access to a project. While the service refuses or does not answer, only administrators, auditors and organization owners open one. " +
-		"Deploy tokens and deploy keys stop working, except as allow_deploy_tokens_and_keys_with_external_authn says. " +
-		"True needs external_authorization_service_url, _timeout and _default_label in the patch."),
+	"external_authorization_service_enabled": flag("Asks the service at external_authorization_service_url, when that is set, before it grants access to a project. " +
+		"While the service refuses or does not answer, only administrators, auditors and organization owners open one. " +
+		"Deploy tokens and deploy keys stop working, and allow_deploy_tokens_and_keys_with_external_authn keeps them only while that URL is empty. " +
+		"True needs external_authorization_service_default_label, in the patch or set before."),
 	"inactive_resource_access_tokens_delete_after_days": whole("Days after which a project or group access token that expired or was revoked is deleted with its bot user. " +
 		"A lower value also deletes the ones already past it."),
 	"maintenance_mode": flag("Refuses every write to the instance, over the web, the API and Git, until it is false again. This route keeps answering.").premium(),
