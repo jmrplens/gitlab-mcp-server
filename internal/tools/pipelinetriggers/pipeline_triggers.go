@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -105,7 +106,7 @@ type GetInput struct {
 type CreateInput struct {
 	ProjectID   toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or path,required"`
 	Description string               `json:"description" jsonschema:"Trigger token description,required"`
-	ExpiresAt   string               `json:"expires_at,omitempty" jsonschema:"When the token stops working (ISO 8601, e.g. 2026-12-31T00:00:00Z). GitLab refuses one past the longest life it allows an access token, naming the date it has to be before. Left out, the token does not expire, and no later call can set it"`
+	ExpiresAt   string               `json:"expires_at,omitempty" jsonschema:"When the token stops working (ISO 8601, e.g. 2026-12-31T00:00:00Z). GitLab refuses one past the longest life it allows an access token, naming the date it has to be before. Left out, the token does not expire, and no later call can set it. Needs GitLab 18.6 or later: an older one can ignore it and create a token that never expires, so the call is refused there, and where the version cannot be read"`
 }
 
 // UpdateInput contains parameters for updating a pipeline trigger.
@@ -189,7 +190,34 @@ func GetTrigger(ctx context.Context, client *gitlabclient.Client, input GetInput
 	return convertTrigger(t, extra), nil
 }
 
-// CreateTrigger creates a new pipeline trigger.
+// readsExpirySinceMajor and readsExpirySinceMinor are the first release that
+// always gives a new trigger token the expiry it is asked for. From 17.9 to
+// 18.5 app/services/ci/pipeline_triggers/create_service.rb keeps it only with
+// the trigger_token_expiration feature flag on, which no route tells this
+// server, and an older release does not know the parameter.
+const (
+	readsExpirySinceMajor = 18
+	readsExpirySinceMinor = 6
+)
+
+// checkExpiryIsRead refuses an expiry on an instance not known to read it,
+// before anything is sent: an older one drops it, creates a token that never
+// expires and answers with success. A token asked for without an expiry reads
+// no version.
+func checkExpiryIsRead(ctx context.Context, client *gitlabclient.Client, expiresAt *time.Time) error {
+	if expiresAt == nil {
+		return nil
+	}
+	reads, instance := client.RunsRelease(ctx, readsExpirySinceMajor, readsExpirySinceMinor)
+	if reads {
+		return nil
+	}
+	return fmt.Errorf("no token was created: GitLab reads expires_at from %d.%d, an older one can ignore it and create a token that never expires, and %s. Leave expires_at out to create a token that does not expire, and delete it with pipeline.trigger_delete when it is no longer needed",
+		readsExpirySinceMajor, readsExpirySinceMinor, instance)
+}
+
+// CreateTrigger creates a new pipeline trigger. An expiry the instance is not
+// known to read is refused before the request ([checkExpiryIsRead]).
 func CreateTrigger(ctx context.Context, client *gitlabclient.Client, input CreateInput) (Output, error) {
 	if input.ProjectID == "" {
 		return Output{}, toolutil.WrapErrWithMessage("pipeline_trigger_create", toolutil.ErrFieldRequired("project_id"))
@@ -202,6 +230,9 @@ func CreateTrigger(ctx context.Context, client *gitlabclient.Client, input Creat
 	}
 	expiresAt, err := toolutil.ParseTimeField("expires_at", input.ExpiresAt)
 	if err != nil {
+		return Output{}, fmt.Errorf("pipeline_trigger_create: %w", err)
+	}
+	if err = checkExpiryIsRead(ctx, client, expiresAt); err != nil {
 		return Output{}, fmt.Errorf("pipeline_trigger_create: %w", err)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)

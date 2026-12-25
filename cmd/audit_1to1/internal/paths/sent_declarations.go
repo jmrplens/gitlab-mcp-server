@@ -1371,6 +1371,7 @@ var declaredUnsurfaced = slices.Concat([]sentDeclaration{ //nolint:gochecknoglob
 	{Package: mergeRequestsPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonCancelAutoMergeVersion},
 	{Package: mrDraftNotesPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonDraftNotePositionVersion},
 	{Package: usersPkg, Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonRunnerTokenTimesVersion},
+	{Package: toolsDir + "/pipelinetriggers", Entity: metadataEntity, Field: declaredSegment, Category: categoryReadForItsOwnUse, Reason: reasonTriggerExpiryVersion},
 
 	// The release link the dynamic surface's own test creates through
 	// gitlab_execute_action, which answers with the release link package's
@@ -1537,6 +1538,13 @@ const reasonRunnerTokenTimesVersion = "user.create_runner sends token_expires_at
 	"the client reads GET /version first (gitlabclient.RunsRelease, once per client) and keeps only whether the release " +
 	"is that one or later. Nothing of the answer is published; admin.metadata_get is the action that answers with the " +
 	"instance metadata."
+
+// reasonTriggerExpiryVersion answers the instance version a trigger token
+// creation reads before it sends an expiry an older instance ignores.
+const reasonTriggerExpiryVersion = "pipeline.trigger_create sends expires_at only to an instance known to run 18.6 or " +
+	"later, since an older one can ignore it and create a token that never expires, so the client reads GET /version " +
+	"first (gitlabclient.RunsRelease, once per client) and keeps only whether the release is that one or later. Nothing " +
+	"of the answer is published; admin.metadata_get is the action that answers with the instance metadata."
 
 // reasonTerraformStateProjectPath answers the project the Terraform state
 // package reads to name it to GraphQL.
