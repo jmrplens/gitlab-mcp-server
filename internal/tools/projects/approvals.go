@@ -6,6 +6,7 @@ package projects
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -142,7 +143,7 @@ type ApprovalRuleOutput struct {
 	// CoverageMinimumThreshold is exposed only on a rule whose report_type is
 	// code_coverage, and client-go does not model it, so it is read from the
 	// captured answer (ADR-0021) and stays nil on every other rule.
-	CoverageMinimumThreshold *int64 `json:"coverage_minimum_threshold,omitempty" tier:"premium"`
+	CoverageMinimumThreshold *float64 `json:"coverage_minimum_threshold,omitempty" tier:"premium"`
 }
 
 // ListApprovalRulesOutput holds a paginated list of project approval rules.
@@ -241,13 +242,15 @@ type CreateApprovalRuleInput struct {
 	ProjectID                     toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Name                          string               `json:"name" jsonschema:"Rule name,required"`
 	ApprovalsRequired             int64                `json:"approvals_required" jsonschema:"Number of approvals required,required"`
-	RuleType                      string               `json:"rule_type,omitempty" jsonschema:"Rule type: any_approver (the pre-configured default rule with approvals_required 0), regular (an ordinary approval rule), or report_approver (reserved for rules GitLab creates from merge request approval policies, do not send it)"`
+	RuleType                      string               `json:"rule_type,omitempty" jsonschema:"Rule type: any_approver (the pre-configured default rule with approvals_required 0), regular (an ordinary approval rule), or report_approver (a code coverage rule, sent with report_type code_coverage and the name Coverage-Check. GitLab creates the security ones itself, from merge request approval policies)"`
 	ReportType                    string               `json:"report_type,omitempty" jsonschema:"Report a report_approver rule reads. code_coverage is the one value GitLab accepts"`
 	UserIDs                       []int64              `json:"user_ids,omitempty" jsonschema:"User IDs to assign as approvers"`
 	GroupIDs                      []int64              `json:"group_ids,omitempty" jsonschema:"Group IDs to assign as approvers"`
 	ProtectedBranchIDs            []int64              `json:"protected_branch_ids,omitempty" jsonschema:"Protected branch IDs to scope the rule to"`
 	Usernames                     []string             `json:"usernames,omitempty" jsonschema:"Usernames to assign as approvers"`
 	AppliesToAllProtectedBranches *bool                `json:"applies_to_all_protected_branches,omitempty" jsonschema:"Apply this rule to all protected branches"`
+	CoverageMinimumThreshold      *float64             `json:"coverage_minimum_threshold,omitempty" jsonschema:"Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default"`
+	ApprovalRuleReportInput
 }
 
 // CreateApprovalRule creates a new project-level approval rule.
@@ -260,6 +263,9 @@ func CreateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	if input.Name == "" {
 		return ApprovalRuleOutput{}, errors.New("projectCreateApprovalRule: name is required")
+	}
+	if err := checkCreateApprovalRule(input); err != nil {
+		return ApprovalRuleOutput{}, fmt.Errorf("projectCreateApprovalRule: %w", err)
 	}
 	opts := &gl.CreateProjectLevelRuleOptions{
 		Name:              &input.Name,
@@ -287,10 +293,12 @@ func CreateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 		opts.AppliesToAllProtectedBranches = input.AppliesToAllProtectedBranches
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	rule, _, err := client.GL().Projects.CreateProjectApprovalRule(string(input.ProjectID), opts, gl.WithContext(ctx))
+	rule, _, err := client.GL().Projects.CreateProjectApprovalRule(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(approvalRuleReport(input.ApprovalRuleReportInput)),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"coverage_minimum_threshold": input.CoverageMinimumThreshold}))
 	if err != nil {
 		return ApprovalRuleOutput{}, toolutil.WrapErrWithStatusHint("projectCreateApprovalRule", err, http.StatusBadRequest,
-			"requires Maintainer role + Premium/Ultimate; rule_type must be 'regular' or 'any_approver'; user_ids/group_ids must reference existing project members; protected_branch_ids require Premium")
+			"requires Maintainer role + Premium/Ultimate; rule_type must be 'regular' or 'any_approver', or 'report_approver' with report_type 'code_coverage' and the name Coverage-Check; user_ids/group_ids must reference existing project members; protected_branch_ids require Premium")
 	}
 	return approvalRuleOutput("projectCreateApprovalRule", rule, captured)
 }
@@ -306,6 +314,12 @@ type UpdateApprovalRuleInput struct {
 	ProtectedBranchIDs            []int64              `json:"protected_branch_ids,omitempty" jsonschema:"Updated protected branch IDs. Pass [] to scope the rule to no protected branch. Omit the field to leave them untouched"`
 	Usernames                     []string             `json:"usernames,omitempty" jsonschema:"Updated usernames to assign as approvers. Pass [] to take every user off the rule. Omit the field to leave them untouched"`
 	AppliesToAllProtectedBranches *bool                `json:"applies_to_all_protected_branches,omitempty" jsonschema:"Apply this rule to all protected branches"`
+	RemoveHiddenGroups            *bool                `json:"remove_hidden_groups,omitempty" jsonschema:"Drop the groups the caller cannot see when the rule's groups are replaced. Send it with group_ids, which lists the visible groups to keep. group_ids [] with it removes the visible groups as well"`
+	// CoverageMinimumThreshold is removed with null, which GitLab stores and
+	// reads as no threshold (ee/app/models/approval_project_rule.rb), while 0
+	// is a threshold no coverage falls below.
+	CoverageMinimumThreshold toolutil.Nullable[float64] `json:"coverage_minimum_threshold,omitzero" jsonschema:"Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. Pass null to remove it, which goes back to any drop. Omit the field to leave it untouched. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default"`
+	ApprovalRuleReportInput
 }
 
 // UpdateApprovalRule updates an existing project-level approval rule.
@@ -318,6 +332,9 @@ func UpdateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 	}
 	if input.RuleID == 0 {
 		return ApprovalRuleOutput{}, errors.New("projectUpdateApprovalRule: rule_id is required")
+	}
+	if err := checkUpdateApprovalRule(input); err != nil {
+		return ApprovalRuleOutput{}, fmt.Errorf("projectUpdateApprovalRule: %w", err)
 	}
 	opts := &gl.UpdateProjectLevelRuleOptions{}
 	if input.Name != "" {
@@ -344,7 +361,11 @@ func UpdateApprovalRule(ctx context.Context, client *gitlabclient.Client, input 
 		opts.AppliesToAllProtectedBranches = input.AppliesToAllProtectedBranches
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	rule, _, err := client.GL().Projects.UpdateProjectApprovalRule(string(input.ProjectID), input.RuleID, opts, gl.WithContext(ctx))
+	rule, _, err := client.GL().Projects.UpdateProjectApprovalRule(string(input.ProjectID), input.RuleID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(approvalRuleReport(input.ApprovalRuleReportInput)),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"coverage_minimum_threshold": input.CoverageMinimumThreshold, "remove_hidden_groups": input.RemoveHiddenGroups,
+		}))
 	if err != nil {
 		return ApprovalRuleOutput{}, toolutil.WrapErrWithStatusHint("projectUpdateApprovalRule", err, http.StatusNotFound,
 			"verify approval_rule_id with project.approval_rule_list; requires Maintainer role; cannot change rule_type after creation")

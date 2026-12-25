@@ -146,6 +146,7 @@ func ConfigurePullMirror(ctx context.Context, client *gitlabclient.Client, input
 // StartMirroringInput defines parameters for triggering a mirror pull.
 type StartMirroringInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	Force     bool                 `json:"force,omitempty" jsonschema:"Pull even when GitLab paused the mirror after repeated failures: true resets the failure and retries. From GitLab 19.3"`
 }
 
 // StartMirroring triggers an immediate pull mirror update for a project.
@@ -156,8 +157,13 @@ func StartMirroring(ctx context.Context, client *gitlabclient.Client, input Star
 	if input.ProjectID == "" {
 		return errors.New("projectStartMirroring: project_id is required")
 	}
-	_, err := client.GL().Projects.StartMirroringProject(string(input.ProjectID), gl.WithContext(ctx))
+	_, err := client.GL().Projects.StartMirroringProject(string(input.ProjectID), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"force": input.Force}))
 	if err != nil {
+		if toolutil.IsHTTPStatus(err, http.StatusForbidden) && toolutil.ContainsAny(err, "on pause") {
+			return toolutil.WrapErrWithHint("projectStartMirroring", err,
+				"GitLab paused this mirror after repeated failures. Send force true to reset it and retry, which GitLab reads from 19.3, once project.pull_mirror_get shows what failed and it is fixed")
+		}
 		return toolutil.WrapErrWithStatusHint("projectStartMirroring", err, http.StatusNotFound, "verify project_id. Pull mirroring must be configured first")
 	}
 	return nil

@@ -491,11 +491,11 @@ func TestApprovalRuleHandlers_ReadTheCoverageThresholdOffTheCapture(t *testing.T
 	for _, testCase := range []struct {
 		name     string
 		body     string
-		call     func(context.Context, *testing.T, string) (*int64, error)
+		call     func(context.Context, *testing.T, string) (*float64, error)
 		wantFail bool
 	}{
-		{name: "get", body: `{"id":10,"report_type":"code_coverage","coverage_minimum_threshold":80}`, call: getRuleThreshold},
-		{name: "list", body: `[{"id":10,"report_type":"code_coverage","coverage_minimum_threshold":80}]`, call: listRuleThreshold},
+		{name: "get", body: `{"id":10,"report_type":"code_coverage","coverage_minimum_threshold":80.5}`, call: getRuleThreshold},
+		{name: "list", body: `[{"id":10,"report_type":"code_coverage","coverage_minimum_threshold":80.5}]`, call: listRuleThreshold},
 		{name: "get with a threshold that is not a number", body: `{"id":10,"coverage_minimum_threshold":"high"}`, call: getRuleThreshold, wantFail: true},
 		{name: "list with a threshold that is not a number", body: `[{"id":10,"coverage_minimum_threshold":"high"}]`, call: listRuleThreshold, wantFail: true},
 	} {
@@ -507,8 +507,8 @@ func TestApprovalRuleHandlers_ReadTheCoverageThresholdOffTheCapture(t *testing.T
 				}
 				return
 			}
-			if err != nil || got == nil || *got != 80 {
-				t.Errorf("threshold = %v, %v; want 80", got, err)
+			if err != nil || got == nil || *got != 80.5 {
+				t.Errorf("threshold = %v, %v; want 80.5", got, err)
 			}
 		})
 	}
@@ -516,7 +516,7 @@ func TestApprovalRuleHandlers_ReadTheCoverageThresholdOffTheCapture(t *testing.T
 
 // getRuleThreshold serves body as the answer to a single approval rule and
 // returns the threshold the handler read.
-func getRuleThreshold(ctx context.Context, t *testing.T, body string) (*int64, error) {
+func getRuleThreshold(ctx context.Context, t *testing.T, body string) (*float64, error) {
 	t.Helper()
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, body)
@@ -527,7 +527,7 @@ func getRuleThreshold(ctx context.Context, t *testing.T, body string) (*int64, e
 
 // listRuleThreshold serves body as a page of approval rules and returns the
 // first row's threshold.
-func listRuleThreshold(ctx context.Context, t *testing.T, body string) (*int64, error) {
+func listRuleThreshold(ctx context.Context, t *testing.T, body string) (*float64, error) {
 	t.Helper()
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusOK, body)

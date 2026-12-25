@@ -14845,6 +14845,17 @@
           "minItems": 1,
           "type": "array"
         },
+        "mode": {
+          "description": "What happens to the other profiles of the same scan type on the targets. SET, GitLab's default, attaches to every target and removes its others. REPLACE does the same only on projects that already have one. APPEND keeps the others. FILL_PROFILE_GAPS attaches only to projects with no profile of the scan type, and FILL_SCAN_GAPS only to those with neither a profile nor any scan of that type, which GitLab refuses for a scan type it tracks no coverage of. Needs GitLab 19.6",
+          "enum": [
+            "SET",
+            "REPLACE",
+            "APPEND",
+            "FILL_PROFILE_GAPS",
+            "FILL_SCAN_GAPS"
+          ],
+          "type": "string"
+        },
         "project_ids": {
           "description": "Numeric IDs of the projects to attach the profile to",
           "items": {
@@ -14854,7 +14865,7 @@
           "type": "array"
         },
         "security_scan_profile_id": {
-          "description": "Security scan profile identifier: the name of a GitLab default profile (secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive), for which attach creates the namespace's default profile on the fly, or the persisted profile's numeric database ID (required by detach). A full gid:// global ID is also accepted. sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, and skillguard needs 19.6. container_scanning has no default profile, and the bare triage_and_remediation names none of its presets, so attach refuses both by name",
+          "description": "Security scan profile identifier: the name of a GitLab default profile (secret_detection, sast, dependency_scanning, dependency_scanning_post_processing, business_logic, business_logic_security_review, skillguard, triage_and_remediation_conservative, triage_and_remediation_standard, or triage_and_remediation_proactive), for which attach creates the namespace's default profile on the fly, or the persisted profile's numeric database ID (required by detach). A full gid:// global ID is also accepted. sast needs GitLab 18.10 and dependency_scanning needs 18.11, both behind a feature flag until 19.0, dependency_scanning_post_processing needs 19.2, the triage_and_remediation presets need 19.4, business_logic needs 19.5, business_logic_security_review needs 19.6, and skillguard needs 19.6. container_scanning has no default profile, and the bare triage_and_remediation names none of its presets, so attach refuses both by name",
           "type": "string"
         }
       },
@@ -58150,7 +58161,7 @@
   },
   {
     "name": "gitlab_epic_issue_list",
-    "description": "List the issues linked to a group epic via the Work Items hierarchy. Returns: child issues with IID, full reference, type, title, description, state, confidentiality, author, labels with their details, web URL, timestamps, and cursor pagination metadata. See also: gitlab_epic_issue_assign, gitlab_epic_issue_remove, gitlab_epic_get.",
+    "description": "List the issues linked to a group epic via the Work Items hierarchy, in either state or in the one asked for. Returns: child issues with IID, full reference, type, title, description, state, confidentiality, author, labels with their details, web URL, timestamps, and cursor pagination metadata. See also: gitlab_epic_issue_assign, gitlab_epic_issue_remove, gitlab_epic_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -58183,6 +58194,14 @@
             "null",
             "integer"
           ]
+        },
+        "state": {
+          "description": "List only the children in this state: OPEN or CLOSED. Leave it out for both",
+          "enum": [
+            "OPEN",
+            "CLOSED"
+          ],
+          "type": "string"
         }
       },
       "required": [
@@ -61012,7 +61031,7 @@
   },
   {
     "name": "gitlab_epic_note_list",
-    "description": "List all notes (comments) on an epic. Returns: notes with author, body, system and internal flags, resolution state, timestamps, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_epic_note_get, gitlab_epic_note_create, gitlab_get_epic_discussion.",
+    "description": "List the notes (comments) on an epic: all of them, or only the comments or the activity, by the oldest or the newest thread first. Returns: notes with author, body, system and internal flags, resolution state, timestamps, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_epic_note_get, gitlab_epic_note_create, gitlab_get_epic_discussion.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -61024,6 +61043,15 @@
           "description": "Epic IID within the group",
           "type": "integer"
         },
+        "filter": {
+          "description": "Which notes to list: ALL_NOTES (GitLab's default), ONLY_COMMENTS for what people wrote, or ONLY_ACTIVITY for the system notes that record changes",
+          "enum": [
+            "ALL_NOTES",
+            "ONLY_COMMENTS",
+            "ONLY_ACTIVITY"
+          ],
+          "type": "string"
+        },
         "first": {
           "description": "Number of items to return (default 20, max 100)",
           "type": [
@@ -61033,6 +61061,14 @@
         },
         "full_path": {
           "description": "Full path of the group (e.g. my-group or my-group/sub-group)",
+          "type": "string"
+        },
+        "sort": {
+          "description": "Order of the threads the notes belong to, by creation date: CREATED_ASC, oldest first (GitLab's default), or CREATED_DESC, newest first. The replies of a thread stay oldest first under it",
+          "enum": [
+            "CREATED_ASC",
+            "CREATED_DESC"
+          ],
           "type": "string"
         }
       },
@@ -67874,7 +67910,7 @@
   },
   {
     "name": "gitlab_get_catalog_resource",
-    "description": "Get a single CI/CD Catalog resource by GID or full path. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
+    "description": "Get a single CI/CD Catalog resource by GID or full path, at its latest version, at one named by version, or at those version_search finds. Returns: the resource with description, the latest version's README as Markdown and as HTML, latest-version components with their 30-day usage and their typed inputs (default, options, regex and conditional rules), the last ten versions with author and commit, star count, starrers path, and web path. See also: gitlab_list_catalog_resources, gitlab_ci_lint, gitlab_project_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -67884,6 +67920,14 @@
         },
         "id": {
           "description": "Catalog resource GID (e.g. gid://gitlab/Ci::CatalogResource/1). Give exactly one of id or full_path. Sending both is refused.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Name of one published version, which is its release tag (e.g. 1.0.0). versions then holds that version alone, and components and readme are its own. Omit it for the last ten versions with the latest one's components and readme",
+          "type": "string"
+        },
+        "version_search": {
+          "description": "Part of a version number (e.g. 1.2). versions then holds up to ten versions whose number contains it, and components and readme are the first one's. Use it to find a version older than the last ten. Cannot be combined with version. GitLab 18.11 and later",
           "type": "string"
         }
       },
@@ -71190,8 +71234,26 @@
           "format": "date-time",
           "type": "string"
         },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
+          "type": "string"
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
+          ],
           "type": "string"
         },
         "iids": {
@@ -71203,6 +71265,26 @@
             "null",
             "array"
           ]
+        },
+        "in": {
+          "description": "Fields the search query applies to (title, description, or title,description, which is the default). Needs search",
+          "enum": [
+            "title",
+            "description",
+            "title,description"
+          ],
+          "type": "string"
+        },
+        "iteration_id": {
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
         },
         "labels": {
           "description": "Label names to filter by",
@@ -71218,9 +71300,99 @@
           "description": "Milestone title to filter by",
           "type": "string"
         },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
         "my_reaction_emoji": {
           "description": "Filter by issues you reacted to with this emoji (or None/Any)",
           "type": "string"
+        },
+        "not_assignee_id": {
+          "description": "Exclude issues assigned to this user ID. Refused beside not_assignee_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_assignee_username": {
+          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_author_id": {
+          "description": "Exclude issues authored by this user ID. Refused beside not_author_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_author_username": {
+          "description": "Exclude issues authored by this username. Refused beside not_author_id",
+          "type": "string"
+        },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group or the project statistics. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
+        "not_labels": {
+          "description": "Label names to exclude",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_milestone": {
+          "description": "Milestone title to exclude. Refused beside not_milestone_id",
+          "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "scope": {
           "description": "Scope: created_by_me, assigned_to_me, all",
@@ -71244,6 +71416,13 @@
           "description": "Return issues updated before date (ISO 8601)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -72726,6 +72905,24 @@
           "format": "date-time",
           "type": "string"
         },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
+          ],
+          "type": "string"
+        },
         "iids": {
           "description": "Filter by issue internal IDs",
           "items": {
@@ -72745,6 +72942,17 @@
           ],
           "type": "string"
         },
+        "iteration_id": {
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
+        },
         "labels": {
           "description": "Label names to filter by",
           "items": {
@@ -72759,9 +72967,99 @@
           "description": "Milestone title to filter by",
           "type": "string"
         },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
         "my_reaction_emoji": {
           "description": "Filter by issues you reacted to with this emoji (or None/Any)",
           "type": "string"
+        },
+        "not_assignee_id": {
+          "description": "Exclude issues assigned to this user ID. Refused beside not_assignee_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_assignee_username": {
+          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_author_id": {
+          "description": "Exclude issues authored by this user ID. Refused beside not_author_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_author_username": {
+          "description": "Exclude issues authored by this username. Refused beside not_author_id",
+          "type": "string"
+        },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group or the project statistics. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
+        "not_labels": {
+          "description": "Label names to exclude",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_milestone": {
+          "description": "Milestone title to exclude. Refused beside not_milestone_id",
+          "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "scope": {
           "description": "Which issues to count: created_by_me (the caller's own, and GitLab's default when scope is omitted), assigned_to_me, or all (every issue the caller can see, which GitLab.com may refuse here, and if it does, count a group's or a project's issues instead)",
@@ -72785,6 +73083,13 @@
           "description": "Return issues updated before date (ISO 8601, e.g. 2025-12-31T23:59:59Z)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "type": "object"
@@ -75208,6 +75513,24 @@
           "format": "date-time",
           "type": "string"
         },
+        "epic_id": {
+          "description": "Filter by epic: the epic's ID (its id, not its iid), None for issues in no epic, or Any for issues in one",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "health_status": {
+          "description": "Filter by health status: on_track, needs_attention, at_risk, none for issues with no health status, or any for issues with one",
+          "enum": [
+            "on_track",
+            "needs_attention",
+            "at_risk",
+            "none",
+            "any"
+          ],
+          "type": "string"
+        },
         "iids": {
           "description": "Filter by issue internal IDs",
           "items": {
@@ -75217,6 +75540,26 @@
             "null",
             "array"
           ]
+        },
+        "in": {
+          "description": "Fields the search query applies to (title, description, or title,description, which is the default). Needs search",
+          "enum": [
+            "title",
+            "description",
+            "title,description"
+          ],
+          "type": "string"
+        },
+        "iteration_id": {
+          "description": "Filter by iteration: an iteration's ID, None for issues in no iteration, Any for issues in one, or Current for the iterations running today, which needs the group or the project statistics. Refused beside iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "iteration_title": {
+          "description": "Filter by iteration title. An automatic cadence leaves its iterations untitled, so use iteration_id for those. Refused beside iteration_id",
+          "type": "string"
         },
         "labels": {
           "description": "Label names to filter by",
@@ -75232,9 +75575,99 @@
           "description": "Milestone title to filter by",
           "type": "string"
         },
+        "milestone_id": {
+          "description": "Filter by milestone state instead of title, not by a numeric ID: None for issues with no milestone, Any for issues with one, Upcoming for milestones due in the future, or Started for milestones open and started. Refused beside milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
         "my_reaction_emoji": {
           "description": "Filter by issues you reacted to with this emoji (or None/Any)",
           "type": "string"
+        },
+        "not_assignee_id": {
+          "description": "Exclude issues assigned to this user ID. Refused beside not_assignee_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_assignee_username": {
+          "description": "Exclude issues assigned to these usernames. GitLab Community Edition takes one. Refused beside not_assignee_id",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_author_id": {
+          "description": "Exclude issues authored by this user ID. Refused beside not_author_username",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "not_author_username": {
+          "description": "Exclude issues authored by this username. Refused beside not_author_id",
+          "type": "string"
+        },
+        "not_iids": {
+          "description": "Issue internal IDs to exclude",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_iteration_id": {
+          "description": "Exclude issues in this iteration: an iteration's ID, or Current for the iterations running today, which needs the group or the project statistics. Refused beside not_iteration_title",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "not_iteration_title": {
+          "description": "Exclude issues in the iteration of this title. Refused beside not_iteration_id",
+          "type": "string"
+        },
+        "not_labels": {
+          "description": "Label names to exclude",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "not_milestone": {
+          "description": "Milestone title to exclude. Refused beside not_milestone_id",
+          "type": "string"
+        },
+        "not_milestone_id": {
+          "description": "Milestone state to exclude: None, Any, Upcoming, or Started, not a numeric ID. Refused beside not_milestone",
+          "enum": [
+            "None",
+            "Any",
+            "Upcoming",
+            "Started"
+          ],
+          "type": "string"
+        },
+        "not_weight": {
+          "description": "Exclude issues with this weight, 0 or higher",
+          "type": [
+            "null",
+            "integer"
+          ]
         },
         "project_id": {
           "description": "Project ID or URL-encoded path",
@@ -75262,6 +75695,13 @@
           "description": "Return issues updated before date (ISO 8601)",
           "format": "date-time",
           "type": "string"
+        },
+        "weight": {
+          "description": "Filter by weight: a number (0 is a weight of its own), None for issues with no weight, or Any for issues with one",
+          "type": [
+            "string",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -78832,7 +79272,7 @@
   },
   {
     "name": "gitlab_get_terraform_state",
-    "description": "Get a Terraform state. Returns: the state with name, lock info, and latest version. See also: gitlab_list_terraform_states, gitlab_lock_terraform_state.",
+    "description": "Get a Terraform state. Returns: the state with name, lock holder, the latest version's serial, author and job, and a page of its versions with their serial, author and job. See also: gitlab_list_terraform_states, gitlab_lock_terraform_state.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -78843,6 +79283,17 @@
         "project_path": {
           "description": "Full project path (e.g. group/project)",
           "type": "string"
+        },
+        "versions_after": {
+          "description": "Cursor of the next page of versions, from versions_pagination.end_cursor of the previous answer. Needs GitLab 19.5",
+          "type": "string"
+        },
+        "versions_first": {
+          "description": "How many of the state's versions to return, newest first (default 20, max 100). Needs GitLab 19.5",
+          "type": [
+            "null",
+            "integer"
+          ]
         }
       },
       "required": [
@@ -78870,11 +79321,86 @@
         "latest_version_created_at": {
           "type": "string"
         },
+        "latest_version_created_by": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "web_url"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "latest_version_job": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "web_path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
+        },
         "latest_version_updated_at": {
           "type": "string"
         },
         "locked_at": {
           "type": "string"
+        },
+        "locked_by": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            },
+            "web_url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "username",
+            "name",
+            "web_url"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
         },
         "name": {
           "type": "string"
@@ -78888,8 +79414,112 @@
             "array"
           ]
         },
+        "permanent_deletion_at": {
+          "type": "string"
+        },
+        "protection_rule_exists": {
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "updated_at": {
           "type": "string"
+        },
+        "versions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "created_by": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "download_path": {
+                "type": "string"
+              },
+              "job": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "web_path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "serial": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "created_at",
+              "updated_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "versions_pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "end_cursor": {
+              "type": "string"
+            },
+            "has_next_page": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "has_next_page"
+          ],
+          "type": [
+            "null",
+            "object"
+          ]
         }
       },
       "required": [
@@ -89900,6 +90530,15 @@
           "description": "Group description",
           "type": "string"
         },
+        "duo_auto_mode_availability": {
+          "description": "Whether GitLab Duo auto mode is available: default_on or default_off, which a subgroup and a project can change, or never_on, which turns it off for all of them. GitLab drops it where the group has no GitLab Duo",
+          "enum": [
+            "default_on",
+            "default_off",
+            "never_on"
+          ],
+          "type": "string"
+        },
         "duo_availability": {
           "description": "GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project",
           "enum": [
@@ -89910,8 +90549,50 @@
           ],
           "type": "string"
         },
+        "duo_code_suggestions_availability": {
+          "description": "GitLab Duo Code Suggestions. true turns it on and lets a subgroup and a project change it, false turns it off for all of them. GitLab drops it where the group has no GitLab Duo, and where a parent group or the instance enforces it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_custom_agents_availability": {
+          "description": "GitLab Duo custom agents. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_custom_flows_availability": {
+          "description": "GitLab Duo custom flows. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_external_agents_availability": {
+          "description": "GitLab Duo external agents. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_foundational_flows_availability": {
+          "description": "The flows GitLab ships, such as Code Review. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "duo_remote_flows_availability": {
           "description": "Enable GitLab Duo remote flows for this group (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_scheduled_automations_availability": {
+          "description": "GitLab Duo flows that run on a schedule. true and false act as in duo_code_suggestions_availability",
           "type": [
             "null",
             "boolean"
@@ -89954,8 +90635,23 @@
             "integer"
           ]
         },
+        "ldap_access": {
+          "description": "Access level the members of ldap_cn get (5=Minimal access, 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). Send it with ldap_cn (Premium/Ultimate)",
+          "type": "integer"
+        },
+        "ldap_cn": {
+          "description": "Common name (CN) of the LDAP group to link to the new group, on the instance's first LDAP server. Send it with ldap_access. For a link by filter or on another server, use group.ldap_link_add once the group exists (Premium/Ultimate)",
+          "type": "string"
+        },
         "lfs_enabled": {
           "description": "Enable Git LFS",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "lock_resource_access_token_notify_inherited": {
+          "description": "Enforce resource_access_token_notify_inherited for every subgroup",
           "type": [
             "null",
             "boolean"
@@ -90019,6 +90715,13 @@
             "boolean"
           ]
         },
+        "resource_access_token_notify_inherited": {
+          "description": "Send the expiry notices of the group's and its projects' access tokens to inherited members too, not to direct members alone",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "share_with_group_lock": {
           "description": "Prevent sharing projects in this group with other groups",
           "type": [
@@ -90038,6 +90741,15 @@
           "enum": [
             "owner",
             "maintainer"
+          ],
+          "type": "string"
+        },
+        "tool_approval_for_session_availability": {
+          "description": "Whether a user may approve a tool of a GitLab Duo session once for the whole session: default_on or default_off, which a subgroup and a project can change, or never_on, which turns it off for all of them. GitLab drops it where the group has no GitLab Duo",
+          "enum": [
+            "default_on",
+            "default_off",
+            "never_on"
           ],
           "type": "string"
         },
@@ -93202,6 +93914,13 @@
             "string"
           ]
         },
+        "duo_flow_callback_enabled": {
+          "description": "Deliver the events of the GitLab Duo flows that name this webhook as their callback. false when omitted. From GitLab 19.4, and true is refused where the group has no such callbacks",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "emoji_events": {
           "description": "Trigger on emoji events",
           "type": [
@@ -93239,6 +93958,20 @@
         },
         "job_events": {
           "description": "Trigger on job events",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it",
           "type": [
             "null",
             "boolean"
@@ -93891,6 +94624,13 @@
             "string"
           ]
         },
+        "duo_flow_callback_enabled": {
+          "description": "Deliver the events of the GitLab Duo flows that name this webhook as their callback. From GitLab 19.4, and true is refused where the group has no such callbacks. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "emoji_events": {
           "description": "Trigger on emoji events",
           "type": [
@@ -93932,6 +94672,20 @@
         },
         "job_events": {
           "description": "Trigger on job events",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
           "type": [
             "null",
             "boolean"
@@ -96605,11 +97359,32 @@
             "integer"
           ]
         },
+        "include_ancestor_groups": {
+          "description": "Also find a label of the groups above this one (default true)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "include_descendant_groups": {
+          "description": "Also find a label of the groups below this one (default false)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "label_id": {
           "description": "Label ID or name",
           "type": [
             "string",
             "integer"
+          ]
+        },
+        "only_group_labels": {
+          "description": "Look among group labels alone (default true). false also finds a label of this group's projects, and of the projects of the groups below with include_descendant_groups",
+          "type": [
+            "null",
+            "boolean"
           ]
         }
       },
@@ -99952,6 +100727,16 @@
             "boolean"
           ]
         },
+        "skip_users": {
+          "description": "Leave out the members with these user IDs. Only a GitLab Enterprise Edition instance applies it, and Community Edition ignores it and lists every member",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "user_ids": {
           "description": "Filter the result to the given user IDs",
           "items": {
@@ -99961,6 +100746,10 @@
             "null",
             "array"
           ]
+        },
+        "with_saml_identity": {
+          "description": "Limit to the members with a linked SAML identity (Premium/Ultimate). It takes a group with SAML single sign-on and a caller who may see its identities, such as an Owner: GitLab ignores the filter otherwise and lists every member",
+          "type": "boolean"
         }
       },
       "required": [
@@ -103449,6 +104238,14 @@
             "boolean"
           ]
         },
+        "state": {
+          "description": "Limit to the members in this state: awaiting, who still need an approval, or active (Premium/Ultimate)",
+          "enum": [
+            "awaiting",
+            "active"
+          ],
+          "type": "string"
+        },
         "user_ids": {
           "description": "Filter the result to the given user IDs",
           "items": {
@@ -106276,6 +107073,14 @@
             "boolean"
           ]
         },
+        "custom_attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Limit to projects with these custom attribute key/value pairs (administrators only, and GitLab ignores it for anyone else). Distinct from with_custom_attributes, which only includes them in the response",
+          "properties": {},
+          "type": "object"
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -106290,6 +107095,10 @@
         "id_before": {
           "description": "Return projects with ID less than this value. GitLab reads it from 19.7 and ignores it before",
           "type": "integer"
+        },
+        "include_ancestor_groups": {
+          "description": "Include the projects of the group's ancestor groups",
+          "type": "boolean"
         },
         "include_subgroups": {
           "description": "Include projects in subgroups",
@@ -113685,6 +114494,14 @@
             "boolean"
           ]
         },
+        "custom_attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Limit to projects with these custom attribute key/value pairs (administrators only, and GitLab ignores it for anyone else). Distinct from with_custom_attributes, which only includes them in the response",
+          "properties": {},
+          "type": "object"
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -118560,8 +119377,29 @@
             "boolean"
           ]
         },
+        "ai_governance_dap_dashboard_enabled": {
+          "description": "Turn on the AI Governance dashboard for GitLab Duo Agent Platform (Premium/Ultimate). It takes effect only while ai_governance_enabled is on. From GitLab 19.7, and dropped while the group's AI Governance settings page is not turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "ai_governance_enabled": {
           "description": "Turn AI Governance on for the group, its subgroups and its projects (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "ai_governance_external_agents_dashboard_enabled": {
+          "description": "Turn on the AI Governance dashboard for external agents (Premium/Ultimate). Applies as ai_governance_dap_dashboard_enabled does",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "ai_governance_mcp_auditing_enabled": {
+          "description": "Turn on the auditing of MCP calls (Premium/Ultimate). Applies as ai_governance_dap_dashboard_enabled does",
           "type": [
             "null",
             "boolean"
@@ -118712,6 +119550,13 @@
             "string"
           ]
         },
+        "amazon_q_auto_review_enabled": {
+          "description": "Review merge requests with Amazon Q. GitLab reads it only on an instance connected to Amazon Q, in a group whose duo_availability is default_on or always_on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "auto_ban_user_on_excessive_projects_download": {
           "description": "Automatically ban users who exceed the unique project download limit (Ultimate)",
           "type": [
@@ -118726,8 +119571,22 @@
             "boolean"
           ]
         },
+        "auto_duo_code_review_enabled": {
+          "description": "Have GitLab Duo review every new merge request. GitLab drops it unless the group has GitLab Duo Enterprise or the code review flow turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "built_in_project_templates_enabled": {
           "description": "Offer the built-in project templates when users create projects in the group (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "create_code_review_flow_consent": {
+          "description": "Record the group's consent to route code reviews through the code review flow, for a top-level group with GitLab Duo Enterprise. Send it with an enabled_foundational_flows that names code_review/v1",
           "type": [
             "null",
             "boolean"
@@ -118814,6 +119673,15 @@
             "string"
           ]
         },
+        "duo_auto_mode_availability": {
+          "description": "Whether GitLab Duo auto mode is available: default_on or default_off, which a subgroup and a project can change, or never_on, which turns it off for all of them. GitLab drops it where the group has no GitLab Duo",
+          "enum": [
+            "default_on",
+            "default_off",
+            "never_on"
+          ],
+          "type": "string"
+        },
         "duo_availability": {
           "description": "GitLab Duo availability (always_on, default_on, default_off, never_on). always_on and never_on also lock the setting for every subgroup and project",
           "enum": [
@@ -118824,6 +119692,63 @@
           ],
           "type": "string"
         },
+        "duo_code_review_decisions_enabled": {
+          "description": "Let GitLab Duo approve merge requests and request changes on them. Beta: GitLab drops it unless the group has GitLab Duo code review and its top-level group has beta flows turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_review_default_level": {
+          "description": "Review level used when none is asked for: lite or standard. GitLab saves standard as lite while duo_code_review_level_allowed is false. Beta, as that one",
+          "enum": [
+            "lite",
+            "standard"
+          ],
+          "type": "string"
+        },
+        "duo_code_review_level_allowed": {
+          "description": "Allow Standard reviews, deeper than Lite ones. Beta: GitLab drops it unless the top-level group has beta flows turned on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_code_suggestions_availability": {
+          "description": "GitLab Duo Code Suggestions. true turns it on and lets a subgroup and a project change it, false turns it off for all of them. GitLab drops it where the group has no GitLab Duo, and where a parent group or the instance enforces it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_core_features_enabled": {
+          "description": "Turn GitLab Duo Core on. Top-level groups only: GitLab refuses it on a subgroup. GitLab drops it where the group has no GitLab Duo",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_custom_agents_availability": {
+          "description": "GitLab Duo custom agents. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_custom_flows_availability": {
+          "description": "GitLab Duo custom flows. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_external_agents_availability": {
+          "description": "GitLab Duo external agents. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "duo_features_enabled": {
           "description": "Enable GitLab Duo features. GitLab Duo needs Premium or Ultimate, or GitLab Credits on a Free namespace, and elsewhere the setting has no effect",
           "type": [
@@ -118831,11 +119756,69 @@
             "boolean"
           ]
         },
+        "duo_foundational_flows_availability": {
+          "description": "The flows GitLab ships, such as Code Review. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_namespace_access_rules": {
+          "description": "Who may use which GitLab Duo features, for a top-level group on GitLab.com. Replaces every rule, and [] removes them, so everybody may use all. Omit the field to leave them untouched",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "features": {
+                "description": "Features the rule allows: duo_classic, duo_agent_platform. Name at least one. While a rule stands, whoever no rule names may use none",
+                "items": {
+                  "enum": [
+                    "duo_classic",
+                    "duo_agent_platform"
+                  ],
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "through_namespace_id": {
+                "description": "ID of the direct subgroup whose direct members the rule is for. Omit it for the default rule, which is for everybody. GitLab drops a rule for a group that is not a direct subgroup",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              }
+            },
+            "required": [
+              "features"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "duo_remote_flows_availability": {
           "description": "Enable GitLab Duo remote flows for this group (Premium/Ultimate)",
           "type": [
             "null",
             "boolean"
+          ]
+        },
+        "duo_scheduled_automations_availability": {
+          "description": "GitLab Duo flows that run on a schedule. true and false act as in duo_code_suggestions_availability",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "duo_template_project_id": {
+          "description": "ID of a project of this group or a subgroup whose custom instructions GitLab Duo Code Review follows in every project of the group. Pass null to remove it. GitLab drops it where the group has no GitLab Duo. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "emails_disabled": {
@@ -118850,6 +119833,16 @@
           "type": [
             "null",
             "boolean"
+          ]
+        },
+        "enabled_foundational_flows": {
+          "description": "References of the GitLab-shipped flows that stay on, such as code_review/v1, developer/v1, fix_pipeline/v1 or sast_fp_detection/v1. Set it on the top-level group, whose selection its subgroups follow. Replaces the whole selection, and [] turns every flow off. GitLab drops a reference it does not know, and the whole field where the group has no GitLab Duo. Omit the field to leave the selection untouched",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "enabled_git_access_protocol": {
@@ -118882,6 +119875,34 @@
             "integer"
           ]
         },
+        "foundational_agents_statuses": {
+          "description": "Which GitLab-shipped agents are on, for a top-level group. Replaces every stored status: an agent left out goes back to the group's default, and [] sends all of them there. GitLab drops it where the group has no GitLab Duo. Omit the field to leave them untouched",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "description": "Whether the agent is on",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
+              "reference": {
+                "description": "Reference of the agent, such as duo_planner, security_analyst_agent, analytics_agent or ci_expert_agent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "reference",
+              "enabled"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "group_id": {
           "description": "Group ID or URL-encoded path",
           "type": [
@@ -118910,8 +119931,29 @@
             "boolean"
           ]
         },
+        "lock_ai_governance_dap_dashboard_enabled": {
+          "description": "Enforce ai_governance_dap_dashboard_enabled for every subgroup and project (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "lock_ai_governance_enabled": {
           "description": "Enforce the AI Governance setting for every subgroup and project (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "lock_ai_governance_external_agents_dashboard_enabled": {
+          "description": "Enforce ai_governance_external_agents_dashboard_enabled for every subgroup and project (Premium/Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "lock_ai_governance_mcp_auditing_enabled": {
+          "description": "Enforce ai_governance_mcp_auditing_enabled for every subgroup and project (Premium/Ultimate)",
           "type": [
             "null",
             "boolean"
@@ -118945,6 +119987,13 @@
             "boolean"
           ]
         },
+        "lock_resource_access_token_notify_inherited": {
+          "description": "Enforce resource_access_token_notify_inherited for every subgroup",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "math_rendering_limits_enabled": {
           "description": "Enable math rendering limits",
           "type": [
@@ -118968,6 +120017,13 @@
         },
         "mentions_disabled": {
           "description": "Disable @-mention notifications",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "model_prompt_cache_enabled": {
+          "description": "Let the model provider cache GitLab Duo prompts. GitLab drops it where the group has no GitLab Duo",
           "type": [
             "null",
             "boolean"
@@ -119045,6 +120101,13 @@
             "boolean"
           ]
         },
+        "resource_access_token_notify_inherited": {
+          "description": "Send the expiry notices of the group's and its projects' access tokens to inherited members too, not to direct members alone",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "service_access_tokens_expiration_enforced": {
           "description": "Enforce an expiration date on the tokens of the group's service accounts (Premium/Ultimate)",
           "type": [
@@ -119075,6 +120138,13 @@
           ],
           "type": "string"
         },
+        "show_diff_preview_in_email": {
+          "description": "Include the diff in merge request notification emails. false turns it off for every subgroup and project",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "step_up_auth_required_oauth_provider": {
           "description": "OAuth provider required for step-up authentication. Pass an empty string to turn step-up authentication off. Omit the field to leave it untouched",
           "type": [
@@ -119087,6 +120157,15 @@
           "enum": [
             "owner",
             "maintainer"
+          ],
+          "type": "string"
+        },
+        "tool_approval_for_session_availability": {
+          "description": "Whether a user may approve a tool of a GitLab Duo session once for the whole session: default_on or default_off, which a subgroup and a project can change, or never_on, which turns it off for all of them. GitLab drops it where the group has no GitLab Duo",
+          "enum": [
+            "default_on",
+            "default_off",
+            "never_on"
           ],
           "type": "string"
         },
@@ -129340,6 +130419,16 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "add_labels": {
+          "description": "Label names to apply beside labels, or alone. GitLab creates one that does not exist when the caller may create labels, and ignores add_labels when a /label quick action of the description adds a label",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "assignee_id": {
           "description": "Single user ID to assign (use assignee_ids for multiple)",
           "type": "integer"
@@ -129372,6 +130461,13 @@
         "description": {
           "description": "Issue description (Markdown supported)",
           "type": "string"
+        },
+        "discussion_locked": {
+          "description": "Create the issue with its discussion locked, so only project members can comment. GitLab ignores it, without an error, unless the caller may administer the project's issues, so check discussion_locked in the answer",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "discussion_to_resolve": {
           "description": "Discussion ID to mark as resolved by this issue",
@@ -129429,6 +130525,16 @@
           "type": [
             "string",
             "integer"
+          ]
+        },
+        "remove_labels": {
+          "description": "Label names to leave off the new issue, whether labels, add_labels or a /label quick action of the description brings them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on. GitLab ignores remove_labels when an /unlabel quick action of the description names a label",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "severity": {
@@ -156812,6 +157918,15 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "activity_filter": {
+          "description": "Which notes to list: all_notes (GitLab's default), only_comments, or only_activity (system notes alone)",
+          "enum": [
+            "all_notes",
+            "only_comments",
+            "only_activity"
+          ],
+          "type": "string"
+        },
         "issue_iid": {
           "description": "Issue internal ID",
           "type": "integer"
@@ -177848,6 +178963,13 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "include_ancestor_groups": {
+          "description": "Also find a label of the groups above the project's group (default true). false looks among the labels of the project and of its own group",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "label_id": {
           "description": "Label ID or name",
           "type": [
@@ -179352,7 +180474,7 @@
   },
   {
     "name": "gitlab_list_branch_rules",
-    "description": "List a project's aggregated branch protection rules by full project path. Returns: each branch rule with its id, matched pattern, default and protected flags, matching branch count, branch protection settings (who may push, merge and unprotect, allow force push, code-owner approval required, security-policy flags), approval rules with eligible approvers, external status checks, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_protected_branches_list, gitlab_protected_branch_get, gitlab_project_get.",
+    "description": "List a project's aggregated branch protection rules by full project path. Returns: each branch rule with its id, matched pattern, default and protected flags, matching branch count, squash option, whether it comes from a group, branch protection settings (who may push, merge and unprotect, allow force push, code-owner approval required, security-policy flags), approval rules with eligible approvers and minimum coverage, external status checks, and keyset pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_protected_branches_list, gitlab_protected_branch_get, gitlab_project_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -179414,6 +180536,13 @@
                   "properties": {
                     "approvals_required": {
                       "type": "integer"
+                    },
+                    "coverage_minimum_threshold": {
+                      "description": "Coverage percentage below which a coverage rule asks for approval, from GitLab 19.2",
+                      "type": [
+                        "null",
+                        "number"
+                      ]
                     },
                     "eligible_approvers": {
                       "items": {
@@ -179524,6 +180653,10 @@
                             "null",
                             "object"
                           ]
+                        },
+                        "member_role": {
+                          "description": "Name of the custom role the grant is given to, from GitLab 19.2",
+                          "type": "string"
                         },
                         "user": {
                           "additionalProperties": false,
@@ -179679,6 +180812,10 @@
                             "object"
                           ]
                         },
+                        "member_role": {
+                          "description": "Name of the custom role the grant is given to, from GitLab 19.2",
+                          "type": "string"
+                        },
                         "user": {
                           "additionalProperties": false,
                           "properties": {
@@ -179763,6 +180900,10 @@
                             "null",
                             "object"
                           ]
+                        },
+                        "member_role": {
+                          "description": "Name of the custom role the grant is given to, from GitLab 19.2",
+                          "type": "string"
                         },
                         "user": {
                           "additionalProperties": false,
@@ -179875,6 +181016,13 @@
               "is_default": {
                 "type": "boolean"
               },
+              "is_group_level": {
+                "description": "Whether the rule was created on a group rather than on this project, from GitLab 19.3",
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "is_protected": {
                 "type": "boolean"
               },
@@ -179882,6 +181030,10 @@
                 "type": "integer"
               },
               "name": {
+                "type": "string"
+              },
+              "squash_option": {
+                "description": "What squashing is set to on a merge request into these branches: Do not allow, Allow, Encourage or Require, in the token user's language. On the rule for all branches, which GitLab lists beside the branch rules, it is the project's own setting. On any other rule (Premium and Ultimate) it is that rule's override of the project's setting, absent when the rule sets none",
                 "type": "string"
               },
               "updated_at": {
@@ -180587,7 +181739,7 @@
   },
   {
     "name": "gitlab_list_catalog_resources",
-    "description": "List published CI/CD Catalog resources (component projects) with optional search, scope, and sort. Returns: catalog resources with id, name, full path, description, icon, latest version and release date, star count, starrers path, 30-day usage count, archived flag, topics, verification and visibility levels, web path, and keyset pagination metadata. See also: gitlab_get_catalog_resource, gitlab_ci_lint, gitlab_pipeline_create.",
+    "description": "List published CI/CD Catalog resources (component projects) with optional search, scope, sort, topic, verification level, role and group filters. Returns: catalog resources with id, name, full path, description, icon, latest version and release date, star count, starrers path, 30-day usage count, archived flag, topics, verification and visibility levels, web path, and keyset pagination metadata. See also: gitlab_get_catalog_resource, gitlab_ci_lint, gitlab_pipeline_create.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -180599,11 +181751,32 @@
           "description": "Cursor for backward pagination (from previous response start_cursor). The page size comes from last, or from first when last is omitted",
           "type": "string"
         },
+        "exclude_verification_level": {
+          "description": "Leave out resources of this verification level, keeping those that carry no level. GitLab 19.7 and later",
+          "enum": [
+            "GITLAB_MAINTAINED",
+            "GITLAB_PARTNER_MAINTAINED",
+            "VERIFIED_CREATOR_MAINTAINED",
+            "VERIFIED_CREATOR_SELF_MANAGED",
+            "UNVERIFIED"
+          ],
+          "type": "string"
+        },
         "first": {
           "description": "Number of items to return (default 20, max 100)",
           "type": [
             "null",
             "integer"
+          ]
+        },
+        "group_ids": {
+          "description": "Numeric IDs of groups. Only resources whose project sits directly in one of them are returned, those of a subgroup not included, so name each subgroup. GitLab 19.0 and later",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "last": {
@@ -180613,8 +181786,21 @@
             "integer"
           ]
         },
+        "min_access_level": {
+          "description": "Only resources whose project the token's user has at least this role on. Needs scope NAMESPACES, outside of which GitLab ignores it. GitLab 18.8 and later",
+          "enum": [
+            "GUEST",
+            "PLANNER",
+            "REPORTER",
+            "SECURITY_MANAGER",
+            "DEVELOPER",
+            "MAINTAINER",
+            "OWNER"
+          ],
+          "type": "string"
+        },
         "scope": {
-          "description": "Filter scope: ALL (default) or NAMESPACES",
+          "description": "Filter scope: ALL (default) or NAMESPACES, which keeps the resources of the namespaces the token's user belongs to",
           "enum": [
             "ALL",
             "NAMESPACES"
@@ -180622,11 +181808,11 @@
           "type": "string"
         },
         "search": {
-          "description": "Search resources by name or description",
+          "description": "Search resources by name or description. GitLab needs at least three characters and answers a shorter term with no resources",
           "type": "string"
         },
         "sort": {
-          "description": "Sort order: NAME_ASC (default), NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, STAR_COUNT_ASC, STAR_COUNT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC",
+          "description": "Sort order: STAR_COUNT_DESC (default), STAR_COUNT_ASC, NAME_ASC, NAME_DESC, LATEST_RELEASED_AT_ASC, LATEST_RELEASED_AT_DESC, CREATED_ASC, CREATED_DESC, USAGE_COUNT_ASC, USAGE_COUNT_DESC",
           "enum": [
             "NAME_ASC",
             "NAME_DESC",
@@ -180638,6 +181824,27 @@
             "CREATED_DESC",
             "USAGE_COUNT_ASC",
             "USAGE_COUNT_DESC"
+          ],
+          "type": "string"
+        },
+        "topics": {
+          "description": "Project topic names, spelled as the project carries them. A resource matching any one of them is returned",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "verification_level": {
+          "description": "Only resources of this verification level",
+          "enum": [
+            "GITLAB_MAINTAINED",
+            "GITLAB_PARTNER_MAINTAINED",
+            "VERIFIED_CREATOR_MAINTAINED",
+            "VERIFIED_CREATOR_SELF_MANAGED",
+            "UNVERIFIED"
           ],
           "type": "string"
         }
@@ -182181,6 +183388,10 @@
         "source_branch": {
           "description": "Filter by source branch name",
           "type": "string"
+        },
+        "source_project_id": {
+          "description": "Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it",
+          "type": "integer"
         },
         "state": {
           "description": "Filter by state: opened, closed, locked, merged, or all (default all)",
@@ -184058,7 +185269,7 @@
   },
   {
     "name": "gitlab_list_epic_discussions",
-    "description": "List discussion threads on a group epic with cursor-based keyset pagination. Returns: discussion threads with their resolution state and notes (id, author username, body, system and internal flags, timestamps) and pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_get_epic_discussion, gitlab_create_epic_discussion, gitlab_epic_get, gitlab_epic_note_list.",
+    "description": "List discussion threads on a group epic, all of them or only the comments or the activity, oldest or newest first, with cursor-based keyset pagination. Returns: discussion threads with their resolution state and notes (id, author username, body, system and internal flags, timestamps) and pagination metadata. Pages forward only: this GitLab connection takes first and after, and rejects last and before. See also: gitlab_get_epic_discussion, gitlab_create_epic_discussion, gitlab_epic_get, gitlab_epic_note_list.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -184070,6 +185281,15 @@
           "description": "Epic IID within the group",
           "type": "integer"
         },
+        "filter": {
+          "description": "Which threads to list: ALL_NOTES (GitLab's default), ONLY_COMMENTS for what people wrote, or ONLY_ACTIVITY for the system notes that record changes",
+          "enum": [
+            "ALL_NOTES",
+            "ONLY_COMMENTS",
+            "ONLY_ACTIVITY"
+          ],
+          "type": "string"
+        },
         "first": {
           "description": "Number of items to return (default 20, max 100)",
           "type": [
@@ -184079,6 +185299,14 @@
         },
         "full_path": {
           "description": "Full path of the group (e.g. my-group or my-group/sub-group)",
+          "type": "string"
+        },
+        "sort": {
+          "description": "Order by creation date: CREATED_ASC, oldest first (GitLab's default), or CREATED_DESC, newest first",
+          "enum": [
+            "CREATED_ASC",
+            "CREATED_DESC"
+          ],
           "type": "string"
         }
       },
@@ -186167,12 +187395,30 @@
             "integer"
           ]
         },
+        "in": {
+          "description": "Fields search is matched against: title (the default), cadence_title, or both. Needs search",
+          "items": {
+            "enum": [
+              "title",
+              "cadence_title"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "include_ancestors": {
           "description": "Include the iterations of ancestor groups (default true). Pass false for the group's own iterations only",
           "type": [
             "null",
             "boolean"
           ]
+        },
+        "include_descendants": {
+          "description": "Include iterations of the group's subgroups. On a project, of the subgroups of the project's group",
+          "type": "boolean"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -186198,6 +187444,16 @@
             "closed",
             "all"
           ],
+          "type": "string"
+        },
+        "updated_after": {
+          "description": "Return iterations updated on or after this date (ISO 8601, e.g. 2025-01-01T00:00:00Z)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Return iterations updated on or before this date (ISO 8601, e.g. 2025-12-31T23:59:59Z)",
+          "format": "date-time",
           "type": "string"
         }
       },
@@ -191463,12 +192719,30 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "in": {
+          "description": "Fields search is matched against: title (the default), cadence_title, or both. Needs search",
+          "items": {
+            "enum": [
+              "title",
+              "cadence_title"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "include_ancestors": {
           "description": "Include the iterations of the ancestors of the project's group (default true). Pass false for that group's own iterations only",
           "type": [
             "null",
             "boolean"
           ]
+        },
+        "include_descendants": {
+          "description": "Include iterations of the group's subgroups. On a project, of the subgroups of the project's group",
+          "type": "boolean"
         },
         "page": {
           "description": "Page number to fetch, 1-based. Defaults to 1. Use the next_page field from the previous response to paginate forward.",
@@ -191501,6 +192775,16 @@
             "closed",
             "all"
           ],
+          "type": "string"
+        },
+        "updated_after": {
+          "description": "Return iterations updated on or after this date (ISO 8601, e.g. 2025-01-01T00:00:00Z)",
+          "format": "date-time",
+          "type": "string"
+        },
+        "updated_before": {
+          "description": "Return iterations updated on or before this date (ISO 8601, e.g. 2025-12-31T23:59:59Z)",
+          "format": "date-time",
           "type": "string"
         }
       },
@@ -192233,7 +193517,7 @@
   },
   {
     "name": "gitlab_list_project_scan_profile_statuses",
-    "description": "List the security scan profile statuses for a GitLab project via GraphQL. Requires Ultimate. Returns: per-scan-type profile status (NOT_CONFIGURED, PENDING, ACTIVE, WARNING, FAILED, or STALE). See also: gitlab_attach_security_scan_profile, gitlab_detach_security_scan_profile, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#project-scanprofilestatuses",
+    "description": "List the security scan profile statuses for a GitLab project via GraphQL. Requires Ultimate. Returns: per-scan-type profile status (NOT_CONFIGURED, PENDING, ACTIVE, WARNING, FAILED, or STALE), with the last scan, the job that ran it, the scans failed or passed in a row, and the profile's triggers and their settings. See also: gitlab_attach_security_scan_profile, gitlab_detach_security_scan_profile, gitlab_project_get. API docs: https://docs.gitlab.com/api/graphql/reference/#project-scanprofilestatuses",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -192266,23 +193550,93 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "build_id": {
+                "description": "ID of the CI job that last updated the status, which job.get and job.trace take",
+                "type": "integer"
+              },
+              "consecutive_failure_count": {
+                "description": "How many scans have failed in a row",
+                "type": "integer"
+              },
+              "consecutive_success_count": {
+                "description": "How many scans have succeeded in a row",
+                "type": "integer"
+              },
+              "last_scan_at": {
+                "type": "string"
+              },
               "scan_profile": {
                 "additionalProperties": false,
                 "properties": {
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "gitlab_recommended": {
+                    "description": "Whether this is one of GitLab's default profiles",
+                    "type": "boolean"
+                  },
                   "id": {
                     "type": "string"
                   },
                   "name": {
                     "type": "string"
                   },
+                  "project_count": {
+                    "description": "How many projects the profile is attached to, leaving out archived ones, from GitLab 19.7",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
                   "scan_type": {
+                    "type": "string"
+                  },
+                  "trigger_settings": {
+                    "description": "What each trigger is configured to do, from GitLab 19.7",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "configuration": {
+                          "additionalProperties": true,
+                          "description": "The settings in effect, under GitLab's own names (excludedPaths, imageSuffix, severityLevel...), leaving out the ones the profile does not set. Which there are depends on the scan type and the trigger",
+                          "type": "object"
+                        },
+                        "trigger_type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "trigger_type"
+                      ],
+                      "type": "object"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "triggers": {
+                    "description": "What starts the scan, such as DEFAULT_BRANCH_PIPELINE, MERGE_REQUEST_PIPELINE or GIT_PUSH_EVENT",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "updated_at": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "id",
                   "name",
-                  "scan_type"
+                  "scan_type",
+                  "gitlab_recommended"
                 ],
                 "type": "object"
               },
@@ -192292,6 +193646,8 @@
             },
             "required": [
               "status",
+              "consecutive_failure_count",
+              "consecutive_success_count",
               "scan_profile"
             ],
             "type": "object"
@@ -196448,7 +197804,7 @@
   },
   {
     "name": "gitlab_list_terraform_states",
-    "description": "List Terraform states. Returns: an array of states with name, lock status, and latest version. See also: gitlab_get_terraform_state, gitlab_lock_terraform_state.",
+    "description": "List Terraform states. Returns: an array of states with name, when and by whom each was locked, whether a protection rule covers it, and the latest version's serial, author and job. See also: gitlab_get_terraform_state, gitlab_lock_terraform_state.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -196523,11 +197879,86 @@
               "latest_version_created_at": {
                 "type": "string"
               },
+              "latest_version_created_by": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "latest_version_job": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "web_path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
               "latest_version_updated_at": {
                 "type": "string"
               },
               "locked_at": {
                 "type": "string"
+              },
+              "locked_by": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
               },
               "name": {
                 "type": "string"
@@ -196541,8 +197972,112 @@
                   "array"
                 ]
               },
+              "permanent_deletion_at": {
+                "type": "string"
+              },
+              "protection_rule_exists": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              },
               "updated_at": {
                 "type": "string"
+              },
+              "versions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "created_by": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "web_url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "username",
+                        "name",
+                        "web_url"
+                      ],
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "download_path": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "web_path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "serial": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "updated_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "created_at",
+                    "updated_at"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "versions_pagination": {
+                "additionalProperties": false,
+                "properties": {
+                  "end_cursor": {
+                    "type": "string"
+                  },
+                  "has_next_page": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "has_next_page"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
               }
             },
             "required": [
@@ -204551,6 +206086,16 @@
             "null",
             "array"
           ]
+        },
+        "usernames": {
+          "description": "Usernames eligible to approve, added to user_ids. GitLab leaves out, without an error, a user who cannot approve in the project",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         }
       },
       "required": [
@@ -205124,10 +206669,27 @@
             "integer"
           ]
         },
+        "remove_hidden_groups": {
+          "description": "Whether group_ids also takes off the rule the groups the caller cannot see, which GitLab keeps otherwise. Applies only together with group_ids. merge_request.approval_rules says in contains_hidden_groups whether the rule has any",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "user_ids": {
           "description": "User IDs eligible to approve. Pass [] to take every user off the rule. Omit the field to leave them untouched",
           "items": {
             "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "usernames": {
+          "description": "Usernames eligible to approve. The rule's users become these together with user_ids, so name everyone who stays. Pass [] to take every user off the rule. Omit both fields to leave the users untouched",
+          "items": {
+            "type": "string"
           },
           "type": [
             "null",
@@ -206344,6 +207906,11 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "approval_password": {
+          "description": "The caller's own GitLab password. Pass it only when the project requires approvers to authenticate again and the user supplied it for this approval. It never works where the group or instance forces SAML sign-in. Treat as secret: do not log or store it, and redact it in telemetry/errors",
+          "type": "string",
+          "writeOnly": true
+        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -206353,6 +207920,13 @@
           "type": [
             "string",
             "integer"
+          ]
+        },
+        "publish_review": {
+          "description": "Publish all of the caller's pending draft notes on the merge request before approving it. Read them first with mr_review.draft_note_list, since publishing cannot be undone. GitLab reads it from 18.6: an older one ignores it, so it approves and leaves the drafts unpublished",
+          "type": [
+            "null",
+            "boolean"
           ]
         },
         "sha": {
@@ -209841,11 +211415,44 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "add_labels": {
+          "description": "Label names to apply beside labels, or alone. GitLab ignores it when a /label quick action of the description adds a label",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "allow_collaboration": {
           "description": "Allow commits from upstream members who can merge to target branch",
           "type": [
             "null",
             "boolean"
+          ]
+        },
+        "approval_rules_attributes": {
+          "description": "One entry with the approvals the merge request needs from any eligible member. GitLab then copies none of the project's approval rules that apply to the target branch, so omit it to keep them. It is ignored when the caller may not change the merge request's approvers. To name who approves, create the merge request and use merge_request.approval_rule_create",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "approvals_required": {
+                "description": "Approvals the merge request needs from any eligible member, 0 to 100",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              }
+            },
+            "required": [
+              "approvals_required"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "approvals_before_merge": {
@@ -209904,6 +211511,16 @@
           "type": [
             "string",
             "integer"
+          ]
+        },
+        "remove_labels": {
+          "description": "Label names to leave off the new merge request, whether labels, add_labels or a /label quick action of the description brings them. A name in labels that is no label yet is the exception: GitLab creates it and it stays on. GitLab ignores remove_labels when an /unlabel quick action of the description names a label",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
           ]
         },
         "remove_source_branch": {
@@ -211906,10 +213523,17 @@
   },
   {
     "name": "gitlab_mr_create_pipeline",
-    "description": "Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL. See also: gitlab_mr_pipelines, gitlab_pipeline_get.",
+    "description": "Trigger a new CI/CD pipeline for a merge request. Returns: the created pipeline with id, status, ref, sha, and web URL, or with async creation_queued true and every pipeline field empty (id 0). See also: gitlab_mr_pipelines, gitlab_pipeline_get.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "async": {
+          "description": "Create the pipeline in the background. The answer is then creation_queued with every pipeline field empty (id 0), and the creation can still fail: read merge_request.pipelines to find the pipeline",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -211945,6 +213569,9 @@
         },
         "created_at": {
           "type": "string"
+        },
+        "creation_queued": {
+          "type": "boolean"
         },
         "detailed_status": {
           "additionalProperties": false,
@@ -221051,6 +222678,16 @@
           "description": "Confirms running the quick actions the summary note carries. Pass true only after the user approves that. Only required when a line of note begins with /move, /merge, /promote, /convert_to_ticket, /add_email, /publish, /unapprove, /unlink, /remove_epic, /remove_parent, /remove_parent_epic, /remove_child, /remove_child_epic, /remove_contacts, /unassign or a /reassign that names nobody, which GitLab runs when it saves the note. Without it, a client that supports elicitation is asked. With it, or when the server runs in YOLO mode, nobody is asked",
           "type": "boolean"
         },
+        "ids": {
+          "description": "IDs of the caller's draft notes to publish, leaving the others as drafts. Omit it to publish all of them. GitLab reads it from 19.7: an older one ignores it and publishes every draft, so there publish them one by one with mr_review.draft_note_publish",
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "internal": {
           "description": "Whether the summary note is internal, visible only to members who can see internal notes. Defaults to false and applies only together with note",
           "type": [
@@ -225630,6 +227267,10 @@
           "description": "Filter by source branch name",
           "type": "string"
         },
+        "source_project_id": {
+          "description": "Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it",
+          "type": "integer"
+        },
         "state": {
           "description": "Filter by state (opened, closed, merged, all)",
           "enum": [
@@ -226971,6 +228612,10 @@
         "source_branch": {
           "description": "Filter by source branch name",
           "type": "string"
+        },
+        "source_project_id": {
+          "description": "Filter by the ID of the project the MR's source branch is in, a fork's ID for the MRs opened from it",
+          "type": "integer"
         },
         "state": {
           "description": "Filter by state (opened, closed, merged, all)",
@@ -229456,6 +231101,13 @@
         },
         "should_remove_source_branch": {
           "description": "Delete source branch after merge. Only set if explicitly requested by the user. Omit to apply the merge request's own Delete source branch setting. Set false to keep the branch even when that setting is on",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "skip_merge_train": {
+          "description": "Merge at once without restarting the pipelines of the merge requests already on the project's merge train. GitLab applies it only when it merges immediately and the project allows skipping the merge train, and ignores it otherwise",
           "type": [
             "null",
             "boolean"
@@ -232623,6 +234275,15 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "activity_filter": {
+          "description": "Which notes to list: all_notes (GitLab's default), only_comments, or only_activity (system notes alone)",
+          "enum": [
+            "all_notes",
+            "only_comments",
+            "only_activity"
+          ],
+          "type": "string"
+        },
         "merge_request_iid": {
           "description": "Merge request IID (project-scoped, not 'merge_request_id')",
           "type": "integer"
@@ -237642,6 +239303,43 @@
             "boolean"
           ]
         },
+        "approval_rules_attributes": {
+          "description": "Approvals to ask of the merge request's own rules, by rule ID. Send another field beside it, such as title: an update that changes only the approvals is refused. Use it only for the rule of type any_approver: GitLab turns a rule with named approvers into that type and renames it All Members. For those use merge_request.approval_rule_update. GitLab ignores it when the caller may not change the merge request's approvers, and an entry that names a code owner or a security policy rule",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "approvals_required": {
+                "description": "Approvals the rule asks for, 0 to 100",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "id": {
+                "description": "ID of a rule of the merge request, as merge_request.approval_rules lists it. Omit it to add the rule any eligible member can satisfy, which a merge request holds once",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              }
+            },
+            "required": [
+              "approvals_required"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "approvals_before_merge": {
+          "description": "Number of approvals required before the merge request can be merged, 0 for none. Send another field beside it, such as title: an update that changes only the approvals is refused. GitLab ignores it when the caller may not change the merge request's approvers. Deprecated: use merge_request.approval_rule_update",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
         "assignee_id": {
           "description": "Single user ID to assign (use assignee_ids for multiple). Pass 0 to remove every assignee. Omit the field to leave them untouched",
           "type": [
@@ -240990,7 +242688,7 @@
   },
   {
     "name": "gitlab_orbit_instance_start_trial",
-    "description": "Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state. See also: gitlab_orbit_exclude_group, gitlab_get_license.",
+    "description": "Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started, with the trial's last day and credits. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state and its trial. See also: gitlab_orbit_exclude_group, gitlab_get_license.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -241033,6 +242731,66 @@
           "type": [
             "null",
             "array"
+          ]
+        },
+        "trial": {
+          "additionalProperties": false,
+          "properties": {
+            "credits": {
+              "additionalProperties": false,
+              "properties": {
+                "remaining": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                },
+                "total": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "expires_on": {
+              "type": "string"
+            },
+            "offer": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_days": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "initial_credits": {
+                  "type": [
+                    "null",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "state": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": [
+            "null",
+            "object"
           ]
         }
       },
@@ -258427,6 +260185,13 @@
           "description": "Number of approvals required",
           "type": "integer"
         },
+        "coverage_minimum_threshold": {
+          "description": "Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default",
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "group_ids": {
           "description": "Group IDs to assign as approvers",
           "items": {
@@ -258466,13 +260231,51 @@
           "type": "string"
         },
         "rule_type": {
-          "description": "Rule type: any_approver (the pre-configured default rule with approvals_required 0), regular (an ordinary approval rule), or report_approver (reserved for rules GitLab creates from merge request approval policies, do not send it)",
+          "description": "Rule type: any_approver (the pre-configured default rule with approvals_required 0), regular (an ordinary approval rule), or report_approver (a code coverage rule, sent with report_type code_coverage and the name Coverage-Check. GitLab creates the security ones itself, from merge request approval policies)",
           "enum": [
             "any_approver",
             "regular",
             "report_approver"
           ],
           "type": "string"
+        },
+        "scanners": {
+          "description": "Security scanners stored on the rule and shown by project.approval_setting_get. GitLab applies them only to the rules it generates from a merge request approval policy. To act on scan results, write a policy instead",
+          "items": {
+            "enum": [
+              "sast",
+              "secret_detection",
+              "dependency_scanning",
+              "container_scanning",
+              "dast",
+              "coverage_fuzzing",
+              "api_fuzzing",
+              "sarif"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "severity_levels": {
+          "description": "Severity levels stored on the rule. Applied as scanners is",
+          "items": {
+            "enum": [
+              "info",
+              "unknown",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "user_ids": {
           "description": "User IDs to assign as approvers",
@@ -258487,6 +260290,32 @@
         "usernames": {
           "description": "Usernames to assign as approvers",
           "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "vulnerabilities_allowed": {
+          "description": "Number of vulnerabilities the rule allows, 0 or more. Applied as scanners is",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "vulnerability_states": {
+          "description": "Vulnerability states stored on the rule. Applied as scanners is",
+          "items": {
+            "enum": [
+              "detected",
+              "confirmed",
+              "resolved",
+              "dismissed",
+              "newly_detected",
+              "new_needs_triage",
+              "new_dismissed"
+            ],
             "type": "string"
           },
           "type": [
@@ -258517,7 +260346,7 @@
         "coverage_minimum_threshold": {
           "type": [
             "null",
-            "integer"
+            "number"
           ]
         },
         "eligible_approvers": {
@@ -258954,7 +260783,7 @@
         "coverage_minimum_threshold": {
           "type": [
             "null",
-            "integer"
+            "number"
           ]
         },
         "eligible_approvers": {
@@ -259388,7 +261217,7 @@
               "coverage_minimum_threshold": {
                 "type": [
                   "null",
-                  "integer"
+                  "number"
                 ]
               },
               "eligible_approvers": {
@@ -259757,6 +261586,13 @@
             "integer"
           ]
         },
+        "coverage_minimum_threshold": {
+          "description": "Coverage percentage, 0 to 100, below which a code_coverage rule asks for its approvals, instead of any drop against the target branch. Pass null to remove it, which goes back to any drop. Omit the field to leave it untouched. GitLab 19.1 and later store it, and apply it only with the feature flag coverage_minimum_threshold, off by default",
+          "type": [
+            "null",
+            "number"
+          ]
+        },
         "group_ids": {
           "description": "Updated group IDs to assign as approvers. Pass [] to take every group off the rule. Omit the field to leave them untouched",
           "items": {
@@ -259788,9 +261624,54 @@
             "array"
           ]
         },
+        "remove_hidden_groups": {
+          "description": "Drop the groups the caller cannot see when the rule's groups are replaced. Send it with group_ids, which lists the visible groups to keep. group_ids [] with it removes the visible groups as well",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "rule_id": {
           "description": "Approval rule ID",
           "type": "integer"
+        },
+        "scanners": {
+          "description": "Security scanners stored on the rule and shown by project.approval_setting_get. GitLab applies them only to the rules it generates from a merge request approval policy. To act on scan results, write a policy instead",
+          "items": {
+            "enum": [
+              "sast",
+              "secret_detection",
+              "dependency_scanning",
+              "container_scanning",
+              "dast",
+              "coverage_fuzzing",
+              "api_fuzzing",
+              "sarif"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "severity_levels": {
+          "description": "Severity levels stored on the rule. Applied as scanners is",
+          "items": {
+            "enum": [
+              "info",
+              "unknown",
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "user_ids": {
           "description": "Updated user IDs to assign as approvers. Pass [] to take every user off the rule. Omit the field to leave them untouched",
@@ -259805,6 +261686,32 @@
         "usernames": {
           "description": "Updated usernames to assign as approvers. Pass [] to take every user off the rule. Omit the field to leave them untouched",
           "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "vulnerabilities_allowed": {
+          "description": "Number of vulnerabilities the rule allows, 0 or more. Applied as scanners is",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "vulnerability_states": {
+          "description": "Vulnerability states stored on the rule. Applied as scanners is",
+          "items": {
+            "enum": [
+              "detected",
+              "confirmed",
+              "resolved",
+              "dismissed",
+              "newly_detected",
+              "new_needs_triage",
+              "new_dismissed"
+            ],
             "type": "string"
           },
           "type": [
@@ -259834,7 +261741,7 @@
         "coverage_minimum_threshold": {
           "type": [
             "null",
-            "integer"
+            "number"
           ]
         },
         "eligible_approvers": {
@@ -262940,6 +264847,13 @@
             "boolean"
           ]
         },
+        "auto_duo_code_review_enabled": {
+          "description": "Enable automatic GitLab Duo code review. GitLab keeps it only where the instance's license or GitLab.com offers Duo code review, and drops it elsewhere",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "autoclose_referenced_issues": {
           "description": "Auto-close referenced issues on merge",
           "type": [
@@ -263080,6 +264994,13 @@
         "description": {
           "description": "Project description",
           "type": "string"
+        },
+        "duo_remote_flows_enabled": {
+          "description": "Let GitLab Duo flows run in the project's CI/CD (Premium/Ultimate). GitLab drops it where the instance has no GitLab Duo flows",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "emails_disabled": {
           "description": "Disable email notifications (deprecated: use emails_enabled)",
@@ -263273,6 +265194,13 @@
           ],
           "type": "string"
         },
+        "mr_default_target_self": {
+          "description": "Default merge request target to the project itself. It matters once the project is a fork, so set it on the fork with project.fork or project.update instead",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "mr_default_title_template": {
           "description": "Template for default merge request titles",
           "type": "string"
@@ -263330,6 +265258,13 @@
         "path": {
           "description": "Project path slug, derived from the name when left out. Provide name, path or both",
           "type": "string"
+        },
+        "prevent_merge_without_jira_issue": {
+          "description": "Require an associated Jira issue before merge (Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "printing_merge_request_link_enabled": {
           "description": "Show the create-merge-request link after pushing",
@@ -263444,6 +265379,13 @@
             "boolean"
           ]
         },
+        "show_diff_preview_in_email": {
+          "description": "Include the diff in merge request notification emails",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "snippets_access_level": {
           "description": "Snippets access level",
           "enum": [
@@ -263455,6 +265397,13 @@
         },
         "snippets_enabled": {
           "description": "Enable snippets feature (deprecated: use snippets_access_level)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "spp_repository_pipeline_access": {
+          "description": "Let the pipelines of the projects a security policy project governs read its policy configuration without a membership (Ultimate)",
           "type": [
             "null",
             "boolean"
@@ -264664,6 +266613,13 @@
             "boolean"
           ]
         },
+        "auto_duo_code_review_enabled": {
+          "description": "Enable automatic GitLab Duo code review. GitLab keeps it only where the instance's license or GitLab.com offers Duo code review, and drops it elsewhere",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "autoclose_referenced_issues": {
           "description": "Auto-close referenced issues on merge",
           "type": [
@@ -264804,6 +266760,13 @@
         "description": {
           "description": "Project description",
           "type": "string"
+        },
+        "duo_remote_flows_enabled": {
+          "description": "Let GitLab Duo flows run in the project's CI/CD (Premium/Ultimate). GitLab drops it where the instance has no GitLab Duo flows",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "emails_disabled": {
           "description": "Disable email notifications (deprecated: use emails_enabled)",
@@ -264997,6 +266960,13 @@
           ],
           "type": "string"
         },
+        "mr_default_target_self": {
+          "description": "Default merge request target to the project itself. It matters once the project is a fork, so set it on the fork with project.fork or project.update instead",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "mr_default_title_template": {
           "description": "Template for default merge request titles",
           "type": "string"
@@ -265054,6 +267024,13 @@
         "path": {
           "description": "Project path slug, derived from the name when left out. Provide name, path or both",
           "type": "string"
+        },
+        "prevent_merge_without_jira_issue": {
+          "description": "Require an associated Jira issue before merge (Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
         },
         "printing_merge_request_link_enabled": {
           "description": "Show the create-merge-request link after pushing",
@@ -265168,6 +267145,13 @@
             "boolean"
           ]
         },
+        "show_diff_preview_in_email": {
+          "description": "Include the diff in merge request notification emails",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "snippets_access_level": {
           "description": "Snippets access level",
           "enum": [
@@ -265179,6 +267163,13 @@
         },
         "snippets_enabled": {
           "description": "Enable snippets feature (deprecated: use snippets_access_level)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "spp_repository_pipeline_access": {
+          "description": "Let the pipelines of the projects a security policy project governs read its policy configuration without a membership (Ultimate)",
           "type": [
             "null",
             "boolean"
@@ -271315,6 +273306,13 @@
             "string"
           ]
         },
+        "duo_flow_callback_enabled": {
+          "description": "Deliver the events of the GitLab Duo flows that name this webhook as their callback. false when omitted. From GitLab 19.4, and true is refused where the project has no such callbacks",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "emoji_events": {
           "description": "Trigger on emoji events",
           "type": [
@@ -271345,6 +273343,20 @@
         },
         "job_events": {
           "description": "Trigger on CI job events",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. true when omitted. From GitLab 19.7, and an older instance ignores it",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. false when omitted. From GitLab 19.7, and an older instance ignores it",
           "type": [
             "null",
             "boolean"
@@ -271983,6 +273995,13 @@
             "string"
           ]
         },
+        "duo_flow_callback_enabled": {
+          "description": "Deliver the events of the GitLab Duo flows that name this webhook as their callback. From GitLab 19.4, and true is refused where the project has no such callbacks. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "emoji_events": {
           "description": "Trigger on emoji events",
           "type": [
@@ -272017,6 +274036,20 @@
         },
         "job_events": {
           "description": "Trigger on CI job events",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_failed_deliveries": {
+          "description": "Record failed deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "log_successful_deliveries": {
+          "description": "Record successful deliveries in the hook's recent events. From GitLab 19.7. An older instance ignores it beside other fields, and refuses an edit that sends nothing else",
           "type": [
             "null",
             "boolean"
@@ -290481,6 +292514,10 @@
           "description": "Group ID to share with",
           "type": "integer"
         },
+        "member_role_id": {
+          "description": "ID of the custom role the members of the group get on the project, whose base access level is group_access (Ultimate). GitLab.com drops it, and the answer's member_role_id says whether it was applied",
+          "type": "integer"
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -292760,6 +294797,14 @@
             "string",
             "integer"
           ]
+        },
+        "task": {
+          "description": "What to run: eager, the default, repacks the repository, and prune also removes the objects nothing refers to",
+          "enum": [
+            "eager",
+            "prune"
+          ],
+          "type": "string"
         }
       },
       "required": [
@@ -292805,6 +294850,10 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "force": {
+          "description": "Pull even when GitLab paused the mirror after repeated failures: true resets the failure and retries. From GitLab 19.3",
+          "type": "boolean"
+        },
         "project_id": {
           "description": "Project ID or URL-encoded path",
           "type": [
@@ -296556,6 +298605,13 @@
             "string"
           ]
         },
+        "duo_dependency_bump_breaking_changes_enabled": {
+          "description": "Have GitLab Duo resolve the breaking changes of a dependency bump (Ultimate). GitLab keeps it only where the instance's license carries its AI features, and drops it elsewhere",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "duo_sast_fp_detection_enabled": {
           "description": "Enable GitLab Duo SAST false positive detection for this project. GitLab keeps it only where the license includes GitLab Duo AI features, and drops it elsewhere",
           "type": [
@@ -296612,6 +298668,13 @@
           "type": [
             "null",
             "string"
+          ]
+        },
+        "fallback_approvals_required": {
+          "description": "Approvals a merge request needs when no approval rule applies (Premium/Ultimate). Pass 0 to require none. Omit the field to leave it untouched",
+          "type": [
+            "null",
+            "integer"
           ]
         },
         "feature_flags_access_level": {
@@ -297064,6 +299127,13 @@
           ],
           "type": "string"
         },
+        "security_policy_pipeline_must_succeed": {
+          "description": "Require every security policy pipeline to succeed before a merge request can merge (Ultimate)",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
         "service_desk_enabled": {
           "description": "Enable Service Desk",
           "type": [
@@ -297080,6 +299150,13 @@
         },
         "show_default_award_emojis": {
           "description": "Show default award emojis on issues/MRs",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "show_diff_preview_in_email": {
+          "description": "Include the diff in merge request notification emails. The project's group can turn it off for all its projects",
           "type": [
             "null",
             "boolean"
@@ -333402,12 +335479,12 @@
   },
   {
     "name": "gitlab_update_issue_discussion_note",
-    "description": "Update the body of a note in an issue discussion thread. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion.",
+    "description": "Update the body of a note in an issue discussion thread, or resolve or reopen the note. Returns: the updated note. A new body of quick actions alone makes GitLab run them and delete the note, and the answer is then the commands with deleted_note_id. See also: gitlab_add_issue_discussion_note, gitlab_delete_issue_discussion_note, gitlab_get_issue_discussion.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "body": {
-          "description": "Updated note body",
+          "description": "Updated note body. Pass either body or resolved, not both",
           "type": "string"
         },
         "confirm": {
@@ -333432,10 +335509,16 @@
             "string",
             "integer"
           ]
+        },
+        "resolved": {
+          "description": "True to resolve the note, false to reopen it, on a resolvable thread. Pass either body or resolved, not both",
+          "type": [
+            "null",
+            "boolean"
+          ]
         }
       },
       "required": [
-        "body",
         "discussion_id",
         "issue_iid",
         "note_id",
@@ -355735,12 +357818,63 @@
         "saved_view": {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "description": "Description of the saved view",
               "type": "string"
             },
             "display_settings": {
               "description": "Display settings the consuming UI renders the view with"
+            },
+            "filter_warnings": {
+              "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "filters": {
               "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -355761,6 +357895,10 @@
               "description": "Name of the saved view",
               "type": "string"
             },
+            "share_url": {
+              "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+              "type": "string"
+            },
             "sort": {
               "description": "Sort order the view applies",
               "type": "string"
@@ -355768,6 +357906,10 @@
             "subscribed": {
               "description": "Whether the authenticated user is subscribed to the view",
               "type": "boolean"
+            },
+            "updated_at": {
+              "description": "When the view last changed. Only on get and list",
+              "type": "string"
             }
           },
           "required": [
@@ -355851,7 +357993,7 @@
   },
   {
     "name": "gitlab_work_item_saved_view_get",
-    "description": "Get a single work item saved view by namespace path and numeric ID. Returns: id, global id, name, description, private flag, subscription state, sort order, filters, and display settings. Experimental: the Work Item Saved Views API is a work in progress and may introduce breaking changes even between minor versions. See also: gitlab_work_item_saved_view_list, gitlab_work_item_saved_view_update, gitlab_work_item_saved_view_delete.",
+    "description": "Get a single work item saved view by namespace path and numeric ID. Returns: id, global id, name, description, private flag, subscription state, sort order, filters with what GitLab warns of in them, display settings, author, update time, and share URL. Experimental: the Work Item Saved Views API is a work in progress and may introduce breaking changes even between minor versions. See also: gitlab_work_item_saved_view_list, gitlab_work_item_saved_view_update, gitlab_work_item_saved_view_delete.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -355888,12 +358030,63 @@
         "saved_view": {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "description": "Description of the saved view",
               "type": "string"
             },
             "display_settings": {
               "description": "Display settings the consuming UI renders the view with"
+            },
+            "filter_warnings": {
+              "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "filters": {
               "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -355914,6 +358107,10 @@
               "description": "Name of the saved view",
               "type": "string"
             },
+            "share_url": {
+              "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+              "type": "string"
+            },
             "sort": {
               "description": "Sort order the view applies",
               "type": "string"
@@ -355921,6 +358118,10 @@
             "subscribed": {
               "description": "Whether the authenticated user is subscribed to the view",
               "type": "boolean"
+            },
+            "updated_at": {
+              "description": "When the view last changed. Only on get and list",
+              "type": "string"
             }
           },
           "required": [
@@ -355947,7 +358148,7 @@
   },
   {
     "name": "gitlab_work_item_saved_view_list",
-    "description": "List work item saved views for a group or project namespace with cursor pagination. Returns: id, name, description, private flag, subscription state, and sort order per view, plus pagination cursors. Filters are omitted here, so read one view with issue.work_item_saved_view_get. Experimental: the Work Item Saved Views API is a work in progress and may introduce breaking changes even between minor versions. See also: gitlab_work_item_saved_view_get, gitlab_work_item_saved_view_create, gitlab_list_work_items.",
+    "description": "List work item saved views for a group or project namespace, with an optional search, subscription filter and sort, and cursor pagination. Returns: id, name, description, private flag, subscription state, sort order, author, update time and share URL per view, plus pagination cursors. Filters are omitted here, so read one view with issue.work_item_saved_view_get. Experimental: the Work Item Saved Views API is a work in progress and may introduce breaking changes even between minor versions. See also: gitlab_work_item_saved_view_get, gitlab_work_item_saved_view_create, gitlab_list_work_items.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -355976,6 +358177,23 @@
         "namespace_path": {
           "description": "Full path of the group or project whose saved views to list",
           "type": "string"
+        },
+        "search": {
+          "description": "Only views whose name or description matches this text",
+          "type": "string"
+        },
+        "sort": {
+          "description": "Order of the views: ID (default, newest first), NAME_ASC, or RELATIVE_POSITION, the order the user arranged the followed views in, which needs subscribed_only",
+          "enum": [
+            "ID",
+            "NAME_ASC",
+            "RELATIVE_POSITION"
+          ],
+          "type": "string"
+        },
+        "subscribed_only": {
+          "description": "Only the views the token's user is subscribed to",
+          "type": "boolean"
         }
       },
       "required": [
@@ -356024,12 +358242,63 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "author": {
+                "additionalProperties": false,
+                "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "web_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "username",
+                  "name",
+                  "web_url"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
               "description": {
                 "description": "Description of the saved view",
                 "type": "string"
               },
               "display_settings": {
                 "description": "Display settings the consuming UI renders the view with"
+              },
+              "filter_warnings": {
+                "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "message"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               },
               "filters": {
                 "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -356050,6 +358319,10 @@
                 "description": "Name of the saved view",
                 "type": "string"
               },
+              "share_url": {
+                "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+                "type": "string"
+              },
               "sort": {
                 "description": "Sort order the view applies",
                 "type": "string"
@@ -356057,6 +358330,10 @@
               "subscribed": {
                 "description": "Whether the authenticated user is subscribed to the view",
                 "type": "boolean"
+              },
+              "updated_at": {
+                "description": "When the view last changed. Only on get and list",
+                "type": "string"
               }
             },
             "required": [
@@ -356121,12 +358398,63 @@
         "saved_view": {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "description": "Description of the saved view",
               "type": "string"
             },
             "display_settings": {
               "description": "Display settings the consuming UI renders the view with"
+            },
+            "filter_warnings": {
+              "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "filters": {
               "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -356147,6 +358475,10 @@
               "description": "Name of the saved view",
               "type": "string"
             },
+            "share_url": {
+              "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+              "type": "string"
+            },
             "sort": {
               "description": "Sort order the view applies",
               "type": "string"
@@ -356154,6 +358486,10 @@
             "subscribed": {
               "description": "Whether the authenticated user is subscribed to the view",
               "type": "boolean"
+            },
+            "updated_at": {
+              "description": "When the view last changed. Only on get and list",
+              "type": "string"
             }
           },
           "required": [
@@ -356216,12 +358552,63 @@
         "saved_view": {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "description": "Description of the saved view",
               "type": "string"
             },
             "display_settings": {
               "description": "Display settings the consuming UI renders the view with"
+            },
+            "filter_warnings": {
+              "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "filters": {
               "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -356242,6 +358629,10 @@
               "description": "Name of the saved view",
               "type": "string"
             },
+            "share_url": {
+              "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+              "type": "string"
+            },
             "sort": {
               "description": "Sort order the view applies",
               "type": "string"
@@ -356249,6 +358640,10 @@
             "subscribed": {
               "description": "Whether the authenticated user is subscribed to the view",
               "type": "boolean"
+            },
+            "updated_at": {
+              "description": "When the view last changed. Only on get and list",
+              "type": "string"
             }
           },
           "required": [
@@ -356984,12 +359379,63 @@
         "saved_view": {
           "additionalProperties": false,
           "properties": {
+            "author": {
+              "additionalProperties": false,
+              "description": "User who wrote the view. Only on get and list, and absent when GitLab does not show the user",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "web_url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "name",
+                "web_url"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
             "description": {
               "description": "Description of the saved view",
               "type": "string"
             },
             "display_settings": {
               "description": "Display settings the consuming UI renders the view with"
+            },
+            "filter_warnings": {
+              "description": "What GitLab warns of in the filters, such as a value that no longer exists. Only on get, for the reason filters is",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "type": [
+                "null",
+                "array"
+              ]
             },
             "filters": {
               "description": "Filters the view applies. Always absent on list results: GitLab resolves this field at most once per GraphQL request, so only get returns it"
@@ -357010,6 +359456,10 @@
               "description": "Name of the saved view",
               "type": "string"
             },
+            "share_url": {
+              "description": "Address that opens the view and subscribes whoever follows it. Only on get and list",
+              "type": "string"
+            },
             "sort": {
               "description": "Sort order the view applies",
               "type": "string"
@@ -357017,6 +359467,10 @@
             "subscribed": {
               "description": "Whether the authenticated user is subscribed to the view",
               "type": "boolean"
+            },
+            "updated_at": {
+              "description": "When the view last changed. Only on get and list",
+              "type": "string"
             }
           },
           "required": [

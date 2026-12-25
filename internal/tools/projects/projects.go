@@ -105,7 +105,8 @@ func (c *ContainerExpirationPolicyInput) toGL() *gl.ContainerExpirationPolicyAtt
 }
 
 // CreateInput defines parameters for creating a GitLab project. Fields mirror
-// the GitLab [gl.CreateProjectOptions] options 1:1, except the nine that
+// the GitLab [gl.CreateProjectOptions] options 1:1, with the settings that
+// struct lacks in [CreateSettingsInput], except the nine that
 // struct carries and POST /projects does not declare, which GitLab's update
 // route alone takes and Grape drops from a create: ci_forward_deployment_enabled
 // and protect_merge_request_pipelines (lib/api/helpers/projects_helpers.rb,
@@ -223,6 +224,8 @@ type CreateInput struct {
 	// Avatar is uploaded with the create, which GitLab takes only as a
 	// multipart form.
 	Avatar *AvatarInput `json:"avatar,omitempty" jsonschema:"Avatar image to upload with the project, from a local file or base64 content"`
+
+	CreateSettingsInput
 }
 
 // AvatarInput is an image a project create uploads as the new project's
@@ -723,6 +726,8 @@ type UpdateInput struct {
 	// maps to CarrierWave's remove_avatar (lib/api/projects.rb). A new
 	// image goes through project.upload_avatar.
 	RemoveAvatar bool `json:"remove_avatar,omitempty" jsonschema:"Remove the project's avatar. To replace it instead, use project.upload_avatar"`
+
+	UpdateSettingsInput
 }
 
 // projectOutput finishes a handler that answers with one project: it reads the
@@ -1299,7 +1304,7 @@ func Create(ctx context.Context, client *gitlabclient.Client, input CreateInput)
 	defer release()
 	attachAvatar(opts, avatar)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	p, _, err := client.GL().Projects.CreateProject(opts, gl.WithContext(ctx))
+	p, _, err := client.GL().Projects.CreateProject(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(createSettings(input.CreateSettingsInput)))
 	if err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
@@ -1884,14 +1889,17 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 	// A call GitLab would refuse is refused before the user is asked to
 	// approve it.
 	opts, nulls := buildUpdateOpts(input)
-	if err := checkMirrorBranchRegexNotAlone(opts, nulls); err != nil {
-		return Output{}, err
+	if input.UpdateSettingsInput == (UpdateSettingsInput{}) {
+		if err := checkMirrorBranchRegexNotAlone(opts, nulls); err != nil {
+			return Output{}, err
+		}
 	}
 	if err := confirmDivergedOverwrite(ctx, client, "projectUpdate", input.pullMirrorSettings()); err != nil {
 		return Output{}, err
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	p, _, err := client.GL().Projects.EditProject(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.EditJSONBody(nulls))
+	p, _, err := client.GL().Projects.EditProject(string(input.ProjectID), opts, gl.WithContext(ctx), toolutil.EditJSONBody(nulls),
+		toolutil.SendUnmodeledParams(updateSettings(input.UpdateSettingsInput)))
 	if err != nil {
 		switch {
 		case toolutil.IsHTTPStatus(err, http.StatusBadRequest):
@@ -1910,7 +1918,8 @@ func Update(ctx context.Context, client *gitlabclient.Client, input UpdateInput)
 // its at-least-one-of list leaves it out, so a body carrying it alone, empty
 // or not, is answered 400 "at least one parameter must be provided" (measured
 // on 19.5.0-ee; ee/lib/ee/api/helpers/projects_helpers.rb). Beside any other setting it is stored, so the refusal
-// says to send one.
+// says to send one. Every setting of [UpdateSettingsInput] is on the list and
+// none is in opts, so an update that carries one is not asked.
 func checkMirrorBranchRegexNotAlone(opts *gl.EditProjectOptions, nulls toolutil.BodyEdit) error {
 	if opts.MirrorBranchRegex == nil || len(nulls.Set) > 0 {
 		return nil
@@ -2413,7 +2422,7 @@ func projectHookPath(projectID string, hookID int64) string {
 }
 
 // doProjectRequest issues one raw REST request under the project scope and
-// decodes the body into T. The webhook handlers use it for the fields
+// decodes the body into T. The webhook reads use it for the fields
 // gl.ProjectHook does not carry, and the fork-relation handler for a response
 // client-go declares the wrong type for.
 func doProjectRequest[T any](ctx context.Context, client *gitlabclient.Client, method, path string, opts any) (T, *gl.Response, error) {
@@ -2549,6 +2558,7 @@ type AddHookInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	URL       string               `json:"url" jsonschema:"Webhook URL,required" secret:"true"`
 	HookOptionsInput
+	AddHookDeliveryInput
 }
 
 // AddHook adds a webhook to a project.
@@ -2566,7 +2576,9 @@ func AddHook(ctx context.Context, client *gitlabclient.Client, input AddHookInpu
 		return HookOutput{}, err
 	}
 	opts := addProjectHookOptions(input)
-	h, _, err := doProjectRequest[projectHookAPI](ctx, client, http.MethodPost, projectHooksPath(string(input.ProjectID)), opts)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	_, _, err := client.GL().Projects.AddProjectHook(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookDelivery(input.DuoFlowCallbackEnabled, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return HookOutput{}, toolutil.WrapErrWithHint("projectAddHook", err,
@@ -2575,7 +2587,18 @@ func AddHook(ctx context.Context, client *gitlabclient.Client, input AddHookInpu
 		return HookOutput{}, toolutil.WrapErrWithStatusHint("projectAddHook", err, http.StatusForbidden,
 			"adding webhooks requires at least Maintainer role on the project")
 	}
-	return hookOutputFromAPI(&h), nil
+	return writtenHookOutput("projectAddHook", captured)
+}
+
+// writtenHookOutput finishes a handler that wrote one hook, which it reads
+// whole off the captured answer: client-go decodes it into a ProjectHook,
+// which lacks what [projectHookAPI] adds.
+func writtenHookOutput(op string, captured *gitlabclient.ResponseCapture) (HookOutput, error) {
+	var hook projectHookAPI
+	if err := captured.Decode(&hook); err != nil {
+		return HookOutput{}, toolutil.WrapErr(op, err)
+	}
+	return hookOutputFromAPI(&hook), nil
 }
 
 func applyProjectHookOptions(url string, input HookOptionsInput, opts *gl.AddProjectHookOptions) {
@@ -2688,6 +2711,7 @@ type EditHookInput struct {
 	HookID    int64                `json:"hook_id" jsonschema:"Webhook ID to edit,required"`
 	URL       string               `json:"url,omitempty" jsonschema:"Updated webhook URL" secret:"true"`
 	HookOptionsInput
+	EditHookDeliveryInput
 	// Confirm is declared so the input schema advertises the reserved confirm
 	// key and strict validation accepts it. Its value is never populated:
 	// toolutil strips reserved keys before unmarshalling, so the guard reads
@@ -2715,7 +2739,9 @@ func EditHook(ctx context.Context, client *gitlabclient.Client, input EditHookIn
 		return HookOutput{}, err
 	}
 	opts := editProjectHookOptions(input)
-	h, _, err := doProjectRequest[projectHookAPI](ctx, client, http.MethodPut, projectHookPath(string(input.ProjectID), input.HookID), opts)
+	ctx, captured := gitlabclient.WithResponseCapture(ctx)
+	_, _, err := client.GL().Projects.EditProjectHook(string(input.ProjectID), input.HookID, opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(hookDelivery(input.DuoFlowCallbackEnabled, input.LogSuccessfulDeliveries, input.LogFailedDeliveries)))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return HookOutput{}, toolutil.WrapErrWithHint("projectEditHook", err,
@@ -2724,7 +2750,7 @@ func EditHook(ctx context.Context, client *gitlabclient.Client, input EditHookIn
 		return HookOutput{}, toolutil.WrapErrWithStatusHint("projectEditHook", err, http.StatusNotFound,
 			"hook may have been deleted. Use project.hook_list to find current hook_id")
 	}
-	return hookOutputFromAPI(&h), nil
+	return writtenHookOutput("projectEditHook", captured)
 }
 
 // DeleteHookInput defines parameters for deleting a project webhook.
@@ -3080,6 +3106,10 @@ type ShareProjectInput struct {
 	GroupID     int64                `json:"group_id"     jsonschema:"Group ID to share with,required"`
 	GroupAccess int                  `json:"group_access" jsonschema:"Access level the members of the group gain on the project (10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A project grants no other level,required"`
 	ExpiresAt   string               `json:"expires_at,omitempty" jsonschema:"Expiration date for the share (YYYY-MM-DD)"`
+	// MemberRoleID is dropped without a word where custom roles cannot be
+	// assigned to a group link, which is GitLab.com unless a feature flag is
+	// on, and any instance below Ultimate.
+	MemberRoleID int64 `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"ID of the custom role the members of the group get on the project, whose base access level is group_access (Ultimate). GitLab.com drops it, and the answer's member_role_id says whether it was applied"`
 }
 
 // ShareProjectOutput holds the result of sharing a project: the sentence this
@@ -3133,7 +3163,8 @@ func ShareProjectWithGroup(ctx context.Context, client *gitlabclient.Client, inp
 		ExpiresAt:   expiresAt,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	_, err = client.GL().Projects.ShareProjectWithGroup(string(input.ProjectID), opts, gl.WithContext(ctx))
+	_, err = client.GL().Projects.ShareProjectWithGroup(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"member_role_id": input.MemberRoleID}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) || toolutil.IsHTTPStatus(err, http.StatusBadRequest) {
 			return ShareProjectOutput{}, toolutil.WrapErrWithHint("projectShareWithGroup", err,
@@ -4132,6 +4163,7 @@ func downloadAvatarOutputFromReader(reader io.Reader) (DownloadAvatarOutput, err
 // StartHousekeepingInput defines parameters for triggering project housekeeping.
 type StartHousekeepingInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	Task      string               `json:"task,omitempty" jsonschema:"What to run: eager, the default, repacks the repository, and prune also removes the objects nothing refers to"`
 }
 
 // StartHousekeeping triggers housekeeping (git gc/repack) for a project.
@@ -4142,7 +4174,8 @@ func StartHousekeeping(ctx context.Context, client *gitlabclient.Client, input S
 	if input.ProjectID == "" {
 		return errors.New("projectStartHousekeeping: project_id is required")
 	}
-	_, err := client.GL().Projects.StartHousekeepingProject(string(input.ProjectID), gl.WithContext(ctx))
+	_, err := client.GL().Projects.StartHousekeepingProject(string(input.ProjectID), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"task": input.Task}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {
 			return toolutil.WrapErrWithHint("projectStartHousekeeping", err,
@@ -4226,7 +4259,7 @@ func CreateForUser(ctx context.Context, client *gitlabclient.Client, input Creat
 	attachAvatar(createOpts, avatar)
 	opts := (*gl.CreateProjectForUserOptions)(createOpts)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	p, _, err := client.GL().Projects.CreateProjectForUser(input.UserID, opts, gl.WithContext(ctx))
+	p, _, err := client.GL().Projects.CreateProjectForUser(input.UserID, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(createSettings(input.CreateSettingsInput)))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("projectCreateForUser", err,

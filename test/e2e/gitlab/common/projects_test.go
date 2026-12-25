@@ -53,9 +53,16 @@ func TestProject_Lifecycle_CreateGetUpdateDelete(t *testing.T) {
 			e.T.Errorf("project get answered %d at %q, want %d at %q", got.ID, got.PathWithNamespace, created.ID, created.PathWithNamespace)
 		}
 
-		updated := harness.Do[projects.Output](s, actionProjectUpdate, withParams(params, map[string]any{"description": "updated by the e2e suite"}))
+		updated := harness.Do[projects.Output](s, actionProjectUpdate, withParams(params, map[string]any{
+			"description": "updated by the e2e suite", "show_diff_preview_in_email": false,
+		}))
 		if updated.ID != created.ID || updated.Description != "updated by the e2e suite" {
 			e.T.Errorf("project update answered %+v, want project %d with the new description", updated, created.ID)
+		}
+		// On by default, so off says GitLab read a setting client-go does not
+		// model.
+		if updated.ShowDiffPreviewInEmail == nil || *updated.ShowDiffPreviewInEmail {
+			e.T.Errorf("project update answered show_diff_preview_in_email %v, want false", updated.ShowDiffPreviewInEmail)
 		}
 
 		// The delete answers what the instance did: removed it, or marked it

@@ -1767,7 +1767,7 @@ func CapturedGroupHooks(capture *gitlabclient.ResponseCapture, decoded int) ([]G
 // exposed only on a rule whose report_type is code_coverage, so nil here means
 // "not a coverage rule" rather than a threshold of zero.
 type ProjectApprovalRuleExtra struct {
-	CoverageMinimumThreshold *int64 `json:"coverage_minimum_threshold"`
+	CoverageMinimumThreshold *float64 `json:"coverage_minimum_threshold"`
 	// ProtectedBranches carries the one key of each protected branch the rule
 	// names that gl.ProtectedBranch does not model, in the order GitLab sent
 	// the branches, which is the order client-go decodes them in.

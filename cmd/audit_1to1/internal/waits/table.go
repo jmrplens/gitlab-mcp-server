@@ -149,9 +149,9 @@ var upstreamWaits = []Entry{
 	{
 		Category:   CategoryUpstream,
 		Sites:      []string{"projects.doProjectRequest"},
-		Replaces:   []string{"Projects.AddProjectHook", "Projects.EditProjectHook", "Projects.GetProjectHook", "Projects.ListProjectHooks"},
+		Replaces:   []string{"Projects.GetProjectHook", "Projects.ListProjectHooks"},
 		Predicates: lacksKeys("ProjectHook", "duo_flow_callback_enabled", "log_successful_deliveries", "log_failed_deliveries"),
-		Reason:     "ProjectHook has no duo_flow_callback_enabled, which GitLab 19.4 added to the hook entity, nor the log_successful_deliveries and log_failed_deliveries GitLab 19.7 added, so the four project hook actions decode the hook into projects.projectHookAPI",
+		Reason:     "ProjectHook has no duo_flow_callback_enabled, which GitLab 19.4 added to the hook entity, nor the log_successful_deliveries and log_failed_deliveries GitLab 19.7 added, so the two project hook reads decode the hook into projects.projectHookAPI",
 	},
 	{
 		Category: CategoryUpstream,

@@ -6996,22 +6996,47 @@
       "requests": [
         {
           "kind": "graphql",
-          "operation": "query project (TerraformStates.Get)",
+          "operation": "query project (getStateQuery)",
           "root_fields": [
             "project"
           ],
           "positions": [
             "project",
             "project.terraformState",
-            "project.terraformState.latestVersion"
+            "project.terraformState.latestVersion",
+            "project.terraformState.latestVersion.createdByUser",
+            "project.terraformState.latestVersion.job",
+            "project.terraformState.lockedByUser",
+            "project.terraformState.versions",
+            "project.terraformState.versions.nodes",
+            "project.terraformState.versions.nodes.createdByUser",
+            "project.terraformState.versions.nodes.job",
+            "project.terraformState.versions.pageInfo"
           ],
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
             "terraformstates.Get"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query project (getStateBaseQuery)",
+          "root_fields": [
+            "project"
           ],
-          "sdk_methods": [
-            "TerraformStates.Get"
+          "positions": [
+            "project",
+            "project.terraformState",
+            "project.terraformState.latestVersion",
+            "project.terraformState.latestVersion.createdByUser",
+            "project.terraformState.latestVersion.job",
+            "project.terraformState.lockedByUser"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "terraformstates.Get"
           ]
         }
       ],
@@ -7042,9 +7067,34 @@
             "project.terraformStates",
             "project.terraformStates.nodes",
             "project.terraformStates.nodes.latestVersion",
+            "project.terraformStates.nodes.latestVersion.createdByUser",
+            "project.terraformStates.nodes.latestVersion.job",
+            "project.terraformStates.nodes.lockedByUser",
             "project.terraformStates.pageInfo"
           ],
           "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "terraformstates.List"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query project (listStatesBaseQuery)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.terraformStates",
+            "project.terraformStates.nodes",
+            "project.terraformStates.nodes.latestVersion",
+            "project.terraformStates.nodes.latestVersion.createdByUser",
+            "project.terraformStates.nodes.latestVersion.job",
+            "project.terraformStates.nodes.lockedByUser",
+            "project.terraformStates.pageInfo"
+          ],
+          "class": "optional",
           "classic": "read_api",
           "sites": [
             "terraformstates.List"
@@ -8623,6 +8673,32 @@
       "requests": [
         {
           "kind": "graphql",
+          "operation": "query project (queryListBranchRulesCELatest)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.branchRules",
+            "project.branchRules.nodes",
+            "project.branchRules.nodes.branchProtection",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels.nodes",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey.user",
+            "project.branchRules.nodes.squashOption",
+            "project.branchRules.pageInfo"
+          ],
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "branchrules.List"
+          ]
+        },
+        {
+          "kind": "graphql",
           "operation": "query project (queryListBranchRulesCE)",
           "root_fields": [
             "project"
@@ -8638,6 +8714,49 @@
             "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes",
             "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey",
             "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey.user",
+            "project.branchRules.pageInfo"
+          ],
+          "class": "optional",
+          "classic": "read_api",
+          "sites": [
+            "branchrules.List"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query project (queryListBranchRulesEELatest)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.branchRules",
+            "project.branchRules.nodes",
+            "project.branchRules.nodes.approvalRules",
+            "project.branchRules.nodes.approvalRules.nodes",
+            "project.branchRules.nodes.approvalRules.nodes.eligibleApprovers",
+            "project.branchRules.nodes.approvalRules.nodes.eligibleApprovers.nodes",
+            "project.branchRules.nodes.branchProtection",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels.nodes",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels.nodes.group",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels.nodes.memberRole",
+            "project.branchRules.nodes.branchProtection.mergeAccessLevels.nodes.user",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.deployKey.user",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.group",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.memberRole",
+            "project.branchRules.nodes.branchProtection.pushAccessLevels.nodes.user",
+            "project.branchRules.nodes.branchProtection.unprotectAccessLevels",
+            "project.branchRules.nodes.branchProtection.unprotectAccessLevels.nodes",
+            "project.branchRules.nodes.branchProtection.unprotectAccessLevels.nodes.group",
+            "project.branchRules.nodes.branchProtection.unprotectAccessLevels.nodes.memberRole",
+            "project.branchRules.nodes.branchProtection.unprotectAccessLevels.nodes.user",
+            "project.branchRules.nodes.externalStatusChecks",
+            "project.branchRules.nodes.externalStatusChecks.nodes",
+            "project.branchRules.nodes.squashOption",
             "project.branchRules.pageInfo"
           ],
           "class": "alternative",
@@ -8679,7 +8798,7 @@
             "project.branchRules.nodes.externalStatusChecks.nodes",
             "project.branchRules.pageInfo"
           ],
-          "class": "alternative",
+          "class": "optional",
           "classic": "read_api",
           "sites": [
             "branchrules.List"
@@ -8730,7 +8849,7 @@
           0
         ],
         [
-          1
+          2
         ]
       ]
     },
@@ -8878,6 +8997,32 @@
       "requests": [
         {
           "kind": "graphql",
+          "operation": "query ciCatalogResource (queryGetResourceSearching)",
+          "root_fields": [
+            "ciCatalogResource"
+          ],
+          "positions": [
+            "ciCatalogResource",
+            "ciCatalogResource.latestVersion",
+            "ciCatalogResource.latestVersion.nodes",
+            "ciCatalogResource.versions",
+            "ciCatalogResource.versions.nodes",
+            "ciCatalogResource.versions.nodes.author",
+            "ciCatalogResource.versions.nodes.commit",
+            "ciCatalogResource.versions.nodes.components",
+            "ciCatalogResource.versions.nodes.components.nodes",
+            "ciCatalogResource.versions.nodes.components.nodes.inputs",
+            "ciCatalogResource.versions.nodes.components.nodes.inputs.rules",
+            "ciCatalogResource.versions.nodes.semver"
+          ],
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.Get"
+          ]
+        },
+        {
+          "kind": "graphql",
           "operation": "query ciCatalogResource (queryGetResource)",
           "root_fields": [
             "ciCatalogResource"
@@ -8896,7 +9041,7 @@
             "ciCatalogResource.versions.nodes.components.nodes.inputs.rules",
             "ciCatalogResource.versions.nodes.semver"
           ],
-          "class": "mandatory",
+          "class": "alternative",
           "classic": "read_api",
           "sites": [
             "cicatalog.Get"
@@ -8906,6 +9051,9 @@
       "paths": [
         [
           0
+        ],
+        [
+          1
         ]
       ]
     },
@@ -8916,6 +9064,63 @@
       ],
       "classic": "read_api",
       "requests": [
+        {
+          "kind": "graphql",
+          "operation": "query ciCatalogResources (queryListResourcesExcluding)",
+          "root_fields": [
+            "ciCatalogResources"
+          ],
+          "positions": [
+            "ciCatalogResources",
+            "ciCatalogResources.nodes",
+            "ciCatalogResources.nodes.versions",
+            "ciCatalogResources.nodes.versions.nodes",
+            "ciCatalogResources.pageInfo"
+          ],
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.List"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query ciCatalogResources (queryListResourcesByGroup)",
+          "root_fields": [
+            "ciCatalogResources"
+          ],
+          "positions": [
+            "ciCatalogResources",
+            "ciCatalogResources.nodes",
+            "ciCatalogResources.nodes.versions",
+            "ciCatalogResources.nodes.versions.nodes",
+            "ciCatalogResources.pageInfo"
+          ],
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.List"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query ciCatalogResources (queryListResourcesByAccess)",
+          "root_fields": [
+            "ciCatalogResources"
+          ],
+          "positions": [
+            "ciCatalogResources",
+            "ciCatalogResources.nodes",
+            "ciCatalogResources.nodes.versions",
+            "ciCatalogResources.nodes.versions.nodes",
+            "ciCatalogResources.pageInfo"
+          ],
+          "class": "alternative",
+          "classic": "read_api",
+          "sites": [
+            "cicatalog.List"
+          ]
+        },
         {
           "kind": "graphql",
           "operation": "query ciCatalogResources (queryListResources)",
@@ -8929,7 +9134,7 @@
             "ciCatalogResources.nodes.versions.nodes",
             "ciCatalogResources.pageInfo"
           ],
-          "class": "mandatory",
+          "class": "alternative",
           "classic": "read_api",
           "sites": [
             "cicatalog.List"
@@ -8939,6 +9144,15 @@
       "paths": [
         [
           0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
         ]
       ]
     },
@@ -22829,6 +23043,9 @@
         {
           "kind": "rest",
           "route": "GET /groups/:id/issues_statistics",
+          "placeholders": {
+            "id": "group_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -22836,9 +23053,6 @@
           ],
           "sdk_methods": [
             "IssuesStatistics.GetGroupIssuesStatistics"
-          ],
-          "directives": [
-            "mandatory: scopedStatistics sends this read on every call whose filters parse"
           ]
         }
       ],
@@ -22858,6 +23072,9 @@
         {
           "kind": "rest",
           "route": "GET /projects/:id/issues_statistics",
+          "placeholders": {
+            "id": "project_id"
+          },
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
@@ -22865,9 +23082,6 @@
           ],
           "sdk_methods": [
             "IssuesStatistics.GetProjectIssuesStatistics"
-          ],
-          "directives": [
-            "mandatory: scopedStatistics sends this read on every call whose filters parse"
           ]
         }
       ],
@@ -24161,22 +24375,21 @@
       "requests": [
         {
           "kind": "graphql",
-          "operation": "query namespace (getSavedViewQuery)",
+          "operation": "query namespace (queryGetSavedView)",
           "root_fields": [
             "namespace"
           ],
           "positions": [
             "namespace",
             "namespace.savedViews",
-            "namespace.savedViews.nodes"
+            "namespace.savedViews.nodes",
+            "namespace.savedViews.nodes.author",
+            "namespace.savedViews.nodes.filterWarnings"
           ],
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
-            "workitemsavedviews.Get"
-          ],
-          "sdk_methods": [
-            "WorkItemSavedViews.GetWorkItemSavedView"
+            "workitemsavedviews.getView"
           ]
         }
       ],
@@ -24195,7 +24408,7 @@
       "requests": [
         {
           "kind": "graphql",
-          "operation": "query namespace (listSavedViewsQuery)",
+          "operation": "query namespace (queryListSavedViews)",
           "root_fields": [
             "namespace"
           ],
@@ -24203,15 +24416,13 @@
             "namespace",
             "namespace.savedViews",
             "namespace.savedViews.nodes",
+            "namespace.savedViews.nodes.author",
             "namespace.savedViews.pageInfo"
           ],
           "class": "mandatory",
           "classic": "read_api",
           "sites": [
-            "workitemsavedviews.List"
-          ],
-          "sdk_methods": [
-            "WorkItemSavedViews.ListWorkItemSavedViews"
+            "workitemsavedviews.listViews"
           ]
         }
       ],
@@ -29097,7 +29308,10 @@
           ],
           "positions": [
             "orbitInstanceStartTrial",
-            "orbitInstanceStartTrial.access"
+            "orbitInstanceStartTrial.access",
+            "orbitInstanceStartTrial.access.trial",
+            "orbitInstanceStartTrial.access.trial.credits",
+            "orbitInstanceStartTrial.access.trial.offer"
           ],
           "class": "mandatory",
           "classic": "api",
@@ -29538,7 +29752,8 @@
           ],
           "positions": [
             "userPreferencesUpdate",
-            "userPreferencesUpdate.userPreferences"
+            "userPreferencesUpdate.userPreferences",
+            "userPreferencesUpdate.userPreferences.knowledgeGraphGoverningNamespace"
           ],
           "class": "mandatory",
           "classic": "api",
@@ -34462,7 +34677,10 @@
           "class": "mandatory",
           "classic": "api",
           "sites": [
-            "projects.doProjectRequest"
+            "projects.AddHook"
+          ],
+          "sdk_methods": [
+            "Projects.AddProjectHook"
           ]
         }
       ],
@@ -34594,7 +34812,10 @@
           "class": "mandatory",
           "classic": "api",
           "sites": [
-            "projects.doProjectRequest"
+            "projects.EditHook"
+          ],
+          "sdk_methods": [
+            "Projects.EditProjectHook"
           ]
         }
       ],
@@ -43236,6 +43457,21 @@
       "requests": [
         {
           "kind": "graphql",
+          "operation": "mutation securityScanProfileAttach (attachMutation)",
+          "root_fields": [
+            "securityScanProfileAttach"
+          ],
+          "positions": [
+            "securityScanProfileAttach"
+          ],
+          "class": "alternative",
+          "classic": "api",
+          "sites": [
+            "securityscanprofiles.attachWithMode"
+          ]
+        },
+        {
+          "kind": "graphql",
           "operation": "mutation securityScanProfileAttach (securityScanProfileAttachMutation)",
           "root_fields": [
             "securityScanProfileAttach"
@@ -43243,7 +43479,7 @@
           "positions": [
             "securityScanProfileAttach"
           ],
-          "class": "mandatory",
+          "class": "alternative",
           "classic": "api",
           "sites": [
             "securityscanprofiles.Attach"
@@ -43256,6 +43492,9 @@
       "paths": [
         [
           0
+        ],
+        [
+          1
         ]
       ]
     },
@@ -43300,7 +43539,26 @@
       "requests": [
         {
           "kind": "graphql",
-          "operation": "query project (scanProfileStatusesQuery)",
+          "operation": "query project (statusesQuery197)",
+          "root_fields": [
+            "project"
+          ],
+          "positions": [
+            "project",
+            "project.scanProfileStatuses",
+            "project.scanProfileStatuses.scanProfile",
+            "project.scanProfileStatuses.scanProfile.triggerSettings",
+            "project.scanProfileStatuses.scanProfile.triggerSettings.configuration"
+          ],
+          "class": "mandatory",
+          "classic": "read_api",
+          "sites": [
+            "securityscanprofiles.ListProjectStatuses"
+          ]
+        },
+        {
+          "kind": "graphql",
+          "operation": "query project (statusesQuery190)",
           "root_fields": [
             "project"
           ],
@@ -43309,13 +43567,10 @@
             "project.scanProfileStatuses",
             "project.scanProfileStatuses.scanProfile"
           ],
-          "class": "mandatory",
+          "class": "optional",
           "classic": "read_api",
           "sites": [
             "securityscanprofiles.ListProjectStatuses"
-          ],
-          "sdk_methods": [
-            "SecurityScanProfiles.ListProjectScanProfileStatuses"
           ]
         }
       ],

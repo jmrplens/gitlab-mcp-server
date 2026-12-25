@@ -174,13 +174,13 @@ Also needs exactly one of: `namespace_id`; `project_id`; `full_path`.
 
 ### `orbit.instance_start_trial`
 
-> Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state. See also: [`orbit.exclude_group`](#orbitexclude_group), [`admin.license_get`](/gitlab-mcp-server/reference/tools/admin/#adminlicense_get).
+> Start the GitLab Orbit (Knowledge Graph) trial of the self-managed or Dedicated instance this server is connected to, a trial GitLab bills to the instance and meters in Orbit credits, so it is confirmed first. Beyond the confirmation it takes no parameters, and it returns the instance's Orbit access once the trial has started, with the trial's last day and credits. GitLab offers it to an administrator of an instance whose Orbit service is configured and whose online cloud license is for Premium or Ultimate without the orbit_promo add-on, and answers anyone else with an error. GitLab.com refuses it, since a top-level group starts its own trial there. admin.license_get reads the license it depends on. Returns: the instance's Orbit access state and its trial. See also: [`orbit.exclude_group`](#orbitexclude_group), [`admin.license_get`](/gitlab-mcp-server/reference/tools/admin/#adminlicense_get).
 
 - **Meta-tool**: `gitlab_orbit`, action `instance_start_trial`
 - **Individual tool**: `gitlab_orbit_instance_start_trial`
 - **Tier**: Premium, self-managed and Dedicated only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Orbit Trial: Start at instance (offered only to administrators and on GitLab Self-Managed) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Orbit Trial: Start at instance (offered only to administrators and on GitLab Self-Managed); served empty: `orbitInstanceStartTrial { access { trial } }` (without Orbit Trial: Read at group or instance (offered at instance only to administrators and on GitLab Self-Managed)) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, destructive (needs confirmation), not idempotent
 
 No parameters.
@@ -383,19 +383,20 @@ No parameters.
 
 ### `orbit.update_settings`
 
-> Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled. Only the settings given are changed, and the answer is the settings after the change.
+> Set the token user's GitLab Orbit (Knowledge Graph) agent settings: whether Orbit, its agent, agentic chat, other foundational agents and custom agents are enabled, and the group their Orbit queries are billed to (governing_namespace_id). Use it to choose that group when a query is refused with billing_namespace_required, which lists the groups to choose from. Only the settings given are changed, and the answer is the settings after the change.
 
 - **Meta-tool**: `gitlab_orbit`, action `update_settings`
 - **Individual tool**: `gitlab_orbit_update_settings`
 - **Tier**: Premium, GitLab.com only
 - **Classic or OAuth token**: `api`
-- **Fine-grained token**: Preference: Update at user; Preference: Read at user ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
+- **Fine-grained token**: Preference: Update at user; Preference: Read at user; served empty: `userPreferencesUpdate { userPreferences { knowledgeGraphGoverningNamespace } }` (without Namespace: Read at project or group or user) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#orbit))
 - **Behavior**: writes, idempotent
 
-| Parameter                                 | Type      | Mandatory | Description                                            |
-| ----------------------------------------- | --------- | --------- | ------------------------------------------------------ |
-| `enabled`                                 | `boolean` | no        | Whether Orbit is enabled for the user.                 |
-| `orbit_agent_enabled`                     | `boolean` | no        | Whether the Orbit agent is enabled.                    |
-| `orbit_agentic_chat_enabled`              | `boolean` | no        | Whether Orbit agentic chat is enabled.                 |
-| `orbit_custom_agents_enabled`             | `boolean` | no        | Whether Orbit custom agents are enabled.               |
-| `orbit_other_foundational_agents_enabled` | `boolean` | no        | Whether Orbit's other foundational agents are enabled. |
+| Parameter                                 | Type      | Mandatory | Description                                                                                                                                                                                                        |
+| ----------------------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`                                 | `boolean` | no        | Whether Orbit is enabled for the user.                                                                                                                                                                             |
+| `governing_namespace_id`                  | `integer` | no        | Numeric ID of the top-level group the user's Orbit queries are billed to. It must be a group the user is a member of with Orbit on; a query refused with billing_namespace_required lists the ones to choose from. |
+| `orbit_agent_enabled`                     | `boolean` | no        | Whether the Orbit agent is enabled.                                                                                                                                                                                |
+| `orbit_agentic_chat_enabled`              | `boolean` | no        | Whether Orbit agentic chat is enabled.                                                                                                                                                                             |
+| `orbit_custom_agents_enabled`             | `boolean` | no        | Whether Orbit custom agents are enabled.                                                                                                                                                                           |
+| `orbit_other_foundational_agents_enabled` | `boolean` | no        | Whether Orbit's other foundational agents are enabled.                                                                                                                                                             |

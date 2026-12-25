@@ -221,6 +221,21 @@ func TestProjectApprovals_Lifecycle_ConfiguresAndManagesRules(t *testing.T) {
 		if containsID(projectApprovalRuleIDs(remaining.Rules), created.ID) {
 			e.T.Errorf("rule %d is still listed after its delete", created.ID)
 		}
+
+		// A coverage rule holds the threshold it was given, a fraction kept,
+		// from GitLab 19.1.
+		coverage := harness.Do[projects.ApprovalRuleOutput](s, actionProjectApprovalRuleCreate, map[string]any{
+			"project_id": id, "name": "Coverage-Check", "approvals_required": 1,
+			"rule_type": "report_approver", "report_type": "code_coverage", "coverage_minimum_threshold": 80.5,
+		})
+		raised := harness.Do[projects.ApprovalRuleOutput](s, actionProjectApprovalRuleUpdate, map[string]any{
+			"project_id": id, "rule_id": coverage.ID, "coverage_minimum_threshold": 90,
+		})
+		if e.GitLabAtLeast(19, 1) && (coverage.CoverageMinimumThreshold == nil || *coverage.CoverageMinimumThreshold != 80.5 ||
+			raised.CoverageMinimumThreshold == nil || *raised.CoverageMinimumThreshold != 90) {
+			e.T.Errorf("the coverage rule answered the threshold %v and then %v, want 80.5 and 90", coverage.CoverageMinimumThreshold, raised.CoverageMinimumThreshold)
+		}
+		harness.DoVoid(s, actionProjectApprovalRuleDelete, map[string]any{"project_id": id, "rule_id": coverage.ID})
 	})
 }
 

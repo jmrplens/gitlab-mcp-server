@@ -2850,29 +2850,31 @@ No parameters.
 
 ### `admin.terraform_state_get`
 
-> Get a Terraform state. Returns: the state with name, lock info, and latest version. See also: [`admin.terraform_state_list`](#adminterraform_state_list), [`admin.terraform_state_lock`](#adminterraform_state_lock).
+> Get a Terraform state. Returns: the state with name, lock holder, the latest version's serial, author and job, and a page of its versions with their serial, author and job. See also: [`admin.terraform_state_list`](#adminterraform_state_list), [`admin.terraform_state_lock`](#adminterraform_state_lock).
 
 - **Meta-tool**: `gitlab_admin`, action `terraform_state_get`
 - **Individual tool**: `gitlab_get_terraform_state`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Project: Read at project; Terraform State: Read at project; served empty: `project { terraformState { latestVersion } }` (without Terraform State: Read at project) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#admin))
+- **Fine-grained token**: Project: Read at project; Terraform State: Read at project; served empty: `project { terraformState { lockedByUser } }` (without User: Read at user), `project { terraformState { latestVersion } }` (without Terraform State: Read at project), `project { terraformState { latestVersion { createdByUser } } }` (without User: Read at user), `project { terraformState { latestVersion { job } } }` (without Job: Read at project), `project { terraformState { versions { nodes } } }` (without Terraform State: Read at project), `project { terraformState { versions { nodes { createdByUser } } } }` (without User: Read at user), `project { terraformState { versions { nodes { job } } } }` (without Job: Read at project) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#admin))
 - **Behavior**: read-only, idempotent
 
-| Parameter      | Type     | Mandatory | Description                            |
-| -------------- | -------- | --------- | -------------------------------------- |
-| `name`         | `string` | yes       | Terraform state name                   |
-| `project_path` | `string` | yes       | Full project path (e.g. group/project) |
+| Parameter        | Type      | Mandatory | Description                                                                                                        |
+| ---------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `name`           | `string`  | yes       | Terraform state name                                                                                               |
+| `project_path`   | `string`  | yes       | Full project path (e.g. group/project)                                                                             |
+| `versions_after` | `string`  | no        | Cursor of the next page of versions, from versions_pagination.end_cursor of the previous answer. Needs GitLab 19.5 |
+| `versions_first` | `integer` | no        | How many of the state's versions to return, newest first (default 20, max 100). Needs GitLab 19.5                  |
 
 ### `admin.terraform_state_list`
 
-> List Terraform states. Returns: an array of states with name, lock status, and latest version. See also: [`admin.terraform_state_get`](#adminterraform_state_get), [`admin.terraform_state_lock`](#adminterraform_state_lock).
+> List Terraform states. Returns: an array of states with name, when and by whom each was locked, whether a protection rule covers it, and the latest version's serial, author and job. See also: [`admin.terraform_state_get`](#adminterraform_state_get), [`admin.terraform_state_lock`](#adminterraform_state_lock).
 
 - **Meta-tool**: `gitlab_admin`, action `terraform_state_list`
 - **Individual tool**: `gitlab_list_terraform_states`
 - **Tier**: Free
 - **Classic or OAuth token**: `read_api` (or `api`); this server lists the group only to a token that also carries `admin_mode`
-- **Fine-grained token**: Project: Read at project; Terraform State: Read at project; served empty: `project { terraformStates { nodes { latestVersion } } }` (without Terraform State: Read at project) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#admin))
+- **Fine-grained token**: Project: Read at project; Terraform State: Read at project; served empty: `project { terraformStates { nodes { lockedByUser } } }` (without User: Read at user), `project { terraformStates { nodes { latestVersion } } }` (without Terraform State: Read at project), `project { terraformStates { nodes { latestVersion { createdByUser } } } }` (without User: Read at user), `project { terraformStates { nodes { latestVersion { job } } } }` (without Job: Read at project) ([permissions page](/gitlab-mcp-server/reference/fine-grained-permissions/#admin))
 - **Behavior**: read-only, idempotent
 
 | Parameter      | Type      | Mandatory | Description                                                       |
