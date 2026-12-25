@@ -113,6 +113,7 @@ var guardedUnmodeledSettings = []string{
 	"dynamic_client_registration_enabled",
 	"elasticsearch_code_scope",
 	"email_otp_enabled",
+	"enforce_email_subaddress_restrictions",
 	"enforce_granular_tokens",
 	"granular_tokens_enforced_after",
 	"ml_experiment_tracking_run_retention_days",

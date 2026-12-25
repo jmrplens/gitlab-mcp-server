@@ -386,6 +386,7 @@ func TestUpdateSettingsProperties_WhatCutsPeopleOff_IsSaid(t *testing.T) {
 		"email_otp_enabled":                                             "Git then refuses the password of a user the code is required of, while access tokens keep working",
 		"enabled_git_access_protocol":                                   "every clone and push",
 		"enforce_ci_inbound_job_token_scope_enabled":                    "allowlist",
+		"enforce_email_subaddress_restrictions":                         "bans every active user who shares that address with a user being banned",
 		"enforce_granular_tokens":                                       "cannot be rotated from then on",
 		"enforce_terms":                                                 "administrators included",
 		"external_authorization_service_enabled": "only administrators, auditors and organization owners open one. " +
