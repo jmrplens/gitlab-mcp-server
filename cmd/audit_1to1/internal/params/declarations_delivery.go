@@ -104,24 +104,26 @@ func deliveryDeclarations() []paramDeclaration {
 	declare("PATCH /projects/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
 	declare("PATCH /groups/:id/protected_branches/:name", categoryUpstream, reasonBranches, "unprotect_access_level")
 
-	declare("GET /projects/:id/jobs", categoryUpstream, "ListJobsOptions lacks ref", "ref")
-	declare("GET /projects/:id/jobs/:job_id/trace", categoryUpstream, "GetTraceFile takes no options, so it cannot send the byte range", "byte_limit", "byte_offset")
-	declare("POST /projects/:id/jobs/:job_id/retry", categoryUpstream, "RetryJob takes no options, so it cannot send inputs", "inputs")
-	declare("GET /projects/:id/jobs/:job_id/artifacts", categoryUpstream, reasonArtifacts, "download_mode")
-	declare("GET /projects/:id/jobs/artifacts/:ref_name/download", categoryUpstream, reasonArtifacts, "download_mode", "search_recent_successful_pipelines")
-	declare("GET /projects/:id/jobs/artifacts/:ref_name/raw/*artifact_path", categoryUpstream, reasonArtifacts, "search_recent_successful_pipelines")
-	declare("GET /projects/:id/pipelines", categoryUpstream, reasonPipelines, "ids", "iids")
-	declare("GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/pipelines", categoryUpstream, reasonSchedules,
+	// The CI/CD params client-go does not model. The ref of the project's job
+	// list is on none of these rows: that list is a request of the jobs
+	// package's own, whose wait is in the waits table.
+	await("GET /projects/:id/jobs/:job_id/trace", "GetTraceFile takes no options, so it cannot send the byte range", "byte_limit", "byte_offset")
+	await("POST /projects/:id/jobs/:job_id/retry", "RetryJob takes no options, so it cannot send inputs", "inputs")
+	await("GET /projects/:id/jobs/:job_id/artifacts", reasonArtifacts, "download_mode")
+	await("GET /projects/:id/jobs/artifacts/:ref_name/download", reasonArtifacts, "download_mode", "search_recent_successful_pipelines")
+	await("GET /projects/:id/jobs/artifacts/:ref_name/raw/*artifact_path", reasonArtifacts, "search_recent_successful_pipelines")
+	await("GET /projects/:id/pipelines", reasonPipelines, "ids", "iids")
+	await("GET /projects/:id/pipeline_schedules/:pipeline_schedule_id/pipelines", reasonSchedules,
 		"created_after", "created_before", "scope", "status", "updated_after", "updated_before")
-	declare("POST /projects/:id/triggers", categoryUpstream, "AddPipelineTriggerOptions lacks expires_at", "expires_at")
+	await("POST /projects/:id/triggers", "AddPipelineTriggerOptions lacks expires_at", "expires_at")
 
 	for _, route := range []string{"GET /runners", "GET /runners/all", "GET /projects/:id/runners", "GET /groups/:id/runners"} {
-		declare(route, categoryUpstream, reasonRunnerLists, "version_prefix")
+		await(route, reasonRunnerLists, "version_prefix")
 	}
-	declare("GET /groups/:id/runners", categoryUpstream, reasonRunnerLists, "paused")
-	declare("GET /runners/:id", categoryUpstream, "GetRunnerDetails takes no options, so it cannot send include_projects", "include_projects")
-	declare("GET /runners/:id/jobs", categoryUpstream, "ListRunnerJobsOptions lacks system_id", "system_id")
-	declare("POST /runners/verify", categoryUpstream, "VerifyRegisteredRunnerOptions lacks system_id", "system_id")
+	await("GET /groups/:id/runners", reasonRunnerLists, "paused")
+	await("GET /runners/:id", "GetRunnerDetails takes no options, so it cannot send include_projects", "include_projects")
+	await("GET /runners/:id/jobs", "ListRunnerJobsOptions lacks system_id", "system_id")
+	await("POST /runners/verify", "VerifyRegisteredRunnerOptions lacks system_id", "system_id")
 
 	declare("GET /projects/:id/repository/commits/:sha/merge_requests", categoryUpstream,
 		"ListMergeRequestsByCommit takes no options, so it cannot send state", "state")

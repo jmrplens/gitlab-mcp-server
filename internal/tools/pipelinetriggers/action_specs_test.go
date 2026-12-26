@@ -7,6 +7,7 @@ package pipelinetriggers
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -45,6 +46,33 @@ func TestActionSpecs_CallAllRoutes(t *testing.T) {
 				t.Fatalf("Route.Handler(%s) returned nil", tt.tool)
 			}
 		})
+	}
+}
+
+// TestActionSpecs_TriggerTokenExpiry_ServesATimestampFormat verifies the
+// creation publishes expires_at as a date-time: GitLab reads it as a DateTime
+// and the handler sends the instant it is given, while the canonical format
+// for the name is a date.
+func TestActionSpecs_TriggerTokenExpiry_ServesATimestampFormat(t *testing.T) {
+	spec := pipelineTriggersSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pipelineTriggersActionHandler())))["gitlab_pipeline_trigger_create"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	expiresAt, _ := properties["expires_at"].(map[string]any)
+	if format := expiresAt["format"]; format != "date-time" {
+		t.Errorf("expires_at format = %v, want date-time", format)
+	}
+}
+
+// TestActionSpecs_CreateExpiry_NamesTheReleaseThatAppliesIt verifies that the
+// expiry of a new token says which GitLab applies it, what an older one does
+// with it and that the call is refused there.
+func TestActionSpecs_CreateExpiry_NamesTheReleaseThatAppliesIt(t *testing.T) {
+	spec := pipelineTriggersSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pipelineTriggersActionHandler())))["gitlab_pipeline_trigger_create"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	expiresAt, _ := properties["expires_at"].(map[string]any)
+	description, _ := expiresAt["description"].(string)
+	const want = "Needs GitLab 18.6 or later: an older one can ignore it and create a token that never expires, so the call is refused there"
+	if !strings.Contains(description, want) {
+		t.Errorf("expires_at description = %q, want it to say %q", description, want)
 	}
 }
 

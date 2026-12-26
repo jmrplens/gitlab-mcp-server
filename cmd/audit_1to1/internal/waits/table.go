@@ -368,8 +368,8 @@ var upstreamWaits = []Entry{
 		Category:   CategoryUpstream,
 		Sites:      []string{"jobs.rawListJobs", "jobs.rawGetJob"},
 		Replaces:   []string{"Jobs.ListProjectJobs"},
-		Predicates: slices.Concat(lacksKeys("Job", jobKeysUnmodeled...), fieldKinds("Job", "float64", jobMeasures...)),
-		Reason:     "Job models neither archived nor runner_manager, its JobPipeline none of iid, source, created_at, updated_at and web_url, its JobRunner none of ip_address, paused, runner_type, online, status, created_at, created_by and job_execution_status, its User none of the user's followers, following and is_followed, and it types the three measures float64, which read a null as 0, so the job lists and reads decode into jobs.jobAPI",
+		Predicates: slices.Concat(lacksKeys("Job", jobKeysUnmodeled...), fieldKinds("Job", "float64", jobMeasures...), lacksKeys("ListJobsOptions", "ref")),
+		Reason:     "ListJobsOptions lacks the ref of the project's job list, and Job models neither archived nor runner_manager, its JobPipeline none of iid, source, created_at, updated_at and web_url, its JobRunner none of ip_address, paused, runner_type, online, status, created_at, created_by and job_execution_status, its User none of the user's followers, following and is_followed, and it types the three measures float64, which read a null as 0, so the job lists and reads decode into jobs.jobAPI",
 	},
 	{
 		Category: CategoryUpstream,

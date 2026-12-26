@@ -98,6 +98,11 @@ func artifactFileTypes() []string {
 	return out
 }
 
+// downloadModes returns the download_mode values GitLab declares on the two
+// routes that take one (lib/api/ci/job_artifacts.rb at v19.7.0-ee), where it
+// refuses any other value.
+func downloadModes() []string { return []string{"proxy", "direct"} }
+
 // guidancePipelineID is the shared parameter guidance for the pipeline_id input
 // surfaced on pipeline-scoped list actions.
 func guidancePipelineID() toolutil.ParameterGuidance {
@@ -149,6 +154,87 @@ func guidanceFailurePattern() toolutil.ParameterGuidance {
 	}
 }
 
+// guidanceJobRef is the parameter guidance for the ref filter of the project
+// job list, which GitLab compares with the ref a job ran for as written.
+func guidanceJobRef() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "git_ref_filter",
+		ValueSource:      "The branch or tag the task names, by its exact name.",
+		ExampleBinding:   `params.ref:"main"`,
+		CommonConfusions: []string{"A job of a merge request pipeline ran for refs/merge-requests/<iid>/head, not for the source branch.", "It is a branch or tag name, never a commit SHA or a pattern."},
+	}
+}
+
+// guidanceByteOffset is the parameter guidance for the start of a byte range
+// of the trace read, which is how a caller pages through a log forward.
+func guidanceByteOffset() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "log_byte_offset",
+		ValueSource:    "0 to read the log from its start, then the next_byte_offset of the answer before to read on. Leave it out for the end of the log.",
+		ExampleBinding: "params.byte_offset:0",
+		CommonConfusions: []string{
+			"It counts bytes of the log as GitLab keeps it, color codes and timestamps included, so take it from next_byte_offset rather than from the length of trace.",
+			"It cannot be combined with tail_lines or around_failures.",
+		},
+	}
+}
+
+// guidanceByteLimit is the parameter guidance for the length of a byte range
+// of the trace read.
+func guidanceByteLimit() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "log_byte_count",
+		ValueSource:    "How many bytes of the log to ask GitLab for, 1 to 512000. Set it on a large log, so that GitLab does not send the rest of it.",
+		ExampleBinding: "params.byte_limit:100000",
+	}
+}
+
+// traceOverrides bounds the numbers and the pattern of the trace read.
+func traceOverrides() []toolutil.InputSchemaOverride {
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaPropertyOverride("tail_lines", map[string]any{"minimum": 1, "maximum": maxTraceTailLines}),
+		toolutil.SchemaPropertyOverride("failure_pattern", map[string]any{"maxLength": maxFailurePatternChars}),
+		toolutil.SchemaPropertyOverride("byte_offset", map[string]any{"minimum": 0}),
+		toolutil.SchemaPropertyOverride("byte_limit", map[string]any{"minimum": 1, "maximum": maxTraceRangeBytes}),
+	}
+}
+
+// guidanceRetryInputs is the parameter guidance for the input values of the
+// job a retry creates.
+func guidanceRetryInputs() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:   "job_input_values",
+		ValueSource:    "The names the job lists under its own inputs keyword in .gitlab-ci.yml, with the values the new run should take. Leave it out to keep the values of the job being retried.",
+		ExampleBinding: `params.inputs:{"environment":"staging"}`,
+		CommonConfusions: []string{
+			"These are the job's inputs, not the pipeline's inputs and not CI/CD variables.",
+			"An input left out of a non-empty inputs goes back to its default, so name every one that should keep another value.",
+		},
+	}
+}
+
+// guidanceDownloadMode is the parameter guidance for how an artifact kept in
+// object storage is served.
+func guidanceDownloadMode() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "transfer_mode",
+		ValueSource:      "Leave it out unless a download failed on its redirect to the object storage, which proxy avoids.",
+		ExampleBinding:   `params.download_mode:"proxy"`,
+		CommonConfusions: []string{"It is a preference: GitLab keeps to the instance's own setting when that does not allow the mode asked for, and says nothing."},
+	}
+}
+
+// guidanceSearchRecentPipelines is the parameter guidance for the switch that
+// widens a download by ref past the latest successful pipeline.
+func guidanceSearchRecentPipelines() toolutil.ParameterGuidance {
+	return toolutil.ParameterGuidance{
+		SemanticRole:     "pipeline_search_toggle",
+		ValueSource:      "true when the latest successful pipeline of the ref may not have run the job, such as one a rules: or a schedule leaves out.",
+		ExampleBinding:   "params.search_recent_successful_pipelines:true",
+		CommonConfusions: []string{"The artifact answered may then be of an earlier commit than the head of the ref."},
+	}
+}
+
 // ActionSpecs returns canonical specs for CI/CD job actions exposed as
 // MCP tools. The list, get, trace, mutation, artifact, and wait routes
 // are projected into the dynamic, meta, individual, and audit surfaces
@@ -167,7 +253,7 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		// gitlab_job_cancel — cancel a running job.
 		jobMutationSpec("cancel", toolutil.RouteAction(client, Cancel), "gitlab_job_cancel"),
 		// gitlab_job_retry — retry a failed or canceled job.
-		jobMutationSpec("retry", toolutil.RouteAction(client, Retry), "gitlab_job_retry"),
+		jobMutationSpec("retry", retryRoute(client), "gitlab_job_retry"),
 		// gitlab_job_list_bridges — list pipeline bridge (trigger) jobs.
 		jobReadSpec("list_bridges", toolutil.RouteAction(client, ListBridges), "gitlab_job_list_bridges"),
 		// gitlab_job_artifacts — download the full artifact archive for a job.
@@ -217,6 +303,14 @@ func jobGetSpec(route toolutil.ActionRoute) toolutil.ActionSpec {
 func playRoute(client *gitlabclient.Client) toolutil.ActionRoute {
 	route := toolutil.RouteAction(client, Play)
 	route.InputSchema = toolutil.PipelineInputsSchema[PlayInput]("job_inputs")
+	return route
+}
+
+// retryRoute returns the retry action route with the values of its inputs
+// constrained as [playRoute] constrains job_inputs.
+func retryRoute(client *gitlabclient.Client) toolutil.ActionRoute {
+	route := toolutil.RouteAction(client, Retry)
+	route.InputSchema = toolutil.PipelineInputsSchema[RetryInput]("inputs")
 	return route
 }
 
@@ -277,13 +371,13 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "List CI jobs for one pipeline, newest first, with status filters, retried jobs on request, and pagination. Returns: job summaries with status, stage, ref, and pipeline association. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get."
 	case "gitlab_job_list_project":
-		options.Usage = "List jobs in one project, newest first, retried jobs included. Use this when the prompt asks for recent, failed, manual, or retried jobs in a known project. Filter by scope and paginate as needed: GitLab offers no other ordering on this list."
+		options.Usage = "List jobs in one project, newest first, retried jobs included. Use this when the prompt asks for recent, failed, manual, or retried jobs in a known project, or of one branch or tag with ref. Filter by scope and ref and paginate as needed: GitLab offers no other ordering on this list."
 		options.Aliases = []string{"list project jobs", "show jobs in project", "find project jobs"}
 		options.RelatedActions = []string{actionJobGet, actionJobTrace, actionPipelineGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
-			"project_id": guidanceProjectID(), "scope": guidanceScope(),
+			"project_id": guidanceProjectID(), "scope": guidanceScope(), "ref": guidanceJobRef(),
 		}
-		options.IndividualTool.Description = "List CI jobs in one project, newest first and retried jobs included, with status filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get."
+		options.IndividualTool.Description = "List CI jobs in one project, newest first and retried jobs included, with status and ref filters and keyset pagination. Returns: job summaries, status, stage, ref, and pipeline associations. See also: gitlab_job_get, gitlab_job_trace, gitlab_pipeline_get."
 	case "gitlab_job_list_bridges":
 		options.Usage = "List bridge (trigger) jobs for one pipeline by project_id and pipeline_id. Use this to inspect downstream or multi-project pipeline triggers. Bridges exist only on pipelines that trigger child pipelines. Filter by scope, add retried bridges with include_retried, and page with page and per_page: GitLab offers no ordering or keyset pagination on this list."
 		options.Aliases = []string{"list bridge jobs", "show trigger jobs", "list downstream triggers"}
@@ -293,31 +387,16 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 		}
 		options.IndividualTool.Description = "List CI bridge (trigger) jobs for one pipeline with status filters and page-number pagination. Returns: bridge summaries with status and downstream pipeline references. See also: gitlab_job_list, gitlab_pipeline_get, gitlab_job_get."
 	case "gitlab_job_trace":
-		options.Usage = "Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own."
-		options.Aliases = []string{"get job log", "job trace", "show job output", "find failure in job log", "job log errors"}
-		options.RelatedActions = []string{actionJobGet, actionJobListProject, actionJobRetry, actionJobCancel}
-		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
-			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
-			"tail_lines": {
-				SemanticRole:   "line_count",
-				ValueSource:    "How many lines from the end of the log to return, 1 to 10000. Leave it out for the whole log, cut to its last 100 KB.",
-				ExampleBinding: "params.tail_lines:200",
-			},
-			"around_failures": guidanceAroundFailures(), "failure_pattern": guidanceFailurePattern(),
-		}
-		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
-			toolutil.SchemaPropertyOverride("tail_lines", map[string]any{"minimum": 1, "maximum": maxTraceTailLines}),
-			toolutil.SchemaPropertyOverride("failure_pattern", map[string]any{"maxLength": maxFailurePatternChars}),
-		}
-		options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
+		decorateTrace(&options)
 	case "gitlab_job_retry":
-		options.Usage = "Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure. Running or successful jobs cannot be retried."
-		options.Aliases = []string{"retry job", "rerun job", "re-run failed job"}
+		options.Usage = "Retry a failed or canceled CI job by project_id and job_id. Use this to re-run a job that ended in failure, with other values for the job's own inputs when it declares some (inputs, GitLab 18.10 or later). Running or successful jobs cannot be retried."
+		options.Aliases = []string{"retry job", "rerun job", "re-run failed job", "retry job with different inputs"}
 		options.RelatedActions = []string{actionJobGet, actionJobTrace, actionJobCancel}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
 			"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
+			"inputs": guidanceRetryInputs(),
 		}
-		options.IndividualTool.Description = "Retry a failed or canceled CI job. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel."
+		options.IndividualTool.Description = "Retry a failed or canceled CI job, optionally with other values for the inputs the job declares. Returns: the newly created job state. See also: gitlab_job_get, gitlab_job_trace, gitlab_job_cancel."
 	case "gitlab_job_cancel":
 		options.Usage = "Cancel a running or pending CI job by project_id and job_id. Use force:true to cancel jobs already in a non-cancellable state (requires GitLab v17.2+)."
 		options.Aliases = []string{"cancel job", "stop job", "abort job"}
@@ -382,16 +461,18 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 				ExampleBinding:   `params.file_type:"junit"`,
 				CommonConfusions: []string{"A report type the job did not produce answers 404, the same as a job whose artifacts expired."},
 			},
+			"download_mode": guidanceDownloadMode(),
 		}
 		// GitLab declares these values on the route (Enums::Ci::JobArtifact
 		// DOWNLOADABLE_TYPES) and refuses any other with a 400; they are the
 		// constants client-go declares for gl.ArtifactFileTypeValue.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("file_type", artifactFileTypes()...),
+			toolutil.SchemaEnumOverride("download_mode", downloadModes()...),
 		}
 		options.IndividualTool.Description = "Download the full artifact archive for a CI job, or one report named by file_type (GitLab 19.4 or later), base64-encoded when it is 1 MB or less. Returns: size, content, and a truncated flag set when the artifact was larger and no content came back. See also: gitlab_job_download_single_artifact, gitlab_job_keep_artifacts, gitlab_job_get."
 	case "gitlab_job_download_artifacts":
-		options.Usage = "Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID."
+		options.Usage = "Download the latest successful artifacts for a ref by project_id, ref_name, and job name. Use this to fetch the most recent build output for a branch or tag without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones."
 		options.Aliases = []string{"download latest artifacts", "get artifacts for ref", "fetch ref artifacts"}
 		options.RelatedActions = []string{actionJobArtifacts, actionJobDownloadSingle, actionJobGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -401,6 +482,10 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 				ValueSource:    "Branch or tag name whose latest successful pipeline produced the artifacts.",
 				ExampleBinding: `params.ref_name:"main"`,
 			},
+			"download_mode": guidanceDownloadMode(), "search_recent_successful_pipelines": guidanceSearchRecentPipelines(),
+		}
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("download_mode", downloadModes()...),
 		}
 		options.IndividualTool.Description = "Download the latest successful artifacts archive for a ref and job name, base64-encoded when it is 1 MB or less. Returns: archive size, content, and a truncated flag set when the archive was larger and no content came back. See also: gitlab_job_artifacts, gitlab_job_download_single_artifact, gitlab_job_get."
 	case "gitlab_job_download_single_artifact":
@@ -419,7 +504,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 	case "gitlab_job_artifacts_tree":
 		decorateArtifactsTree(&options)
 	case "gitlab_job_download_single_artifact_by_ref":
-		options.Usage = "Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID."
+		options.Usage = "Download one artifact file by project_id, ref_name, job name, and artifact_path. Use this to fetch a single file from the latest successful job on a ref without knowing the job ID. When the latest successful pipeline did not run the job, search_recent_successful_pipelines looks through the earlier ones."
 		options.Aliases = []string{"download single artifact by ref", "get artifact file for ref", "fetch ref artifact path"}
 		options.RelatedActions = []string{actionJobDownloadArtfct, actionJobDownloadSingle, actionJobGet}
 		options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
@@ -434,6 +519,7 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 				ValueSource:    "Path of the file inside the artifact archive: one of the job's artifacts:paths in .gitlab-ci.yml, or a file under one.",
 				ExampleBinding: `params.artifact_path:"coverage/index.html"`,
 			},
+			"search_recent_successful_pipelines": guidanceSearchRecentPipelines(),
 		}
 		options.IndividualTool.Description = "Download one artifact file from the latest successful job on a ref by name and path. Returns: file size, the encoding (text, or base64 for a file that is not text), the content, and a truncated flag. See also: gitlab_job_download_artifacts, gitlab_job_download_single_artifact, gitlab_job_get."
 	case "gitlab_job_delete_artifacts":
@@ -455,6 +541,27 @@ func jobOptionsForAction(individualTool string, extraTags ...string) toolutil.Ac
 	}
 
 	return options
+}
+
+// decorateTrace writes the discovery metadata of job.trace, whose log a
+// caller reads by its end, around its failures or forward by a byte range,
+// each with params of its own.
+func decorateTrace(options *toolutil.ActionSpecOptions) {
+	options.Usage = "Get job log output (trace) for troubleshooting and diagnostics, without the runner's color codes, section markers and timestamps. Use with a known job_id after selecting a relevant job from list/get calls. A log over 100 KB keeps its end, where a failure usually is, and tail_lines narrows it to its last lines. When the failure is not near the end, around_failures:true answers the lines around each line matching a failure pattern instead (failure_search), with failure_pattern to match your own. To read a log from its start, or to follow the log of a running job, send byte_offset and then the next_byte_offset of each answer (GitLab 19.0 or later)."
+	options.Aliases = []string{"get job log", "job trace", "show job output", "find failure in job log", "job log errors", "follow job log"}
+	options.RelatedActions = []string{actionJobGet, actionJobListProject, actionJobRetry, actionJobCancel}
+	options.ParameterGuidance = map[string]toolutil.ParameterGuidance{
+		"project_id": guidanceProjectID(), "job_id": guidanceJobID(),
+		"tail_lines": {
+			SemanticRole:   "line_count",
+			ValueSource:    "How many lines from the end of the log to return, 1 to 10000. Leave it out for the whole log, cut to its last 100 KB.",
+			ExampleBinding: "params.tail_lines:200",
+		},
+		"around_failures": guidanceAroundFailures(), "failure_pattern": guidanceFailurePattern(),
+		"byte_offset": guidanceByteOffset(), "byte_limit": guidanceByteLimit(),
+	}
+	options.InputSchemaOverrides = traceOverrides()
+	options.IndividualTool.Description = "Get CI job trace output, the end of it when it is over 100 KB, a part of it read forward from byte_offset, or with around_failures the lines around each line matching a failure pattern. Returns: the log text or the failure windows, the next_byte_offset a byte range reads on from, a truncated flag and the bytes of the log's beginning left out of the text returned or, with around_failures, of the part searched. See also: gitlab_job_get, gitlab_job_retry, gitlab_job_cancel."
 }
 
 // decorateArtifactsTree writes the discovery metadata of job.artifacts_tree,

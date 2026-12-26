@@ -187,6 +187,70 @@ func TestCreateTrigger_Success(t *testing.T) {
 	}
 }
 
+// TestCreateTrigger_ExpiresAt_IsSentWhenGiven verifies the expiry of a new
+// token is sent as the time it names, that a token without one sends no
+// expiry, and that a value which is no time is refused before any request.
+func TestCreateTrigger_ExpiresAt_IsSentWhenGiven(t *testing.T) {
+	cases := []struct {
+		name, expiresAt, wantBody, wantErr string
+	}{
+		{"a time", "2027-01-31T08:00:00Z", `{"description":"d","expires_at":"2027-01-31T08:00:00Z"}`, ""},
+		{"left out", "", `{"description":"d"}`, ""},
+		{"no time", "next year", "", "expires_at must be an ISO 8601 timestamp"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// 18.6 is the first release that always reads the expiry.
+			gitlab := &testutil.VersionedGitLab{
+				VersionStatus: http.StatusOK, VersionBody: `{"version":"18.6.0-ee"}`,
+				Next: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					body, err := io.ReadAll(r.Body)
+					if err != nil || string(body) != tc.wantBody || tc.wantErr != "" {
+						t.Errorf("%s %s body = %s (error %v), want %q", r.Method, r.URL.Path, body, err, tc.wantBody)
+					}
+					testutil.RespondJSON(w, http.StatusCreated, `{"id":11,"description":"d","token":"t","expires_at":"2027-01-31T08:00:00.000Z"}`)
+				}),
+			}
+			_, err := CreateTrigger(t.Context(), testutil.NewTestClient(t, gitlab), CreateInput{ProjectID: "1", Description: "d", ExpiresAt: tc.expiresAt})
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Errorf("error = %v, want %q", err, tc.wantErr)
+			}
+			// Only a token that is asked to expire has a release to wait for.
+			wantAsked := int64(0)
+			if tc.expiresAt != "" && tc.wantErr == "" {
+				wantAsked = 1
+			}
+			if gitlab.Asked() != wantAsked {
+				t.Errorf("the version was read %d time(s), want %d", gitlab.Asked(), wantAsked)
+			}
+		})
+	}
+}
+
+// TestCreateTrigger_Expiry_IsSentOnlyToAnInstanceKnownToReadIt holds a token
+// created with an expiry to the instance that always reads it. Before 18.6.0
+// GitLab keeps the expiry only with a feature flag on, or does not know it,
+// and creates a token that never expires with a success. An instance not known
+// to run that release is sent nothing, and the refusal says that no token was
+// created and why.
+func TestCreateTrigger_Expiry_IsSentOnlyToAnInstanceKnownToReadIt(t *testing.T) {
+	for _, tt := range testutil.ReleaseCases(18, 6) {
+		t.Run(tt.Name, func(t *testing.T) {
+			gitlab := &testutil.VersionedGitLab{
+				VersionStatus: tt.Status, VersionBody: tt.Body,
+				Next: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusCreated, `{"id":11,"description":"d","token":"t","expires_at":"2027-01-31T08:00:00.000Z"}`)
+				}),
+			}
+			_, err := CreateTrigger(t.Context(), testutil.NewTestClient(t, gitlab), CreateInput{ProjectID: "1", Description: "d", ExpiresAt: "2027-01-31T08:00:00Z"})
+			tt.AssertHeld(t, gitlab, err, "pipeline_trigger_create: no token was created", "expires_at from 18.6", "never expires")
+		})
+	}
+}
+
 // TestCreateTrigger_MintedToken_IsRenderedInFull verifies that the one card
 // that answers the call which mints a trigger token prints that token whole.
 //

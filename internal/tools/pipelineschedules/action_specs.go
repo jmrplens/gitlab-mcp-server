@@ -283,7 +283,7 @@ var scheduleActionMeta = map[string]scheduleActionMetaEntry{
 		description: "Delete a pipeline schedule variable. Returns: a success confirmation naming the key. See also: gitlab_pipeline_schedule_create_variable, gitlab_pipeline_schedule_edit_variable.",
 	},
 	"gitlab_pipeline_schedule_list_triggered_pipelines": {
-		usage:   "List the pipelines that a schedule has triggered. Use offset pagination for long histories.",
+		usage:   "List the pipelines that a schedule has triggered. Narrow a long history with status, scope, or the created and updated dates, such as status:\"failed\" for the runs that broke, and page through the rest with offset pagination.",
 		aliases: []string{"list pipelines triggered by schedule", "show scheduled pipeline runs", "schedule run history"},
 		related: []string{actionScheduleGet, actionScheduleRun, actionPipelineList},
 		guidance: map[string]toolutil.ParameterGuidance{
@@ -333,6 +333,14 @@ func pipelineScheduleOptions(actionName, individualTool string) toolutil.ActionS
 		// gl.PipelineScheduleScopeValue: the only two scopes the list endpoint accepts.
 		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("scope", "active", "inactive"),
+		}
+	}
+	if actionName == "schedule_list_triggered_pipelines" {
+		// The scopes the route declares and ::Ci::HasStatus::AVAILABLE_STATUSES
+		// (lib/api/ci/pipeline_schedules.rb:97-104 at v19.7.0-ee).
+		options.InputSchemaOverrides = []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("scope", "running", "pending", "finished", "branches", "tags"),
+			toolutil.SchemaEnumOverride("status", "created", "waiting_for_resource", "preparing", "waiting_for_callback", "pending", "running", "success", "failed", "canceling", "canceled", "skipped", "manual", "scheduled"),
 		}
 	}
 	if actionName == "schedule_create" || actionName == "schedule_update" {

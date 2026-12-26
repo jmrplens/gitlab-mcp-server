@@ -65,13 +65,14 @@ func scopeStates(scope []string) *[]gl.BuildStateValue {
 
 // rawListJobs issues a raw REST GET against a jobs list path, decoding the full
 // documented response (including the SDK-missing archived/source/runner_manager
-// and runner extras) into a slice of [jobAPI]. The supplied opts encode scope,
-// include_retried, and pagination via their url struct tags, and the returned
+// and runner extras) into a slice of [jobAPI]. The supplied opts, a
+// [gl.ListJobsOptions] or a [listProjectJobsQuery], encode scope,
+// include_retried, ref and pagination via their url struct tags, and the returned
 // gl.Response preserves the pagination headers for [toolutil.PaginationFromResponse].
 // The request options are the caller's, in the order they run: its
 // gl.WithContext, then, on a list GitLab pages by keyset, its
 // [toolutil.KeysetContinuation].
-func rawListJobs(client *gitlabclient.Client, path string, opts *gl.ListJobsOptions, options ...gl.RequestOptionFunc) ([]*jobAPI, *gl.Response, error) {
+func rawListJobs(client *gitlabclient.Client, path string, opts any, options ...gl.RequestOptionFunc) ([]*jobAPI, *gl.Response, error) {
 	req, err := client.GL().NewRequest(http.MethodGet, path, opts, options)
 	if err != nil {
 		return nil, nil, err
@@ -228,6 +229,8 @@ type TraceInput struct {
 	TailLines      int                  `json:"tail_lines,omitempty" jsonschema:"Return only the last N lines of the log, 1 to 10000. Either way at most the last 100 KB of the log is returned"`
 	AroundFailures bool                 `json:"around_failures,omitempty" jsonschema:"Return the lines around each line that matches a failure pattern instead of the end of the log, in failure_search, with trace left empty: at most 10 windows of 20 lines either side of a match, the first five and the last five when there are more, searched over the last 1000 KB of the log and at most 100 KB of text in all. Cannot be combined with tail_lines"`
 	FailurePattern string               `json:"failure_pattern,omitempty" jsonschema:"With around_failures, a Go regular expression (RE2 syntax, at most 256 characters) matched against each line of the log in place of the default patterns: --- FAIL, panic:, npm ERR!, npm error, Traceback, FAILED and ERROR: Job failed"`
+	ByteOffset     *int64               `json:"byte_offset,omitempty" jsonschema:"Read the log forward from this byte instead of its end, 0 being the start of the log: at most 100 KB of text, with next_byte_offset saying where the next call reads on, which also follows the log of a running job. GitLab reads it from 19.0, and an older instance answers from the start of the log. Cannot be combined with tail_lines or around_failures"`
+	ByteLimit      int64                `json:"byte_limit,omitempty" jsonschema:"Ask GitLab for at most this many bytes of the log from byte_offset, 1 to 512000, counted before the runner's color codes and timestamps are removed. The text ends at the last whole line of them. GitLab reads it from 19.0. Cannot be combined with tail_lines or around_failures"`
 }
 
 // TraceOutput holds the trace (log) of a CI/CD job, the end of it when it
@@ -236,14 +239,17 @@ type TraceInput struct {
 // it with the runner's markup and timestamps, that come before the part
 // returned, or before the part searched when FailureSearch is set: a read
 // with around_failures answers the lines around the failures it found in
-// FailureSearch and leaves Trace empty.
+// FailureSearch and leaves Trace empty. A read of a byte range sets
+// NextByteOffset, the byte the text returned ends at, which is where a next
+// read goes on.
 type TraceOutput struct {
 	toolutil.HintableOutput
-	JobID         int64               `json:"job_id"`
-	Trace         string              `json:"trace"`
-	Truncated     bool                `json:"truncated"`
-	OmittedBytes  int                 `json:"omitted_bytes,omitempty"`
-	FailureSearch *TraceFailureSearch `json:"failure_search,omitempty"`
+	JobID          int64               `json:"job_id"`
+	Trace          string              `json:"trace"`
+	Truncated      bool                `json:"truncated"`
+	OmittedBytes   int                 `json:"omitted_bytes,omitempty"`
+	NextByteOffset *int64              `json:"next_byte_offset,omitempty"`
+	FailureSearch  *TraceFailureSearch `json:"failure_search,omitempty"`
 }
 
 // Trace retrieves the log of a CI/CD job via the GitLab Jobs trace API
@@ -258,7 +264,8 @@ type TraceOutput struct {
 //
 // With around_failures it answers instead the lines around each line of the
 // same text that matches a failure pattern ([searchFailures]), searched over
-// the part of the log the tail is cut from ([tracePart]).
+// the part of the log the tail is cut from ([tracePart]). With byte_offset or
+// byte_limit it reads the log forward instead ([traceRange]).
 func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (TraceOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return TraceOutput{}, err
@@ -273,6 +280,9 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 	if input.TailLines < 0 || input.TailLines > maxTraceTailLines {
 		return TraceOutput{}, fmt.Errorf("%s: tail_lines must be between 1 and %d, or left out for the whole log", toolJobTrace, maxTraceTailLines)
 	}
+	if err := input.checkRange(); err != nil {
+		return TraceOutput{}, err
+	}
 	var failure *regexp.Regexp
 	if input.AroundFailures || input.FailurePattern != "" {
 		var err error
@@ -281,16 +291,20 @@ func Trace(ctx context.Context, client *gitlabclient.Client, input TraceInput) (
 		}
 	}
 
-	reader, _, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
+	reader, _, err := client.GL().Jobs.GetTraceFile(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"byte_offset": input.ByteOffset, "byte_limit": input.ByteLimit}))
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
 			return TraceOutput{}, toolutil.WrapErrWithHint(toolJobTrace, err,
-				"the log is larger than this server reads from GitLab in one response; read it from GitLab directly (GET /projects/:id/jobs/:job_id/trace)")
+				"the log is larger than this server reads from GitLab in one response; read part of it with byte_offset and byte_limit, which need GitLab 19.0, or read it from GitLab directly (GET /projects/:id/jobs/:job_id/trace)")
 		}
 		return TraceOutput{}, toolutil.WrapErrWithStatusHint(toolJobTrace, err, http.StatusNotFound,
 			"verify job_id; trace logs are unavailable if the job has not started yet or its logs have been erased/expired")
 	}
 
+	if input.readsRange() {
+		return traceRange(reader, input)
+	}
 	if failure != nil {
 		return traceFailures(ctx, reader, input.JobID, failure, traceWindowBytes)
 	}
@@ -411,7 +425,8 @@ func logTail(s string, limit int) string {
 	return s[start:]
 }
 
-// ActionInput defines parameters for job cancel/retry actions.
+// ActionInput defines parameters for the actions that take a job and nothing
+// else, erase and keep_artifacts.
 type ActionInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"     jsonschema:"Job ID to act on,required"`
@@ -464,11 +479,20 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 	return capturedJob(j, captured)
 }
 
+// RetryInput defines parameters for retrying a job, with the values its own
+// inputs take in the new run.
+type RetryInput struct {
+	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	JobID     int64                `json:"job_id"     jsonschema:"Job ID to retry,required"`
+	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: an older one ignores it and retries the job as it was" secret:"names"`
+}
+
 // Retry retries a failed or canceled CI/CD job via the GitLab Jobs
-// retry API (POST /projects/:id/jobs/:job_id/retry). Only jobs in
+// retry API (POST /projects/:id/jobs/:job_id/retry), with new values for the
+// job's inputs when the caller gives some. Only jobs in
 // failed or canceled states can be retried; running or successful jobs
 // return 403.
-func Retry(ctx context.Context, client *gitlabclient.Client, input ActionInput) (Output, error) {
+func Retry(ctx context.Context, client *gitlabclient.Client, input RetryInput) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -479,9 +503,18 @@ func Retry(ctx context.Context, client *gitlabclient.Client, input ActionInput) 
 	if input.JobID <= 0 {
 		return Output{}, toolutil.ErrRequiredInt64("jobRetry", "job_id")
 	}
+	// GitLab reads an empty object as no inputs at all, so none is sent.
+	var inputs gl.PipelineInputsOption
+	if len(input.Inputs) > 0 {
+		var err error
+		if inputs, err = toolutil.BuildPipelineInputs(input.Inputs); err != nil {
+			return Output{}, toolutil.WrapErrWithHint("jobRetry", err, "inputs values must be string, number, boolean, or array of strings")
+		}
+	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	j, _, err := client.GL().Jobs.RetryJob(string(input.ProjectID), input.JobID, gl.WithContext(ctx))
+	j, _, err := client.GL().Jobs.RetryJob(string(input.ProjectID), input.JobID, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"inputs": inputs}))
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusForbidden) {
 			return Output{}, toolutil.WrapErrWithHint("jobRetry", err,
@@ -562,7 +595,8 @@ const maxArtifactBytes = 1 << 20
 // ListProjectInput defines parameters for listing all jobs in a project.
 //
 // It offers no order_by, sort or include_retried. GET /projects/:id/jobs
-// declares scope, ref and the pagination alone (gitlab-api-live.json,
+// declares scope, ref and the pagination alone, all of them offered
+// (gitlab-api-live.json,
 // 19.5.0-ee), and its handler lists user_project.builds, retried jobs among
 // them, ordered by id, newest first (lib/api/ci/jobs.rb:54-72 at v19.5.0-ee).
 // The keyset pager keeps that order and answers 405 to any keyset order but
@@ -571,13 +605,24 @@ const maxArtifactBytes = 1 << 20
 type ListProjectInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id"      jsonschema:"Project ID or URL-encoded path,required"`
 	Scope     []string             `json:"scope,omitempty" jsonschema:"Job statuses to list. Every status when omitted"`
+	Ref       string               `json:"ref,omitempty"   jsonschema:"Only the jobs that ran for this branch or tag, by its exact name (e.g. main), never a pattern or a commit SHA. GitLab reads it from 18.9, and an older instance ignores it and lists the jobs of every ref"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
 
+// listProjectJobsQuery is the query of GET /projects/:id/jobs: the options
+// client-go models and the ref it does not. The list is a request of this
+// package's own, so the param is a field beside them rather than one added
+// to a client-go call.
+type listProjectJobsQuery struct {
+	gl.ListJobsOptions
+	Ref string `url:"ref,omitempty" json:"ref,omitempty"`
+}
+
 // ListProject retrieves a paginated list of all CI/CD jobs in a project
 // across pipelines via the GitLab Jobs API (GET /projects/:id/jobs), newest
-// first and retried jobs included. An optional filter narrows by job status.
+// first and retried jobs included. Optional filters narrow it by job status
+// and by the ref the jobs ran for.
 func ListProject(ctx context.Context, client *gitlabclient.Client, input ListProjectInput) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListOutput{}, err
@@ -585,7 +630,7 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 	if input.ProjectID == "" {
 		return ListOutput{}, errors.New("jobListProject: project_id is required")
 	}
-	opts := &gl.ListJobsOptions{Scope: scopeStates(input.Scope)}
+	opts := &listProjectJobsQuery{Scope: scopeStates(input.Scope), Ref: input.Ref}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 
 	// Raw REST fetch so the documented archived/source/runner_manager and runner
@@ -842,6 +887,8 @@ type ArtifactsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"     jsonschema:"Job ID whose artifacts to download,required"`
 	FileType  string               `json:"file_type,omitempty" jsonschema:"Which of the job's artifacts to download: archive (the default, the zip of the job's artifacts:paths) or a report type such as junit, cobertura, sast or dotenv. GitLab reads it from 19.4, and an older instance ignores it and answers with the archive"`
+
+	DownloadMode string `json:"download_mode,omitempty" jsonschema:"How an instance that keeps artifacts in object storage serves the file: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4"`
 }
 
 // GetArtifacts downloads one artifact of a specific CI/CD job via the GitLab
@@ -871,7 +918,8 @@ func GetArtifacts(ctx context.Context, client *gitlabclient.Client, input Artifa
 	if input.FileType != "" {
 		opts.FileType = new(gl.ArtifactFileTypeValue(input.FileType))
 	}
-	reader, _, err := client.GL().Jobs.GetJobArtifactsWithOptions(string(input.ProjectID), input.JobID, opts, gl.WithContext(ctx)) //nolint:staticcheck // SA1019: the only binding that carries file_type until client-go v4 folds it into GetJobArtifacts.
+	reader, _, err := client.GL().Jobs.GetJobArtifactsWithOptions(string(input.ProjectID), input.JobID, opts, gl.WithContext(ctx), //nolint:staticcheck // SA1019: the only binding that carries file_type until client-go v4 folds it into GetJobArtifacts.
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"download_mode": input.DownloadMode}))
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
 			return ArtifactsOutput{}, toolutil.WrapErrWithHint("jobGetArtifacts", err, errArtifactTooLarge)
@@ -887,6 +935,9 @@ type DownloadArtifactsInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	RefName   string               `json:"ref_name"   jsonschema:"Branch or tag name,required"`
 	JobName   string               `json:"job"        jsonschema:"Job name to download artifacts from, as the CI configuration names it and never its ID. To download one job's artifacts by its job_id use job.artifacts,required"`
+
+	DownloadMode          string `json:"download_mode,omitempty" jsonschema:"How an instance that keeps artifacts in object storage serves the archive: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4"`
+	SearchRecentPipelines bool   `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. GitLab reads it from 18.7"`
 }
 
 // DownloadArtifacts downloads the artifacts archive for the latest
@@ -916,13 +967,16 @@ func DownloadArtifacts(ctx context.Context, client *gitlabclient.Client, input D
 
 	// client-go places ref_name into the path as given, and the route takes
 	// a slashed ref across segments, so each segment is escaped here.
-	reader, _, err := client.GL().Jobs.DownloadArtifactsFile(string(input.ProjectID), toolutil.EscapePathSegments(input.RefName), opts, gl.WithContext(ctx))
+	reader, _, err := client.GL().Jobs.DownloadArtifactsFile(string(input.ProjectID), toolutil.EscapePathSegments(input.RefName), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+			"download_mode": input.DownloadMode, "search_recent_successful_pipelines": input.SearchRecentPipelines,
+		}))
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
 			return ArtifactsOutput{}, toolutil.WrapErrWithHint("jobDownloadArtifacts", err, errRefArtifactTooLarge)
 		}
 		return ArtifactsOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadArtifacts", err, http.StatusNotFound,
-			"no successful job with the given job_name found on this ref with non-expired artifacts. Verify ref_name exists and the latest successful pipeline produced artifacts")
+			"no successful job with the given job name found on this ref with non-expired artifacts. Verify ref_name exists and the latest successful pipeline produced artifacts, or set search_recent_successful_pipelines to look through earlier ones")
 	}
 	return readArtifactContent(reader, 0), nil
 }
@@ -985,6 +1039,8 @@ type SingleArtifactRefInput struct {
 	RefName      string               `json:"ref_name"       jsonschema:"Branch or tag name,required"`
 	ArtifactPath string               `json:"artifact_path"  jsonschema:"Path to the artifact file within the archive. May include / to describe a directory structure (segments must not be . or ..),required"`
 	JobName      string               `json:"job"            jsonschema:"Job name,required"`
+
+	SearchRecentPipelines bool `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. GitLab reads it from 18.9"`
 }
 
 // DownloadSingleArtifactByRef downloads a single artifact file by ref,
@@ -1017,13 +1073,14 @@ func DownloadSingleArtifactByRef(ctx context.Context, client *gitlabclient.Clien
 		string(input.ProjectID), input.RefName, toolutil.EscapePathSegments(input.ArtifactPath),
 		&gl.DownloadArtifactsFileOptions{Job: new(input.JobName)},
 		gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"search_recent_successful_pipelines": input.SearchRecentPipelines}),
 	)
 	if err != nil {
 		if toolutil.IsDownloadTooLarge(err) {
 			return SingleArtifactOutput{}, toolutil.WrapErrWithHint("jobDownloadSingleArtifactByRef", err, errSingleArtifactTooLarge)
 		}
 		return SingleArtifactOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadSingleArtifactByRef", err, http.StatusNotFound,
-			"no successful job with the given name on this ref produced an artifact at artifact_path, or artifacts expired")
+			"no successful job with the given name on this ref produced an artifact at artifact_path, or artifacts expired; search_recent_successful_pipelines looks through earlier successful pipelines of the ref as well")
 	}
 	return readSingleArtifactContent(reader, 0, input.ArtifactPath), nil
 }

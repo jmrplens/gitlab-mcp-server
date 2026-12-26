@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -309,6 +310,32 @@ func TestPipelineList_WithFilters(t *testing.T) {
 	}
 	if len(out.Pipelines) != 1 {
 		t.Fatalf("len(Pipelines) = %d, want 1", len(out.Pipelines))
+	}
+}
+
+// TestPipelineList_IDs_ReachTheQueryOnlyWhenGiven verifies the two ID lists
+// are sent as Rack reads a list, and that a call without them sends neither.
+func TestPipelineList_IDs_ReachTheQueryOnlyWhenGiven(t *testing.T) {
+	cases := []struct {
+		name  string
+		input ListInput
+		want  url.Values
+	}{
+		{"both", ListInput{ProjectID: "42", IDs: []int64{101, 102}, IIDs: []int64{7}}, url.Values{"ids[]": {"101", "102"}, "iids[]": {"7"}}},
+		{"neither", ListInput{ProjectID: "42"}, url.Values{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != pathProjectPipelines || !reflect.DeepEqual(r.URL.Query(), tc.want) {
+					t.Errorf("request = %s?%v, want %s?%v", r.URL.Path, r.URL.Query(), pathProjectPipelines, tc.want)
+				}
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if _, err := List(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("List() unexpected error: %v", err)
+			}
+		})
 	}
 }
 

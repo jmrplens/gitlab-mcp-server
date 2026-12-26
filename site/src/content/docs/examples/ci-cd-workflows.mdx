@@ -103,6 +103,14 @@ job.trace → project_id: "my-group/backend", job_id: 98765, around_failures: tr
 
 Returns: at most 10 windows of 20 lines either side of each line that matches a failure pattern, the first five and the last five when there are more, searched over the last 1000 KB of the log. The default patterns match a Go test failure or panic, an npm error, a Python traceback, `FAILED` and the runner's `ERROR: Job failed`; `failure_pattern` replaces them with a Go regular expression of your own, such as `"AssertionError|exit status [1-9]"`.
 
+To read a log from its start, or to follow the log of a job that is still running, read it in parts:
+
+```text
+job.trace → project_id: "my-group/backend", job_id: 98765, byte_offset: 0
+```
+
+Returns: up to 100 KB of the log from that byte on, ending at the end of a line, with the `next_byte_offset` to send as `byte_offset` in the next call. `byte_limit` sets how many bytes GitLab sends, up to 512000. GitLab reads both from 19.0 on.
+
 ### Start from a resource or a prompt
 
 A client that reads MCP resources can begin with the default branch's latest pipeline without a tool call, then follow the same path down to the log:

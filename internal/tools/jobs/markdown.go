@@ -160,7 +160,11 @@ func FormatTraceMarkdown(t TraceOutput) string {
 		toolutil.HintAction(actionJobGet, "see this job's details"),
 		toolutil.HintAction(actionJobRetry, "re-run it"),
 	}
-	if t.Truncated {
+	switch {
+	case t.NextByteOffset != nil:
+		c.Note(fmt.Sprintf("Bytes %d to %d of the log. Send byte_offset %d to read on: an empty answer is the end of the log so far.", t.OmittedBytes, *t.NextByteOffset, *t.NextByteOffset))
+		hints = append([]string{toolutil.HintAction(actionJobTrace, fmt.Sprintf("read on with byte_offset %d", *t.NextByteOffset))}, hints...)
+	case t.Truncated:
 		// Saying which part is shown matters: a failure is almost always at
 		// the end of a log, and the end is what is kept, so a reader told
 		// only "truncated" might look for the error in what is missing.

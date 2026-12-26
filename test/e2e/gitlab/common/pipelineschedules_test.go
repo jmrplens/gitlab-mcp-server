@@ -139,6 +139,14 @@ func TestPipelineSchedule_Lifecycle_VariablesOwnershipRunDelete(t *testing.T) {
 		}
 		triggered := harness.Do[pipelineschedules.TriggeredPipelinesListOutput](s, actionPipelineScheduleListTriggeredPipelines, byID)
 		e.T.Logf("schedule %d has triggered %d pipeline(s) so far", created.ID, len(triggered.Pipelines))
+		if e.GitLabAtLeast(18, 6) {
+			old := harness.Do[pipelineschedules.TriggeredPipelinesListOutput](s, actionPipelineScheduleListTriggeredPipelines, withParams(byID, map[string]any{
+				"created_before": "2001-01-01T00:00:00Z", "status": "success", "scope": "finished",
+			}))
+			if len(old.Pipelines) != 0 {
+				e.T.Errorf("schedule %d has %d pipeline(s) created before 2001, want none", created.ID, len(old.Pipelines))
+			}
+		}
 
 		harness.DoVoid(s, actionPipelineScheduleDelete, byID)
 		refused := harness.Refused(s, actionPipelineScheduleGet, byID, harness.FailureNotFound)

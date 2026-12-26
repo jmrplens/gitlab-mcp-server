@@ -260,16 +260,16 @@ func toDetailsOutput(d *gl.RunnerDetails, extra toolutil.RunnerExtra) DetailsOut
 }
 
 // runnerListRequest carries the union of filter and pagination parameters
-// supported by ListRunners, ListProjectRunners, and ListGroupsRunners. Paused
-// and Scope apply only to the owned/all/project endpoints (gl.ListRunnersOptions
-// and its gl.ListProjectRunnersOptions alias); gl.ListGroupsRunnersOptions
-// ignores them.
+// supported by ListRunners, ListProjectRunners, and ListGroupsRunners. Scope
+// applies only to the owned/all/project endpoints (gl.ListRunnersOptions and
+// its gl.ListProjectRunnersOptions alias): the group's takes none.
 type runnerListRequest struct {
-	Type    string   `json:"type,omitempty"`
-	Status  string   `json:"status,omitempty"`
-	Paused  *bool    `json:"paused,omitempty"`
-	TagList []string `json:"tag_list,omitempty"`
-	Scope   string   `json:"scope,omitempty"`
+	Type          string   `json:"type,omitempty"`
+	Status        string   `json:"status,omitempty"`
+	Paused        *bool    `json:"paused,omitempty"`
+	TagList       []string `json:"tag_list,omitempty"`
+	Scope         string   `json:"scope,omitempty"`
+	VersionPrefix string   `json:"version_prefix,omitempty"`
 	toolutil.PaginationInput
 }
 
@@ -353,12 +353,12 @@ func listOutput(runners []*gl.Runner, extras []toolutil.RunnerExtra, resp *gl.Re
 	return ListOutput{Runners: items, Pagination: toolutil.PaginationFromResponse(resp)}
 }
 
-func listRunners(ctx context.Context, req runnerListRequest, operation, hint string, list func(*gl.ListRunnersOptions, ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error)) (ListOutput, error) {
+func listRunners(ctx context.Context, req runnerListRequest, operation, hint string, list func(context.Context, *gl.ListRunnersOptions) ([]*gl.Runner, *gl.Response, error)) (ListOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return ListOutput{}, toolutil.WrapErrWithMessage(toolutil.ErrMsgContextCanceled, err)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	runners, resp, err := list(buildListRunnersOptions(req), gl.WithContext(ctx))
+	runners, resp, err := list(ctx, buildListRunnersOptions(req))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(operation, err, http.StatusUnprocessableEntity, hint)
 	}
@@ -369,7 +369,7 @@ func listRunners(ctx context.Context, req runnerListRequest, operation, hint str
 	return listOutput(runners, extras, resp), nil
 }
 
-func listScopedRunners(ctx context.Context, scopeID toolutil.StringOrInt, requiredField, operation, hint string, req runnerListRequest, list func(string, runnerListRequest, ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error)) (ListOutput, error) {
+func listScopedRunners(ctx context.Context, scopeID toolutil.StringOrInt, requiredField, operation, hint string, req runnerListRequest, list func(context.Context, string, runnerListRequest) ([]*gl.Runner, *gl.Response, error)) (ListOutput, error) {
 	if scopeID == "" {
 		return ListOutput{}, toolutil.ErrFieldRequired(requiredField)
 	}
@@ -377,7 +377,7 @@ func listScopedRunners(ctx context.Context, scopeID toolutil.StringOrInt, requir
 		return ListOutput{}, toolutil.WrapErrWithMessage(toolutil.ErrMsgContextCanceled, err)
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	runners, resp, err := list(string(scopeID), req, gl.WithContext(ctx))
+	runners, resp, err := list(ctx, string(scopeID), req)
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint(operation, err, http.StatusNotFound, hint)
 	}
@@ -399,13 +399,18 @@ type ListInput struct {
 	Paused  *bool    `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: active, paused, online, offline, stale or never_contacted. GitLab refuses a runner type here. Prefer type and status instead"`
+
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
 	toolutil.PaginationInput
 }
 
 // List returns owned runners with optional filters.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
 	return listRunners(ctx, runnerListRequest(input), "list runners", "status filter must be one of active|paused|online|offline|never_contacted|stale and type must be instance_type|group_type|project_type",
-		client.GL().Runners.ListRunners)
+		func(ctx context.Context, opts *gl.ListRunnersOptions) ([]*gl.Runner, *gl.Response, error) {
+			return client.GL().Runners.ListRunners(opts, gl.WithContext(ctx),
+				toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"version_prefix": input.VersionPrefix}))
+		})
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +420,8 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 // GetInput defines parameters for getting runner details.
 type GetInput struct {
 	RunnerID int64 `json:"runner_id" jsonschema:"Runner ID,required"`
+
+	IncludeProjects *bool `json:"include_projects,omitempty" jsonschema:"false leaves the projects the runner is assigned to out of the answer, which is faster for a runner with many. GitLab includes them when it is left out, and reads it from 18.6"`
 }
 
 // Get returns detailed information about a specific runner.
@@ -427,7 +434,8 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Deta
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	d, _, err := client.GL().Runners.GetRunnerDetails(int(input.RunnerID), gl.WithContext(ctx))
+	d, _, err := client.GL().Runners.GetRunnerDetails(int(input.RunnerID), gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"include_projects": input.IncludeProjects}))
 	if err != nil {
 		return DetailsOutput{}, toolutil.WrapErrWithStatusHint("get runner details", err, http.StatusNotFound,
 			"runner not found or already deleted. Use runner.list_all (admin) or runner.list to discover current runner_id values")
@@ -554,6 +562,7 @@ type ListJobsInput struct {
 	Status   string `json:"status,omitempty"    jsonschema:"Job status filter: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled"`
 	OrderBy  string `json:"order_by,omitempty"  jsonschema:"Order by field: id, the only one GitLab takes. GitLab applies sort only when order_by is sent"`
 	Sort     string `json:"sort,omitempty"      jsonschema:"Sort direction: asc or desc (the default), with order_by set"`
+	SystemID string `json:"system_id,omitempty" jsonschema:"Only the jobs that ran on the manager with this system ID, the system_id runner.list_managers answers (e.g. s_89e5e9956577). A system ID the runner does not have answers no jobs"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -580,7 +589,8 @@ func ListJobs(ctx context.Context, client *gitlabclient.Client, input ListJobsIn
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, input.KeysetPaginationInput)
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	jobList, resp, err := client.GL().Runners.ListRunnerJobs(int(input.RunnerID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput))
+	jobList, resp, err := client.GL().Runners.ListRunnerJobs(int(input.RunnerID), opts, gl.WithContext(ctx), toolutil.KeysetContinuation(input.KeysetPaginationInput),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"system_id": input.SystemID}))
 	if err != nil {
 		return JobListOutput{}, toolutil.WrapErrWithStatusHint("list runner jobs", err, http.StatusNotFound,
 			"runner not found. Verify runner_id with runner.get or runner.list")
@@ -614,6 +624,8 @@ type ListProjectInput struct {
 	Paused    *bool                `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList   []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope     string               `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead"`
+
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
 	toolutil.PaginationInput
 }
 
@@ -625,8 +637,9 @@ func ListProject(ctx context.Context, client *gitlabclient.Client, input ListPro
 			Type: input.Type, Status: input.Status, Paused: input.Paused, TagList: input.TagList,
 			Scope: input.Scope, PaginationInput: input.PaginationInput,
 		},
-		func(scopeID string, req runnerListRequest, opts ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error) {
-			return client.GL().Runners.ListProjectRunners(scopeID, buildProjectRunnersOptions(req), opts...)
+		func(ctx context.Context, scopeID string, req runnerListRequest) ([]*gl.Runner, *gl.Response, error) {
+			return client.GL().Runners.ListProjectRunners(scopeID, buildProjectRunnersOptions(req), gl.WithContext(ctx),
+				toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"version_prefix": input.VersionPrefix}))
 		})
 }
 
@@ -708,13 +721,15 @@ func DisableProject(ctx context.Context, client *gitlabclient.Client, input Disa
 // ---------------------------------------------------------------------------.
 
 // ListGroupInput defines parameters for listing group runners. The group
-// runners endpoint (gl.ListGroupsRunnersOptions) does not accept paused or
-// scope filters, so they are intentionally omitted here.
+// runners endpoint takes no scope, so none is offered here.
 type ListGroupInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id"           jsonschema:"Group ID or URL-encoded path,required"`
 	Type    string               `json:"type,omitempty"     jsonschema:"Runner type filter: instance_type, group_type, project_type"`
 	Status  string               `json:"status,omitempty"   jsonschema:"Runner status filter: online, offline, stale, never_contacted"`
+	Paused  *bool                `json:"paused,omitempty"   jsonschema:"true for the runners that take no new jobs, false for the ones that do. Left out, both are listed"`
 	TagList []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
+
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
 	toolutil.PaginationInput
 }
 
@@ -726,8 +741,9 @@ func ListGroup(ctx context.Context, client *gitlabclient.Client, input ListGroup
 			Type: input.Type, Status: input.Status, TagList: input.TagList,
 			PaginationInput: input.PaginationInput,
 		},
-		func(scopeID string, req runnerListRequest, opts ...gl.RequestOptionFunc) ([]*gl.Runner, *gl.Response, error) {
-			return client.GL().Runners.ListGroupsRunners(scopeID, buildGroupRunnersOptions(req), opts...)
+		func(ctx context.Context, scopeID string, req runnerListRequest) ([]*gl.Runner, *gl.Response, error) {
+			return client.GL().Runners.ListGroupsRunners(scopeID, buildGroupRunnersOptions(req), gl.WithContext(ctx),
+				toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"paused": input.Paused, "version_prefix": input.VersionPrefix}))
 		})
 }
 
@@ -886,7 +902,8 @@ func DeleteByID(ctx context.Context, client *gitlabclient.Client, input DeleteBy
 
 // VerifyInput defines parameters for verifying a runner token.
 type VerifyInput struct {
-	Token string `json:"token" jsonschema:"Runner authentication token to verify,required" secret:"true"`
+	Token    string `json:"token" jsonschema:"Runner authentication token to verify,required" secret:"true"`
+	SystemID string `json:"system_id,omitempty" jsonschema:"The system ID of the machine the runner runs on, the content of its .runner_system_id file (e.g. s_89e5e9956577). GitLab asks for it with a token that starts with glrt-, records the contact under that manager, and registers the manager when the runner has none with that ID"`
 }
 
 // Verify checks whether a runner authentication token is valid.
@@ -901,7 +918,8 @@ func Verify(ctx context.Context, client *gitlabclient.Client, input VerifyInput)
 	opts := &gl.VerifyRegisteredRunnerOptions{
 		Token: new(input.Token),
 	}
-	_, err := client.GL().Runners.VerifyRegisteredRunner(opts, gl.WithContext(ctx))
+	_, err := client.GL().Runners.VerifyRegisteredRunner(opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"system_id": input.SystemID}))
 	if err != nil {
 		return toolutil.WrapErrWithStatusHint("verify runner", err, http.StatusForbidden,
 			"runner authentication token is invalid, expired, or has been reset. Obtain a fresh token via runner.reset_token or re-register the runner")
@@ -1040,13 +1058,18 @@ type ListAllInput struct {
 	Paused  *bool    `json:"paused,omitempty"   jsonschema:"Filter by paused state"`
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead"`
+
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
 	toolutil.PaginationInput
 }
 
 // ListAll returns all runners across the GitLab instance (admin endpoint).
 func ListAll(ctx context.Context, client *gitlabclient.Client, input ListAllInput) (ListOutput, error) {
 	return listRunners(ctx, runnerListRequest(input), "list all runners", "listing all instance runners requires an admin token - use runner.list (scoped to your accessible runners) instead",
-		client.GL().Runners.ListAllRunners)
+		func(ctx context.Context, opts *gl.ListRunnersOptions) ([]*gl.Runner, *gl.Response, error) {
+			return client.GL().Runners.ListAllRunners(opts, gl.WithContext(ctx),
+				toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"version_prefix": input.VersionPrefix}))
+		})
 }
 
 // ---------------------------------------------------------------------------

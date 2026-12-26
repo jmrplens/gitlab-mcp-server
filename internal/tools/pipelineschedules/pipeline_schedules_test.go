@@ -944,6 +944,48 @@ func TestListTriggeredPipelines_WholeRow_IsPublishedFieldForField(t *testing.T) 
 	}
 }
 
+// TestListTriggeredPipelines_Filters_ReachTheQueryOnlyWhenGiven verifies each
+// filter of the list goes out under its own name and that a call without one
+// sends none.
+func TestListTriggeredPipelines_Filters_ReachTheQueryOnlyWhenGiven(t *testing.T) {
+	cases := []struct {
+		name  string
+		input ListTriggeredPipelinesInput
+		want  string
+	}{
+		{"every filter", ListTriggeredPipelinesInput{
+			Scope: "finished", Status: "failed",
+			CreatedAfter: "2026-01-01", CreatedBefore: "2026-02-01T10:00:00Z",
+			UpdatedAfter: "2026-01-02T00:00:00Z", UpdatedBefore: "2026-02-02T00:00:00Z",
+		}, "created_after=2026-01-01T00%3A00%3A00Z&created_before=2026-02-01T10%3A00%3A00Z&scope=finished&status=failed&updated_after=2026-01-02T00%3A00%3A00Z&updated_before=2026-02-02T00%3A00%3A00Z"},
+		{"none", ListTriggeredPipelinesInput{}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.RawQuery != tc.want {
+					t.Errorf("query = %q, want %q", r.URL.RawQuery, tc.want)
+				}
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			tc.input.ProjectID, tc.input.ScheduleID = "42", 1
+			if _, err := ListTriggeredPipelines(t.Context(), client, tc.input); err != nil {
+				t.Fatalf("ListTriggeredPipelines() error: %v", err)
+			}
+		})
+	}
+}
+
+// TestListTriggeredPipelines_UnreadableDate_IsRefusedBeforeAnyRequest verifies
+// that a date GitLab could not read is refused under the name of its field.
+func TestListTriggeredPipelines_UnreadableDate_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ListTriggeredPipelines(t.Context(), client, ListTriggeredPipelinesInput{ProjectID: "42", ScheduleID: 1, UpdatedAfter: "last week"})
+	if err == nil || !strings.Contains(err.Error(), "updated_after must be an ISO 8601 timestamp") {
+		t.Errorf("error = %v, want updated_after refused", err)
+	}
+}
+
 // TestListTriggeredPipelines_MissingProjectID verifies ListTriggeredPipelines when missing project ID.
 func TestListTriggeredPipelines_MissingProjectID(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { /* no response body needed */ }))

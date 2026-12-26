@@ -544,7 +544,7 @@ func TestJobHandlers_Measures_AreWhatGitLabMeasured(t *testing.T) {
 			}
 			assertJobMeasures(t, "cancel", jobKeys(t, cancelled), tc.measured)
 			for name, call := range map[string]func() (Output, error){
-				"retry": func() (Output, error) { return Retry(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
+				"retry": func() (Output, error) { return Retry(ctx, client, RetryInput{ProjectID: "42", JobID: 100}) },
 				"erase": func() (Output, error) { return Erase(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
 				"keep":  func() (Output, error) { return KeepArtifacts(ctx, client, ActionInput{ProjectID: "42", JobID: 100}) },
 				"play":  func() (Output, error) { return Play(ctx, client, PlayInput{ProjectID: "42", JobID: 100}) },
@@ -719,7 +719,7 @@ func jobHandlerCalls(ctx context.Context, client *gitlabclient.Client) map[strin
 			return firstJob(out), err
 		},
 		"cancel": func() (Output, error) { return Cancel(ctx, client, CancelInput{ProjectID: "42", JobID: 100}) },
-		"retry":  func() (Output, error) { return Retry(ctx, client, action) },
+		"retry":  func() (Output, error) { return Retry(ctx, client, RetryInput{ProjectID: "42", JobID: 100}) },
 		"erase":  func() (Output, error) { return Erase(ctx, client, action) },
 		"keep":   func() (Output, error) { return KeepArtifacts(ctx, client, action) },
 		"play":   func() (Output, error) { return Play(ctx, client, PlayInput{ProjectID: "42", JobID: 100}) },
@@ -830,7 +830,7 @@ func TestJobHandlers_UserCountsTheReaderCannotHold_AreReported(t *testing.T) {
 	if _, err := Get(context.Background(), client, GetInput{ProjectID: "42", JobID: 100}); err == nil {
 		t.Error("Get() error = nil, want the refused decode reported")
 	}
-	if _, err := Retry(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100}); err == nil || !strings.Contains(err.Error(), "jobMeasures") {
+	if _, err := Retry(context.Background(), client, RetryInput{ProjectID: "42", JobID: 100}); err == nil || !strings.Contains(err.Error(), "jobMeasures") {
 		t.Errorf("Retry() error = %v, want the refused capture reported", err)
 	}
 }
@@ -1353,7 +1353,7 @@ func TestJobRetry_Success(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 
-	out, err := Retry(context.Background(), client, ActionInput{
+	out, err := Retry(context.Background(), client, RetryInput{
 		ProjectID: "42",
 		JobID:     100,
 	})
@@ -2311,7 +2311,7 @@ func TestProjectIDRequired_Validation(t *testing.T) {
 		{"Get", func() error { _, e := Get(ctx, client, GetInput{JobID: 100}); return e }},
 		{"Trace", func() error { _, e := Trace(ctx, client, TraceInput{JobID: 100}); return e }},
 		{"Cancel", func() error { _, e := Cancel(ctx, client, CancelInput{JobID: 100}); return e }},
-		{"Retry", func() error { _, e := Retry(ctx, client, ActionInput{JobID: 100}); return e }},
+		{"Retry", func() error { _, e := Retry(ctx, client, RetryInput{JobID: 100}); return e }},
 		{"GetArtifacts", func() error { _, e := GetArtifacts(ctx, client, ArtifactsInput{JobID: 100}); return e }},
 		{"DownloadArtifacts", func() error {
 			_, e := DownloadArtifacts(ctx, client, DownloadArtifactsInput{RefName: "main", JobName: "build"})
@@ -2401,8 +2401,8 @@ func TestJobIDRequired_Validation(t *testing.T) {
 		{"Trace_negative", func() error { _, e := Trace(ctx, client, TraceInput{ProjectID: pid, JobID: -1}); return e }},
 		{"Cancel_zero", func() error { _, e := Cancel(ctx, client, CancelInput{ProjectID: pid, JobID: 0}); return e }},
 		{"Cancel_negative", func() error { _, e := Cancel(ctx, client, CancelInput{ProjectID: pid, JobID: -3}); return e }},
-		{"Retry_zero", func() error { _, e := Retry(ctx, client, ActionInput{ProjectID: pid, JobID: 0}); return e }},
-		{"Retry_negative", func() error { _, e := Retry(ctx, client, ActionInput{ProjectID: pid, JobID: -1}); return e }},
+		{"Retry_zero", func() error { _, e := Retry(ctx, client, RetryInput{ProjectID: pid, JobID: 0}); return e }},
+		{"Retry_negative", func() error { _, e := Retry(ctx, client, RetryInput{ProjectID: pid, JobID: -1}); return e }},
 		{"GetArtifacts_zero", func() error { _, e := GetArtifacts(ctx, client, ArtifactsInput{ProjectID: pid, JobID: 0}); return e }},
 		{"GetArtifacts_negative", func() error { _, e := GetArtifacts(ctx, client, ArtifactsInput{ProjectID: pid, JobID: -1}); return e }},
 		{"DownloadSingleArtifact_zero", func() error {
@@ -2813,7 +2813,7 @@ func TestJobRetry_APIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusForbidden, `{"message":msgServerError}`)
 	}))
-	_, err := Retry(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100})
+	_, err := Retry(context.Background(), client, RetryInput{ProjectID: "42", JobID: 100})
 	assertContains(t, err, "retrying jobs requires Developer+ role")
 }
 
@@ -2822,7 +2822,7 @@ func TestJobRetry_NotFoundAPIError(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Job Not Found"}`)
 	}))
-	_, err := Retry(context.Background(), client, ActionInput{ProjectID: "42", JobID: 100})
+	_, err := Retry(context.Background(), client, RetryInput{ProjectID: "42", JobID: 100})
 	assertContains(t, err, actionJobList)
 }
 
@@ -2832,7 +2832,7 @@ func TestJobRetry_CancelledContext(t *testing.T) {
 		testutil.RespondJSON(w, http.StatusOK, jobJSON)
 	}))
 	ctx := testutil.CancelledCtx(t)
-	_, err := Retry(ctx, client, ActionInput{ProjectID: "42", JobID: 100})
+	_, err := Retry(ctx, client, RetryInput{ProjectID: "42", JobID: 100})
 	if err == nil {
 		t.Fatal(errExpCancelledNil)
 	}
@@ -2878,7 +2878,7 @@ func TestListProject_ForwardsEveryListParameter(t *testing.T) {
 			}
 			assertListQuery(t, r, map[string]string{
 				"include_retried": "", "page": "3", "per_page": "10",
-				"order_by": "", "sort": "", "pagination": "keyset", "page_token": "tok-project",
+				"order_by": "", "sort": "", "pagination": "keyset", "page_token": "tok-project", "ref": "release/1.0",
 			})
 			testutil.RespondJSONWithPagination(w, http.StatusOK, fmt.Sprintf("[%s]", jobJSON),
 				testutil.PaginationHeaders{Page: "3", PerPage: "10", Total: "31", TotalPages: "4", NextPage: "4", PrevPage: "2"})
@@ -2890,6 +2890,7 @@ func TestListProject_ForwardsEveryListParameter(t *testing.T) {
 	out, err := ListProject(context.Background(), client, ListProjectInput{
 		ProjectID: "42",
 		Scope:     []string{"running", "failed"},
+		Ref:       "release/1.0",
 		Page:      3, PerPage: 10,
 		Pagination: "keyset", PageToken: "tok-project",
 	})
@@ -2903,6 +2904,103 @@ func TestListProject_ForwardsEveryListParameter(t *testing.T) {
 	if out.Pagination != wantPage {
 		t.Errorf("Pagination = %+v, want %+v", out.Pagination, wantPage)
 	}
+}
+
+// TestJobReads_ParamsClientGoLacks_ReachTheQuery verifies each param the
+// handlers add to a client-go read, sent when the caller gives it and absent
+// when it is left out.
+func TestJobReads_ParamsClientGoLacks_ReachTheQuery(t *testing.T) {
+	cases := []struct {
+		name string
+		call func(context.Context, *gitlabclient.Client) error
+		want string
+	}{
+		{"project jobs with no ref", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := ListProject(ctx, c, ListProjectInput{ProjectID: "42"})
+			return err
+		}, "/projects/42/jobs?"},
+		{"artifacts through GitLab", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetArtifacts(ctx, c, ArtifactsInput{ProjectID: "42", JobID: 100, FileType: "junit", DownloadMode: "proxy"})
+			return err
+		}, "/projects/42/jobs/100/artifacts?download_mode=proxy&file_type=junit"},
+		{"artifacts the instance's way", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := GetArtifacts(ctx, c, ArtifactsInput{ProjectID: "42", JobID: 100})
+			return err
+		}, "/projects/42/jobs/100/artifacts?"},
+		{"artifacts by ref of an earlier pipeline", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DownloadArtifacts(ctx, c, DownloadArtifactsInput{ProjectID: "42", RefName: "main", JobName: "build", DownloadMode: "direct", SearchRecentPipelines: true})
+			return err
+		}, "/projects/42/jobs/artifacts/main/download?download_mode=direct&job=build&search_recent_successful_pipelines=true"},
+		{"artifacts by ref of the latest pipeline", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DownloadArtifacts(ctx, c, DownloadArtifactsInput{ProjectID: "42", RefName: "main", JobName: "build"})
+			return err
+		}, "/projects/42/jobs/artifacts/main/download?job=build"},
+		{"one file by ref of an earlier pipeline", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DownloadSingleArtifactByRef(ctx, c, SingleArtifactRefInput{ProjectID: "42", RefName: "main", JobName: "build", ArtifactPath: "a/b.txt", SearchRecentPipelines: true})
+			return err
+		}, "/projects/42/jobs/artifacts/main/raw/a/b.txt?job=build&search_recent_successful_pipelines=true"},
+		{"one file by ref of the latest pipeline", func(ctx context.Context, c *gitlabclient.Client) error {
+			_, err := DownloadSingleArtifactByRef(ctx, c, SingleArtifactRefInput{ProjectID: "42", RefName: "main", JobName: "build", ArtifactPath: "a/b.txt"})
+			return err
+		}, "/projects/42/jobs/artifacts/main/raw/a/b.txt?job=build"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got.Store(strings.TrimPrefix(r.URL.Path, "/api/v4") + "?" + r.URL.RawQuery)
+				testutil.RespondJSON(w, http.StatusOK, `[]`)
+			}))
+			if err := tc.call(t.Context(), client); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got.Load() != tc.want {
+				t.Errorf("request = %v, want %s", got.Load(), tc.want)
+			}
+		})
+	}
+}
+
+// TestRetry_Inputs_AreSentAsTheJobTakesThem verifies the body of a retry: the
+// inputs with their types when the caller gives some, and no inputs key when
+// there are none, which GitLab reads as keeping the values the job ran with.
+func TestRetry_Inputs_AreSentAsTheJobTakesThem(t *testing.T) {
+	cases := []struct {
+		name   string
+		inputs map[string]any
+		want   string
+	}{
+		{"each type an input takes", map[string]any{"env": "staging", "n": 3.0, "debug": true, "regions": []any{"eu", "us"}}, `{"inputs":{"debug":true,"env":"staging","n":3,"regions":["eu","us"]}}`},
+		{"none given", nil, ""},
+		{"an empty object", map[string]any{}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got atomic.Value
+			client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, err := io.ReadAll(r.Body)
+				if err != nil || r.Method != http.MethodPost || r.URL.Path != pathJobRetry {
+					t.Errorf("request %s %s (body error %v), want a POST of %s", r.Method, r.URL.Path, err, pathJobRetry)
+				}
+				got.Store(string(body))
+				testutil.RespondJSON(w, http.StatusCreated, jobJSON)
+			}))
+			if _, err := Retry(t.Context(), client, RetryInput{ProjectID: "42", JobID: 100, Inputs: tc.inputs}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got.Load() != tc.want {
+				t.Errorf("body = %v, want %s", got.Load(), tc.want)
+			}
+		})
+	}
+}
+
+// TestRetry_InputOfAnotherShape_IsRefusedBeforeAnyRequest verifies that a
+// value no job input can take is refused with the shapes that are taken.
+func TestRetry_InputOfAnotherShape_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := Retry(t.Context(), client, RetryInput{ProjectID: "42", JobID: 100, Inputs: map[string]any{"bad": map[string]any{"nested": true}}})
+	assertContains(t, err, "inputs values must be string, number, boolean, or array of strings")
 }
 
 // jobListRoutes returns the canonical routes of the two job lists, built on
@@ -2936,6 +3034,7 @@ func TestJobLists_Schema_OffersOnlyWhatTheirRoutesRead(t *testing.T) {
 		{action: actionJobListProject, param: "sort", offered: false},
 		{action: actionJobListProject, param: "include_retried", offered: false},
 		{action: actionJobListProject, param: "scope", offered: true},
+		{action: actionJobListProject, param: "ref", offered: true},
 		{action: actionJobListProject, param: "pagination", offered: true},
 		{action: actionJobListProject, param: "page_token", offered: true},
 		{action: actionJobList, param: "order_by", offered: false},
