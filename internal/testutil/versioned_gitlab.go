@@ -105,6 +105,7 @@ func ReleaseCases(major, minor int) []ReleaseCase {
 		{"the release before", before, false},
 		{"a prerelease of the release", fmt.Sprintf("%d.%d.0-pre", major, minor), false},
 		{"a release candidate of the release", fmt.Sprintf("%d.%d.0-rc42", major, minor), false},
+		{"its Enterprise Edition release candidate", fmt.Sprintf("%d.%d.0-rc42-ee", major, minor), false},
 	}
 	cases := make([]ReleaseCase, 0, len(versions)+3)
 	for _, v := range versions {
@@ -116,8 +117,9 @@ func ReleaseCases(major, minor int) []ReleaseCase {
 	}
 	return append(cases,
 		ReleaseCase{
-			Name: "a version refused to the token", Status: http.StatusForbidden, Reports: unread,
-			Body: `{"error":"insufficient_granular_scope","error_description":"Access denied: Your Personal Access Token lacks the required permissions: [Metadata: Read]."}`,
+			Name: "a version refused to the token", Status: http.StatusForbidden,
+			Reports: "this instance refused this token its version, which a fine-grained token reads only when it grants Metadata: Read",
+			Body:    `{"error":"insufficient_granular_scope","error_description":"Access denied: Your Personal Access Token lacks the required permissions: [Metadata: Read]."}`,
 		},
 		ReleaseCase{Name: "a version not answered", Status: http.StatusNotFound, Body: `{"message":"404 Not Found"}`, Reports: unread},
 		ReleaseCase{Name: "a version that is not one", Status: http.StatusOK, Body: `{"version":"unknown"}`, Reports: unread},

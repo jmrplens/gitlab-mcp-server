@@ -3470,9 +3470,13 @@ func TestAtLeast_ReleasesAroundNineteenFive(t *testing.T) {
 // release of 19.5 or later runs it whatever its edition suffix, a prerelease
 // of 19.5 itself is not known to while one of a later minor or major is, and
 // an older release does not. What the instance reports comes back worded for
-// the refusal, a version that was not answered or is not one included.
+// the refusal, a version that was not answered or is not one included, and a
+// version refused to a fine-grained token says what would let it be read.
 func TestRunsRelease_ReleasesAroundNineteenFive(t *testing.T) {
 	const unread = "this instance's version could not be read"
+	refusal := func(sentence string) string {
+		return `{"error":"insufficient_granular_scope","error_description":"Access denied: ` + sentence + `"}`
+	}
 	tests := []struct {
 		name    string
 		status  int
@@ -3484,6 +3488,23 @@ func TestRunsRelease_ReleasesAroundNineteenFive(t *testing.T) {
 		{name: "its Enterprise Edition", status: http.StatusOK, body: `{"version":"19.5.1-ee"}`, runs: true, reports: "this instance reports 19.5.1-ee"},
 		{name: "its prerelease", status: http.StatusOK, body: `{"version":"19.5.0-pre"}`, reports: "this instance reports 19.5.0-pre"},
 		{name: "its release candidate", status: http.StatusOK, body: `{"version":"19.5.0-rc42"}`, reports: "this instance reports 19.5.0-rc42"},
+		{name: "its Enterprise Edition release candidate", status: http.StatusOK, body: `{"version":"19.5.0-rc42-ee"}`, reports: "this instance reports 19.5.0-rc42-ee"},
+		{name: "an Enterprise Edition release candidate of the next minor", status: http.StatusOK, body: `{"version":"19.6.0-rc42-ee"}`, runs: true, reports: "this instance reports 19.6.0-rc42-ee"},
+		{
+			name: "a permission the token lacks", status: http.StatusForbidden,
+			body:    refusal("This operation requires a fine-grained personal access token with the following instance permissions: [Metadata: Read]."),
+			reports: "this instance refused this token its version, which a fine-grained token reads only when it grants Metadata: Read",
+		},
+		{
+			name: "no fine-grained token reads it", status: http.StatusForbidden,
+			body:    refusal("This operation doesn't support fine-grained personal access tokens."),
+			reports: "this instance reports its version to no fine-grained token",
+		},
+		{
+			name: "fine-grained tokens not enabled", status: http.StatusForbidden,
+			body:    refusal("Fine-grained personal access tokens are not yet supported."),
+			reports: "this instance has not enabled fine-grained tokens for this token's user, so it did not report its version",
+		},
 		{name: "a prerelease of the next minor", status: http.StatusOK, body: `{"version":"19.6.0-pre"}`, runs: true, reports: "this instance reports 19.6.0-pre"},
 		{name: "a prerelease of the next major", status: http.StatusOK, body: `{"version":"20.0.0-pre"}`, runs: true, reports: "this instance reports 20.0.0-pre"},
 		{name: "the release before", status: http.StatusOK, body: `{"version":"19.4.1-ee"}`, reports: "this instance reports 19.4.1-ee"},
