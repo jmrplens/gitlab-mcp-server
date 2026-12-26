@@ -729,6 +729,44 @@ func GraphQLNullEntries(operation, entries string, nulled int) string {
 	return fmt.Sprintf("%s: GitLab answered %d of %s null with no error", operation, nulled, entries)
 }
 
+// GraphQLNestedNulls adds to partial, the account of an answer, the entries
+// nested in what it answered that GitLab left null, nulled of them among those
+// entries names. GitLab's own errors already account for what it could not
+// resolve inside an item, so beside any the account stays as it is.
+func GraphQLNestedNulls(operation string, responseErrors []GraphQLError, partial, entries string, nulled int) string {
+	nested := GraphQLNullEntries(operation, entries, nulled)
+	if len(responseErrors) > 0 || nested == "" {
+		return partial
+	}
+	if partial == "" {
+		return nested
+	}
+	return partial + "; " + nested
+}
+
+// NullNodes counts the nodes of a connection GitLab answered null.
+func NullNodes[N any](nodes []*N) int {
+	nulled := 0
+	for _, node := range nodes {
+		if node == nil {
+			nulled++
+		}
+	}
+	return nulled
+}
+
+// SumNodes adds up what count answers for each node of a connection GitLab
+// answered, which is how a page counts the entries nested in its items.
+func SumNodes[N any](nodes []*N, count func(N) int) int {
+	total := 0
+	for _, node := range nodes {
+		if node != nil {
+			total += count(*node)
+		}
+	}
+	return total
+}
+
 // NodesAnswered converts the nodes of a connection page in order, leaving out
 // each node GitLab answered null, and returns how many it left out for
 // [GraphQLPartialPage] to account for (issue 1298). A connection decodes its
@@ -750,9 +788,9 @@ func NodesAnswered[N, I any](nodes []*N, convert func(N) I) (items []I, nulled i
 // out each one GitLab answered null, as [NodesAnswered] does for a page. It
 // answers nil when nothing is left, so the field is left out of the object
 // rather than published as an empty list. It says nothing of what it left
-// out: a list whose absence would be read as an answer of its own, such as who
-// may push to a branch, counts it with [NodesAnswered] and names it with
-// [GraphQLNullEntries].
+// out: the caller counts it with [NullNodes] and names it with
+// [GraphQLNestedNulls] or [GraphQLNullEntries], since a list shorter than
+// GitLab's, or missing, is otherwise read as the whole of it.
 func NestedNodes[N, I any](nodes []*N, convert func(N) I) []I {
 	items, _ := NodesAnswered(nodes, convert)
 	if len(items) == 0 {

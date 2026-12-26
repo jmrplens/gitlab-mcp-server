@@ -7,9 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
-	"strings"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
@@ -735,14 +733,13 @@ func (r BranchRuleItem) nulledEntries() int {
 	return nulled
 }
 
-// nestedAccount names how many entries inside the rules GitLab answered null,
-// and is empty for none.
-func nestedAccount(rules []BranchRuleItem) string {
+// nulledEntries counts the entries inside the rules GitLab answered null.
+func nulledEntries(rules []BranchRuleItem) int {
 	nulled := 0
 	for _, rule := range rules {
 		nulled += rule.nulledEntries()
 	}
-	return toolutil.GraphQLNullEntries("list_branch_rules", "the grants, approval rules, approvers and status checks of the rules it lists", nulled)
+	return nulled
 }
 
 // userRef converts a decoded user reference.
@@ -1103,14 +1100,8 @@ func doGraphQLList[N branchRuleConverter](ctx context.Context, client *gitlabcli
 	if err != nil {
 		return ListOutput{}, err
 	}
-	// GitLab's own errors already account for what it could not resolve inside
-	// a rule. Without any, the entries answered null there are named beside the
-	// rules that were.
-	if len(resp.Errors) == 0 {
-		partial = strings.Join(slices.DeleteFunc([]string{partial, nestedAccount(items)}, func(account string) bool {
-			return account == ""
-		}), "; ")
-	}
+	partial = toolutil.GraphQLNestedNulls("list_branch_rules", resp.Errors, partial,
+		"the grants, approval rules, approvers and status checks of the rules it lists", nulledEntries(items))
 
 	return ListOutput{
 		Rules:      items,

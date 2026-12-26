@@ -538,15 +538,39 @@ func TestPipelineSecuritySummary_ProjectNotFound(t *testing.T) {
 	}
 }
 
+// TestPipelineSecuritySummary_NothingAnswered_SaysWhy verifies that a report
+// GitLab gave no scan type of is an error naming its reason, or what a report
+// withheld with none means, and never a pipeline no scan ran in or a project
+// or pipeline that does not exist.
+func TestPipelineSecuritySummary_NothingAnswered_SaysWhy(t *testing.T) {
+	const reason = `, "errors": [{"message": "Query is too complex"}]`
+	for _, tc := range []struct{ name, project, errs, want string }{
+		{"the project, with a reason", `null`, reason, "GraphQL errors: Query is too complex"},
+		{"the pipeline, with a reason", `{"pipeline": null}`, reason, "GraphQL errors: Query is too complex"},
+		{"the report, with a reason", `{"pipeline": {"securityReportSummary": null}}`, reason, "GraphQL errors: Query is too complex"},
+		{"every scan type, with a reason", `{"pipeline": {"securityReportSummary": {"sast": null, "dast": null}}}`, reason, "GraphQL errors: Query is too complex"},
+		{"the report, with none", `{"pipeline": {"securityReportSummary": null}}`, "", `the security report of pipeline "7" in project "g/p" as null with no error, so what its scans found is unknown` + projectCountRefused},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := PipelineSecuritySummary(t.Context(), answering(t, http.StatusOK, `{"data": {"project": `+tc.project+`}`+tc.errs+`}`),
+				PipelineSecuritySummaryInput{ProjectPath: "g/p", PipelineIID: "7"})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("PipelineSecuritySummary() = %+v, %v, want an error saying %q", out, err, tc.want)
+			}
+		})
+	}
+}
+
 // TestPipelineSecuritySummary_NoSecurityScans verifies that a pipeline
-// without security scans returns zero scanner entries.
+// without security scans, which GitLab answers with every scan type null,
+// returns zero scanner entries.
 func TestPipelineSecuritySummary_NoSecurityScans(t *testing.T) {
 	handler := graphqlMux(map[string]http.HandlerFunc{
 		"securityReportSummary": func(w http.ResponseWriter, _ *http.Request) {
 			testutil.RespondGraphQL(w, http.StatusOK, `{
 				"project": {
 					"pipeline": {
-						"securityReportSummary": null
+						"securityReportSummary": {"sast": null, "dast": null}
 					}
 				}
 			}`)

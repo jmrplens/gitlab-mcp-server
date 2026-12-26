@@ -1382,6 +1382,12 @@ func TestList_PageAnsweredInPart_SaysSoAndLeavesNullItemsOut(t *testing.T) {
 		{name: "every node nulled with an error", nodes: `null`, errors: timeout, wantErr: "list_security_findings GraphQL errors: Timeout on PipelineSecurityReportFinding.location"},
 		{name: "every node nulled with no error", nodes: `null, null`, wantErr: "list_security_findings: GitLab answered 2 of the page's items null with no error"},
 		{name: "a page answered whole", nodes: sampleFindingNode, wantItems: 1},
+		{
+			name:      "entries nested in a finding nulled with no error",
+			nodes:     `{"uuid": "u", "severityOverrides": {"nodes": [null]}, "issueLinks": {"nodes": [null, {"linkType": "CREATED"}]}}`,
+			wantItems: 1,
+			wantHint:  "GitLab answered 2 of the severity changes and issue links of the findings it lists null with no error",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

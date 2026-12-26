@@ -417,7 +417,8 @@ func nodeToItem(n gqlVulnerabilityNode) BaseItem {
 		HasMR:                   n.MergeRequest != nil,
 		IssueLinks:              n.IssueLinks.Output(),
 	}
-	item.HasIssues = len(item.IssueLinks) > 0
+	// A link GitLab answered null is one it may not show, and still a link.
+	item.HasIssues = len(item.IssueLinks) > 0 || n.IssueLinks.Nulled() > 0
 	if n.PrimaryIdentifier != nil {
 		item.PrimaryID = identifierToItem(n.PrimaryIdentifier)
 	}
@@ -625,6 +626,7 @@ func listPage(op, subject string, connection *gqlVulnerabilitiesConnection, resp
 	if err != nil {
 		return ListOutput{}, err
 	}
+	partial = toolutil.GraphQLNestedNulls(op, responseErrors, partial, nestedEntries, toolutil.SumNodes(connection.Nodes, gqlListedNode.nulled))
 
 	return ListOutput{
 		Vulnerabilities: items,
@@ -681,17 +683,15 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (GetO
 	// A field named in include can be one this GitLab does not have, or one it
 	// could not resolve: it refuses the document for the first and nulls the
 	// field for the second, both with the reason in errors[].
-	refusal := toolutil.GraphQLTopLevelError("get_vulnerability", resp.Errors)
 	if resp.Data.Vulnerability.ID == "" {
-		if refusal != nil {
+		if refusal := toolutil.GraphQLTopLevelError("get_vulnerability", resp.Errors); refusal != nil {
 			return GetOutput{}, refusal
 		}
 		return GetOutput{}, fmt.Errorf("get_vulnerability: vulnerability %q not found", input.ID)
 	}
 
-	out := GetOutput{Vulnerability: readToItem(resp.Data.Vulnerability)}
-	if refusal != nil {
-		out.partial = refusal.Error()
-	}
-	return out, nil
+	return GetOutput{
+		Vulnerability: readToItem(resp.Data.Vulnerability),
+		partial:       partialAccount("get_vulnerability", resp.Errors, nestedEntries, resp.Data.Vulnerability.nulled()),
+	}, nil
 }
