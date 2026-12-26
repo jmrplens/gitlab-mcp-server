@@ -32,6 +32,13 @@ const geoSiteURL = "https://geo-secondary.example.com/"
 // capacity to, which is read back as the proof the edit happened.
 const geoRepositoryCapacity = int64(11)
 
+// geoBlobDownloadTimeout and geoMismatchThreshold are values no site starts
+// with, so reading them back proves the edit applied them.
+const (
+	geoBlobDownloadTimeout = int64(1234)
+	geoMismatchThreshold   = int64(7)
+)
+
 // geoProxyQuery is the read the proxy scenario sends: the name of the Geo
 // node the queried site runs as, the smallest query a secondary answers.
 const geoProxyQuery = "{ geoNode { name } }"
@@ -90,7 +97,9 @@ func TestGeo_DisabledSecondarySite_Lifecycle(t *testing.T) {
 
 		edited := harness.Do[geo.Output](s, actionGeoEdit, map[string]any{
 			"id": created.ID, "name": name + "-updated", "repos_max_capacity": geoRepositoryCapacity,
+			"sync_object_storage": true, "blob_download_timeout": geoBlobDownloadTimeout, "checksum_mismatch_report_threshold": geoMismatchThreshold,
 		})
+		assertGeoSettings(e, edited)
 		if edited.ID != created.ID || edited.Name != name+"-updated" || edited.ReposMaxCapacity != geoRepositoryCapacity {
 			e.T.Errorf("edit answered %+v, want site %d renamed to %q with repos_max_capacity %d", edited, created.ID, name+"-updated", geoRepositoryCapacity)
 		}
@@ -114,6 +123,21 @@ func TestGeo_DisabledSecondarySite_Lifecycle(t *testing.T) {
 			e.T.Errorf("the listing still holds site %d after its delete", created.ID)
 		}
 	})
+}
+
+// assertGeoSettings holds an edited site to the settings client-go's options
+// do not carry, each from the release that reads it.
+func assertGeoSettings(e *harness.Env, edited geo.Output) {
+	e.T.Helper()
+	if !edited.SyncObjectStorage {
+		e.T.Errorf("edit answered sync_object_storage off after turning it on")
+	}
+	if e.GitLabAtLeast(18, 10) && edited.BlobDownloadTimeout != geoBlobDownloadTimeout {
+		e.T.Errorf("edit answered blob_download_timeout %d, want %d", edited.BlobDownloadTimeout, geoBlobDownloadTimeout)
+	}
+	if e.GitLabAtLeast(19, 3) && edited.ChecksumMismatchReportThreshold != geoMismatchThreshold {
+		e.T.Errorf("edit answered checksum_mismatch_report_threshold %d, want %d", edited.ChecksumMismatchReportThreshold, geoMismatchThreshold)
+	}
 }
 
 // TestGeo_ProxyGraphQL_AnswersWhatAnInstanceWithoutGeoCan drives

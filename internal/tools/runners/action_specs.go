@@ -98,7 +98,11 @@ func ActionSpecs(client *gitlabclient.Client) []toolutil.ActionSpec {
 		runnerCreateSpec("register", toolutil.RouteAction(client, Register), "gitlab_runner_register"),
 		runnerUpdateSpec("delete_registered", toolutil.DestructiveAction(client, deleteByIDOutput), toolRunnerDeleteRegistered),
 		runnerUpdateSpec("delete_by_token", toolutil.DestructiveAction(client, deleteByTokenOutput), toolRunnerDeleteByToken),
-		runnerReadSpec("verify", toolutil.RouteAction(client, verifyOutput), "gitlab_runner_verify"),
+		// A verification stores something: GitLab records a contact and creates
+		// the manager system_id names when the runner has none with that ID
+		// (authenticate_runner! in lib/api/ci/helpers/runner.rb), so it is a
+		// write that read-only mode withholds and safe mode previews.
+		runnerUpdateSpec("verify", toolutil.RouteAction(client, verifyOutput), "gitlab_runner_verify"),
 		runnerTokenResetSpec("reset_token", toolutil.RouteAction(client, ResetAuthToken), "gitlab_runner_reset_token"),
 		runnerTokenResetSpec("reset_token_by_token", toolutil.RouteAction(client, ResetAuthTokenByToken), toolRunnerResetByToken),
 		runnerReadSpec("router_discovery", toolutil.RouteAction(client, RouterDiscovery), toolRunnerRouterDiscovery),
@@ -436,7 +440,7 @@ var runnerActionMeta = map[string]runnerActionMetaEntry{
 		description: "Delete a registered runner by its authentication token. Returns: a success confirmation. See also: gitlab_runner_delete_registered, gitlab_runner_remove.",
 	},
 	"gitlab_runner_verify": {
-		usage:       "Verify that a runner authentication token is valid. Use to check a token before configuring a runner agent or after runner.reset_token. The runner's configuration is not changed, but GitLab counts the check as a contact from the runner, under the manager system_id names when it is sent.",
+		usage:       "Verify that a runner authentication token is valid. Use to check a token before configuring a runner agent or after runner.reset_token. The runner's configuration is not changed, but GitLab counts the check as a contact from the runner, under the manager system_id names when it is sent, which it creates when the runner has none with that ID: that is why this is a write, which read-only mode withholds.",
 		aliases:     []string{"verify runner token", "validate runner token", "check runner token", "test runner token"},
 		related:     []string{actionRunnerRegister, actionRunnerResetToken},
 		description: "Verify that a runner authentication token is valid. Returns: a success confirmation when the token authenticates. See also: gitlab_runner_register, gitlab_runner_reset_token.",

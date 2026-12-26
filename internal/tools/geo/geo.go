@@ -14,6 +14,10 @@ import (
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
+// selectiveSyncTypeHint names the ways GitLab limits what a site syncs
+// (SELECTIVE_SYNC_TYPES, ee/app/models/concerns/geo/selective_sync.rb).
+const selectiveSyncTypeHint = "selective_sync_type must be 'namespaces', 'shards' or, while the geo_selective_sync_by_organizations feature flag is on, 'organizations'"
+
 // CreateInput holds parameters for creating a new Geo site.
 type CreateInput struct {
 	Primary                          *bool     `json:"primary,omitempty"                            jsonschema:"Whether this is a primary site"`
@@ -26,10 +30,15 @@ type CreateInput struct {
 	VerificationMaxCapacity          *int64    `json:"verification_max_capacity,omitempty"          jsonschema:"Max number of concurrent verification jobs"`
 	ContainerRepositoriesMaxCapacity *int64    `json:"container_repositories_max_capacity,omitempty" jsonschema:"Max number of concurrent container repository syncs"`
 	SyncObjectStorage                *bool     `json:"sync_object_storage,omitempty"                jsonschema:"Whether to sync object-stored data"`
-	SelectiveSyncType                *string   `json:"selective_sync_type,omitempty"                jsonschema:"Selective sync type: namespaces or shards"`
+	SelectiveSyncType                *string   `json:"selective_sync_type,omitempty"                jsonschema:"Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations"`
 	SelectiveSyncShards              *[]string `json:"selective_sync_shards,omitempty"              jsonschema:"Storage shards to sync (when selective_sync_type=shards)"`
 	SelectiveSyncNamespaceIDs        *[]int64  `json:"selective_sync_namespace_ids,omitempty"       jsonschema:"Namespace IDs to sync (when selective_sync_type=namespaces)"`
 	MinimumReverificationInterval    *int64    `json:"minimum_reverification_interval,omitempty"    jsonschema:"Minimum interval (days) before re-verification"`
+
+	SelectiveSyncOrganizationIDs            *[]int64 `json:"selective_sync_organization_ids,omitempty"              jsonschema:"Organization IDs to sync (when selective_sync_type=organizations). GitLab reads it from 18.4, and an older instance ignores it"`
+	BlobDownloadTimeout                     *int64   `json:"blob_download_timeout,omitempty"                        jsonschema:"Longest a blob download may take during a Geo sync, in seconds, 1 to 86400 (GitLab's default: 28800). GitLab reads it from 18.10, and an older instance ignores it"`
+	ChecksumMismatchReportThreshold         *int64   `json:"checksum_mismatch_report_threshold,omitempty"           jsonschema:"Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it"`
+	ChecksumMismatchSelfHealCooldownMinutes *int64   `json:"checksum_mismatch_self_heal_cooldown_minutes,omitempty" jsonschema:"Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it"`
 }
 
 // EditInput holds parameters for editing an existing Geo site.
@@ -43,10 +52,16 @@ type EditInput struct {
 	ReposMaxCapacity                 *int64    `json:"repos_max_capacity,omitempty"                 jsonschema:"Max number of concurrent repository backfill syncs"`
 	VerificationMaxCapacity          *int64    `json:"verification_max_capacity,omitempty"          jsonschema:"Max number of concurrent verification jobs"`
 	ContainerRepositoriesMaxCapacity *int64    `json:"container_repositories_max_capacity,omitempty" jsonschema:"Max number of concurrent container repository syncs"`
-	SelectiveSyncType                *string   `json:"selective_sync_type,omitempty"                jsonschema:"Selective sync type: namespaces or shards"`
+	SelectiveSyncType                *string   `json:"selective_sync_type,omitempty"                jsonschema:"Selective sync type: namespaces, shards or, while the geo_selective_sync_by_organizations feature flag is on, organizations"`
 	SelectiveSyncShards              *[]string `json:"selective_sync_shards,omitempty"              jsonschema:"Storage shards to sync"`
 	SelectiveSyncNamespaceIDs        *[]int64  `json:"selective_sync_namespace_ids,omitempty"       jsonschema:"Namespace IDs to sync"`
 	MinimumReverificationInterval    *int64    `json:"minimum_reverification_interval,omitempty"    jsonschema:"Minimum interval (days) before re-verification"`
+
+	SyncObjectStorage                       *bool    `json:"sync_object_storage,omitempty"                          jsonschema:"Whether the secondary site replicates object-stored data"`
+	SelectiveSyncOrganizationIDs            *[]int64 `json:"selective_sync_organization_ids,omitempty"              jsonschema:"Organization IDs to sync (when selective_sync_type=organizations), replacing the ones it had. GitLab reads it from 18.4, and an older instance ignores it"`
+	BlobDownloadTimeout                     *int64   `json:"blob_download_timeout,omitempty"                        jsonschema:"Longest a blob download may take during a Geo sync, in seconds, 1 to 86400. GitLab reads it from 18.10, and an older instance ignores it"`
+	ChecksumMismatchReportThreshold         *int64   `json:"checksum_mismatch_report_threshold,omitempty"           jsonschema:"Consecutive checksum mismatches after which a secondary site reports a resource to the primary to be verified again, 1 or more. No effect on the primary. GitLab reads it from 19.3, and an older instance ignores it"`
+	ChecksumMismatchSelfHealCooldownMinutes *int64   `json:"checksum_mismatch_self_heal_cooldown_minutes,omitempty" jsonschema:"Minutes, 1 or more, before the same resource is reported (on a secondary site) or verified again (on the primary) after a checksum mismatch. Each site uses its own value. GitLab reads it from 19.3, and an older instance ignores it"`
 }
 
 // IDInput holds a Geo site ID for get/delete/repair operations.
@@ -387,10 +402,15 @@ func Create(ctx context.Context, client *gitlabclient.Client, in CreateInput) (O
 		MinimumReverificationInterval:    in.MinimumReverificationInterval,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	site, _, err := client.GL().GeoSites.CreateGeoSite(opts, gl.WithContext(ctx))
+	site, _, err := client.GL().GeoSites.CreateGeoSite(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"selective_sync_organization_ids":              in.SelectiveSyncOrganizationIDs,
+		"blob_download_timeout":                        in.BlobDownloadTimeout,
+		"checksum_mismatch_report_threshold":           in.ChecksumMismatchReportThreshold,
+		"checksum_mismatch_self_heal_cooldown_minutes": in.ChecksumMismatchSelfHealCooldownMinutes,
+	}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("create geo site", err, http.StatusBadRequest,
-			"name must be unique; url must be reachable; only one site may have primary=true; selective_sync_type must be 'namespaces' or 'shards'. Requires admin access and GitLab Premium/Ultimate license")
+			"name must be unique; url must be reachable; only one site may have primary=true; "+selectiveSyncTypeHint+". Requires admin access and GitLab Premium/Ultimate license")
 	}
 	extra, err := capturedSite(captured)
 	if err != nil {
@@ -474,10 +494,16 @@ func Edit(ctx context.Context, client *gitlabclient.Client, in EditInput) (Outpu
 		MinimumReverificationInterval:    in.MinimumReverificationInterval,
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	site, _, err := client.GL().GeoSites.EditGeoSite(in.ID, opts, gl.WithContext(ctx))
+	site, _, err := client.GL().GeoSites.EditGeoSite(in.ID, opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"sync_object_storage":                          in.SyncObjectStorage,
+		"selective_sync_organization_ids":              in.SelectiveSyncOrganizationIDs,
+		"blob_download_timeout":                        in.BlobDownloadTimeout,
+		"checksum_mismatch_report_threshold":           in.ChecksumMismatchReportThreshold,
+		"checksum_mismatch_self_heal_cooldown_minutes": in.ChecksumMismatchSelfHealCooldownMinutes,
+	}))
 	if err != nil {
 		return Output{}, toolutil.WrapErrWithStatusHint("edit geo site", err, http.StatusBadRequest,
-			"verify id with geo.list; cannot toggle primary status (recreate site instead); selective_sync_type must be 'namespaces' or 'shards'")
+			"verify id with geo.list; cannot toggle primary status (recreate site instead); "+selectiveSyncTypeHint)
 	}
 	extra, err := capturedSite(captured)
 	if err != nil {

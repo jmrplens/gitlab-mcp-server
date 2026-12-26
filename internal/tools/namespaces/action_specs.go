@@ -44,7 +44,7 @@ type namespaceActionMetaEntry struct {
 // (R-META).
 var namespaceActionMeta = map[string]namespaceActionMetaEntry{
 	"gitlab_namespace_list": {
-		usage:       "List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set.",
+		usage:       "List namespaces (user and group namespaces) visible to the authenticated user. Use filters such as search, owned_only, top_level_only, and pagination when scoping the result set, and full_path_search to match search against parent groups too.",
 		aliases:     []string{"list namespaces", "show namespaces", "list groups and user namespaces"},
 		related:     []string{actionNamespaceGet, actionNamespaceSearch, actionGroupList, "project.list"},
 		description: "List namespaces visible to the authenticated user. Returns: matching namespaces with id, name, path, kind, plan, seat usage, and pagination metadata. See also: gitlab_namespace_get, gitlab_namespace_search, gitlab_group_list.",
@@ -62,7 +62,7 @@ var namespaceActionMeta = map[string]namespaceActionMetaEntry{
 		description: "Check whether a namespace path is taken. Returns: an exists flag and suggested alternative paths when the path is unavailable. See also: gitlab_namespace_get, gitlab_namespace_search.",
 	},
 	"gitlab_namespace_search": {
-		usage:       "Search namespaces by query string across name and path. Use when the user provides a partial namespace name or path fragment.",
+		usage:       "Search namespaces by query string across name and path. Use when the user provides a partial namespace name or path fragment, with full_path_search for a fragment that names a parent group.",
 		aliases:     []string{"search namespaces", "find namespace", "lookup namespace by name"},
 		related:     []string{actionNamespaceList, actionNamespaceGet, actionGroupList},
 		description: "Search namespaces by name or path. Returns: matching namespaces with id, name, path, kind, and pagination metadata. See also: gitlab_namespace_list, gitlab_namespace_get.",

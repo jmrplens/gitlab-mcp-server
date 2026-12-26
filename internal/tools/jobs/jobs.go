@@ -484,7 +484,7 @@ func Cancel(ctx context.Context, client *gitlabclient.Client, input CancelInput)
 type RetryInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	JobID     int64                `json:"job_id"     jsonschema:"Job ID to retry,required"`
-	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: an older one ignores it and retries the job as it was" secret:"names"`
+	Inputs    map[string]any       `json:"inputs,omitempty" jsonschema:"Values for the inputs the job declares under its own inputs keyword in .gitlab-ci.yml, keyed by input name: string, number, boolean, or array of strings. Leave it out to keep the values of the job being retried. When it is sent, an input missing from it goes back to its default, and GitLab refuses a name the job does not declare. Needs GitLab 18.10 or later: 18.6 to 18.9 refuse it with 403, and an older one ignores it and retries the job as it was" secret:"names"`
 }
 
 // Retry retries a failed or canceled CI/CD job via the GitLab Jobs
@@ -937,7 +937,7 @@ type DownloadArtifactsInput struct {
 	JobName   string               `json:"job"        jsonschema:"Job name to download artifacts from, as the CI configuration names it and never its ID. To download one job's artifacts by its job_id use job.artifacts,required"`
 
 	DownloadMode          string `json:"download_mode,omitempty" jsonschema:"How an instance that keeps artifacts in object storage serves the archive: proxy to send it through GitLab, which works when this server cannot reach the storage, or direct to redirect to the storage. Leave it out for the instance's own setting, which GitLab also uses when it does not allow the mode asked for. GitLab reads it from 19.4"`
-	SearchRecentPipelines bool   `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. GitLab reads it from 18.7"`
+	SearchRecentPipelines bool   `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.7 to 18.9 answer 404 when it is true unless their ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it"`
 }
 
 // DownloadArtifacts downloads the artifacts archive for the latest
@@ -975,8 +975,11 @@ func DownloadArtifacts(ctx context.Context, client *gitlabclient.Client, input D
 		if toolutil.IsDownloadTooLarge(err) {
 			return ArtifactsOutput{}, toolutil.WrapErrWithHint("jobDownloadArtifacts", err, errRefArtifactTooLarge)
 		}
-		return ArtifactsOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadArtifacts", err, http.StatusNotFound,
-			"no successful job with the given job name found on this ref with non-expired artifacts. Verify ref_name exists and the latest successful pipeline produced artifacts, or set search_recent_successful_pipelines to look through earlier ones")
+		hint := hintRefArtifactsNotFound
+		if input.SearchRecentPipelines {
+			hint = hintRefArtifactsNotFoundInRecent
+		}
+		return ArtifactsOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadArtifacts", err, http.StatusNotFound, hint)
 	}
 	return readArtifactContent(reader, 0), nil
 }
@@ -1040,7 +1043,7 @@ type SingleArtifactRefInput struct {
 	ArtifactPath string               `json:"artifact_path"  jsonschema:"Path to the artifact file within the archive. May include / to describe a directory structure (segments must not be . or ..),required"`
 	JobName      string               `json:"job"            jsonschema:"Job name,required"`
 
-	SearchRecentPipelines bool `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. GitLab reads it from 18.9"`
+	SearchRecentPipelines bool `json:"search_recent_successful_pipelines,omitempty" jsonschema:"Look for the job through up to the 100 most recent successful pipelines of the ref, for a job the latest one did not run. Left out, only the latest successful pipeline is read. Needs GitLab 18.10 or later: 18.9 answers 404 when it is true unless its ci_search_recent_successful_pipelines feature flag is on, which it is not by default, and an older one ignores it"`
 }
 
 // DownloadSingleArtifactByRef downloads a single artifact file by ref,
@@ -1079,8 +1082,11 @@ func DownloadSingleArtifactByRef(ctx context.Context, client *gitlabclient.Clien
 		if toolutil.IsDownloadTooLarge(err) {
 			return SingleArtifactOutput{}, toolutil.WrapErrWithHint("jobDownloadSingleArtifactByRef", err, errSingleArtifactTooLarge)
 		}
-		return SingleArtifactOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadSingleArtifactByRef", err, http.StatusNotFound,
-			"no successful job with the given name on this ref produced an artifact at artifact_path, or artifacts expired; search_recent_successful_pipelines looks through earlier successful pipelines of the ref as well")
+		hint := hintRefFileNotFound
+		if input.SearchRecentPipelines {
+			hint = hintRefFileNotFoundInRecent
+		}
+		return SingleArtifactOutput{}, toolutil.WrapErrWithStatusHint("jobDownloadSingleArtifactByRef", err, http.StatusNotFound, hint)
 	}
 	return readSingleArtifactContent(reader, 0, input.ArtifactPath), nil
 }
@@ -1276,6 +1282,18 @@ const errArtifactTooLarge = "the artifact is too large to return in one MCP resp
 // whose caller holds a ref and a job name and no job ID: the one-file read
 // that takes the same two.
 const errRefArtifactTooLarge = "the artifact is too large to return in one MCP response; read one file of it with job.download_single_artifact_by_ref for the same ref and job, taking its path from the job's artifacts:paths in .gitlab-ci.yml"
+
+// The hints of a 404 on the two reads by ref. The wider search is offered only
+// to a call that did not send it. A call that did is told of the releases that
+// answer 404 to the parameter itself, before looking for any job, while their
+// ci_search_recent_successful_pipelines feature flag is off: 18.7 to 18.9 for
+// the archive, and 18.9 for one file, whose route takes it from there.
+const (
+	hintRefArtifactsNotFound         = "no successful job with the given job name found on this ref with non-expired artifacts. Verify ref_name exists and the latest successful pipeline produced artifacts, or, on GitLab 18.10 or later, set search_recent_successful_pipelines to look through earlier ones"
+	hintRefArtifactsNotFoundInRecent = "no job with the given job name and non-expired artifacts found in the recent successful pipelines of this ref; verify ref_name and job. GitLab 18.7 to 18.9 also answer 404 to search_recent_successful_pipelines itself unless their ci_search_recent_successful_pipelines feature flag is on: on one of those, leave it out to read the latest successful pipeline"
+	hintRefFileNotFound              = "no successful job with the given name on this ref produced an artifact at artifact_path, or artifacts expired; on GitLab 18.10 or later, set search_recent_successful_pipelines to look through earlier successful pipelines of the ref as well"
+	hintRefFileNotFoundInRecent      = "no job with the given name in the recent successful pipelines of this ref produced an artifact at artifact_path, or artifacts expired. GitLab 18.9 also answers 404 to search_recent_successful_pipelines itself unless its ci_search_recent_successful_pipelines feature flag is on: there, leave it out to read the latest successful pipeline"
+)
 
 // errSingleArtifactTooLarge is the way out for one file the client-wide
 // response ceiling stopped before any of it was read.

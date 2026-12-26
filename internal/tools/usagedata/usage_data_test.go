@@ -1218,3 +1218,71 @@ func usageDataRouteClient(t *testing.T) *gitlabclient.Client {
 
 	return testutil.NewTestClient(t, handler)
 }
+
+// TestTrackEvents_ProjectPath_StaysInItsEvent verifies that a single event
+// and the one event of a batch that names its project by path send it, in
+// place, and that the others send none.
+func TestTrackEvents_ProjectPath_StaysInItsEvent(t *testing.T) {
+	client, writes := testutil.RecordWrites(t, `{}`, `{}`)
+	if _, err := TrackEvent(t.Context(), client, TrackEventInput{Event: "a", ProjectPath: "group/project"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	writes.AssertMembers(t, map[string]string{"project_path": `"group/project"`})
+	if _, err := TrackEvent(t.Context(), client, TrackEventInput{Event: "a"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got, sent := writes.Member("project_path"); sent {
+		t.Errorf("an event that names no path sent %s", got)
+	}
+	if _, err := TrackEvents(t.Context(), client, TrackEventsInput{Events: []TrackEventInput{{Event: "a", ProjectID: new(int64(3))}, {Event: "b", ProjectPath: "group/project"}}}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	body, _ := writes.Member("events")
+	var events []map[string]any
+	if err := json.Unmarshal([]byte(body), &events); err != nil || len(events) != 2 {
+		t.Fatalf("events = %s (%v), want two", body, err)
+	}
+	if _, sent := events[0]["project_path"]; sent || events[1]["project_path"] != "group/project" {
+		t.Errorf("events = %s, want the path in the second alone", body)
+	}
+}
+
+// TestTrackEvents_ProjectNamedTwice_IsRefusedBeforeAnyRequest verifies that an
+// event naming its project by ID and by path sends nothing, since GitLab takes
+// one or the other, and that a batch names the event at fault.
+func TestTrackEvents_ProjectNamedTwice_IsRefusedBeforeAnyRequest(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	twice := TrackEventInput{Event: "a", ProjectID: new(int64(3)), ProjectPath: "group/project"}
+	_, oneErr := TrackEvent(t.Context(), client, twice)
+	_, batchErr := TrackEvents(t.Context(), client, TrackEventsInput{Events: []TrackEventInput{{Event: "b"}, twice}})
+	for want, err := range map[string]error{"track_event: project_id and project_path": oneErr, "track_events: events[1]: project_id and project_path": batchErr} {
+		t.Run(want, func(t *testing.T) {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("error = %v, want it to hold %q", err, want)
+			}
+		})
+	}
+}
+
+// TestGetMetricDefinitions_IncludePaths_IsSentOnlyWhenGiven verifies that the
+// file paths are asked for when the caller wants them alone.
+func TestGetMetricDefinitions_IncludePaths_IsSentOnlyWhenGiven(t *testing.T) {
+	client, queries := testutil.RecordQueries(t, "---\n")
+	for _, tc := range []struct {
+		name  string
+		input GetMetricDefinitionsInput
+		want  string
+	}{
+		{"with paths", GetMetricDefinitionsInput{IncludePaths: true}, "true"},
+		{"without", GetMetricDefinitionsInput{}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := GetMetricDefinitions(t.Context(), client, tc.input); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got, sent := queries.Param("include_paths"); got != tc.want || sent != (tc.want != "") {
+				t.Errorf("include_paths = %q (sent %v), want %q", got, sent, tc.want)
+			}
+		})
+	}
+}

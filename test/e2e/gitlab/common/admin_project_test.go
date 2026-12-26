@@ -21,6 +21,7 @@ package common
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -330,6 +331,10 @@ func TestAdmin_UsageData(t *testing.T) {
 	if defs.YAML == "" {
 		e.T.Errorf("usage_data_metric_definitions answered empty YAML")
 	}
+	withPaths := harness.Do[usagedata.MetricDefinitionsOutput](s, actionAdminUsageDataMetricDefs, map[string]any{"include_paths": true})
+	if strings.Contains(defs.YAML, "file_path:") || !strings.Contains(withPaths.YAML, "file_path:") {
+		e.T.Errorf("usage_data_metric_definitions names file_path without include_paths, or does not with it")
+	}
 	ping := harness.Do[usagedata.GetServicePingOutput](s, actionAdminUsageDataServicePing, nil)
 	e.T.Logf("service ping recorded_at=%q counts=%d", ping.RecordedAt, len(ping.Counts))
 
@@ -341,6 +346,15 @@ func TestAdmin_UsageData(t *testing.T) {
 		"events": []map[string]any{{"event": "i_quickactions_approve"}, {"event": "i_quickactions_approve"}},
 	})
 	e.T.Logf("track_events status=%q count=%d", batch.Status, batch.Count)
+	project := fixture.NewProject(e, fixture.WithNamePrefix("usage"))
+	byPath := map[string]any{"event": "i_quickactions_approve", "project_path": project.Path}
+	trackedByPath := harness.Do[usagedata.TrackEventOutput](s, actionAdminUsageDataTrackEvent, byPath)
+	batchByPath := harness.Do[usagedata.TrackEventsOutput](s, actionAdminUsageDataTrackEvents, map[string]any{"events": []map[string]any{byPath}})
+	if trackedByPath.Status != "accepted" || batchByPath.Count != 1 {
+		e.T.Errorf("the events of project %s answered %+v and %+v, want both accepted", project.Path, trackedByPath, batchByPath)
+	}
+	harness.ExpectToolError(s, actionAdminUsageDataTrackEvent, withParams(byPath, map[string]any{"project_id": project.ID}),
+		"project_id and project_path name the same thing")
 
 	assertUsageDataQueries(e, s)
 

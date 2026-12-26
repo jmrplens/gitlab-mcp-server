@@ -326,6 +326,30 @@ func TestActionSpecs_FormatEnum(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_UpdateDescriptions_WarnOfWhatGitLabChangesUnasked verifies
+// that the update says GitLab takes markdown for a format left out, which
+// converts an rdoc, asciidoc or org page whatever else the call changes, and
+// that an empty content beside front_matter keeps the body.
+func TestActionSpecs_UpdateDescriptions_WarnOfWhatGitLabChangesUnasked(t *testing.T) {
+	spec := wikiSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))["gitlab_wiki_update"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	for name, want := range map[string]string{
+		"format":       "GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown",
+		"front_matter": "Send the page's own format with it when it is not markdown",
+		"content":      "Sent with front_matter, an empty string keeps the body the page has",
+	} {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if description, _ := property["description"].(string); !contains(description, want) {
+				t.Errorf("%s description = %q, want it to say %q", name, description, want)
+			}
+		})
+	}
+	if want := "send the page's own format with any change"; !contains(spec.Usage, want) {
+		t.Errorf("Usage = %q, want it to say %q", spec.Usage, want)
+	}
+}
+
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(s) > 0 && containsImpl(s, substr))
 }

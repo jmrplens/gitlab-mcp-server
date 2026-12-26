@@ -91,7 +91,7 @@ func dependencyOptions(actionName, individualTool string) toolutil.ActionSpecOpt
 		}
 	case "export_create":
 		aliases = []string{"create dependency export", "sbom export create", "dependency export create"}
-		usage = "Create a dependency list export from a pipeline."
+		usage = "Create a dependency list export from a pipeline. Set send_email to have GitLab email the caller when it completes."
 		guidance["pipeline_id"] = toolutil.ParameterGuidance{
 			SemanticRole:   "pipeline_id",
 			ValueSource:    "Pipeline numeric ID to export dependencies from.",

@@ -76,10 +76,10 @@ type EditInput struct {
 	GroupID toolutil.StringOrInt `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	Slug    string               `json:"slug"              jsonschema:"Slug of the wiki page to edit as group.wiki_list returns it (e.g. 'dir/page'),required"`
 	Title   string               `json:"title,omitempty"   jsonschema:"New title"`
-	Content *string              `json:"content,omitempty" jsonschema:"New content. Pass an empty string to empty the page. Omit the field to leave it untouched"`
-	Format  string               `json:"format,omitempty"  jsonschema:"Content format: markdown, rdoc, asciidoc, or org"`
+	Content *string              `json:"content,omitempty" jsonschema:"New content. Pass an empty string to empty the page. Sent with front_matter, an empty string keeps the body the page has. Omit the field to leave it untouched"`
+	Format  string               `json:"format,omitempty"  jsonschema:"Content format: markdown, rdoc, asciidoc, or org. GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown"`
 
-	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Omit the field and content to leave it untouched" secret:"names"`
+	FrontMatter map[string]any `json:"front_matter,omitempty" jsonschema:"YAML front matter to write at the top of the page, as an object, such as {'title':'Release notes','tags':['ops']}. It replaces the whole front matter the page has, so name every key to keep, and {} removes it. Send the page's own format with it when it is not markdown, or the page is converted. Omit the field and content to leave it untouched" secret:"names"`
 }
 
 // DeleteInput defines parameters for the Delete action which removes a group wiki page by slug.

@@ -261,6 +261,30 @@ func TestActionSpecs_RichMetadata(t *testing.T) {
 	}
 }
 
+// TestActionSpecs_EditDescriptions_WarnOfWhatGitLabChangesUnasked verifies
+// that the edit says GitLab takes markdown for a format left out, which
+// converts an rdoc, asciidoc or org page whatever else the call changes, and
+// that an empty content beside front_matter keeps the body.
+func TestActionSpecs_EditDescriptions_WarnOfWhatGitLabChangesUnasked(t *testing.T) {
+	spec := groupWikiSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, http.NewServeMux())))["gitlab_group_wiki_edit"]
+	properties, _ := spec.Route.InputSchema["properties"].(map[string]any)
+	for name, want := range map[string]string{
+		"format":       "GitLab takes markdown when it is left out, so an update of an rdoc, asciidoc or org page that does not send its format converts the page to Markdown",
+		"front_matter": "Send the page's own format with it when it is not markdown",
+		"content":      "Sent with front_matter, an empty string keeps the body the page has",
+	} {
+		t.Run(name, func(t *testing.T) {
+			property, _ := properties[name].(map[string]any)
+			if description, _ := property["description"].(string); !containsSubstr(description, want) {
+				t.Errorf("%s description = %q, want it to say %q", name, description, want)
+			}
+		})
+	}
+	if want := "send the page's own format with any change"; !containsSubstr(spec.Usage, want) {
+		t.Errorf("Usage = %q, want it to say %q", spec.Usage, want)
+	}
+}
+
 // TestDecorateGroupWikiMeta_EntryFillsNothing_KeepsEveryGenericDefault asserts
 // that decorateGroupWikiMeta replaces exactly the fields its entry fills and
 // leaves the rest as groupWikiOptions produced them. Every entry in the table

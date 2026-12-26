@@ -144,7 +144,7 @@ var groupWikiActionMeta = map[string]groupWikiActionMetaEntry{
 		description: "Create a new group wiki page. Returns: the created page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_edit, gitlab_group_wiki_list.",
 	},
 	"gitlab_group_wiki_edit": {
-		usage:       "Update an existing group wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change.",
+		usage:       "Update an existing group wiki page identified by slug. Provide at least one of title, content, format, or front_matter to change. For an rdoc, asciidoc or org page, send the page's own format with any change, as group.wiki_get returns it: GitLab converts the page to Markdown when format is left out.",
 		aliases:     []string{"edit group wiki page", "update group wiki page", "rename group wiki page"},
 		related:     []string{actionGroupWikiGet, actionGroupWikiList, actionGroupWikiDelete},
 		description: "Update an existing group wiki page by slug. Returns: the updated page with title, slug, format, content, and encoding. See also: gitlab_group_wiki_get, gitlab_group_wiki_delete, gitlab_group_wiki_list.",

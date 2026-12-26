@@ -97,11 +97,11 @@ func TestActionSpecs_ProjectGuidance_OnlyTheInstanceWideListingTakesNoProject(t 
 	}
 }
 
-// TestActionSpecs_Domain_IsAHostName verifies that the four actions naming a
-// Pages domain publish it with the hostname format, since GitLab validates a
-// domain with its hostname validator, so find's example names example.com
-// where it wrote "value" (issue 1272). The domain is the guided parameter of
-// exactly those four, and no other action takes one.
+// TestActionSpecs_Domain_IsAHostName verifies that the actions naming a Pages
+// domain publish it with the hostname format, since GitLab validates a domain
+// with its hostname validator, so find's example names example.com where it
+// wrote "value" (issue 1272). The domain is the guided parameter of exactly
+// those, and no other action takes one.
 func TestActionSpecs_Domain_IsAHostName(t *testing.T) {
 	byTool := pagesSpecsByTool(t, ActionSpecs(testutil.NewTestClient(t, pagesActionHandler())))
 

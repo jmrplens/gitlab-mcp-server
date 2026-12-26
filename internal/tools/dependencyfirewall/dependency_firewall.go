@@ -52,19 +52,24 @@ var Ecosystems = []string{
 	string(gitlab.DependencyFirewallEcosystemSwift),
 }
 
+// Operations lists what a policy can judge doing with a package, the keys of
+// GitLab's EvaluatePackageService::OPERATIONS. It is the source for the input
+// schema enum and the runtime validation, as [Ecosystems] is.
+var Operations = []string{"download", "upload"}
+
 // EvaluatePackageInput holds the parameters for evaluating one package
 // coordinate against a project's Dependency Firewall policies.
 //
 // The three coordinate fields map one-to-one onto client-go's
 // EvaluatePackageOptions, which carries exactly Ecosystem, Name and Version.
-// The documented optional `operation` attribute (download or upload) has no
-// field on that options struct, so it cannot be sent through the wrapper.
-// GitLab defaults the attribute to download.
+// Operation has no field there, so it is sent beside them, and left out when
+// the caller gave none, which GitLab reads as a download.
 type EvaluatePackageInput struct {
 	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
 	Ecosystem string               `json:"ecosystem"  jsonschema:"Package ecosystem: cargo, composer, conan, gem, golang, maven, npm, nuget, pub, pypi, or swift,required"`
 	Name      string               `json:"name"       jsonschema:"Package name, maximum 255 characters. For maven use the groupId:artifactId form (com.example:trivial-lib). For pypi, names are normalized per PEP 503 before evaluation,required"`
 	Version   string               `json:"version"    jsonschema:"Package version, maximum 255 characters,required"`
+	Operation string               `json:"operation,omitempty" jsonschema:"What would be done with the package: download (GitLab's default) judges depending on it, and upload judges publishing it to the project"`
 }
 
 // EvaluatePackageOutput is the outcome of a Dependency Firewall evaluation.
@@ -115,6 +120,10 @@ func EvaluatePackage(ctx context.Context, client *gitlabclient.Client, input Eva
 	if !slices.Contains(Ecosystems, ecosystem) {
 		return EvaluatePackageOutput{}, toolutil.ErrInvalidEnum("ecosystem", input.Ecosystem, Ecosystems)
 	}
+	operation := strings.ToLower(strings.TrimSpace(input.Operation))
+	if operation != "" && !slices.Contains(Operations, operation) {
+		return EvaluatePackageOutput{}, toolutil.ErrInvalidEnum("operation", input.Operation, Operations)
+	}
 	name, err := coordinate("name", input.Name)
 	if err != nil {
 		return EvaluatePackageOutput{}, err
@@ -133,7 +142,8 @@ func EvaluatePackage(ctx context.Context, client *gitlabclient.Client, input Eva
 		Version:   version,
 	}
 
-	evaluation, _, err := client.GL().SecurityDependencyFirewall.EvaluatePackage(input.ProjectID.String(), opts, gitlab.WithContext(ctx))
+	evaluation, _, err := client.GL().SecurityDependencyFirewall.EvaluatePackage(input.ProjectID.String(), opts, gitlab.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"operation": operation}))
 	if err != nil {
 		return EvaluatePackageOutput{}, wrapEvaluateErr(err)
 	}

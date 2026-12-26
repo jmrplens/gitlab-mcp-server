@@ -101,6 +101,10 @@ func TestDependencyFirewall_Evaluate_RefusesWithTheFlagOffAndAnswersWithItOn(t *
 	if !containsOutcome(out.Outcome) {
 		e.T.Errorf("the verdict is %q, want one of %s", out.Outcome, strings.Join(dependencyFirewallOutcomes, ", "))
 	}
+	upload := harness.Do[dependencyfirewall.EvaluatePackageOutput](s, actionDependencyFirewallEvaluate, withParams(params, map[string]any{"operation": "upload"}))
+	if !containsOutcome(upload.Outcome) {
+		e.T.Errorf("the verdict on publishing the package is %q, want one of %s", upload.Outcome, strings.Join(dependencyFirewallOutcomes, ", "))
+	}
 	// The reason is GitLab's account of a policy that matched, so it is
 	// null exactly when nothing did. A blocked package with no reason
 	// leaves a caller with a refusal it cannot act on.

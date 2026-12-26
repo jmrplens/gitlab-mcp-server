@@ -75,18 +75,14 @@ func importsDeclarations() []paramDeclaration {
 	declared = append(declared, awaiting("POST /projects/:id/export",
 		"lib/api/project_export.rb takes excluded_relations, the relations an export leaves out (refusing one "+
 			"it does not know with 400), and ScheduleExportOptions models only description and upload", "excluded_relations")...)
-	return append(declared,
-		paramDeclaration{
-			Route: "POST /bulk_imports", Param: "entities[destination_name]", Category: categoryUpstream,
-			Reason: "lib/api/bulk_imports.rb declares destination_name as the deprecated spelling of destination_slug, " +
-				"mutually exclusive with it, and copies it into destination_slug before the import reads either; " +
-				"BulkImportStartMigrationEntity models destination_slug alone, which admin.bulk_import_start offers",
-		},
-		paramDeclaration{
-			Route: "POST /import/github", Param: "pagination_limit", Category: categoryUpstream,
-			Reason: "lib/api/import_github.rb takes pagination_limit, the page size the importer asks GitHub for " +
-				"(Import::GithubService hands it to Gitlab::GithubImport::Settings), and ImportRepositoryFromGitHubOptions " +
-				"does not model it, so admin.import_github imports with GitLab's default page size",
-		},
-	)
+	declared = append(declared, awaiting("POST /import/github",
+		"lib/api/import_github.rb takes pagination_limit, the page size the importer asks GitHub for "+
+			"(Import::GithubService hands it to Gitlab::GithubImport::Settings), and ImportRepositoryFromGitHubOptions "+
+			"does not model it", "pagination_limit")...)
+	return append(declared, paramDeclaration{
+		Route: "POST /bulk_imports", Param: "entities[destination_name]", Category: categoryDeprecatedAlias,
+		Reason: "lib/api/bulk_imports.rb declares destination_name as the deprecated spelling of destination_slug, " +
+			"mutually exclusive with it, and copies it into destination_slug before the import reads either; " +
+			"admin.bulk_import_start offers destination_slug",
+	})
 }

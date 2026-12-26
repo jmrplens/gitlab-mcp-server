@@ -52,28 +52,36 @@ func geoReadSpec(name string, route toolutil.ActionRoute, individualTool string)
 func geoCreateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := geoOptions(individualTool)
 	decorateGeoMeta(&options, individualTool)
-	options.InputSchemaOverrides = geoURLOverrides(name)
+	options.InputSchemaOverrides = geoSettingOverrides(name)
 	return toolutil.NewCreateActionSpec(name, route, options)
 }
 
 func geoUpdateSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
 	options := geoOptions(individualTool)
 	decorateGeoMeta(&options, individualTool)
-	options.InputSchemaOverrides = geoURLOverrides(name)
+	options.InputSchemaOverrides = geoSettingOverrides(name)
 	return toolutil.NewUpdateActionSpec(name, route, options)
 }
 
-// geoURLOverrides publishes the url of a site the create or the edit sends as
-// an absolute URL, which GitLab validates as an addressable URL. The central
-// format reaches a plain string alone, and the url is a pointer the SDK
-// writes as a nullable one, so find's example published it with no format
-// (issue 1272). internal_url keeps none: GitLab allows it blank, which a
-// format would not. The other actions send no url.
-func geoURLOverrides(name string) []toolutil.InputSchemaOverride {
+// geoSettingOverrides publishes what GitLab holds the settings of a site to on
+// the create and the edit, the two actions that send any.
+//
+// The url is an absolute URL, which GitLab validates as an addressable URL.
+// The central format reaches a plain string alone, and the url is a pointer
+// the SDK writes as a nullable one, so find's example published it with no
+// format (issue 1272). internal_url keeps none: GitLab allows it blank, which
+// a format would not. The ranges are the ones ee/app/models/geo_node.rb and
+// ee/lib/api/geo_sites.rb refuse a value outside of.
+func geoSettingOverrides(name string) []toolutil.InputSchemaOverride {
 	if name != "create" && name != "edit" {
 		return nil
 	}
-	return []toolutil.InputSchemaOverride{toolutil.SchemaFormatOverride("url", "uri")}
+	return []toolutil.InputSchemaOverride{
+		toolutil.SchemaFormatOverride("url", "uri"),
+		toolutil.SchemaPropertyOverride("blob_download_timeout", map[string]any{"minimum": 1, "maximum": 86400}),
+		toolutil.SchemaPropertyOverride("checksum_mismatch_report_threshold", map[string]any{"minimum": 1}),
+		toolutil.SchemaPropertyOverride("checksum_mismatch_self_heal_cooldown_minutes", map[string]any{"minimum": 1}),
+	}
 }
 
 func geoDeleteSpec(name string, route toolutil.ActionRoute, individualTool string) toolutil.ActionSpec {
@@ -130,7 +138,7 @@ var geoActionMeta = map[string]geoActionMetaEntry{
 		description: "Get a single Geo site by id. Returns: the site with name, url, primary/enabled flags, capacities, selective-sync settings, and navigation links. See also: gitlab_list_geo_sites, gitlab_edit_geo_site, gitlab_get_status_geo_site.",
 	},
 	"gitlab_edit_geo_site": {
-		usage:       "Update settings of an existing Geo site (enabled, name, url, capacities, selective sync). The primary flag cannot be toggled. Recreate the site to change it.",
+		usage:       "Update settings of an existing Geo site (enabled, name, url, capacities, selective sync, object storage, download timeout, checksum mismatch handling). The primary flag cannot be toggled. Recreate the site to change it.",
 		aliases:     []string{"edit geo site", "update geo node", "configure geo site"},
 		related:     []string{actionGeoGet, actionGeoList, "geo.repair"},
 		description: "Edit a Geo site's settings. Returns: the updated site with its capacities and selective-sync configuration. See also: gitlab_get_geo_site, gitlab_list_geo_sites, gitlab_repair_geo_site.",

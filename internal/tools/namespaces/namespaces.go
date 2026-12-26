@@ -5,6 +5,7 @@ package namespaces
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -22,6 +23,9 @@ type ListInput struct {
 	Search       string `json:"search,omitempty" jsonschema:"Filter namespaces by search term"`
 	OwnedOnly    bool   `json:"owned_only,omitempty" jsonschema:"If true return only namespaces owned by the authenticated user"`
 	TopLevelOnly bool   `json:"top_level_only,omitempty" jsonschema:"If true return only top-level namespaces"`
+
+	FullPathSearch      bool   `json:"full_path_search,omitempty"      jsonschema:"If true, search is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. Send it with search. GitLab reads it from 18.2, and an older instance ignores it"`
+	RequestedHostedPlan string `json:"requested_hosted_plan,omitempty" jsonschema:"Plan to count billable_members_count for, as if the group were on it: ultimate, ultimate_trial or gold leave guests out of the count, and any other name changes nothing. Meant for a GitLab.com group deciding on a plan" tier:"premium"`
 	toolutil.PaginationInput
 }
 
@@ -39,6 +43,8 @@ type ExistsInput struct {
 // SearchInput contains parameters for searching namespaces.
 type SearchInput struct {
 	Query string `json:"query" jsonschema:"Search query string for namespaces,required"`
+
+	FullPathSearch bool `json:"full_path_search,omitempty" jsonschema:"If true, query is matched against the full path of each namespace, parent groups included, so parent-group/sub finds a subgroup. GitLab reads it from 18.2, and an older instance ignores it"`
 }
 
 // Output types.
@@ -99,6 +105,9 @@ type ExistsOutput struct {
 
 // List returns a paginated list of namespaces visible to the user.
 func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (ListOutput, error) {
+	if input.FullPathSearch && strings.TrimSpace(input.Search) == "" {
+		return ListOutput{}, errors.New("namespace_list: full_path_search goes with search: GitLab ignores it alone and would answer with every namespace, so send the text to look for in search")
+	}
 	opts := &gl.ListNamespacesOptions{}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
 	if input.Search != "" {
@@ -112,7 +121,10 @@ func List(ctx context.Context, client *gitlabclient.Client, input ListInput) (Li
 	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	nss, resp, err := client.GL().Namespaces.ListNamespaces(opts, gl.WithContext(ctx))
+	nss, resp, err := client.GL().Namespaces.ListNamespaces(opts, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"full_path_search":      input.FullPathSearch,
+		"requested_hosted_plan": input.RequestedHostedPlan,
+	}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("namespace_list", err, http.StatusForbidden,
 			"requires authentication; only namespaces visible to the token are returned; use search to filter, owned_only=true for namespaces you own, top_level_only=true for top-level groups")
@@ -192,7 +204,9 @@ func Search(ctx context.Context, client *gitlabclient.Client, input SearchInput)
 		return ListOutput{}, toolutil.ErrFieldRequired("query")
 	}
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	nss, resp, err := client.GL().Namespaces.SearchNamespace(input.Query, gl.WithContext(ctx))
+	nss, resp, err := client.GL().Namespaces.SearchNamespace(input.Query, gl.WithContext(ctx), toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{
+		"full_path_search": input.FullPathSearch,
+	}))
 	if err != nil {
 		return ListOutput{}, toolutil.WrapErrWithStatusHint("namespace_search", err, http.StatusForbidden,
 			"the credential was refused the namespace listing: a fine-grained personal access token needs the read_namespace permission, and the search only returns namespaces the authenticated user can see")

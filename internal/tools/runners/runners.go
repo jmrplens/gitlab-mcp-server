@@ -400,7 +400,7 @@ type ListInput struct {
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: active, paused, online, offline, stale or never_contacted. GitLab refuses a runner type here. Prefer type and status instead"`
 
-	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner"`
 	toolutil.PaginationInput
 }
 
@@ -562,7 +562,7 @@ type ListJobsInput struct {
 	Status   string `json:"status,omitempty"    jsonschema:"Job status filter: created, waiting_for_resource, preparing, waiting_for_callback, pending, running, success, failed, canceling, canceled, skipped, manual, or scheduled"`
 	OrderBy  string `json:"order_by,omitempty"  jsonschema:"Order by field: id, the only one GitLab takes. GitLab applies sort only when order_by is sent"`
 	Sort     string `json:"sort,omitempty"      jsonschema:"Sort direction: asc or desc (the default), with order_by set"`
-	SystemID string `json:"system_id,omitempty" jsonschema:"Only the jobs that ran on the manager with this system ID, the system_id runner.list_managers answers (e.g. s_89e5e9956577). A system ID the runner does not have answers no jobs"`
+	SystemID string `json:"system_id,omitempty" jsonschema:"Only the jobs that ran on the manager with this system ID, the system_id runner.list_managers answers (e.g. s_89e5e9956577). A system ID the runner does not have answers no jobs. GitLab reads it from 16.8, and an older instance ignores it and lists the jobs of every manager"`
 	toolutil.PaginationInput
 	toolutil.KeysetPaginationInput
 }
@@ -625,7 +625,7 @@ type ListProjectInput struct {
 	TagList   []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope     string               `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead"`
 
-	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner"`
 	toolutil.PaginationInput
 }
 
@@ -729,7 +729,7 @@ type ListGroupInput struct {
 	Paused  *bool                `json:"paused,omitempty"   jsonschema:"true for the runners that take no new jobs, false for the ones that do. Left out, both are listed"`
 	TagList []string             `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 
-	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner"`
 	toolutil.PaginationInput
 }
 
@@ -1059,7 +1059,7 @@ type ListAllInput struct {
 	TagList []string `json:"tag_list,omitempty" jsonschema:"List of tags to filter by"`
 	Scope   string   `json:"scope,omitempty"    jsonschema:"Deprecated runner scope filter: a runner type (instance_type, group_type, project_type, or their legacy spellings shared and specific) or a status (active, paused, online, offline, stale, never_contacted). Prefer type and status instead"`
 
-	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.)"`
+	VersionPrefix string `json:"version_prefix,omitempty" jsonschema:"Only the runners with a manager whose GitLab Runner version starts with this, digits and dots alone (e.g. 18. or 18.7.). GitLab reads it from 16.6, and an older instance ignores it and lists every runner"`
 	toolutil.PaginationInput
 }
 

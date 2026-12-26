@@ -70,7 +70,7 @@ func TestClassicNeedOf_ReadsTheGeneratedTableByID(t *testing.T) {
 		readOnly bool
 		want     finegrained.ClassicScope
 	}{
-		{name: "a route another credential authenticates", id: "runner.verify", readOnly: true, want: finegrained.ClassicOtherCredential},
+		{name: "a route another credential authenticates", id: "runner.verify", readOnly: false, want: finegrained.ClassicOtherCredential},
 		{name: "a read GitLab refuses read_api", id: "template.lint", readOnly: true, want: finegrained.ClassicAPI},
 		{name: "an action with no row", id: "no.such_action", readOnly: true, want: finegrained.ClassicReadAPI},
 	}

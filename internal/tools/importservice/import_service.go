@@ -5,6 +5,7 @@ package importservice
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -44,7 +45,12 @@ type ImportFromGitHubInput struct {
 	// Each flag defaults to disabled when omitted, matching the GitLab API.
 	OptionalStages  *GitHubOptionalStagesInput `json:"optional_stages,omitempty" jsonschema:"Optional import stages to enable (each defaults to disabled when omitted)"`
 	TimeoutStrategy string                     `json:"timeout_strategy,omitempty" jsonschema:"Timeout strategy (optimistic or pessimistic)"`
+	PaginationLimit *int64                     `json:"pagination_limit,omitempty" jsonschema:"Items the import asks GitHub for in each request, 1 to 100 (GitLab's default: 100). A lower number avoids the 500 and 502 errors GitHub answers for a large repository, and makes the import slower"`
 }
+
+// maxGitHubPageSize is the most items GitLab takes for pagination_limit
+// (lib/api/import_github.rb).
+const maxGitHubPageSize = 100
 
 // GitHubOptionalStagesInput mirrors the GitLab GitHub-import optional_stages
 // object, toggling the slower, opt-in import stages.
@@ -75,6 +81,9 @@ func ImportFromGitHub(ctx context.Context, client *gitlabclient.Client, input Im
 	if input.RepoID <= 0 {
 		return nil, toolutil.ErrRequiredInt64("gitlab_import_from_github", "repo_id")
 	}
+	if limit := input.PaginationLimit; limit != nil && (*limit < 1 || *limit > maxGitHubPageSize) {
+		return nil, fmt.Errorf("import_from_github: pagination_limit must be between 1 and %d, or left out for GitLab's default, got %d", maxGitHubPageSize, *limit)
+	}
 	opts := &gl.ImportRepositoryFromGitHubOptions{
 		PersonalAccessToken: new(input.PersonalAccessToken),
 		RepoID:              new(input.RepoID),
@@ -96,7 +105,8 @@ func ImportFromGitHub(ctx context.Context, client *gitlabclient.Client, input Im
 			CollaboratorsImport:       input.OptionalStages.CollaboratorsImport,
 		}
 	}
-	result, _, err := client.GL().Import.ImportRepositoryFromGitHub(opts, gl.WithContext(ctx), toolutil.EditJSONBody(continuousSyncEdit(input.OptionalStages)))
+	result, _, err := client.GL().Import.ImportRepositoryFromGitHub(opts, gl.WithContext(ctx), toolutil.EditJSONBody(continuousSyncEdit(input.OptionalStages)),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"pagination_limit": input.PaginationLimit}))
 	if err != nil {
 		return nil, toolutil.WrapErrWithStatusHint("gitlab_import_from_github", err, http.StatusBadRequest,
 			"personal_access_token must be a valid GitHub PAT with repo scope; repo_id is the GitHub numeric repo ID; target_namespace must exist in GitLab. Import is async, poll status with project.get")

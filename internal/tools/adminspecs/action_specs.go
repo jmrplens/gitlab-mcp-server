@@ -604,8 +604,25 @@ func adminInputSchemaOverrides(individualTool string) []toolutil.InputSchemaOver
 				"description": "Project path such as gitlab-org/gitlab-foss. Separate several paths with commas.",
 			}),
 		}
-	case "gitlab_import_from_github", "gitlab_import_from_bitbucket_server":
-		// Docs: https://docs.gitlab.com/api/import/ (same row on both endpoints).
+	case "gitlab_create_application":
+		// Docs: https://docs.gitlab.com/api/applications/#create-an-application
+		// An instance application belongs to no user, so GitLab refuses a
+		// scope reaching personal projects on it.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("granular_scopes.access", applications.AccessValues...),
+			toolutil.SchemaPropertyOverride("granular_scopes.access", map[string]any{
+				"description": "Resources the scope reaches: all_memberships (every project and group the authorizing user is a member of), selected_memberships (the projects and groups named in project_ids and group_ids), user (the user's own profile, tokens and namespaces) or instance.",
+			}),
+		}
+	case "gitlab_import_from_github":
+		// Docs: https://docs.gitlab.com/api/import/
+		// API: lib/api/import_github.rb holds pagination_limit to 1..100.
+		return []toolutil.InputSchemaOverride{
+			toolutil.SchemaEnumOverride("timeout_strategy", "optimistic", "pessimistic"),
+			toolutil.SchemaPropertyOverride("pagination_limit", map[string]any{"minimum": 1, "maximum": 100}),
+		}
+	case "gitlab_import_from_bitbucket_server":
+		// Docs: https://docs.gitlab.com/api/import/ (the row of the GitHub import).
 		return []toolutil.InputSchemaOverride{
 			toolutil.SchemaEnumOverride("timeout_strategy", "optimistic", "pessimistic"),
 		}
@@ -827,7 +844,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "List feature flag definitions. Returns: an array of definitions with name, type, default_enabled, group, and milestone. See also: gitlab_list_features, gitlab_set_feature_flag.",
 	},
 	"gitlab_set_feature_flag": {
-		usage:       "Set or update a feature flag's gate (admin only). Provide name and a value such as true/false, a percentage, or scope it to feature_group, user, group, project, or namespace.",
+		usage:       "Set or update a feature flag's gate (admin only). Provide name and a value such as true/false, a percentage, or scope it to feature_group, user, group, namespace, project, repository, organization, runner, or endpoint.",
 		aliases:     []string{"set feature flag", "enable feature flag", "toggle feature", "configure feature gate"},
 		related:     []string{actionFeatureList, actionFeatureListDefs, actionFeatureDelete},
 		description: "Set a feature flag gate. Returns: the updated feature with its name, state, and gate values. See also: gitlab_list_features, gitlab_delete_feature_flag.",
@@ -837,6 +854,11 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 				SemanticRole:   "feature_flag_value",
 				ValueSource:    "Desired gate value: a boolean, a percentage, or a string GitLab accepts for the gate.",
 				ExampleBinding: "params.value:true",
+			},
+			"endpoint": {
+				SemanticRole:   "feature_flag_endpoint",
+				ValueSource:    "Caller ID of the code path: the method and route pattern of a REST endpoint, or the controller and action.",
+				ExampleBinding: `params.endpoint:"GET /api/v4/projects/:id"`,
 			},
 		},
 	},
@@ -985,13 +1007,13 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Get usage data queries. Returns: the SQL query definitions backing Service Ping metrics. See also: gitlab_get_service_ping, gitlab_get_metric_definitions.",
 	},
 	"gitlab_get_metric_definitions": {
-		usage:       "Get the Service Ping metric definitions (the dictionary describing each usage metric, its category, and data type).",
+		usage:       "Get the Service Ping metric definitions (the dictionary describing each usage metric, its category, and data type). Set include_paths to also learn which source file defines each one.",
 		aliases:     []string{"metric definitions", "usage metric dictionary", "service ping metric definitions"},
 		related:     []string{actionUsageDataPing, actionUsageDataQueries, actionUsageDataNonSQL},
 		description: "Get usage metric definitions. Returns: the metric dictionary with key, description, and category for each Service Ping metric. See also: gitlab_get_service_ping, gitlab_get_usage_queries.",
 	},
 	"gitlab_track_event": {
-		usage:       "Track a single internal usage event (admin only). Provide the event name and optional context for usage analytics.",
+		usage:       "Track a single internal usage event (admin only). Provide the event name and optional context for usage analytics, the project by project_id or by project_path.",
 		aliases:     []string{"track event", "record usage event", "send analytics event"},
 		related:     []string{"admin.usage_data_track_events", actionUsageDataPing},
 		description: "Track one usage event. Returns: a success status. See also: gitlab_track_events, gitlab_get_service_ping.",
@@ -1036,7 +1058,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "List instance OAuth applications. Returns: an array of applications with id, application_id, name, redirect URIs, and scopes. See also: gitlab_create_application, gitlab_delete_application.",
 	},
 	"gitlab_create_application": {
-		usage:       "Create an instance-level OAuth application (admin only). Provide name, redirect_uri, and scopes. Optionally mark it confidential or trusted.",
+		usage:       "Create an instance-level OAuth application (admin only). Provide name, redirect_uri, and scopes. Optionally mark it confidential, and declare its fine-grained permissions in granular_scopes.",
 		aliases:     []string{"create application", "register oauth application", "add instance oauth app"},
 		related:     []string{actionApplicationList, actionApplicationDelete},
 		description: "Create an instance OAuth application. Returns: the application with application_id and secret (shown once). See also: gitlab_list_applications, gitlab_delete_application.",
@@ -1318,7 +1340,7 @@ var adminActionMeta = map[string]adminActionMetaEntry{
 		description: "Purge a group's dependency proxy cache. Returns: a success status. See also: gitlab_group_get, gitlab_get_settings.",
 	},
 	"gitlab_import_from_github": {
-		usage:       "Import a repository from GitHub into GitLab. Provide a GitHub personal access token, the repo_id, and the target namespace.",
+		usage:       "Import a repository from GitHub into GitLab. Provide a GitHub personal access token, the repo_id, and the target namespace. For a large repository GitHub answers with 500 or 502, lower pagination_limit.",
 		aliases:     []string{"import from github", "migrate github repository", "github import"},
 		related:     []string{"admin.import_cancel_github", "admin.import_gists", "admin.import_bitbucket"},
 		description: "Import a repository from GitHub. Returns: the created project for the imported repository with its import status. See also: gitlab_cancel_github_import, gitlab_import_github_gists.",

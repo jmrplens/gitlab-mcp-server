@@ -2565,6 +2565,49 @@ func TestReadHandlers_NotFoundHint_GatedOnTheStatus(t *testing.T) {
 	}
 }
 
+// TestDownloadsByRef_NotFoundHint_FollowsWhetherTheSearchWasSent verifies the
+// two answers to a 404 on a read by ref. Without the wider search the hint
+// offers it, with the release that takes it; with it the hint never offers it
+// again, and names the releases that answer 404 to the parameter itself.
+func TestDownloadsByRef_NotFoundHint_FollowsWhetherTheSearchWasSent(t *testing.T) {
+	const offer = "on GitLab 18.10 or later, set search_recent_successful_pipelines"
+	reads := []struct {
+		name    string
+		refused string
+		call    func(ctx context.Context, c *gitlabclient.Client, search bool) error
+	}{
+		{"archive", "GitLab 18.7 to 18.9 also answer 404", func(ctx context.Context, c *gitlabclient.Client, search bool) error {
+			_, err := DownloadArtifacts(ctx, c, DownloadArtifactsInput{ProjectID: "42", RefName: "main", JobName: "build", SearchRecentPipelines: search})
+			return err
+		}},
+		{"single file", "GitLab 18.9 also answers 404", func(ctx context.Context, c *gitlabclient.Client, search bool) error {
+			_, err := DownloadSingleArtifactByRef(ctx, c, SingleArtifactRefInput{ProjectID: "42", RefName: "main", JobName: "build", ArtifactPath: "a.txt", SearchRecentPipelines: search})
+			return err
+		}},
+	}
+	for _, read := range reads {
+		for _, tc := range []struct {
+			name         string
+			search       bool
+			want, absent string
+		}{
+			{"latest pipeline only", false, offer, read.refused},
+			{"recent pipelines searched", true, read.refused, offer},
+		} {
+			t.Run(read.name+"/"+tc.name, func(t *testing.T) {
+				client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					testutil.RespondJSON(w, http.StatusNotFound, `{"message":"404 Not Found"}`)
+				}))
+				err := read.call(t.Context(), client, tc.search)
+				assertContains(t, err, tc.want)
+				if err != nil && strings.Contains(err.Error(), tc.absent) {
+					t.Errorf("error %q says %q, which does not apply here", err, tc.absent)
+				}
+			})
+		}
+	}
+}
+
 // assertListQuery checks, inside a mock, that every list parameter a caller
 // can set reached the query under GitLab's own spelling; it is called with the
 // values the test sent, so a forwarding dropped from one handler is caught by

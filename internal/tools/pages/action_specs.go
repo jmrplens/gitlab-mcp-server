@@ -107,7 +107,7 @@ func pagesOptions(actionName, individualTool string) toolutil.ActionSpecOptions 
 	// validator, and find's example wrote "value" for it (issue 1272).
 	var overrides []toolutil.InputSchemaOverride
 	if actionName == "pages_domain_get" || actionName == "pages_domain_create" || actionName == "pages_domain_update" || actionName == "pages_domain_delete" ||
-		actionName == "pages_domain_verify" {
+		actionName == "pages_domain_verify" || actionName == "pages_domain_list_all" {
 		guidance["domain"] = toolutil.ParameterGuidance{
 			SemanticRole:   "pages_domain",
 			ValueSource:    "Fully qualified domain name of the Pages domain.",
@@ -164,7 +164,7 @@ var pagesActionMeta = map[string]pagesActionMetadata{
 		related: []string{actionPagesGet, actionPagesUpdate},
 	},
 	"pages_domain_list_all": {
-		usage:   "List the GitLab Pages custom domains across the whole instance (admin only), one page at a time with page and per_page. Use this instead of pages_domain_list when you need every domain on the instance, not just those attached to a single project.",
+		usage:   "List the GitLab Pages custom domains across the whole instance (admin only), one page at a time with page and per_page. Use this instead of pages_domain_list when you need every domain on the instance, not just those attached to a single project, and pass domain to learn which project holds one.",
 		aliases: []string{"list all pages domains", "audit pages custom domains", "show instance pages domains", "enumerate every custom domain"},
 		related: []string{actionDomainList, actionDomainGet, actionDomainCreate},
 	},

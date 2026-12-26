@@ -42,6 +42,7 @@ type UnpublishPagesInput struct {
 // list. GitLab pages GET /pages/domains, and client-go's ListAllPagesDomains
 // takes no options struct, so the page travels as a request option.
 type ListAllDomainsInput struct {
+	Domain string `json:"domain,omitempty" jsonschema:"Return only this Pages domain, matched whole and in any case, such as docs.example.com. GitLab answers 404 when no project holds it. GitLab reads it from 18.6, and an older instance ignores it and lists every domain"`
 	toolutil.PaginationInput
 }
 
@@ -253,8 +254,13 @@ func UnpublishPages(ctx context.Context, client *gitlabclient.Client, input Unpu
 // (GET /pages/domains). Requires administrator access.
 func ListAllDomains(ctx context.Context, client *gitlabclient.Client, input ListAllDomainsInput) (ListAllDomainsOutput, error) {
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	domains, resp, err := client.GL().PagesDomains.ListAllPagesDomains(gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput))
+	domains, resp, err := client.GL().PagesDomains.ListAllPagesDomains(gl.WithContext(ctx), toolutil.PaginationRequestOption(input.PaginationInput),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"domain": input.Domain}))
 	if err != nil {
+		if input.Domain != "" && toolutil.IsHTTPStatus(err, http.StatusNotFound) {
+			return ListAllDomainsOutput{}, toolutil.WrapErrWithHint("gitlab_pages_domain_list_all", err,
+				"no project of the instance holds this Pages domain: check its spelling, a subdomain included, or leave domain out to list every one")
+		}
 		return ListAllDomainsOutput{}, toolutil.WrapErrWithStatusHint("gitlab_pages_domain_list_all", err, http.StatusForbidden,
 			"listing all Pages domains requires admin token")
 	}
