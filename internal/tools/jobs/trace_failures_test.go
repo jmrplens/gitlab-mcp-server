@@ -576,6 +576,25 @@ func TestCutAroundMatch_CutsOnCharacters(t *testing.T) {
 	}
 }
 
+// TestCutAroundMatch_WhereTheBudgetFalls_KeepsWhatFits holds the ends of the
+// cut: a match near the end of the line leaves its share of the budget to what
+// comes before it, a line the pattern does not match is cut from its start,
+// and one with no character in it leaves nothing.
+func TestCutAroundMatch_WhereTheBudgetFalls_KeepsWhatFits(t *testing.T) {
+	for _, tc := range []struct{ name, line, want string }{
+		{"a match at the end", "0123456789KO", "89KO"},
+		{"a match further from it than the budget", "0123KO6789", "3KO6"},
+		{"no match", "0123456789", "0123"},
+		{"no character", strings.Repeat("\xa9", 10), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := cutAroundMatch(tc.line, 4, regexp.MustCompile("KO")); got != tc.want {
+				t.Errorf("cutAroundMatch(%q) = %q, want %q", tc.line, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestShareBudget_SmallWindowsLeaveTheRestToTheLarge verifies how the budget
 // is shared: a window under its share keeps its size and the others split
 // what it does not need, the shares never adding up to more than the budget.
