@@ -2247,6 +2247,74 @@ func TestProjectList_SortWithoutOrderBy(t *testing.T) {
 	}
 }
 
+// TestProjectList_WithAllFilters_SendsEachUnderItsOwnName verifies that
+// ProjectList sends every filter of its route, eight of which client-go's
+// options do not carry, and that a list asking for none of them sends none:
+// revoked false is a filter of its own, so it is sent when given.
+func TestProjectList_WithAllFilters_SendsEachUnderItsOwnName(t *testing.T) {
+	filters := map[string]string{
+		"search":           "ci-bot",
+		"revoked":          "false",
+		"created_after":    "2024-01-01",
+		"created_before":   "2024-12-31",
+		"expires_after":    "2025-01-01",
+		"expires_before":   "2025-12-31",
+		"last_used_after":  "2024-06-01",
+		"last_used_before": "2024-06-30",
+	}
+	client, sent := testutil.RecordQueries(t, `[]`)
+	_, err := ProjectList(t.Context(), client, ProjectListInput{
+		ProjectID:      "42",
+		State:          "active",
+		Search:         "ci-bot",
+		Revoked:        new(false),
+		CreatedAfter:   "2024-01-01",
+		CreatedBefore:  "2024-12-31",
+		ExpiresAfter:   "2025-01-01",
+		ExpiresBefore:  "2025-12-31",
+		LastUsedAfter:  "2024-06-01",
+		LastUsedBefore: "2024-06-30",
+	})
+	if err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	if got := sent.Path(); got != pathProjectTokens {
+		t.Errorf("path = %q, want %q", got, pathProjectTokens)
+	}
+	for param, want := range filters {
+		t.Run(param, func(t *testing.T) {
+			if got, _ := sent.Param(param); got != want {
+				t.Errorf("%s = %q, want %q", param, got, want)
+			}
+		})
+	}
+	if got, _ := sent.Param("state"); got != "active" {
+		t.Errorf("state = %q, want active beside the filters client-go does not model", got)
+	}
+
+	plain, none := testutil.RecordQueries(t, `[]`)
+	if _, err = ProjectList(t.Context(), plain, ProjectListInput{ProjectID: "42"}); err != nil {
+		t.Fatalf(fmtUnexpErr, err)
+	}
+	for param := range filters {
+		t.Run(param, func(t *testing.T) {
+			if got, isSent := none.Param(param); isSent {
+				t.Errorf("%s = %q was sent, and the caller gave none", param, got)
+			}
+		})
+	}
+}
+
+// TestProjectList_InvalidDateFilter_IsRefusedByItsOwnName verifies that a date
+// that does not parse refuses the list, naming the filter, before any request.
+func TestProjectList_InvalidDateFilter_IsRefusedByItsOwnName(t *testing.T) {
+	client := testutil.NewTestClient(t, testutil.ForbiddenHandler(t))
+	_, err := ProjectList(t.Context(), client, ProjectListInput{ProjectID: "42", LastUsedBefore: "31-12-2024"})
+	if err == nil || !strings.Contains(err.Error(), "last_used_before must be a date") {
+		t.Fatalf("ProjectList() error = %v, want the refusal of last_used_before", err)
+	}
+}
+
 // TestGroupList_WithAllFilters verifies that GroupList forwards every list
 // filter (search, revoked, date filters, sort) to the GitLab API.
 func TestGroupList_WithAllFilters(t *testing.T) {

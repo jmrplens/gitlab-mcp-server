@@ -767,7 +767,7 @@ func TestListPATs_WithRevokedFilter(t *testing.T) {
 }
 
 // TestListPATs_WithDateFiltersAndSort verifies that ListPATs forwards the
-// created/last-used date filters, the all state and a named sort order to the
+// created, last-used and expiry date filters, the all state and a named sort order to the
 // GitLab API, and no order_by, which the route does not declare (issue 1670).
 func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -776,6 +776,8 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 			testutil.AssertQueryParam(t, r, "created_before", "2026-12-31")
 			testutil.AssertQueryParam(t, r, "last_used_after", "2026-02-01")
 			testutil.AssertQueryParam(t, r, "last_used_before", "2026-11-30")
+			testutil.AssertQueryParam(t, r, "expires_after", "2027-01-01")
+			testutil.AssertQueryParam(t, r, "expires_before", "2027-02-01")
 			testutil.AssertQueryParam(t, r, "order_by", "")
 			testutil.AssertQueryParam(t, r, "sort", "last_used_desc")
 			testutil.AssertQueryParam(t, r, "state", "all")
@@ -792,6 +794,8 @@ func TestListPATs_WithDateFiltersAndSort(t *testing.T) {
 		CreatedBefore:  "2026-12-31",
 		LastUsedAfter:  "2026-02-01",
 		LastUsedBefore: "2026-11-30",
+		ExpiresAfter:   "2027-01-01",
+		ExpiresBefore:  "2027-02-01",
 		Sort:           "last_used_desc",
 	})
 	if err != nil {

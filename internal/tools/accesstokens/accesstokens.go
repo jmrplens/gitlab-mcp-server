@@ -260,10 +260,45 @@ func fromPersonalToken(t *gl.PersonalAccessToken, extra toolutil.TokenExtra) Out
 
 // ProjectListInput defines parameters for listing project access tokens.
 type ProjectListInput struct {
-	ProjectID toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
-	State     string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
-	Sort      string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
+	ProjectID      toolutil.StringOrInt `json:"project_id" jsonschema:"Project ID or URL-encoded path,required"`
+	State          string               `json:"state,omitempty" jsonschema:"Token state filter: all, active or inactive. Omitted, GitLab lists every state"`
+	Search         string               `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
+	Revoked        *bool                `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
+	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
+	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
+	ExpiresAfter   string               `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
+	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
+	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
+	Sort           string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
+}
+
+// projectTokenFilters returns the filters of the project token list client-go
+// carries on the group and personal lists and not on this one, or the refusal
+// of a date that does not parse.
+func projectTokenFilters(input ProjectListInput) (toolutil.UnmodeledParams, error) {
+	var createdAfter, createdBefore, expiresAfter, expiresBefore, lastUsedAfter, lastUsedBefore *gl.ISOTime
+	if err := toolutil.ParseDateInputs(accessTokenDateInputs(accessTokenDateFilters{
+		createdAfter:   input.CreatedAfter,
+		createdBefore:  input.CreatedBefore,
+		expiresAfter:   input.ExpiresAfter,
+		expiresBefore:  input.ExpiresBefore,
+		lastUsedAfter:  input.LastUsedAfter,
+		lastUsedBefore: input.LastUsedBefore,
+	}, &createdAfter, &createdBefore, &expiresAfter, &expiresBefore, &lastUsedAfter, &lastUsedBefore)...); err != nil {
+		return nil, err
+	}
+	return toolutil.UnmodeledParams{
+		"search":           input.Search,
+		"revoked":          input.Revoked,
+		"created_after":    createdAfter,
+		"created_before":   createdBefore,
+		"expires_after":    expiresAfter,
+		"expires_before":   expiresBefore,
+		"last_used_after":  lastUsedAfter,
+		"last_used_before": lastUsedBefore,
+	}, nil
 }
 
 // ProjectList returns access tokens for a project.
@@ -283,9 +318,14 @@ func ProjectList(ctx context.Context, client *gitlabclient.Client, input Project
 		opts.Sort = input.Sort
 	}
 	toolutil.ApplyListOptions(&opts.ListOptions, input.PaginationInput, toolutil.KeysetPaginationInput{})
+	filters, err := projectTokenFilters(input)
+	if err != nil {
+		return ListOutput{}, err
+	}
 
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
-	tokens, resp, err := client.GL().ProjectAccessTokens.ListProjectAccessTokens(string(input.ProjectID), opts, gl.WithContext(ctx))
+	tokens, resp, err := client.GL().ProjectAccessTokens.ListProjectAccessTokens(string(input.ProjectID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(filters))
 	if err != nil {
 		if toolutil.IsPermissionRefusal(err) {
 			return ListOutput{}, toolutil.WrapErrWithHint(opListProjectTokens, err, hintProjectTokenRole)
@@ -608,11 +648,11 @@ type GroupListInput struct {
 	Search         string               `json:"search,omitempty" jsonschema:"Filter tokens by name (partial match)"`
 	Revoked        *bool                `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
 	CreatedAfter   string               `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created on or before this date (YYYY-MM-DD)"`
+	CreatedBefore  string               `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
 	ExpiresAfter   string               `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
-	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire on or before this date (YYYY-MM-DD)"`
+	ExpiresBefore  string               `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string               `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
+	LastUsedBefore string               `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
 	Sort           string               `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }
@@ -871,8 +911,8 @@ type accessTokenDateFilters struct {
 	lastUsedBefore string
 }
 
-// accessTokenDateInputs names the six date filters the group and personal
-// token lists share, each with the option field it fills. Each refusal names
+// accessTokenDateInputs names the six date filters the three token lists
+// share, each with the date it fills. Each refusal names
 // its own filter: the parser these replaced reported every one of the six as
 // expires_at.
 func accessTokenDateInputs(filters accessTokenDateFilters, createdAfter, createdBefore, expiresAfter, expiresBefore, lastUsedAfter, lastUsedBefore **gl.ISOTime) []toolutil.DateInput {
@@ -928,11 +968,11 @@ type PersonalListInput struct {
 	UserID         int64  `json:"user_id,omitempty" jsonschema:"Filter by user ID (admin only)"`
 	Revoked        *bool  `json:"revoked,omitempty" jsonschema:"Filter by revoked status: true to return only revoked tokens, false for non-revoked"`
 	CreatedAfter   string `json:"created_after,omitempty" jsonschema:"Return tokens created on or after this date (YYYY-MM-DD)"`
-	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created on or before this date (YYYY-MM-DD)"`
+	CreatedBefore  string `json:"created_before,omitempty" jsonschema:"Return tokens created before this date (YYYY-MM-DD)"`
 	ExpiresAfter   string `json:"expires_after,omitempty" jsonschema:"Return tokens that expire on or after this date (YYYY-MM-DD)"`
-	ExpiresBefore  string `json:"expires_before,omitempty" jsonschema:"Return tokens that expire on or before this date (YYYY-MM-DD)"`
+	ExpiresBefore  string `json:"expires_before,omitempty" jsonschema:"Return tokens that expire before this date (YYYY-MM-DD)"`
 	LastUsedAfter  string `json:"last_used_after,omitempty" jsonschema:"Return tokens last used on or after this date (YYYY-MM-DD)"`
-	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used on or before this date (YYYY-MM-DD)"`
+	LastUsedBefore string `json:"last_used_before,omitempty" jsonschema:"Return tokens last used before this date (YYYY-MM-DD)"`
 	Sort           string `json:"sort,omitempty" jsonschema:"Sort order: created_asc, created_desc, expires_asc, expires_desc, last_used_asc, last_used_desc, name_asc, name_desc"`
 	toolutil.PaginationInput
 }

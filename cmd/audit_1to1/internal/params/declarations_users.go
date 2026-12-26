@@ -4,11 +4,11 @@
 package params
 
 // usersDeclarations answers the findings of lot L05 of issue 1599, the params
-// of the user, custom role and token routes this server reaches and does not
-// send: the params client-go's option structs do not model, each declared
-// upstream on the struct that lacks it, and the ones GitLab declares and never
-// applies. paramDeclarations appends it after its own rows, in the order
-// lotDeclarations names the lots.
+// of the user, custom role and token routes client-go's option structs do not
+// model, each declared on the struct that lacks it, as awaited where this
+// server sends it ahead of client-go and as upstream where it does not, and
+// the ones GitLab declares and never applies. paramDeclarations appends it
+// after its own rows, in the order lotDeclarations names the lots.
 func usersDeclarations() []paramDeclaration {
 	// Reasons shared by more than one declaration. They are local so the
 	// coverage profile, which marks function bodies only, sees them.
@@ -58,11 +58,12 @@ func usersDeclarations() []paramDeclaration {
 			"admin_ai_catalog_item", "admin_ai_catalog_item_consumer", "admin_integrations", "admin_protected_branch",
 			"admin_protected_environments", "admin_runners", "admin_security_attributes", "apply_security_scan_profiles",
 			"archive_subgroup", "create_security_scan_profiles", "delete_security_scan_profiles", "destroy_package",
-			"dismiss_vulnerability", "pull_container_image", "push_container_image", "read_agent_artifacts",
-			"read_compliance_dashboard", "read_container_registry_protection_rule", "read_crm_contact",
-			"read_package_protection_rule", "read_security_attribute", "read_security_scan_profiles",
-			"read_virtual_registry", "update_sec_ai_workflow_settings", "update_security_scan_profiles",
-			"update_vulnerability_severity", "update_vulnerability_status")
+			"pull_container_image", "push_container_image", "read_agent_artifacts",
+			"read_compliance_dashboard", "read_crm_contact", "read_security_attribute", "read_security_scan_profiles",
+			"read_virtual_registry", "update_sec_ai_workflow_settings", "update_security_scan_profiles")
+		declared = append(declared, awaiting(route, reasonMemberRolePermissions,
+			"dismiss_vulnerability", "read_container_registry_protection_rule", "read_package_protection_rule",
+			"update_vulnerability_severity", "update_vulnerability_status")...)
 		add(route, categoryDeclaredNotApplied, reasonMemberRoleAdmin,
 			"read_admin_cicd", "read_admin_groups", "read_admin_monitoring", "read_admin_projects",
 			"read_admin_subscription", "read_admin_users")
@@ -71,12 +72,12 @@ func usersDeclarations() []paramDeclaration {
 		"created_after", "created_before", "expires_after", "expires_before",
 		"last_used_after", "last_used_before", "revoked", "search",
 	}
-	add("GET /projects/:id/access_tokens", categoryUpstream, reasonProjectTokenFilters, tokenFilters...)
-	add("GET /users/:user_id/impersonation_tokens", categoryUpstream, reasonImpersonationFilters, tokenFilters...)
-	add("GET /deploy_tokens", categoryUpstream, reasonAllDeployTokens, "active", "page", "per_page")
-	add("GET /projects/:id/deploy_tokens", categoryUpstream, reasonDeployTokenActive, "active")
-	add("GET /groups/:id/deploy_tokens", categoryUpstream, reasonDeployTokenActive, "active")
-	add("GET /groups/:id/manage/personal_access_tokens", categoryUpstream, reasonGroupPATExpiry, "expires_after", "expires_before")
+	declared = append(declared, awaiting("GET /projects/:id/access_tokens", reasonProjectTokenFilters, tokenFilters...)...)
+	declared = append(declared, awaiting("GET /users/:user_id/impersonation_tokens", reasonImpersonationFilters, tokenFilters...)...)
+	declared = append(declared, awaiting("GET /deploy_tokens", reasonAllDeployTokens, "active", "page", "per_page")...)
+	declared = append(declared, awaiting("GET /projects/:id/deploy_tokens", reasonDeployTokenActive, "active")...)
+	declared = append(declared, awaiting("GET /groups/:id/deploy_tokens", reasonDeployTokenActive, "active")...)
+	declared = append(declared, awaiting("GET /groups/:id/manage/personal_access_tokens", reasonGroupPATExpiry, "expires_after", "expires_before")...)
 	add("DELETE /groups/:id/manage/resource_access_tokens/:prat_id", categoryDeclaredNotApplied, reasonRevokeExpiry, "expires_at")
 	add("GET /users", categoryUpstream, reasonUserListFilters, "auditors", "skip_ldap")
 	add("GET /users/:id", categoryDeclaredNotApplied, reasonUserGetCustomAttributes, "custom_attributes")

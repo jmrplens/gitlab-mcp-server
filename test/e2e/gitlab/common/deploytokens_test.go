@@ -49,6 +49,10 @@ func TestDeployTokens_Project_CreateGetListDelete(t *testing.T) {
 		if !containsID(deployTokenIDs(listed.DeployTokens), created.ID) {
 			e.T.Errorf("the deploy tokens of project %d do not hold %d: %+v", project.ID, created.ID, listed.DeployTokens)
 		}
+		live := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListProject, withParams(scope, map[string]any{"active": true}))
+		if !containsID(deployTokenIDs(live.DeployTokens), created.ID) {
+			e.T.Errorf("the active deploy tokens of project %d do not hold %d: %+v", project.ID, created.ID, live.DeployTokens)
+		}
 
 		harness.DoVoid(s, actionAccessDeployTokenDeleteProject, token)
 		after := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListProject, scope)
@@ -72,12 +76,15 @@ func TestDeployTokens_Instance_ListsAProjectsToken(t *testing.T) {
 		s := e.On(surface)
 		created := createProjectDeployToken(e, s, project)
 
-		// The instance listing takes no parameter, so it is the first page of
-		// every live token; the ones earlier tests minted are deleted with
-		// their projects, which keeps that page short.
-		everywhere := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListAll, nil)
+		// The tokens earlier tests minted are deleted with their projects, so
+		// the live ones fit the longest page GitLab serves.
+		everywhere := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListAll, map[string]any{"active": true, "per_page": 100})
 		if !containsID(deployTokenIDs(everywhere.DeployTokens), created.ID) {
 			e.T.Errorf("the instance's deploy tokens do not hold %d of project %d: %d listed", created.ID, project.ID, len(everywhere.DeployTokens))
+		}
+		one := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListAll, map[string]any{"page": 1, "per_page": 1})
+		if len(one.DeployTokens) != 1 {
+			e.T.Errorf("a page of one deploy token answered %d", len(one.DeployTokens))
 		}
 	})
 }
@@ -141,6 +148,10 @@ func TestDeployTokens_Group_CreateGetListDelete(t *testing.T) {
 		listed := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListGroup, scope)
 		if !containsID(deployTokenIDs(listed.DeployTokens), created.ID) {
 			e.T.Errorf("the deploy tokens of group %d do not hold %d: %+v", group.ID, created.ID, listed.DeployTokens)
+		}
+		live := harness.Do[deploytokens.ListOutput](s, actionAccessDeployTokenListGroup, withParams(scope, map[string]any{"active": true}))
+		if !containsID(deployTokenIDs(live.DeployTokens), created.ID) {
+			e.T.Errorf("the active deploy tokens of group %d do not hold %d: %+v", group.ID, created.ID, live.DeployTokens)
 		}
 
 		harness.DoVoid(s, actionAccessDeployTokenDeleteGroup, token)

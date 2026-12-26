@@ -196,6 +196,7 @@ type AddInput struct {
 	AccessLevel  int                  `json:"access_level" jsonschema:"Access level (5=Minimal access (only on a top-level group with a Premium or Ultimate license), 10=Guest, 15=Planner, 20=Reporter, 25=Security Manager, 30=Developer, 40=Maintainer, 50=Owner). A group grants no other level,required"`
 	ExpiresAt    string               `json:"expires_at,omitempty" jsonschema:"Membership expiration date (YYYY-MM-DD)"`
 	MemberRoleID int64                `json:"member_role_id,omitempty" tier:"ultimate" jsonschema:"Custom member role ID to assign. Ultimate only. The role's base access level must match access_level"`
+	InviteSource string               `json:"invite_source,omitempty" jsonschema:"Label GitLab records in its own usage tracking as where the member was added from (members-api when omitted). It changes nothing about the membership"`
 }
 
 // EditInput contains parameters for editing a group member.
@@ -353,6 +354,7 @@ func AddMember(ctx context.Context, client *gitlabclient.Client, input AddInput)
 	ctx, captured := gitlabclient.WithResponseCapture(ctx)
 	m, _, err := client.GL().GroupMembers.AddGroupMember(
 		string(input.GroupID), opts, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"invite_source": input.InviteSource}),
 	)
 	if err != nil {
 		if toolutil.IsHTTPStatus(err, http.StatusConflict) {

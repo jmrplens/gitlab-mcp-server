@@ -140,7 +140,7 @@ type groupCredentialActionMetaEntry struct {
 // groupsshcerts surfaces.
 var groupCredentialActionMeta = map[string]groupCredentialActionMetaEntry{
 	"gitlab_list_group_personal_access_tokens": {
-		usage:   "Inventory the enterprise personal access tokens issued under a group. Use when auditing which group-owned PATs exist, their scopes, owners, expiry, and revocation state. Filter by search, state, revoked, created/last-used dates. GitLab serves the credentials inventory on GitLab.com only. Requires Ultimate and Owner or admin access.",
+		usage:   "Inventory the enterprise personal access tokens issued under a group. Use when auditing which group-owned PATs exist, their scopes, owners, expiry, and revocation state. Filter by search, state, revoked, created/last-used/expiry dates. GitLab serves the credentials inventory on GitLab.com only. Requires Ultimate and Owner or admin access.",
 		aliases: []string{"audit group personal access tokens", "list enterprise group PATs", "group token inventory", "review group-owned access tokens"},
 		related: []string{"group.credential_revoke_pat", "group.credential_list_ssh_keys", actionGroupGet},
 	},

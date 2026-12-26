@@ -1203,6 +1203,111 @@ func TestCreateGroup_WithDescriptionAndPermissions(t *testing.T) {
 	}
 }
 
+// TestCreate_PermissionsClientGoDoesNotModel_ReachTheBody verifies that both
+// creates send the five permissions gl.CreateMemberRoleOptions does not carry
+// beside the ones it does, an explicit false included, and that a role asking
+// for none of them sends no key for any.
+func TestCreate_PermissionsClientGoDoesNotModel_ReachTheBody(t *testing.T) {
+	asked := UnmodeledPermissions{
+		DismissVulnerability:                new(true),
+		UpdateVulnerabilitySeverity:         new(true),
+		UpdateVulnerabilityStatus:           new(false),
+		ReadContainerRegistryProtectionRule: new(true),
+		ReadPackageProtectionRule:           new(true),
+	}
+	want := map[string]bool{
+		"dismiss_vulnerability":                   true,
+		"update_vulnerability_severity":           true,
+		"update_vulnerability_status":             false,
+		"read_container_registry_protection_rule": true,
+		"read_package_protection_rule":            true,
+	}
+	creates := []struct {
+		name string
+		path string
+		call roleCreate
+	}{
+		{name: "instance", path: "/api/v4/member_roles", call: func(ctx context.Context, client *gitlabclient.Client, permissions UnmodeledPermissions) error {
+			_, err := CreateInstance(ctx, client, CreateInstanceInput{
+				BaseAccessLevel: 10, ReadVulnerability: new(true), UnmodeledPermissions: permissions,
+			})
+			return err
+		}},
+		{name: "group", path: "/api/v4/groups/mygroup/member_roles", call: func(ctx context.Context, client *gitlabclient.Client, permissions UnmodeledPermissions) error {
+			_, err := CreateGroup(ctx, client, CreateGroupInput{
+				GroupID: "mygroup", BaseAccessLevel: 10, ReadVulnerability: new(true), UnmodeledPermissions: permissions,
+			})
+			return err
+		}},
+	}
+	for _, create := range creates {
+		t.Run(create.name, func(t *testing.T) {
+			body := sentByRoleCreate(t, create.path, create.call, asked)
+			if body["read_vulnerability"] != true {
+				t.Errorf("read_vulnerability = %v, want true beside the ones client-go does not model", body["read_vulnerability"])
+			}
+			for permission, value := range want {
+				if body[permission] != value {
+					t.Errorf("%s = %v, want %t", permission, body[permission], value)
+				}
+			}
+			body = sentByRoleCreate(t, create.path, create.call, UnmodeledPermissions{})
+			for permission := range want {
+				if value, sent := body[permission]; sent {
+					t.Errorf("%s = %v was sent, and the caller gave none", permission, value)
+				}
+			}
+		})
+	}
+}
+
+// roleCreate is one of the two creates, called with the permissions
+// client-go does not model.
+type roleCreate func(ctx context.Context, client *gitlabclient.Client, permissions UnmodeledPermissions) error
+
+// sentByRoleCreate runs one create against a mock of its route and returns the
+// body it sent.
+func sentByRoleCreate(t *testing.T, path string, create roleCreate, permissions UnmodeledPermissions) map[string]any {
+	t.Helper()
+	var body map[string]any
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		testutil.AssertRequestMethod(t, r, http.MethodPost)
+		testutil.AssertRequestPath(t, r, path)
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+		}
+		testutil.RespondJSON(w, http.StatusCreated, memberRoleJSON)
+	}))
+	if err := create(t.Context(), client, permissions); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	return body
+}
+
+// TestCreate_PermissionWithoutTheOneItNeeds_NamesIt verifies that the 400
+// GitLab answers a permission whose requirement the role lacks reaches the
+// caller with what to send instead, on the group route too, where every other
+// 400 is read as the deprecation of group roles.
+func TestCreate_PermissionWithoutTheOneItNeeds_NamesIt(t *testing.T) {
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondJSON(w, http.StatusBadRequest,
+			`{"message":"400 Bad request - Read vulnerability has to be enabled in order to enable Dismiss vulnerability"}`)
+	}))
+	asked := UnmodeledPermissions{DismissVulnerability: new(true)}
+	_, instanceErr := CreateInstance(t.Context(), client, CreateInstanceInput{BaseAccessLevel: 10, UnmodeledPermissions: asked})
+	_, groupErr := CreateGroup(t.Context(), client, CreateGroupInput{GroupID: "mygroup", BaseAccessLevel: 10, UnmodeledPermissions: asked})
+	for name, err := range map[string]error{"instance": instanceErr, "group": groupErr} {
+		t.Run(name, func(t *testing.T) {
+			if err == nil || !strings.Contains(err.Error(), missingRequirementHint) {
+				t.Fatalf("error = %v, want the permission the role lacks named", err)
+			}
+			if strings.Contains(err.Error(), "deprecated") {
+				t.Errorf("error = %v, want no word of the deprecation of group roles", err)
+			}
+		})
+	}
+}
+
 // TestListInstance_EmptyList verifies that ListInstance handles an empty JSON
 // array response and returns an empty roles slice (not nil).
 func TestListInstance_EmptyList(t *testing.T) {

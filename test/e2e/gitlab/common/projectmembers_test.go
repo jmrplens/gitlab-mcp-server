@@ -12,13 +12,22 @@
 package common
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/members"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/fixture"
 	"github.com/jmrplens/gitlab-mcp-server/v3/test/e2e/internal/harness"
+)
+
+// The polling an unassignment takes: GitLab takes a removed member off their
+// issues and merge requests from a background job.
+const (
+	unassignInterval = 2 * time.Second
+	unassignWait     = 3 * time.Minute
 )
 
 // memberIDs lists the user ids of a member listing.
@@ -32,7 +41,8 @@ func memberIDs(listed []members.Output) []int64 {
 
 // TestProjectMembers_Lifecycle_AddEditAndRemove adds a disposable user to
 // a personal project of each surface's own as a Developer, raises it to
-// Maintainer, finds it in the listing, and removes it. Before the add, a
+// Maintainer, finds it in the listing, assigns it an issue, and removes it
+// with unassign_issuables, which takes it off the issue. Before the add, a
 // level outside the set GitLab takes is refused by the server itself, in
 // words that name the parameter and the levels, and the user is not a
 // member afterwards (issue 1508): the served schema states the levels in
@@ -57,7 +67,7 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 			e.T.Fatalf("the project lists user %d after the refused add, want the refusal made before GitLab was asked", user.ID)
 		}
 
-		added := harness.Do[members.Output](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions)}))
+		added := harness.Do[members.Output](s, actionProjectMemberAdd, withParams(member, map[string]any{"access_level": int64(gl.DeveloperPermissions), "invite_source": "e2e"}))
 		if added.ID != user.ID || added.AccessLevel != int(gl.DeveloperPermissions) {
 			e.T.Errorf("member_add answered user %d at level %d, want %d as a Developer", added.ID, added.AccessLevel, user.ID)
 		}
@@ -70,10 +80,28 @@ func TestProjectMembers_Lifecycle_AddEditAndRemove(t *testing.T) {
 			e.T.Errorf("the project lists the members %v, want user %d among them", memberIDs(listed.Members), user.ID)
 		}
 
-		harness.DoVoid(s, actionProjectMemberDelete, member)
+		assigned, _, err := e.Client().GL().Issues.CreateIssue(project.ID, &gl.CreateIssueOptions{Title: new("assigned to a member"), AssigneeIDs: &[]int64{user.ID}}, gl.WithContext(e.Ctx))
+		if err != nil {
+			e.T.Fatalf("creating an issue assigned to user %d: %v", user.ID, err)
+		}
+
+		harness.DoVoid(s, actionProjectMemberDelete, withParams(member, map[string]any{"unassign_issuables": true, "skip_subresources": true}))
 		remaining := harness.Do[members.ListOutput](s, actionProjectMembers, params)
 		if containsID(memberIDs(remaining.Members), user.ID) {
 			e.T.Errorf("the project still lists user %d after the member was removed", user.ID)
+		}
+
+		// GitLab unassigns from a background job.
+		fixture.DrainSidekiq(e.Ctx, e.Client())
+		err = harness.Poll(e.Ctx, unassignInterval, unassignWait, func() (bool, string, error) {
+			issue, _, getErr := e.Client().GL().Issues.GetIssue(project.ID, assigned.IID, gl.WithContext(e.Ctx))
+			if getErr != nil {
+				return false, "", getErr
+			}
+			return len(issue.Assignees) == 0, fmt.Sprintf("%d assignee(s) left", len(issue.Assignees)), nil
+		})
+		if err != nil {
+			e.T.Errorf("issue %d kept its assignee after the member was removed with unassign_issuables: %v", assigned.IID, err)
 		}
 	})
 }

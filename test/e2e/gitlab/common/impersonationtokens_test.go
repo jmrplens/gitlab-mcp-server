@@ -83,6 +83,10 @@ func TestImpersonationTokens_Lifecycle_CreateGetListRevoke(t *testing.T) {
 		if containsID(impersonationTokenIDs(active.Tokens), created.ID) {
 			e.T.Errorf("token %d is still listed as active after its revocation", created.ID)
 		}
+		found := harness.Do[impersonationtokens.ListOutput](s, actionUserListImpersonationTokens, withParams(owner, map[string]any{"revoked": true, "search": name}))
+		if !containsID(impersonationTokenIDs(found.Tokens), created.ID) {
+			e.T.Errorf("the revoked impersonation tokens named %q do not hold %d: %+v", name, created.ID, found.Tokens)
+		}
 	})
 }
 

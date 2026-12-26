@@ -46,6 +46,12 @@ func TestGroupSAMLLinks_NoSSO_EveryActionIsRefusedWithTheSSOHint(t *testing.T) {
 		assertMentions(e, "the SAML link read", refused, hint...)
 		refused = harness.Refused(s, actionGroupSAMLLinkDelete, named, harness.FailureForbidden)
 		assertMentions(e, "the SAML link delete", refused, hint...)
+
+		provided := withParams(named, map[string]any{"provider": "saml"})
+		refused = harness.Refused(s, actionGroupSAMLLinkGet, provided, harness.FailureForbidden)
+		assertMentions(e, "the SAML link read of one provider", refused, hint...)
+		refused = harness.Refused(s, actionGroupSAMLLinkDelete, provided, harness.FailureForbidden)
+		assertMentions(e, "the SAML link delete of one provider", refused, hint...)
 	})
 }
 

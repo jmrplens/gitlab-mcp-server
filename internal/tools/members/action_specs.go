@@ -127,6 +127,8 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 
 	switch individualTool {
 	case "gitlab_project_members_list":
+		// The route filters by these two states alone (lib/api/members.rb).
+		opts.InputSchemaOverrides = []toolutil.InputSchemaOverride{toolutil.SchemaEnumOverride("state", "awaiting", "active")}
 		opts.Usage = "List the members of a project, including members inherited from parent groups. Filter with query, user_ids, and show_seat_info. Page with offset pagination."
 		opts.Aliases = []string{individualTool, "list project members", "who has access to project", "show project team", "project collaborators"}
 		opts.RelatedActions = []string{actionMemberGet, actionMemberAdd, actionProjectGet, actionUserGet}
@@ -186,13 +188,13 @@ func memberOptions(individualTool string) toolutil.ActionSpecOptions {
 		}
 		opts.IndividualTool.Description = "Edit a project member's access level, expiry, or custom member role. Returns: the updated membership. Requires at least the same access level as the target member. See also: gitlab_project_member_add, gitlab_project_member_delete, gitlab_project_members_list."
 	case "gitlab_project_member_delete":
-		opts.Usage = "Remove a member from a project by user_id. Destructive and requires confirmation. Requires Maintainer. The last Owner cannot be removed."
+		opts.Usage = "Remove a member from a project by user_id. Destructive and requires confirmation. Requires Maintainer. The last Owner cannot be removed. The member stays assigned to the project's issues and merge requests unless unassign_issuables is true, and the invitations to the project they sent and nobody accepted go with them unless skip_subresources is true."
 		opts.Aliases = []string{individualTool, "remove project member", "revoke project access", "delete membership", "kick user from project"}
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberEdit}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{paramProjectID: projectIDGuidance, paramUserID: userIDGuidance}
 		opts.IndividualTool.Description = "Remove a member from a project (destructive, requires confirmation). Requires Maintainer. The last Owner of a project cannot be removed. Returns: a success confirmation naming the removed member. See also: gitlab_project_member_edit, gitlab_project_members_list."
 	case "gitlab_project_member_direct_list":
-		opts.Usage = "List the members of a project itself, without the ones it inherits from parent groups, the list GitLab's project members page shows as direct. Filter with query, user_ids and show_seat_info. Use " + actionMembersList + " for every member, inherited ones included."
+		opts.Usage = "List the members of a project itself, without the ones it inherits from parent groups, the list GitLab's project members page shows as direct. Filter with query and user_ids, leave users out with skip_users, and add seat usage with show_seat_info. Use " + actionMembersList + " for every member, inherited ones included."
 		opts.Aliases = []string{individualTool, "direct project members", "project's own members", "members added to project directly"}
 		opts.RelatedActions = []string{actionMembersList, actionMemberGet, actionMemberAdd}
 		opts.ParameterGuidance = map[string]toolutil.ParameterGuidance{paramProjectID: projectIDGuidance}

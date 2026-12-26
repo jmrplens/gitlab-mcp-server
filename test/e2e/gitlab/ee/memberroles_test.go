@@ -54,10 +54,13 @@ func TestMemberRoles_InstanceLevel_CreatesListsAndDeletes(t *testing.T) {
 
 		created := harness.Do[memberroles.Output](s, actionMemberRoleCreateInstance, map[string]any{
 			"name": e.Name("role"), "base_access_level": memberRoleBaseAccessLevel,
-			"description": "e2e instance custom role", "read_code": true,
+			"description": "e2e instance custom role", "read_code": true, "read_package_protection_rule": true,
 		})
 		if created.ID == 0 {
 			e.T.Fatalf("create_instance answered %+v, want a role with an ID", created)
+		}
+		if e.GitLabAtLeast(19, 7) && (created.ReadPackageProtectionRule == nil || !*created.ReadPackageProtectionRule) {
+			e.T.Errorf("create_instance answered read_package_protection_rule %v, want the permission the role was given", created.ReadPackageProtectionRule)
 		}
 		e.Defer("instance member role", func(ctx context.Context) error {
 			_, err := e.Client().GL().MemberRolesService.DeleteInstanceMemberRole(created.ID, gl.WithContext(ctx))

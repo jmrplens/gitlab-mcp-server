@@ -48,6 +48,61 @@ func TestListAll_Success(t *testing.T) {
 	}
 }
 
+// TestLists_ActiveAndPage_ReachTheQueryOnlyWhenGiven holds the active filter
+// of the three deploy token lists, and the page of the instance's, which
+// client-go's ListAllDeployTokens takes no options for, to the query each
+// becomes: a value the caller gave is sent under the name GitLab declares, and
+// one left out, false included since GitLab reads it as no filter, is not sent
+// at all.
+func TestLists_ActiveAndPage_ReachTheQueryOnlyWhenGiven(t *testing.T) {
+	page := toolutil.PaginationInput{Page: 2, PerPage: 50}
+	lists := []struct {
+		name string
+		path string
+		call func(client *gitlabclient.Client, active bool, page toolutil.PaginationInput) error
+	}{
+		{name: "instance", path: "/api/v4/deploy_tokens", call: func(client *gitlabclient.Client, active bool, page toolutil.PaginationInput) error {
+			_, err := ListAll(t.Context(), client, ListAllInput{Active: active, PaginationInput: page})
+			return err
+		}},
+		{name: "project", path: "/api/v4/projects/10/deploy_tokens", call: func(client *gitlabclient.Client, active bool, page toolutil.PaginationInput) error {
+			_, err := ListProject(t.Context(), client, ListProjectInput{ProjectID: "10", Active: active, PaginationInput: page})
+			return err
+		}},
+		{name: "group", path: "/api/v4/groups/5/deploy_tokens", call: func(client *gitlabclient.Client, active bool, page toolutil.PaginationInput) error {
+			_, err := ListGroup(t.Context(), client, ListGroupInput{GroupID: "5", Active: active, PaginationInput: page})
+			return err
+		}},
+	}
+	for _, list := range lists {
+		t.Run(list.name+" with the filter and a page", func(t *testing.T) {
+			client, sent := testutil.RecordQueries(t, `[]`)
+			if err := list.call(client, true, page); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			if got := sent.Path(); got != list.path {
+				t.Errorf("path = %q, want %q", got, list.path)
+			}
+			for param, want := range map[string]string{"active": "true", "page": "2", "per_page": "50"} {
+				if got, _ := sent.Param(param); got != want {
+					t.Errorf("%s = %q, want %q", param, got, want)
+				}
+			}
+		})
+		t.Run(list.name+" with neither", func(t *testing.T) {
+			client, sent := testutil.RecordQueries(t, `[]`)
+			if err := list.call(client, false, toolutil.PaginationInput{}); err != nil {
+				t.Fatalf(fmtUnexpErr, err)
+			}
+			for _, param := range []string{"active", "page", "per_page"} {
+				if got, isSent := sent.Param(param); isSent {
+					t.Errorf("%s = %q was sent, and the caller gave none", param, got)
+				}
+			}
+		})
+	}
+}
+
 // ---------------------------------------------------------------------------
 // ListProject
 // ---------------------------------------------------------------------------.

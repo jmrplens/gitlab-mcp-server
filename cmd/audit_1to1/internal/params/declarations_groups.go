@@ -59,6 +59,10 @@ func groupsDeclarations() []paramDeclaration {
 		reasonMemberState = "client-go's ListGroupMembersOptions and ListProjectMembersOptions do not model state, which " +
 			"lib/api/members.rb declares on GET :id/members/all (optional_state_filter_ee) and " +
 			"ee/lib/ee/api/helpers/members_helpers.rb applies (members.with_state)"
+		reasonProjectSAMLIdentity = "lib/api/members.rb declares with_saml_identity on GET :id/members of a project as of a " +
+			"group, and ee/lib/ee/api/helpers/members_helpers.rb reads it only when the source has a saml_provider and " +
+			"the caller holds read_group_saml_identity on it: Project has no saml_provider, and config/authz/roles/owner.yml " +
+			"grants the ability on the group boundary alone, so a project's listing never applies it"
 		reasonInviteSource = "client-go's AddGroupMemberOptions and AddProjectMemberOptions do not model invite_source, " +
 			"which lib/api/members.rb declares on POST :id/members (default members-api) and Members::CreateService " +
 			"records as the source of the invitation"
@@ -111,15 +115,16 @@ func groupsDeclarations() []paramDeclaration {
 		add(route, categoryDeclaredNotApplied, reasonCustomAttributesUnread, "custom_attributes")
 	}
 	declared = append(declared, awaiting("GET /groups/:id/members", reasonMemberFilters, "skip_users", "with_saml_identity")...)
-	declared = append(declared, awaiting("GET /groups/:id/members/all", reasonMemberState, "state")...)
-	add("GET /projects/:id/members", categoryUpstream, reasonMemberFilters, "skip_users", "with_saml_identity")
-	add("GET /projects/:id/members/all", categoryUpstream, reasonMemberState, "state")
+	add("GET /projects/:id/members", categoryDeclaredNotApplied, reasonProjectSAMLIdentity, "with_saml_identity")
+	declared = append(declared, awaiting("GET /projects/:id/members", reasonMemberFilters, "skip_users")...)
 	for _, scope := range []string{"groups", "projects"} {
-		add("POST /"+scope+"/:id/members", categoryUpstream, reasonInviteSource, "invite_source")
+		declared = append(declared, awaiting("GET /"+scope+"/:id/members/all", reasonMemberState, "state")...)
+		declared = append(declared, awaiting("POST /"+scope+"/:id/members", reasonInviteSource, "invite_source")...)
 	}
-	add("DELETE /projects/:id/members/:user_id", categoryUpstream, reasonProjectMemberDelete, "skip_subresources", "unassign_issuables")
+	declared = append(declared, awaiting("DELETE /projects/:id/members/:user_id", reasonProjectMemberDelete,
+		"skip_subresources", "unassign_issuables")...)
 	for _, verb := range []string{"GET", "DELETE"} {
-		add(verb+" /groups/:id/saml_group_links/:saml_group_name", categoryUpstream, reasonSAMLProvider, "provider")
+		declared = append(declared, awaiting(verb+" /groups/:id/saml_group_links/:saml_group_name", reasonSAMLProvider, "provider")...)
 	}
 	return declared
 }

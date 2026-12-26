@@ -141,6 +141,10 @@ func TestProjectMembers_ImportFromAnotherProjectAndListDirect(t *testing.T) {
 		if len(direct.Members) != 1 || direct.Members[0].ID != user.ID || direct.Members[0].AccessLevel != int(gl.DeveloperPermissions) {
 			e.T.Errorf("member_direct_list answered %+v, want %s as a Developer", direct.Members, user.Username)
 		}
+		others := harness.Do[members.ListOutput](s, actionMemberDirectList, withParams(params, map[string]any{"skip_users": []int64{user.ID}}))
+		if ids := memberIDs(others.Members); len(ids) == 0 || containsID(ids, user.ID) {
+			e.T.Errorf("member_direct_list leaving out user %d answered %v, want the other members", user.ID, ids)
+		}
 	})
 }
 

@@ -5,6 +5,7 @@ package groupsaml
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	gl "gitlab.com/gitlab-org/api/client-go/v3"
@@ -342,6 +343,20 @@ func SAMLUsersList(ctx context.Context, client *gitlabclient.Client, input SAMLU
 type GetInput struct {
 	GroupID       string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	SAMLGroupName string `json:"saml_group_name" jsonschema:"Name of the SAML group,required"`
+	// Provider is a pointer because the empty string selects something: the
+	// link that names no provider.
+	Provider *string `json:"provider,omitempty" jsonschema:"Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique"`
+}
+
+// linkByNameError describes the refusal of a read or a deletion of one link by
+// its name. GitLab answers 422 only when several links share the name and the
+// request names no provider, which none of the causes of the other refusals
+// explains.
+func linkByNameError(operation string, err error) error {
+	if toolutil.IsHTTPStatus(err, http.StatusUnprocessableEntity) {
+		return toolutil.WrapErrWithHint(operation, err, "several SAML group links of this group have that name: set provider to the one meant, as group.saml_link_list shows it, or to an empty string for the link with no provider")
+	}
+	return toolutil.WrapErrWithHint(operation, err, groupSAMLLinkHint)
 }
 
 // Get retrieves a single SAML link for a group.
@@ -352,9 +367,10 @@ func Get(ctx context.Context, client *gitlabclient.Client, input GetInput) (Outp
 	if input.SAMLGroupName == "" {
 		return Output{}, toolutil.ErrFieldRequired("saml_group_name")
 	}
-	link, _, err := client.GL().Groups.GetGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx))
+	link, _, err := client.GL().Groups.GetGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"provider": input.Provider}))
 	if err != nil {
-		return Output{}, toolutil.WrapErrWithHint("get group SAML link", err, groupSAMLLinkHint)
+		return Output{}, linkByNameError("get group SAML link", err)
 	}
 	return toOutput(link), nil
 }
@@ -396,6 +412,8 @@ func Add(ctx context.Context, client *gitlabclient.Client, input AddInput) (Outp
 type DeleteInput struct {
 	GroupID       string `json:"group_id" jsonschema:"Group ID or URL-encoded path,required"`
 	SAMLGroupName string `json:"saml_group_name" jsonschema:"Name of the SAML group to delete,required"`
+	// Provider is a pointer for the reason GetInput's is.
+	Provider *string `json:"provider,omitempty" jsonschema:"Provider of the link, needed when the group has several links with this SAML group name: the provider group.saml_link_list shows, or an empty string for the link that has none (GitLab 18.2 or later). Omit it when the name is unique"`
 }
 
 // Delete removes a group SAML link.
@@ -406,9 +424,10 @@ func Delete(ctx context.Context, client *gitlabclient.Client, input DeleteInput)
 	if input.SAMLGroupName == "" {
 		return toolutil.ErrFieldRequired("saml_group_name")
 	}
-	_, err := client.GL().Groups.DeleteGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx))
+	_, err := client.GL().Groups.DeleteGroupSAMLLink(input.GroupID, input.SAMLGroupName, gl.WithContext(ctx),
+		toolutil.SendUnmodeledParams(toolutil.UnmodeledParams{"provider": input.Provider}))
 	if err != nil {
-		return toolutil.WrapErrWithHint("delete group SAML link", err, groupSAMLLinkHint)
+		return linkByNameError("delete group SAML link", err)
 	}
 	return nil
 }
