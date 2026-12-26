@@ -90,22 +90,25 @@ func listsTheMarker(text string) bool {
 // marker, whatever follows it.
 const markedQueryValue = `\?(?:[^\s#]*&)?[^\s=&#]*=` + toolutil.RedactedSecretValue
 
+// markedUser matches the user of an address, from its two slashes, that is the
+// marker or whose password is.
+const markedUser = `//(?:` + toolutil.RedactedSecretValue + `(?::[^\s/?#]*)?|[^\s/?#]*:` + toolutil.RedactedSecretValue + `)@`
+
 // markerInAddress matches an address with a scheme, anywhere in a text, that
 // holds the marker where [toolutil.RedactSecretParams] writes it inside a URL:
 // as the user, as a whole query value or as the whole fragment. A marker in
 // the password is matched as well. It reads the text rather than parsing each
 // address, since a comma can separate two or belong to one, and Markdown and
 // HTML write one between brackets or quotes, which end the value here.
-var markerInAddress = regexp.MustCompile(`://(?:` +
-	`(?:` + toolutil.RedactedSecretValue + `(?::[^\s/?#]*)?|[^\s/?#]*:` + toolutil.RedactedSecretValue + `)@|` +
-	`[^\s#]*` + markedQueryValue + `(?:[&#,)\]>"'\s]|$)|` +
-	`[^\s#]*#` + toolutil.RedactedSecretValue + `(?:[,)\]>"'\s]|$))`)
+var markerInAddress = regexp.MustCompile(`:(?:` + markedUser + `|` +
+	`//[^\s#]*` + markedQueryValue + `(?:[&#,)\]>"'\s]|$)|` +
+	`//[^\s#]*#` + toolutil.RedactedSecretValue + `(?:[,)\]>"'\s]|$))`)
 
 // markerInRelativeAddress matches a text that is one address with no scheme,
-// which GitLab takes for grafana_url, with the marker as a query value or as
-// the fragment.
-var markerInRelativeAddress = regexp.MustCompile(`^\s*[^\s#]*(?:` +
-	markedQueryValue + `(?:[&#]\S*)?|#` + toolutil.RedactedSecretValue + `)\s*$`)
+// which GitLab takes for grafana_url, with the marker as the user, as a query
+// value or as the fragment.
+var markerInRelativeAddress = regexp.MustCompile(`^\s*(?:` + markedUser + `\S*|[^\s#]*(?:` +
+	markedQueryValue + `(?:[&#]\S*)?|#` + toolutil.RedactedSecretValue + `))\s*$`)
 
 // unconfirmedSettings are the settings of a patch the answer does not hold as
 // they were sent, in order. GitLab saves what it accepts and answers 200
@@ -123,8 +126,10 @@ func unconfirmedSettings(patch, answer map[string]any) []string {
 		answered, present := answer[name]
 		spec := unmodeledSettings[name]
 		// A null that puts the default back is answered with the default, and
-		// GitLab saves "all" protocols for Git as an empty text.
+		// so is an empty hostname for private commit emails. GitLab saves "all"
+		// protocols for Git as an empty text.
 		putBack := spec.resets && patch[key] == nil ||
+			name == "commit_email_hostname" && isUnset(patch[key]) ||
 			name == "enabled_git_access_protocol" && patch[key] == "all" && isUnset(answered)
 		if !present || !putBack && !confirms(patch[key], answered, len(spec.values) > 0) {
 			unconfirmed = append(unconfirmed, name)

@@ -137,6 +137,8 @@ func TestUpdate_ValueAnAnswerHid_IsRefused(t *testing.T) {
 		{name: "as a query value after one with a comma", key: "home_page_url", value: "https://h.example/?ids=1,2&token=REDACTED"},
 		{name: "in an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana?orgId=1"})["grafana_url"]},
 		{name: "as the fragment of an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "/-/grafana#a"})["grafana_url"]},
+		{name: "as the user of an address with no scheme", key: "grafana_url", value: publishedSettings(map[string]any{"grafana_url": "//user:pw@grafana.example.com/x"})["grafana_url"]},
+		{name: "as the password of an address with no scheme", key: "grafana_url", value: " //user:REDACTED@grafana.example.com "},
 		{name: "as a query value of a Markdown link", key: "help_page_text", value: "See [the guide](https://docs.example/guide?token=REDACTED)"},
 		{name: "as the user of a bracketed link", key: "help_page_text", value: "See <https://REDACTED@docs.example/guide>"},
 	}
@@ -181,6 +183,8 @@ func TestUpdate_TextThatMentionsTheMarker_IsSent(t *testing.T) {
 		"See https://REDACTED.example/guide,or ask",
 		"See https://docs.example/guide, REDACTED, or ask",
 		"INTERNAL,REDACTED,SECRET",
+		"// REDACTED@example.com",
+		"//REDACTED.example.com/guide",
 	} {
 		t.Run(text, func(t *testing.T) {
 			if body := updateBody(t, map[string]any{"help_page_text": text}); body["help_page_text"] != text {
@@ -204,6 +208,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_chat_expiration_column": "created_at",
 		"oauth_access_token_expires_in": 7200,
 		"enabled_git_access_protocol": "",
+		"commit_email_hostname": "users.noreply.gitlab.example.com",
 		"security_scan_stale_after_days": 90,
 		"jira_forge_app_id": "",
 		"max_personal_access_token_lifetime": 90,
@@ -225,6 +230,7 @@ func TestUpdate_SettingsTheAnswerDoesNotShow_AreNamed(t *testing.T) {
 		"duo_chat_expiration_column":         "created_at",
 		"oauth_access_token_expires_in":      nil,
 		"enabled_git_access_protocol":        "all",
+		"commit_email_hostname":              "",
 		"security_scan_stale_after_days":     nil,
 		"jira_forge_app_id":                  nil,
 		"max_personal_access_token_lifetime": nil,
