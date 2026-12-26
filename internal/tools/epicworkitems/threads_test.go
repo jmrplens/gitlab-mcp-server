@@ -15,10 +15,11 @@ import (
 // notesPage is one page of a thread's notes: the notes, and the cursor to the
 // next page when one follows.
 func notesPage(next string, notes ...int) *NoteConnection[int] {
-	return &NoteConnection[int]{
-		PageInfo: toolutil.GraphQLRawForwardPageInfo{HasNextPage: next != "", EndCursor: next},
-		Nodes:    notes,
+	page := &NoteConnection[int]{PageInfo: toolutil.GraphQLRawForwardPageInfo{HasNextPage: next != "", EndCursor: next}}
+	for _, note := range notes {
+		page.Nodes = append(page.Nodes, new(note))
 	}
+	return page
 }
 
 // TestCompleteThreads_FollowsEveryThreadToItsLastNote verifies that the
@@ -43,9 +44,9 @@ func TestCompleteThreads_FollowsEveryThreadToItsLastNote(t *testing.T) {
 		"other": {{ID: "elsewhere", Notes: notesPage("")}},
 	}
 	var asked []string
-	err := CompleteThreads("op", threads, func(notesAfter string) ([]ThreadNotes[int], error) {
+	err := CompleteThreads("op", threads, func(notesAfter string) (ThreadsPage[int], error) {
 		asked = append(asked, notesAfter)
-		return answers[notesAfter], nil
+		return ThreadsPage[int]{Threads: answers[notesAfter]}, nil
 	})
 	if err != nil {
 		t.Fatalf("CompleteThreads() error = %v", err)
@@ -56,8 +57,8 @@ func TestCompleteThreads_FollowsEveryThreadToItsLastNote(t *testing.T) {
 	want := map[string][]int{"short": {1}, "long": {10, 11, 12}, "longer": {20, 21, 22, 23, 24}, "elsewhere": {30}}
 	for _, thread := range threads {
 		t.Run(thread.ID, func(t *testing.T) {
-			if !reflect.DeepEqual(thread.Notes.Nodes, want[thread.ID]) {
-				t.Errorf("the thread holds %v, want %v", thread.Notes.Nodes, want[thread.ID])
+			if held := toolutil.NestedNodes(thread.Notes.Nodes, func(note int) int { return note }); !reflect.DeepEqual(held, want[thread.ID]) {
+				t.Errorf("the thread holds %v, want %v", held, want[thread.ID])
 			}
 			if thread.Notes.PageInfo.HasNextPage {
 				t.Error("the thread still says more notes follow")
@@ -70,24 +71,30 @@ func TestCompleteThreads_FollowsEveryThreadToItsLastNote(t *testing.T) {
 // thread is never handed back short without a word: a request that fails is
 // reported as it came, and an answer that leaves the thread out, or names no
 // new place to go on from, says so instead of asking for the same page again.
+// The thread is said to be gone only by a page GitLab answered whole.
 func TestCompleteThreads_ThreadThatCannotBeFinished_IsAnError(t *testing.T) {
 	refused := errors.New("refused")
+	another := []ThreadNotes[int]{{ID: "another", Notes: notesPage("", 5)}}
+	timeout := []toolutil.GraphQLError{{Message: "Timeout on Discussion.notes"}}
 	for _, tt := range []struct {
 		name    string
 		first   *NoteConnection[int]
-		answer  []ThreadNotes[int]
+		answer  ThreadsPage[int]
 		err     error
 		want    string
 		noReads bool
 	}{
 		{name: "the request fails", first: notesPage("2", 1), err: refused, want: "refused"},
-		{name: "the thread is gone", first: notesPage("2", 1), answer: []ThreadNotes[int]{{ID: "another", Notes: notesPage("", 5)}}, want: "op: thread gid://gitlab/Discussion/abc is no longer on the epic"},
-		{name: "the cursor does not move", first: notesPage("2", 1), answer: []ThreadNotes[int]{{ID: "gid://gitlab/Discussion/abc", Notes: notesPage("2", 1)}}, want: "op: GitLab says more follows on this epic and gives no new cursor to it"},
+		{name: "the thread is gone", first: notesPage("2", 1), answer: ThreadsPage[int]{Threads: another}, want: "op: thread gid://gitlab/Discussion/abc is no longer on the epic"},
+		{name: "a thread is null", first: notesPage("2", 1), answer: ThreadsPage[int]{Threads: another, Nulled: 1}, want: "op: GitLab answered 1 of the epic's threads null with no error when asked for the rest of thread gid://gitlab/Discussion/abc"},
+		{name: "a thread is null beside an error", first: notesPage("2", 1), answer: ThreadsPage[int]{Threads: another, Nulled: 1, Errors: timeout}, want: "op GraphQL errors: Timeout on Discussion.notes; the rest of thread gid://gitlab/Discussion/abc could not be read"},
+		{name: "the threads are missing beside an error", first: notesPage("2", 1), answer: ThreadsPage[int]{Errors: timeout}, want: "op GraphQL errors: Timeout on Discussion.notes; the rest of thread"},
+		{name: "the cursor does not move", first: notesPage("2", 1), answer: ThreadsPage[int]{Threads: []ThreadNotes[int]{{ID: "gid://gitlab/Discussion/abc", Notes: notesPage("2", 1)}}}, want: "op: GitLab says more follows on this epic and gives no new cursor to it"},
 		{name: "no cursor at all", first: &NoteConnection[int]{PageInfo: toolutil.GraphQLRawForwardPageInfo{HasNextPage: true}}, want: "op: GitLab says more follows on this epic and gives no new cursor to it", noReads: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			reads := 0
-			err := CompleteThreads("op", []ThreadNotes[int]{{ID: "gid://gitlab/Discussion/abc", Notes: tt.first}}, func(string) ([]ThreadNotes[int], error) {
+			err := CompleteThreads("op", []ThreadNotes[int]{{ID: "gid://gitlab/Discussion/abc", Notes: tt.first}}, func(string) (ThreadsPage[int], error) {
 				reads++
 				return tt.answer, tt.err
 			})
@@ -98,6 +105,44 @@ func TestCompleteThreads_ThreadThatCannotBeFinished_IsAnError(t *testing.T) {
 				t.Errorf("the page was read again %d times, want %d", reads, want)
 			}
 		})
+	}
+}
+
+// TestNotRead_SaysNotFoundOnlyOfAWholeWalk verifies that a get that did not
+// find what it looks for gives GitLab's reason when there is one, says that it
+// may be among the entries GitLab answered null, and says that it is not there
+// only when neither is so.
+func TestNotRead_SaysNotFoundOnlyOfAWholeWalk(t *testing.T) {
+	missing := errors.New("op: note 9 not found")
+	timeout := []toolutil.GraphQLError{{Message: "Timeout on Discussion.notes"}}
+	for _, tt := range []struct {
+		name   string
+		said   []toolutil.GraphQLError
+		nulled int
+		want   string
+	}{
+		{name: "a whole walk", want: "op: note 9 not found"},
+		{name: "a null", nulled: 1, want: "op: note 9 not found, but GitLab answered 1 of the epic's threads null with no error, so it may be one of those: ask again"},
+		{name: "a null beside an error", said: timeout, nulled: 1, want: "op GraphQL errors: Timeout on Discussion.notes"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := NotRead("op", tt.said, missing, "the epic's threads", tt.nulled); err == nil || err.Error() != tt.want {
+				t.Errorf("NotRead() = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// TestReadInPartHint_BlamesTheReadNotTheObject verifies that the hint names
+// GitLab's reason, escaped, without saying that the object it is about was
+// answered in part, and is empty when GitLab gave none.
+func TestReadInPartHint_BlamesTheReadNotTheObject(t *testing.T) {
+	if hint := ReadInPartHint("this note", ""); hint != "" {
+		t.Errorf("ReadInPartHint() with nothing said = %q, want none", hint)
+	}
+	want := `GitLab could not resolve part of what was read to find this note (Timeout &#124; retry), so a field missing from it may be unknown rather than empty`
+	if hint := ReadInPartHint("this note", "Timeout | retry"); hint != want {
+		t.Errorf("ReadInPartHint() = %q, want %q", hint, want)
 	}
 }
 

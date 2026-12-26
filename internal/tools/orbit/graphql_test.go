@@ -321,6 +321,51 @@ func TestSchema_Expand_KeepsTheNamedNodesProperties(t *testing.T) {
 	}
 }
 
+// TestSchema_NullEntries_AreLeftOutAndCounted verifies that a node kind, an
+// edge kind, a property or an endpoint GitLab answered null is left out of the
+// schema rather than published as one of empty values, that the card counts
+// them, and that the null properties of a node expand did not name are none of
+// the caller's concern.
+func TestSchema_NullEntries_AreLeftOutAndCounted(t *testing.T) {
+	property := `"properties":{"pageInfo":{"hasNextPage":false},"nodes":[null,{"name":"id","data_type":"Int","nullable":false,"enum_values":[]}]}`
+	client := testutil.NewTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		testutil.RespondGraphQL(w, http.StatusOK, `{"orbit":{"schema":{`+
+			`"nodes":{"pageInfo":{"hasNextPage":false},"nodes":[null,`+
+			`{"name":"Project","domain":{"name":"core"},`+property+`},{"name":"Branch","domain":{"name":"core"},`+property+`}]},`+
+			`"edges":{"pageInfo":{"hasNextPage":false},"nodes":[null,{"name":"IN_PROJECT","variants":{"pageInfo":{"hasNextPage":false},"nodes":[`+
+			`null,{"source":{"name":"Branch"},"target":{"name":"Project"}}]}}]}}}}`)
+	}))
+	out, err := Schema(t.Context(), client, SchemaInput{Expand: []string{"Project"}})
+	if err != nil {
+		t.Fatalf("Schema() error: %v", err)
+	}
+	want := SchemaOutput{
+		Domains: []SchemaDomain{{Name: "core", NodeNames: []string{"Project", "Branch"}}},
+		Nodes: []SchemaNode{
+			{Name: "Project", Domain: "core", Properties: []SchemaProperty{{Name: "id", DataType: "Int", EnumValues: []string{}}}},
+			{Name: "Branch", Domain: "core"},
+		},
+		Edges:   []SchemaEdge{{Name: "IN_PROJECT", Variants: []SchemaEdgeVariant{{SourceType: "Branch", TargetType: "Project"}}}},
+		partial: out.partial,
+	}
+	if !reflect.DeepEqual(out, want) {
+		t.Errorf("Schema() = %+v, want %+v", out, want)
+	}
+	if card := FormatSchemaMarkdown(out); !strings.Contains(card, "answered 4 of the schema's entries null") {
+		t.Errorf("the card does not count the four entries:\n%s", card)
+	}
+}
+
+// TestHolderList_NullFirstNode_IsNotVisible verifies that a group or project
+// GitLab answered null reads as one the token cannot see, as an empty list
+// does, rather than as a namespace of empty values.
+func TestHolderList_NullFirstNode_IsNotVisible(t *testing.T) {
+	list := &gqlHolderList{Nodes: []*gqlOrbitHolder{nil}}
+	if holder := list.first(); holder != nil {
+		t.Errorf("first() = %+v, want nil", holder)
+	}
+}
+
 // TestSchema_Paging_FollowsBothCursors verifies that a schema answered in more
 // than one page is read whole: the next request carries each connection's last
 // cursor, and the pages are joined in order.

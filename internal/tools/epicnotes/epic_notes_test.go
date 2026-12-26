@@ -2244,3 +2244,189 @@ func TestLongThread_TheRestCannotBeRead_IsAnError(t *testing.T) {
 		})
 	}
 }
+
+// notesAnswering is a client whose epic answers its notes widget with the
+// threads in nodes, and errs, an errors member, beside them.
+func notesAnswering(t *testing.T, nodes, errs string) *gitlabclient.Client {
+	t.Helper()
+	return notesInTurn(t, notesAnswer{nodes: nodes, errs: errs})
+}
+
+// notesAnswer is one answer of an epic's notes widget: the threads in nodes,
+// next, the cursor to the page after them when one follows, and errs, an
+// errors member, beside them.
+type notesAnswer struct{ nodes, next, errs string }
+
+// notesInTurn is a client whose epic answers each read of its notes widget
+// with the next of answers. A read past the last one fails the test.
+func notesInTurn(t *testing.T, answers ...notesAnswer) *gitlabclient.Client {
+	t.Helper()
+	var reads atomic.Int64
+	return testutil.NewTestClient(t, graphqlMux(map[string]http.HandlerFunc{"WorkItemWidgetNotes": func(w http.ResponseWriter, _ *http.Request) {
+		read := int(reads.Add(1))
+		if read > len(answers) {
+			t.Errorf("the notes widget was read %d times, want at most %d", read, len(answers))
+			read = len(answers)
+		}
+		answer := answers[read-1]
+		testutil.RespondJSON(w, http.StatusOK, fmt.Sprintf(`{"data":{"namespace":{"workItem":{"id":"gid://gitlab/WorkItem/1","widgets":[{"discussions":{"pageInfo":{"hasNextPage":%t,"endCursor":%q},"nodes":[%s]}}]}}}%s}`,
+			answer.next != "", answer.next, answer.nodes, answer.errs))
+	}}))
+}
+
+// The threads the epic of [notesAnswering] answers with, one of them holding a
+// note GitLab answered null, one with more notes than an answer holds and the
+// rest of it, and the reason GitLab gives beside a null.
+const (
+	wholeThread  = `{"id":"gid://gitlab/Discussion/a1","notes":{"pageInfo":{"hasNextPage":false},"nodes":[{"id":"gid://gitlab/Note/1","body":"one"}]}}`
+	holedThread  = `{"id":"gid://gitlab/Discussion/b2","notes":{"pageInfo":{"hasNextPage":false},"nodes":[null,{"id":"gid://gitlab/Note/2","body":"two"}]}}`
+	longThread   = `{"id":"gid://gitlab/Discussion/c3","notes":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[{"id":"gid://gitlab/Note/3","body":"three"}]}}`
+	restOfThread = `{"id":"gid://gitlab/Discussion/c3","notes":{"pageInfo":{"hasNextPage":false},"nodes":[{"id":"gid://gitlab/Note/4","body":"four"}]}}`
+	nullReason   = `,"errors":[{"message":"Internal server error"}]`
+)
+
+// TestLongThread_MissingWhenReadAgain_SaysWhy verifies that a list and a get
+// whose long thread GitLab answers null when they ask for the rest of it
+// report what GitLab said, or that it left a thread unresolved, and say that
+// the thread was removed from the epic only when that answer is whole,
+// whatever an earlier one said.
+func TestLongThread_MissingWhenReadAgain_SaysWhy(t *testing.T) {
+	reads := map[string]func(context.Context, *gitlabclient.Client) error{
+		"list": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := List(ctx, client, ListInput{FullPath: testFullPath, IID: 1})
+			return err
+		},
+		"get": func(ctx context.Context, client *gitlabclient.Client) error {
+			_, err := Get(ctx, client, GetInput{FullPath: testFullPath, IID: 1, NoteID: 4})
+			return err
+		},
+	}
+	for name, read := range reads {
+		for _, tt := range []struct {
+			name        string
+			first, rest notesAnswer
+			want        string
+		}{
+			{"null, with GitLab's reason", notesAnswer{nodes: longThread}, notesAnswer{nodes: "null", errs: nullReason}, " GraphQL errors: Internal server error; the rest of thread gid://gitlab/Discussion/c3"},
+			{"null, with none", notesAnswer{nodes: longThread}, notesAnswer{nodes: "null"}, ": GitLab answered 1 of the epic's threads null"},
+			{"gone, after an error of the first answer", notesAnswer{nodes: longThread, errs: nullReason}, notesAnswer{nodes: wholeThread}, ": thread gid://gitlab/Discussion/c3 is no longer on the epic"},
+		} {
+			t.Run(name+" "+tt.name, func(t *testing.T) {
+				err := read(t.Context(), notesInTurn(t, tt.first, tt.rest))
+				if err == nil || !strings.Contains(err.Error(), tt.want) {
+					t.Errorf("error = %v, want one saying %q", err, tt.want)
+				}
+			})
+		}
+	}
+}
+
+// TestReads_ErrorOfAnEarlierAnswer_IsKept verifies that what GitLab said it
+// could not resolve in the first answer of a read is still reported when the
+// answers after it are whole: a list names it, and a get gives it as the
+// reason a note was not found.
+func TestReads_ErrorOfAnEarlierAnswer_IsKept(t *testing.T) {
+	t.Run("list", func(t *testing.T) {
+		out, err := List(t.Context(), notesInTurn(t, notesAnswer{nodes: longThread, errs: nullReason}, notesAnswer{nodes: restOfThread}), ListInput{FullPath: testFullPath, IID: 1})
+		if err != nil || len(out.Notes) != 2 {
+			t.Fatalf("List() = %+v, %v, want the two notes of the thread", out, err)
+		}
+		if card := FormatListMarkdown(out); !strings.Contains(card, "GitLab answered this page in part") || !strings.Contains(card, "Internal server error") {
+			t.Errorf("the card does not name what GitLab could not resolve:\n%s", card)
+		}
+	})
+	t.Run("get", func(t *testing.T) {
+		_, err := Get(t.Context(), notesInTurn(t, notesAnswer{nodes: wholeThread, next: "2", errs: nullReason}, notesAnswer{nodes: holedThread}), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+		if err == nil || !strings.Contains(err.Error(), "Internal server error") {
+			t.Errorf("Get() error = %v, want GitLab's reason", err)
+		}
+	})
+}
+
+// TestList_NullThreadsAndNotes_AreLeftOutAndNamed verifies that a thread or a
+// note GitLab answered null is left out rather than published as a note of
+// empty values, that the card says how many are missing or why, and that a
+// page of nothing but nulls is an error rather than an epic with no notes.
+func TestList_NullThreadsAndNotes_AreLeftOutAndNamed(t *testing.T) {
+	for _, tt := range []struct {
+		name, nodes, errs string
+		ids               []int64
+		want              string
+	}{
+		{"a thread", "null," + wholeThread, "", []int64{1}, "answered 1 of the page's items null"},
+		{"a thread and a note", "null," + wholeThread + "," + holedThread, "", []int64{1, 2}, "answered 2 of the page's items null"},
+		{"with GitLab's reason", holedThread, nullReason, []int64{2}, "Internal server error"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := List(t.Context(), notesAnswering(t, tt.nodes, tt.errs), ListInput{FullPath: testFullPath, IID: 1})
+			if err != nil {
+				t.Fatalf("List() error = %v", err)
+			}
+			ids := make([]int64, len(out.Notes))
+			for i, note := range out.Notes {
+				ids[i] = note.ID
+			}
+			if !slices.Equal(ids, tt.ids) {
+				t.Errorf("List() answered the notes %v, want %v", ids, tt.ids)
+			}
+			if card := FormatListMarkdown(out); !strings.Contains(card, "GitLab answered this page in part") || !strings.Contains(card, tt.want) {
+				t.Errorf("the card does not carry %q:\n%s", tt.want, card)
+			}
+		})
+	}
+	t.Run("nothing else", func(t *testing.T) {
+		if out, err := List(t.Context(), notesAnswering(t, "null", ""), ListInput{FullPath: testFullPath, IID: 1}); err == nil || !strings.Contains(err.Error(), "answered 1 of the page's items null") {
+			t.Errorf("List() = %+v, %v, want an error saying the notes are unknown", out, err)
+		}
+	})
+}
+
+// TestGet_AnswerWithNulls_FindsTheNoteOrSaysWhy verifies that a note is found
+// past the threads and notes GitLab answered null, that its card names what
+// GitLab said it could not resolve without saying it of the note, and that a
+// note missing from such answers is reported by GitLab's reason, or as one
+// that may be among the nulls of every page read, rather than as one that does
+// not exist.
+func TestGet_AnswerWithNulls_FindsTheNoteOrSaysWhy(t *testing.T) {
+	get := func(t *testing.T, errs string, noteID int64) (Output, error) {
+		t.Helper()
+		return Get(t.Context(), notesAnswering(t, "null,"+holedThread, errs), GetInput{FullPath: testFullPath, IID: 1, NoteID: noteID})
+	}
+	t.Run("found", func(t *testing.T) {
+		out, err := get(t, "", 2)
+		if err != nil || out.ID != 2 {
+			t.Fatalf("Get() = %+v, %v, want note 2", out, err)
+		}
+		if card := FormatOutputMarkdown(out); strings.Contains(card, "in part") {
+			t.Errorf("the card says a note answered whole is not:\n%s", card)
+		}
+	})
+	t.Run("found beside an error", func(t *testing.T) {
+		out, err := get(t, nullReason, 2)
+		if err != nil || out.ID != 2 {
+			t.Fatalf("Get() = %+v, %v, want note 2", out, err)
+		}
+		card := FormatOutputMarkdown(out)
+		if want := "GitLab could not resolve part of what was read to find this note (epicNoteGet GraphQL errors: Internal server error)"; !strings.Contains(card, want) || strings.Contains(card, "this note in part") {
+			t.Errorf("the card does not say %q, or says it of the note, which came whole:\n%s", want, card)
+		}
+	})
+	t.Run("missing beside an error", func(t *testing.T) {
+		if _, err := get(t, nullReason, 9); err == nil || !strings.Contains(err.Error(), "Internal server error") {
+			t.Errorf("Get() error = %v, want GitLab's reason", err)
+		}
+	})
+	t.Run("missing beside nulls", func(t *testing.T) {
+		client := notesInTurn(t, notesAnswer{nodes: "null," + holedThread, next: "2"}, notesAnswer{nodes: "null," + wholeThread})
+		_, err := Get(t.Context(), client, GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+		if want := "but GitLab answered 3 of the epic's threads and notes null with no error, so it may be one of those"; err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Get() error = %v, want one saying %q", err, want)
+		}
+	})
+	t.Run("missing from a whole answer", func(t *testing.T) {
+		_, err := Get(t.Context(), notesAnswering(t, wholeThread, ""), GetInput{FullPath: testFullPath, IID: 1, NoteID: 9})
+		if err == nil || !strings.Contains(err.Error(), "note 9 not found on epic") || strings.Contains(err.Error(), "null") {
+			t.Errorf("Get() error = %v, want one saying only that the note is not on the epic", err)
+		}
+	})
+}

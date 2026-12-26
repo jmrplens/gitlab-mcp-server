@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jmrplens/gitlab-mcp-server/v3/internal/tools/epicworkitems"
 	"github.com/jmrplens/gitlab-mcp-server/v3/internal/toolutil"
 )
 
@@ -86,7 +87,7 @@ func FormatOutputMarkdown(n Output) string {
 		Title:             epicNoteTitle,
 		IncludeInternal:   true,
 		IncludeResolvable: true,
-		Hints:             hints,
+		Hints:             append([]string{epicworkitems.ReadInPartHint("this note", n.partial)}, hints...),
 	})
 }
 
@@ -122,6 +123,7 @@ func FormatListMarkdown(out ListOutput) string {
 	}
 	toolutil.WriteHints(
 		&b,
+		toolutil.PartialPageHint(out.partial),
 		toolutil.HintAction("group.epic_note_get", "read a specific note, given its note_id"),
 		toolutil.HintAction("group.epic_note_create", "add a new note to this epic"),
 	)

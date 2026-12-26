@@ -622,7 +622,7 @@ func FormatSchemaMarkdown(out SchemaOutput) string {
 	for _, node := range expanded {
 		writeSchemaNode(c, node)
 	}
-	hints := []string{dslHint}
+	hints := []string{toolutil.NullEntriesHint(out.partial), dslHint}
 	if len(out.Nodes) > 0 && len(expanded) == 0 {
 		hints = append(hints, toolutil.HintAction(orbitActionSchema,
 			"read the properties of the node types a query reads: name them in expand, or set format=llm for the schema as compact text"))
